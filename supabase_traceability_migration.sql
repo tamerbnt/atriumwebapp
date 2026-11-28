@@ -1119,7 +1119,7 @@ BEGIN
         EXECUTE format('
           UPDATE public.%I 
           SET account_id = CASE 
-            WHEN tenant_id ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' THEN tenant_id::uuid 
+            WHEN tenant_id::text ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' THEN tenant_id::text::uuid 
             ELSE (SELECT id FROM public.accounts LIMIT 1)
           END
           WHERE account_id IS NULL;
@@ -1130,7 +1130,7 @@ BEGIN
         EXECUTE format('
           UPDATE public.%I 
           SET branch_id = CASE 
-            WHEN facility_id ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' THEN facility_id::uuid 
+            WHEN facility_id::text ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' THEN facility_id::text::uuid 
             ELSE (SELECT id FROM public.branches LIMIT 1)
           END
           WHERE branch_id IS NULL;

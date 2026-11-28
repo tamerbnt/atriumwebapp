@@ -31,6 +31,12 @@ import type {
   AgriParcel,
   ScheduleEvent,
 } from '../types/index';
+import {
+  applyTradePresetToBusinessConfig,
+  buildTradeStarterSeed,
+  getTradePresetById,
+  isTradeComingSoon,
+} from './tradePresets';
 
 export function isExecutiveRole(role?: string | null, roleRank?: number): boolean {
   if (typeof roleRank === 'number' && roleRank >= 8) return true;
@@ -341,7 +347,7 @@ export function createDefaultBusinessConfig(
   branchId?: string
 ): BusinessCategoryConfig {
   const derived = deriveCategoryConfigDefaultsFromOnboarding(business.category, onboardingContext);
-  return {
+  const baseConfig: BusinessCategoryConfig = {
     id: `cfg_${business.id}`,
     accountId: business.accountId,
     businessId: business.id,
@@ -356,6 +362,19 @@ export function createDefaultBusinessConfig(
     setupState: { dismissed: false, completedStepIds: [] },
     updatedAt: new Date().toISOString(),
   };
+
+  const selectedTradeId = onboardingContext?.selectedTradeId;
+  if (selectedTradeId && !isTradeComingSoon(selectedTradeId)) {
+    const preset = getTradePresetById(selectedTradeId, business.category);
+    const applied = applyTradePresetToBusinessConfig(baseConfig, preset);
+    if (onboardingContext?.settlementStyle === 'b2b_tva') {
+      applied.defaultTvaRate = 19;
+      applied.applyTimbreFiscal = true;
+    }
+    return applied;
+  }
+
+  return baseConfig;
 }
 
 export interface FormuleKindDescriptor {
@@ -667,8 +686,22 @@ export function createStarterFormulesForCategory(
   accountId?: string,
   branchId?: string,
   currency: CurrencyCode = 'DZD',
-  taxRate = 19
+  taxRate = 19,
+  tradeId?: string | null
 ): CategoryFormule[] {
+  if (tradeId && !isTradeComingSoon(tradeId)) {
+    return buildTradeStarterSeed({
+      businessId,
+      accountId: accountId || '',
+      branchId: branchId || '',
+      category,
+      tradeId,
+      language: 'fr',
+      currency,
+      taxRate,
+    }).starterFormules;
+  }
+
   const base = {
     accountId,
     businessId,
@@ -1948,6 +1981,24 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
         },
       ];
       break;
+  }
+
+  const activeTradeId = config.tradePresetId || config.onboardingContext?.selectedTradeId;
+  if (activeTradeId && !isTradeComingSoon(activeTradeId)) {
+    const preset = getTradePresetById(activeTradeId, business.category);
+    if (preset.category === business.category && preset.onboardingChecklist.length === steps.length) {
+      steps = steps.map((step, idx) => {
+        const custom = preset.onboardingChecklist[idx];
+        return custom
+          ? {
+              ...step,
+              title: custom.title[language] || step.title,
+              description: custom.description[language] || step.description,
+              actionLabel: custom.actionLabel[language] || step.actionLabel,
+            }
+          : step;
+      });
+    }
   }
 
   const completedCount = steps.filter((s) => s.completed).length;

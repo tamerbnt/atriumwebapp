@@ -141,6 +141,12 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     preserveOnCacheReset: false,
     notes: 'Legacy wilaya tariff cache migrated to logistics_wilaya_tariffs in Step 2',
   },
+  {
+    key: 'atrium_storage_schema_version_v1',
+    scope: 'legacy_migration',
+    preserveOnCacheReset: true,
+    notes: 'Phase 5 Section 9 versioned browser cache schema migration marker',
+  },
 
   // Vertical local caches (Group B — Phase 5 consolidation tracked in Section 9)
   { key: 'atrium_agri_cycles_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Group B cache' },

@@ -65,6 +65,7 @@ import { AtriumMonolith, FiveCubesLogo } from './AtriumMonolith';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { deriveCategoryConfigDefaultsFromOnboarding } from '../../utils/businessConfig';
+import { getTradePresetById, isTradeComingSoon } from '../../utils/tradePresets';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { LiquidContinueButton } from '../ui/liquid/LiquidContinueButton';
@@ -433,8 +434,14 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   };
 
   const [customTradeObject, setCustomTradeObject] = useState<CatalogBusinessTrade | null>(null);
+  const [comingSoonNoticeTradeId, setComingSoonNoticeTradeId] = useState<string | null>(null);
 
   const handleSelectTrade = (trade: CatalogBusinessTrade) => {
+    if (isTradeComingSoon(trade.id)) {
+      setComingSoonNoticeTradeId(trade.id);
+      return;
+    }
+    setComingSoonNoticeTradeId(null);
     setSelectedTradeId(trade.id);
     if (trade.id.startsWith('custom_')) {
       setCustomTradeObject(trade);
@@ -510,6 +517,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   // Final submission handler
   const handleLaunchWorkspace = () => {
     setPaidVoucherError(null);
+    if (selectedTradeId && isTradeComingSoon(selectedTradeId)) {
+      const blockedPreset = getTradePresetById(selectedTradeId, activeCategory);
+      setComingSoonNoticeTradeId(selectedTradeId);
+      setPaidVoucherError(
+        blockedPreset.comingSoonReason?.[language] ||
+          (language === 'ar'
+            ? 'هذا التخصص سيكون متاحاً قريباً.'
+            : language === 'fr'
+            ? 'Ce métier spécialisé sera bientôt disponible.'
+            : 'This specialty trade is coming soon.')
+      );
+      setCurrentStep(6);
+      return;
+    }
+
     const finalBusinessName = workspaceName.trim() || 'Mon Entreprise Atrium';
     const finalBranchName = 'Siège Principal';
     const effectivePlanTier: SubscriptionPlanTier = selectedPlanTier ?? 'free';
@@ -542,7 +564,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       },
     };
 
-    completeOnboarding(params);
+    const result = completeOnboarding(params);
+    if (result && 'success' in result && result.success === false) {
+      return;
+    }
     onComplete();
   };
 
@@ -1823,24 +1848,78 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     })}
                   </div>
 
+                  {/* Coming Soon Specialty Notice Card */}
+                  {comingSoonNoticeTradeId && (() => {
+                    const noticePreset = getTradePresetById(comingSoonNoticeTradeId);
+                    const noticeTrade = FULL_16_VERTICAL_CATALOG.find((t) => t.id === comingSoonNoticeTradeId);
+                    const noticeTitle = noticeTrade
+                      ? (isAr ? noticeTrade.name.ar : isFr ? noticeTrade.name.fr : noticeTrade.name.en)
+                      : comingSoonNoticeTradeId;
+                    const reasonText =
+                      noticePreset.comingSoonReason?.[language] ||
+                      (isAr
+                        ? 'هذا التخصص الطبي سيكون متاحاً قريباً.'
+                        : isFr
+                        ? 'Ce métier spécialisé sera bientôt disponible.'
+                        : 'This specialty trade is coming soon.');
+                    return (
+                      <div
+                        data-testid="coming-soon-notice"
+                        data-sq="ctl"
+                        data-sq-border="solid"
+                        className="p-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-amber-500/10 [--sq-stroke:rgba(245,158,11,0.45)] flex items-start justify-between gap-[var(--s3,12px)] shrink-0"
+                      >
+                        <div className="flex items-start gap-[var(--s2,8px)] min-w-0">
+                          <Clock className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] text-amber-300 shrink-0 mt-0.5" strokeWidth={1.5} />
+                          <div className="flex flex-col gap-[2px] min-w-0">
+                            <div className="t-small font-semibold text-amber-200">
+                              {noticeTitle} — {isAr ? 'قريباً' : isFr ? 'Bientôt disponible' : 'Coming soon'}
+                            </div>
+                            <p className="t-cap text-amber-100/85">{reasonText}</p>
+                            {noticePreset.pendingCapabilities && noticePreset.pendingCapabilities.length > 0 && (
+                              <p className="t-cap text-amber-200/75">
+                                {noticePreset.pendingCapabilities.join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setComingSoonNoticeTradeId(null)}
+                          aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Dismiss'}
+                          className="p-[var(--s1,4px)] text-amber-200/75 hover:text-white cursor-pointer shrink-0"
+                        >
+                          <X className="w-[14px] h-[14px]" strokeWidth={1.5} />
+                        </button>
+                      </div>
+                    );
+                  })()}
+
                   {/* Trades Grid Container (Adapts dynamically to available height) */}
                   <div data-sq="card" data-sq-border="none" className="overflow-y-auto pe-[var(--s1,4px)] flex-1 min-h-[120px] focus:outline-none scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent hover:scrollbar-thumb-white/30">
                     {filteredCatalogTrades.length > 0 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--s2,8px)]">
                         {filteredCatalogTrades.map((trade) => {
                           const isSelected = selectedTradeId === trade.id;
+                          const comingSoon = isTradeComingSoon(trade.id);
                           const title = isAr ? trade.name.ar : isFr ? trade.name.fr : trade.name.en;
                           const badgeText = isAr ? trade.badge.ar : isFr ? trade.badge.fr : trade.badge.en;
+                          const comingSoonLabel = isAr ? 'قريباً' : isFr ? 'Bientôt' : 'Coming soon';
                           return (
                             <button
                               key={trade.id}
                               type="button"
+                              data-trade-id={trade.id}
+                              data-availability={comingSoon ? 'coming_soon' : 'ready'}
+                              aria-disabled={comingSoon}
                               data-sq="ctl"
                               data-sq-border="solid"
                               onClick={() => handleSelectTrade(trade)}
                               className={`flex items-center justify-between gap-[var(--s2,8px)] p-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] text-start transition-[background-color,transform] duration-150 ease-out cursor-pointer group hover:scale-[1.015] active:scale-[0.98] min-h-[44px] ${
                                 isSelected
                                   ? 'bg-[rgba(232,98,44,0.12)] [--sq-stroke:#E8622C]'
+                                  : comingSoon
+                                  ? 'bg-white/[0.025] [--sq-stroke:rgba(245,158,11,0.22)] opacity-85 hover:bg-amber-500/[0.08]'
                                   : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.22)] hover:bg-white/[0.07]'
                               }`}
                             >
@@ -1850,14 +1929,24 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                 }`}>
                                   {title}
                                 </span>
-                                <span className="t-cap text-[var(--text-dark-2,#A99E92)] truncate">{badgeText}</span>
+                                <span className="t-cap text-[var(--text-dark-2,#A99E92)] truncate">
+                                  {badgeText}
+                                  {comingSoon && (
+                                    <span className="text-amber-300/95 font-medium"> · {comingSoonLabel}</span>
+                                  )}
+                                </span>
                               </div>
                               <div
                                 className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                                  isSelected ? 'bg-[var(--brand-fill,#C9461F)]' : 'bg-white/15 group-hover:bg-white/25'
+                                  isSelected
+                                    ? 'bg-[var(--brand-fill,#C9461F)]'
+                                    : comingSoon
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : 'bg-white/15 group-hover:bg-white/25'
                                 }`}
                               >
                                 {isSelected && <Check className="w-[var(--s3,12px)] h-[var(--s3,12px)] text-white" strokeWidth={2} />}
+                                {!isSelected && comingSoon && <Clock className="w-[10px] h-[10px] text-amber-300" strokeWidth={2} />}
                               </div>
                             </button>
                           );
@@ -2047,8 +2136,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     const derivedPreview = deriveCategoryConfigDefaultsFromOnboarding(activeCategory, {
                       teamScale: teamScale ?? undefined,
                       settlementStyle: settlementStyle ?? undefined,
+                      selectedTradeId: selectedTradeId ?? undefined,
                       wilayaCode,
                     });
+                    const activeTradePreset = getTradePresetById(selectedTradeId || '', activeCategory);
                     return (
                       <div className="space-y-[var(--ob-gap)]">
                         <div className="grid grid-cols-1 md:grid-cols-[1fr_200px] gap-[var(--ob-grid-gap)] items-center">
@@ -2088,12 +2179,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           data-sq-border="solid"
                           className="px-[var(--s3,12px)] py-[clamp(5px,0.8dvh,8px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.1)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)] t-small"
                         >
-                          <span className="text-[var(--text-dark-2,#A99E92)]">
+                          <span className="text-[var(--text-dark-2,#A99E92)] tabular-nums">
                             {isAr
-                              ? `التكوين المبدئي: ${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}%`
+                              ? `${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · ${activeTradePreset.defaultDocumentTemplates.prefix} (${activeTradePreset.defaultDocumentTemplates.paperSize}) · ${activeTradePreset.enabledModules.length} وحدات`
                               : isFr
-                              ? `Pré-configuration : ${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · Formules prêtes`
-                              : `Preset: ${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · Starter Formules ready`}
+                              ? `${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · Docs ${activeTradePreset.defaultDocumentTemplates.prefix} (${activeTradePreset.defaultDocumentTemplates.paperSize}) · ${activeTradePreset.enabledModules.length} modules`
+                              : `${derivedPreview.currency} · TVA ${derivedPreview.defaultTvaRate}% · Docs ${activeTradePreset.defaultDocumentTemplates.prefix} (${activeTradePreset.defaultDocumentTemplates.paperSize}) · ${activeTradePreset.enabledModules.length} modules`}
                           </span>
                           <span className="text-emerald-400 font-medium tabular-nums">
                             {derivedPreview.applyTimbreFiscal

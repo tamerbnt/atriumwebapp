@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Layers,
   Plus,
@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Lock,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -36,6 +37,11 @@ import {
   isExecutiveRole,
   validateCategoryFormule,
 } from '../../../utils/businessConfig';
+import {
+  getDefaultTradeIdForCategory,
+  getTradePresetById,
+  getTradePresetsForCategory,
+} from '../../../utils/tradePresets';
 import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Modal } from '../../ui/Modal';
@@ -82,6 +88,7 @@ export const SettingsFormulesTab: React.FC = () => {
     toggleCategoryFormuleActive,
     duplicateCategoryFormule,
     deleteCategoryFormule,
+    applyTradePreset,
     setScreen,
   } = useAtriumActions();
 
@@ -93,6 +100,21 @@ export const SettingsFormulesTab: React.FC = () => {
   const category = currentBusiness.category;
   const descriptor = useMemo(() => getFormuleKindForCategory(category), [category]);
   const currency: CurrencyCode = currentBusinessConfig.currency || 'DZD';
+
+  const activeTradeId =
+    currentBusinessConfig.tradePresetId || getDefaultTradeIdForCategory(category);
+  const activePreset = useMemo(
+    () => getTradePresetById(activeTradeId, category),
+    [activeTradeId, category]
+  );
+  const categoryTrades = useMemo(
+    () => getTradePresetsForCategory(category),
+    [category]
+  );
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(activeTradeId);
+  useEffect(() => {
+    setSelectedPresetId(activeTradeId);
+  }, [activeTradeId]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'archived'>('all');
@@ -429,6 +451,76 @@ export const SettingsFormulesTab: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Active Trade Preset & Modules Panel */}
+      <div className="sq-elev-card">
+        <div
+          data-sq="panel"
+          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
+        >
+          <div className="flex items-start gap-[var(--card-head-gap,12px)] px-[var(--s2,8px)] min-w-0">
+            <div
+              data-sq="tile"
+              data-sq-border="none"
+              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
+            >
+              <Sparkles size={18} strokeWidth={1.5} />
+            </div>
+            <div className="flex flex-col gap-[2px] min-w-0">
+              <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+                <span className="t-card font-semibold text-[var(--text-1)]">
+                  {L('Trade Preset & Active Modules', 'Préréglage Métier & Modules Actifs', 'الإعداد المهني والوحدات المفعّلة')}
+                </span>
+                <span className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                  {activePreset.terminologyOverrides[language]?.facility || activePreset.tradeId}
+                </span>
+              </div>
+              <p className="t-cap text-[var(--text-2)] tabular-nums">
+                {activePreset.terminologyOverrides[language]?.members || 'Clients'} ·{' '}
+                {activePreset.defaultDocumentTemplates.docTitle[language] || 'Facture'} ·{' '}
+                {activePreset.defaultDocumentTemplates.prefix} ({activePreset.defaultDocumentTemplates.paperSize}) ·{' '}
+                {(currentBusinessConfig.enabledModules || activePreset.enabledModules).length}{' '}
+                {L('active', 'actifs', 'مفعّلة')} /{' '}
+                {(currentBusinessConfig.disabledModules || activePreset.disabledModules).length}{' '}
+                {L('hidden', 'masqués', 'مخفية')}
+              </p>
+            </div>
+          </div>
+
+          {canEdit && categoryTrades.length > 0 && (
+            <div className="flex flex-wrap items-center gap-[var(--s2,8px)] px-[var(--s2,8px)] shrink-0">
+              <select
+                aria-label={L('Trade preset selector', 'Sélecteur de préréglage métier', 'اختيار الإعداد المهني')}
+                value={selectedPresetId}
+                onChange={(e) => setSelectedPresetId(e.target.value)}
+                data-sq="ctl-sm"
+                className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-white dark:bg-[#22201E] text-[var(--text-1)] t-small border border-[var(--atr-divider)] rounded-[var(--r-ctl-sm,10px)]"
+              >
+                {categoryTrades.map((t) => (
+                  <option
+                    key={t.tradeId}
+                    value={t.tradeId}
+                    disabled={t.availability === 'coming_soon'}
+                  >
+                    {(t.terminologyOverrides[language]?.facility || t.tradeId) +
+                      (t.availability === 'coming_soon'
+                        ? L(' (Coming soon)', ' (Bientôt)', ' (قريباً)')
+                        : '')}
+                  </option>
+                ))}
+              </select>
+              <AtriumButton
+                size="sm"
+                onClick={() => applyTradePreset(selectedPresetId, { replaceStarterFormules: true })}
+                disabled={!selectedPresetId || selectedPresetId === activeTradeId}
+              >
+                {L('Apply Preset', 'Appliquer', 'تطبيق الإعداد')}
+              </AtriumButton>
+            </div>
+          )}
+        </div>
+      </div>
 
       <div className="sq-elev-card">
         <div

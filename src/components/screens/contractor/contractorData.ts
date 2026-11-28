@@ -30,6 +30,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, contractorService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 
 function mergeContractorById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
   if (remote.length === 0) return prev;
@@ -1945,22 +1946,59 @@ export const useContractorData = () => {
     void contractorService.upsertPlanningTask(updated).catch(() => {});
   };
 
+  const safetyIncidentsContract = useMemo(
+    () =>
+      createCollectionContract<SafetyIncidentRecord>({
+        table: 'btp_safety_incidents',
+        vertical: 'construction_contractor',
+        getItems: () => latestRef.current.safetyIncidents,
+        setItems: setSafetyIncidents,
+        scope: {
+          getBusinessId: () => activeBusinessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => contractorService.upsertSafetyIncident(entry),
+          softDelete: (id, actorId) =>
+            contractorService.deleteSafetyIncident?.(id, actorId) ??
+            syncCoordinator.softDeleteRow('btp_safety_incidents', id, actorId),
+        },
+      }),
+    [activeBusinessId, activeBranchId, currentStaffId, language]
+  );
+
   const addSafetyIncident = (item: SafetyIncidentRecord) => {
-    const scoped = withBranch(item);
-    setSafetyIncidents((prev) => [scoped, ...prev]);
-    void contractorService.upsertSafetyIncident(scoped).catch(() => {});
+    void safetyIncidentsContract.create(item, {
+      entityLabel: item.title || item.id,
+      summary: {
+        fr: `Incident HSE "${item.title || item.id}" enregistré`,
+        en: `HSE incident "${item.title || item.id}" recorded`,
+        ar: `تم تسجيل حادث السلامة "${item.title || item.id}"`,
+      },
+    });
   };
 
   const resolveSafetyIncident = (id: string, correctiveAction?: string) => {
     const target = latestRef.current.safetyIncidents.find((i) => i.id === id);
     if (!target) return;
-    const updated = withBranch({
-      ...target,
-      correctiveAction: correctiveAction || target.correctiveAction,
-      status: 'Resolved' as const,
-    });
-    setSafetyIncidents((prev) => prev.map((i) => (i.id === id ? updated : i)));
-    void contractorService.upsertSafetyIncident(updated).catch(() => {});
+    void safetyIncidentsContract.update(
+      id,
+      {
+        correctiveAction: correctiveAction || target.correctiveAction,
+        status: 'Resolved' as const,
+      },
+      {
+        entityLabel: target.title || id,
+        summary: {
+          fr: `Incident HSE "${target.title || id}" résolu`,
+          en: `HSE incident "${target.title || id}" resolved`,
+          ar: `تمت معالجة حادث السلامة "${target.title || id}"`,
+        },
+      }
+    );
   };
 
   const addCacobatphDossier = (item: CacobatphDossierRecord) => {

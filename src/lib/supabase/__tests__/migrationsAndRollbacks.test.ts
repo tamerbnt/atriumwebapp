@@ -1023,6 +1023,20 @@ describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
     expect(downSql).toContain('DROP COLUMN IF EXISTS active_dar_lockout_until');
     expect(downSql).toContain('DROP COLUMN IF EXISTS tank_temperature_c');
   });
+
+  it('verifies CI workflow runs reverse stack rollback parity, schema-drift check, and lockfile exists for npm ci', () => {
+    const workflow = fs.readFileSync(
+      path.join(ROOT_DIR, '.github', 'workflows', 'ci-db-hardening.yml'),
+      'utf8'
+    );
+    expect(workflow).toContain('ls -1 supabase/rollbacks/*.down.sql | sort -r');
+    expect(workflow).toContain('ls -1 supabase/migrations/*.sql | sort');
+    expect(workflow).toContain('npm ci');
+    expect(workflow).toContain('npm run ci:schema-drift');
+    expect(fs.existsSync(path.join(ROOT_DIR, 'package-lock.json'))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT_DIR, 'scripts', 'ci', 'schema-drift-check.mjs'))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT_DIR, 'docs', 'ARCHITECTURE_DATA_CONTRACT.md'))).toBe(true);
+  });
 });
 
 

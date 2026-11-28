@@ -394,6 +394,14 @@ import {
   type SetupEvaluationContext,
 } from '../utils/businessConfig';
 import {
+  applyTradePresetToBusinessConfig,
+  buildTradeStarterSeed,
+  getTradePresetById,
+  isTradeComingSoon,
+  resolveTradeTerminology,
+} from '../utils/tradePresets';
+import { runStorageCacheMigrations } from '../utils/storageCacheMigration';
+import {
   applyFacilityAccentCssVars,
   cloneSnapshot,
   configureUndoToastBridge,
@@ -1418,6 +1426,7 @@ type Listener = () => void;
 let globalState: AppState = backfillTraceability((() => {
   try {
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+      runStorageCacheMigrations();
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -2047,19 +2056,32 @@ export function selectSelectedMemberFromState(state: AppState): Member | null {
 }
 
 let cachedTermCategory: BusinessCategory | null = null;
+let cachedTermTradeId: string | null = null;
 let cachedTermLanguage: SupportedLanguage | null = null;
-let cachedTermResult: ReturnType<typeof getCategoryTerminology> | null = null;
+let cachedTermOverridesRef: unknown = null;
+let cachedTermResult: ReturnType<typeof resolveTradeTerminology> | null = null;
 
 export function selectTerminologyFromState(state: AppState) {
   const biz = selectCurrentBusinessFromState(state);
   const cat = biz.category;
   const lang = state.language;
-  if (cachedTermCategory === cat && cachedTermLanguage === lang && cachedTermResult) {
+  const cfg = state.businessConfigs?.[biz.id];
+  const tradeId = cfg?.tradePresetId || cfg?.onboardingContext?.selectedTradeId || null;
+  const overrides = cfg?.terminologyOverrides || null;
+  if (
+    cachedTermCategory === cat &&
+    cachedTermTradeId === tradeId &&
+    cachedTermLanguage === lang &&
+    cachedTermOverridesRef === overrides &&
+    cachedTermResult
+  ) {
     return cachedTermResult;
   }
   cachedTermCategory = cat;
+  cachedTermTradeId = tradeId;
   cachedTermLanguage = lang;
-  cachedTermResult = getCategoryTerminology(cat, lang);
+  cachedTermOverridesRef = overrides;
+  cachedTermResult = resolveTradeTerminology(cat, lang, tradeId, overrides || undefined);
   return cachedTermResult;
 }
 
@@ -13833,6 +13855,22 @@ function createAtriumActions() {
   const closeDesktopUpgradeModal = closeDesktopUpgradeModalAction;
 
   const completeOnboarding = (params: OnboardingParams) => {
+    const requestedTradeId = params.onboardingContext?.selectedTradeId;
+    if (requestedTradeId && isTradeComingSoon(requestedTradeId)) {
+      const preset = getTradePresetById(requestedTradeId, params.category);
+      const lang = globalState.language || 'fr';
+      showToast(
+        preset.comingSoonReason?.[lang] ||
+          ul(
+            'This specialized trade is coming soon.',
+            'Ce métier spécialisé sera bientôt disponible.',
+            'هذا التخصص سيكون متاحاً قريباً.'
+          ),
+        'error'
+      );
+      return { success: false as const, error: 'TRADE_COMING_SOON' as const };
+    }
+
     const accountId = `acc_${Date.now()}`;
     const businessId = `biz_${Date.now()}`;
     const branchId = `branch_${Date.now()}`;
@@ -13930,7 +13968,7 @@ function createAtriumActions() {
       allowedModules: ['all'],
     };
 
-    // Build derived business config from captured onboarding data
+    // Build derived business config + trade preset defaults
     const onboardingCtx: OnboardingContext = {
       ...(params.onboardingContext || {}),
       wilayaCode: params.wilayaCode || params.onboardingContext?.wilayaCode || '16',
@@ -13938,199 +13976,23 @@ function createAtriumActions() {
     };
     const newBusinessConfig = createDefaultBusinessConfig(newBusiness, onboardingCtx, branchId);
 
-    // Bootstrap category plans + category formules across ALL 16 categories
-    const samplePlans: MembershipPlan[] = [
-      {
-        id: `plan_${Date.now()}_1`,
-        tenantId: accountId,
-        facilityId: branchId,
-        name:
-          params.category === 'membership_session'
-            ? 'Full Access Monthly'
-            : params.category === 'appointment_service'
-            ? 'Signature Hair & Care Pass'
-            : params.category === 'pos_inventory'
-            ? 'VIP Customer Membership'
-            : params.category === 'project_milestone'
-            ? 'Monthly Agency Retainer'
-            : params.category === 'rental_booking'
-            ? 'Dedicated Desk / Space Tier'
-            : 'Cohort Standard Tuition',
-        description: 'Standard plan with core amenities and priority booking',
-        durationDays: 30,
-        price: { amount: 6500, currency: newBusinessConfig.currency || 'DZD' },
-        isActive: true,
-        sessionsPerWeek: 3,
-        isWalkIn: false,
-        isPersonalTraining: false,
-        genderRule: 0,
-      },
-      {
-        id: `plan_${Date.now()}_2`,
-        tenantId: accountId,
-        facilityId: branchId,
-        name:
-          params.category === 'membership_session'
-            ? 'Quarterly Pro Membership'
-            : params.category === 'appointment_service'
-            ? 'Bridal & Deluxe Package'
-            : params.category === 'pos_inventory'
-            ? 'Executive Lunch Subscription'
-            : params.category === 'project_milestone'
-            ? 'Growth Project Sprint'
-            : params.category === 'rental_booking'
-            ? 'Full Studio Booking Pack'
-            : 'Quarterly Masterclass Program',
-        description: 'Comprehensive tier with unlimited amenities',
-        durationDays: 90,
-        price: { amount: 18000, currency: newBusinessConfig.currency || 'DZD' },
-        isActive: true,
-        sessionsPerWeek: 0,
-        isWalkIn: false,
-        isPersonalTraining: false,
-        genderRule: 0,
-      },
-    ];
-
-    const starterFormules = createStarterFormulesForCategory(
-      params.category,
+    // Data-driven 160-trade starter catalog seed (zero cross-trade vocabulary leakage)
+    const {
+      starterFormules,
+      starterPlans: samplePlans,
+      starterProducts: sampleProducts,
+      starterMembers: sampleMembers,
+      starterLeads: sampleLeads,
+    } = buildTradeStarterSeed({
       businessId,
       accountId,
       branchId,
-      newBusinessConfig.currency,
-      newBusinessConfig.defaultTvaRate
-    );
-
-    const sampleMembers: Member[] = params.category === 'pos_inventory'
-      ? [
-          {
-            id: `mem_${Date.now()}_1`,
-            tenantId: accountId,
-            facilityId: branchId,
-            fullName: 'Karim Bouzid',
-            email: 'karim.bouzid@gmail.com',
-            phoneNumber: '+213 551 22 33 44',
-            cardId: 'CUST-001',
-            status: 'Active',
-            startDate: new Date().toISOString().split('T')[0],
-            expirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            membershipPlanId: samplePlans[0].id,
-            membershipPlanName: samplePlans[0].name,
-            remainingSessions: 999,
-            gender: 'Male',
-            source: 'Walk-in',
-            notes: 'Regular retail customer. VIP cash/card buyer.',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-          {
-            id: `mem_${Date.now()}_2`,
-            tenantId: accountId,
-            facilityId: branchId,
-            fullName: 'Amira Benali',
-            email: 'amira.benali@outlook.com',
-            phoneNumber: '+213 770 45 67 89',
-            cardId: 'CUST-002',
-            status: 'Active',
-            startDate: new Date().toISOString().split('T')[0],
-            expirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            membershipPlanId: samplePlans[1].id,
-            membershipPlanName: samplePlans[1].name,
-            remainingSessions: 999,
-            gender: 'Female',
-            source: 'Referral',
-            notes: 'Commercial account. Regular weekly orders.',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        ]
-      : [
-          {
-            id: `mem_${Date.now()}_1`,
-            tenantId: accountId,
-            facilityId: branchId,
-            fullName: 'Amira Cherif',
-            email: 'amira.cherif@gmail.com',
-            phoneNumber: '+213 550 11 22 33',
-            cardId: 'RFID-100201',
-            status: 'Active',
-            startDate: new Date().toISOString().split('T')[0],
-            expirationDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            membershipPlanId: samplePlans[0].id,
-            membershipPlanName: samplePlans[0].name,
-            remainingSessions: 24,
-            gender: 'Female',
-            source: 'Instagram',
-            notes: 'Welcome member. Prefers morning slots.',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-          {
-            id: `mem_${Date.now()}_2`,
-            tenantId: accountId,
-            facilityId: branchId,
-            fullName: 'Sara Bouzid',
-            email: 'sara.b@yahoo.fr',
-            phoneNumber: '+213 661 44 55 66',
-            cardId: 'RFID-100202',
-            status: 'Active',
-            startDate: new Date().toISOString().split('T')[0],
-            expirationDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            membershipPlanId: samplePlans[1].id,
-            membershipPlanName: samplePlans[1].name,
-            remainingSessions: 999,
-            gender: 'Female',
-            source: 'Referral',
-            notes: 'VIP client. Enrolled in auto-renewal.',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        ];
-
-    const sampleLeads: RegistrationLead[] = params.category === 'pos_inventory'
-      ? []
-      : [
-          {
-            id: `lead_${Date.now()}`,
-            tenantId: accountId,
-            facilityId: branchId,
-            fullName: 'Yacine Brahimi',
-            email: 'yacine.b@gmail.com',
-            phoneNumber: '+213 770 99 88 77',
-            source: 'Website',
-            status: 'Pending',
-            preferredPlanId: samplePlans[0].id,
-            preferredPlanName: samplePlans[0].name,
-            notes: 'Requested facility tour and pricing inquiry.',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          },
-        ];
-
-    const sampleProducts: Product[] = [
-      {
-        id: `prod_${Date.now()}_1`,
-        tenantId: accountId,
-        facilityId: branchId,
-        name:
-          params.category === 'membership_session'
-            ? 'Mineral Water 500ml'
-            : params.category === 'appointment_service'
-            ? 'Argan Hair Serum 100ml'
-            : params.category === 'pos_inventory'
-            ? 'Specialty Roast Espresso'
-            : 'Billable Consulting Hour',
-        description: 'Standard retail item',
-        price: { amount: 150, currency: newBusinessConfig.currency || 'DZD' },
-        cost: { amount: 70, currency: newBusinessConfig.currency || 'DZD' },
-        stockQuantity: 48,
-        sku: 'AT-RET-01',
-        category: 'Beverage',
-        reorderLevel: 10,
-        isActive: true,
-        isPinned: true,
-      },
-    ];
+      category: params.category,
+      tradeId: requestedTradeId || newBusinessConfig.tradePresetId,
+      language: globalState.language || 'fr',
+      currency: newBusinessConfig.currency,
+      taxRate: newBusinessConfig.defaultTvaRate,
+    });
 
     const newCurrentUser: CurrentUser = {
       id: staffId,
@@ -26097,6 +25959,85 @@ function createAtriumActions() {
     return nextConfig;
   };
 
+  const applyTradePresetAction = (
+    tradeId: string,
+    options?: { replaceStarterFormules?: boolean }
+  ) => {
+    if (!ensureExecutiveGuard()) return null;
+    if (isTradeComingSoon(tradeId)) {
+      const preset = getTradePresetById(tradeId);
+      showToast(
+        preset.comingSoonReason?.[globalState.language || 'fr'] ||
+          ul(
+            'This specialty trade is marked Coming soon.',
+            'Ce métier spécialisé sera bientôt disponible.',
+            'هذا التخصص سيكون متاحاً قريباً.'
+          ),
+        'error'
+      );
+      return null;
+    }
+    const before = captureStoreSlices(['businessConfigs', 'categoryFormules']);
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const preset = getTradePresetById(tradeId, biz.category);
+    const nextConfig = applyTradePresetToBusinessConfig(
+      current,
+      preset,
+      globalState.language || 'fr'
+    );
+
+    let nextFormules = globalState.categoryFormules || [];
+    if (options?.replaceStarterFormules !== false) {
+      const seeded = buildTradeStarterSeed({
+        businessId: biz.id,
+        accountId: biz.accountId,
+        branchId: globalState.currentBranchId,
+        category: preset.category,
+        tradeId: preset.tradeId,
+        language: globalState.language || 'fr',
+        currency: nextConfig.currency,
+        taxRate: nextConfig.defaultTvaRate,
+      }).starterFormules;
+      const existingIds = new Set(seeded.map((s) => s.id));
+      nextFormules = [
+        ...seeded,
+        ...nextFormules.filter((f) => f.businessId !== biz.id && !existingIds.has(f.id)),
+      ];
+    }
+
+    globalState = {
+      ...globalState,
+      businessConfigs: {
+        ...(globalState.businessConfigs || {}),
+        [biz.id]: nextConfig,
+      },
+      categoryFormules: nextFormules,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      configService.upsertBusinessConfig(nextConfig).catch(() => {});
+    }
+
+    const after = captureStoreSlices(['businessConfigs', 'categoryFormules']);
+    registerUndoEntry({
+      vertical: 'settings',
+      operationType: 'edit',
+      summary: ul(
+        `Applied preset: ${preset.terminologyOverrides.en?.facility || tradeId}`,
+        `Préréglage appliqué : ${preset.terminologyOverrides.fr?.facility || tradeId}`,
+        `تم تطبيق الإعداد المهني: ${preset.terminologyOverrides.ar?.facility || tradeId}`
+      ),
+      entityLabel: preset.tradeId,
+      toastType: 'success',
+      undo: () => restoreStoreSlices(before),
+      redo: () => restoreStoreSlices(after),
+    });
+
+    return nextConfig;
+  };
+
   const dismissSetupBannerAction = () => {
     const current = selectCurrentBusinessConfigFromState(globalState);
     return updateBusinessConfigAction({
@@ -33416,6 +33357,7 @@ function createAtriumActions() {
     clearSettingsFocusSection: clearSettingsFocusSectionAction,
     updateBusinessIdentity: updateBusinessIdentityAction,
     updateBusinessConfig: updateBusinessConfigAction,
+    applyTradePreset: applyTradePresetAction,
     dismissSetupBanner: dismissSetupBannerAction,
     restoreSetupBanner: restoreSetupBannerAction,
     addMembershipPlan: addMembershipPlanAction,

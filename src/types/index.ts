@@ -6503,12 +6503,89 @@ export interface HomeSetupState {
   completedStepIds?: string[];
 }
 
+export type TradeAvailabilityStatus = 'ready' | 'coming_soon';
+
+export type TradeTerminologyKey =
+  | 'members'
+  | 'memberSingle'
+  | 'registration'
+  | 'plan'
+  | 'shop'
+  | 'scheduler'
+  | 'facility';
+
+export type TradeTerminologyOverride = Partial<Record<TradeTerminologyKey, string>>;
+
+export type TradeTerminologyOverridesByLang = Partial<Record<SupportedLanguage, TradeTerminologyOverride>>;
+
+export interface TradeDefaultServiceOrProduct {
+  code: string;
+  name: Record<SupportedLanguage, string>;
+  description: Record<SupportedLanguage, string>;
+  kind: 'formule' | 'product' | 'plan' | 'service';
+  priceAmount: number;
+  costAmount?: number;
+  ratePercent?: number;
+  durationValue?: number;
+  durationUnit?: FormuleDurationUnit;
+  skuPrefix?: string;
+  stockQuantity?: number;
+}
+
+export interface TradeFieldSetConfig {
+  requiredFields: string[];
+  optionalFields: string[];
+  hiddenFields: string[];
+}
+
+export interface TradeDocumentTemplateDefault {
+  docTitle: Record<SupportedLanguage, string>;
+  prefix: string;
+  paperSize: 'A4' | 'A5' | '80mm';
+  footerHint: Record<SupportedLanguage, string>;
+}
+
+export interface TradeChecklistItem {
+  id: string;
+  title: Record<SupportedLanguage, string>;
+  description: Record<SupportedLanguage, string>;
+  actionLabel: Record<SupportedLanguage, string>;
+  targetTab: SettingsTabId;
+}
+
+export interface TradePreset {
+  tradeId: string;
+  category: BusinessCategory;
+  availability: TradeAvailabilityStatus;
+  comingSoonReason?: Record<SupportedLanguage, string>;
+  pendingCapabilities?: string[];
+  terminologyOverrides: Record<SupportedLanguage, TradeTerminologyOverride>;
+  defaultServicesOrProducts: TradeDefaultServiceOrProduct[];
+  enabledModules: string[];
+  disabledModules: string[];
+  fieldSets: TradeFieldSetConfig;
+  defaultDocumentTemplates: TradeDocumentTemplateDefault;
+  defaultFiscalSettings: {
+    currency: CurrencyCode;
+    defaultTvaRate: number;
+    applyTimbreFiscal: boolean;
+    categorySettingsPatch: Partial<CategorySpecificSettings>;
+  };
+  onboardingChecklist: TradeChecklistItem[];
+}
+
 export interface BusinessCategoryConfig {
   id: string;
   accountId?: string;
   businessId: string;
   branchId?: string;
   category: BusinessCategory;
+  tradePresetId?: string;
+  enabledModules?: string[];
+  disabledModules?: string[];
+  terminologyOverrides?: TradeTerminologyOverridesByLang;
+  activeFieldSets?: TradeFieldSetConfig;
+  defaultDocumentTemplate?: TradeDocumentTemplateDefault;
   currency: CurrencyCode;
   defaultTvaRate: number; // 0, 9, or 19
   applyTimbreFiscal: boolean;

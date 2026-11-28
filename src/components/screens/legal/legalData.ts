@@ -36,6 +36,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, legalService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 
 function mergeLegalById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
   if (remote.length === 0) return prev;
@@ -957,6 +958,7 @@ export const useLegalData = () => {
     escrowAccounts,
     scfEntries,
     cashReceipts,
+    feeInvoices,
     dailyClosure,
   });
   latestRef.current = {
@@ -968,6 +970,7 @@ export const useLegalData = () => {
     escrowAccounts,
     scfEntries,
     cashReceipts,
+    feeInvoices,
     dailyClosure,
   };
 
@@ -1638,9 +1641,32 @@ export const useLegalData = () => {
 
     const updatedMap = new Map(built.updatedTimeEntries.map((u) => [u.id, u]));
     setTimeEntries((prev) => prev.map((t) => updatedMap.get(t.id) || t));
-    setFeeInvoices((prev) => [built.invoice, ...prev]);
 
-    void legalService.upsertFeeInvoice(built.invoice).catch(() => {});
+    const feeInvoicesContract = createCollectionContract<LegalFeeInvoice>({
+      table: 'legal_invoices',
+      vertical: 'legal_accounting',
+      getItems: () => latestRef.current.feeInvoices,
+      setItems: setFeeInvoices,
+      scope: {
+        getBusinessId: () => activeBusinessId,
+        getBranchId: () => activeBranchId,
+        getLanguage: () => language,
+        getActorStaffId: () => currentStaffId,
+        scopeItem: (entry) => withBranch(entry),
+      },
+      remote: {
+        upsert: (entry) => legalService.upsertFeeInvoice(entry),
+      },
+    });
+    void feeInvoicesContract.create(built.invoice, {
+      entityLabel: built.invoice.invoiceNumber,
+      summary: {
+        fr: `Note d'honoraires ${built.invoice.invoiceNumber} créée`,
+        en: `Fee invoice ${built.invoice.invoiceNumber} created`,
+        ar: `تم إنشاء فاتورة الأتعاب ${built.invoice.invoiceNumber}`,
+      },
+    });
+
     built.updatedTimeEntries.forEach((te) => {
       void legalService.upsertTimeEntry(te).catch(() => {});
     });
