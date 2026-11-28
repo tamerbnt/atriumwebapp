@@ -1202,9 +1202,40 @@ div[tabindex],
     max-width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
-    page-break-inside: avoid;
     background: #FFFFFF !important;
     color: #000000 !important;
+  }
+
+  .printable-document table,
+  article table,
+  #payslip-document table {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  .printable-document thead,
+  article thead,
+  #payslip-document thead {
+    display: table-header-group !important;
+  }
+
+  .printable-document tfoot,
+  article tfoot,
+  #payslip-document tfoot {
+    display: table-footer-group !important;
+  }
+
+  .printable-document tr,
+  article tr,
+  #payslip-document tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-format-80mm {
+    max-width: 80mm !important;
+    width: 80mm !important;
+    margin-inline: auto !important;
   }
 
   .printable-document:not(.preserve-border) {
@@ -1214,6 +1245,11 @@ div[tabindex],
   @page {
     margin: 10mm;
     size: auto;
+  }
+
+  @page a4 {
+    size: A4 portrait;
+    margin: 12mm;
   }
 
   /* Isolate active list pod when triggered from ListAdvancedMenuButton */

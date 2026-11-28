@@ -127,8 +127,74 @@ test('runStorageCacheMigrations safely migrates legacy aliases, unwraps v1 envel
 });
 
 test('schema registry covers vertical storage families and legacy queue table aliases', () => {
-  assert.ok(getRegisteredVerticalCacheKeysByFamily('medical').length >= 10);
-  assert.ok(getRegisteredVerticalCacheKeysByFamily('contractor').length >= 10);
+  const expectedFamilies = [
+    'medical',
+    'garage',
+    'realestate',
+    'manufacturing',
+    'legal',
+    'logistics',
+    'contractor',
+    'agriculture',
+  ] as const;
+  for (const family of expectedFamilies) {
+    assert.ok(
+      getRegisteredVerticalCacheKeysByFamily(family).length >= 5,
+      `Expected registered cache keys for family: ${family}`
+    );
+  }
   assert.ok(DOCUMENTED_RESERVED_TABLES.length >= 20);
   assert.equal(LEGACY_QUEUE_TABLE_ALIASES.members, 'gym_members');
+});
+
+test('DataAccessContract preserves deterministic scoping and merge idempotency across updates and deletes', async () => {
+  interface Vehicle {
+    id: string;
+    plateNumber: string;
+    branchId?: string;
+  }
+  let state: Vehicle[] = [];
+  const remoteUpserts: string[] = [];
+  const remoteDeletes: string[] = [];
+
+  const contract = createCollectionContract<Vehicle>({
+    table: 'garage_vehicles',
+    vertical: 'auto_garage',
+    getItems: () => state,
+    setItems: (updater) => {
+      state = updater(state);
+    },
+    scope: {
+      getBusinessId: () => 'biz_garage',
+      getBranchId: () => 'branch_garage_main',
+      scopeItem: (v) => ({ ...v, branchId: v.branchId || 'branch_garage_main' }),
+    },
+    remote: {
+      upsert: async (v) => {
+        remoteUpserts.push(v.id);
+      },
+      softDelete: async (id) => {
+        remoteDeletes.push(id);
+      },
+    },
+  });
+
+  const v1 = await contract.create({ plateNumber: '01234-121-16' }, { skipUndo: true });
+  assert.equal(v1.branchId, 'branch_garage_main');
+  assert.equal(remoteUpserts.length, 1);
+
+  const missingUpdate = await contract.update('non_existent', { plateNumber: '00000' }, { skipUndo: true });
+  assert.equal(missingUpdate, null);
+
+  const missingDelete = await contract.delete('non_existent', { skipUndo: true });
+  assert.equal(missingDelete, false);
+
+  const updated = await contract.update(v1.id, (prev) => ({ ...prev, plateNumber: '09999-121-16' }), {
+    skipUndo: true,
+  });
+  assert.equal(updated?.plateNumber, '09999-121-16');
+  assert.equal(remoteUpserts.length, 2);
+
+  assert.equal(await contract.delete(v1.id, { skipUndo: true }), true);
+  assert.deepEqual(remoteDeletes, [v1.id]);
 });

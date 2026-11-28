@@ -1972,11 +1972,11 @@ export const useContractorData = () => {
 
   const addSafetyIncident = (item: SafetyIncidentRecord) => {
     void safetyIncidentsContract.create(item, {
-      entityLabel: item.title || item.id,
+      entityLabel: item.description || item.id,
       summary: {
-        fr: `Incident HSE "${item.title || item.id}" enregistré`,
-        en: `HSE incident "${item.title || item.id}" recorded`,
-        ar: `تم تسجيل حادث السلامة "${item.title || item.id}"`,
+        fr: `Incident HSE "${item.description || item.id}" enregistré`,
+        en: `HSE incident "${item.description || item.id}" recorded`,
+        ar: `تم تسجيل حادث السلامة "${item.description || item.id}"`,
       },
     });
   };
@@ -1991,11 +1991,11 @@ export const useContractorData = () => {
         status: 'Resolved' as const,
       },
       {
-        entityLabel: target.title || id,
+        entityLabel: target.description || id,
         summary: {
-          fr: `Incident HSE "${target.title || id}" résolu`,
-          en: `HSE incident "${target.title || id}" resolved`,
-          ar: `تمت معالجة حادث السلامة "${target.title || id}"`,
+          fr: `Incident HSE "${target.description || id}" résolu`,
+          en: `HSE incident "${target.description || id}" resolved`,
+          ar: `تمت معالجة حادث السلامة "${target.description || id}"`,
         },
       }
     );

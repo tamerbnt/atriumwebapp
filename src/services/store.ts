@@ -402,6 +402,10 @@ import {
 } from '../utils/tradePresets';
 import { runStorageCacheMigrations } from '../utils/storageCacheMigration';
 import {
+  createCollectionContract,
+  type DataAccessContract,
+} from '../lib/dataAccessContract';
+import {
   applyFacilityAccentCssVars,
   cloneSnapshot,
   configureUndoToastBridge,
@@ -33473,6 +33477,64 @@ function createAtriumActions() {
 export function getGlobalState(): AppState {
   return globalState;
 }
+
+/**
+ * Group A Store Collection Contract Factory (Phase 5 Section 9).
+ * Exposes a uniform `DataAccessContract<T>` facade over centralized `globalState` slices
+ * without breaking legacy `atriumActions` or `useAtriumSelector` consumers.
+ */
+export function createStoreCollectionContract<T extends { id: string }>(params: {
+  table: string;
+  vertical: import('../types/index').UndoVerticalKey;
+  getSlice: (state: AppState) => T[];
+  setSlice: (state: AppState, next: T[]) => AppState;
+  remote?: {
+    upsert?: (item: T) => Promise<unknown>;
+    softDelete?: (id: string, staffId?: string) => Promise<unknown>;
+    restore?: (id: string, staffId?: string) => Promise<unknown>;
+  };
+}): DataAccessContract<T> {
+  return createCollectionContract<T>({
+    table: params.table,
+    vertical: params.vertical,
+    getItems: () => params.getSlice(globalState),
+    setItems: (updater) => {
+      const current = params.getSlice(globalState);
+      globalState = params.setSlice(globalState, updater(current));
+      notify();
+    },
+    scope: {
+      getBusinessId: () => globalState.currentBusinessId,
+      getBranchId: () => globalState.currentBranchId,
+      getLanguage: () => globalState.language,
+      getActorStaffId: () => globalState.currentUser?.id,
+    },
+    remote: params.remote,
+  });
+}
+
+export const atriumStoreContracts = {
+  members: createStoreCollectionContract<Member>({
+    table: 'gym_members',
+    vertical: 'membership_session',
+    getSlice: (s) => s.members || [],
+    setSlice: (s, next) => ({ ...s, members: next }),
+    remote: {
+      upsert: (member) => memberService.updateMember(member),
+      softDelete: (id, staffId) => memberService.deleteMember(id, staffId),
+    },
+  }),
+  leads: createStoreCollectionContract<RegistrationLead>({
+    table: 'gym_registration_leads',
+    vertical: 'membership_session',
+    getSlice: (s) => s.leads || [],
+    setSlice: (s, next) => ({ ...s, leads: next }),
+    remote: {
+      upsert: (lead) => memberService.createRegistrationRequest(lead),
+      softDelete: (id, staffId) => memberService.deleteLead(id, staffId),
+    },
+  }),
+} as const;
 
 export const atriumActions = createAtriumActions();
 export type AtriumActions = typeof atriumActions;

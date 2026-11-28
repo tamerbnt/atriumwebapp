@@ -47,6 +47,7 @@ import {
   runWithConcurrency,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 
 function mergeMfgById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
   if (!remoteItems || remoteItems.length === 0) return localItems;
@@ -1629,70 +1630,47 @@ export const useManufacturingData = () => {
   };
 
   // Raw Materials CRUD
-  const addMaterial = (mat: RawMaterialStockItem) => {
-    const scoped = withBranch(mat);
-    const snap = cloneSnapshot(scoped);
-    setMaterials((prev) => [scoped, ...prev]);
-    void manufacturingService.upsertRawMaterial(scoped).catch(() => {});
-
-    registerUndoEntry({
-      vertical: 'manufacturing_production',
-      operationType: 'create',
-      businessId: activeBusinessId,
-      branchId: activeBranchId,
-      entityLabel: scoped.name,
-      summary: pickLocalizedText(language, {
-        fr: `Matière première ${scoped.name} ajoutée`,
-        en: `Raw material ${scoped.name} added`,
-        ar: `تمت إضافة المادة الخام ${scoped.name}`,
+  const materialsContract = useMemo(
+    () =>
+      createCollectionContract<RawMaterialStockItem>({
+        table: 'mfg_raw_materials',
+        vertical: 'manufacturing_production',
+        getItems: () => latestRef.current.materials,
+        setItems: setMaterials,
+        scope: {
+          getBusinessId: () => activeBusinessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => manufacturingService.upsertRawMaterial(entry),
+        },
       }),
-      undo: () => {
-        setMaterials((prev) => prev.filter((m) => m.id !== snap.id));
-        void syncCoordinator.softDeleteRow('mfg_raw_materials', snap.id, currentStaffId).catch(() => {});
-      },
-      redo: () => {
-        const re = cloneSnapshot(snap);
-        setMaterials((prev) => (prev.some((m) => m.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('mfg_raw_materials', re.id, currentStaffId)
-          .then(() => manufacturingService.upsertRawMaterial(re))
-          .catch(() => {});
+    [activeBusinessId, activeBranchId, currentStaffId, language]
+  );
+
+  const addMaterial = (mat: RawMaterialStockItem) => {
+    void materialsContract.create(mat, {
+      entityLabel: mat.name,
+      summary: {
+        fr: `Matière première ${mat.name} ajoutée`,
+        en: `Raw material ${mat.name} added`,
+        ar: `تمت إضافة المادة الخام ${mat.name}`,
       },
     });
   };
 
   const updateMaterial = (mat: RawMaterialStockItem) => {
-    const scoped = withBranch(mat);
-    const existing = latestRef.current.materials.find((m) => m.id === mat.id);
-    const prevSnap = existing ? cloneSnapshot(existing) : null;
-    const nextSnap = cloneSnapshot(scoped);
-    setMaterials((prev) => prev.map((m) => (m.id === mat.id ? scoped : m)));
-    void manufacturingService.upsertRawMaterial(scoped).catch(() => {});
-
-    if (prevSnap) {
-      registerUndoEntry({
-        vertical: 'manufacturing_production',
-        operationType: 'edit',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: nextSnap.name,
-        summary: pickLocalizedText(language, {
-          fr: `Matière ${nextSnap.name} mise à jour`,
-          en: `Raw material ${nextSnap.name} updated`,
-          ar: `تم تحديث المادة الخام ${nextSnap.name}`,
-        }),
-        undo: () => {
-          const prevCopy = cloneSnapshot(prevSnap);
-          setMaterials((prev) => prev.map((m) => (m.id === prevCopy.id ? prevCopy : m)));
-          void manufacturingService.upsertRawMaterial(withBranch(prevCopy)).catch(() => {});
-        },
-        redo: () => {
-          const nextCopy = cloneSnapshot(nextSnap);
-          setMaterials((prev) => prev.map((m) => (m.id === nextCopy.id ? nextCopy : m)));
-          void manufacturingService.upsertRawMaterial(nextCopy).catch(() => {});
-        },
-      });
-    }
+    void materialsContract.update(mat.id, mat, {
+      entityLabel: mat.name,
+      summary: {
+        fr: `Matière ${mat.name} mise à jour`,
+        en: `Raw material ${mat.name} updated`,
+        ar: `تم تحديث المادة الخام ${mat.name}`,
+      },
+    });
   };
 
   // Transfer Vouchers CRUD

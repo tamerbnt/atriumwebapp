@@ -34,6 +34,7 @@ import {
   runWithConcurrency,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 import {
   NgapActDefinition,
   NGAP_ACT_DEFINITIONS,
@@ -1533,103 +1534,62 @@ export const useMedicalData = () => {
   };
 
   // Actions
-  const addPatient = (patient: MedicalPatient) => {
-    const scoped = withBranch(patient);
-    const snap = cloneSnapshot(scoped);
-    setPatients((prev) => [scoped, ...prev]);
-    void medicalService.upsertPatient(scoped).catch(() => {});
-
-    registerUndoEntry({
-      vertical: 'medical_clinic',
-      operationType: 'create',
-      businessId: medCtx.businessId,
-      branchId: activeBranchId,
-      entityLabel: scoped.fullName,
-      summary: pickLocalizedText(language, {
-        fr: `Patient ${scoped.fullName} ajouté`,
-        en: `Patient ${scoped.fullName} added`,
-        ar: `تمت إضافة المريض ${scoped.fullName}`,
+  const patientsContract = useMemo(
+    () =>
+      createCollectionContract<MedicalPatient>({
+        table: 'medical_patients',
+        vertical: 'medical_clinic',
+        getItems: () => latestRef.current.patients,
+        setItems: setPatients,
+        scope: {
+          getBusinessId: () => medCtx.businessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => medicalService.upsertPatient(entry),
+          softDelete: (id, actorId) => medicalService.deletePatient(id, actorId),
+        },
       }),
-      undo: () => {
-        setPatients((prev) => prev.filter((p) => p.id !== snap.id));
-        void medicalService.deletePatient(snap.id, currentStaffId).catch(() => {});
-      },
-      redo: () => {
-        const re = cloneSnapshot(snap);
-        setPatients((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('medical_patients', re.id, currentStaffId)
-          .then(() => medicalService.upsertPatient(re))
-          .catch(() => {});
+    [medCtx.businessId, activeBranchId, currentStaffId, language]
+  );
+
+  const addPatient = (patient: MedicalPatient) => {
+    void patientsContract.create(patient, {
+      entityLabel: patient.fullName,
+      summary: {
+        fr: `Patient ${patient.fullName} ajouté`,
+        en: `Patient ${patient.fullName} added`,
+        ar: `تمت إضافة المريض ${patient.fullName}`,
       },
     });
   };
 
   const updatePatient = (updated: MedicalPatient) => {
-    const scoped = withBranch(updated);
-    const existing = latestRef.current.patients.find((p) => p.id === updated.id);
-    const prevSnap = existing ? cloneSnapshot(existing) : null;
-    const nextSnap = cloneSnapshot(scoped);
-    setPatients((prev) => prev.map((p) => (p.id === updated.id ? scoped : p)));
-    void medicalService.upsertPatient(scoped).catch(() => {});
-
-    if (prevSnap) {
-      registerUndoEntry({
-        vertical: 'medical_clinic',
-        operationType: 'edit',
-        businessId: medCtx.businessId,
-        branchId: activeBranchId,
-        entityLabel: nextSnap.fullName,
-        summary: pickLocalizedText(language, {
-          fr: `Dossier patient ${nextSnap.fullName} modifié`,
-          en: `Patient ${nextSnap.fullName} updated`,
-          ar: `تم تعديل ملف المريض ${nextSnap.fullName}`,
-        }),
-        undo: () => {
-          const prevCopy = cloneSnapshot(prevSnap);
-          setPatients((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
-          void medicalService.upsertPatient(prevCopy).catch(() => {});
-        },
-        redo: () => {
-          const nextCopy = cloneSnapshot(nextSnap);
-          setPatients((prev) => prev.map((p) => (p.id === nextCopy.id ? nextCopy : p)));
-          void medicalService.upsertPatient(nextCopy).catch(() => {});
-        },
-      });
-    }
+    void patientsContract.update(updated.id, updated, {
+      entityLabel: updated.fullName,
+      summary: {
+        fr: `Dossier patient ${updated.fullName} modifié`,
+        en: `Patient ${updated.fullName} updated`,
+        ar: `تم تعديل ملف المريض ${updated.fullName}`,
+      },
+    });
   };
 
   const deletePatient = (id: string) => {
-    const idx = latestRef.current.patients.findIndex((p) => p.id === id);
-    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.patients[idx]) : null;
-    setPatients((prev) => prev.filter((p) => p.id !== id));
-    void medicalService.deletePatient(id, currentStaffId).catch(() => {});
-
-    if (existing) {
-      registerUndoEntry({
-        vertical: 'medical_clinic',
-        operationType: 'delete',
-        businessId: medCtx.businessId,
-        branchId: activeBranchId,
-        entityLabel: existing.fullName,
-        summary: pickLocalizedText(language, {
-          fr: `Patient ${existing.fullName} supprimé`,
-          en: `Patient ${existing.fullName} deleted`,
-          ar: `تم حذف المريض ${existing.fullName}`,
-        }),
-        undo: () => {
-          restoreAt(setPatients, existing, idx);
-          void syncCoordinator
-            .restoreRow('medical_patients', existing.id, currentStaffId)
-            .then(() => medicalService.upsertPatient(cloneSnapshot(existing)))
-            .catch(() => {});
-        },
-        redo: () => {
-          setPatients((prev) => prev.filter((p) => p.id !== existing.id));
-          void medicalService.deletePatient(existing.id, currentStaffId).catch(() => {});
-        },
-      });
-    }
+    const existing = latestRef.current.patients.find((p) => p.id === id);
+    void patientsContract.delete(id, {
+      entityLabel: existing?.fullName || id,
+      summary: existing
+        ? {
+            fr: `Patient ${existing.fullName} supprimé`,
+            en: `Patient ${existing.fullName} deleted`,
+            ar: `تم حذف المريض ${existing.fullName}`,
+          }
+        : undefined,
+    });
   };
 
   const deletePractitioner = (id: string) => {

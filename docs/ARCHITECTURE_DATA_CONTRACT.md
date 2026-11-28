@@ -28,10 +28,17 @@ Both Group A slices and Group B hooks converge onto a single `DataAccessContract
 - `subscribe(listener)`: Emits reactive updates on any local mutation or remote hydration.
 
 ### Incremental Migration Status
-- **Migrated Slices**:
-  - Group B `construction_contractor`: `btp_safety_incidents` (`reportSafetyIncident`, `resolveSafetyIncident`) wired via `createCollectionContract` in `src/components/screens/contractor/contractorData.ts`.
-  - Group B `legal_accounting`: `legal_invoices` (`createFeeInvoice` / `markFeeInvoicePaid`) wired via `createCollectionContract` in `src/components/screens/legal/legalData.ts`.
-  - Remaining Group B hooks share identical `registerUndoEntry` + `useIdlePersist` + `syncCoordinator` primitives and can adopt `createCollectionContract` entity-by-entity without big-bang rewrites.
+- **Group B (8 / 8 Vertical Hooks Wired via `createCollectionContract`)**:
+  - `medical_clinic` (`src/components/screens/medical/medicalData.ts`): `medical_patients` (`addPatient`, `updatePatient`, `deletePatient`)
+  - `auto_garage` (`src/components/screens/garage/garageData.ts`): `garage_vehicles` (`addVehicle`, `updateVehicle`, `deleteVehicle`)
+  - `real_estate` (`src/components/screens/realestate/realEstateData.ts`): `re_properties` (`addProperty`, `updateProperty`, `deleteProperty`)
+  - `manufacturing_production` (`src/components/screens/manufacturing/manufacturingData.ts`): `mfg_raw_materials` (`addMaterial`, `updateMaterial`)
+  - `legal_accounting` (`src/components/screens/legal/legalData.ts`): `legal_invoices` (`generateFeeInvoiceFromEntries`)
+  - `logistics_delivery` (`src/components/screens/logistics/logisticsData.ts`): `logistics_parcels` (`addShipment`, `updateShipment`, `deleteShipment`)
+  - `construction_contractor` (`src/components/screens/contractor/contractorData.ts`): `btp_safety_incidents` (`addSafetyIncident`, `resolveSafetyIncident`)
+  - `agriculture_farming` (`src/components/screens/agriculture/agricultureData.ts`): `agri_parcels` (`addParcel`, `updateParcel`, `deleteParcel`)
+- **Group A Reactive Store Bridge (`src/services/store.ts`)**:
+  - Exported `createStoreCollectionContract` and `atriumStoreContracts` (`members` -> `gym_members`, `leads` -> `gym_registration_leads`) providing `DataAccessContract<T>` CRUD, Undo/Redo, and offline sync parity directly over `globalState` without breaking legacy `atriumActions` or `useAtriumSelector` callers.
 
 ---
 

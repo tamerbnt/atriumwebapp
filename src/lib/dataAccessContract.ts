@@ -3,7 +3,7 @@ import {
   pickLocalizedText,
   registerUndoEntry,
 } from '../services/undoEngine';
-import type { SupportedLanguage, UndoVertical } from '../types/index';
+import type { SupportedLanguage, UndoVerticalKey } from '../types/index';
 import { toValidUuid } from './supabase/client';
 import { syncCoordinator } from './supabase/syncCoordinator';
 
@@ -48,7 +48,7 @@ export interface CreateCollectionContractConfig<T extends { id: string }> {
   /** Canonical PostgreSQL table name */
   table: string;
   /** Vertical identifier for undo stack grouping */
-  vertical: UndoVertical;
+  vertical: UndoVerticalKey;
   /** Read current state snapshot */
   getItems: () => T[];
   /** Replace collection state cleanly */
@@ -124,7 +124,11 @@ export function createCollectionContract<T extends { id: string }>(
         return;
       }
       const payload = config.toDbRow ? config.toDbRow(item) : (item as unknown as Record<string, unknown>);
-      await syncCoordinator.mutateOrQueueUpsert(config.table, payload, options?.syncContext);
+      await syncCoordinator.mutateOrQueueUpsert(
+        config.table,
+        payload,
+        options?.entityLabel ? { entityLabel: options.entityLabel } : undefined
+      );
     } catch {
       // Errors are queued/logged inside syncCoordinator
     }
@@ -194,11 +198,13 @@ export function createCollectionContract<T extends { id: string }>(
           entityLabel: options?.entityLabel || created.id,
           summary: pickLocalizedText(
             lang,
-            options?.summary || {
-              fr: `Création (${config.table})`,
-              en: `Created (${config.table})`,
-              ar: `تم الإنشاء (${config.table})`,
-            }
+            options?.summary
+              ? { ...options.summary, ar: options.summary.ar ?? options.summary.fr }
+              : {
+                  fr: `Création (${config.table})`,
+                  en: `Created (${config.table})`,
+                  ar: `تم الإنشاء (${config.table})`,
+                }
           ),
           undo: () => {
             config.setItems((prev) => prev.filter((item) => item.id !== snapshot.id));
@@ -250,11 +256,13 @@ export function createCollectionContract<T extends { id: string }>(
           entityLabel: options?.entityLabel || id,
           summary: pickLocalizedText(
             lang,
-            options?.summary || {
-              fr: `Mise à jour (${config.table})`,
-              en: `Updated (${config.table})`,
-              ar: `تم التحديث (${config.table})`,
-            }
+            options?.summary
+              ? { ...options.summary, ar: options.summary.ar ?? options.summary.fr }
+              : {
+                  fr: `Mise à jour (${config.table})`,
+                  en: `Updated (${config.table})`,
+                  ar: `تم التحديث (${config.table})`,
+                }
           ),
           undo: () => {
             const restored = cloneSnapshot(beforeSnapshot);
@@ -300,11 +308,13 @@ export function createCollectionContract<T extends { id: string }>(
           entityLabel: options?.entityLabel || id,
           summary: pickLocalizedText(
             lang,
-            options?.summary || {
-              fr: `Suppression (${config.table})`,
-              en: `Deleted (${config.table})`,
-              ar: `تم الحذف (${config.table})`,
-            }
+            options?.summary
+              ? { ...options.summary, ar: options.summary.ar ?? options.summary.fr }
+              : {
+                  fr: `Suppression (${config.table})`,
+                  en: `Deleted (${config.table})`,
+                  ar: `تم الحذف (${config.table})`,
+                }
           ),
           undo: () => {
             const restored = cloneSnapshot(beforeSnapshot);

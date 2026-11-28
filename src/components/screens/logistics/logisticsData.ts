@@ -30,6 +30,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, logisticsService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 
 export function nextLogisticsSequentialCode(docKey: string, prefix: string, pad = 5): string {
   const year = new Date().getFullYear();
@@ -1022,103 +1023,62 @@ export const useLogisticsData = () => {
     });
   };
 
-  const addShipment = (shipment: LogisticsShipment) => {
-    const scoped = withBranch(shipment);
-    const snap = cloneSnapshot(scoped);
-    setShipments((prev) => [scoped, ...prev]);
-    void logisticsService.upsertShipment(scoped).catch(() => {});
-
-    registerUndoEntry({
-      vertical: 'logistics_delivery',
-      operationType: 'create',
-      businessId: activeBusinessId,
-      branchId: activeBranchId,
-      entityLabel: scoped.trackingCode,
-      summary: pickLocalizedText(language, {
-        fr: `Colis ${scoped.trackingCode} créé`,
-        en: `Shipment ${scoped.trackingCode} created`,
-        ar: `تم إنشاء الطرد ${scoped.trackingCode}`,
+  const shipmentsContract = useMemo(
+    () =>
+      createCollectionContract<LogisticsShipment>({
+        table: 'logistics_parcels',
+        vertical: 'logistics_delivery',
+        getItems: () => latestRef.current.shipments,
+        setItems: setShipments,
+        scope: {
+          getBusinessId: () => activeBusinessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => logisticsService.upsertShipment(entry),
+          softDelete: (id, actorId) => logisticsService.deleteShipment(id, actorId),
+        },
       }),
-      undo: () => {
-        setShipments((prev) => prev.filter((s) => s.id !== snap.id));
-        void logisticsService.deleteShipment(snap.id, currentStaffId).catch(() => {});
-      },
-      redo: () => {
-        const re = cloneSnapshot(snap);
-        setShipments((prev) => (prev.some((s) => s.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('logistics_parcels', re.id, currentStaffId)
-          .then(() => logisticsService.upsertShipment(re))
-          .catch(() => {});
+    [activeBusinessId, activeBranchId, currentStaffId, language]
+  );
+
+  const addShipment = (shipment: LogisticsShipment) => {
+    void shipmentsContract.create(shipment, {
+      entityLabel: shipment.trackingCode,
+      summary: {
+        fr: `Colis ${shipment.trackingCode} créé`,
+        en: `Shipment ${shipment.trackingCode} created`,
+        ar: `تم إنشاء الطرد ${shipment.trackingCode}`,
       },
     });
   };
 
   const updateShipment = (shipment: LogisticsShipment) => {
-    const scoped = withBranch(shipment);
-    const existing = latestRef.current.shipments.find((s) => s.id === scoped.id);
-    const prevSnap = existing ? cloneSnapshot(existing) : null;
-    const nextSnap = cloneSnapshot(scoped);
-    setShipments((prev) => prev.map((s) => (s.id === scoped.id ? scoped : s)));
-    void logisticsService.upsertShipment(scoped).catch(() => {});
-
-    if (prevSnap) {
-      registerUndoEntry({
-        vertical: 'logistics_delivery',
-        operationType: 'edit',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: nextSnap.trackingCode,
-        summary: pickLocalizedText(language, {
-          fr: `Colis ${nextSnap.trackingCode} modifié`,
-          en: `Shipment ${nextSnap.trackingCode} updated`,
-          ar: `تم تعديل الطرد ${nextSnap.trackingCode}`,
-        }),
-        undo: () => {
-          const prevCopy = cloneSnapshot(prevSnap);
-          setShipments((prev) => prev.map((s) => (s.id === prevCopy.id ? prevCopy : s)));
-          void logisticsService.upsertShipment(withBranch(prevCopy)).catch(() => {});
-        },
-        redo: () => {
-          const nextCopy = cloneSnapshot(nextSnap);
-          setShipments((prev) => prev.map((s) => (s.id === nextCopy.id ? nextCopy : s)));
-          void logisticsService.upsertShipment(nextCopy).catch(() => {});
-        },
-      });
-    }
+    void shipmentsContract.update(shipment.id, shipment, {
+      entityLabel: shipment.trackingCode,
+      summary: {
+        fr: `Colis ${shipment.trackingCode} modifié`,
+        en: `Shipment ${shipment.trackingCode} updated`,
+        ar: `تم تعديل الطرد ${shipment.trackingCode}`,
+      },
+    });
   };
 
   const deleteShipment = (id: string) => {
-    const idx = latestRef.current.shipments.findIndex((s) => s.id === id);
-    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.shipments[idx]) : null;
-    setShipments((prev) => prev.filter((s) => s.id !== id));
-    void logisticsService.deleteShipment(id, currentStaffId).catch(() => {});
-
-    if (existing) {
-      registerUndoEntry({
-        vertical: 'logistics_delivery',
-        operationType: 'delete',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: existing.trackingCode,
-        summary: pickLocalizedText(language, {
-          fr: `Colis ${existing.trackingCode} supprimé`,
-          en: `Shipment ${existing.trackingCode} deleted`,
-          ar: `تم حذف الطرد ${existing.trackingCode}`,
-        }),
-        undo: () => {
-          restoreAt(setShipments, existing, idx);
-          void syncCoordinator
-            .restoreRow('logistics_parcels', existing.id, currentStaffId)
-            .then(() => logisticsService.upsertShipment(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
-        },
-        redo: () => {
-          setShipments((prev) => prev.filter((s) => s.id !== existing.id));
-          void logisticsService.deleteShipment(existing.id, currentStaffId).catch(() => {});
-        },
-      });
-    }
+    const existing = latestRef.current.shipments.find((s) => s.id === id);
+    void shipmentsContract.delete(id, {
+      entityLabel: existing?.trackingCode || id,
+      summary: existing
+        ? {
+            fr: `Colis ${existing.trackingCode} supprimé`,
+            en: `Shipment ${existing.trackingCode} deleted`,
+            ar: `تم حذف الطرد ${existing.trackingCode}`,
+          }
+        : undefined,
+    });
   };
 
   const updateShipmentStatus = (id: string, status: LogisticsShipment['status']) => {

@@ -45,6 +45,7 @@ import {
   runWithConcurrency,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 
 function mergeReById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
   if (!remoteItems || remoteItems.length === 0) return localItems;
@@ -1224,103 +1225,62 @@ export const useRealEstateData = () => {
   };
 
   // Operations
-  const addProperty = (prop: RealEstateProperty) => {
-    const scoped = withBranch(prop);
-    const snap = cloneSnapshot(scoped);
-    setProperties((prev) => [scoped, ...prev]);
-    void realEstateService.upsertProperty(scoped).catch(() => {});
-
-    registerUndoEntry({
-      vertical: 'real_estate',
-      operationType: 'create',
-      businessId: activeBusinessId,
-      branchId: activeBranchId,
-      entityLabel: scoped.title,
-      summary: pickLocalizedText(language, {
-        fr: `Bien "${scoped.title}" ajouté`,
-        en: `Property "${scoped.title}" added`,
-        ar: `تمت إضافة العقار "${scoped.title}"`,
+  const propertiesContract = useMemo(
+    () =>
+      createCollectionContract<RealEstateProperty>({
+        table: 're_properties',
+        vertical: 'real_estate',
+        getItems: () => latestRef.current.properties,
+        setItems: setProperties,
+        scope: {
+          getBusinessId: () => activeBusinessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => realEstateService.upsertProperty(entry),
+          softDelete: (id, actorId) => realEstateService.deleteProperty(id, actorId),
+        },
       }),
-      undo: () => {
-        setProperties((prev) => prev.filter((p) => p.id !== snap.id));
-        void realEstateService.deleteProperty(snap.id, currentStaffId).catch(() => {});
-      },
-      redo: () => {
-        const re = cloneSnapshot(snap);
-        setProperties((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('re_properties', re.id, currentStaffId)
-          .then(() => realEstateService.upsertProperty(re))
-          .catch(() => {});
+    [activeBusinessId, activeBranchId, currentStaffId, language]
+  );
+
+  const addProperty = (prop: RealEstateProperty) => {
+    void propertiesContract.create(prop, {
+      entityLabel: prop.title,
+      summary: {
+        fr: `Bien "${prop.title}" ajouté`,
+        en: `Property "${prop.title}" added`,
+        ar: `تمت إضافة العقار "${prop.title}"`,
       },
     });
   };
 
   const updateProperty = (prop: RealEstateProperty) => {
-    const scoped = withBranch(prop);
-    const existing = latestRef.current.properties.find((p) => p.id === prop.id);
-    const prevSnap = existing ? cloneSnapshot(existing) : null;
-    const nextSnap = cloneSnapshot(scoped);
-    setProperties((prev) => prev.map((p) => (p.id === prop.id ? scoped : p)));
-    void realEstateService.upsertProperty(scoped).catch(() => {});
-
-    if (prevSnap) {
-      registerUndoEntry({
-        vertical: 'real_estate',
-        operationType: 'edit',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: nextSnap.title,
-        summary: pickLocalizedText(language, {
-          fr: `Bien "${nextSnap.title}" modifié`,
-          en: `Property "${nextSnap.title}" updated`,
-          ar: `تم تعديل العقار "${nextSnap.title}"`,
-        }),
-        undo: () => {
-          const prevCopy = cloneSnapshot(prevSnap);
-          setProperties((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
-          void realEstateService.upsertProperty(withBranch(prevCopy)).catch(() => {});
-        },
-        redo: () => {
-          const nextCopy = cloneSnapshot(nextSnap);
-          setProperties((prev) => prev.map((p) => (p.id === nextCopy.id ? nextCopy : p)));
-          void realEstateService.upsertProperty(nextCopy).catch(() => {});
-        },
-      });
-    }
+    void propertiesContract.update(prop.id, prop, {
+      entityLabel: prop.title,
+      summary: {
+        fr: `Bien "${prop.title}" modifié`,
+        en: `Property "${prop.title}" updated`,
+        ar: `تم تعديل العقار "${prop.title}"`,
+      },
+    });
   };
 
   const deleteProperty = (id: string) => {
-    const idx = latestRef.current.properties.findIndex((p) => p.id === id);
-    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.properties[idx]) : null;
-    setProperties((prev) => prev.filter((p) => p.id !== id));
-    void realEstateService.deleteProperty(id, currentStaffId).catch(() => {});
-
-    if (existing) {
-      registerUndoEntry({
-        vertical: 'real_estate',
-        operationType: 'delete',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: existing.title,
-        summary: pickLocalizedText(language, {
-          fr: `Bien "${existing.title}" supprimé`,
-          en: `Property "${existing.title}" deleted`,
-          ar: `تم حذف العقار "${existing.title}"`,
-        }),
-        undo: () => {
-          restoreAt(setProperties, existing, idx);
-          void syncCoordinator
-            .restoreRow('re_properties', existing.id, currentStaffId)
-            .then(() => realEstateService.upsertProperty(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
-        },
-        redo: () => {
-          setProperties((prev) => prev.filter((p) => p.id !== existing.id));
-          void realEstateService.deleteProperty(existing.id, currentStaffId).catch(() => {});
-        },
-      });
-    }
+    const existing = latestRef.current.properties.find((p) => p.id === id);
+    void propertiesContract.delete(id, {
+      entityLabel: existing?.title || id,
+      summary: existing
+        ? {
+            fr: `Bien "${existing.title}" supprimé`,
+            en: `Property "${existing.title}" deleted`,
+            ar: `تم حذف العقار "${existing.title}"`,
+          }
+        : undefined,
+    });
   };
 
   const addMandate = (mandate: RealEstateMandate) => {

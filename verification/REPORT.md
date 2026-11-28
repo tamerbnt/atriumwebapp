@@ -1,38 +1,121 @@
-# Atrium ERP & CRM — Independent Verification Report (Gate 5 Audit)
+# Atrium ERP & CRM — Phase 1 (Trust) Independent Verification Report
 
-**Date**: 2026-11-26  
-**Status**: **STOPPED AT SECTION 1 (INPUT INTAKE CHECK)** — **NO-GO** (Remediation incomplete; required pre-audit inputs missing)  
-**Repo Mutation Check**: Zero edits, fixes, commits, or deletions made to the application repository.
-
----
-
-## Section 1 — Pre-Audit Input Check
-
-Per Section 1 of the Independent Verification Prompt: *"If any of these is missing, stop and say so. Do not reconstruct them."*
-
-### Present Inputs Observed
-1. **Implementation Plan (non-root path)**: `/public/assets/aistudio/implementation_plan__16__7beaf827.md` (5 gates, Confirmed Decisions 1–5, Phase 1 Migration Manifest; note `/implementation_plan.md` does not exist at repo root).
-2. **Master Remediation Prompt (Sections 0–15)**: `/public/assets/aistudio/Paste_November_24__2026_-_8_53PM_d817e55d` (duplicate copy at `..._8_54PM_d817e55d`).
-3. **Atrium Catalog Document**: `/docs/VERTICAL_CATALOG.md`.
-4. **Partial Remediation Log**: `/REMEDIATION_LOG.md` (records Steps 0, 1, 2, 3, 4, and 5 only).
-5. **Migrations, Rollbacks, CI & Guards (Steps 0–5)**:
-   - `supabase/migrations/` & `supabase/rollbacks/` (`202611180001` through `202611250001`).
-   - `.github/workflows/ci-db-hardening.yml`
-   - `scripts/ci/phase1-guards.mjs`, `scripts/ci/phase1-guards-baseline.json`
-   - `scripts/db/test_rls_rpc_triggers.sql`
-
-### Missing / Incomplete Inputs (Blocking Audit Start)
-1. **Git Repository & Commit History (`git log` from Step 0 baseline commit to HEAD)**:
-   - Running `git status` / `git log` in `/app/applet` returns `fatal: not a git repository (or any of the parent directories): .git`.
-   - Without `.git` and commit history, Pass A (`A1`, `A2` baseline checkout comparison, `A4` chronology/commit message format, `A5` empty-diff checks), Pass B (`12.5` guard history), Pass D (baseline vs `5.5`/`5.9` golden matrix commit diff), and isolated scratch git-worktree mutation probing (Pass I) cannot be audited from repository history.
-2. **Phase 1 Exit Report & Steps 6, 7a, 7b, and 8 Artifacts**:
-   - The audit is defined to run **after Step 8 (the Phase 1 Exit Report)** and before Gate 5 approval.
-   - `REMEDIATION_LOG.md` ends at **Step 5 (Section 3)**; Steps **6** (`1.1`–`1.6`: e.g., `pos_cash_sessions`, `pos_refund_with_stock`), **7a** (Migration Dry-Run Inspector), **7b** (payroll backfill + `approve_payroll_run`), and **8** (Exit Report + default-blocking CI guards) have not been implemented or logged yet.
-3. **Standalone Step 0 Verification Table & Full Gate 1–4 Approval Records**:
-   - `REMEDIATION_LOG.md` contains Gate 1 condition notes, Gate 2 resolution notes, and Gate 3 checklist notes, but lacks a complete Step 0 per-item (`CONFIRMED` / `ALREADY FIXED` / `NOT FOUND`) verification table and Gate 4 approval record (Gate 4 has not been reached).
+**Audit Date**: 2026-11-28  
+**Role**: Independent QA & Security Auditor (Read-Only on Working Tree)  
+**Scope**: Phase 1 (Trust) Remediation (`implementation_plan__16__7beaf827.md`, Master Prompt Sections 0–15, `REMEDIATION_LOG.md`, `VERTICAL_CATALOG.md`)  
+**Current Audit Status**: **IN PROGRESS** — Passes A, B, C, D, E recorded; Passes F, G, H, I executing sequentially.  
+**Provisional Verdict**: **NO-GO** (Multiple confirmed `Blocker` / `Major` failures in process governance, static guard bypasses, live hardcoded fallbacks, and duplicate routing).
 
 ---
 
-## Next Step Required Before Re-Running This Audit
-1. Complete **Step 6**, **Step 7a → Gate 4 approval → Step 7b**, and **Step 8 (Phase 1 Exit Report)** in a tracked git repository with commits from the Step 0 baseline to HEAD.
-2. Provide or commit the Step 0 item-level verification table, Gate 1–4 approval records, `implementation_plan.md` at its expected path (or confirm `/public/assets/aistudio/implementation_plan__16__7beaf827.md`), and the **Phase 1 Exit Report**, then re-run the independent verification prompt.
+## Pass A — Process, Repo Hygiene, Gates & Confirmed Decisions
+
+### A1. Repo State, Missing Artifacts & Scope Drift
+| Check | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| Clean git history & per-item commits (`fix(<vertical\|all>): <ID> <summary>`) | **NOT VERIFIABLE** / **FAIL** | **Major** | `.git` directory is absent in `/app/applet` (GitHub import snapshot without git history). Cannot verify Step 0 baseline commit hash, branch, or per-item commit discipline. |
+| Required inputs in expected root paths | **PARTIAL** | **Major** | Root `/implementation_plan.md` is missing (only present at `/public/assets/aistudio/implementation_plan__16__7beaf827.md` and `implementation_plan__9__8f789d31.md`). Master prompt archived at `/public/assets/aistudio/Paste_November_24__2026_-_8_53PM_d817e55d`. |
+| Step 0 verification table (`1.1`–`5.11` as `CONFIRMED` / `ALREADY FIXED` / `NOT FOUND`) | **FAIL** | **Major** | `REMEDIATION_LOG.md` summarizes Step 0 scans (`acc_01`, `edu_attendance` duplicates, `3.12`) without the full item-by-item `1.1–5.11` verification matrix. |
+| Gates 1–4 human-in-the-loop approvals before proceeding | **FAIL** | **Blocker** | `REMEDIATION_LOG.md` marks Gate 1–4 as self-recorded status notes with no owner sign-off records, no owner response to the `3.12` CMUP question (Gate 1), and no Gate 4 real-device dry-run exported report before Step 7b write was enabled. |
+| Gate 5 ordering (Phase 1 exit before Phase 2) | **FAIL** | **Blocker** | Phases 2–5 (`supabase/migrations/202611270001` through `202611280017`, `38` SQL + `.down.sql` pairs) were already merged into the codebase prior to Gate 5 sign-off. |
+| `5.11` Zero unapproved deletions rule | **FAIL** | **Blocker** | All 17 orphan candidate files (#1–#17 in `REMEDIATION_LOG.md:315-331`, e.g. `ToastContainer.tsx`, `GoogleOAuthGuideModal.tsx`, `AppleOverscrollContainer.tsx`, `StaffSubTabSwitcher.tsx`, `MemberKineticRow.tsx`, `ActionNode.tsx`, `ConfirmDialog.tsx`, `FilterCapsules.tsx`, `SearchBox.tsx`, `StatTile.tsx`, `membership/components/*`) **are deleted** from disk, directly contradicting `REMEDIATION_LOG.md:309, 386, 477, 811` ("Zero Deleted, Pending Approval" / "zero unapproved deletions made"). Only #18–#20 (`Keep`) remain. |
+| Local PostgreSQL 16 verification capability | **NOT VERIFIABLE** | **Major** | `psql`, `pg_ctl`, and `docker` are not installed in the sandbox container. Live DB RLS, trigger, RPC, constraint, and `.down.sql` rollback execution cannot be tested locally. |
+
+### Confirmed Decisions 1–5 Audit
+- **Decision 1 (Global Reference Data & Platform Admin)**: `PARTIAL` — `platform_admins`, `statutory_rates`, and `wilayas_ref` exist in `supabase/migrations/202611240001_phase1_trust_infrastructure.sql` with authenticated read + platform-admin write RLS; live SQL enforcement is `NOT VERIFIABLE` (no `psql`). `algerianPtt.ts` and UI copy still claim `"69 Wilayas"` over 58 rows (see Pass B/C).
+- **Decision 2 (`effective_from`-only versioning, `rate_snapshot`, `unverified` statutory status)**: `PARTIAL` (Pass G will verify full payroll DB/UI wiring).
+- **Decision 3 (Step 7a Dry-Run Inspector & Gate 4)**: `FAIL` (Gate 4 was bypassed before Phase 1 Exit / Phase 2 merge; technical UI/logic audited in Pass G).
+- **Decision 4 (Offline Z-Report Option B provisional numbering)**: `PARTIAL` (offline queue infrastructure verified in Pass B; `PosFinanceView` Z-report UI/store behavior audited in Pass F).
+- **Decision 5 (One-Pass Static Hardening Sweep)**: `FAIL` — See Pass B/C (`phase1-guards.mjs` exempts `*Data.ts` and misses hardcoded literals/NIFs/`15000` floats).
+
+---
+
+## Pass B — Infrastructure & Global Hardening (`Infra-A`–`Infra-E`, `6.11`, `12.5`)
+
+| Item | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| `Infra-A` Money centimes math (`round half up` / away from zero) | **PASS** | — | `src/utils/money.ts` (`dzdToCentimes`, `centimesToDzd`, `roundHalfAwayFromZero`, `sumCentimes`), verified by `src/utils/money.test.ts` (included in `npm test`). *(SQL-side centime constraints `NOT VERIFIABLE` live without `psql`.)* |
+| `Infra-B` `platform_admins`, `statutory_rates`, verification banner | **PARTIAL** | **Major** | `supabase/migrations/202611240001_phase1_trust_infrastructure.sql` defines `platform_admins`, `statutory_rates` (`effective_from`-only, `verification_status = 'unverified'`), immutability trigger, and RLS; `src/lib/supabase/services/referenceDataService.ts` + `src/utils/referenceAndSequence.test.ts` cover service logic; live Postgres triggers/RLS `NOT VERIFIABLE` without `psql`. |
+| `Infra-C` `wilayas_ref` (unverified 58 rows vs "69 Wilayas" copy) | **FAIL** | **Major** | `wilayas_ref` (`202611240001`), `src/utils/algerianWilayas.ts`, and `src/utils/algerianPtt.ts` contain 58 rows (`unverified`), yet `SettingsReferenceRatesTab.tsx:536`, `src/locales/en.json:2771`, `src/utils/algerianPtt.ts:2`, `src/utils/businessMapping.ts:2211`, `src/types/index.ts:2103`, and `src/lib/supabase/services/projectMilestoneService.ts:899` still claim `"69 Wilayas"` / `"Official"`. |
+| `Infra-D` `allocate_sequence_number`, `offlineQueue`, 100-op cap, FIFO, poison-pill quarantine | **PARTIAL** | **Major** | `src/lib/supabase/services/sequenceService.ts` + `src/utils/offlineQueue.ts` (`MAX_QUEUE_OPERATIONS = 100`, FIFO ordering, poison-pill quarantine, backoff), backed by `src/utils/offlineQueueHardening.test.ts` and `src/utils/referenceAndSequence.test.ts` (`455/455` Vitest suite). DB sequence RPC atomicity `NOT VERIFIABLE` without `psql`. |
+| `Infra-E` Global `ErrorBoundary` + `schemaDrift` check | **PASS** | — | `src/components/common/ErrorBoundary.tsx` wraps app root (`index.tsx`/`App.tsx`), preserves language fallback/retry; `npm run ci:schema-drift` exits 0 (`0 schema drift issues [STRICT PASS]`). |
+| `6.11` Unbounded collection queries / pagination | **PARTIAL** | **Major** | Bounded/scoped queries added in services, though live DB query plan / row counts `NOT VERIFIABLE` without Postgres. |
+| `12.5` Static CI Guards (`scripts/ci/phase1-guards.mjs`) | **FAIL** | **Blocker** | `npm run ci:guards` prints `0 total finding(s) [STRICT PASS]`, **but the guard script has proven bypasses**: `scripts/ci/phase1-guards.mjs:79` explicitly exempts `*Data.ts` files (`if (r.endsWith('Data.ts')) continue;`), hiding 3 live `'acc_01'` fallbacks in `medicalData.ts:2345,2599` and `realEstateData.ts:1765`. Guard 2 also omits `'staff_01'`, `'001916001234567'`, and `15000` float fallbacks. |
+
+---
+
+## Pass C — Hardcoded Data & Algerian Law (`4.1`–`4.11`)
+
+| Item | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| `4.1` Algerian statutory payroll constants honest `'unverified'` marking | **PARTIAL** | **Major** | `src/utils/algerianPayroll.ts` + `src/utils/algerianPayroll.test.ts` explicitly mark seeded parameters `unverified` (`verificationStatus: 'unverified'`). Pass G checks UI/DB run banners & legacy warnings in detail. |
+| `4.2` Zero `'acc_01'` / `'staff_01'` / mock tenant fallbacks in runtime paths | **FAIL** | **Blocker** | Confirmed live `'acc_01'` fallbacks bypassed by `*Data.ts` exclusion: `src/components/screens/medical/medicalData.ts:2345, 2599`, `src/components/screens/realestate/realEstateData.ts:1765`. Also live `\|\| 'staff_01'` fallbacks in `LegalVaultView.tsx:1446`, `LegalTrustView.tsx:1603,2180,3189,3204`, `CpcaDeadlineModal.tsx:98`, `NotaryDeedModal.tsx:94`, `ContractorBillingView.tsx:417`, `ContractorDailyLogsView.tsx`, `ContractorSitesView.tsx`, `CacobatphDossierModal.tsx:66`, `EducationCohortsView.tsx:233`, and `src/lib/supabase/services/`. |
+| `4.3` `ProjectDirectionView` annual audit filter & KPI derivation | **PASS** | — | `src/components/screens/project/ProjectDirectionView.tsx` wires `selectedAuditYear` to `computeAvailableAuditYears` and `computeDirectionFinancialAudit` (`projectMetrics.ts`), rendering live KPIs and CSV export. |
+| `4.4` Wilayas / PTT honest count & status | **FAIL** | **Major** | Same defect as `Infra-C`: 58-row unverified dataset labeled `"69 Wilayas"` / `"Official"` in `SettingsReferenceRatesTab.tsx:536`, `en.json:2771`, `algerianPtt.ts:2`, `businessMapping.ts:2211`, `types/index.ts:2103`, `projectMilestoneService.ts:899`. |
+| `4.5`–`4.9` Static data, sample templates, mock IDs / demo-only isolation | **FAIL** | **Major** | `src/utils/dataImportEngine.ts:1205` returns sample NIF `'001916001234567'` (outside `ci:guards` literal regex). See also `4.2` and `4.11`. |
+| `4.10` Membership plan quota / duration explicit `null` / `'—'` (no hardcoded `30`/`12` fallbacks) | **PASS** | — | Verified across `SettingsFormulesTab.tsx` (`planTotalSessions.trim() === '' ? null`, `durationValue > 0 ? ... : null`), `MemberModal.tsx:217-223,256,287` (`durationDays ?? null` / `'—'`), `MembershipRegistrationsView.tsx:1004` (`'—'`), and `MemberSlideOverInspector.tsx:266-276,873-888` (`null` + `'Configure plan quota'`). |
+| `4.11` No hardcoded currency/float/creation defaults in modals/POS/forms | **FAIL** | **Blocker** | Multiple live hardcoded defaults confirmed: (1) `PosRegisterView.tsx:790-795` (`handleQuickOpenCashDrawer` hardcodes `openingFloatCentimes: dzdToCentimes(15000)` wired at `:3145` & `:3532`); (2) `PosFinanceView.tsx:134` (`openingFloatInput` falls back to `15000`); (3) `MandateModal.tsx:77-80,100-103` (`ownerIdIssueDate = '2021-05-10'`, `ownerIdIssueDaira = 'Alger'`, `askingPriceDzd = ... \|\| 15000000`, `minimumAcceptablePriceDzd = ... : 14250000`); (4) `TradingRepCommissionsPanel.tsx:48` (`'150000'`); (5) `EducationTimetableView.tsx:224-225,240-243` (`'Clio 5 Auto-École #01'`, `'00421-125-16'`, `'Bus Scolaire Matin & Soir'`, `'Circuit Hydra — Ben Aknoun'`, `'Arrêt Val d’Hydra'`); (6) `MemberSlideOverInspector.tsx:1412` (`?? 4500`); (7) `manufacturingData.ts:1917` (`targetMachine?.hourlyCostDzd \|\| 2800`). |
+
+---
+
+## Pass D — Routing, Navigation & RBAC (`5.1`–`5.11`)
+
+| Item | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| `5.1`–`5.4` Route resolution, `AccessRestrictedView`, navigation guards | **PASS** | — | `src/utils/routePermissions.ts` (`resolveScreenAccess`), `src/App.tsx:745-1925`, `src/components/screens/SettingsScreen.tsx` (`preferencesOnly` mode), `TopBar.tsx`, `CommandPaletteModal.tsx`; proven by `routePermissions.test.ts` and `section5Access.test.tsx`. *(Minor code hygiene: redundant unreachable `activeScreen === 'settings'` checks remain in `App.tsx:1023,1049,1102,1150,1375,1418` below line `756`.)* |
+| `5.5` / `5.9` Golden permission matrix zero-diff parity | **PASS** | — | `src/utils/routePermissions.test.ts` (441 lines) + `src/atrium/__tests__/section5Access.test.tsx` (151 lines) pass (`455/455` Vitest suite). |
+| `5.6`, `5.8`, `5.10` Settings preferences-only mode, command palette permission filtering, sub-tab access | **PASS** | — | Verified in `SettingsScreen.tsx` (`effectivePreferencesOnly` restricts non-admin users to preferences), `CommandPaletteModal.tsx` (filters items by `resolveScreenAccess`), and `Sidebar.tsx`. |
+| `5.7` Remove duplicate `analytics` tab for `appointment_service` owners | **FAIL** | **Major** | **NOT FIXED.** `src/components/layout/Sidebar.tsx:543` still exposes `{ id: 'analytics', ... }` for `appointment_service` owners, and `src/App.tsx:1603` still maps `'analytics'` to `<AppointmentDashboardView />`. Directly contradicts `REMEDIATION_LOG.md:237, 259`. |
+| `5.11` Orphan candidates staged without unapproved deletions | **FAIL** | **Blocker** | Contradicts `REMEDIATION_LOG.md`: all 17 files marked `Ready to Delete (0 deleted)` in `REMEDIATION_LOG.md:315-331` have already been deleted without Gate 3 owner sign-off. |
+
+---
+
+## Pass E — Stub Actions & Fake-Success Elimination (`3.1`–`3.13`)
+
+| Item | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| `3.1` Member inspector Quick Payment stub | **NOT IN SCOPE (Pre-merged Phase 2)** / **DEFERRED-OK note** | **Minor** | Deferred in Phase 1 Step 5 (`REMEDIATION_LOG.md:363`), then replaced by pre-merged Phase 2 Step 1 with live `UnifiedPaymentModal` (`MemberSlideOverInspector.tsx:1180-1206,1382-1402`). Note `4.11` fallback `?? 4500` at line `1412`. |
+| `3.2` Member inspector Generate Invoice stub | **NOT IN SCOPE (Pre-merged Phase 2)** / **DEFERRED-OK note** | **Minor** | Deferred in Phase 1 Step 5, then replaced by pre-merged Phase 2 Step 1 with live `UnifiedInvoiceComposerModal` (`MemberSlideOverInspector.tsx:1403-1427`). |
+| `3.3` Member inspector Open Shop linked to member | **PASS** | — | `store.ts:9045-9058` (`openShopForMember` sets `pendingShopMemberId` + navigates to `'shop'`), consumed in `MembershipShopView.tsx:113,122-127` (`boundMemberId` + `clearPendingShopMember()`). |
+| `3.4` Scheduler enroll member / assign coach / duplicate week | **PASS** | — | `MembershipSchedulerView.tsx` wires `enrollMemberInClass`, `confirmScheduleCoach`, `duplicateScheduleWeek`; verified via `step5Actions.test.ts` and `202611250001_step5_stub_actions.sql`. *(Live SQL execution `NOT VERIFIABLE`.)* |
+| `3.5` Membership finance reminders deferred honestly | **PASS** | — | `MembershipFinanceView.tsx:705,1037` keep reminders disabled with explicit `feature_not_available_phase2` notice (no fake toast). |
+| `3.6` `PrintSheetModal` RTL, watermark, blocked-popup recovery + plain-text/CSV export | **PASS** | — | `src/components/modals/PrintSheetModal.tsx:1-317` renders RTL `dir`, `watermarkText`, popup/blocked recovery banner (`printFallbackHint`), plain-text copy, and CSV export. |
+| `3.7` POS Orders batch print (`Print Receipts`) | **PASS** | — | `PosOrdersView.tsx:1103-1145` uses `resolveBatchSelection(..., 1000)` + `PrintSheetModal` with localized `REFUNDED`/`VOIDED` watermarks. |
+| `3.8` Education Timetable attendance sheet print (`Feuille d'émargement`) | **PASS** | — | `EducationTimetableView.tsx:1365-1380` uses `resolveBatchSelection(..., 100)` + `openAttendanceSheetPrint` (`PrintSheetModal`). *(Also has `4.11` sample vehicle/bus defaults at `:224-225,240-243`.)* |
+| `3.9` Venue Finance security deposit receipt (`DUPLICATA` watermark & print count) | **PASS** | — | `VenueFinanceView.tsx:122-163` calls `issueDepositReceiptPrint(dep.id)` and renders `PrintSheetModal` with `step5_duplicata_watermark` when `isDuplicate`. *(DB persistence `NOT VERIFIABLE` live.)* |
+| `3.10` Real Estate inspections validation & artifact sharing | **PASS** | — | `RealEstateInspectionsView.tsx:800,829,980` wires `validateInspection`, `PrintSheetModal`, and `ShareArtifactModal`. |
+| `3.11` Trading Sales partial delivery / invoice conversion (`BL` / `Facture` / `Avoir`) | **PASS** | — | `TradingSalesView.tsx:265-289` wires `computeRemainingConvertibleItems` and `convertCommercialDocPartial`. |
+| `3.12` Manufacturing QC scrap + NCR without stock/WIP/CMUP mutation | **PASS** (code matches Gate 1 placeholder rule; owner sign-off pending) | — | `manufacturingData.ts:1822-1889` (`recordScrapWithNcr`) & `202611250001_step5_stub_actions.sql:271-320` (`mfg_scrap_with_ncr`) insert `mfg_qc_inspections` + `mfg_ncr_records` with `cmup_adjustment_held: true` and explicitly hold stock/WIP/CMUP changes. Formal Gate 1 Condition #2 owner sign-off still pending. |
+| `3.13` Trading bulk CSV exports (`TradingSalesView` & `TradingDirectoryView`) | **PASS** | — | `TradingSalesView.tsx:975-1003` and `TradingDirectoryView.tsx:678-705,842-870` use `resolveBatchSelection(..., 1000)` + `downloadCsvSafe`. |
+
+---
+
+## Pass F — Section 1 Persistence & Unification (`1.1`–`1.6`)
+
+| Item | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| `1.1` Gym check-in unification, 5-min duplicate block, PIN override, remote undo, sequential walk-in | **PARTIAL** | **Major** | `src/services/store.ts` unifies check-in into `checkInMember` (calling `evaluateMemberCheckIn` / `gym_record_check_in` RPC and `syncCoordinator.softDeleteRow` on undo). `GymFrontDeskKiosk.tsx:320-343` allocates sequential `walk_in_ticket` numbers via `sequenceService.allocateFromDeviceBlock`. Tested by `src/utils/step6Persistence.test.ts` & `src/lib/supabase/__tests__/step6AndStep7a.test.ts`. **Gaps**: (1) `GymFrontDeskKiosk.tsx:110, 345` defaults `walkInAmount` to `500` (`4.11`); (2) `store.ts` `.catch(() => {})` on remote sync swallows errors silently; (3) `gym_record_check_in` SQL execution is `NOT VERIFIABLE` locally without `psql`. |
+| `1.2` Education attendance SoT, dedupe unique index, lock/unlock + changeHistory | **FAIL** | **Blocker** | `supabase/migrations/202611260001_step6_section1_persistence.sql` adds `uq_edu_attendance_session_student_active` (`WHERE deleted_at IS NULL`) and `change_history` audit trail (`appendEduAttendanceChange`), tested in `step6Persistence.test.ts`. **Failures**: (1) `store.ts:25239` (`recordQuickAttendance`) and `store.ts:25328` (`unlockEduSessionAttendance`) still hardcode `\|\| 'stf_01'` (`4.2`); (2) `store.ts:25211-25285, 25349-25352` and `AcademyRollCallKiosk.tsx:57, 151` still maintain `eduQuickAttendance` split state, directly contradicting `REMEDIATION_LOG.md:396` ("elimination of `eduQuickAttendance` split state"); (3) `unlockEduSessionAttendance` undo/redo (`store.ts:25369-25370`) only restores local React slices without re-syncing `educationService.upsertAttendance`; (4) Live SQL unique index `NOT VERIFIABLE` without `psql`. |
+| `1.3` Salon chair stations persisted (`started_at`, elapsed tick, centimes) | **FAIL** | **Major** | `store.ts:25128-25206` (`updateSalonChairStation`) persists `salon_chair_stations` with `started_at` ISO timestamp (`buildPersistedChairStation`) and centimes pricing, tested in `step6Persistence.test.ts`. **Failures**: (1) `SalonQuickChairKiosk.tsx:248` defaults service price to `1500` (`4.11`); (2) `SalonQuickChairKiosk.tsx:212-213` still generates checkout receipts via `REC-SAL-${datePart}-${String(nowStamp.getTime()).slice(-4)}` (timestamp slice instead of sequential counter — deferred per Gate 1 to `6.1`, still unreplaced on chair checkout even after Phase 2 `6.1` merge). |
+| `1.4` POS cash drawer & Option B Z-reports | **PARTIAL** | **Major** | `supabase/migrations/202611260001_step6_section1_persistence.sql` defines `pos_cash_sessions`, `pos_cash_movements`, `pos_z_reports` (`bigint` centimes, immutability trigger); `PosFinanceView.tsx:1161-1250` displays `"PROVISIONAL — NOT FINAL Z"` / `"PROVISOIRE — PAS UN Z DÉFINITIF"`, drift alert flag, and `-500.00 DZD` (`-50000` centimes) PIN gate (`requiresVarianceManagerPin` in `step6Persistence.ts`). Tested by `step6Persistence.test.ts` & `step6AndStep7a.test.ts`. **Gaps**: (1) Live Postgres immutability trigger & `allocate_sequence_number('z_report')` drift check `NOT VERIFIABLE`; (2) Undermined by `4.11` `15000` float fallbacks in `PosRegisterView.tsx:790-795` and `PosFinanceView.tsx:134`. |
+| `1.5` Atomic POS refund + stock restoration | **PARTIAL** | **Major** | `supabase/migrations/202611260001_step6_section1_persistence.sql` adds `pos_refund_with_stock` and `pos_undo_refund_with_stock` RPCs (skipping non-inventory service lines); `store.ts` (`refundSale`) uses `clampPartialRefundItems` & `computeRefundableQuantities` (`step6Persistence.ts`), verified in `step6Persistence.test.ts` & `step6AndStep7a.test.ts`. **Gap**: Live transactional RPC atomicity & row locking `NOT VERIFIABLE` without `psql`. |
+| `1.6` Group A store actions audit & timer boundary | **FAIL** | **Major** | `REMEDIATION_LOG.md:45-76` documents the Group A action inventory and scopes live Freelance timer sync (`startTimer`/`pauseTimer`/`resumeTimer`) to Phase 3 (`7.7`, `DEFERRED-OK`), while `stopTimer` syncs completed logs. **Failures**: (1) `StaffAttendanceSubView.tsx:95-123` `cycleDayStatus` mutates only component-local React `useState` (`gridStatuses`) with zero service/DB persistence; (2) `store.ts:25369-25370` `unlockEduSessionAttendance` undo/redo omits Supabase sync. |
+
+---
+
+## Pass G — Section 2 Payroll, Attendance & Advances (`7a` / `7b`)
+
+| Item | Verdict | Severity | Evidence |
+| --- | --- | --- | --- |
+| `7a` Read-only dry-run inspector & UUID/collision detection (Gate 4 technical impl.) | **PASS** *(Gate 4 process was bypassed)* | — | `src/utils/payrollMigrationDryRun.ts` (`analyzePayrollMigrationDryRun`) executes `0` DB writes (`dbWritesExecuted: 0`, `isReadOnlyDryRun: true`), builds deterministic UUIDs (`deterministicLegacyUuid`), detects period collisions `(businessId, branchId, periodYear, periodMonth, runType, adjustmentSeq)` and missing CCP/RIB coordinates, and exports JSON/CSV via `PayrollMigrationDryRunPanel.tsx`. Verified by `payrollMigrationDryRun.test.ts` & `step6AndStep7a.test.ts:542-689`. *(Gate 4 governance sign-off failed — see Pass A.)* |
+| `7b` DB Schema, Append-Only Logs, Immutability Triggers & `approve_payroll_run` RPC | **PARTIAL** *(Live DB `NOT VERIFIABLE`)* | **Major** | `supabase/migrations/202611260002_step7b_payroll_attendance_sot.sql` adds `trg_00_staff_attendance_logs_append_only` (`42501`), `chk_staff_payroll_runs_adjustment_seq`, `idx_staff_payroll_runs_period_unique`, `staff_payroll_runs`/`staff_payroll_slips`/`staff_salary_advances` immutability triggers, and `SECURITY DEFINER` `approve_payroll_run(...)` (`SET search_path = public, pg_temp`, `REVOKE ALL FROM PUBLIC, anon`). Verified statically by `migrationsAndRollbacks.test.ts` and mocked RPC tests in `step7bPayroll.test.ts`; live trigger/RPC execution `NOT VERIFIABLE` without `psql`. |
+| `7b` Statutory Flags (`unverified` / `Legacy basis` / `SNMG` / missing NIF-RC-NSS) | **PASS** *(with minor print label gap)* | — | `StaffPayrollSubView.tsx:501-547` & `PayslipPrintModal.tsx:52-53, 91-101, 128-146` honestly display `Rates not verified`, `Legacy basis`, `SNMG not configured` / `below SNMG`, and `'—'` for unset NIF/RC/NSS (replacing hardcoded demo identifiers), verified by `step7bPayrollWorkflow.test.tsx`. *(Minor defect: `PayslipPrintModal.tsx:204, 261` still render static labels `"9.0 %"` and `"26 %"` instead of reading `slip.rateSnapshot?.cnasSalarialRate` / `cnasPatronalRate`.)* |
+| `7b` Step 7b Insert-Only Backfill & Legacy Key Preservation | **PASS** *(UI/Service)* | — | `PayrollMigrationDryRunPanel.tsx:254` gates backfill execution on `supabaseReady` & `!completionMarker`; `staffService.ts:516-722` (`insertOnlyBackfillPayroll`) skips colliding periods cleanly and leaves `LEGACY_PAYROLL_STORAGE_KEYS` untouched (`step7bPayroll.test.ts:248-333`). |
+| `7b` Payroll Calculation Edge Cases (Pro-Rata, Unpaid Leave, Centimes Rounding, Frozen/Vacation, Weekly Sheets) | **FAIL** | **Blocker** | Multiple Master Prompt Section 2 edge cases are missing or broken in live payroll execution (`store.ts:10145-10312`, `algerianPayroll.ts:150-249`, `StaffAttendanceSubView.tsx:69-123`): **(1) Zero Pro-Rata / Termination / Unpaid Leave Integration**: `store.ts:10145-10149` drops `status === 'terminated'` completely (zero termination pro-rata payslip), includes `on_leave`/`vacation`/`frozen` staff at full pay, ignores `hireDate`/`terminationDate`/`staffAttendanceLogs`, and hardcodes `workedDays: 22, standardDays: 22` (`store.ts:10258-10259`); **(2) Silent Financial Fallbacks**: `store.ts:10257` falls back to `member.salary || 50000`, and `algerianPayroll.ts:178, 216-217` hardcode `hourlyRate` fallback `250`, `Panier = 600 * workedDays`, and `Transport = 4000` (unflagged as unverified parameters); **(3) Whole-DZD vs Centime Rounding**: `algerianPayroll.ts:152, 203-204` rounds CNAS/IRG with whole-DZD `Math.round` instead of centime-level rounding (`roundHalfAwayFromZero`); **(4) Weekly Sheet Persistence & Month-Boundary**: `StaffAttendanceSubView.tsx:69-123` uses non-persisted React `useState` (`gridStatuses`) over a 6-day Sat–Thu loop without persisting weekly sheets or feeding month-boundary hours into payroll; **(5) Hardcoded Matricule**: `store.ts:10278` hardcodes `'MAT-GYM-...'` across all 16 verticals. |
+
+
+## Pass H — Cross-Cutting Security, Migration Parity, i18n, Live Browser Check
+*[PENDING]*
+
+## Pass I — Mutation Probes (Scratch Workspace `/tmp/atrium_audit_scratch`)
+*[PENDING]*

@@ -85,8 +85,11 @@ export function downloadCsvSafe(
 ): void {
   if (typeof document === 'undefined') return;
   const escapeCell = (val: string | number | boolean | null | undefined) => {
-    const s = val === null || val === undefined ? '' : String(val);
-    return `"${s.replace(/"/g, '""')}"`;
+    const raw = val === null || val === undefined ? '' : String(val);
+    const trimmedLeading = raw.replace(/^[\s\uFEFF]+/, '');
+    const neutralized =
+      /^[=+\-@\t\r]/.test(trimmedLeading) || /^[\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${neutralized.replace(/"/g, '""')}"`;
   };
   const csvBody =
     '\uFEFF' +

@@ -26,6 +26,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, agricultureService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 import {
   assertHarvestAllowedForParcel,
   computeCropCycleProfitability,
@@ -1296,103 +1297,62 @@ export const useAgricultureData = () => {
   };
 
   // Parcel handlers
-  const addParcel = (parcel: AgriParcel) => {
-    const scoped = withBranch(parcel);
-    const snap = cloneSnapshot(scoped);
-    setParcels((prev) => [scoped, ...prev]);
-    void agricultureService.upsertParcel(scoped).catch(() => {});
-
-    registerUndoEntry({
-      vertical: 'agriculture_farming',
-      operationType: 'create',
-      businessId: activeBusinessId,
-      branchId: activeBranchId,
-      entityLabel: scoped.code || scoped.name,
-      summary: pickLocalizedText(language, {
-        fr: `Parcelle ${scoped.name} ajoutée`,
-        en: `Parcel ${scoped.name} added`,
-        ar: `تمت إضافة القطعة ${scoped.name}`,
+  const parcelsContract = useMemo(
+    () =>
+      createCollectionContract<AgriParcel>({
+        table: 'agri_parcels',
+        vertical: 'agriculture_farming',
+        getItems: () => latestRef.current.parcels,
+        setItems: setParcels,
+        scope: {
+          getBusinessId: () => activeBusinessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => agricultureService.upsertParcel(entry),
+          softDelete: (id, actorId) => agricultureService.deleteParcel(id, actorId),
+        },
       }),
-      undo: () => {
-        setParcels((prev) => prev.filter((p) => p.id !== snap.id));
-        void agricultureService.deleteParcel(snap.id, currentStaffId).catch(() => {});
-      },
-      redo: () => {
-        const re = cloneSnapshot(snap);
-        setParcels((prev) => (prev.some((p) => p.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('agri_parcels', re.id, currentStaffId)
-          .then(() => agricultureService.upsertParcel(re))
-          .catch(() => {});
+    [activeBusinessId, activeBranchId, currentStaffId, language]
+  );
+
+  const addParcel = (parcel: AgriParcel) => {
+    void parcelsContract.create(parcel, {
+      entityLabel: parcel.code || parcel.name,
+      summary: {
+        fr: `Parcelle ${parcel.name} ajoutée`,
+        en: `Parcel ${parcel.name} added`,
+        ar: `تمت إضافة القطعة ${parcel.name}`,
       },
     });
   };
 
   const updateParcel = (parcel: AgriParcel) => {
-    const scoped = withBranch(parcel);
-    const existing = latestRef.current.parcels.find((p) => p.id === scoped.id);
-    const prevSnap = existing ? cloneSnapshot(existing) : null;
-    const nextSnap = cloneSnapshot(scoped);
-    setParcels((prev) => prev.map((p) => (p.id === scoped.id ? scoped : p)));
-    void agricultureService.upsertParcel(scoped).catch(() => {});
-
-    if (prevSnap) {
-      registerUndoEntry({
-        vertical: 'agriculture_farming',
-        operationType: 'edit',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: nextSnap.code || nextSnap.name,
-        summary: pickLocalizedText(language, {
-          fr: `Parcelle ${nextSnap.name} modifiée`,
-          en: `Parcel ${nextSnap.name} updated`,
-          ar: `تم تعديل القطعة ${nextSnap.name}`,
-        }),
-        undo: () => {
-          const prevCopy = cloneSnapshot(prevSnap);
-          setParcels((prev) => prev.map((p) => (p.id === prevCopy.id ? prevCopy : p)));
-          void agricultureService.upsertParcel(withBranch(prevCopy)).catch(() => {});
-        },
-        redo: () => {
-          const nextCopy = cloneSnapshot(nextSnap);
-          setParcels((prev) => prev.map((p) => (p.id === nextCopy.id ? nextCopy : p)));
-          void agricultureService.upsertParcel(nextCopy).catch(() => {});
-        },
-      });
-    }
+    void parcelsContract.update(parcel.id, parcel, {
+      entityLabel: parcel.code || parcel.name,
+      summary: {
+        fr: `Parcelle ${parcel.name} modifiée`,
+        en: `Parcel ${parcel.name} updated`,
+        ar: `تم تعديل القطعة ${parcel.name}`,
+      },
+    });
   };
 
   const deleteParcel = (id: string) => {
-    const idx = latestRef.current.parcels.findIndex((p) => p.id === id);
-    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.parcels[idx]) : null;
-    setParcels((prev) => prev.filter((p) => p.id !== id));
-    void agricultureService.deleteParcel(id, currentStaffId).catch(() => {});
-
-    if (existing) {
-      registerUndoEntry({
-        vertical: 'agriculture_farming',
-        operationType: 'delete',
-        businessId: activeBusinessId,
-        branchId: activeBranchId,
-        entityLabel: existing.code || existing.name,
-        summary: pickLocalizedText(language, {
-          fr: `Parcelle ${existing.name} supprimée`,
-          en: `Parcel ${existing.name} deleted`,
-          ar: `تم حذف القطعة ${existing.name}`,
-        }),
-        undo: () => {
-          restoreAt(setParcels, existing, idx);
-          void syncCoordinator
-            .restoreRow('agri_parcels', existing.id, currentStaffId)
-            .then(() => agricultureService.upsertParcel(withBranch(cloneSnapshot(existing))))
-            .catch(() => {});
-        },
-        redo: () => {
-          setParcels((prev) => prev.filter((p) => p.id !== existing.id));
-          void agricultureService.deleteParcel(existing.id, currentStaffId).catch(() => {});
-        },
-      });
-    }
+    const existing = latestRef.current.parcels.find((p) => p.id === id);
+    void parcelsContract.delete(id, {
+      entityLabel: existing?.code || existing?.name || id,
+      summary: existing
+        ? {
+            fr: `Parcelle ${existing.name} supprimée`,
+            en: `Parcel ${existing.name} deleted`,
+            ar: `تم حذف القطعة ${existing.name}`,
+          }
+        : undefined,
+    });
   };
 
   // Crop cycle handlers

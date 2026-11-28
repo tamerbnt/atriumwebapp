@@ -3717,6 +3717,98 @@ BEGIN
   RESET ROLE;
 END $$;
 
+-- ============================================================================
+-- 35. Phase 5 Section 10 — Voucher Rate Limiting & License Entitlement RPC
+-- ============================================================================
+DO $$
+DECLARE
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_plan_id uuid;
+  v_res jsonb;
+  v_attempt_cnt bigint;
+  i integer;
+BEGIN
+  -- Ensure Starter plan and an active subscription exist for Tenant A inside rollback tx
+  SELECT id INTO v_plan_id FROM public.subscription_plans WHERE name = 'Starter' LIMIT 1;
+  IF v_plan_id IS NULL THEN
+    INSERT INTO public.subscription_plans (
+      name, tier_rank, max_businesses, max_branches, max_devices, max_staff,
+      cross_branch_reports, shared_members, is_free_tier, trial_days, price_label
+    ) VALUES (
+      'Starter', 1, 1, 2, 2, 10, false, false, false, 0, 'Starter Lifetime'
+    ) RETURNING id INTO v_plan_id;
+  END IF;
+
+  INSERT INTO public.account_subscriptions (
+    account_id, plan_id, status, is_lifetime, created_at, updated_at
+  ) VALUES (
+    v_acc_a, v_plan_id, 'active', true, now(), now()
+  )
+  ON CONFLICT (account_id) DO UPDATE
+    SET plan_id = EXCLUDED.plan_id,
+        status = 'active',
+        is_lifetime = true,
+        updated_at = now();
+
+  -- Switch to authenticated Tenant A
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claim.sub', v_acc_a::text, true);
+
+  -- 1. Cross-tenant voucher redemption attempt rejected cleanly
+  v_res := public.redeem_license_voucher(v_acc_b, 'FAKE-CROSS-TENANT');
+  IF COALESCE((v_res ->> 'success')::boolean, true) OR v_res ->> 'code' <> 'UNAUTHORIZED' THEN
+    RAISE EXCEPTION 'Expected cross-tenant redeem_license_voucher to fail with UNAUTHORIZED, got %', v_res;
+  END IF;
+
+  -- 2. 5 invalid voucher attempts recorded; 6th blocked with VOUCHER_RATE_LIMITED
+  FOR i IN 1..5 LOOP
+    v_res := public.redeem_license_voucher(v_acc_a, 'INVALID-CODE-' || i);
+    IF COALESCE((v_res ->> 'success')::boolean, true) OR v_res ->> 'code' <> 'INVALID_VOUCHER' THEN
+      RAISE EXCEPTION 'Expected attempt % to fail with INVALID_VOUCHER, got %', i, v_res;
+    END IF;
+  END LOOP;
+
+  v_res := public.redeem_license_voucher(v_acc_a, 'INVALID-CODE-6');
+  IF COALESCE((v_res ->> 'success')::boolean, true) OR v_res ->> 'code' <> 'VOUCHER_RATE_LIMITED' THEN
+    RAISE EXCEPTION 'Expected 6th attempt within 15m to fail with VOUCHER_RATE_LIMITED, got %', v_res;
+  END IF;
+
+  SELECT count(*) INTO v_attempt_cnt
+  FROM public.voucher_redemption_attempts
+  WHERE account_id = v_acc_a AND succeeded = false;
+  IF v_attempt_cnt <> 5 THEN
+    RAISE EXCEPTION 'Expected 5 logged failed attempts for Tenant A, got %', v_attempt_cnt;
+  END IF;
+
+  -- 3. Entitlement RPC verifies Starter limits (max_branches=2) and rejects cross-tenant check
+  v_res := public.check_account_license_entitlement(v_acc_a, 'branches', 1);
+  IF NOT COALESCE((v_res ->> 'allowed')::boolean, false) OR v_res ->> 'reason' <> 'OK' THEN
+    RAISE EXCEPTION 'Expected branches count=1 under Starter limit=2 to be allowed, got %', v_res;
+  END IF;
+
+  v_res := public.check_account_license_entitlement(v_acc_a, 'branches', 2);
+  IF COALESCE((v_res ->> 'allowed')::boolean, true) OR v_res ->> 'reason' <> 'LIMIT_REACHED' THEN
+    RAISE EXCEPTION 'Expected branches count=2 under Starter limit=2 to fail with LIMIT_REACHED, got %', v_res;
+  END IF;
+
+  v_res := public.check_account_license_entitlement(v_acc_b, 'branches', 0);
+  IF COALESCE((v_res ->> 'allowed')::boolean, true) OR v_res ->> 'reason' <> 'UNAUTHORIZED' THEN
+    RAISE EXCEPTION 'Expected cross-tenant check_account_license_entitlement to return UNAUTHORIZED, got %', v_res;
+  END IF;
+
+  -- 4. Switch to Tenant B and verify RLS hides Tenant A's attempt ledger
+  PERFORM set_config('request.jwt.claim.sub', v_acc_b::text, true);
+  SELECT count(*) INTO v_attempt_cnt
+  FROM public.voucher_redemption_attempts
+  WHERE account_id = v_acc_a;
+  IF v_attempt_cnt <> 0 THEN
+    RAISE EXCEPTION 'Tenant B unexpectedly read Tenant A voucher_redemption_attempts';
+  END IF;
+
+  RESET ROLE;
+END $$;
+
 ROLLBACK;
 
 

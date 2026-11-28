@@ -15,6 +15,7 @@ import {
   runWithConcurrency,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { createCollectionContract } from '../../../lib/dataAccessContract';
 import type { GarageTechCommission } from '../../../types';
 import {
   captureQuoteUnitPricesSnapshot,
@@ -1975,103 +1976,62 @@ export const useGarageData = () => {
   };
 
   // Vehicle Mutations
-  const addVehicle = (vehicle: VehicleAsset) => {
-    const scoped = withBranch(vehicle);
-    const snap = cloneSnapshot(scoped);
-    setVehicles((prev) => [scoped, ...prev]);
-    void garageService.upsertVehicle(scoped, garageCtx).catch(() => {});
-
-    registerUndoEntry({
-      vertical: 'auto_garage',
-      operationType: 'create',
-      businessId: garageCtx.businessId,
-      branchId: activeBranchId,
-      entityLabel: scoped.plateNumber,
-      summary: pickLocalizedText(language, {
-        fr: `Véhicule ${scoped.plateNumber} ajouté`,
-        en: `Vehicle ${scoped.plateNumber} added`,
-        ar: `تمت إضافة المركبة ${scoped.plateNumber}`,
+  const vehiclesContract = useMemo(
+    () =>
+      createCollectionContract<VehicleAsset>({
+        table: 'garage_vehicles',
+        vertical: 'auto_garage',
+        getItems: () => latestRef.current.vehicles,
+        setItems: setVehicles,
+        scope: {
+          getBusinessId: () => garageCtx.businessId,
+          getBranchId: () => activeBranchId,
+          getLanguage: () => language,
+          getActorStaffId: () => currentStaffId,
+          scopeItem: (entry) => withBranch(entry),
+        },
+        remote: {
+          upsert: (entry) => garageService.upsertVehicle(entry, garageCtx),
+          softDelete: (id, actorId) => garageService.deleteVehicle(id, actorId),
+        },
       }),
-      undo: () => {
-        setVehicles((prev) => prev.filter((v) => v.id !== snap.id));
-        void garageService.deleteVehicle(snap.id, currentStaffId).catch(() => {});
-      },
-      redo: () => {
-        const re = cloneSnapshot(snap);
-        setVehicles((prev) => (prev.some((v) => v.id === re.id) ? prev : [re, ...prev]));
-        void syncCoordinator
-          .restoreRow('garage_vehicles', re.id, currentStaffId)
-          .then(() => garageService.upsertVehicle(re, garageCtx))
-          .catch(() => {});
+    [garageCtx, activeBranchId, currentStaffId, language]
+  );
+
+  const addVehicle = (vehicle: VehicleAsset) => {
+    void vehiclesContract.create(vehicle, {
+      entityLabel: vehicle.plateNumber,
+      summary: {
+        fr: `Véhicule ${vehicle.plateNumber} ajouté`,
+        en: `Vehicle ${vehicle.plateNumber} added`,
+        ar: `تمت إضافة المركبة ${vehicle.plateNumber}`,
       },
     });
   };
 
   const updateVehicle = (vehicle: VehicleAsset) => {
-    const scoped = withBranch(vehicle);
-    const existing = latestRef.current.vehicles.find((v) => v.id === vehicle.id);
-    const prevSnap = existing ? cloneSnapshot(existing) : null;
-    const nextSnap = cloneSnapshot(scoped);
-    setVehicles((prev) => prev.map((v) => (v.id === vehicle.id ? scoped : v)));
-    void garageService.upsertVehicle(scoped, garageCtx).catch(() => {});
-
-    if (prevSnap) {
-      registerUndoEntry({
-        vertical: 'auto_garage',
-        operationType: 'edit',
-        businessId: garageCtx.businessId,
-        branchId: activeBranchId,
-        entityLabel: nextSnap.plateNumber,
-        summary: pickLocalizedText(language, {
-          fr: `Véhicule ${nextSnap.plateNumber} modifié`,
-          en: `Vehicle ${nextSnap.plateNumber} updated`,
-          ar: `تم تعديل المركبة ${nextSnap.plateNumber}`,
-        }),
-        undo: () => {
-          const prevCopy = cloneSnapshot(prevSnap);
-          setVehicles((prev) => prev.map((v) => (v.id === prevCopy.id ? prevCopy : v)));
-          void garageService.upsertVehicle(withBranch(prevCopy), garageCtx).catch(() => {});
-        },
-        redo: () => {
-          const nextCopy = cloneSnapshot(nextSnap);
-          setVehicles((prev) => prev.map((v) => (v.id === nextCopy.id ? nextCopy : v)));
-          void garageService.upsertVehicle(nextCopy, garageCtx).catch(() => {});
-        },
-      });
-    }
+    void vehiclesContract.update(vehicle.id, vehicle, {
+      entityLabel: vehicle.plateNumber,
+      summary: {
+        fr: `Véhicule ${vehicle.plateNumber} modifié`,
+        en: `Vehicle ${vehicle.plateNumber} updated`,
+        ar: `تم تعديل المركبة ${vehicle.plateNumber}`,
+      },
+    });
   };
 
   const deleteVehicle = (id: string) => {
-    const idx = latestRef.current.vehicles.findIndex((v) => v.id === id);
-    const existing = idx >= 0 ? cloneSnapshot(latestRef.current.vehicles[idx]) : null;
-    setVehicles((prev) => prev.filter((v) => v.id !== id));
-    void garageService.deleteVehicle(id, currentStaffId).catch(() => {});
-
-    if (existing) {
-      registerUndoEntry({
-        vertical: 'auto_garage',
-        operationType: 'delete',
-        businessId: garageCtx.businessId,
-        branchId: activeBranchId,
-        entityLabel: existing.plateNumber,
-        summary: pickLocalizedText(language, {
-          fr: `Véhicule ${existing.plateNumber} supprimé`,
-          en: `Vehicle ${existing.plateNumber} deleted`,
-          ar: `تم حذف المركبة ${existing.plateNumber}`,
-        }),
-        undo: () => {
-          restoreAt(setVehicles, existing, idx);
-          void syncCoordinator
-            .restoreRow('garage_vehicles', existing.id, currentStaffId)
-            .then(() => garageService.upsertVehicle(withBranch(cloneSnapshot(existing)), garageCtx))
-            .catch(() => {});
-        },
-        redo: () => {
-          setVehicles((prev) => prev.filter((v) => v.id !== existing.id));
-          void garageService.deleteVehicle(existing.id, currentStaffId).catch(() => {});
-        },
-      });
-    }
+    const existing = latestRef.current.vehicles.find((v) => v.id === id);
+    void vehiclesContract.delete(id, {
+      entityLabel: existing?.plateNumber || id,
+      summary: existing
+        ? {
+            fr: `Véhicule ${existing.plateNumber} supprimé`,
+            en: `Vehicle ${existing.plateNumber} deleted`,
+            ar: `تم حذف المركبة ${existing.plateNumber}`,
+          }
+        : undefined,
+    });
   };
 
   // Spare Part Mutations & Requisition

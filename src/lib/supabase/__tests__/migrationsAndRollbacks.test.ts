@@ -1037,6 +1037,33 @@ describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
     expect(fs.existsSync(path.join(ROOT_DIR, 'scripts', 'ci', 'schema-drift-check.mjs'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT_DIR, 'docs', 'ARCHITECTURE_DATA_CONTRACT.md'))).toBe(true);
   });
+
+  it('verifies Phase 5 Section 10 voucher rate-limiting and license entitlement migration & rollback parity', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202611280017_phase5_security_voucher_rate_limit.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202611280017_phase5_security_voucher_rate_limit.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.voucher_redemption_attempts');
+    expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+    expect(sql).toContain('VOUCHER_RATE_LIMITED');
+    expect(sql).toContain('pg_advisory_xact_lock');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.redeem_license_voucher(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.check_account_license_entitlement(');
+    expect(sql).toContain('GRANT EXECUTE ON FUNCTION public.check_account_license_entitlement(');
+
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.check_account_license_entitlement(');
+    expect(downSql).toContain('CREATE OR REPLACE FUNCTION public.redeem_license_voucher(');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.voucher_redemption_attempts;');
+
+    const rlsHarness = fs.readFileSync(
+      path.join(ROOT_DIR, 'scripts', 'db', 'test_rls_rpc_triggers.sql'),
+      'utf8'
+    );
+    expect(rlsHarness).toContain('35. Phase 5 Section 10 — Voucher Rate Limiting & License Entitlement RPC');
+    expect(rlsHarness).toContain('VOUCHER_RATE_LIMITED');
+    expect(rlsHarness).toContain('check_account_license_entitlement');
+  });
 });
 
 

@@ -734,3 +734,80 @@ Static import, dynamic `React.lazy`, test reference, and barrel `export *` scan 
   - `npm run test:atrium` (`vitest run --maxWorkers=2`): **52 / 52 files, 393 / 393 tests passed** (incl. `phase3TradingDepth.test.tsx` 8/8 and `migrationsAndRollbacks.test.ts` 25/25).
   - `npm run ci:guards` (strict): **0 findings (`[STRICT PASS]`)**.
 - **Next Queued Phase 3 Vertical**: `7.9 medical_clinic`.
+
+---
+
+## Phase 3 Steps 3, 4, 6, 7 & 9–16 — Remaining Vertical Depth Integrations (`202611280003`–`202611280016`)
+
+All 16 industry verticals now have paired forward/rollback migrations (`supabase/migrations/202611280001`–`202611280016` & `supabase/rollbacks/202611280001`–`202611280016`), RLS/trigger harness sections (`scripts/db/test_rls_rpc_triggers.sql` Sections 19–34), pure TypeScript calculation engines + unit tests (`src/utils/*Depth.ts` & `*Depth.test.ts`), and SSR component integration suites (`src/atrium/__tests__/phase3*.test.tsx`):
+
+- **`7.3 pos_inventory` (Step 3)**: `202611280003_phase3_pos_depth.sql` + `.down.sql` (`Section 21`, `posDepth.ts/.test.ts`, `phase3PosDepth.test.tsx`).
+- **`7.4 project_milestone` (Step 4)**: `202611280004_phase3_project_depth.sql` + `.down.sql` (`Section 22`, `projectDepth.ts/.test.ts`, `phase3ProjectDepth.test.tsx`).
+- **`7.6 education_cohort` (Step 6)**: `202611280006_phase3_education_depth.sql` + `.down.sql` (`Section 24`, `educationDepth.ts/.test.ts`, `phase3EducationDepth.test.tsx`).
+- **`7.7 freelance_solo` (Step 7)**: `202611280007_phase3_freelance_depth.sql` + `.down.sql` (`Section 25`, `freelanceDepth.ts/.test.ts`, `phase3FreelanceDepth.test.tsx`).
+- **`7.9 medical_clinic` (Step 9)**: `202611280009_phase3_medical_depth.sql` + `.down.sql` (`Section 27`, `medicalDepth.ts/.test.ts`, `phase3MedicalDepth.test.tsx`).
+- **`7.10 auto_garage` (Step 10)**: `202611280010_phase3_auto_garage_depth.sql` + `.down.sql` (`Section 28`, `garageDepth.ts/.test.ts`, `phase3AutoGarageDepth.test.tsx`).
+- **`7.11 real_estate` (Step 11)**: `202611280011_phase3_real_estate_depth.sql` + `.down.sql` (`Section 29`, `realEstateDepth.ts/.test.ts`, `phase3RealEstateDepth.test.tsx`).
+- **`7.12 manufacturing_production` (Step 12)**: `202611280012_phase3_manufacturing_depth.sql` + `.down.sql` (`Section 30`, `manufacturingDepth.ts/.test.ts`, `phase3ManufacturingDepth.test.tsx`).
+- **`7.13 legal_accounting` (Step 13)**: `202611280013_phase3_legal_depth.sql` + `.down.sql` (`Section 31`, `legalDepth.ts/.test.ts`, `phase3LegalDepth.test.tsx`).
+- **`7.14 logistics_delivery` (Step 14)**: `202611280014_phase3_logistics_depth.sql` + `.down.sql` (`Section 32`, `logisticsDepth.ts/.test.ts`, `phase3LogisticsDepth.test.tsx`).
+- **`7.15 construction_contractor` (Step 15)**: `202611280015_phase3_contractor_depth.sql` + `.down.sql` (`Section 33`, `contractorDepth.ts/.test.ts`, `phase3ContractorDepth.test.tsx`).
+- **`7.16 agriculture_farming` (Step 16)**: `202611280016_phase3_agriculture_depth.sql` + `.down.sql` (`Section 34`, `agricultureDepth.ts/.test.ts`, `phase3AgricultureDepth.test.tsx`).
+
+---
+
+## Phase 4 — Onboarding, 160-Trade Presets & Honest Availability Gating (Section 8)
+
+- **Modules**: `src/utils/tradePresets.ts` + `src/utils/tradePresets.test.ts`, `src/components/auth/PowerOnboardingScreen.tsx`, `src/components/screens/settings/SettingsFormulesTab.tsx`, `src/atrium/__tests__/phase4TradePresets.test.tsx`.
+- **Coverage**: Every trade across all 16 verticals (`160` trades total) has deterministic starter config, formules, products, members, and 5 setup checklist steps across EN/FR/AR without cross-vertical vocabulary leakage; specialty pending trades are explicitly badged and gated (`153 ready`, `7 coming_soon`) in the UI.
+
+---
+
+## Phase 5 — Final Hardening, Architecture Consolidation, Security & Print Quality (Sections 9–12, 15)
+
+### Section 9 — Architecture Consolidation
+- **Unified `DataAccessContract<T>` (`src/lib/dataAccessContract.ts`)**:
+  - Wired all **8 / 8 Group B** domain data hooks onto `createCollectionContract`:
+    - `medicalData.ts` (`patientsContract` -> `medical_patients`)
+    - `garageData.ts` (`vehiclesContract` -> `garage_vehicles`)
+    - `realEstateData.ts` (`propertiesContract` -> `re_properties`)
+    - `manufacturingData.ts` (`materialsContract` -> `mfg_raw_materials`)
+    - `legalData.ts` (`legalInvoicesContract` -> `legal_invoices`)
+    - `logisticsData.ts` (`shipmentsContract` -> `logistics_parcels`)
+    - `contractorData.ts` (`safetyIncidentsContract` -> `btp_safety_incidents`)
+    - `agricultureData.ts` (`parcelsContract` -> `agri_parcels`)
+  - Added Group A Store bridge in `src/services/store.ts` (`createStoreCollectionContract`, `atriumStoreContracts` for `gym_members` and `gym_registration_leads`) while preserving `atriumActions` and `useAtriumSelector` compatibility.
+- **Versioned Storage Cache & Schema-Drift Guard**:
+  - Updated `docs/ARCHITECTURE_DATA_CONTRACT.md`, verified `runStorageCacheMigrations()` (`CURRENT_STORAGE_CACHE_VERSION = 2`) and `src/utils/architectureConsolidation.test.ts`, and verified `scripts/ci/schema-drift-check.mjs` (`npm run ci:schema-drift`: `341` SQL tables discovered, `278` queried tables, `0` drift issues).
+
+### Section 10 — Security & Compliance Hardening
+- **CSV Formula-Injection Neutralization**: Hardened `downloadCsvSafe` in `src/components/ui/kinetic/branchUtils.ts` alongside `buildFormulaSafeCsv` (`src/utils/dataImportEngine.ts`) and `buildScfCsvContent` (`src/utils/scfAccountingEngine.ts`) to neutralize leading `=`, `+`, `-`, `@`, `\t`, and `\r` characters.
+- **HTML Print XSS Escaping**: Verified `buildBiReportPrintHtml` (`src/utils/biKpiRegistry.ts`) HTML-escapes interpolated business/report/metric strings and applies explicit `lang`/`dir`.
+- **Voucher Rate-Limiting & Server-Enforced License Entitlements**:
+  - Added forward migration `supabase/migrations/202611280017_phase5_security_voucher_rate_limit.sql` + paired rollback `supabase/rollbacks/202611280017_phase5_security_voucher_rate_limit.down.sql`:
+    - Created tenant-isolated `public.voucher_redemption_attempts` table with RLS (`SELECT` only for owning tenant).
+    - Hardened `public.redeem_license_voucher(uuid, text)` with per-account `pg_advisory_xact_lock`, rolling 15-minute 5-failure lockout (`VOUCHER_RATE_LIMITED`), and forensic attempt logging.
+    - Added `SECURITY DEFINER` RPC `public.check_account_license_entitlement(uuid, text, integer)` enforcing plan quotas (`businesses`, `branches`, `devices`, `staff`), feature flags (`cross_branch_reports`, `shared_members`), trial/period expiration, and grace windows.
+  - Added `licenseService.checkAccountEntitlement(...)` and pure `evaluateLicenseEntitlement(...)` in `src/lib/supabase/services/licenseService.ts`.
+  - Appended Section 35 to `scripts/db/test_rls_rpc_triggers.sql` and parity assertions to `src/lib/supabase/__tests__/migrationsAndRollbacks.test.ts`.
+- **Packaging**: Regenerated `package-lock.json` and removed stale `bun.lock` for deterministic `npm ci`.
+
+### Section 11 — Documents & Print Quality
+- Updated `src/index.css` `@media print` with multi-page table pagination rules (`page-break-inside: auto`, repeating `thead` `display: table-header-group`, `tfoot` `display: table-footer-group`, row `break-inside: avoid`), `@page a4`, and `.print-format-80mm`.
+- Added `src/atrium/__tests__/phase5PrintQuality.test.tsx` (6/6 passing) covering `PrintSheetModal` (`a4`/`80mm`/Arabic RTL/`DUPLICATA` watermark), `UnifiedInvoicePrintModal` (dash fallback on empty fiscal headers, FR+AR totals in words, `dir="rtl"`, `80mm`), `PayslipPrintModal`, `buildBiReportPrintHtml` XSS escaping, `@media print` CSS rules, `downloadCsvSafe`, and `evaluateLicenseEntitlement`.
+
+### Section 12.4 & Section 15 — Verification Evidence & Remaining External/Human Items
+- **Verified In-Container**:
+  - `vite build` (`compile_applet`): **0 errors**.
+  - `npx tsc --noEmit` (`lint_applet`): **0 errors**.
+  - `npm test` (`tsx --test`): **297 / 297 passed (11 suites)**.
+  - `npm run test:atrium` (`vitest run --maxWorkers=2`): **62 / 62 files, 455 / 455 tests passed** (incl. `migrationsAndRollbacks.test.ts` 36/36 & `phase5PrintQuality.test.tsx` 6/6).
+  - `npm run ci:guards`: **0 findings `[STRICT PASS]`**.
+  - `npm run ci:schema-drift`: **0 drift issues `[STRICT PASS]`**.
+  - Live headless Chromium (`playwright-cli`): Verified Step 7 onboarding trade gating (`153 ready`, `7 coming_soon`), workspace Home, Settings Arabic RTL switch (`dir="rtl"`, `lang="ar"`), and Finance Unified Invoice composer with **0 console errors / 0 warnings**.
+- **Pending Human / External Infrastructure Sign-Off (Cannot Run In Local Sandbox)**:
+  1. **Live PostgreSQL 16 Execution**: `psql`/`pg_ctl`/`docker` are absent in this container; run `.github/workflows/ci-db-hardening.yml` / `scripts/db/test_rls_rpc_triggers.sql` (including Section 35) and inspect repo job `141117506168` (`Apply sequential forward migrations (0001 -> 7b)`, previously blocked by HTTP 403 admin log permissions).
+  2. **Statutory & Fiscal Accountant Review**: Certified Algerian accountant approval of `statutory_rates` values (`verification_status` remains `'unverified'`), Art. 317 cash deduction cap, transitional IRG brackets, and sector tax exemptions.
+  3. **Owner Product Sign-Off**: Explicit owner approval on `3.12` CMUP stock/WIP valuation rule and `5.11` orphan file removal list (zero unapproved deletions made).
+  4. **Staging Supabase Proof**: Execute `backup_postgres.sh` / `restore_drill.sh` / WAL PITR and verify private storage bucket (`expense-receipts`, `bat-deliverables`) RLS in live staging.
+
