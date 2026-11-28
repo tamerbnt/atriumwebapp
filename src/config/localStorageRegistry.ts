@@ -266,6 +266,13 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_contractor_incidents_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP HSE safety incidents cache synced to btp_safety_incidents' },
   { key: 'atrium_contractor_cacobatph_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP CACOBATPH weather dossiers cache synced to btp_cacobatph_dossiers' },
   { key: 'atrium_contractor_quick_quotes_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP electrical/plumbing quick quotes & interventions cache synced to btp_quick_quotes' },
+  { key: 'atrium_agri_cold_storage_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 cold storage chambers cache synced to agri_cold_storage' },
+  { key: 'atrium_agri_stock_items_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 farm inputs inventory (seed, fertilizer, feed, fuel) cache synced to agri_stock_items' },
+  { key: 'atrium_agri_stock_movements_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 input consumption & stock movement ledger cache synced to agri_stock_movements' },
+  { key: 'atrium_agri_herd_health_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 herd health & vaccination calendar cache synced to agri_herd_health_events' },
+  { key: 'atrium_agri_irrigation_schedules_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 irrigation scheduling & ANRH borehole logs synced to agri_irrigation_schedules' },
+  { key: 'atrium_agri_trade_batches_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 multi-trade farming batches (poultry, sheep/goat, beekeeping, olive, nursery, packing) synced to agri_trade_batches' },
+  { key: 'atrium_agri_trade_mode_v2', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Step 16 active farming trade mode selector' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));

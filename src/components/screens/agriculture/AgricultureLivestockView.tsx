@@ -10,6 +10,11 @@ import {
   Thermometer,
   FileText,
   Pin,
+  Syringe,
+  Snowflake,
+  Wheat,
+  CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -26,7 +31,19 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { AgriLivestock, AgriMilkingRecord, CowReproStatus } from '../../../types';
+import {
+  AgriLivestock,
+  AgriMilkingRecord,
+  CowReproStatus,
+  AgriColdStorageChamber,
+  AgriHerdHealthEvent,
+  AgriTradeBatch,
+} from '../../../types';
+import {
+  evaluateColdStorageChamber,
+  evaluateHerdHealthCalendar,
+  summarizeTradeBatchKpi,
+} from '../../../utils/agricultureDepth';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { OnilBordereauPrintModal } from './OnilBordereauPrintModal';
@@ -91,14 +108,53 @@ export const AgricultureLivestockView: React.FC = () => {
   const {
     livestock,
     milkingRecords,
+    coldStorageChambers,
+    herdHealthEvents,
+    tradeBatches,
+    activeTradeMode,
+    setActiveTradeMode,
     addLivestock,
     updateLivestock,
     deleteLivestock,
     addMilkingRecord,
     deleteMilkingRecord,
+    addColdStorageChamber,
+    updateColdStorageChamber,
+    deleteColdStorageChamber,
+    addHerdHealthEvent,
+    updateHerdHealthEvent,
+    deleteHerdHealthEvent,
+    addTradeBatch,
+    deleteTradeBatch,
   } = useAgricultureData();
 
-  const [activeTabMode, setActiveTabMode] = useState<'cheptel' | 'milking'>('cheptel');
+  const [activeTabMode, setActiveTabMode] = useState<
+    'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
+  >('cheptel');
+  const [healthTitle, setHealthTitle] = useState('');
+  const [healthEventType, setHealthEventType] =
+    useState<AgriHerdHealthEvent['eventType']>('vaccination');
+  const [healthAnimalId, setHealthAnimalId] = useState('');
+  const [healthScheduledDate, setHealthScheduledDate] = useState(
+    new Date().toISOString().split('T')[0]
+  );
+  const [healthDrug, setHealthDrug] = useState('');
+  const [healthWithholdingDays, setHealthWithholdingDays] = useState('0');
+
+  const [chamberName, setChamberName] = useState('');
+  const [chamberCode, setChamberCode] = useState('');
+  const [chamberTargetTemp, setChamberTargetTemp] = useState('3.5');
+  const [chamberCurrentTemp, setChamberCurrentTemp] = useState('3.8');
+  const [chamberCapacityTons, setChamberCapacityTons] = useState('40');
+  const [chamberOccupiedTons, setChamberOccupiedTons] = useState('18');
+  const [chamberProduct, setChamberProduct] = useState('');
+
+  const [batchCode, setBatchCode] = useState('');
+  const [batchTitle, setBatchTitle] = useState('');
+  const [batchInitialCount, setBatchInitialCount] = useState('500');
+  const [batchCurrentCount, setBatchCurrentCount] = useState('488');
+  const [batchInputKg, setBatchInputKg] = useState('1200');
+  const [batchOutputUnits, setBatchOutputUnits] = useState('950');
   const [isOnilModalOpen, setIsOnilModalOpen] = useState(false);
   const [isMilkingModalOpen, setIsMilkingModalOpen] = useState(false);
   const [isAnimalModalOpen, setIsAnimalModalOpen] = useState(false);
@@ -421,6 +477,169 @@ export const AgricultureLivestockView: React.FC = () => {
     },
     [updateLivestock, selectedAnimal]
   );
+
+  const handleAddHealthEvent = useCallback(() => {
+    if (!healthTitle.trim()) {
+      showToast(
+        isAr ? 'يرجى إدخال عنوان التلقيح أو العلاج' : 'Saisissez un intitulé sanitaire',
+        'error'
+      );
+      return;
+    }
+    const targetAnimal = livestock.find((a) => a.id === healthAnimalId);
+    const activeAccountId = (
+      targetAnimal?.accountId ||
+      currentBranch?.accountId ||
+      account?.id ||
+      ''
+    ).trim();
+    const activeBranchId = (currentBranch?.id || targetAnimal?.branchId || '').trim();
+    if (!activeAccountId || !activeBranchId) {
+      showToast(t('tenant_context_missing_msg', language), 'error');
+      return;
+    }
+    const newEv: AgriHerdHealthEvent = {
+      id: `hhe_${Date.now()}`,
+      accountId: activeAccountId,
+      businessId: currentBusiness?.id || currentBranch?.businessId || '',
+      branchId: activeBranchId,
+      staffId: currentUser?.id || '',
+      animalId: targetAnimal?.id,
+      earTagNumber: targetAnimal?.earTagNumber,
+      eventType: healthEventType,
+      title: healthTitle.trim(),
+      vaccineOrDrug: healthDrug.trim() || undefined,
+      scheduledDate: healthScheduledDate,
+      withholdingDays: Math.max(0, parseInt(healthWithholdingDays, 10) || 0),
+      status: 'scheduled',
+      createdAt: new Date().toISOString(),
+    };
+    addHerdHealthEvent(newEv);
+    setHealthTitle('');
+    setHealthDrug('');
+  }, [
+    healthTitle,
+    healthAnimalId,
+    healthEventType,
+    healthDrug,
+    healthScheduledDate,
+    healthWithholdingDays,
+    livestock,
+    currentBranch,
+    account,
+    currentBusiness,
+    currentUser,
+    language,
+    isAr,
+    addHerdHealthEvent,
+  ]);
+
+  const handleAddChamber = useCallback(() => {
+    if (!chamberName.trim()) {
+      showToast(
+        isAr ? 'يرجى إدخال اسم غرفة التبريد' : 'Nom de chambre requis',
+        'error'
+      );
+      return;
+    }
+    const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
+    const activeBranchId = (currentBranch?.id || '').trim();
+    if (!activeAccountId || !activeBranchId) {
+      showToast(t('tenant_context_missing_msg', language), 'error');
+      return;
+    }
+    const ch: AgriColdStorageChamber = {
+      id: `csc_${Date.now()}`,
+      accountId: activeAccountId,
+      businessId: currentBusiness?.id || currentBranch?.businessId || '',
+      branchId: activeBranchId,
+      staffId: currentUser?.id || '',
+      chamberCode: chamberCode.trim() || `CF-${coldStorageChambers.length + 1}`,
+      name: chamberName.trim(),
+      targetTempC: parseFloat(chamberTargetTemp) || 3.0,
+      currentTempC: parseFloat(chamberCurrentTemp) || 3.5,
+      humidityPercent: 85,
+      capacityTons: Math.max(1, parseFloat(chamberCapacityTons) || 20),
+      occupiedTons: Math.max(0, parseFloat(chamberOccupiedTons) || 0),
+      storedProduct: chamberProduct.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    };
+    addColdStorageChamber(ch);
+    setChamberName('');
+    setChamberCode('');
+    setChamberProduct('');
+  }, [
+    chamberName,
+    chamberCode,
+    chamberTargetTemp,
+    chamberCurrentTemp,
+    chamberCapacityTons,
+    chamberOccupiedTons,
+    chamberProduct,
+    coldStorageChambers.length,
+    currentBranch,
+    account,
+    currentBusiness,
+    currentUser,
+    language,
+    isAr,
+    addColdStorageChamber,
+  ]);
+
+  const handleAddTradeBatch = useCallback(() => {
+    if (!batchTitle.trim()) {
+      showToast(
+        isAr ? 'يرجى إدخال اسم الدفعة' : 'Désignation du lot requise',
+        'error'
+      );
+      return;
+    }
+    const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
+    const activeBranchId = (currentBranch?.id || '').trim();
+    if (!activeAccountId || !activeBranchId) {
+      showToast(t('tenant_context_missing_msg', language), 'error');
+      return;
+    }
+    const tradeMode = activeTradeMode === 'dairy_cattle' ? 'poultry' : activeTradeMode;
+    const newBatch: AgriTradeBatch = {
+      id: `trb_${Date.now()}`,
+      accountId: activeAccountId,
+      businessId: currentBusiness?.id || currentBranch?.businessId || '',
+      branchId: activeBranchId,
+      staffId: currentUser?.id || '',
+      tradeMode,
+      batchCode: batchCode.trim() || `LOT-${tradeBatches.length + 10}`,
+      title: batchTitle.trim(),
+      startDate: new Date().toISOString().split('T')[0],
+      initialCount: Math.max(1, parseInt(batchInitialCount, 10) || 100),
+      currentCount: Math.max(0, parseInt(batchCurrentCount, 10) || 95),
+      lossCount: 12,
+      inputWeightOrFeedKg: Math.max(0, parseFloat(batchInputKg) || 0),
+      outputWeightOrUnits: Math.max(0, parseFloat(batchOutputUnits) || 0),
+      qualityMetricNumeric: 0.4,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+    addTradeBatch(newBatch);
+    setBatchCode('');
+    setBatchTitle('');
+  }, [
+    batchTitle,
+    batchCode,
+    batchInitialCount,
+    batchCurrentCount,
+    batchInputKg,
+    batchOutputUnits,
+    activeTradeMode,
+    tradeBatches.length,
+    currentBranch,
+    account,
+    currentBusiness,
+    currentUser,
+    language,
+    isAr,
+    addTradeBatch,
+  ]);
 
   const handleExportCsv = useCallback(() => {
     if (activeTabMode === 'cheptel') {
@@ -1098,12 +1317,26 @@ export const AgricultureLivestockView: React.FC = () => {
               ? isAr
                 ? 'سجل القطيع والترقيم (DZ-16)'
                 : 'Cheptel & Identification (DZ-16)'
-              : isAr
-              ? 'جلسات الحلب وخزان التبريد'
-              : 'Sessions de Traite & Tank à Lait'
+              : activeTabMode === 'milking'
+              ? isAr
+                ? 'جلسات الحلب وخزان التبريد'
+                : 'Sessions de Traite & Tank à Lait'
+              : activeTabMode === 'health'
+              ? t('agri_depth_tab_herd_health', language)
+              : activeTabMode === 'cold_storage'
+              ? t('agri_depth_tab_cold_storage', language)
+              : t('agri_depth_tab_multi_trade', language)
           }
           liveRegionText={`${
-            activeTabMode === 'cheptel' ? sortedAnimals.length : sortedMilking.length
+            activeTabMode === 'cheptel'
+              ? sortedAnimals.length
+              : activeTabMode === 'milking'
+              ? sortedMilking.length
+              : activeTabMode === 'health'
+              ? herdHealthEvents.length
+              : activeTabMode === 'cold_storage'
+              ? coldStorageChambers.length
+              : tradeBatches.filter((b) => b.tradeMode === activeTradeMode).length
           } ${isAr ? 'سجل' : 'entrées'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1141,7 +1374,9 @@ export const AgricultureLivestockView: React.FC = () => {
               value={activeTabMode}
               onValueChange={(val) => {
                 setSelectedIds(new Set<string>());
-                setActiveTabMode(val as 'cheptel' | 'milking');
+                setActiveTabMode(
+                  val as 'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
+                );
               }}
               size="md"
               options={[
@@ -1156,6 +1391,24 @@ export const AgricultureLivestockView: React.FC = () => {
                   value: 'milking',
                   label: isAr ? 'الحلب' : 'Traite',
                   count: milkingRecords.length,
+                },
+                {
+                  id: 'health',
+                  value: 'health',
+                  label: t('agri_depth_tab_herd_health', language),
+                  count: herdHealthEvents.length,
+                },
+                {
+                  id: 'cold_storage',
+                  value: 'cold_storage',
+                  label: t('agri_depth_tab_cold_storage', language),
+                  count: coldStorageChambers.length,
+                },
+                {
+                  id: 'multi_trade',
+                  value: 'multi_trade',
+                  label: t('agri_depth_tab_multi_trade', language),
+                  count: tradeBatches.length,
                 },
               ]}
             />
@@ -1327,6 +1580,514 @@ export const AgricultureLivestockView: React.FC = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
+        )}
+
+        {activeTabMode === 'health' && (
+          <div className="space-y-4">
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+            >
+              <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
+                <Syringe size={16} className="text-[var(--brand-text,#BF431F)]" />
+                {t('agri_depth_health_form_title', language)}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
+                <LabelInput
+                  field="HealthTitle"
+                  label={isAr ? 'الإجراء / اللقاح' : 'Acte vétérinaire *'}
+                  placeholder="Ex: Rappel Fièvre Aphteuse"
+                  value={healthTitle}
+                  onChange={setHealthTitle}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelSelect
+                  field="HealthType"
+                  label={isAr ? 'النوع' : 'Type'}
+                  value={healthEventType}
+                  onChange={(v) => setHealthEventType(v as AgriHerdHealthEvent['eventType'])}
+                  options={[
+                    { value: 'vaccination', label: 'Vaccination' },
+                    { value: 'antibiotic_treatment', label: 'Antibiothérapie' },
+                    { value: 'deworming', label: 'Vermifuge' },
+                    { value: 'insemination', label: 'Insémination' },
+                    { value: 'vet_check', label: 'Contrôle Véto' },
+                  ]}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelSelect
+                  field="HealthAnimal"
+                  label={isAr ? 'الحيوان' : 'Animal (Optionnel)'}
+                  value={healthAnimalId}
+                  onChange={setHealthAnimalId}
+                  options={[
+                    { value: '', label: isAr ? 'القطيع كاملاً' : 'Tout le cheptel' },
+                    ...livestock.map((a) => ({
+                      value: a.id,
+                      label: `${a.earTagNumber} (${a.nameOrNumber || a.breed})`,
+                    })),
+                  ]}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="HealthDate"
+                  label={isAr ? 'التاريخ' : 'Date prévue'}
+                  type="date"
+                  value={healthScheduledDate}
+                  onChange={setHealthScheduledDate}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="HealthWithholding"
+                  label={isAr ? 'فترة السحب (أيام)' : 'Retrait Lait (J)'}
+                  type="number"
+                  value={healthWithholdingDays}
+                  onChange={setHealthWithholdingDays}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <div className="flex items-end">
+                  <Button
+                    tone="accent"
+                    size={38}
+                    type="button"
+                    onClick={handleAddHealthEvent}
+                  >
+                    <Plus size={14} className="me-1" />
+                    {isAr ? 'جدولة' : 'Planifier'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {evaluateHerdHealthCalendar(herdHealthEvents).map((ev) => (
+                <div
+                  key={ev.id}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-4 bg-white dark:bg-[#22201E] space-y-2.5 flex flex-col justify-between"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold t-label text-black dark:text-white">{ev.title}</div>
+                      <div className="t-cap text-black/55 dark:text-white/55">
+                        {ev.earTagNumber || (isAr ? 'القطيع الكامل' : 'Collectif Cheptel')} ·{' '}
+                        {ev.scheduledDate}
+                      </div>
+                    </div>
+                    <span
+                      className={`t-small font-semibold px-2.5 py-1 rounded-full ${
+                        ev.computedUrgency === 'overdue'
+                          ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                          : ev.computedUrgency === 'due_soon'
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                          : ev.computedUrgency === 'completed'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-neutral-100 text-black/75 dark:bg-neutral-800 dark:text-white/75'
+                      }`}
+                    >
+                      {ev.computedUrgency === 'overdue'
+                        ? isAr
+                          ? 'متأخر'
+                          : 'En retard'
+                        : ev.computedUrgency === 'due_soon'
+                        ? isAr
+                          ? 'قريب'
+                          : 'Imminent'
+                        : ev.computedUrgency === 'completed'
+                        ? isAr
+                          ? 'منجز'
+                          : 'Effectué'
+                        : isAr
+                        ? 'مجدول'
+                        : 'Planifié'}
+                    </span>
+                  </div>
+                  {(ev.withholdingDays || 0) > 0 && (
+                    <div className="t-cap text-amber-700 dark:text-amber-300 font-medium">
+                      {isAr ? 'فترة سحب الحليب:' : 'Délai retrait lait :'}{' '}
+                      <span className="tabular-nums font-semibold">{ev.withholdingDays} j</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                    {ev.status !== 'completed' ? (
+                      <AtriumButton
+                        variant="outline"
+                        size="sm"
+                        icon={<CheckCircle2 size={14} />}
+                        onClick={() =>
+                          updateHerdHealthEvent({
+                            ...ev,
+                            status: 'completed',
+                            completedDate: new Date().toISOString().split('T')[0],
+                          })
+                        }
+                      >
+                        {isAr ? 'تأكيد الإنجاز' : 'Marquer réalisé'}
+                      </AtriumButton>
+                    ) : (
+                      <span className="t-cap text-emerald-600 dark:text-emerald-400 font-medium">
+                        {ev.completedDate || ev.scheduledDate}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={isAr ? 'حذف' : 'Supprimer'}
+                      onClick={() => deleteHerdHealthEvent(ev.id)}
+                      className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTabMode === 'cold_storage' && (
+          <div className="space-y-4">
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+            >
+              <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
+                <Snowflake size={16} className="text-[var(--brand-text,#BF431F)]" />
+                {t('agri_depth_cold_add_title', language)}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+                <LabelInput
+                  field="ChamberCode"
+                  label={isAr ? 'الرمز' : 'Code'}
+                  placeholder="CF-04"
+                  value={chamberCode}
+                  onChange={setChamberCode}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="ChamberName"
+                  label={isAr ? 'اسم الغرفة *' : 'Chambre Froide *'}
+                  placeholder="Chambre Pommes"
+                  value={chamberName}
+                  onChange={setChamberName}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="ChamberTargetTemp"
+                  label={isAr ? 'المستهدفة (°C)' : 'Consigne °C'}
+                  type="number"
+                  step="0.5"
+                  value={chamberTargetTemp}
+                  onChange={setChamberTargetTemp}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="ChamberCurrentTemp"
+                  label={isAr ? 'الحالية (°C)' : 'Relevée °C'}
+                  type="number"
+                  step="0.5"
+                  value={chamberCurrentTemp}
+                  onChange={setChamberCurrentTemp}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="ChamberCapacity"
+                  label={isAr ? 'السعة (طن)' : 'Capacité (T)'}
+                  type="number"
+                  value={chamberCapacityTons}
+                  onChange={setChamberCapacityTons}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="ChamberOccupied"
+                  label={isAr ? 'المشغول (طن)' : 'Occupé (T)'}
+                  type="number"
+                  value={chamberOccupiedTons}
+                  onChange={setChamberOccupiedTons}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <div className="flex items-end">
+                  <Button
+                    tone="accent"
+                    size={38}
+                    type="button"
+                    onClick={handleAddChamber}
+                  >
+                    <Plus size={14} className="me-1" />
+                    {isAr ? 'إضافة' : 'Ajouter'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {coldStorageChambers.map((ch) => {
+                const evalRes = evaluateColdStorageChamber(ch);
+                return (
+                  <div
+                    key={ch.id}
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold t-label text-black dark:text-white">
+                          {ch.chamberCode} · {ch.name}
+                        </div>
+                        <div className="t-cap text-black/55 dark:text-white/55">
+                          {ch.storedProduct || 'Récolte Réfrigérée'} · {ch.humidityPercent}% HR
+                        </div>
+                      </div>
+                      <span
+                        className={`t-small font-semibold px-2.5 py-1 rounded-full ${
+                          evalRes.alertStatus === 'critical'
+                            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                            : evalRes.alertStatus === 'warning'
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                        }`}
+                      >
+                        {ch.currentTempC}°C / {ch.targetTempC}°C
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between t-cap text-black/65 dark:text-white/70 tabular-nums">
+                        <span>{isAr ? 'نسبة الامتلاء' : 'Taux occupation'}</span>
+                        <span className="font-semibold">
+                          {ch.occupiedTons} / {ch.capacityTons} T ({evalRes.occupancyPct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            evalRes.isOverCapacity ? 'bg-red-500' : 'bg-[var(--brand-fill,#C9461F)]'
+                          }`}
+                          style={{ width: `${Math.min(100, evalRes.occupancyPct)}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                      <div className="flex items-center gap-1.5">
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            updateColdStorageChamber({
+                              ...ch,
+                              currentTempC: Math.round((ch.currentTempC - 0.5) * 10) / 10,
+                            })
+                          }
+                        >
+                          -0.5°C
+                        </AtriumButton>
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            updateColdStorageChamber({
+                              ...ch,
+                              currentTempC: Math.round((ch.currentTempC + 0.5) * 10) / 10,
+                            })
+                          }
+                        >
+                          +0.5°C
+                        </AtriumButton>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={isAr ? 'حذف' : 'Supprimer'}
+                        onClick={() => deleteColdStorageChamber(ch.id)}
+                        className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeTabMode === 'multi_trade' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { id: 'poultry', label: isAr ? 'دواجن' : 'Aviculture' },
+                    { id: 'sheep_goat', label: isAr ? 'أغنام وماعز' : 'Ovins / Caprins' },
+                    { id: 'beekeeping', label: isAr ? 'تربية النحل' : 'Apiculture' },
+                    { id: 'olive_pressing', label: isAr ? 'عصر الزيتون' : 'Oléiculture' },
+                    { id: 'nursery', label: isAr ? 'مشتلة' : 'Pépinière' },
+                    { id: 'packing_station', label: isAr ? 'محطة توضيب' : 'Station Conditionnement' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setActiveTradeMode(mode.id)}
+                    data-sq="ctl-sm"
+                    data-sq-border="solid"
+                    className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
+                      activeTradeMode === mode.id
+                        ? 'bg-[var(--brand-fill,#C9461F)] text-white'
+                        : 'bg-white dark:bg-[#22201E] text-black/75 dark:text-white/75'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+              <span className="t-cap text-black/55 dark:text-white/55">
+                {t('agri_depth_trade_mode_hint', language)}
+              </span>
+            </div>
+
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+            >
+              <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
+                <Wheat size={16} className="text-[var(--brand-text,#BF431F)]" />
+                {t('agri_depth_trade_batch_new', language)}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                <LabelInput
+                  field="BatchCode"
+                  label={isAr ? 'رمز الدفعة' : 'Code Lot'}
+                  placeholder="LOT-2026-01"
+                  value={batchCode}
+                  onChange={setBatchCode}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="BatchTitle"
+                  label={isAr ? 'اسم الدفعة *' : 'Désignation Lot *'}
+                  placeholder="Bande Poulet Chair / Lot Olives"
+                  value={batchTitle}
+                  onChange={setBatchTitle}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="BatchInitial"
+                  label={isAr ? 'العدد الأولي' : 'Effectif / Qté Initial'}
+                  type="number"
+                  value={batchInitialCount}
+                  onChange={setBatchInitialCount}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="BatchInputKg"
+                  label={isAr ? 'المدخلات (كغ)' : 'Intrants / Aliment (Kg)'}
+                  type="number"
+                  value={batchInputKg}
+                  onChange={setBatchInputKg}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="BatchOutput"
+                  label={isAr ? 'الإنتاج المحقق' : 'Production / Sortie'}
+                  type="number"
+                  value={batchOutputUnits}
+                  onChange={setBatchOutputUnits}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <div className="flex items-end">
+                  <Button
+                    tone="accent"
+                    size={38}
+                    type="button"
+                    onClick={handleAddTradeBatch}
+                  >
+                    <Plus size={14} className="me-1" />
+                    {isAr ? 'حفظ' : 'Créer Lot'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {tradeBatches
+                .filter((b) =>
+                  activeTradeMode === 'dairy_cattle' ? true : b.tradeMode === activeTradeMode
+                )
+                .map((batch) => {
+                  const kpi = summarizeTradeBatchKpi(batch);
+                  return (
+                    <div
+                      key={batch.id}
+                      data-sq="card"
+                      data-sq-border="solid"
+                      className="p-4 bg-white dark:bg-[#22201E] space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-semibold t-label text-black dark:text-white">
+                            {batch.batchCode} · {batch.title}
+                          </div>
+                          <div className="t-cap text-black/55 dark:text-white/55">
+                            {batch.facilityOrZone || batch.tradeMode} · {batch.startDate}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={isAr ? 'حذف' : 'Supprimer'}
+                          onClick={() => deleteTradeBatch(batch.id)}
+                          className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-neutral-50 dark:bg-[#191716] space-y-1">
+                        <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                          {kpi.primaryMetricLabel}
+                        </div>
+                        <div className="t-cap text-black/65 dark:text-white/70">
+                          {kpi.secondaryMetricLabel}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
         )}
       </ScreenPod>
 
@@ -1794,9 +2555,12 @@ export const AgricultureLivestockView: React.FC = () => {
         isOpen={isMilkingModalOpen}
         onClose={() => setIsMilkingModalOpen(false)}
         onSave={(rec) => {
-          addMilkingRecord(rec);
-          setSelectedMilking(rec);
-          setIsMilkingModalOpen(false);
+          const res = addMilkingRecord(rec);
+          if (res.ok) {
+            setSelectedMilking(rec);
+            setIsMilkingModalOpen(false);
+          }
+          return res;
         }}
         dairyCows={livestock}
       />

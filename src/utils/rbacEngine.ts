@@ -76,7 +76,7 @@ export const CATALOG_ROLES_BY_CATEGORY: Record<string, string[]> = {
   ],
   logistics_delivery: ['gerant', 'dispatcher', 'hub_sorter', 'stop_desk_agent'],
   construction_contractor: ['gerant', 'conducteur', 'chef_chantier', 'metreur', 'comptable'],
-  agriculture_farming: ['gerant', 'chef_culture', 'zootechnicien', 'magasinier'],
+  agriculture_farming: ['gerant', 'chef_culture', 'zootechnicien', 'magasinier', 'comptable_agricole'],
 };
 
 export function normalizeRbacRole(role: string | undefined | null): string {
@@ -222,6 +222,9 @@ function getDefaultPermission(
   }
 
   if (resource === 'history') {
+    if (cat === 'agriculture_farming' && (role === 'comptable_agricole' || role === 'comptable')) {
+      return action === 'view';
+    }
     return cat === 'legal_accounting' && (role === 'avocat_collaborateur' || role === 'clerc_notaire')
       ? action === 'view'
       : false;
@@ -274,6 +277,9 @@ function getDefaultPermission(
       'cashier',
       'assistant',
     ]);
+    if (cat === 'agriculture_farming' && (role === 'comptable_agricole' || role === 'comptable')) {
+      return action === 'view' || action === 'create' || action === 'edit';
+    }
     if (cat === 'agriculture_farming' && role === 'magasinier') {
       return action === 'view' || action === 'create';
     }
@@ -288,6 +294,7 @@ function getDefaultPermission(
   }
 
   if (resource === 'analytics') {
+    if (cat === 'agriculture_farming' && (role === 'comptable_agricole' || role === 'comptable')) return action === 'view';
     if (cat === 'project_milestone' && role === 'superviseur') return action === 'view' || action === 'create' || action === 'edit';
     if (cat === 'education_cohort' && role === 'staff') return action === 'view' || action === 'create' || action === 'edit';
     if (['freelance_solo', 'rental_booking', 'trading_commercial'].includes(cat)) {

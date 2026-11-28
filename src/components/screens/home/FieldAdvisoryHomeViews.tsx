@@ -1080,6 +1080,8 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
   const isChefCulture = role === 'chef_culture';
   const isZootech = role === 'zootechnicien';
   const isMagasinier = role === 'magasinier';
+  const roleStr = String(role);
+  const isComptableAgri = roleStr === 'comptable_agricole' || roleStr === 'comptable';
 
   const quickActions: HomeQuickAction[] = [
     ...(!isZootech && !isMagasinier
@@ -1108,7 +1110,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
           },
         ]
       : []),
-    ...(isGerant || isMagasinier
+    ...(isGerant || isMagasinier || isComptableAgri
       ? [
           {
             id: 'agri-weighbridge',
@@ -1122,7 +1124,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
 
   const primaryCards: HomePreviewCardConfig[] = useMemo(() => {
     const cards: HomePreviewCardConfig[] = [];
-    if (isGerant || isChefCulture) {
+    if (isGerant || isChefCulture || isComptableAgri) {
       cards.push({
         id: 'agri-parcels',
         tone: 'terracotta',
@@ -1149,7 +1151,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         emptyCtaLabel: l3(language, 'Voir cultures', 'Open cycles', 'فتح المحاصيل'),
       });
     }
-    if (isGerant || isChefCulture || isMagasinier) {
+    if (isGerant || isChefCulture || isMagasinier || isComptableAgri) {
       cards.push({
         id: 'agri-harvest',
         tone: 'brown',
@@ -1187,7 +1189,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
         emptyCtaLabel: l3(language, 'Voir cheptel', 'Open livestock', 'فتح القطيع'),
       });
     }
-    if (isGerant || isMagasinier) {
+    if (isGerant || isMagasinier || isComptableAgri) {
       cards.push({
         id: 'agri-weighbridge',
         tone: 'terracotta',
@@ -1207,6 +1209,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
     isChefCulture,
     isZootech,
     isMagasinier,
+    isComptableAgri,
     language,
     parcels.length,
     totalHectares,
@@ -1227,7 +1230,7 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
     ? ('registrations' as const)
     : isChefCulture
     ? ('members' as const)
-    : isMagasinier
+    : isMagasinier || isComptableAgri
     ? ('finance' as const)
     : ('dashboard' as const);
 

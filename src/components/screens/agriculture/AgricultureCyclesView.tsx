@@ -7,6 +7,8 @@ import {
   Download,
   Edit,
   Pin,
+  Package,
+  TrendingUp,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -19,6 +21,8 @@ import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { AgriTreatmentLog, AgriCropCycle, AgriCyclePhase } from '../../../types';
 import { useAgricultureData } from './agricultureData';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AgriCropCycleModal } from './AgriCropCycleModal';
@@ -78,15 +82,23 @@ export const AgricultureCyclesView: React.FC = () => {
     cropCycles,
     treatmentLogs,
     parcels,
+    stockItems,
+    stockMovements,
+    cycleProfitabilities,
     addCropCycle,
     updateCropCycle,
     deleteCropCycle,
     addTreatmentLog,
     updateTreatmentLog,
     deleteTreatmentLog,
+    consumeStockItem,
   } = useAgricultureData();
 
-  const [activeTabMode, setActiveTabMode] = useState<'cycles' | 'treatments'>('cycles');
+  const [activeTabMode, setActiveTabMode] = useState<'cycles' | 'treatments' | 'pnl'>('cycles');
+  const [allocStockId, setAllocStockId] = useState<string>(() => stockItems[0]?.id || 'stk_01');
+  const [allocCycleId, setAllocCycleId] = useState<string>(() => cropCycles[0]?.id || 'cycle_01');
+  const [allocQty, setAllocQty] = useState<string>('5');
+  const [allocNotes, setAllocNotes] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterParcel, setFilterParcel] = useState<string>('all');
   const [phaseFilter, setPhaseFilter] = useState<string>('All');
@@ -1099,12 +1111,22 @@ export const AgricultureCyclesView: React.FC = () => {
               ? isAr
                 ? 'دورات المحاصيل والمواسم الفلاحية'
                 : 'Cycles de Culture & Assolement'
+              : activeTabMode === 'treatments'
+              ? isAr
+                ? 'السجل الصحي وفترة الأمان DAR'
+                : 'Carnet Phyto & Délais DAR'
               : isAr
-              ? 'السجل الصحي وفترة الأمان DAR'
-              : 'Carnet Phyto & Délais DAR'
+              ? 'تخصيص المدخلات والربحية (P&L)'
+              : isEn
+              ? 'Input Allocations & Cycle P&L'
+              : 'Allocations Intrants & P&L Cycles'
           }
           liveRegionText={`${
-            activeTabMode === 'cycles' ? sortedCycles.length : sortedTreatments.length
+            activeTabMode === 'cycles'
+              ? sortedCycles.length
+              : activeTabMode === 'treatments'
+              ? sortedTreatments.length
+              : cycleProfitabilities.length
           } ${isAr ? 'عنصر' : 'éléments'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1134,7 +1156,7 @@ export const AgricultureCyclesView: React.FC = () => {
               value={activeTabMode}
               onValueChange={(val) => {
                 setSelectedIds(new Set<string>());
-                setActiveTabMode(val as 'cycles' | 'treatments');
+                setActiveTabMode(val as 'cycles' | 'treatments' | 'pnl');
               }}
               size="md"
               options={[
@@ -1150,6 +1172,11 @@ export const AgricultureCyclesView: React.FC = () => {
                   label: isAr ? 'المعالجات' : 'Phyto DAR',
                   count: treatmentLogs.length,
                 },
+                {
+                  id: 'pnl',
+                  value: 'pnl',
+                  label: isAr ? 'التكاليف P&L' : 'Coûts & P&L',
+                },
               ]}
             />
           }
@@ -1160,6 +1187,7 @@ export const AgricultureCyclesView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          showViewToggle={activeTabMode !== 'pnl'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
@@ -1239,7 +1267,7 @@ export const AgricultureCyclesView: React.FC = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
-        ) : (
+        ) : activeTabMode === 'treatments' ? (
           <UniversalDataCollection<AgriTreatmentLog>
             hideToolbar
             items={sortedTreatments}
@@ -1313,6 +1341,191 @@ export const AgricultureCyclesView: React.FC = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
+        ) : (
+          <div className="space-y-5">
+            {/* Inline Allocate Input Stock to Crop Cycle */}
+            {(() => {
+              const targetItem = stockItems.find((s) => s.id === allocStockId) || stockItems[0];
+              const targetCycle = cropCycles.find((c) => c.id === allocCycleId) || cropCycles[0];
+              const qtyNum = parseFloat(allocQty) || 0;
+              return (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!targetItem || !targetCycle) return;
+                    const res = consumeStockItem({
+                      stockItemId: targetItem.id,
+                      quantity: qtyNum,
+                      parcelId: targetCycle.parcelId,
+                      cropCycleId: targetCycle.id,
+                      notes: allocNotes.trim() || undefined,
+                    });
+                    if (res.ok) {
+                      setAllocNotes('');
+                      showToast({
+                        type: 'success',
+                        title: isAr ? 'تم تخصيص المدخلات' : 'Intrant alloué au cycle',
+                        message: `${qtyNum} ${targetItem.unit} (${targetItem.name}) → ${targetCycle.cropName}`,
+                      });
+                    }
+                  }}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-4 bg-neutral-50 dark:bg-[#1E1C1A] space-y-3"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
+                      <Package size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                      {isAr
+                        ? 'تخصيص مدخل من المخزون للدورة الزراعية'
+                        : isEn
+                        ? 'Allocate Input Stock to Crop Cycle'
+                        : 'Allouer un Intrant du Stock au Cycle'}
+                    </div>
+                    {targetItem && (
+                      <span className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+                        Dispo: {targetItem.stockQuantity} {targetItem.unit} · Coût estimé:{' '}
+                        {formatMoney(Math.round(qtyNum * targetItem.unitCostDzd), language)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                    <LabelSelect
+                      field="AllocStockItem"
+                      label={isAr ? 'المدخل الزراعي' : 'Intrant en Stock'}
+                      value={targetItem?.id || ''}
+                      onChange={setAllocStockId}
+                      options={stockItems.map((s) => ({
+                        value: s.id,
+                        label: `${s.name} (${s.stockQuantity} ${s.unit})`,
+                      }))}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelSelect
+                      field="AllocCycle"
+                      label={isAr ? 'الدورة الزراعية' : 'Cycle Cible'}
+                      value={targetCycle?.id || ''}
+                      onChange={setAllocCycleId}
+                      options={cropCycles.map((c) => ({
+                        value: c.id,
+                        label: `${c.cropName} (${c.variety})`,
+                      }))}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="AllocQty"
+                      label={isAr ? 'الكمية المستهلكة' : `Quantité (${targetItem?.unit || 'U'})`}
+                      type="number"
+                      step="0.5"
+                      value={allocQty}
+                      onChange={setAllocQty}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <AtriumButton
+                      type="submit"
+                      variant="primary"
+                      size="md"
+                      className="justify-center"
+                      disabled={!targetItem || !targetCycle}
+                    >
+                      {isAr ? 'خصم وإدراج في التكلفة' : 'Imputer au Cycle'}
+                    </AtriumButton>
+                  </div>
+                </form>
+              );
+            })()}
+
+            {/* Cycle P&L Matrix */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {cycleProfitabilities.map((rep) => (
+                <div
+                  key={rep.id}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
+                      <TrendingUp size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                      {rep.label}
+                    </span>
+                    <span
+                      className={`t-small font-semibold px-2.5 py-1 rounded-full tabular-nums ${
+                        rep.grossMarginDzd >= 0
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+                      }`}
+                    >
+                      {rep.marginPct}% marge
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap tabular-nums">
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Intrants</span>
+                      <span className="font-semibold">{formatMoney(rep.inputCostDzd, language)}</span>
+                    </div>
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Ouvriers</span>
+                      <span className="font-semibold">{formatMoney(rep.laborCostDzd, language)}</span>
+                    </div>
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Matériel</span>
+                      <span className="font-semibold">{formatMoney(rep.machineryCostDzd, language)}</span>
+                    </div>
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Irrigation</span>
+                      <span className="font-semibold">{formatMoney(rep.irrigationCostDzd, language)}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)] t-small tabular-nums">
+                    <span>
+                      Coût Total: <strong>{formatMoney(rep.totalCostDzd, language)}</strong>
+                    </span>
+                    <span
+                      className={
+                        rep.grossMarginDzd >= 0
+                          ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                          : 'font-semibold text-red-600 dark:text-red-400'
+                      }
+                    >
+                      Marge: {formatMoney(rep.grossMarginDzd, language)} ({formatMoney(rep.profitPerHaDzd, language)}/ha)
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Recent Stock Allocations */}
+            {stockMovements.length > 0 && (
+              <div className="space-y-2">
+                {stockMovements.slice(0, 6).map((mov) => (
+                  <div
+                    key={mov.id}
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2 t-cap"
+                  >
+                    <div>
+                      <span className="font-semibold text-black dark:text-white">{mov.itemName}</span>
+                      <span className="text-black/55 dark:text-white/55">
+                        {' '}
+                        · {mov.movementType === 'out' ? 'Sortie' : 'Entrée'} {mov.quantity} · {mov.movementDate}
+                      </span>
+                    </div>
+                    <span className="font-semibold tabular-nums">
+                      {formatMoney(mov.totalCostDzd, language)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </ScreenPod>
 
@@ -1375,7 +1588,8 @@ export const AgricultureCyclesView: React.FC = () => {
           const totalCost =
             (cycle.totalInputCostDzd || 0) +
             (cycle.totalLaborCostDzd || 0) +
-            (cycle.totalMachineryCostDzd || 0);
+            (cycle.totalMachineryCostDzd || 0) +
+            (cycle.totalIrrigationCostDzd || 0);
 
           if (tab === 'rendement') {
             return (
@@ -1436,6 +1650,10 @@ export const AgricultureCyclesView: React.FC = () => {
                     <InspectorKeyValue
                       label={isAr ? 'الآلات والوقود' : isEn ? 'Machinery & Fuel' : 'Matériel & Carburant'}
                       value={formatMoney(cycle.totalMachineryCostDzd || 0, language)}
+                    />
+                    <InspectorKeyValue
+                      label={isAr ? 'الري والضخ' : isEn ? 'Irrigation & Pumping' : 'Irrigation & Pompage'}
+                      value={formatMoney(cycle.totalIrrigationCostDzd || 0, language)}
                       isLast
                     />
                   </InspectorCard>

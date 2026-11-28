@@ -309,7 +309,7 @@ describe("Salle d'accueil 4-Row Category Home Screens", () => {
     }
 
     switchToCategoryBusiness('agriculture_farming');
-    const agriRoles = ['gerant', 'chef_culture', 'zootechnicien', 'magasinier'] as const;
+    const agriRoles = ['gerant', 'chef_culture', 'zootechnicien', 'magasinier', 'comptable_agricole'] as const;
     for (const role of agriRoles) {
       storeActions.setActiveAgriRole(role);
       const html = renderToStaticMarkup(<AgricultureHomeView />);

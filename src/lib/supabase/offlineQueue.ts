@@ -340,6 +340,20 @@ const TABLE_REPLAY_PRIORITY: Record<string, number> = {
   btp_subcontract_claims: 40,
   btp_decomptes: 42,
   btp_quick_quotes: 43,
+  agri_staff: 16,
+  agri_parcels: 20,
+  agri_stock_items: 22,
+  agri_cold_storage: 22,
+  agri_livestock: 22,
+  agri_crop_cycles: 24,
+  agri_trade_batches: 26,
+  agri_herd_health_events: 32,
+  agri_irrigation_schedules: 34,
+  agri_treatments: 36,
+  agri_stock_movements: 38,
+  agri_milking_logs: 40,
+  agri_harvests: 42,
+  agri_sales: 43,
   logistics_tickets: 44,
   immutable_audit_logs: 50,
 };
@@ -703,6 +717,9 @@ function getItemReplayPriority(item: OfflineMutationItem): number {
     if (item.fn === 're_apply_lease_indexation') return 365;
     if (item.fn === 'record_bi_report_snapshot') return 520;
     if (item.fn === 'log_sensitive_read_event') return 500;
+    if (item.fn === 'agri_log_irrigation_guarded') return 350;
+    if (item.fn === 'agri_consume_input_stock') return 385;
+    if (item.fn === 'agri_record_milking_guarded') return 405;
   }
   return (item.table ? TABLE_REPLAY_PRIORITY[item.table] ?? 35 : 48) * 10 + getKindPriority(item.kind);
 }

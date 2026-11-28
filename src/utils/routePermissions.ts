@@ -447,6 +447,7 @@ const ROUTE_ALLOWLIST_BY_CATEGORY_ROLE: Record<string, Record<string, Set<string
     chef_culture: new Set(['home', 'members', 'scheduler', 'shop', 'staff']),
     zootechnicien: new Set(['home', 'registrations']),
     magasinier: new Set(['home', 'finance', 'shop']),
+    comptable_agricole: new Set(['home', 'dashboard', 'finance', 'history', 'shop', 'members', 'scheduler']),
   },
 };
 
@@ -571,8 +572,12 @@ export function canAccessRoute(
 
   const categoryMap = ROUTE_ALLOWLIST_BY_CATEGORY_ROLE[ctx.category];
   if (categoryMap) {
-    if (categoryMap[ctx.normalizedRole]) {
-      return categoryMap[ctx.normalizedRole].has(targetScreen);
+    const roleLookupKey =
+      ctx.category === 'agriculture_farming' && ctx.normalizedRole === 'comptable'
+        ? 'comptable_agricole'
+        : ctx.normalizedRole;
+    if (categoryMap[roleLookupKey]) {
+      return categoryMap[roleLookupKey].has(targetScreen);
     }
     if (ctx.isExecutive) {
       const execKey = Object.keys(categoryMap).find((k) => EXECUTIVE_ROLES.has(k));

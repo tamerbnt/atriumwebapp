@@ -78,7 +78,16 @@ export const AgricultureWholesaleView: React.FC = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { harvestTickets, deleteHarvestTicket } = useAgricultureData();
+  const { harvestTickets, deleteHarvestTicket, parcelProfitabilities, coldStorageChambers } = useAgricultureData();
+
+  const totalDomainCosts = useMemo(
+    () => parcelProfitabilities.reduce((s, r) => s + r.totalCostDzd, 0),
+    [parcelProfitabilities]
+  );
+  const coldAlertsCount = useMemo(
+    () => coldStorageChambers.filter((c) => c.alertStatus && c.alertStatus !== 'optimal').length,
+    [coldStorageChambers]
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -834,6 +843,44 @@ export const AgricultureWholesaleView: React.FC = () => {
             : `CA Brut: ${formatMoney(totalGrossSales, language)} · Trésorerie Gros`,
         }}
       />
+
+      <div
+        data-sq="card"
+        data-sq-border="solid"
+        className="p-3.5 bg-white dark:bg-[#22201E] grid grid-cols-1 sm:grid-cols-3 gap-3 items-center"
+      >
+        <div className="flex items-center justify-between sm:block">
+          <span className="t-cap text-black/55 dark:text-white/55 block">
+            {isAr ? 'مجموع تكاليف الإنتاج (P&L)' : isEn ? 'Production Costs (Farm P&L)' : 'Charges Exploitation (P&L)'}
+          </span>
+          <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+            {formatMoney(totalDomainCosts, language)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between sm:block">
+          <span className="t-cap text-black/55 dark:text-white/55 block">
+            {isAr ? 'هامش الجملة الصافي التقديري' : isEn ? 'Estimated Net Farm Margin' : 'Marge Nette Estimée Domaine'}
+          </span>
+          <span
+            className={`t-label font-semibold tabular-nums ${
+              totalNetFarm - totalDomainCosts >= 0
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-red-600 dark:text-red-400'
+            }`}
+          >
+            {formatMoney(totalNetFarm - totalDomainCosts, language)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between sm:block">
+          <span className="t-cap text-black/55 dark:text-white/55 block">
+            {isAr ? 'غرف التبريد والحفظ' : isEn ? 'Cold Storage Fleet' : 'Chambres Froides Stockage'}
+          </span>
+          <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+            {coldStorageChambers.length} {isAr ? 'غرف' : isEn ? 'chambers' : 'chambres'}
+            {coldAlertsCount > 0 ? ` · ${coldAlertsCount} alerte(s)` : ' · OK'}
+          </span>
+        </div>
+      </div>
 
       <ScreenPod>
         <ScreenCollectionToolbar

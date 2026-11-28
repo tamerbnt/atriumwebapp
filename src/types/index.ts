@@ -5686,7 +5686,7 @@ export interface ContractorQuickQuote {
 // ==========================================
 // CATEGORY 16/17: AGRI-BUSINESS & DAIRY LIVESTOCK FARMING (ALGERIA)
 // ==========================================
-export type AgriRole = 'gerant' | 'chef_culture' | 'zootechnicien' | 'magasinier';
+export type AgriRole = 'gerant' | 'chef_culture' | 'zootechnicien' | 'magasinier' | 'comptable_agricole';
 
 export type AgriTenureType = 'concession_loi_10_03' | 'propriete_melk' | 'fermage_location';
 export type AgriIrrigationType = 'Drip' | 'Pivot' | 'Sprinkler' | 'Gravity' | 'Rainfed';
@@ -5745,6 +5745,8 @@ export interface AgriCropCycle {
   totalInputCostDzd: number;
   totalLaborCostDzd: number;
   totalMachineryCostDzd: number;
+  totalIrrigationCostDzd?: number;
+  notes?: string;
   version?: number;
   createdAt: string;
   updatedAt?: string;
@@ -5863,6 +5865,9 @@ export interface AgriMilkingRecord {
   onilSubsidyRateDzd: number; // 12 DZD/L
   onilTotalSubsidyDzd: number;
   operatorStaffId: string;
+  isTankApproved?: boolean;
+  isDiscarded?: boolean;
+  tankRejectionReason?: string;
   version?: number;
   createdAt: string;
 }
@@ -5915,6 +5920,151 @@ export interface AgriWeighbridgeTicket {
 // Backwards-compatibility alias
 export type AgriHarvestTicket = AgriWeighbridgeTicket;
 export type AgriLivestock = AgriDairyCow;
+
+export interface AgriColdStorageChamber {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId?: string;
+  chamberCode: string;
+  name: string;
+  targetTempC: number;
+  currentTempC: number;
+  humidityPercent: number;
+  capacityTons: number;
+  occupiedTons: number;
+  storedProduct?: string;
+  lotCode?: string;
+  alertStatus?: 'optimal' | 'warning' | 'critical';
+  notes?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export type AgriInputCategory = 'Semences' | 'Engrais' | 'Phytosanitaire' | 'Aliment Bétail' | 'Carburant' | 'Emballage';
+
+export interface AgriStockItem {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId?: string;
+  sku?: string;
+  name: string;
+  category: AgriInputCategory | string;
+  unit: string;
+  stockQuantity: number;
+  minThreshold: number;
+  unitCostDzd: number;
+  supplierName?: string;
+  lotNumber?: string;
+  expiryDate?: string;
+  notes?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface AgriStockMovement {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId?: string;
+  stockItemId: string;
+  itemName: string;
+  movementType: 'in' | 'out' | 'adjustment';
+  quantity: number;
+  unitCostDzd: number;
+  totalCostDzd: number;
+  parcelId?: string;
+  cropCycleId?: string;
+  referenceCode?: string;
+  movementDate: string;
+  notes?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface AgriHerdHealthEvent {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId?: string;
+  animalId?: string;
+  earTagNumber?: string;
+  eventType: 'vaccination' | 'deworming' | 'insemination' | 'vet_check' | 'antibiotic_treatment';
+  title: string;
+  vaccineOrDrug?: string;
+  veterinarianName?: string;
+  scheduledDate: string;
+  completedDate?: string;
+  withholdingDays?: number;
+  costDzd?: number;
+  status: 'scheduled' | 'completed' | 'overdue';
+  notes?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface AgriIrrigationSchedule {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId?: string;
+  parcelId: string;
+  parcelName?: string;
+  cropCycleId?: string;
+  scheduleCode?: string;
+  scheduledDate: string;
+  pumpFlowM3h: number;
+  durationHours: number;
+  volumeM3: number;
+  energyCostDzd?: number;
+  waterSourceId?: string;
+  status: 'planned' | 'completed' | 'blocked_quota';
+  notes?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export type AgriTradeGapMode =
+  | 'dairy_cattle'
+  | 'poultry'
+  | 'sheep_goat'
+  | 'beekeeping'
+  | 'olive_pressing'
+  | 'nursery'
+  | 'packing_station';
+
+export interface AgriTradeBatch {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId?: string;
+  tradeMode: Exclude<AgriTradeGapMode, 'dairy_cattle'>;
+  batchCode: string;
+  title: string;
+  facilityOrZone?: string;
+  startDate: string;
+  targetEndDate?: string;
+  initialCount: number;
+  currentCount: number;
+  lossCount?: number;
+  inputWeightOrFeedKg?: number;
+  outputWeightOrUnits?: number;
+  secondaryOutputKg?: number;
+  qualityMetricNumeric?: number;
+  unitPriceDzd?: number;
+  durationDays?: number;
+  status: 'active' | 'harvesting' | 'closed' | 'alert';
+  notes?: string;
+  version?: number;
+  createdAt: string;
+}
 
 // ==========================================
 // DUAL-ROLE (OWNER / STAFF) RBAC & WORKSPACE TYPES

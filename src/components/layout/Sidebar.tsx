@@ -1777,6 +1777,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'الحصاد' : language === 'fr' ? 'Récoltes' : 'Harvest',
         },
       ];
+    } else if (activeAgriRole === 'comptable_agricole' || (activeAgriRole as string) === 'comptable') {
+      items = [
+        {
+          id: 'dashboard',
+          icon: <LayoutDashboard size={19} />,
+          title: dashboardLabel,
+          label: dashboardLabel,
+        },
+        {
+          id: 'members',
+          icon: <Sprout size={19} />,
+          title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+          label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+        },
+        {
+          id: 'scheduler',
+          icon: <Calendar size={19} />,
+          title: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
+          label: language === 'ar' ? 'المحاصيل' : language === 'fr' ? 'Cultures' : 'Crops',
+        },
+        {
+          id: 'shop',
+          icon: <Scale size={19} />,
+          title: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
+          label: language === 'ar' ? 'الحصاد والمخزون' : language === 'fr' ? 'Récoltes & Stocks' : 'Harvest & Stocks',
+        },
+        {
+          id: 'finance',
+          icon: <Wallet size={19} />,
+          title: language === 'ar' ? 'الميزان والجملة' : language === 'fr' ? 'Bascule & Gros' : 'Weighbridge & Sales',
+          label: language === 'ar' ? 'الميزان والجملة' : language === 'fr' ? 'Bascule & Gros' : 'Weighbridge & Sales',
+        },
+        {
+          id: 'history',
+          icon: <History size={19} />,
+          title: t('nav_history', language),
+          label: t('nav_history', language),
+        },
+      ];
     } else {
       items = [
         {

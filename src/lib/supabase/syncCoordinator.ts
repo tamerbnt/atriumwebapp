@@ -487,6 +487,10 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
     'agri_harvests',
     'agri_cold_storage',
     'agri_stock_items',
+    'agri_stock_movements',
+    'agri_herd_health_events',
+    'agri_irrigation_schedules',
+    'agri_trade_batches',
     'agri_sales',
   ],
 };

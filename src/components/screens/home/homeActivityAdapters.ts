@@ -1504,7 +1504,8 @@ export function buildAgricultureHistorique(params: {
   const { language, currency, branchName, role, pointages, milkingRecords, weighbridgeTickets, cropCycles } = params;
   const events: HomeDailyEvent[] = [];
 
-  if (role === 'gerant' || role === 'chef_culture' || role === 'magasinier') {
+  const isComptable = role === 'comptable_agricole' || role === 'comptable';
+  if (role === 'gerant' || role === 'chef_culture' || role === 'magasinier' || isComptable) {
     for (const pt of pointages.slice(0, 6)) {
       events.push({
         id: `agr-pt-${pt.id}`,
@@ -1543,7 +1544,7 @@ export function buildAgricultureHistorique(params: {
     }
   }
 
-  if (role === 'gerant' || role === 'magasinier') {
+  if (role === 'gerant' || role === 'magasinier' || isComptable) {
     for (const w of weighbridgeTickets.slice(0, 5)) {
       events.push({
         id: `agr-wb-${w.id}`,
@@ -1562,7 +1563,7 @@ export function buildAgricultureHistorique(params: {
     }
   }
 
-  if (role === 'gerant' || role === 'chef_culture') {
+  if (role === 'gerant' || role === 'chef_culture' || isComptable) {
     for (const c of cropCycles.filter((x) => x.currentPhase === 'treatment_locked' || x.currentPhase === 'ready_harvest').slice(0, 4)) {
       events.push({
         id: `agr-cyc-${c.id}`,

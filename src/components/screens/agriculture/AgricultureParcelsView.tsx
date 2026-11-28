@@ -10,6 +10,10 @@ import {
   Save,
   Check,
   Activity,
+  Gauge,
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -23,6 +27,12 @@ import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { AgriParcel, AgriParcelStatus, AgriTreatmentLog, AgriHarvestTicket } from '../../../types';
 import { useAgricultureData } from './agricultureData';
 import { AgricultureParcelModal } from './AgricultureParcelModal';
+import { evaluateAnrhIrrigationRequest } from '../../../utils/agricultureDepth';
+import { formatMoney } from '../../../utils/rules';
+import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -79,15 +89,28 @@ export const AgricultureParcelsView: React.FC = () => {
 
   const {
     parcels,
+    cropCycles,
     treatmentLogs,
     harvestTickets,
+    irrigationSchedules,
+    parcelProfitabilities,
     selectedParcelId,
     setSelectedParcelId,
     addParcel,
     updateParcel,
     deleteParcel,
     addTreatmentLog,
+    logIrrigationSchedule,
   } = useAgricultureData();
+
+  const [activeSection, setActiveSection] = useState<'parcelles' | 'irrigation' | 'profitability'>('parcelles');
+  const [irrParcelId, setIrrParcelId] = useState<string>(() => parcels[0]?.id || 'parc_01');
+  const [irrCycleId, setIrrCycleId] = useState<string>('');
+  const [irrPumpFlow, setIrrPumpFlow] = useState<string>('35');
+  const [irrDurationHours, setIrrDurationHours] = useState<string>('4');
+  const [irrEtcMm, setIrrEtcMm] = useState<string>('5');
+  const [irrEnergyCost, setIrrEnergyCost] = useState<string>('1800');
+  const [irrNotes, setIrrNotes] = useState<string>('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterIrrigation, setFilterIrrigation] = useState<string>('All');
@@ -784,7 +807,19 @@ export const AgricultureParcelsView: React.FC = () => {
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            isAr
+            activeSection === 'irrigation'
+              ? isAr
+                ? 'برنامج السقي وحصص المياه ANRH'
+                : isEn
+                ? 'ANRH Borehole Quotas & Irrigation'
+                : 'Irrigation & Quotas Forages ANRH'
+              : activeSection === 'profitability'
+              ? isAr
+                ? 'الربحية التحليلية للقطع الفلاحية (P&L)'
+                : isEn
+                ? 'Per-Parcel Profitability & Margin P&L'
+                : 'Rentabilité Analytique par Parcelle (P&L)'
+              : isAr
               ? 'سجل القطع الفلاحية والبيوت المحمية'
               : isEn
               ? 'Cadastre & Greenhouse Registry'
@@ -801,21 +836,53 @@ export const AgricultureParcelsView: React.FC = () => {
               ? 'Search parcel, crop, soil type...'
               : 'Rechercher parcelle, culture, type de sol...'
           }
-          statusOptions={[
-            { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: parcels.length },
-            {
-              value: 'Drip',
-              label: isAr ? 'تقطير' : isEn ? 'Drip' : 'Goutte-à-goutte',
-              count: parcels.filter((p) => p.irrigationType === 'Drip').length,
-            },
-            {
-              value: 'Pivot',
-              label: isAr ? 'محوري' : 'Pivot',
-              count: parcels.filter((p) => p.irrigationType === 'Pivot').length,
-            },
-          ]}
-          statusValue={filterIrrigation}
-          onStatusChange={setFilterIrrigation}
+          statusOptions={
+            activeSection === 'parcelles'
+              ? [
+                  { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: parcels.length },
+                  {
+                    value: 'Drip',
+                    label: isAr ? 'تقطير' : isEn ? 'Drip' : 'Goutte-à-goutte',
+                    count: parcels.filter((p) => p.irrigationType === 'Drip').length,
+                  },
+                  {
+                    value: 'Pivot',
+                    label: isAr ? 'محوري' : 'Pivot',
+                    count: parcels.filter((p) => p.irrigationType === 'Pivot').length,
+                  },
+                ]
+              : undefined
+          }
+          statusValue={activeSection === 'parcelles' ? filterIrrigation : undefined}
+          onStatusChange={activeSection === 'parcelles' ? setFilterIrrigation : undefined}
+          extraTrailingControls={
+            <LiveSegmentedControl
+              value={activeSection}
+              onValueChange={(val) =>
+                setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
+              }
+              size="md"
+              options={[
+                {
+                  id: 'parcelles',
+                  value: 'parcelles',
+                  label: isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles',
+                  count: parcels.length,
+                },
+                {
+                  id: 'irrigation',
+                  value: 'irrigation',
+                  label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
+                  count: irrigationSchedules.length,
+                },
+                {
+                  id: 'profitability',
+                  value: 'profitability',
+                  label: isAr ? 'الربحية P&L' : isEn ? 'P&L Margin' : 'Rentabilité P&L',
+                },
+              ]}
+            />
+          }
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -823,91 +890,395 @@ export const AgricultureParcelsView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          showViewToggle={activeSection === 'parcelles'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        <UniversalDataCollection<AgriParcel>
-          hideToolbar
-          items={sortedParcels}
-          columns={columns}
-          keyExtractor={(p) => p.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode}
-          selectedIds={selectedIds}
-          onSelectionChange={setSelectedIds}
-          bulkSecondaryAction={{
-            label: isAr ? 'تصدير السجل العقاري' : 'Exporter Parcelles',
-            icon: <Download size={14} />,
-            onClick: () => handleExportCsv(),
-          }}
-          onBulkDelete={(ids) => {
-            const count = ids.size;
-            runUndoBatch(
+        {activeSection === 'parcelles' ? (
+          <UniversalDataCollection<AgriParcel>
+            hideToolbar
+            items={sortedParcels}
+            columns={columns}
+            keyExtractor={(p) => p.id}
+            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={viewMode}
+            selectedIds={selectedIds}
+            onSelectionChange={setSelectedIds}
+            bulkSecondaryAction={{
+              label: isAr ? 'تصدير السجل العقاري' : 'Exporter Parcelles',
+              icon: <Download size={14} />,
+              onClick: () => handleExportCsv(),
+            }}
+            onBulkDelete={(ids) => {
+              const count = ids.size;
+              runUndoBatch(
+                {
+                  operationType: 'bulk',
+                  vertical: 'agriculture_farming',
+                  affectedCount: count,
+                  summary: pickLocalizedText(language, {
+                    fr: `${count} parcelles supprimées`,
+                    en: `${count} parcels deleted`,
+                    ar: `تم حذف ${count} قطع فلاحية`,
+                  }),
+                  toastTitle: pickLocalizedText(language, {
+                    fr: 'Parcellaire agricole',
+                    en: 'Farm Parcels',
+                    ar: 'سجل القطع الفلاحية',
+                  }),
+                },
+                () => {
+                  ids.forEach((id) => deleteParcel(id));
+                }
+              );
+              setSelectedIds(new Set<string>());
+              if (selectedParcel && ids.has(selectedParcel.id)) setSelectedParcel(null);
+            }}
+            isPinned={(p) => pinnedIds.has(p.id)}
+            onTogglePin={handleTogglePin}
+            sortBy={sortBy}
+            sortDirection={sortDir}
+            onSortChange={(field, dir) => {
+              setSortBy(field);
+              setSortDir(dir);
+            }}
+            openItemId={activeParcel?.id || null}
+            onItemClick={handleSelectParcel}
+            onViewDetails={handleSelectParcel}
+            getRowMeta={getRowMeta}
+            getFanActions={getFanActions}
+            getDetailActions={getDetailActions}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            emptyTitle={isAr ? 'لا توجد قطع فلاحية' : isEn ? 'No parcels found' : 'Aucune parcelle trouvée'}
+            emptyDescription={
+              searchQuery
+                ? isAr ? 'لا توجد نتائج مطابقة لبحثك' : isEn ? 'No parcels match your search' : 'Aucun résultat ne correspond à votre recherche'
+                : isAr ? 'قم بإضافة أول قطعة زراعية للبدء' : isEn ? 'Create your first farm parcel' : 'Créez votre première parcelle de culture'
+            }
+            primaryActionLabel={isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle'}
+            onAddFirstItem={handleOpenAdd}
+            onResetFilters={resetAllFilters}
+            hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
+            customActions={(p) => [
               {
-                operationType: 'bulk',
-                vertical: 'agriculture_farming',
-                affectedCount: count,
-                summary: pickLocalizedText(language, {
-                  fr: `${count} parcelles supprimées`,
-                  en: `${count} parcels deleted`,
-                  ar: `تم حذف ${count} قطع فلاحية`,
-                }),
-                toastTitle: pickLocalizedText(language, {
-                  fr: 'Parcellaire agricole',
-                  en: 'Farm Parcels',
-                  ar: 'سجل القطع الفلاحية',
-                }),
+                id: 'treatment',
+                label: isAr ? 'معالجة نباتية' : 'Traitement Phyto',
+                icon: <ShieldCheck size={14} />,
+                onClick: () => handleQuickTreatmentLog(p),
               },
-              () => {
-                ids.forEach((id) => deleteParcel(id));
-              }
-            );
-            setSelectedIds(new Set<string>());
-            if (selectedParcel && ids.has(selectedParcel.id)) setSelectedParcel(null);
-          }}
-          isPinned={(p) => pinnedIds.has(p.id)}
-          onTogglePin={handleTogglePin}
-          sortBy={sortBy}
-          sortDirection={sortDir}
-          onSortChange={(field, dir) => {
-            setSortBy(field);
-            setSortDir(dir);
-          }}
-          openItemId={activeParcel?.id || null}
-          onItemClick={handleSelectParcel}
-          onViewDetails={handleSelectParcel}
-          getRowMeta={getRowMeta}
-          getFanActions={getFanActions}
-          getDetailActions={getDetailActions}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          emptyTitle={isAr ? 'لا توجد قطع فلاحية' : isEn ? 'No parcels found' : 'Aucune parcelle trouvée'}
-          emptyDescription={
-            searchQuery
-              ? isAr ? 'لا توجد نتائج مطابقة لبحثك' : isEn ? 'No parcels match your search' : 'Aucun résultat ne correspond à votre recherche'
-              : isAr ? 'قم بإضافة أول قطعة زراعية للبدء' : isEn ? 'Create your first farm parcel' : 'Créez votre première parcelle de culture'
-          }
-          primaryActionLabel={isAr ? 'قطعة جديدة' : isEn ? 'New Parcel' : 'Nouvelle Parcelle'}
-          onAddFirstItem={handleOpenAdd}
-          onResetFilters={resetAllFilters}
-          hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
-          customActions={(p) => [
-            {
-              id: 'treatment',
-              label: isAr ? 'معالجة نباتية' : 'Traitement Phyto',
-              icon: <ShieldCheck size={14} />,
-              onClick: () => handleQuickTreatmentLog(p),
-            },
-            {
-              id: 'cycle',
-              label: isAr ? 'تغيير الطور' : 'Avancer Stade',
-              icon: <Activity size={14} />,
-              onClick: () => handleQuickCycle(p),
-            },
-          ]}
-        />
+              {
+                id: 'cycle',
+                label: isAr ? 'تغيير الطور' : 'Avancer Stade',
+                icon: <Activity size={14} />,
+                onClick: () => handleQuickCycle(p),
+              },
+            ]}
+          />
+        ) : activeSection === 'irrigation' ? (
+          <div className="space-y-5">
+            {/* ANRH Quota Bars */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {parcels.map((p) => {
+                const quota = Math.max(1, p.anrhAnnualQuotaM3 || 10000);
+                const used = p.anrhConsumedM3 || 0;
+                const pct = Math.min(100, Math.round((used / quota) * 100));
+                const isHigh = pct >= 85;
+                return (
+                  <div
+                    key={p.id}
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-4 bg-white dark:bg-[#22201E] space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold t-small text-black dark:text-white truncate">
+                        {p.code || 'P'} · {p.name}
+                      </span>
+                      <span
+                        className={`t-small font-semibold tabular-nums ${
+                          isHigh ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'
+                        }`}
+                      >
+                        {pct}% ANRH
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-neutral-100 dark:bg-[#191716] rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${isHigh ? 'bg-red-500' : 'bg-blue-500'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between t-cap text-black/60 dark:text-white/60 tabular-nums">
+                      <span>{used.toLocaleString()} m³ prélevés</span>
+                      <span>Plafond: {(p.anrhAnnualQuotaM3 || 0).toLocaleString()} m³</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Borehole Pump Calculator & Log Run Form */}
+            {(() => {
+              const selectedIrrParcel = parcels.find((p) => p.id === irrParcelId) || parcels[0];
+              const evalIrr = selectedIrrParcel
+                ? evaluateAnrhIrrigationRequest({
+                    parcel: selectedIrrParcel,
+                    dailyEtcMm: parseFloat(irrEtcMm) || 5,
+                    pumpFlowM3h: parseFloat(irrPumpFlow) || 35,
+                    durationHours: parseFloat(irrDurationHours) || 0,
+                  })
+                : null;
+              return (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!selectedIrrParcel) return;
+                    const res = logIrrigationSchedule({
+                      parcelId: selectedIrrParcel.id,
+                      cropCycleId: irrCycleId || undefined,
+                      pumpFlowM3h: parseFloat(irrPumpFlow) || 35,
+                      durationHours: parseFloat(irrDurationHours) || 0,
+                      energyCostDzd: parseFloat(irrEnergyCost) || 0,
+                      notes: irrNotes.trim() || undefined,
+                    });
+                    if (res.ok) {
+                      setIrrNotes('');
+                      showToast({
+                        type: 'success',
+                        title: isAr ? 'تم تسجيل السقي' : 'Irrigation enregistrée',
+                        message: `${evalIrr?.requestedVolumeM3 || 0} m³ imputés au forage ANRH`,
+                      });
+                    }
+                  }}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-4 bg-neutral-50 dark:bg-[#1E1C1A] space-y-4"
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
+                      <Gauge size={17} className="text-blue-600" />
+                      {isAr
+                        ? 'حاسبة ضخ البئر وحصص ANRH'
+                        : isEn
+                        ? 'Borehole Pump Calculator & Log Irrigation'
+                        : 'Calculateur Débit Forage & Journal Irrigation ANRH'}
+                    </div>
+                    {evalIrr && (
+                      <span className="t-cap font-semibold text-blue-600 dark:text-blue-400 tabular-nums">
+                        Temps recommandé ETc ({irrEtcMm} mm): {evalIrr.recommendedRuntimeHours} h
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <LabelSelect
+                      field="IrrParcel"
+                      label={isAr ? 'القطعة' : 'Parcelle'}
+                      value={selectedIrrParcel?.id || ''}
+                      onChange={setIrrParcelId}
+                      options={parcels.map((p) => ({ value: p.id, label: `${p.code || 'P'} · ${p.name}` }))}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelSelect
+                      field="IrrCycle"
+                      label={isAr ? 'الدورة الزراعية' : 'Cycle (Optionnel)'}
+                      value={irrCycleId}
+                      onChange={setIrrCycleId}
+                      options={[
+                        { value: '', label: '— Sans rattachement —' },
+                        ...cropCycles.map((c) => ({ value: c.id, label: `${c.cropName} (${c.variety})` })),
+                      ]}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="PumpFlow"
+                      label={isAr ? 'تدفق المضخة (م³/سا)' : 'Débit Pompe (m³/h)'}
+                      type="number"
+                      value={irrPumpFlow}
+                      onChange={setIrrPumpFlow}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="DurationHours"
+                      label={isAr ? 'مدة الضخ (ساعات)' : 'Durée Pompage (h)'}
+                      type="number"
+                      step="0.5"
+                      value={irrDurationHours}
+                      onChange={setIrrDurationHours}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="EnergyCost"
+                      label={isAr ? 'تكلفة الطاقة (دج)' : 'Coût Énergie (DZD)'}
+                      type="number"
+                      value={irrEnergyCost}
+                      onChange={setIrrEnergyCost}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <LabelInput
+                      field="DailyEtc"
+                      label={isAr ? 'التبخر النتح ETc (مم/ي)' : 'Besoin ETc (mm/jour)'}
+                      type="number"
+                      step="0.5"
+                      value={irrEtcMm}
+                      onChange={setIrrEtcMm}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <LabelInput
+                      field="IrrNotes"
+                      label={isAr ? 'ملاحظات السقي' : 'Notes (Vannes / Secteur)'}
+                      placeholder="Ex: Secteur A + B goutte-à-goutte"
+                      value={irrNotes}
+                      onChange={setIrrNotes}
+                      width="100%"
+                      height={40}
+                      corner={12}
+                    />
+                    <AtriumButton
+                      type="submit"
+                      variant="primary"
+                      size="md"
+                      icon={<Droplets size={14} />}
+                      className="justify-center"
+                    >
+                      {isAr ? 'تسجيل جولة السقي' : `Consigner Irrigation (${evalIrr?.requestedVolumeM3 || 0} m³)`}
+                    </AtriumButton>
+                  </div>
+
+                  {evalIrr && !evalIrr.allowed && (
+                    <div
+                      data-sq="card"
+                      data-sq-border="solid"
+                      style={{ '--sq-stroke': 'rgba(220, 38, 38, 0.5)' } as React.CSSProperties}
+                      className="p-3 bg-red-500/10 text-red-700 dark:text-red-300 t-cap flex items-center gap-2"
+                    >
+                      <AlertTriangle size={16} className="shrink-0" />
+                      <span>
+                        {isAr
+                          ? `تحذير ANRH: الحجم المطلوب (${evalIrr.requestedVolumeM3} m³) يتجاوز السقف المتاح.`
+                          : `Blocage Quota ANRH (${evalIrr.code}): ${evalIrr.requestedVolumeM3} m³ demandés dépassent le quota annuel (${evalIrr.annualQuotaM3.toLocaleString()} m³, reste ${(evalIrr.annualQuotaM3 - evalIrr.previousConsumedM3).toLocaleString()} m³).`}
+                      </span>
+                    </div>
+                  )}
+                </form>
+              );
+            })()}
+
+            {/* Logged Irrigation History */}
+            <div className="space-y-2">
+              {irrigationSchedules.map((sch) => (
+                <div
+                  key={sch.id}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3.5 bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+                      <CheckCircle2 size={14} className="text-emerald-600" />
+                      {sch.parcelName || sch.parcelId} · {sch.volumeM3} m³
+                    </div>
+                    <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                      {sch.scheduledDate} · {sch.durationHours}h à {sch.pumpFlowM3h} m³/h
+                      {sch.notes ? ` · ${sch.notes}` : ''}
+                    </div>
+                  </div>
+                  <div className="t-small font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    {formatMoney(sch.energyCostDzd || 0, language)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {parcelProfitabilities.map((rep) => (
+                <div
+                  key={rep.id}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
+                        <TrendingUp size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                        {rep.label}
+                      </div>
+                      <div className="t-cap text-black/55 dark:text-white/55">
+                        {rep.surfaceHa} ha · Coût/ha: {formatMoney(rep.costPerHaDzd, language)}
+                      </div>
+                    </div>
+                    <span
+                      className={`t-small font-semibold px-2.5 py-1 rounded-full tabular-nums ${
+                        rep.grossMarginDzd >= 0
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+                      }`}
+                    >
+                      {rep.marginPct}% marge
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 t-cap tabular-nums">
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Intrants</span>
+                      <span className="font-semibold">{formatMoney(rep.inputCostDzd, language)}</span>
+                    </div>
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Main d&apos;œuvre</span>
+                      <span className="font-semibold">{formatMoney(rep.laborCostDzd, language)}</span>
+                    </div>
+                    <div>
+                      <span className="text-black/55 dark:text-white/55 block">Engins &amp; Eau</span>
+                      <span className="font-semibold">
+                        {formatMoney(rep.machineryCostDzd + rep.irrigationCostDzd, language)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)] t-small tabular-nums">
+                    <div>
+                      <span className="text-black/55 dark:text-white/55">Recettes: </span>
+                      <span className="font-semibold text-black dark:text-white">
+                        {formatMoney(rep.revenueDzd, language)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-black/55 dark:text-white/55">Marge Nette: </span>
+                      <span
+                        className={`font-semibold ${
+                          rep.grossMarginDzd >= 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
+                        {formatMoney(rep.grossMarginDzd, language)} ({formatMoney(rep.profitPerHaDzd, language)}/ha)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </ScreenPod>
 
       <KineticFilterModal

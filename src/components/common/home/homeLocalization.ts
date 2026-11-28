@@ -184,6 +184,9 @@ export function getHomeRoleDisplayLabel(
       return l3(language, 'Zootechnicien', 'Livestock Lead', 'مختص تربية المواشي');
     case 'agriculture_farming:magasinier':
       return l3(language, 'Magasinier & Bascule', 'Depot & Weighbridge', 'أمين الميزان والمخزن');
+    case 'agriculture_farming:comptable_agricole':
+    case 'agriculture_farming:comptable':
+      return l3(language, 'Comptable Agricole', 'Farm Accountant', 'محاسب فلاحـي');
     default:
       return l3(language, 'Espace Actif', 'Active Workspace', 'مساحة العمل');
   }

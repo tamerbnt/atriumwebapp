@@ -3538,6 +3538,188 @@ END $$;
 
 ROLLBACK;
 
+-- ============================================================================
+-- Section 34: Phase 3 Step 16 (7.16 agriculture_farming) Depth, RLS & Edge-Case Guards
+-- ============================================================================
+BEGIN;
+
+DO $$
+DECLARE
+  v_acc_a uuid;
+  v_acc_b uuid;
+  v_user_a uuid;
+  v_user_b uuid;
+  v_biz_a uuid;
+  v_br_a uuid;
+  v_parcel_id uuid := gen_random_uuid();
+  v_cycle_id uuid := gen_random_uuid();
+  v_cow_id uuid := gen_random_uuid();
+  v_stock_id uuid := gen_random_uuid();
+  v_hh_id uuid := gen_random_uuid();
+  v_batch_id uuid := gen_random_uuid();
+  v_blocked boolean;
+  v_count bigint;
+  v_phase text;
+  v_locked_until date;
+  v_stock_qty numeric;
+  v_irr public.agri_irrigation_schedules;
+  v_mv public.agri_stock_movements;
+  v_milk public.agri_milking_logs;
+BEGIN
+  SELECT account_id, auth_user_id INTO v_acc_a, v_user_a FROM public.staff WHERE deleted_at IS NULL ORDER BY created_at LIMIT 1;
+  SELECT account_id, auth_user_id INTO v_acc_b, v_user_b FROM public.staff WHERE account_id <> v_acc_a AND deleted_at IS NULL ORDER BY created_at LIMIT 1;
+  SELECT b.id, br.id INTO v_biz_a, v_br_a
+  FROM public.businesses b
+  JOIN public.branches br ON br.business_id = b.id
+  WHERE b.account_id = v_acc_a
+  LIMIT 1;
+
+  IF v_acc_a IS NULL OR v_acc_b IS NULL OR v_biz_a IS NULL OR v_br_a IS NULL THEN
+    RAISE NOTICE 'Skipping Section 34: seed accounts/branches not found';
+    RETURN;
+  END IF;
+
+  INSERT INTO public.agri_parcels (
+    id, account_id, business_id, branch_id, parcel_code, name, surface_hectares,
+    soil_type, irrigation_mode, anrh_annual_quota_m3, anrh_consumed_m3, status
+  ) VALUES (
+    v_parcel_id, v_acc_a, v_biz_a, v_br_a, 'P-34', 'Parcelle Tomate 34', 6.0,
+    'Argilo-Limoneux', 'Drip', 1000, 900, 'Harvesting'
+  );
+
+  INSERT INTO public.agri_crop_cycles (
+    id, account_id, business_id, branch_id, parcel_id, parcel_name, crop_name, variety,
+    sowing_date, expected_harvest_date, stage, current_phase, surface_allocated_ha, projected_yield_qtx
+  ) VALUES (
+    v_cycle_id, v_acc_a, v_biz_a, v_br_a, v_parcel_id, 'Parcelle Tomate 34', 'Tomate Industrielle', 'Riogrande',
+    CURRENT_DATE - 90, CURRENT_DATE + 5, 'Harvesting', 'ready_harvest', 6.0, 2400
+  );
+
+  INSERT INTO public.agri_livestock (
+    id, account_id, business_id, branch_id, ear_tag, species, breed, name_or_number,
+    health_status, is_in_withholding_lockout, antibiotic_withholding_until, daily_avg_liters
+  ) VALUES (
+    v_cow_id, v_acc_a, v_biz_a, v_br_a, 'DZ-16-3401', 'Bovine', 'Holstein', 'La Blanche',
+    'UnderTreatment', true, CURRENT_DATE + 3, 24
+  );
+
+  INSERT INTO public.agri_stock_items (
+    id, account_id, business_id, branch_id, name, category, unit, stock_quantity, min_threshold, unit_cost_dzd, unit_cost_centimes
+  ) VALUES (
+    v_stock_id, v_acc_a, v_biz_a, v_br_a, 'Urée 46%', 'Engrais', 'kg', 500, 100, 140, 14000
+  );
+
+  INSERT INTO public.agri_herd_health_events (
+    id, account_id, business_id, branch_id, animal_id, ear_tag_number, event_type, title, scheduled_date, status
+  ) VALUES (
+    v_hh_id, v_acc_a, v_biz_a, v_br_a, v_cow_id, 'DZ-16-3401', 'vaccination', 'Rappel Fièvre Aphteuse', CURRENT_DATE + 2, 'scheduled'
+  );
+
+  INSERT INTO public.agri_trade_batches (
+    id, account_id, business_id, branch_id, trade_mode, batch_code, title, initial_count, current_count, loss_count, input_weight_or_feed_kg, output_weight_or_units
+  ) VALUES (
+    v_batch_id, v_acc_a, v_biz_a, v_br_a, 'poultry', 'BAT-POU-34', 'Lot Poulet Chair 34', 3000, 2940, 60, 10500, 5800
+  );
+
+  -- Tenant B isolation across new 7.16 tables
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM public.agri_herd_health_events WHERE id = v_hh_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read agri_herd_health_events'; END IF;
+  SELECT count(*) INTO v_count FROM public.agri_trade_batches WHERE id = v_batch_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read agri_trade_batches'; END IF;
+  RESET ROLE;
+
+  -- Tenant A write-time guards
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  SET LOCAL ROLE authenticated;
+
+  -- 1. Treatment on ready_harvest cycle auto-locks DAR and blocks premature harvest
+  INSERT INTO public.agri_treatments (
+    account_id, business_id, branch_id, target_type, parcel_id, crop_cycle_id, product_name, dar_days, application_date
+  ) VALUES (
+    v_acc_a, v_biz_a, v_br_a, 'crop', v_parcel_id, v_cycle_id, 'Ridomil Gold', 14, CURRENT_DATE
+  );
+  SELECT current_phase, active_dar_lockout_until INTO v_phase, v_locked_until
+  FROM public.agri_crop_cycles WHERE id = v_cycle_id;
+  IF v_phase <> 'treatment_locked' OR v_locked_until <> CURRENT_DATE + 14 THEN
+    RAISE EXCEPTION 'Expected ready_harvest cycle to flip to treatment_locked with DAR +14d';
+  END IF;
+
+  v_blocked := false;
+  BEGIN
+    INSERT INTO public.agri_harvests (
+      account_id, business_id, branch_id, parcel_id, crop_cycle_id, crop_name, harvest_date, gross_weight_kg, net_weight_kg
+    ) VALUES (
+      v_acc_a, v_biz_a, v_br_a, v_parcel_id, v_cycle_id, 'Tomate Industrielle', CURRENT_DATE + 2, 5000, 4800
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Expected harvest during DAR lockout to be blocked'; END IF;
+
+  -- 2. Milking guard rejects tank temperature > 6C and unexcluded antibiotic cow
+  v_blocked := false;
+  BEGIN
+    PERFORM public.agri_record_milking_guarded(v_br_a, CURRENT_DATE, 'Matin', 320, 12, 7.5, 'Giplait', 'BL-ERR-1');
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Expected milk batch at 7.5C to be rejected'; END IF;
+
+  v_blocked := false;
+  BEGIN
+    PERFORM public.agri_record_milking_guarded(v_br_a, CURRENT_DATE, 'Matin', 320, 0, 3.8, 'Giplait', 'BL-ERR-2');
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Expected milk batch with 0 rejected liters while cow under withholding to fail'; END IF;
+
+  SELECT * INTO v_milk FROM public.agri_record_milking_guarded(v_br_a, CURRENT_DATE, 'Matin', 320, 12, 3.8, 'Giplait', 'BL-OK-1');
+  IF v_milk.conforming_liters <> 308 THEN
+    RAISE EXCEPTION 'Expected conforming_liters=308, got %', v_milk.conforming_liters;
+  END IF;
+
+  -- 3. ANRH quota blocks 150 m3 (900+150 > 1000) and allows 80 m3
+  v_blocked := false;
+  BEGIN
+    PERFORM public.agri_log_irrigation_guarded(v_parcel_id, 150, 35, 4.3, CURRENT_DATE, v_cycle_id, 120000);
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Expected ANRH quota overflow irrigation to fail'; END IF;
+
+  SELECT * INTO v_irr FROM public.agri_log_irrigation_guarded(v_parcel_id, 80, 35, 2.3, CURRENT_DATE, v_cycle_id, 120000);
+  IF v_irr.volume_m3 <> 80 THEN RAISE EXCEPTION 'Expected recorded irrigation volume=80'; END IF;
+
+  -- 4. Piecework advance > earnings rejected
+  v_blocked := false;
+  BEGIN
+    INSERT INTO public.agri_sales (
+      account_id, business_id, branch_id, record_kind, sale_number, buyer_name, product_description,
+      crates_collected, calculated_wage_centimes, cash_advance_paid_centimes, net_due_centimes
+    ) VALUES (
+      v_acc_a, v_biz_a, v_br_a, 'pointage', 'PT-34', 'Ouvrier 34', 'Pointage',
+      10, 40000, 50000, 0
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN RAISE EXCEPTION 'Expected pointage cash advance > earnings to be rejected'; END IF;
+
+  -- 5. Atomic input stock consumption decrements stock and updates cycle input_cost_centimes
+  SELECT * INTO v_mv FROM public.agri_consume_input_stock(v_stock_id, 50, v_parcel_id, v_cycle_id, CURRENT_DATE, 'Epandage');
+  SELECT stock_quantity INTO v_stock_qty FROM public.agri_stock_items WHERE id = v_stock_id;
+  IF v_stock_qty <> 450 OR v_mv.total_cost_centimes <> 700000 THEN
+    RAISE EXCEPTION 'Expected stock_quantity=450 and movement total_cost_centimes=700000';
+  END IF;
+
+  RESET ROLE;
+END $$;
+
+ROLLBACK;
+
+
 
 
 

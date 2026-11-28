@@ -54,9 +54,25 @@ export const AgricultureDashboardView: React.FC = () => {
     dairyCows,
     milkingRecords,
     weighbridgeTickets,
+    parcelProfitabilities,
+    stockItems,
+    coldStorageChambers,
     addParcel,
     resetToSeed,
   } = useAgricultureData();
+
+  const totalNetMargin = useMemo(
+    () => parcelProfitabilities.reduce((s, r) => s + r.grossMarginDzd, 0),
+    [parcelProfitabilities]
+  );
+  const lowStockCount = useMemo(
+    () => stockItems.filter((item) => item.stockQuantity <= item.minThreshold).length,
+    [stockItems]
+  );
+  const coldDeviationCount = useMemo(
+    () => coldStorageChambers.filter((c) => Math.abs(c.currentTempC - c.targetTempC) > 1.5).length,
+    [coldStorageChambers]
+  );
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -401,6 +417,52 @@ export const AgricultureDashboardView: React.FC = () => {
             )}
           />
         </DashboardPodGrid>
+      </DashboardPod>
+
+      <DashboardPod
+        title={localizeText(
+          language,
+          'P&L Exploitation, Intrants & Chaîne du Froid',
+          'Farm P&L, Inputs & Cold Storage',
+          'الربحية الصافية، المدخلات وسلسلة التبريد'
+        )}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E]">
+            <div className="t-cap text-black/55 dark:text-white/55">
+              {localizeText(language, 'Marge Nette Parcellaire (P&L)', 'Parcel Net Margin (P&L)', 'صافي هامش القطع الفلاحية')}
+            </div>
+            <div
+              className={`t-pod font-semibold tabular-nums mt-1 ${
+                totalNetMargin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+              }`}
+            >
+              {Math.round(totalNetMargin).toLocaleString()} DZD
+            </div>
+          </div>
+          <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E]">
+            <div className="t-cap text-black/55 dark:text-white/55">
+              {localizeText(language, 'Stock Intrants & Carburant', 'Inputs & Fuel Stock', 'مخزون المدخلات والوقود')}
+            </div>
+            <div className="t-pod font-semibold tabular-nums mt-1 text-black dark:text-white">
+              {stockItems.length} {localizeText(language, 'références', 'items', 'أصناف')}{' '}
+              <span className={lowStockCount > 0 ? 'text-amber-600' : 'text-emerald-600'}>
+                ({lowStockCount} {localizeText(language, 'seuil bas', 'low alert', 'تحت الحد')})
+              </span>
+            </div>
+          </div>
+          <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E]">
+            <div className="t-cap text-black/55 dark:text-white/55">
+              {localizeText(language, 'Chambres Froides Stockage', 'Cold Storage Chambers', 'غرف التبريد والتخزين')}
+            </div>
+            <div className="t-pod font-semibold tabular-nums mt-1 text-black dark:text-white">
+              {coldStorageChambers.length} {localizeText(language, 'actives', 'active', 'نشطة')}{' '}
+              <span className={coldDeviationCount > 0 ? 'text-red-600' : 'text-emerald-600'}>
+                ({coldDeviationCount} {localizeText(language, 'dérive temp.', 'temp alert', 'تنبيه حرارة')})
+              </span>
+            </div>
+          </div>
+        </div>
       </DashboardPod>
 
       <AgricultureParcelModal

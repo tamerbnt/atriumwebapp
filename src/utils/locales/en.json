@@ -3463,5 +3463,15 @@
   "btp_depth_hse_incidents": "HSE Safety Incidents",
   "btp_depth_materials_req": "Site Materials & Requisitions",
   "btp_depth_daily_payroll": "Daily Worker Payroll",
-  "btp_depth_concrete_28d_blocked": "CRITICAL: 28-day strength below threshold — sign-off blocked"
+  "btp_depth_concrete_28d_blocked": "CRITICAL: 28-day strength below threshold — sign-off blocked",
+  "agri_depth_tab_herd_health": "Herd Health",
+  "agri_depth_tab_cold_storage": "Cold Storage",
+  "agri_depth_tab_multi_trade": "Multi-Trade",
+  "agri_depth_tab_stock": "Inputs & Fuel",
+  "agri_depth_health_form_title": "Schedule Herd Health / Vaccination Event",
+  "agri_depth_cold_add_title": "Add Cold Storage Chamber",
+  "agri_depth_trade_mode_hint": "Dedicated KPI mode per agricultural trade",
+  "agri_depth_trade_batch_new": "New Specialized Trade Batch",
+  "agri_depth_stock_add_title": "Add Agricultural Input or Fuel",
+  "agri_depth_recent_stock_movements": "Recent Stock Allocations & Restocks"
 }

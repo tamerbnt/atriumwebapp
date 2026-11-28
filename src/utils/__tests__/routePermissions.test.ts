@@ -255,6 +255,12 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'magasinier' }))).toEqual(
       new Set(['home', 'finance', 'shop'])
     );
+    expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'comptable_agricole' }))).toEqual(
+      new Set(['home', 'dashboard', 'finance', 'history', 'shop', 'members', 'scheduler'])
+    );
+    expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'comptable' }))).toEqual(
+      new Set(['home', 'dashboard', 'finance', 'history', 'shop', 'members', 'scheduler'])
+    );
   });
 
   it('proves Gate 1 Condition #5 least-privilege before/after delta & onboarding invariant across all 16 verticals', () => {

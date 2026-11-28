@@ -978,6 +978,51 @@ describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
     expect(downSql).toContain('DROP COLUMN IF EXISTS approved_avenants_dzd');
     expect(downSql).toContain('DROP COLUMN IF EXISTS trade_preset_mode');
   });
+
+  it('verifies Phase 3 Step 16 (7.16) agriculture_farming depth migration and rollback parity', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202611280016_phase3_agriculture_depth.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202611280016_phase3_agriculture_depth.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain("'agri_harvest'");
+    expect(sql).toContain("'agri_cold_lot'");
+    expect(sql).toContain("'agri_stock_move'");
+    expect(sql).toContain("'agri_irrigation'");
+    expect(sql).toContain("'agri_herd_event'");
+    expect(sql).toContain("'agri_trade_batch'");
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_try_extract_agri_meta(');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS anrh_annual_quota_m3');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS active_dar_lockout_until');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS tank_temperature_c');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.agri_herd_health_events');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.agri_irrigation_schedules');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.agri_stock_movements');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.agri_trade_batches');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_agri_guard_treatment_dar(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_agri_guard_harvest_dar(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_agri_guard_milking_batch(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.agri_record_milking_guarded(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_agri_guard_pointage_advance(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.agri_log_irrigation_guarded(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.agri_consume_input_stock(');
+    expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.agri_consume_input_stock(');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.agri_log_irrigation_guarded(');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.agri_record_milking_guarded(');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_00_agri_guard_pointage_advance');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_00_agri_guard_milking_batch');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_00_agri_guard_harvest_dar');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_00_agri_guard_treatment_dar');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.agri_trade_batches');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.agri_stock_movements');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.agri_irrigation_schedules');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.agri_herd_health_events');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS anrh_annual_quota_m3');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS active_dar_lockout_until');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS tank_temperature_c');
+  });
 });
 
 

@@ -1456,6 +1456,25 @@ export default function App() {
         }
       }
 
+      if (activeAgriRole === 'comptable_agricole' || (activeAgriRole as string) === 'comptable') {
+        switch (resolvedScreen) {
+          case 'dashboard':
+            return <AgricultureDashboardView />;
+          case 'members':
+            return <AgricultureParcelsView />;
+          case 'scheduler':
+            return <AgricultureCyclesView />;
+          case 'shop':
+            return <AgricultureHarvestView />;
+          case 'finance':
+            return <AgricultureWholesaleView />;
+          case 'history':
+            return <AgricultureHistoryView />;
+          default:
+            return renderRestrictedFallback();
+        }
+      }
+
       // Default: Gérant / Exploitant Agricole (Full macro access)
       switch (resolvedScreen) {
         case 'dashboard':

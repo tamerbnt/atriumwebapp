@@ -14,13 +14,14 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { computeOnilMilkSubsidy } from '../../../utils/agriRules';
+import { evaluateMilkingBatchCompliance } from '../../../utils/agricultureDepth';
 import { formatMoney } from '../../../utils/rules';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 
 interface AgriMilkingModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (record: AgriMilkingRecord) => void;
+  onSave: (record: AgriMilkingRecord) => { ok: boolean; code?: string } | void;
   dairyCows: AgriDairyCow[];
 }
 
@@ -41,6 +42,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const isEn = language === 'en';
 
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [sessionPeriod, setSessionPeriod] = useState<'morning' | 'evening'>('morning');
@@ -63,6 +65,19 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
   const rejected = parseFloat(rejectedWithholdingLiters) || 0;
   const parsedTemp = parseFloat(tankTemperature);
   const temp = isNaN(parsedTemp) ? 0 : parsedTemp;
+  const isTempEntered = tankTemperature.trim() !== '' && !isNaN(parsedTemp);
+  const isTempOutOfRange = isTempEntered && (parsedTemp < 2.0 || parsedTemp > 6.0);
+  const hasUnexcludedWithholding = lockedCows.length > 0 && rejected <= 0;
+
+  const compliance = evaluateMilkingBatchCompliance({
+    sessionDate,
+    sessionPeriod,
+    totalTankLiters: total > 0 ? total : 100,
+    tankTemperatureCelsius: isTempEntered ? parsedTemp : 4.0,
+    manualRejectedLiters: rejectedWithholdingLiters.trim() === '' ? undefined : rejected,
+    dairyCows,
+    subsidyRateDzd: 12.0,
+  });
   const subsidy = computeOnilMilkSubsidy(total, rejected, 12.0);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -70,10 +85,36 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
     if (total <= 0 || tankTemperature.trim() === '' || isNaN(parsedTemp)) {
       showToast({
         type: 'error',
-        title: isAr ? 'بيانات ناقصة' : 'Champs requis',
+        title: isAr ? 'بيانات ناقصة' : isEn ? 'Missing fields' : 'Champs requis',
         message: isAr
           ? 'يرجى إدخال كمية الحليب وحرارة الخزان بشكل صحيح'
+          : isEn
+          ? 'Please enter total milking volume and tank temperature'
           : 'Veuillez saisir le volume total trait et la température du tank',
+      });
+      return;
+    }
+    if (isTempOutOfRange) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'رفض سلسلة التبريد' : isEn ? 'Cold-Chain Violation' : 'Chaîne du Froid Non Conforme',
+        message: isAr
+          ? `حرارة الخزان (${parsedTemp}°C) خارج النطاق المسموح [2.0°C – 6.0°C]. تم حظر الحصة.`
+          : isEn
+          ? `Tank temperature (${parsedTemp}°C) outside allowed [2.0°C – 6.0°C]. Batch blocked.`
+          : `Température tank (${parsedTemp}°C) hors plage réglementaire [2.0°C – 6.0°C]. Lot bloqué.`,
+      });
+      return;
+    }
+    if (hasUnexcludedWithholding) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'عزل المضادات الحيوية إلزامي' : isEn ? 'Antibiotic Withholding Required' : 'Exclusion Antibiotique Obligatoire',
+        message: isAr
+          ? `يوجد ${lockedCows.length} أبقار قيد السحب الدوائي ويجب استبعاد لتراتها (> 0 لتر).`
+          : isEn
+          ? `${lockedCows.length} cow(s) under antibiotic lockout — rejected liters must be > 0.`
+          : `${lockedCows.length} vache(s) sous délai d'attente — le volume écarté doit être > 0 L.`,
       });
       return;
     }
@@ -108,7 +149,10 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       operatorStaffId: currentUser?.id || '',
       createdAt: new Date().toISOString(),
     };
-    onSave(payload);
+    const res = onSave(payload);
+    if (!res || res.ok !== false) {
+      onClose();
+    }
   };
 
   const dairyOptions = [
@@ -209,23 +253,44 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
             />
           </div>
 
-          {/* Temperature Warning if > 4°C */}
-          {tankTemperature.trim() !== '' && temp > 4.0 && (
+          {/* Temperature Warning or Hard Reject [2.0°C – 6.0°C] */}
+          {isTempEntered && (isTempOutOfRange || temp > 4.0) && (
             <div
               data-sq="card"
               data-sq-border="solid"
-              style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.35)' } as React.CSSProperties}
-              className="p-3 bg-amber-500/10 flex items-center gap-2 t-cap text-amber-800 dark:text-amber-300"
+              style={{
+                '--sq-stroke': isTempOutOfRange
+                  ? 'rgba(220, 38, 38, 0.5)'
+                  : 'rgba(245, 158, 11, 0.35)',
+              } as React.CSSProperties}
+              className={`p-3 flex items-center gap-2 t-cap ${
+                isTempOutOfRange
+                  ? 'bg-red-500/10 text-red-800 dark:text-red-300'
+                  : 'bg-amber-500/10 text-amber-800 dark:text-amber-300'
+              }`}
             >
-              <Thermometer size={16} className="text-amber-600 shrink-0" />
+              <Thermometer
+                size={16}
+                className={isTempOutOfRange ? 'text-red-600 shrink-0' : 'text-amber-600 shrink-0'}
+              />
               <div>
                 <span className="font-semibold">
-                  {temp > 6.0
-                    ? (isAr ? 'إنذار حرج: عطل ضاغط التبريد (>6°C)' : 'Alerte Critique : Compresseur Défaillant (>6°C)')
-                    : (isAr ? 'تنبيه: حرارة الخزان أعلى من المعيار (>4°C)' : 'Attention : Température au-dessus de 4°C')}
+                  {isTempOutOfRange
+                    ? isAr
+                      ? 'رفض حرج: حرارة الخزان خارج [2.0°C – 6.0°C]'
+                      : isEn
+                      ? 'CRITICAL REJECT: Tank Temp outside [2.0°C – 6.0°C]'
+                      : 'REJET CRITIQUE : Température hors plage [2.0°C – 6.0°C]'
+                    : isAr
+                    ? 'تنبيه: حرارة الخزان أعلى من المعيار (>4°C)'
+                    : 'Attention : Température au-dessus de 4°C'}
                 </span>
-                <p className="t-cap opacity-80 mt-0.5">
-                  {isAr
+                <p className="t-cap opacity-85 mt-0.5">
+                  {isTempOutOfRange
+                    ? isAr
+                      ? 'الجمع مرفوض حمايةً لسلامة الحليب ودعم ONIL.'
+                      : 'Validation bloquée : risque sanitaire / perte de la prime ONIL.'
+                    : isAr
                     ? 'الحرارة المثالية لتخزين الحليب هي بين +3.5°C و +4.0°C لتفادي التحمض.'
                     : 'La plage optimale de conservation du lait cru est de +3.5°C à +4.0°C pour éviter l’acidification.'}
                 </p>
@@ -238,14 +303,31 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
             data-sq-border="solid"
             className="p-4 bg-neutral-50 dark:bg-[#22201E] space-y-3"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="t-small font-semibold text-black dark:text-white">
                 {isAr ? 'عزل الحليب المعالج بالمضادات الحيوية' : 'Exclusion Sanitaire (Antibiotiques)'}
               </span>
-              <span className="t-small text-amber-600 font-medium">
-                {lockedCows.length} {isAr ? 'أبقار خاضعة لفترة السحب' : 'vache(s) sous traitement'}
+              <span className="t-small text-amber-600 font-medium tabular-nums">
+                {lockedCows.length} {isAr ? 'أبقار قيد السحب' : 'vache(s) sous traitement'}
+                {lockedCows.length > 0 && ` · ${compliance.activeWithholdingSessionsRemaining} ${isAr ? 'حلبات متبقية' : isEn ? 'session(s) left' : 'traite(s) restantes'}`}
               </span>
             </div>
+
+            {hasUnexcludedWithholding && (
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                style={{ '--sq-stroke': 'rgba(220, 38, 38, 0.45)' } as React.CSSProperties}
+                className="p-2.5 bg-red-500/10 text-red-700 dark:text-red-300 t-cap flex items-center gap-2"
+              >
+                <AlertTriangle size={14} className="shrink-0" />
+                <span>
+                  {isAr
+                    ? 'يجب إدخال كمية الحليب المستبعد (> 0 لتر) قبل التأكيد.'
+                    : `Exclusion obligatoire : veuillez saisir > 0 L écartés (estimation ~${Math.round(estimatedWithholdingLiters)} L).`}
+                </span>
+              </div>
+            )}
 
             <LabelInput
               field="RejectedWithholdingLiters"
@@ -262,7 +344,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
             <p className="t-cap text-black/55 dark:text-white/55">
               {isAr
                 ? 'الحليب المعالج بالمضادات الحيوية يُستبعد تلقائياً من خزان التسليم لحماية دعم ONIL.'
-                : 'Le lait contenant des résidus médicamenteux est strictly exclu du volume éligible à la prime ONIL.'}
+                : 'Le lait contenant des résidus médicamenteux est strictement exclu du volume éligible à la prime ONIL.'}
             </p>
           </div>
 

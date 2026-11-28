@@ -3463,5 +3463,15 @@
   "btp_depth_hse_incidents": "حوادث السلامة HSE",
   "btp_depth_materials_req": "مخزون المواد والطلبات",
   "btp_depth_daily_payroll": "العمال اليوميون",
-  "btp_depth_concrete_28d_blocked": "تنبيه حرج: مقاومة 28 يوما أقل من العتبة — تم حظر التأشيرة"
+  "btp_depth_concrete_28d_blocked": "تنبيه حرج: مقاومة 28 يوما أقل من العتبة — تم حظر التأشيرة",
+  "agri_depth_tab_herd_health": "البرنامج الصحي",
+  "agri_depth_tab_cold_storage": "غرف التبريد",
+  "agri_depth_tab_multi_trade": "شعب فلاحية",
+  "agri_depth_tab_stock": "المدخلات والوقود",
+  "agri_depth_health_form_title": "جدولة تلقيح أو علاج بيطري",
+  "agri_depth_cold_add_title": "إضافة غرفة تبريد",
+  "agri_depth_trade_mode_hint": "مؤشرات أداء متخصصة لكل شعبة فلاحية",
+  "agri_depth_trade_batch_new": "إضافة دفعة شعبة متخصصة",
+  "agri_depth_stock_add_title": "إضافة مدخلات أو وقود للمخزون",
+  "agri_depth_recent_stock_movements": "آخر حركات وتخصيصات المخزون"
 }

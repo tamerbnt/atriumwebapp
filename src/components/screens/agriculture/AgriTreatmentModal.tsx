@@ -5,6 +5,7 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AgriTreatmentLog, AgriParcel, AgriCropCycle } from '../../../types';
+import { evaluateDarTreatmentOnCycle } from '../../../utils/agricultureDepth';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -18,7 +19,7 @@ import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 interface AgriTreatmentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (treatment: AgriTreatmentLog) => void;
+  onSave: (treatment: AgriTreatmentLog) => { ok: boolean; code?: string } | void;
   logToEdit: AgriTreatmentLog | null;
   parcels: AgriParcel[];
   cropCycles?: AgriCropCycle[];
@@ -194,8 +195,22 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
       notes: notes.trim(),
       createdAt: logToEdit?.createdAt || new Date().toISOString(),
     };
-    onSave(payload);
+    const res = onSave(payload);
+    if (!res || res.ok !== false) {
+      onClose();
+    }
   };
+
+  const selectedParcelObj = parcels.find((p) => p.id === parcelId);
+  const selectedCycleObj =
+    cropCycles.find((c) => c.id === cropCycleId) ||
+    cropCycles.find((c) => c.parcelId === parcelId && c.currentPhase !== 'closed');
+  const darPreviewEval = evaluateDarTreatmentOnCycle({
+    parcel: selectedParcelObj,
+    cropCycle: selectedCycleObj,
+    treatmentDate,
+    darDays: parseInt(darDays, 10) || 0,
+  });
 
   const parcelOptions = parcels.map((p) => ({
     value: p.id,
@@ -425,6 +440,29 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
               </p>
             </div>
           </div>
+
+          {darPreviewEval.triggeredLockoutOnReadyHarvest && (
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              style={{ '--sq-stroke': 'rgba(220, 38, 38, 0.45)' } as React.CSSProperties}
+              className="p-3 bg-red-500/10 flex items-start gap-2 t-cap text-red-800 dark:text-red-300"
+            >
+              <AlertTriangle size={16} className="text-red-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold">
+                  {isAr
+                    ? 'تحذير: هذه القطعة أو الدورة جاهزة للجني حالياً!'
+                    : 'Alerte Auto-Verrouillage : Parcelle / Cycle prêt à récolter !'}
+                </span>
+                <p className="t-cap opacity-90 mt-0.5">
+                  {isAr
+                    ? `حفظ هذه المعالجة سيحوّل الدورة تلقائياً إلى حالة الحظر (treatment_locked) ويوقف الجني حتى ${darPreviewEval.harvestAllowedDate}.`
+                    : `L'enregistrement basculera automatiquement le cycle en « Verrouillé DAR » (treatment_locked) et suspendra la récolte jusqu'au ${darPreviewEval.harvestAllowedDate}.`}
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-3 py-1">
             <span className="t-cap text-black/70 dark:text-white">

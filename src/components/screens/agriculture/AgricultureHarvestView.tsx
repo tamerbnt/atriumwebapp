@@ -13,6 +13,9 @@ import {
   Users,
   Coins,
   Minus,
+  Package,
+  AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -26,7 +29,12 @@ import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { calculateWorkerPieceworkWage } from '../../../utils/agriRules';
-import { AgriHarvestTicket, AgriDailyPointage } from '../../../types';
+import {
+  assertHarvestAllowedForParcel,
+  recalculateWeighbridgeTicket,
+  validateWorkerPointageAdvance,
+} from '../../../utils/agricultureDepth';
+import { AgriHarvestTicket, AgriDailyPointage, AgriStockItem } from '../../../types';
 import { useAgricultureData } from './agricultureData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -93,13 +101,21 @@ export const AgricultureHarvestView: React.FC = () => {
   const {
     harvestTickets,
     parcels,
+    cropCycles,
+    treatmentLogs,
     workers,
     pointages,
+    stockItems,
+    stockMovements,
     addHarvestTicket,
     updateHarvestTicket,
     deleteHarvestTicket,
     addPointage,
     updatePointage,
+    addStockItem,
+    deleteStockItem,
+    consumeStockItem,
+    restockStockItem,
   } = useAgricultureData();
 
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -124,7 +140,16 @@ export const AgricultureHarvestView: React.FC = () => {
     }
   }, []);
 
-  const [activeMode, setActiveMode] = useState<'tickets' | 'pointage'>('tickets');
+  const [activeMode, setActiveMode] = useState<'tickets' | 'pointage' | 'stock'>('tickets');
+  const [stockSearch, setStockSearch] = useState('');
+  const [newStockName, setNewStockName] = useState('');
+  const [newStockCategory, setNewStockCategory] = useState<AgriStockItem['category']>('Engrais');
+  const [newStockUnit, setNewStockUnit] = useState('Kg');
+  const [newStockQty, setNewStockQty] = useState('500');
+  const [newStockMin, setNewStockMin] = useState('100');
+  const [newStockUnitCost, setNewStockUnitCost] = useState('180');
+  const [consumeQtyByItem, setConsumeQtyByItem] = useState<Record<string, string>>({});
+  const [consumeParcelByItem, setConsumeParcelByItem] = useState<Record<string, string>>({});
   const [pointageSearch, setPointageSearch] = useState('');
   const [pointageStatusFilter, setPointageStatusFilter] = useState<string>('all');
   const [isPointageModalOpen, setIsPointageModalOpen] = useState(false);
@@ -155,6 +180,7 @@ export const AgricultureHarvestView: React.FC = () => {
   const [grossWeight, setGrossWeight] = useState('');
   const [tareWeight, setTareWeight] = useState('');
   const [cratesCount, setCratesCount] = useState('');
+  const [crateUnitTareKg, setCrateUnitTareKg] = useState('1.8');
   const [unitPrice, setUnitPrice] = useState('');
   const [market, setMarket] = useState('');
 
@@ -180,6 +206,7 @@ export const AgricultureHarvestView: React.FC = () => {
     setGrossWeight('');
     setTareWeight('');
     setCratesCount('');
+    setCrateUnitTareKg('1.8');
     setUnitPrice('');
     setMarket('');
     setIsModalOpen(true);
@@ -194,15 +221,43 @@ export const AgricultureHarvestView: React.FC = () => {
     setGrossWeight(String(t.grossWeightKg));
     setTareWeight(String(t.tareWeightKg ?? t.truckTareKg ?? 0));
     setCratesCount(String(t.cratesCount ?? t.crateCount ?? 0));
+    setCrateUnitTareKg(String(t.crateUnitTareKg ?? 1.8));
     setUnitPrice(String(t.unitPriceDzdPerKg));
     setMarket(t.destinationWholesaleMarket);
     setIsModalOpen(true);
   }, []);
 
+  const weighbridgeDarCheck = useMemo(
+    () =>
+      assertHarvestAllowedForParcel({
+        parcelId,
+        treatments: treatmentLogs,
+        cropCycles,
+        harvestDate: ticketToEdit?.date || new Date().toISOString().split('T')[0],
+      }),
+    [parcelId, treatmentLogs, cropCycles, ticketToEdit]
+  );
+
+  const liveWeighbridgeCalc = useMemo(
+    () =>
+      recalculateWeighbridgeTicket({
+        grossWeightKg: parseFloat(grossWeight) || 0,
+        truckTareKg: parseFloat(tareWeight) || 0,
+        crateCount: parseInt(cratesCount, 10) || 0,
+        crateUnitTareKg: parseFloat(crateUnitTareKg) || 0,
+        unitPriceDzdPerKg: parseFloat(unitPrice) || 0,
+        mandataireFeePercent: 6,
+        paymentMethod: ticketToEdit?.paymentMethod || 'cash',
+      }),
+    [grossWeight, tareWeight, cratesCount, crateUnitTareKg, unitPrice, ticketToEdit]
+  );
+
   const handleSaveModal = (e: React.FormEvent) => {
     e.preventDefault();
     const gross = parseFloat(grossWeight);
     const tare = parseFloat(tareWeight);
+    const unitCrateTare = parseFloat(crateUnitTareKg) || 0;
+    const cratesNum = parseInt(cratesCount, 10) || 0;
     const pricePerKg = parseFloat(unitPrice);
     if (
       !crop.trim() ||
@@ -213,7 +268,7 @@ export const AgricultureHarvestView: React.FC = () => {
       gross <= 0 ||
       isNaN(tare) ||
       tare < 0 ||
-      gross <= tare ||
+      gross <= tare + cratesNum * unitCrateTare ||
       isNaN(pricePerKg) ||
       pricePerKg < 0
     ) {
@@ -221,8 +276,8 @@ export const AgricultureHarvestView: React.FC = () => {
         type: 'error',
         title: isAr ? 'بيانات ناقصة' : 'Champs requis',
         message: isAr
-          ? 'يرجى التحقق من الأوزان وسعر الكيلوغرام وتفاصيل الشاحنة'
-          : 'Veuillez vérifier le produit, les poids (brut > tare) et le prix unitaire',
+          ? 'يرجى التحقق من الأوزان (القائم > الفارغ + الصناديق) وسعر الكيلوغرام وتفاصيل الشاحنة'
+          : 'Veuillez vérifier le produit, les poids (brut > tare camion + caisses) et le prix unitaire',
       });
       return;
     }
@@ -236,11 +291,16 @@ export const AgricultureHarvestView: React.FC = () => {
       });
       return;
     }
-    const net = Math.max(0, gross - tare);
-    const totalGross = net * pricePerKg;
-    const feePct = 6;
-    const netPayout = totalGross - (totalGross * feePct) / 100;
-    const cratesNum = parseInt(cratesCount, 10) || 0;
+
+    const recalc = recalculateWeighbridgeTicket({
+      grossWeightKg: gross,
+      truckTareKg: tare,
+      crateCount: cratesNum,
+      crateUnitTareKg: unitCrateTare,
+      unitPriceDzdPerKg: pricePerKg,
+      mandataireFeePercent: 6,
+      paymentMethod: ticketToEdit?.paymentMethod || 'cash',
+    });
 
     const payload: AgriHarvestTicket = {
       id: ticketToEdit?.id || `pes_${Date.now()}`,
@@ -262,19 +322,19 @@ export const AgricultureHarvestView: React.FC = () => {
       tareWeightKg: tare,
       crateCount: cratesNum,
       cratesCount: cratesNum,
-      crateUnitTareKg: 0,
-      totalCrateTareKg: 0,
-      netWeightKg: net,
-      netWeightQuintaux: Math.round((net / 100) * 10) / 10,
+      crateUnitTareKg: unitCrateTare,
+      totalCrateTareKg: recalc.totalCrateTareKg,
+      netWeightKg: recalc.netWeightKg,
+      netWeightQuintaux: recalc.netWeightQuintaux,
       unitPriceDzdPerKg: pricePerKg,
-      subtotalProduceDzd: totalGross,
-      totalGrossDzd: totalGross,
-      mandataireFeePercent: feePct,
-      netFarmPayoutDzd: netPayout,
+      subtotalProduceDzd: recalc.subtotalProduceDzd,
+      totalGrossDzd: recalc.totalGrossDzd,
+      mandataireFeePercent: 6,
+      netFarmPayoutDzd: recalc.netFarmPayoutDzd,
       paymentMethod: ticketToEdit?.paymentMethod || 'cash',
-      timbreFiscalDzd: ticketToEdit?.timbreFiscalDzd || 0,
-      totalAmountDzd: totalGross,
-      paidAmountDzd: netPayout,
+      timbreFiscalDzd: recalc.timbreFiscalDzd,
+      totalAmountDzd: recalc.totalGrossDzd,
+      paidAmountDzd: recalc.netFarmPayoutDzd,
       remainingDueDzd: 0,
       destinationWholesaleMarket: market.trim(),
       date: ticketToEdit?.date || new Date().toISOString().split('T')[0],
@@ -282,10 +342,12 @@ export const AgricultureHarvestView: React.FC = () => {
     };
 
     if (ticketToEdit) {
-      updateHarvestTicket(payload);
+      const res = updateHarvestTicket(payload);
+      if (res && res.ok === false) return;
       if (selectedTicket?.id === payload.id) setSelectedTicket(payload);
     } else {
-      addHarvestTicket(payload);
+      const res = addHarvestTicket(payload);
+      if (res && res.ok === false) return;
       setSelectedTicket(payload);
     }
     setIsModalOpen(false);
@@ -535,6 +597,48 @@ export const AgricultureHarvestView: React.FC = () => {
     [updatePointage]
   );
 
+  const handleAddStockItem = useCallback(() => {
+    if (!newStockName.trim()) {
+      showToast(isAr ? 'يرجى إدخال اسم المادة' : "Nom d'intrant requis", 'error');
+      return;
+    }
+    const activeAccountId = (currentBranch?.accountId || account?.id || '').trim();
+    const activeBranchId = (currentBranch?.id || '').trim();
+    if (!activeAccountId || !activeBranchId) {
+      showToast(t('tenant_context_missing_msg', language), 'error');
+      return;
+    }
+    addStockItem({
+      id: `stk_${Date.now()}`,
+      accountId: activeAccountId,
+      businessId: currentBusiness?.id || currentBranch?.businessId || '',
+      branchId: activeBranchId,
+      staffId: currentUser?.id || '',
+      name: newStockName.trim(),
+      category: newStockCategory,
+      unit: newStockUnit.trim() || 'Kg',
+      stockQuantity: Math.max(0, parseFloat(newStockQty) || 0),
+      minThreshold: Math.max(0, parseFloat(newStockMin) || 50),
+      unitCostDzd: Math.max(0, parseFloat(newStockUnitCost) || 0),
+      createdAt: new Date().toISOString(),
+    });
+    setNewStockName('');
+  }, [
+    newStockName,
+    newStockCategory,
+    newStockUnit,
+    newStockQty,
+    newStockMin,
+    newStockUnitCost,
+    currentBranch,
+    account,
+    currentBusiness,
+    currentUser,
+    language,
+    isAr,
+    addStockItem,
+  ]);
+
   const handleSavePointage = (e: React.FormEvent) => {
     e.preventDefault();
     const worker = workers.find((w) => w.id === pointageWorkerId) || workers[0];
@@ -580,7 +684,8 @@ export const AgricultureHarvestView: React.FC = () => {
       supervisorStaffId: currentUser?.id || '',
       createdAt: new Date().toISOString(),
     };
-    addPointage(newPnt);
+    const res = addPointage(newPnt);
+    if (res && res.ok === false) return;
     playTallyBeep();
     setIsPointageModalOpen(false);
   };
@@ -1061,7 +1166,7 @@ export const AgricultureHarvestView: React.FC = () => {
           extraTrailingControls={
             <LiveSegmentedControl
               value={activeMode}
-              onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage')}
+              onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock')}
               size="md"
               options={[
                 {
@@ -1075,6 +1180,12 @@ export const AgricultureHarvestView: React.FC = () => {
                   value: 'pointage',
                   label: isAr ? 'الحضور' : 'Pointage',
                   count: pointages.length,
+                },
+                {
+                  id: 'stock',
+                  value: 'stock',
+                  label: t('agri_depth_tab_stock', language),
+                  count: stockItems.length,
                 },
               ]}
             />
@@ -1321,6 +1432,232 @@ export const AgricultureHarvestView: React.FC = () => {
             })}
           </div>
         )}
+
+        {activeMode === 'stock' && (
+          <div className="space-y-4">
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+            >
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
+                  <Package size={16} className="text-[var(--brand-text,#BF431F)]" />
+                  {t('agri_depth_stock_add_title', language)}
+                </div>
+                <input
+                  type="text"
+                  value={stockSearch}
+                  onChange={(e) => setStockSearch(e.target.value)}
+                  placeholder={isAr ? 'بحث في المخزون...' : 'Filtrer intrants...'}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-transparent t-cap"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                <LabelInput
+                  field="StockName"
+                  label={isAr ? 'المنتج / المادة *' : 'Intrant / Carburant *'}
+                  placeholder="Engrais NPK 15-15-15"
+                  value={newStockName}
+                  onChange={setNewStockName}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelSelect
+                  field="StockCategory"
+                  label={isAr ? 'الفئة' : 'Catégorie'}
+                  value={newStockCategory}
+                  onChange={(v) => setNewStockCategory(v as AgriStockItem['category'])}
+                  options={[
+                    { value: 'Semences', label: 'Semences' },
+                    { value: 'Engrais', label: 'Engrais' },
+                    { value: 'Phytosanitaire', label: 'Phytosanitaire' },
+                    { value: 'Aliment Bétail', label: 'Aliment Bétail' },
+                    { value: 'Carburant', label: 'Carburant' },
+                    { value: 'Emballage', label: 'Emballage / Caisses' },
+                  ]}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="StockQty"
+                  label={isAr ? 'الكمية' : 'Quantité'}
+                  type="number"
+                  value={newStockQty}
+                  onChange={setNewStockQty}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="StockUnit"
+                  label={isAr ? 'الوحدة' : 'Unité'}
+                  value={newStockUnit}
+                  onChange={setNewStockUnit}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <LabelInput
+                  field="StockCost"
+                  label={isAr ? 'سعر الوحدة (دج)' : 'Coût Unit. (DZD)'}
+                  type="number"
+                  value={newStockUnitCost}
+                  onChange={setNewStockUnitCost}
+                  width="100%"
+                  height={38}
+                  corner={10}
+                />
+                <div className="flex items-end">
+                  <Button
+                    tone="accent"
+                    size={38}
+                    type="button"
+                    onClick={handleAddStockItem}
+                  >
+                    <Plus size={14} className="me-1" />
+                    {isAr ? 'إضافة للمخزون' : 'Ajouter Stock'}
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {stockItems
+                .filter((s) =>
+                  !stockSearch.trim()
+                    ? true
+                    : s.name.toLowerCase().includes(stockSearch.toLowerCase()) ||
+                      String(s.category).toLowerCase().includes(stockSearch.toLowerCase())
+                )
+                .map((item) => {
+                  const isLow = item.stockQuantity <= item.minThreshold;
+                  const qtyDraft = consumeQtyByItem[item.id] ?? '10';
+                  const targetParcel = consumeParcelByItem[item.id] || parcels[0]?.id || '';
+                  return (
+                    <div
+                      key={item.id}
+                      data-sq="card"
+                      data-sq-border="solid"
+                      className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-semibold t-label text-black dark:text-white">
+                            {item.name}
+                          </div>
+                          <div className="t-cap text-black/55 dark:text-white/55">
+                            {item.category} · {formatMoney(item.unitCostDzd, language)} / {item.unit}
+                          </div>
+                        </div>
+                        <span
+                          className={`t-small font-semibold px-2.5 py-1 rounded-full ${
+                            isLow
+                              ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          }`}
+                        >
+                          {item.stockQuantity} {item.unit}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="1"
+                          value={qtyDraft}
+                          onChange={(e) =>
+                            setConsumeQtyByItem((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          className="w-20 px-2 py-1 rounded border border-[var(--atr-divider)] bg-transparent t-cap tabular-nums"
+                        />
+                        <select
+                          value={targetParcel}
+                          onChange={(e) =>
+                            setConsumeParcelByItem((prev) => ({
+                              ...prev,
+                              [item.id]: e.target.value,
+                            }))
+                          }
+                          className="flex-1 px-2 py-1 rounded border border-[var(--atr-divider)] bg-transparent t-cap"
+                        >
+                          {parcels.map((pr) => (
+                            <option key={pr.id} value={pr.id}>
+                              {pr.name}
+                            </option>
+                          ))}
+                        </select>
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const qty = parseFloat(qtyDraft) || 0;
+                            consumeStockItem({
+                              stockItemId: item.id,
+                              quantity: qty,
+                              parcelId: targetParcel,
+                              notes: 'Affectation parcelle',
+                            });
+                          }}
+                        >
+                          {isAr ? 'استهلاك' : 'Allouer'}
+                        </AtriumButton>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--atr-divider)]">
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            restockStockItem({
+                              stockItemId: item.id,
+                              quantity: 10,
+                              notes: 'Réapprovisionnement rapide',
+                            })
+                          }
+                        >
+                          +10 {item.unit}
+                        </AtriumButton>
+                        <button
+                          type="button"
+                          aria-label={isAr ? 'حذف' : 'Supprimer'}
+                          onClick={() => deleteStockItem(item.id)}
+                          className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-black/45 hover:text-red-600 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {stockMovements.length > 0 && (
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-4 bg-white dark:bg-[#22201E] space-y-2"
+              >
+                <div className="font-semibold t-label text-black dark:text-white">
+                  {t('agri_depth_recent_stock_movements', language)}
+                </div>
+                <div className="divide-y divide-[var(--atr-divider)] t-cap">
+                  {stockMovements.slice(0, 5).map((mv) => (
+                    <div key={mv.id} className="py-1.5 flex items-center justify-between">
+                      <span>
+                        {mv.itemName} ({mv.movementType === 'in' ? '+' : '-'}
+                        {mv.quantity}) · {mv.movementDate}
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {formatMoney(mv.totalCostDzd, language)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </ScreenPod>
 
       <KineticFilterModal
@@ -1549,6 +1886,29 @@ export const AgricultureHarvestView: React.FC = () => {
                 </button>
               </div>
             <form onSubmit={handleSaveModal} className="space-y-4">
+              {!weighbridgeDarCheck.allowed && (
+                <div
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3 bg-red-500/10 border border-red-500/40 text-red-700 dark:text-red-300 t-cap flex items-start gap-2"
+                >
+                  <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-semibold">
+                      {isAr
+                        ? 'منع الحصاد: مهلة السلامة قبل الجني (DAR) سارية'
+                        : 'Blocage Récolte (DAR INPV Actif)'}
+                    </div>
+                    <div>
+                      {weighbridgeDarCheck.blockingProduct} ·{' '}
+                      {isAr ? 'مسموح بعد' : 'Autorisé à partir du'}{' '}
+                      <span className="font-semibold tabular-nums">
+                        {weighbridgeDarCheck.blockingUntil}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
               <LabelSelect
                 field="ParcelOrigin"
                 label={isAr ? 'القطعة الفلاحية المصدر' : "Parcelle d'Origine"}
@@ -1594,7 +1954,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   required
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <LabelInput
                   field="GrossWeight"
                   label={isAr ? 'الوزن القائم (كغ)' : 'Poids Brut (Kg)'}
@@ -1609,7 +1969,7 @@ export const AgricultureHarvestView: React.FC = () => {
                 />
                 <LabelInput
                   field="TareWeight"
-                  label={isAr ? 'الوزن الفارغ (كغ)' : 'Tare Camion (Kg)'}
+                  label={isAr ? 'وزن الشاحنة (كغ)' : 'Tare Camion (Kg)'}
                   type="number"
                   placeholder="3200"
                   value={tareWeight}
@@ -1630,6 +1990,48 @@ export const AgricultureHarvestView: React.FC = () => {
                   height={40}
                   corner={12}
                 />
+                <LabelInput
+                  field="CrateUnitTare"
+                  label={isAr ? 'وزن الصندوق (كغ)' : 'Tare/Caisse (Kg)'}
+                  type="number"
+                  step="0.1"
+                  placeholder="1.8"
+                  value={crateUnitTareKg}
+                  onChange={setCrateUnitTareKg}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-3 bg-neutral-50 dark:bg-[#22201E] t-cap space-y-1"
+              >
+                <div className="flex justify-between">
+                  <span className="text-black/55 dark:text-white/55">
+                    {isAr ? 'إجمالي وزن الصناديق الفارغة :' : 'Tare totale caisses :'}
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {liveWeighbridgeCalc.totalCrateTareKg.toLocaleString()} Kg
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-black/55 dark:text-white/55">
+                    {isAr ? 'الوزن الصافي للبضاعة :' : 'Poids Net Marchandise :'}
+                  </span>
+                  <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
+                    {liveWeighbridgeCalc.netWeightKg.toLocaleString()} Kg ({liveWeighbridgeCalc.netWeightQuintaux} Qx)
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-black/55 dark:text-white/55">
+                    {isAr ? 'صافي العائد للمزرعة :' : 'Net à verser domaine :'}
+                  </span>
+                  <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)]">
+                    {formatMoney(liveWeighbridgeCalc.netFarmPayoutDzd, language)}
+                  </span>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
@@ -1760,37 +2162,51 @@ export const AgricultureHarvestView: React.FC = () => {
                   corner={12}
                 />
               </div>
-              <div
-                data-sq="card"
-                data-sq-border="solid"
-                className="p-3 bg-neutral-50 dark:bg-[#22201E] t-cap space-y-1"
-              >
-                <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">Rémunération calculée :</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
-                    {formatMoney((parseInt(pointageCrates, 10) || 0) * 40, language)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-amber-600 dark:text-amber-400">
-                  <span>Acompte déduit :</span>
-                  <span className="tabular-nums font-semibold">
-                    -{formatMoney(parseFloat(pointageAdvance) || 0, language)}
-                  </span>
-                </div>
-                <div className="flex justify-between font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] pt-1 border-t border-[var(--atr-divider)]">
-                  <span>Solde net dû :</span>
-                  <span className="tabular-nums">
-                    {formatMoney(
-                      Math.max(
-                        0,
-                        (parseInt(pointageCrates, 10) || 0) * 40 -
-                          (parseFloat(pointageAdvance) || 0)
-                      ),
-                      language
+              {(() => {
+                const selectedWorker =
+                  workers.find((w) => w.id === pointageWorkerId) || workers[0];
+                const pieceRate = selectedWorker?.defaultPieceRateDzd || 40;
+                const cratesParsed = parseInt(pointageCrates, 10) || 0;
+                const advParsed = parseFloat(pointageAdvance) || 0;
+                const advEval = validateWorkerPointageAdvance({
+                  cratesCollected: cratesParsed,
+                  ratePerCrateDzd: pieceRate,
+                  cashAdvancePaidDzd: advParsed,
+                });
+                return (
+                  <div
+                    data-sq="card"
+                    data-sq-border="solid"
+                    className="p-3 bg-neutral-50 dark:bg-[#22201E] t-cap space-y-1"
+                  >
+                    <div className="flex justify-between">
+                      <span className="text-black/55 dark:text-white/55">
+                        Rémunération calculée ({pieceRate} DA/caisse) :
+                      </span>
+                      <span className="tabular-nums font-semibold text-black dark:text-white">
+                        {formatMoney(advEval.grossWageDzd, language)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-amber-600 dark:text-amber-400">
+                      <span>Acompte déduit :</span>
+                      <span className="tabular-nums font-semibold">
+                        -{formatMoney(advEval.advanceDzd, language)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] pt-1 border-t border-[var(--atr-divider)]">
+                      <span>Solde net dû :</span>
+                      <span className="tabular-nums">{formatMoney(advEval.netDueDzd, language)}</span>
+                    </div>
+                    {!advEval.valid && (
+                      <div className="pt-1 text-red-600 dark:text-red-400 font-semibold">
+                        {isAr
+                          ? 'التسبيق يتجاوز الأجر المستحق'
+                          : "Acompte supérieur au salaire gagné — enregistrement bloqué"}
+                      </div>
                     )}
-                  </span>
-                </div>
-              </div>
+                  </div>
+                );
+              })()}
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--atr-divider)]">
                 <Button
                   tone="soft"

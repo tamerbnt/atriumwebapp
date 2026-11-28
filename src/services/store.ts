@@ -3413,7 +3413,7 @@ function resolveSubRolesForUserGlobal(user: CurrentUser) {
     activeLegalRole: (isOwner || r.includes('assoc') || r.includes('titul') || r.includes('expert') ? 'avocat_associe' : (r.includes('avocat') ? 'avocat_collaborateur' : r.includes('clerc') ? 'clerc_notaire' : 'secretaire_caisse')) as any,
     activeLogisticsRole: (isManager ? 'gerant' : (r.includes('dispatch') ? 'dispatcher' : r.includes('stop') ? 'stop_desk_agent' : 'hub_sorter')) as any,
     activeContractorRole: (isManager ? 'gerant' : (r.includes('conduct') ? 'conducteur_travaux' : r.includes('metreur') ? 'daf_metreur' : r.includes('compt') ? 'comptable' : 'chef_chantier')) as any,
-    activeAgriRole: (isManager ? 'gerant' : (r.includes('culture') ? 'chef_culture' : r.includes('magasin') ? 'magasinier' : 'zootechnicien')) as any,
+    activeAgriRole: (isManager ? 'gerant' : (r.includes('culture') ? 'chef_culture' : r.includes('magasin') ? 'magasinier' : r.includes('compt') ? 'comptable_agricole' : 'zootechnicien')) as any,
   };
 }
 

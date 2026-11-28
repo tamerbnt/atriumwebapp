@@ -3463,5 +3463,15 @@
   "btp_depth_hse_incidents": "Incidents & Audits HSE",
   "btp_depth_materials_req": "Matériaux & Réquisitions",
   "btp_depth_daily_payroll": "Paie Journaliers",
-  "btp_depth_concrete_28d_blocked": "CRITIQUE : Résistance 28j inférieure au seuil — signature bloquée"
+  "btp_depth_concrete_28d_blocked": "CRITIQUE : Résistance 28j inférieure au seuil — signature bloquée",
+  "agri_depth_tab_herd_health": "Calendrier Sanitaire",
+  "agri_depth_tab_cold_storage": "Chambres Froides",
+  "agri_depth_tab_multi_trade": "Multi-Métiers",
+  "agri_depth_tab_stock": "Intrants & Carburant",
+  "agri_depth_health_form_title": "Planifier une Prophylaxie / Vaccination",
+  "agri_depth_cold_add_title": "Ajouter une Chambre Froide",
+  "agri_depth_trade_mode_hint": "Calculateurs KPI dédiés par filière agricole",
+  "agri_depth_trade_batch_new": "Nouveau Lot / Bande Filière",
+  "agri_depth_stock_add_title": "Ajouter un Intrant ou Carburant au Stock",
+  "agri_depth_recent_stock_movements": "Derniers Mouvements & Affectations Intrants"
 }
