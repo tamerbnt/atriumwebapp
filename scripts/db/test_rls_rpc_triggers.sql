@@ -3313,7 +3313,231 @@ BEGIN
   RESET ROLE;
 END $$;
 
+-- ============================================================================
+-- SECTION 33: Phase 3 Step 15 (7.15 construction_contractor Depth) — RLS, BOQ Revision Guard,
+--             Cumulative Billing Cap, Retention Release Guard, Weather Overlap & 28D Concrete Signoff
+-- ============================================================================
+DO $$
+DECLARE
+  v_acc_a uuid;
+  v_acc_b uuid;
+  v_user_a uuid;
+  v_user_b uuid;
+  v_biz_a uuid;
+  v_br_a uuid;
+  v_proj_id uuid := gen_random_uuid();
+  v_boq_id uuid := gen_random_uuid();
+  v_avn_id uuid := gen_random_uuid();
+  v_tnd_id uuid := gen_random_uuid();
+  v_gua_id uuid := gen_random_uuid();
+  v_req_id uuid := gen_random_uuid();
+  v_pay_id uuid := gen_random_uuid();
+  v_pln_id uuid := gen_random_uuid();
+  v_pour_id uuid := gen_random_uuid();
+  v_qq_id uuid := gen_random_uuid();
+  v_caco_1 uuid := gen_random_uuid();
+  v_caco_2 uuid := gen_random_uuid();
+  v_count bigint;
+  v_blocked boolean;
+  v_dgp public.btp_decomptes%ROWTYPE;
+  v_proj public.btp_projects%ROWTYPE;
+  v_pour public.btp_concrete_pours%ROWTYPE;
+BEGIN
+  SELECT account_id, id INTO v_acc_a, v_user_a FROM public.users WHERE account_id IS NOT NULL ORDER BY created_at ASC LIMIT 1;
+  SELECT account_id, id INTO v_acc_b, v_user_b FROM public.users WHERE account_id IS NOT NULL AND account_id IS DISTINCT FROM v_acc_a ORDER BY created_at ASC LIMIT 1;
+  SELECT b.id, br.id INTO v_biz_a, v_br_a
+  FROM public.businesses b
+  JOIN public.branches br ON br.business_id = b.id
+  WHERE b.account_id = v_acc_a
+  LIMIT 1;
+
+  IF v_acc_a IS NULL OR v_acc_b IS NULL OR v_biz_a IS NULL OR v_br_a IS NULL THEN
+    RAISE NOTICE 'Skipping Section 33: seed accounts/branches not found';
+    RETURN;
+  END IF;
+
+  INSERT INTO public.btp_projects (
+    id, account_id, business_id, branch_id, project_code, title, client_name,
+    contract_amount_ht_dzd, approved_avenants_dzd, retention_guarantee_percent, handover_stage
+  ) VALUES (
+    v_proj_id, v_acc_a, v_biz_a, v_br_a, 'CH-33-001', 'Complexe Scolaire Test 33', 'DEP Alger',
+    10000000, 2000000, 5, 'None'
+  );
+
+  INSERT INTO public.btp_boq_items (
+    id, account_id, business_id, branch_id, project_id, lot_code, designation, unit, contract_qty, executed_qty, billed_qty, unit_price_dzd
+  ) VALUES (
+    v_boq_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'LOT_01', 'Béton armé B25', 'm3', 500, 220, 200, 18500
+  );
+
+  INSERT INTO public.btp_avenants (
+    id, account_id, business_id, branch_id, project_id, avenant_number, title, amount_delta_dzd, status
+  ) VALUES (
+    v_avn_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'AVN-2026-00001', 'Extension mur de soutènement', 2000000, 'Approved'
+  );
+
+  INSERT INTO public.btp_tenders (
+    id, account_id, business_id, branch_id, tender_number, client_authority, title, submission_deadline, dry_cost_dzd, bid_amount_dzd
+  ) VALUES (
+    v_tnd_id, v_acc_a, v_biz_a, v_br_a, 'AO-2026-00001', 'OPGI Boumerdes', '40 Logements LSP', CURRENT_DATE + 15, 80000000, 98560000
+  );
+
+  INSERT INTO public.btp_bank_guarantees (
+    id, account_id, business_id, branch_id, project_id, guarantee_number, guarantee_type, bank_name, amount_dzd, expiry_date
+  ) VALUES (
+    v_gua_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'CAU-2026-00001', 'bonne_execution', 'BNA', 500000, CURRENT_DATE + 180
+  );
+
+  INSERT INTO public.btp_material_requisitions (
+    id, account_id, business_id, branch_id, project_id, req_number, material_name, unit, qty_requested, unit_cost_dzd
+  ) VALUES (
+    v_req_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'BSM-2026-00001', 'Ciment CPJ 42.5', 'Tonne', 25, 14500
+  );
+
+  INSERT INTO public.btp_daily_worker_payrolls (
+    id, account_id, business_id, branch_id, project_id, worker_name, trade_role, days_worked, daily_rate_dzd, total_gross_dzd
+  ) VALUES (
+    v_pay_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'Kamel Haddadi', 'Maçon', 6, 3500, 21000
+  );
+
+  INSERT INTO public.btp_planning_tasks (
+    id, account_id, business_id, branch_id, project_id, lot_code, task_name, start_date, end_date, progress_percent
+  ) VALUES (
+    v_pln_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'LOT_01', 'Fondations & Longrines', CURRENT_DATE, CURRENT_DATE + 20, 45
+  );
+
+  INSERT INTO public.btp_concrete_pours (
+    id, account_id, business_id, branch_id, project_id, element_poured, supplier_name, delivery_slip_number, volume_poured_m3, concrete_grade, strength_28_days_mpa
+  ) VALUES (
+    v_pour_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'Poteaux R+1 Bloc A', 'Lafarge Béton', 'BL-LFG-331', 42.5, 'B25', 22.0
+  );
+
+  INSERT INTO public.btp_quick_quotes (
+    id, account_id, business_id, branch_id, project_id, quote_number, trade_domain, client_name, site_address, intervention_summary, parts_cost_dzd, labor_hours, hourly_rate_dzd, total_ht_dzd, total_ttc_dzd
+  ) VALUES (
+    v_qq_id, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'DEVB-2026-00001', 'electrical', 'Clinique El Azhar', 'Hydra Alger', 'Tableau TGBT triphasé', 45000, 8, 3000, 69000, 82110
+  );
+
+  -- Tenant B isolation across all 8 new 7.15 tables
+  PERFORM set_config('request.jwt.claim.sub', v_user_b::text, true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO v_count FROM public.btp_avenants WHERE id = v_avn_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_avenants'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_tenders WHERE id = v_tnd_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_tenders'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_bank_guarantees WHERE id = v_gua_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_bank_guarantees'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_material_requisitions WHERE id = v_req_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_material_requisitions'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_daily_worker_payrolls WHERE id = v_pay_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_daily_worker_payrolls'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_planning_tasks WHERE id = v_pln_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_planning_tasks'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_concrete_pours WHERE id = v_pour_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_concrete_pours'; END IF;
+  SELECT count(*) INTO v_count FROM public.btp_quick_quotes WHERE id = v_qq_id;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Tenant B unexpectedly read btp_quick_quotes'; END IF;
+  RESET ROLE;
+
+  -- Tenant A integrity guards & RPC tests
+  PERFORM set_config('request.jwt.claim.sub', v_user_a::text, true);
+  SET LOCAL ROLE authenticated;
+
+  -- 1. Cumulative billing ceiling allows within 12,000,000 (10M contract + 2M avenant) and blocks overflow
+  SELECT * INTO v_dgp FROM public.btp_create_decompte_guarded(v_proj_id, 'Janvier 2026', 8000000, 0, 19);
+  IF v_dgp.gross_cumulative_dzd <> 8000000 THEN
+    RAISE EXCEPTION 'Expected gross_cumulative_dzd=8000000, got %', v_dgp.gross_cumulative_dzd;
+  END IF;
+
+  v_blocked := false;
+  BEGIN
+    PERFORM public.btp_create_decompte_guarded(v_proj_id, 'Février 2026', 4500000, 0, 19);
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Expected DGP exceeding contract + approved avenants (12.5M > 12M) to fail';
+  END IF;
+
+  -- 2. BOQ revision below executed_qty (220) blocked once a DGP exists
+  v_blocked := false;
+  BEGIN
+    UPDATE public.btp_boq_items SET contract_qty = 190 WHERE id = v_boq_id;
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Expected reducing BOQ contract_qty below executed_qty with active DGP to fail';
+  END IF;
+
+  -- 3. Retention release blocked without handover stage, blocked above held (400,000), succeeds within held
+  v_blocked := false;
+  BEGIN
+    PERFORM public.btp_release_retention_guarded(v_proj_id, 200000, 'None');
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Expected retention release with handover_stage=None to fail';
+  END IF;
+
+  v_blocked := false;
+  BEGIN
+    PERFORM public.btp_release_retention_guarded(v_proj_id, 500000, 'Provisional');
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Expected retention release exceeding held retention (400k) to fail';
+  END IF;
+
+  SELECT * INTO v_proj FROM public.btp_release_retention_guarded(v_proj_id, 250000, 'Provisional');
+  IF v_proj.retention_released_dzd <> 250000 OR v_proj.handover_stage <> 'Provisional' THEN
+    RAISE EXCEPTION 'Expected retention_released_dzd=250000 and Provisional handover stage';
+  END IF;
+
+  -- 4. CACOBATPH weather claim overlap blocked on same project
+  INSERT INTO public.btp_cacobatph_dossiers (
+    id, account_id, business_id, branch_id, project_id, period_label, start_date, end_date, workers_declared
+  ) VALUES (
+    v_caco_1, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'Intempéries 01-03 Fév', DATE '2026-02-01', DATE '2026-02-03', 8
+  );
+
+  v_blocked := false;
+  BEGIN
+    INSERT INTO public.btp_cacobatph_dossiers (
+      id, account_id, business_id, branch_id, project_id, period_label, start_date, end_date, workers_declared
+    ) VALUES (
+      v_caco_2, v_acc_a, v_biz_a, v_br_a, v_proj_id, 'Intempéries 03-05 Fév', DATE '2026-02-03', DATE '2026-02-05', 8
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Expected overlapping CACOBATPH weather claim dates on same project to fail';
+  END IF;
+
+  -- 5. Concrete 28-day MPa sign-off blocked at 22 MPa (< 25 MPa B25), succeeds at 27.5 MPa
+  v_blocked := false;
+  BEGIN
+    PERFORM public.btp_signoff_concrete_pour_guarded(v_pour_id, 22.0, 'Ingénieur CTC');
+  EXCEPTION WHEN OTHERS THEN
+    v_blocked := true;
+  END;
+  IF NOT v_blocked THEN
+    RAISE EXCEPTION 'Expected concrete 28-day MPa sign-off below B25 target (22 < 25) to fail';
+  END IF;
+
+  SELECT * INTO v_pour FROM public.btp_signoff_concrete_pour_guarded(v_pour_id, 27.5, 'Ingénieur CTC');
+  IF v_pour.signoff_status <> 'SignedOff' OR v_pour.ctc_clearance_obtained IS NOT TRUE THEN
+    RAISE EXCEPTION 'Expected concrete pour signoff_status=SignedOff when 28-day MPa >= target';
+  END IF;
+
+  RESET ROLE;
+END $$;
+
 ROLLBACK;
+
 
 
 

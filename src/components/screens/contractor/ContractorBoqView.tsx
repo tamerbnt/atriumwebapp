@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   ClipboardList,
   X,
@@ -20,6 +20,7 @@ import {
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
+import { validateBoqQuantityRevision } from '../../../utils/contractorDepth';
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -84,7 +85,7 @@ export const ContractorBoqView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { boqItems, projects, selectedProjectId, addBoqItem, updateBoqItem, deleteBoqItem } =
+  const { boqItems, projects, dgps, selectedProjectId, addBoqItem, updateBoqItem, deleteBoqItem } =
     useContractorData();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -110,6 +111,7 @@ export const ContractorBoqView: React.FC<any> = () => {
   const [unit, setUnit] = useState<ContractorBoqItem['unit']>('m2');
   const [plannedQty, setPlannedQty] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
+  const [avenantReference, setAvenantReference] = useState('');
   const [targetProjectId, setTargetProjectId] = useState(projects[0]?.id || selectedProjectId);
 
   const [selectedItem, setSelectedItem] = useState<ContractorBoqItem | null>(null);
@@ -123,6 +125,10 @@ export const ContractorBoqView: React.FC<any> = () => {
     if (!selectedItem) return null;
     return boqItems.find((b) => b.id === selectedItem.id) || selectedItem;
   }, [selectedItem, boqItems]);
+
+  useEffect(() => {
+    setInspectorNotes(activeItem?.boqNotes || '');
+  }, [activeItem?.id, activeItem?.boqNotes]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -162,6 +168,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     setUnit('m2');
     setPlannedQty('');
     setUnitPrice('');
+    setAvenantReference('');
     setTargetProjectId(projects[0]?.id || selectedProjectId);
     setIsModalOpen(true);
   }, [projects, selectedProjectId]);
@@ -173,6 +180,7 @@ export const ContractorBoqView: React.FC<any> = () => {
     setUnit(item.unit);
     setPlannedQty(String(item.plannedQty));
     setUnitPrice(String(item.unitPriceDzd));
+    setAvenantReference(item.avenantReference || '');
     setTargetProjectId(item.projectId);
     setIsModalOpen(true);
   }, []);
@@ -205,13 +213,27 @@ export const ContractorBoqView: React.FC<any> = () => {
       );
       return;
     }
+    const resolvedProjectId = targetProjectId || projects[0]?.id || '';
+    if (itemToEdit) {
+      const hasProjectDgps = dgps.some((d) => d.projectId === resolvedProjectId);
+      const revCheck = validateBoqQuantityRevision({
+        proposedPlannedQty: qty,
+        executedQty: itemToEdit.executedQty,
+        billedQty: itemToEdit.billedQty,
+        projectHasDecomptes: hasProjectDgps,
+      });
+      if (!revCheck.allowed) {
+        showToast(revCheck.message, 'error');
+        return;
+      }
+    }
     const payload: ContractorBoqItem = {
       id: itemToEdit?.id || `boq_${Date.now()}`,
       accountId: activeAccountId,
       businessId: currentBusiness?.id || currentBranch?.businessId || '',
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
-      projectId: targetProjectId || projects[0]?.id || '',
+      projectId: resolvedProjectId,
       lotCode: itemToEdit?.lotCode || 'LOT_01_GROS_OEUVRE',
       lotTitle: itemToEdit?.lotTitle || 'Travaux Principaux',
       itemCode: itemCode.trim(),
@@ -219,9 +241,14 @@ export const ContractorBoqView: React.FC<any> = () => {
       unit,
       plannedQty: qty,
       executedQty: itemToEdit?.executedQty || 0,
+      billedQty: itemToEdit?.billedQty || 0,
       unitPriceDzd: price,
+      priceStudyMarginPct: itemToEdit?.priceStudyMarginPct,
       totalPlannedDzd: qty * price,
       totalExecutedDzd: (itemToEdit?.executedQty || 0) * price,
+      isAdditionalWork: Boolean(avenantReference.trim()) || itemToEdit?.isAdditionalWork,
+      avenantReference: avenantReference.trim() || undefined,
+      boqNotes: itemToEdit?.boqNotes,
       createdAt: itemToEdit?.createdAt || new Date().toISOString(),
     };
     if (itemToEdit) {
@@ -395,9 +422,12 @@ export const ContractorBoqView: React.FC<any> = () => {
     (next: string) => {
       if (!activeItem) return;
       setInspectorNotes(next);
+      const updated: ContractorBoqItem = { ...activeItem, boqNotes: next };
+      updateBoqItem(updated);
+      setSelectedItem(updated);
       showToast(isAr ? 'تم حفظ ملاحظات البند' : 'Notes de métré enregistrées', 'success');
     },
-    [activeItem, isAr]
+    [activeItem, isAr, updateBoqItem]
   );
 
   const handleSelectItem = useCallback(
@@ -971,6 +1001,10 @@ export const ContractorBoqView: React.FC<any> = () => {
                   <InspectorCard>
                     <InspectorKeyValue label="Quantité prévue" value={`${item.plannedQty} ${item.unit}`} />
                     <InspectorKeyValue label="Quantité constatée" value={`${item.executedQty} ${item.unit}`} tone={isOverrun ? 'danger' : 'ok'} />
+                    <InspectorKeyValue label="Quantité facturée (DGP)" value={`${item.billedQty || 0} ${item.unit}`} />
+                    {item.avenantReference && (
+                      <InspectorKeyValue label="Référence avenant" value={item.avenantReference} />
+                    )}
                     <InspectorKeyValue label="Taux d'exécution" value={`${pct}%`} tone={isOverrun ? 'danger' : 'accent'} isLast />
                     <InspectorProgressBar
                       percent={Math.min(100, pct)}
@@ -1158,6 +1192,16 @@ export const ContractorBoqView: React.FC<any> = () => {
                   required
                 />
               </div>
+              <LabelInput
+                field="avenantReference"
+                width="100%"
+                height={40}
+                corner={12}
+                label={isAr ? 'مرجع الملحق التعاقدي (اختياري)' : 'Référence Avenant (Optionnel)'}
+                placeholder="Ex: AVN-01"
+                value={avenantReference}
+                onChange={setAvenantReference}
+              />
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
                 <Button
                   type="button"

@@ -28,7 +28,14 @@ export type ServerSequenceDocType =
   | 'log_waybill'
   | 'log_towing'
   | 'log_customs'
-  | 'log_driver_pay';
+  | 'log_driver_pay'
+  | 'btp_tender'
+  | 'btp_avenant'
+  | 'btp_req'
+  | 'btp_guarantee'
+  | 'btp_sub_stmt'
+  | 'btp_incident'
+  | 'btp_quick_quote';
 
 export type DeviceBlockDocType = 'walk_in_ticket' | 'deposit_receipt';
 
@@ -91,6 +98,13 @@ const DOC_PREFIX: Record<string, string> = {
   log_towing: 'TOW',
   log_customs: 'D10',
   log_driver_pay: 'LPAY',
+  btp_tender: 'AO',
+  btp_avenant: 'AVN',
+  btp_req: 'BSM',
+  btp_guarantee: 'CAU',
+  btp_sub_stmt: 'ST',
+  btp_incident: 'HSE',
+  btp_quick_quote: 'DEVB',
 };
 
 export function formatSequenceNumber(docType: ServerSequenceDocType, fiscalYear: number, seqNumber: number): string {

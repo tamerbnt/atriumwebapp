@@ -8,6 +8,17 @@ import {
   ConcretePourRecord,
   SubcontractorAgreement,
   EquipmentLogRecord,
+  ContractorAvenant,
+  ContractorTender,
+  BankGuaranteeRecord,
+  SiteMaterialStockRecord,
+  MaterialRequisitionRecord,
+  SubcontractorStatementRecord,
+  DailyWorkerPayrollRecord,
+  SitePlanningTask,
+  SafetyIncidentRecord,
+  CacobatphDossierRecord,
+  ContractorQuickQuote,
 } from '../../../types/index';
 import { useAtriumSelector } from '../../../services/store';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
@@ -40,10 +51,15 @@ export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
     clientName: 'SPA Maghreb Logistique & Services (Marché Privé)',
     siteLocation: 'Zone d\'Activité Chéraga, Alger',
     wilayaNumber: 16,
+    tradePresetMode: 'standard_btp',
     contractAmountDzd: 85000000,
+    approvedAvenantsDzd: 4200000,
     retentionGuaranteePercent: 5,
     retentionAmountDzd: 4250000,
+    retentionReleasedDzd: 0,
+    handoverStage: 'None',
     hasBankCautionReplacement: false,
+    siteNotes: 'Lot Gros Œuvre achevé à 85%. Contrôle CTC R+3 programmé.',
     startDate: '2026-01-15',
     targetEndDate: '2026-12-20',
     revisedEndDate: '2027-01-10',
@@ -136,7 +152,9 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
     unit: 'm3',
     plannedQty: 3200,
     executedQty: 3200,
+    billedQty: 3200,
     unitPriceDzd: 1800,
+    priceStudyMarginPct: 16,
     totalPlannedDzd: 5760000,
     totalExecutedDzd: 5760000,
     createdAt: '2026-01-16T08:00:00Z',
@@ -531,6 +549,9 @@ export const INITIAL_CONCRETE_POURS: ConcretePourRecord[] = [
     strength7DaysMpa: 19.2,
     strength28DaysMpa: 27.6,
     ctcClearanceObtained: true,
+    signoffStatus: 'SignedOff',
+    signedBy: 'Ing. CTC R. Ould Ali',
+    signedAt: '2026-05-10T10:00:00Z',
     status: 'Passed28D',
     createdAt: '2026-04-12T16:00:00Z',
   },
@@ -550,8 +571,9 @@ export const INITIAL_CONCRETE_POURS: ConcretePourRecord[] = [
     slumpCm: 13,
     testCylindersTaken: 6,
     strength7DaysMpa: 18.4,
-    ctcClearanceObtained: true,
-    status: 'CastPending7D',
+    ctcClearanceObtained: false,
+    signoffStatus: 'Pending',
+    status: 'Passed7D',
     createdAt: '2026-05-18T16:30:00Z',
   },
 ];
@@ -652,10 +674,281 @@ export const INITIAL_EQUIPMENT_LOGS: EquipmentLogRecord[] = [
     actualHourlyBurnRate: 18.33,
     hasOverconsumptionAlert: false,
     date: '2026-05-17',
+    hourlyRateDzd: 4200,
     operatorName: 'Rachid Mebarki',
     createdAt: '2026-05-17T18:00:00Z',
   },
 ];
+
+export const INITIAL_AVENANTS: ContractorAvenant[] = [
+  {
+    id: 'avn_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    avenantNumber: 'AVN-2026-00001',
+    title: 'Avenant N°01 — Renforcement voiles contreventement sous-sol R+5',
+    reason: 'TechnicalRevision',
+    amountDeltaDzd: 4200000,
+    timeExtensionDays: 21,
+    status: 'Approved',
+    approvedBy: 'Maître d’Ouvrage SPA Maghreb',
+    approvedAt: '2026-04-02T10:00:00Z',
+    createdAt: '2026-03-28T09:00:00Z',
+  },
+];
+
+export const INITIAL_TENDERS: ContractorTender[] = [
+  {
+    id: 'tend_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    tenderNumber: 'AO-2026-00014',
+    clientAuthority: 'OPGI Dar El Beïda',
+    title: 'Réalisation 80 Logements Promotionnels Aidés + VRD',
+    wilayaCode: '16',
+    submissionDeadline: '2026-12-15',
+    dryCostDzd: 148000000,
+    overheadPct: 10,
+    marginPct: 14,
+    bidAmountDzd: 185592000,
+    bidBondDzd: 1855920,
+    status: 'Submitted',
+    createdAt: '2026-11-10T09:00:00Z',
+  },
+];
+
+export const INITIAL_BANK_GUARANTEES: BankGuaranteeRecord[] = [
+  {
+    id: 'gau_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_04',
+    guaranteeNumber: 'CAU-BNA-2026-9941',
+    guaranteeType: 'bonne_execution',
+    bankName: 'BNA Agence Chéraga 604',
+    amountDzd: 6200000,
+    issueDate: '2026-02-01',
+    expiryDate: '2026-12-20',
+    status: 'Active',
+    createdAt: '2026-02-01T09:00:00Z',
+  },
+  {
+    id: 'gau_02',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    guaranteeNumber: 'CAU-CPA-2026-4410',
+    guaranteeType: 'avance',
+    bankName: 'CPA Agence Hydra',
+    amountDzd: 12750000,
+    issueDate: '2026-01-20',
+    expiryDate: '2027-01-31',
+    status: 'Active',
+    createdAt: '2026-01-20T09:00:00Z',
+  },
+];
+
+export const INITIAL_SITE_MATERIALS: SiteMaterialStockRecord[] = [
+  {
+    id: 'mat_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    name: 'Ciment CPJ CEM II/A 42.5 (Sacs 50kg)',
+    unit: 'Tonne',
+    stockQuantity: 18.5,
+    unitCostDzd: 14500,
+    createdAt: '2026-05-01T08:00:00Z',
+  },
+  {
+    id: 'mat_02',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    name: 'Acier Tor HA12 & HA14 (Fe E500)',
+    unit: 'Tonne',
+    stockQuantity: 4.2,
+    unitCostDzd: 128000,
+    createdAt: '2026-05-01T08:00:00Z',
+  },
+];
+
+export const INITIAL_MATERIAL_REQUISITIONS: MaterialRequisitionRecord[] = [
+  {
+    id: 'req_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    materialId: 'mat_01',
+    reqNumber: 'BSM-2026-00018',
+    materialName: 'Ciment CPJ CEM II/A 42.5',
+    unit: 'Tonne',
+    qtyRequested: 20,
+    qtyDelivered: 20,
+    unitCostDzd: 14500,
+    supplierName: 'GICA Cimenterie Meftah',
+    requestedBy: 'Ing. Mourad Benali',
+    status: 'Delivered',
+    createdAt: '2026-05-12T08:00:00Z',
+  },
+];
+
+export const INITIAL_SUBCONTRACTOR_STATEMENTS: SubcontractorStatementRecord[] = [
+  {
+    id: 'st_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    subcontractorId: 'sub_01',
+    claimNumber: 'ST-2026-00004',
+    grossWorkDzd: 2000000,
+    previousCumulDzd: 1000000,
+    periodGrossDzd: 1000000,
+    retentionPct: 10,
+    retentionHeldDzd: 100000,
+    retentionReleased: false,
+    netPayableDzd: 900000,
+    status: 'Verified',
+    createdAt: '2026-05-14T10:00:00Z',
+  },
+];
+
+export const INITIAL_DAILY_WORKER_PAYROLLS: DailyWorkerPayrollRecord[] = [
+  {
+    id: 'wp_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    workDate: '2026-05-18',
+    workerName: 'Équipe Ferraillage (6 compagnons)',
+    tradeRole: 'Ferrailleur Qualifié',
+    daysWorked: 6,
+    overtimeHours: 4,
+    dailyRateDzd: 3600,
+    totalGrossDzd: 24300,
+    cacobatphDeclared: true,
+    paidStatus: 'Pending',
+    createdAt: '2026-05-18T17:30:00Z',
+  },
+];
+
+export const INITIAL_PLANNING_TASKS: SitePlanningTask[] = [
+  {
+    id: 'plan_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    lotCode: 'LOT_01_GROS_OEUVRE',
+    taskName: 'Dalle R+4 & Acrotères Toiture Terrasse',
+    startDate: '2026-05-15',
+    endDate: '2026-06-10',
+    progressPercent: 45,
+    milestoneCritical: true,
+    status: 'InProgress',
+    createdAt: '2026-05-10T09:00:00Z',
+  },
+];
+
+export const INITIAL_SAFETY_INCIDENTS: SafetyIncidentRecord[] = [
+  {
+    id: 'hse_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    incidentDate: '2026-05-16',
+    severity: 'NearMiss',
+    description: 'Garde-corps provisoire manquant sur trémie cage ascenseur R+3 — sécurisé immédiatement.',
+    correctiveAction: 'Pose lisses rigides + filet antichute + briefing EPI matinée.',
+    status: 'Resolved',
+    injuryCount: 0,
+    siteZone: 'Cage Ascenseur R+3',
+    reportedByName: 'Animateur HSE Yacine T.',
+    createdAt: '2026-05-16T11:00:00Z',
+  },
+];
+
+export const INITIAL_CACOBATPH_DOSSIERS: CacobatphDossierRecord[] = [
+  {
+    id: 'cac_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    periodLabel: 'Intempéries Pluies Février 2026',
+    startDate: '2026-02-10',
+    endDate: '2026-02-12',
+    stoppageHours: 16,
+    weatherCondition: 'HeavyRain',
+    onmBulletinRef: 'ONM-ALG-2026-0211',
+    cacobatphCenter: 'CACOBATPH Alger Centre',
+    workersDeclared: 14,
+    workerNames: ['Hakim Belkacem', 'Kamel Zerrouk', 'Yacine Toumi'],
+    totalTaxablePayrollDzd: 640000,
+    contributionDueDzd: 78080,
+    status: 'Filed',
+    createdAt: '2026-02-15T10:00:00Z',
+  },
+];
+
+export const INITIAL_QUICK_QUOTES: ContractorQuickQuote[] = [
+  {
+    id: 'qq_01',
+    accountId: 'acc_01',
+    businessId: 'biz_contractor',
+    branchId: 'branch_contractor_main',
+    staffId: 'staff_01',
+    projectId: 'proj_btp_01',
+    quoteNumber: 'DEVB-2026-00009',
+    tradeDomain: 'electrical',
+    clientName: 'SPA Maghreb Logistique (Bloc Annexe)',
+    siteAddress: 'Zone Chéraga, Lot 12',
+    interventionSummary: 'Armoire TGBT 250A + mise à la terre équipotentielle & câblage HTA',
+    partsCostDzd: 145000,
+    laborHours: 16,
+    hourlyRateDzd: 2800,
+    totalHtDzd: 189800,
+    tvaPercent: 19,
+    totalTtcDzd: 225862,
+    status: 'Dispatched',
+    technicianName: 'Chef Équipe Élec Karim B.',
+    scheduledDate: '2026-05-22',
+    createdAt: '2026-05-18T09:00:00Z',
+  },
+];
+
+function readContractorCache<T>(key: string, demoFallback: T[]): T[] {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return JSON.parse(saved);
+  } catch {
+    // ignore storage read error
+  }
+  return isDemoModeEnabled() ? demoFallback : [];
+}
 
 export const useContractorData = () => {
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
@@ -682,77 +975,63 @@ export const useContractorData = () => {
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
     }) as T;
 
-  const [projects, setProjects] = useState<ContractorProject[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_projects');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [boqItems, setBoqItems] = useState<ContractorBoqItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_boq');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [dailyLogs, setDailyLogs] = useState<ContractorDailyLog[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_logs');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [dgps, setDgps] = useState<ContractorDgp[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_dgps');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [serviceOrders, setServiceOrders] = useState<ContractorServiceOrder[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_os');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [concretePours, setConcretePours] = useState<ConcretePourRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_concrete');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [subcontractors, setSubcontractors] = useState<SubcontractorAgreement[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_subcontractors');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [equipmentLogs, setEquipmentLogs] = useState<EquipmentLogRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem('atrium_contractor_equipment');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [projects, setProjects] = useState<ContractorProject[]>(() =>
+    readContractorCache('atrium_contractor_projects', INITIAL_CONTRACTOR_PROJECTS)
+  );
+  const [boqItems, setBoqItems] = useState<ContractorBoqItem[]>(() =>
+    readContractorCache('atrium_contractor_boq', INITIAL_CONTRACTOR_BOQ_ITEMS)
+  );
+  const [dailyLogs, setDailyLogs] = useState<ContractorDailyLog[]>(() =>
+    readContractorCache('atrium_contractor_logs', INITIAL_CONTRACTOR_DAILY_LOGS)
+  );
+  const [dgps, setDgps] = useState<ContractorDgp[]>(() =>
+    readContractorCache('atrium_contractor_dgps', INITIAL_CONTRACTOR_DGPS)
+  );
+  const [serviceOrders, setServiceOrders] = useState<ContractorServiceOrder[]>(() =>
+    readContractorCache('atrium_contractor_os', INITIAL_SERVICE_ORDERS)
+  );
+  const [concretePours, setConcretePours] = useState<ConcretePourRecord[]>(() =>
+    readContractorCache('atrium_contractor_concrete', INITIAL_CONCRETE_POURS)
+  );
+  const [subcontractors, setSubcontractors] = useState<SubcontractorAgreement[]>(() =>
+    readContractorCache('atrium_contractor_subcontractors', INITIAL_SUBCONTRACTORS)
+  );
+  const [equipmentLogs, setEquipmentLogs] = useState<EquipmentLogRecord[]>(() =>
+    readContractorCache('atrium_contractor_equipment', INITIAL_EQUIPMENT_LOGS)
+  );
+  const [avenants, setAvenants] = useState<ContractorAvenant[]>(() =>
+    readContractorCache('atrium_contractor_avenants_v2', INITIAL_AVENANTS)
+  );
+  const [tenders, setTenders] = useState<ContractorTender[]>(() =>
+    readContractorCache('atrium_contractor_tenders_v2', INITIAL_TENDERS)
+  );
+  const [bankGuarantees, setBankGuarantees] = useState<BankGuaranteeRecord[]>(() =>
+    readContractorCache('atrium_contractor_guarantees_v2', INITIAL_BANK_GUARANTEES)
+  );
+  const [siteMaterials, setSiteMaterials] = useState<SiteMaterialStockRecord[]>(() =>
+    readContractorCache('atrium_contractor_materials_v2', INITIAL_SITE_MATERIALS)
+  );
+  const [materialRequisitions, setMaterialRequisitions] = useState<MaterialRequisitionRecord[]>(() =>
+    readContractorCache('atrium_contractor_requisitions_v2', INITIAL_MATERIAL_REQUISITIONS)
+  );
+  const [subStatements, setSubStatements] = useState<SubcontractorStatementRecord[]>(() =>
+    readContractorCache('atrium_contractor_sub_statements_v2', INITIAL_SUBCONTRACTOR_STATEMENTS)
+  );
+  const [dailyWorkerPayrolls, setDailyWorkerPayrolls] = useState<DailyWorkerPayrollRecord[]>(() =>
+    readContractorCache('atrium_contractor_worker_payroll_v2', INITIAL_DAILY_WORKER_PAYROLLS)
+  );
+  const [planningTasks, setPlanningTasks] = useState<SitePlanningTask[]>(() =>
+    readContractorCache('atrium_contractor_planning_v2', INITIAL_PLANNING_TASKS)
+  );
+  const [safetyIncidents, setSafetyIncidents] = useState<SafetyIncidentRecord[]>(() =>
+    readContractorCache('atrium_contractor_incidents_v2', INITIAL_SAFETY_INCIDENTS)
+  );
+  const [cacobatphDossiers, setCacobatphDossiers] = useState<CacobatphDossierRecord[]>(() =>
+    readContractorCache('atrium_contractor_cacobatph_v2', INITIAL_CACOBATPH_DOSSIERS)
+  );
+  const [quickQuotes, setQuickQuotes] = useState<ContractorQuickQuote[]>(() =>
+    readContractorCache('atrium_contractor_quick_quotes_v2', INITIAL_QUICK_QUOTES)
+  );
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
 
@@ -764,6 +1043,17 @@ export const useContractorData = () => {
   useIdlePersist('atrium_contractor_concrete', concretePours);
   useIdlePersist('atrium_contractor_subcontractors', subcontractors);
   useIdlePersist('atrium_contractor_equipment', equipmentLogs);
+  useIdlePersist('atrium_contractor_avenants_v2', avenants);
+  useIdlePersist('atrium_contractor_tenders_v2', tenders);
+  useIdlePersist('atrium_contractor_guarantees_v2', bankGuarantees);
+  useIdlePersist('atrium_contractor_materials_v2', siteMaterials);
+  useIdlePersist('atrium_contractor_requisitions_v2', materialRequisitions);
+  useIdlePersist('atrium_contractor_sub_statements_v2', subStatements);
+  useIdlePersist('atrium_contractor_worker_payroll_v2', dailyWorkerPayrolls);
+  useIdlePersist('atrium_contractor_planning_v2', planningTasks);
+  useIdlePersist('atrium_contractor_incidents_v2', safetyIncidents);
+  useIdlePersist('atrium_contractor_cacobatph_v2', cacobatphDossiers);
+  useIdlePersist('atrium_contractor_quick_quotes_v2', quickQuotes);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -780,6 +1070,17 @@ export const useContractorData = () => {
         remotePours,
         remoteSubs,
         remoteEquipment,
+        remoteAvenants,
+        remoteTenders,
+        remoteGuarantees,
+        remoteMaterials,
+        remoteRequisitions,
+        remoteStatements,
+        remotePayrolls,
+        remotePlanning,
+        remoteIncidents,
+        remoteCacobatph,
+        remoteQuickQuotes,
       ] = await runWithConcurrency(
         [
           () => contractorService.fetchProjects(activeBranchId),
@@ -790,6 +1091,17 @@ export const useContractorData = () => {
           () => contractorService.fetchConcretePours(activeBranchId),
           () => contractorService.fetchSubcontractors(activeBranchId),
           () => contractorService.fetchEquipmentLogs(activeBranchId),
+          () => contractorService.fetchAvenants(activeBranchId),
+          () => contractorService.fetchTenders(activeBranchId),
+          () => contractorService.fetchBankGuarantees(activeBranchId),
+          () => contractorService.fetchSiteMaterials(activeBranchId),
+          () => contractorService.fetchMaterialRequisitions(activeBranchId),
+          () => contractorService.fetchSubcontractorStatements(activeBranchId),
+          () => contractorService.fetchDailyWorkerPayrolls(activeBranchId),
+          () => contractorService.fetchPlanningTasks(activeBranchId),
+          () => contractorService.fetchSafetyIncidents(activeBranchId),
+          () => contractorService.fetchCacobatphDossiers(activeBranchId),
+          () => contractorService.fetchQuickQuotes(activeBranchId),
         ],
         4
       );
@@ -802,6 +1114,17 @@ export const useContractorData = () => {
       if (remotePours.length > 0) setConcretePours((prev) => mergeContractorById(prev, remotePours as ConcretePourRecord[]));
       if (remoteSubs.length > 0) setSubcontractors((prev) => mergeContractorById(prev, remoteSubs as SubcontractorAgreement[]));
       if (remoteEquipment.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, remoteEquipment as EquipmentLogRecord[]));
+      if (remoteAvenants.length > 0) setAvenants((prev) => mergeContractorById(prev, remoteAvenants as ContractorAvenant[]));
+      if (remoteTenders.length > 0) setTenders((prev) => mergeContractorById(prev, remoteTenders as ContractorTender[]));
+      if (remoteGuarantees.length > 0) setBankGuarantees((prev) => mergeContractorById(prev, remoteGuarantees as BankGuaranteeRecord[]));
+      if (remoteMaterials.length > 0) setSiteMaterials((prev) => mergeContractorById(prev, remoteMaterials as SiteMaterialStockRecord[]));
+      if (remoteRequisitions.length > 0) setMaterialRequisitions((prev) => mergeContractorById(prev, remoteRequisitions as MaterialRequisitionRecord[]));
+      if (remoteStatements.length > 0) setSubStatements((prev) => mergeContractorById(prev, remoteStatements as SubcontractorStatementRecord[]));
+      if (remotePayrolls.length > 0) setDailyWorkerPayrolls((prev) => mergeContractorById(prev, remotePayrolls as DailyWorkerPayrollRecord[]));
+      if (remotePlanning.length > 0) setPlanningTasks((prev) => mergeContractorById(prev, remotePlanning as SitePlanningTask[]));
+      if (remoteIncidents.length > 0) setSafetyIncidents((prev) => mergeContractorById(prev, remoteIncidents as SafetyIncidentRecord[]));
+      if (remoteCacobatph.length > 0) setCacobatphDossiers((prev) => mergeContractorById(prev, remoteCacobatph as CacobatphDossierRecord[]));
+      if (remoteQuickQuotes.length > 0) setQuickQuotes((prev) => mergeContractorById(prev, remoteQuickQuotes as ContractorQuickQuote[]));
     });
 
     return () => {
@@ -819,6 +1142,18 @@ export const useContractorData = () => {
       'btp_decomptes',
       'btp_subcontractors',
       'btp_equipment',
+      'btp_avenants',
+      'btp_tenders',
+      'btp_bank_guarantees',
+      'btp_materials',
+      'btp_material_requisitions',
+      'btp_subcontract_claims',
+      'btp_daily_worker_payrolls',
+      'btp_planning_tasks',
+      'btp_safety_incidents',
+      'btp_cacobatph_dossiers',
+      'btp_concrete_pours',
+      'btp_quick_quotes',
     ];
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
@@ -833,10 +1168,21 @@ export const useContractorData = () => {
       prune('btp_boq_items', setBoqItems);
       prune('btp_daily_logs', setDailyLogs);
       prune('btp_daily_logs', setServiceOrders);
-      prune('btp_daily_logs', setConcretePours);
+      prune('btp_concrete_pours', setConcretePours);
       prune('btp_decomptes', setDgps);
       prune('btp_subcontractors', setSubcontractors);
       prune('btp_equipment', setEquipmentLogs);
+      prune('btp_avenants', setAvenants);
+      prune('btp_tenders', setTenders);
+      prune('btp_bank_guarantees', setBankGuarantees);
+      prune('btp_materials', setSiteMaterials);
+      prune('btp_material_requisitions', setMaterialRequisitions);
+      prune('btp_subcontract_claims', setSubStatements);
+      prune('btp_daily_worker_payrolls', setDailyWorkerPayrolls);
+      prune('btp_planning_tasks', setPlanningTasks);
+      prune('btp_safety_incidents', setSafetyIncidents);
+      prune('btp_cacobatph_dossiers', setCacobatphDossiers);
+      prune('btp_quick_quotes', setQuickQuotes);
 
       const changedSet = new Set(changedTables);
       const tasks: Array<() => Promise<void>> = [];
@@ -844,47 +1190,115 @@ export const useContractorData = () => {
       if (changedSet.has('btp_projects')) {
         tasks.push(async () => {
           const rows = await contractorService.fetchProjects(activeBranchId);
-          if (!cancelled && rows.length > 0) setProjects((prev) => mergeContractorById(prev, rows as ContractorProject[]));
+          if (!cancelled && rows.length > 0) setProjects((prev) => mergeContractorById(prev, rows));
         });
       }
       if (changedSet.has('btp_boq_items')) {
         tasks.push(async () => {
           const rows = await contractorService.fetchBoqItems(activeBranchId);
-          if (!cancelled && rows.length > 0) setBoqItems((prev) => mergeContractorById(prev, rows as ContractorBoqItem[]));
+          if (!cancelled && rows.length > 0) setBoqItems((prev) => mergeContractorById(prev, rows));
         });
       }
       if (changedSet.has('btp_daily_logs')) {
         tasks.push(
           async () => {
             const rows = await contractorService.fetchDailyLogs(activeBranchId);
-            if (!cancelled && rows.length > 0) setDailyLogs((prev) => mergeContractorById(prev, rows as ContractorDailyLog[]));
+            if (!cancelled && rows.length > 0) setDailyLogs((prev) => mergeContractorById(prev, rows));
           },
           async () => {
             const rows = await contractorService.fetchServiceOrders(activeBranchId);
-            if (!cancelled && rows.length > 0) setServiceOrders((prev) => mergeContractorById(prev, rows as ContractorServiceOrder[]));
-          },
-          async () => {
-            const rows = await contractorService.fetchConcretePours(activeBranchId);
-            if (!cancelled && rows.length > 0) setConcretePours((prev) => mergeContractorById(prev, rows as ConcretePourRecord[]));
+            if (!cancelled && rows.length > 0) setServiceOrders((prev) => mergeContractorById(prev, rows));
           }
         );
+      }
+      if (changedSet.has('btp_concrete_pours')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchConcretePours(activeBranchId);
+          if (!cancelled && rows.length > 0) setConcretePours((prev) => mergeContractorById(prev, rows));
+        });
       }
       if (changedSet.has('btp_decomptes')) {
         tasks.push(async () => {
           const rows = await contractorService.fetchDgps(activeBranchId);
-          if (!cancelled && rows.length > 0) setDgps((prev) => mergeContractorById(prev, rows as ContractorDgp[]));
+          if (!cancelled && rows.length > 0) setDgps((prev) => mergeContractorById(prev, rows));
         });
       }
       if (changedSet.has('btp_subcontractors')) {
         tasks.push(async () => {
           const rows = await contractorService.fetchSubcontractors(activeBranchId);
-          if (!cancelled && rows.length > 0) setSubcontractors((prev) => mergeContractorById(prev, rows as SubcontractorAgreement[]));
+          if (!cancelled && rows.length > 0) setSubcontractors((prev) => mergeContractorById(prev, rows));
         });
       }
       if (changedSet.has('btp_equipment')) {
         tasks.push(async () => {
           const rows = await contractorService.fetchEquipmentLogs(activeBranchId);
-          if (!cancelled && rows.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, rows as EquipmentLogRecord[]));
+          if (!cancelled && rows.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_avenants')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchAvenants(activeBranchId);
+          if (!cancelled && rows.length > 0) setAvenants((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_tenders')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchTenders(activeBranchId);
+          if (!cancelled && rows.length > 0) setTenders((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_bank_guarantees')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchBankGuarantees(activeBranchId);
+          if (!cancelled && rows.length > 0) setBankGuarantees((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_materials')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchSiteMaterials(activeBranchId);
+          if (!cancelled && rows.length > 0) setSiteMaterials((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_material_requisitions')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchMaterialRequisitions(activeBranchId);
+          if (!cancelled && rows.length > 0) setMaterialRequisitions((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_subcontract_claims')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchSubcontractorStatements(activeBranchId);
+          if (!cancelled && rows.length > 0) setSubStatements((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_daily_worker_payrolls')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchDailyWorkerPayrolls(activeBranchId);
+          if (!cancelled && rows.length > 0) setDailyWorkerPayrolls((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_planning_tasks')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchPlanningTasks(activeBranchId);
+          if (!cancelled && rows.length > 0) setPlanningTasks((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_safety_incidents')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchSafetyIncidents(activeBranchId);
+          if (!cancelled && rows.length > 0) setSafetyIncidents((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_cacobatph_dossiers')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchCacobatphDossiers(activeBranchId);
+          if (!cancelled && rows.length > 0) setCacobatphDossiers((prev) => mergeContractorById(prev, rows));
+        });
+      }
+      if (changedSet.has('btp_quick_quotes')) {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchQuickQuotes(activeBranchId);
+          if (!cancelled && rows.length > 0) setQuickQuotes((prev) => mergeContractorById(prev, rows));
         });
       }
 
@@ -905,42 +1319,48 @@ export const useContractorData = () => {
       if (evt.table === 'btp_projects') {
         tasks.push(async () => {
           const rows = await contractorService.fetchProjects(activeBranchId);
-          if (!cancelled && rows.length > 0) setProjects((prev) => mergeContractorById(prev, rows as ContractorProject[]));
+          if (!cancelled && rows.length > 0) setProjects((prev) => mergeContractorById(prev, rows));
         });
       } else if (evt.table === 'btp_boq_items') {
         tasks.push(async () => {
           const rows = await contractorService.fetchBoqItems(activeBranchId);
-          if (!cancelled && rows.length > 0) setBoqItems((prev) => mergeContractorById(prev, rows as ContractorBoqItem[]));
+          if (!cancelled && rows.length > 0) setBoqItems((prev) => mergeContractorById(prev, rows));
         });
       } else if (evt.table === 'btp_daily_logs') {
         tasks.push(
           async () => {
             const rows = await contractorService.fetchDailyLogs(activeBranchId);
-            if (!cancelled && rows.length > 0) setDailyLogs((prev) => mergeContractorById(prev, rows as ContractorDailyLog[]));
+            if (!cancelled && rows.length > 0) setDailyLogs((prev) => mergeContractorById(prev, rows));
           },
           async () => {
             const rows = await contractorService.fetchServiceOrders(activeBranchId);
-            if (!cancelled && rows.length > 0) setServiceOrders((prev) => mergeContractorById(prev, rows as ContractorServiceOrder[]));
-          },
-          async () => {
-            const rows = await contractorService.fetchConcretePours(activeBranchId);
-            if (!cancelled && rows.length > 0) setConcretePours((prev) => mergeContractorById(prev, rows as ConcretePourRecord[]));
+            if (!cancelled && rows.length > 0) setServiceOrders((prev) => mergeContractorById(prev, rows));
           }
         );
+      } else if (evt.table === 'btp_concrete_pours') {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchConcretePours(activeBranchId);
+          if (!cancelled && rows.length > 0) setConcretePours((prev) => mergeContractorById(prev, rows));
+        });
       } else if (evt.table === 'btp_decomptes') {
         tasks.push(async () => {
           const rows = await contractorService.fetchDgps(activeBranchId);
-          if (!cancelled && rows.length > 0) setDgps((prev) => mergeContractorById(prev, rows as ContractorDgp[]));
+          if (!cancelled && rows.length > 0) setDgps((prev) => mergeContractorById(prev, rows));
         });
       } else if (evt.table === 'btp_subcontractors') {
         tasks.push(async () => {
           const rows = await contractorService.fetchSubcontractors(activeBranchId);
-          if (!cancelled && rows.length > 0) setSubcontractors((prev) => mergeContractorById(prev, rows as SubcontractorAgreement[]));
+          if (!cancelled && rows.length > 0) setSubcontractors((prev) => mergeContractorById(prev, rows));
         });
       } else if (evt.table === 'btp_equipment') {
         tasks.push(async () => {
           const rows = await contractorService.fetchEquipmentLogs(activeBranchId);
-          if (!cancelled && rows.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, rows as EquipmentLogRecord[]));
+          if (!cancelled && rows.length > 0) setEquipmentLogs((prev) => mergeContractorById(prev, rows));
+        });
+      } else if (evt.table === 'btp_avenants') {
+        tasks.push(async () => {
+          const rows = await contractorService.fetchAvenants(activeBranchId);
+          if (!cancelled && rows.length > 0) setAvenants((prev) => mergeContractorById(prev, rows));
         });
       }
 
@@ -966,6 +1386,17 @@ export const useContractorData = () => {
     concretePours,
     subcontractors,
     equipmentLogs,
+    avenants,
+    tenders,
+    bankGuarantees,
+    siteMaterials,
+    materialRequisitions,
+    subStatements,
+    dailyWorkerPayrolls,
+    planningTasks,
+    safetyIncidents,
+    cacobatphDossiers,
+    quickQuotes,
   });
   latestRef.current = {
     projects,
@@ -976,6 +1407,17 @@ export const useContractorData = () => {
     concretePours,
     subcontractors,
     equipmentLogs,
+    avenants,
+    tenders,
+    bankGuarantees,
+    siteMaterials,
+    materialRequisitions,
+    subStatements,
+    dailyWorkerPayrolls,
+    planningTasks,
+    safetyIncidents,
+    cacobatphDossiers,
+    quickQuotes,
   };
 
   const restoreAt = <T extends { id: string }>(
@@ -1352,6 +1794,203 @@ export const useContractorData = () => {
     });
   };
 
+  const updateConcretePour = (pour: ConcretePourRecord) => {
+    const scoped = withBranch(pour);
+    setConcretePours((prev) => prev.map((c) => (c.id === scoped.id ? scoped : c)));
+    void contractorService.upsertConcretePour(scoped).catch(() => {});
+  };
+
+  const addAvenant = (item: ContractorAvenant) => {
+    const scoped = withBranch(item);
+    setAvenants((prev) => [scoped, ...prev]);
+    void contractorService.upsertAvenant(scoped).catch(() => {});
+    if (scoped.status === 'Approved') {
+      const proj = latestRef.current.projects.find((p) => p.id === scoped.projectId);
+      if (proj) {
+        updateProject({
+          ...proj,
+          approvedAvenantsDzd: (proj.approvedAvenantsDzd || 0) + (scoped.amountDeltaDzd || 0),
+        });
+      }
+    }
+  };
+
+  const approveAvenant = (id: string, approverName: string) => {
+    const target = latestRef.current.avenants.find((a) => a.id === id);
+    if (!target || target.status === 'Approved') return;
+    const updated = withBranch({
+      ...target,
+      status: 'Approved' as const,
+      approvedBy: approverName,
+      approvedAt: new Date().toISOString(),
+    });
+    setAvenants((prev) => prev.map((a) => (a.id === id ? updated : a)));
+    void contractorService.upsertAvenant(updated).catch(() => {});
+    const proj = latestRef.current.projects.find((p) => p.id === target.projectId);
+    if (proj) {
+      updateProject({
+        ...proj,
+        approvedAvenantsDzd: (proj.approvedAvenantsDzd || 0) + (target.amountDeltaDzd || 0),
+      });
+    }
+  };
+
+  const addTender = (item: ContractorTender) => {
+    const scoped = withBranch(item);
+    setTenders((prev) => [scoped, ...prev]);
+    void contractorService.upsertTender(scoped).catch(() => {});
+  };
+
+  const updateTenderStatus = (id: string, status: ContractorTender['status']) => {
+    const target = latestRef.current.tenders.find((t) => t.id === id);
+    if (!target) return;
+    const updated = withBranch({ ...target, status });
+    setTenders((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    void contractorService.upsertTender(updated).catch(() => {});
+  };
+
+  const addBankGuarantee = (item: BankGuaranteeRecord) => {
+    const scoped = withBranch(item);
+    setBankGuarantees((prev) => [scoped, ...prev]);
+    void contractorService.upsertBankGuarantee(scoped).catch(() => {});
+  };
+
+  const releaseBankGuarantee = (id: string) => {
+    const target = latestRef.current.bankGuarantees.find((g) => g.id === id);
+    if (!target) return;
+    const updated = withBranch({ ...target, status: 'Released' as const, releasedAt: new Date().toISOString() });
+    setBankGuarantees((prev) => prev.map((g) => (g.id === id ? updated : g)));
+    void contractorService.upsertBankGuarantee(updated).catch(() => {});
+  };
+
+  const addSiteMaterial = (item: SiteMaterialStockRecord) => {
+    const scoped = withBranch(item);
+    setSiteMaterials((prev) => [scoped, ...prev]);
+    void contractorService.upsertSiteMaterial(scoped).catch(() => {});
+  };
+
+  const adjustSiteMaterialStock = (id: string, deltaQty: number) => {
+    const target = latestRef.current.siteMaterials.find((m) => m.id === id);
+    if (!target) return;
+    const updated = withBranch({
+      ...target,
+      stockQuantity: Math.max(0, Number((target.stockQuantity + deltaQty).toFixed(3))),
+    });
+    setSiteMaterials((prev) => prev.map((m) => (m.id === id ? updated : m)));
+    void contractorService.upsertSiteMaterial(updated).catch(() => {});
+  };
+
+  const addMaterialRequisition = (item: MaterialRequisitionRecord) => {
+    const scoped = withBranch(item);
+    setMaterialRequisitions((prev) => [scoped, ...prev]);
+    void contractorService.upsertMaterialRequisition(scoped).catch(() => {});
+  };
+
+  const deliverMaterialRequisition = (id: string) => {
+    const target = latestRef.current.materialRequisitions.find((r) => r.id === id);
+    if (!target || target.status === 'Delivered') return;
+    const updated = withBranch({ ...target, qtyDelivered: target.qtyRequested, status: 'Delivered' as const });
+    setMaterialRequisitions((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    void contractorService.upsertMaterialRequisition(updated).catch(() => {});
+    if (target.materialId) {
+      adjustSiteMaterialStock(target.materialId, target.qtyRequested);
+    }
+  };
+
+  const addSubcontractorStatement = (item: SubcontractorStatementRecord) => {
+    const scoped = withBranch(item);
+    setSubStatements((prev) => [scoped, ...prev]);
+    void contractorService.upsertSubcontractorStatement(scoped).catch(() => {});
+  };
+
+  const updateSubcontractorStatementStatus = (id: string, status: SubcontractorStatementRecord['status']) => {
+    const target = latestRef.current.subStatements.find((s) => s.id === id);
+    if (!target) return;
+    const updated = withBranch({ ...target, status });
+    setSubStatements((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    void contractorService.upsertSubcontractorStatement(updated).catch(() => {});
+  };
+
+  const addDailyWorkerPayroll = (item: DailyWorkerPayrollRecord) => {
+    const scoped = withBranch(item);
+    setDailyWorkerPayrolls((prev) => [scoped, ...prev]);
+    void contractorService.upsertDailyWorkerPayroll(scoped).catch(() => {});
+  };
+
+  const markDailyWorkerPayrollPaid = (id: string) => {
+    const target = latestRef.current.dailyWorkerPayrolls.find((w) => w.id === id);
+    if (!target) return;
+    const updated = withBranch({ ...target, paidStatus: 'Paid' as const });
+    setDailyWorkerPayrolls((prev) => prev.map((w) => (w.id === id ? updated : w)));
+    void contractorService.upsertDailyWorkerPayroll(updated).catch(() => {});
+  };
+
+  const addPlanningTask = (item: SitePlanningTask) => {
+    const scoped = withBranch(item);
+    setPlanningTasks((prev) => [scoped, ...prev]);
+    void contractorService.upsertPlanningTask(scoped).catch(() => {});
+  };
+
+  const updatePlanningTaskProgress = (id: string, progressPercent: number, photoPath?: string) => {
+    const target = latestRef.current.planningTasks.find((t) => t.id === id);
+    if (!target) return;
+    const clamped = Math.max(0, Math.min(100, progressPercent));
+    const updated = withBranch({
+      ...target,
+      progressPercent: clamped,
+      photoPath: photoPath ?? target.photoPath,
+      status: clamped >= 100 ? ('Completed' as const) : clamped > 0 ? ('InProgress' as const) : ('Planned' as const),
+    });
+    setPlanningTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    void contractorService.upsertPlanningTask(updated).catch(() => {});
+  };
+
+  const addSafetyIncident = (item: SafetyIncidentRecord) => {
+    const scoped = withBranch(item);
+    setSafetyIncidents((prev) => [scoped, ...prev]);
+    void contractorService.upsertSafetyIncident(scoped).catch(() => {});
+  };
+
+  const resolveSafetyIncident = (id: string, correctiveAction?: string) => {
+    const target = latestRef.current.safetyIncidents.find((i) => i.id === id);
+    if (!target) return;
+    const updated = withBranch({
+      ...target,
+      correctiveAction: correctiveAction || target.correctiveAction,
+      status: 'Resolved' as const,
+    });
+    setSafetyIncidents((prev) => prev.map((i) => (i.id === id ? updated : i)));
+    void contractorService.upsertSafetyIncident(updated).catch(() => {});
+  };
+
+  const addCacobatphDossier = (item: CacobatphDossierRecord) => {
+    const scoped = withBranch(item);
+    setCacobatphDossiers((prev) => [scoped, ...prev]);
+    void contractorService.upsertCacobatphDossier(scoped).catch(() => {});
+  };
+
+  const updateCacobatphDossierStatus = (id: string, status: CacobatphDossierRecord['status']) => {
+    const target = latestRef.current.cacobatphDossiers.find((d) => d.id === id);
+    if (!target) return;
+    const updated = withBranch({ ...target, status });
+    setCacobatphDossiers((prev) => prev.map((d) => (d.id === id ? updated : d)));
+    void contractorService.upsertCacobatphDossier(updated).catch(() => {});
+  };
+
+  const addQuickQuote = (item: ContractorQuickQuote) => {
+    const scoped = withBranch(item);
+    setQuickQuotes((prev) => [scoped, ...prev]);
+    void contractorService.upsertQuickQuote(scoped).catch(() => {});
+  };
+
+  const updateQuickQuoteStatus = (id: string, status: ContractorQuickQuote['status']) => {
+    const target = latestRef.current.quickQuotes.find((q) => q.id === id);
+    if (!target) return;
+    const updated = withBranch({ ...target, status });
+    setQuickQuotes((prev) => prev.map((q) => (q.id === id ? updated : q)));
+    void contractorService.upsertQuickQuote(updated).catch(() => {});
+  };
+
   const addSubcontractor = (sub: SubcontractorAgreement) => {
     const scoped = withBranch(sub);
     const snap = cloneSnapshot(scoped);
@@ -1426,6 +2065,17 @@ export const useContractorData = () => {
     setConcretePours((prev) => prev.filter((c) => !belongsToActiveBranch(c)));
     setSubcontractors((prev) => prev.filter((s) => !belongsToActiveBranch(s)));
     setEquipmentLogs((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setAvenants((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setTenders((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setBankGuarantees((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setSiteMaterials((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setMaterialRequisitions((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setSubStatements((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setDailyWorkerPayrolls((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setPlanningTasks((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setSafetyIncidents((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setCacobatphDossiers((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
+    setQuickQuotes((prev) => prev.filter((e) => !belongsToActiveBranch(e)));
 
     registerUndoEntry({
       vertical: 'construction_contractor',
@@ -1447,6 +2097,17 @@ export const useContractorData = () => {
         setConcretePours(s.concretePours);
         setSubcontractors(s.subcontractors);
         setEquipmentLogs(s.equipmentLogs);
+        setAvenants(s.avenants);
+        setTenders(s.tenders);
+        setBankGuarantees(s.bankGuarantees);
+        setSiteMaterials(s.siteMaterials);
+        setMaterialRequisitions(s.materialRequisitions);
+        setSubStatements(s.subStatements);
+        setDailyWorkerPayrolls(s.dailyWorkerPayrolls);
+        setPlanningTasks(s.planningTasks);
+        setSafetyIncidents(s.safetyIncidents);
+        setCacobatphDossiers(s.cacobatphDossiers);
+        setQuickQuotes(s.quickQuotes);
       },
     });
   };
@@ -1459,6 +2120,17 @@ export const useContractorData = () => {
   const scopedConcretePours = useMemo(() => concretePours.filter(belongsToActiveBranch), [concretePours, belongsToActiveBranch]);
   const scopedSubcontractors = useMemo(() => subcontractors.filter(belongsToActiveBranch), [subcontractors, belongsToActiveBranch]);
   const scopedEquipmentLogs = useMemo(() => equipmentLogs.filter(belongsToActiveBranch), [equipmentLogs, belongsToActiveBranch]);
+  const scopedAvenants = useMemo(() => avenants.filter(belongsToActiveBranch), [avenants, belongsToActiveBranch]);
+  const scopedTenders = useMemo(() => tenders.filter(belongsToActiveBranch), [tenders, belongsToActiveBranch]);
+  const scopedBankGuarantees = useMemo(() => bankGuarantees.filter(belongsToActiveBranch), [bankGuarantees, belongsToActiveBranch]);
+  const scopedSiteMaterials = useMemo(() => siteMaterials.filter(belongsToActiveBranch), [siteMaterials, belongsToActiveBranch]);
+  const scopedMaterialRequisitions = useMemo(() => materialRequisitions.filter(belongsToActiveBranch), [materialRequisitions, belongsToActiveBranch]);
+  const scopedSubStatements = useMemo(() => subStatements.filter(belongsToActiveBranch), [subStatements, belongsToActiveBranch]);
+  const scopedDailyWorkerPayrolls = useMemo(() => dailyWorkerPayrolls.filter(belongsToActiveBranch), [dailyWorkerPayrolls, belongsToActiveBranch]);
+  const scopedPlanningTasks = useMemo(() => planningTasks.filter(belongsToActiveBranch), [planningTasks, belongsToActiveBranch]);
+  const scopedSafetyIncidents = useMemo(() => safetyIncidents.filter(belongsToActiveBranch), [safetyIncidents, belongsToActiveBranch]);
+  const scopedCacobatphDossiers = useMemo(() => cacobatphDossiers.filter(belongsToActiveBranch), [cacobatphDossiers, belongsToActiveBranch]);
+  const scopedQuickQuotes = useMemo(() => quickQuotes.filter(belongsToActiveBranch), [quickQuotes, belongsToActiveBranch]);
 
   return {
     projects: scopedProjects,
@@ -1469,6 +2141,17 @@ export const useContractorData = () => {
     concretePours: scopedConcretePours,
     subcontractors: scopedSubcontractors,
     equipmentLogs: scopedEquipmentLogs,
+    avenants: scopedAvenants,
+    tenders: scopedTenders,
+    bankGuarantees: scopedBankGuarantees,
+    siteMaterials: scopedSiteMaterials,
+    materialRequisitions: scopedMaterialRequisitions,
+    subStatements: scopedSubStatements,
+    dailyWorkerPayrolls: scopedDailyWorkerPayrolls,
+    planningTasks: scopedPlanningTasks,
+    safetyIncidents: scopedSafetyIncidents,
+    cacobatphDossiers: scopedCacobatphDossiers,
+    quickQuotes: scopedQuickQuotes,
     selectedProjectId,
     setSelectedProjectId,
     addProject,
@@ -1482,8 +2165,31 @@ export const useContractorData = () => {
     updateDgpStatus,
     addServiceOrder,
     addConcretePour,
+    updateConcretePour,
     addSubcontractor,
     addEquipmentLog,
+    addAvenant,
+    approveAvenant,
+    addTender,
+    updateTenderStatus,
+    addBankGuarantee,
+    releaseBankGuarantee,
+    addSiteMaterial,
+    adjustSiteMaterialStock,
+    addMaterialRequisition,
+    deliverMaterialRequisition,
+    addSubcontractorStatement,
+    updateSubcontractorStatementStatus,
+    addDailyWorkerPayroll,
+    markDailyWorkerPayrollPaid,
+    addPlanningTask,
+    updatePlanningTaskProgress,
+    addSafetyIncident,
+    resolveSafetyIncident,
+    addCacobatphDossier,
+    updateCacobatphDossierStatus,
+    addQuickQuote,
+    updateQuickQuoteStatus,
     resetContractorDemoData,
   };
 };

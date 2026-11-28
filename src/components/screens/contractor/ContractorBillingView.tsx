@@ -32,6 +32,12 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { ContractorDgp } from '../../../types';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { calculateDecompteProvisoire } from '../../../utils/contractorRules';
+import {
+  validateCumulativeBillingCap,
+  computeRetentionReleaseEligibility,
+  computeSubcontractorStatement,
+} from '../../../utils/contractorDepth';
+import { LabelSelect } from '../../ui/LabelSelect';
 import { ContractorDecomptePrintModal } from './ContractorDecomptePrintModal';
 import { CacobatphDossierModal } from './CacobatphDossierModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -93,9 +99,21 @@ export const ContractorBillingView: React.FC<any> = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { dgps, projects, selectedProjectId, setSelectedProjectId, addDgp, updateDgpStatus } =
-    useContractorData();
+  const {
+    dgps,
+    projects,
+    subcontractors,
+    subStatements,
+    selectedProjectId,
+    setSelectedProjectId,
+    addDgp,
+    updateDgpStatus,
+    updateProject,
+    addSubcontractorStatement,
+    updateSubcontractorStatementStatus,
+  } = useContractorData();
 
+  const [billingSection, setBillingSection] = useState<'dgps' | 'subcontractors'>('dgps');
   const [searchQuery, setSearchQuery] = useState('');
   const [billingStatus, setBillingStatus] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
@@ -116,6 +134,12 @@ export const ContractorBillingView: React.FC<any> = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isCacobatphModalOpen, setIsCacobatphModalOpen] = useState(false);
+  const [isReleaseModalOpen, setIsReleaseModalOpen] = useState(false);
+  const [releaseHandoverStage, setReleaseHandoverStage] = useState<'Provisional' | 'Definitive' | 'BankCaution'>('Provisional');
+  const [releaseAmountDzd, setReleaseAmountDzd] = useState('');
+
+  const [subClaimSubId, setSubClaimSubId] = useState(subcontractors[0]?.id || 'sub_01');
+  const [subClaimGross, setSubClaimGross] = useState('');
 
   const [periodLabel, setPeriodLabel] = useState('Situation Travaux - Mois Courant');
   const [periodGross, setPeriodGross] = useState('');
@@ -291,6 +315,16 @@ export const ContractorBillingView: React.FC<any> = () => {
       showToast(isAr ? 'يرجى إدخال مبلغ الكشف' : 'Veuillez saisir un montant brut valide', 'error');
       return;
     }
+    const capCheck = validateCumulativeBillingCap({
+      previousCumulDzd: totalBilledGross,
+      periodGrossDzd: gross,
+      contractAmountDzd: selectedProject?.contractAmountDzd || 0,
+      approvedAvenantsDzd: selectedProject?.approvedAvenantsDzd || 0,
+    });
+    if (!capCheck.allowed) {
+      showToast(capCheck.message, 'error');
+      return;
+    }
     const retPercent = parseFloat(retentionPct) || 5;
     const advance = advanceAmort.trim() ? parseFloat(advanceAmort) || 0 : 0;
     const penDzd = parseFloat(penaltiesDzd) || 0;
@@ -333,6 +367,69 @@ export const ContractorBillingView: React.FC<any> = () => {
     addDgp(newDgp);
     setIsModalOpen(false);
     setSelectedDgp(newDgp);
+  };
+
+  const handleReleaseRetention = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProject) return;
+    const requested = parseFloat(releaseAmountDzd);
+    const check = computeRetentionReleaseEligibility({
+      totalRetentionHeldDzd: totalRetention,
+      alreadyReleasedDzd: selectedProject.retentionReleasedDzd || 0,
+      requestedReleaseDzd: Number.isFinite(requested) ? requested : 0,
+      handoverStage: releaseHandoverStage,
+    });
+    if (!check.eligible) {
+      showToast(check.message, 'error');
+      return;
+    }
+    updateProject({
+      ...selectedProject,
+      handoverStage: releaseHandoverStage,
+      retentionReleasedDzd: (selectedProject.retentionReleasedDzd || 0) + Math.round(requested),
+    });
+    setIsReleaseModalOpen(false);
+    setReleaseAmountDzd('');
+    showToast(isAr ? 'تم تحرير اقتطاع الضمان بنجاح' : 'Mainlevée de retenue de garantie enregistrée', 'success');
+  };
+
+  const handleCreateSubStatement = (e: React.FormEvent) => {
+    e.preventDefault();
+    const sub = subcontractors.find((s) => s.id === subClaimSubId) || subcontractors[0];
+    const gross = parseFloat(subClaimGross);
+    if (!sub || !Number.isFinite(gross) || gross <= 0) {
+      showToast(isAr ? 'يرجى إدخال مبلغ المقاول الفرعي' : 'Veuillez sélectionner un sous-traitant et saisir un cumul valide', 'error');
+      return;
+    }
+    const prevCumul = subStatements
+      .filter((st) => st.subcontractorId === sub.id)
+      .reduce((acc, st) => acc + (st.periodGrossDzd || 0), 0);
+    const calc = computeSubcontractorStatement({
+      grossWorkDzd: gross,
+      previousCumulDzd: prevCumul,
+      retentionPercent: sub.retentionPercent || 5,
+    });
+    addSubcontractorStatement({
+      id: `st_${Date.now()}`,
+      accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
+      branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
+      staffId: currentUser?.id || 'staff_01',
+      projectId: selectedProject?.id || selectedProjectId,
+      subcontractorId: sub.id,
+      claimNumber: `ST-${String(subStatements.length + 1).padStart(3, '0')}`,
+      grossWorkDzd: gross,
+      previousCumulDzd: prevCumul,
+      periodGrossDzd: calc.periodGrossDzd,
+      retentionPct: sub.retentionPercent || 5,
+      retentionHeldDzd: calc.retentionHeldDzd,
+      retentionReleased: false,
+      netPayableDzd: calc.netPayableDzd,
+      status: 'Submitted',
+      createdAt: new Date().toISOString(),
+    });
+    setSubClaimGross('');
+    showToast(isAr ? 'تم تسجيل كشف المقاول الفرعي' : 'Décompte sous-traitant enregistré', 'success');
   };
 
   const handleExportCsv = useCallback(() => {
@@ -653,14 +750,28 @@ export const ContractorBillingView: React.FC<any> = () => {
           dataAction: 'add-dgp',
         }}
         secondaryActions={
-          <AtriumButton
-            variant="outline"
-            size="sm"
-            onClick={() => setIsCacobatphModalOpen(true)}
-            icon={<Cloud size={14} />}
-          >
-            {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
-          </AtriumButton>
+          <div className="flex items-center gap-2">
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const avail = Math.max(0, totalRetention - (selectedProject?.retentionReleasedDzd || 0));
+                setReleaseAmountDzd(avail > 0 ? String(avail) : '');
+                setIsReleaseModalOpen(true);
+              }}
+              icon={<ShieldCheck size={14} />}
+            >
+              {isAr ? 'تحرير الضمان' : 'Mainlevée Retenue'}
+            </AtriumButton>
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsCacobatphModalOpen(true)}
+              icon={<Cloud size={14} />}
+            >
+              {isAr ? 'ملف CACOBATPH' : 'Dossier CACOBATPH 48h'}
+            </AtriumButton>
+          </div>
         }
       />
 
@@ -697,6 +808,115 @@ export const ContractorBillingView: React.FC<any> = () => {
         }}
       />
 
+      <div
+        data-sq="ctl"
+        data-sq-border="solid"
+        className="flex items-center gap-1 p-[3px] bg-neutral-100 dark:bg-[#191716] w-fit"
+      >
+        <button
+          type="button"
+          onClick={() => setBillingSection('dgps')}
+          data-sq="thumb"
+          data-sq-border="none"
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
+            billingSection === 'dgps'
+              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+              : 'text-black/70 dark:text-white/75 hover:text-black'
+          }`}
+        >
+          <span>{isAr ? 'كشوف الحساب (DGP)' : 'Situations Client (DGP)'}</span>
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+            {projectDgps.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setBillingSection('subcontractors')}
+          data-sq="thumb"
+          data-sq-border="none"
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
+            billingSection === 'subcontractors'
+              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+              : 'text-black/70 dark:text-white/75 hover:text-black'
+          }`}
+        >
+          <span>{isAr ? 'كشوف المقاولين الفرعيين' : 'Décomptes Sous-traitants'}</span>
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+            {subStatements.filter((s) => s.projectId === (selectedProject?.id || selectedProjectId)).length}
+          </span>
+        </button>
+      </div>
+
+      {billingSection === 'subcontractors' && (
+        <ScreenPod>
+          <div className="p-4 space-y-4">
+            <h2 className="t-label font-semibold text-black dark:text-white">
+              {isAr ? 'وضعيات المقاولين الفرعيين والضمان' : 'Situations Sous-traitants & Retenues de Garantie'}
+            </h2>
+            <form onSubmit={handleCreateSubStatement} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <LabelSelect
+                field="subClaimSubId"
+                label={isAr ? 'المقاول الفرعي' : 'Sous-traitant'}
+                value={subClaimSubId}
+                onChange={setSubClaimSubId}
+                options={subcontractors.map((s) => ({ value: s.id, label: `${s.subcontractorName} (${s.tradeType})` }))}
+              />
+              <LabelInput
+                field="subClaimGross"
+                label={isAr ? 'إجمالي التراكم المنجز (دج)' : 'Cumul travaux brut (DZD)'}
+                type="number"
+                value={subClaimGross}
+                onChange={setSubClaimGross}
+                placeholder="3800000"
+              />
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+                {isAr ? 'تحرير كشف فرعي' : 'Établir Décompte ST'}
+              </Button>
+            </form>
+            <div className="space-y-2">
+              {subStatements
+                .filter((st) => st.projectId === (selectedProject?.id || selectedProjectId))
+                .map((st) => {
+                  const sub = subcontractors.find((s) => s.id === st.subcontractorId);
+                  return (
+                    <div key={st.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="font-semibold t-small text-black dark:text-white">
+                          {st.claimNumber} · {sub?.subcontractorName || st.subcontractorId}
+                        </div>
+                        <div className="t-cap text-black/60 dark:text-white/60">
+                          Période: {formatMoney(st.periodGrossDzd, language)} · Retenue {st.retentionPct}%: -{formatMoney(st.retentionHeldDzd, language)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="tabular-nums font-semibold t-small text-emerald-700 dark:text-emerald-400">
+                          Net: {formatMoney(st.netPayableDzd, language)}
+                        </span>
+                        {st.status === 'Submitted' && (
+                          <Button size={32} tone="soft" onClick={() => updateSubcontractorStatementStatus(st.id, 'Verified')}>
+                            {isAr ? 'تدقيق' : 'Vérifier'}
+                          </Button>
+                        )}
+                        {st.status === 'Verified' && (
+                          <Button size={32} tone="accent" onClick={() => updateSubcontractorStatementStatus(st.id, 'Paid')}>
+                            {isAr ? 'تسديد' : 'Payer'}
+                          </Button>
+                        )}
+                        {st.status === 'Paid' && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 t-cap font-semibold">
+                            Réglé
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        </ScreenPod>
+      )}
+
+      {billingSection === 'dgps' && (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
@@ -785,6 +1005,7 @@ export const ContractorBillingView: React.FC<any> = () => {
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
       </ScreenPod>
+      )}
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
@@ -1106,6 +1327,73 @@ export const ContractorBillingView: React.FC<any> = () => {
         onClose={() => setIsCacobatphModalOpen(false)}
         project={selectedProject}
       />
+
+      <KineticModalShell
+        isOpen={isReleaseModalOpen}
+        onClose={() => setIsReleaseModalOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/50"
+      >
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+            <h3 className="font-semibold t-label text-black dark:text-white">
+              {isAr ? 'تحرير اقتطاع الضمان' : 'Mainlevée Retenue de Garantie'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsReleaseModalOpen(false)}
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <form onSubmit={handleReleaseRetention} className="space-y-4">
+            <div className="p-3 bg-neutral-50 dark:bg-[#1F1D1B] rounded-xl t-cap space-y-1">
+              <div className="flex justify-between">
+                <span>Retenue totale retenue (DGP)</span>
+                <span className="font-semibold tabular-nums">{formatMoney(totalRetention, language)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Déjà libérée</span>
+                <span className="font-semibold tabular-nums">{formatMoney(selectedProject?.retentionReleasedDzd || 0, language)}</span>
+              </div>
+            </div>
+            <LabelSelect
+              field="releaseHandoverStage"
+              label={isAr ? 'سند التحرير القانوني' : 'Justificatif Réception / Caution'}
+              value={releaseHandoverStage}
+              onChange={(v) => setReleaseHandoverStage(v as 'Provisional' | 'Definitive' | 'BankCaution')}
+              options={[
+                { value: 'Provisional', label: 'PV Réception Provisoire' },
+                { value: 'Definitive', label: 'PV Réception Définitive' },
+                { value: 'BankCaution', label: 'Caution Bancaire de Remplacement' },
+              ]}
+            />
+            <LabelInput
+              field="releaseAmountDzd"
+              label={isAr ? 'المبلغ المراد تحريره (دج)' : 'Montant à libérer (DZD)'}
+              type="number"
+              value={releaseAmountDzd}
+              onChange={setReleaseAmountDzd}
+              required
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+              <Button type="button" tone="soft" size={36} onClick={() => setIsReleaseModalOpen(false)}>
+                {isAr ? 'إلغاء' : 'Annuler'}
+              </Button>
+              <Button type="submit" tone="accent" size={36}>
+                {isAr ? 'تأكيد التحرير' : 'Libérer la Retenue'}
+              </Button>
+            </div>
+          </form>
+        </div>
+      </KineticModalShell>
     </div>
   );
 };

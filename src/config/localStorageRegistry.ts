@@ -255,6 +255,17 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_logistics_customs_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 14 customs brokerage D10 dossiers cache synced to logistics_customs_dossiers' },
   { key: 'atrium_logistics_towing_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 14 roadside towing dispatches cache synced to logistics_towing_dispatches' },
   { key: 'atrium_logistics_local_seq_v1', scope: 'vertical_cache', preserveOnCacheReset: true, notes: 'Step 14 deterministic sequential counter fallback for offline logistics numbering' },
+  { key: 'atrium_contractor_avenants_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP avenants / change orders cache synced to btp_avenants' },
+  { key: 'atrium_contractor_tenders_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP tenders & price studies cache synced to btp_tenders' },
+  { key: 'atrium_contractor_guarantees_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP bank guarantees cache synced to btp_bank_guarantees' },
+  { key: 'atrium_contractor_requisitions_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP material requisitions & site stock cache synced to btp_material_requisitions' },
+  { key: 'atrium_contractor_materials_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP site stock materials cache synced to btp_materials' },
+  { key: 'atrium_contractor_sub_statements_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP subcontractor payment statements cache synced to btp_subcontract_claims' },
+  { key: 'atrium_contractor_worker_payroll_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP daily worker payrolls cache synced to btp_daily_worker_payrolls' },
+  { key: 'atrium_contractor_planning_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP planning milestones & progress photos cache synced to btp_planning_tasks' },
+  { key: 'atrium_contractor_incidents_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP HSE safety incidents cache synced to btp_safety_incidents' },
+  { key: 'atrium_contractor_cacobatph_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP CACOBATPH weather dossiers cache synced to btp_cacobatph_dossiers' },
+  { key: 'atrium_contractor_quick_quotes_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 15 BTP electrical/plumbing quick quotes & interventions cache synced to btp_quick_quotes' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));

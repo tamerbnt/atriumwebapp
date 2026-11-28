@@ -5236,9 +5236,13 @@ export interface ContractorProject {
   clientName: string;
   siteLocation: string;
   wilayaNumber?: number;
+  tradePresetMode?: 'standard_btp' | 'electrical_plumbing';
   contractAmountDzd: number;
+  approvedAvenantsDzd?: number;
   retentionGuaranteePercent: number;
   retentionAmountDzd: number;
+  retentionReleasedDzd?: number;
+  handoverStage?: 'None' | 'Provisional' | 'Definitive' | 'BankCaution';
   hasBankCautionReplacement?: boolean;
   bankCautionReference?: string;
   startDate: string;
@@ -5246,6 +5250,7 @@ export interface ContractorProject {
   revisedEndDate?: string;
   supervisorName: string;
   progressPercent: number;
+  siteNotes?: string;
   status: 'Tendering' | 'SitePreparation' | 'InProgress' | 'ProvisionalHandover' | 'DefinitiveHandover' | 'Archived';
   version?: number;
   createdAt: string;
@@ -5265,11 +5270,14 @@ export interface ContractorBoqItem {
   unit: 'm2' | 'm3' | 'ml' | 'kg' | 'ton' | 'forfait' | 'unit';
   plannedQty: number;
   executedQty: number;
+  billedQty?: number;
   unitPriceDzd: number;
+  priceStudyMarginPct?: number;
   totalPlannedDzd: number;
   totalExecutedDzd: number;
   isAdditionalWork?: boolean;
   avenantReference?: string;
+  boqNotes?: string;
   version?: number;
   createdAt: string;
 }
@@ -5332,6 +5340,9 @@ export interface ContractorDgp {
   tvaPercent: number; // 9% or 19%
   tvaAmountDzd: number;
   netPayableDzd: number;
+  avenantRef?: string;
+  verifiedBy?: string;
+  signedAt?: string;
   status: 'Draft' | 'SubmittedClient' | 'ApprovedBE' | 'Paid';
   tresorMandatReference?: string;
   issuedDate: string;
@@ -5377,6 +5388,9 @@ export interface ConcretePourRecord {
   strength7DaysMpa?: number;
   strength28DaysMpa?: number;
   ctcClearanceObtained: boolean;
+  signoffStatus?: 'Pending' | 'SignedOff' | 'Blocked';
+  signedBy?: string;
+  signedAt?: string;
   status: 'CastPending7D' | 'Passed7D' | 'Passed28D' | 'NonConforming';
   version?: number;
   createdAt: string;
@@ -5418,6 +5432,7 @@ export interface EquipmentLogRecord {
   theoreticalHourlyBurnRate: number;
   actualHourlyBurnRate: number;
   hasOverconsumptionAlert: boolean;
+  hourlyRateDzd?: number;
   date: string;
   operatorName: string;
   version?: number;
@@ -5439,6 +5454,231 @@ export interface CaisseExpenseRecord {
   netCashDisbursedDzd: number;
   voucherNumber: string;
   approvedBy: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface ContractorAvenant {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  avenantNumber: string;
+  title: string;
+  reason: 'AdditionalWork' | 'QuantityVariance' | 'TechnicalRevision' | 'TimeExtension';
+  amountDeltaDzd: number;
+  timeExtensionDays: number;
+  status: 'Draft' | 'Submitted' | 'Approved' | 'Rejected';
+  approvedBy?: string;
+  approvedAt?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface ContractorTender {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  tenderNumber: string;
+  clientAuthority: string;
+  title: string;
+  wilayaCode?: string;
+  submissionDeadline: string;
+  dryCostDzd: number;
+  overheadPct: number;
+  marginPct: number;
+  bidAmountDzd: number;
+  bidBondDzd: number;
+  status: 'Draft' | 'Submitted' | 'Shortlisted' | 'Awarded' | 'Lost';
+  awardedProjectId?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface BankGuaranteeRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  guaranteeNumber: string;
+  guaranteeType: 'soumission' | 'bonne_execution' | 'avance' | 'retenue_substitution';
+  bankName: string;
+  amountDzd: number;
+  issueDate: string;
+  expiryDate: string;
+  status: 'Active' | 'Released' | 'Called' | 'Expired';
+  releasedAt?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface SiteMaterialStockRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  name: string;
+  unit: string;
+  stockQuantity: number;
+  unitCostDzd: number;
+  version?: number;
+  createdAt: string;
+}
+
+export interface MaterialRequisitionRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  materialId?: string;
+  reqNumber: string;
+  materialName: string;
+  unit: string;
+  qtyRequested: number;
+  qtyDelivered: number;
+  unitCostDzd: number;
+  supplierName?: string;
+  requestedBy: string;
+  status: 'Requested' | 'Approved' | 'Delivered' | 'Consumed';
+  version?: number;
+  createdAt: string;
+}
+
+export interface SubcontractorStatementRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  subcontractorId: string;
+  claimNumber: string;
+  grossWorkDzd: number;
+  previousCumulDzd: number;
+  periodGrossDzd: number;
+  retentionPct: number;
+  retentionHeldDzd: number;
+  retentionReleased: boolean;
+  netPayableDzd: number;
+  paymentRef?: string;
+  status: 'Submitted' | 'Verified' | 'Paid';
+  version?: number;
+  createdAt: string;
+}
+
+export interface DailyWorkerPayrollRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  workDate: string;
+  workerName: string;
+  tradeRole: string;
+  daysWorked: number;
+  overtimeHours: number;
+  dailyRateDzd: number;
+  totalGrossDzd: number;
+  cacobatphDeclared: boolean;
+  paidStatus: 'Pending' | 'Paid';
+  version?: number;
+  createdAt: string;
+}
+
+export interface SitePlanningTask {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  lotCode: string;
+  taskName: string;
+  startDate: string;
+  endDate: string;
+  progressPercent: number;
+  milestoneCritical: boolean;
+  photoPath?: string;
+  status: 'Planned' | 'InProgress' | 'Delayed' | 'Completed';
+  version?: number;
+  createdAt: string;
+}
+
+export interface SafetyIncidentRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  incidentDate: string;
+  severity: 'NearMiss' | 'Minor' | 'Major' | 'Critical';
+  description: string;
+  correctiveAction?: string;
+  status: 'Open' | 'Investigating' | 'Resolved' | 'Closed';
+  injuryCount: number;
+  siteZone?: string;
+  photoPath?: string;
+  reportedByName?: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface CacobatphDossierRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId: string;
+  periodLabel: string;
+  startDate: string;
+  endDate: string;
+  stoppageHours: number;
+  weatherCondition: string;
+  onmBulletinRef?: string;
+  cacobatphCenter: string;
+  workersDeclared: number;
+  workerNames: string[];
+  totalTaxablePayrollDzd: number;
+  contributionDueDzd: number;
+  status: 'Draft' | 'Filed' | 'Paid';
+  version?: number;
+  createdAt: string;
+}
+
+export interface ContractorQuickQuote {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  staffId: string;
+  projectId?: string;
+  quoteNumber: string;
+  tradeDomain: 'electrical' | 'plumbing' | 'hvac';
+  clientName: string;
+  siteAddress: string;
+  interventionSummary: string;
+  partsCostDzd: number;
+  laborHours: number;
+  hourlyRateDzd: number;
+  totalHtDzd: number;
+  tvaPercent: number;
+  totalTtcDzd: number;
+  status: 'Quote' | 'Dispatched' | 'Completed' | 'Invoiced';
+  technicianName?: string;
+  scheduledDate: string;
   version?: number;
   createdAt: string;
 }

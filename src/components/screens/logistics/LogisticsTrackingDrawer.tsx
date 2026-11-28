@@ -47,7 +47,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen || !shipment || typeof document === 'undefined') return null;
+  if (!isOpen || !shipment) return null;
 
   const shipmentEvents = events.filter(
     (e) => e.parcelId === shipment.id || e.trackingCode === shipment.trackingCode
@@ -110,7 +110,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
     );
   };
 
-  return createPortal(
+  const drawerContent = (
     <div
       className="fixed inset-0 z-[120] bg-black/55 backdrop-blur-xs flex items-center justify-end"
       role="dialog"
@@ -250,7 +250,8 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
           </form>
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(drawerContent, document.body) : drawerContent;
 };

@@ -919,7 +919,67 @@ describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
     expect(downSql).toContain('DROP COLUMN IF EXISTS otp_attempts');
     expect(downSql).toContain('DROP COLUMN IF EXISTS pod_signature_url');
   });
+
+  it('verifies Phase 3 Step 15 (7.15) construction_contractor depth migration and rollback parity', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202611280015_phase3_contractor_depth.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202611280015_phase3_contractor_depth.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain("'btp_tender'");
+    expect(sql).toContain("'btp_avenant'");
+    expect(sql).toContain("'btp_req'");
+    expect(sql).toContain("'btp_guarantee'");
+    expect(sql).toContain("'btp_sub_stmt'");
+    expect(sql).toContain("'btp_incident'");
+    expect(sql).toContain("'btp_quick_quote'");
+    expect(sql).toContain("'btp-site-photos'");
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS trade_preset_mode');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS approved_avenants_dzd');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS retention_released_dzd');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS handover_stage');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS billed_qty');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_avenants');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_tenders');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_bank_guarantees');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_material_requisitions');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_daily_worker_payrolls');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_planning_tasks');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_concrete_pours');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.btp_quick_quotes');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_guard_btp_boq_revision(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.btp_create_decompte_guarded(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.btp_release_retention_guarded(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_guard_btp_weather_claim_overlap(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.fn_guard_btp_concrete_28d_signoff(');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.btp_signoff_concrete_pour_guarded(');
+    expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.btp_signoff_concrete_pour_guarded(');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_guard_btp_concrete_28d_signoff');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.fn_guard_btp_concrete_28d_signoff()');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_guard_btp_weather_claim_overlap');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.fn_guard_btp_weather_claim_overlap()');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.btp_release_retention_guarded(');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.btp_create_decompte_guarded(');
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_guard_btp_boq_revision');
+    expect(downSql).toContain('DROP FUNCTION IF EXISTS public.fn_guard_btp_boq_revision()');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_quick_quotes');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_concrete_pours');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_planning_tasks');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_daily_worker_payrolls');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_material_requisitions');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_bank_guarantees');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_tenders');
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.btp_avenants');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS billed_qty');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS handover_stage');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS retention_released_dzd');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS approved_avenants_dzd');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS trade_preset_mode');
+  });
 });
+
 
 
 

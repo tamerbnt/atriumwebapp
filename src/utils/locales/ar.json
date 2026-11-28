@@ -3453,8 +3453,15 @@
   "legal_depth_holiday_calendar_title": "التقويم القضائي والأعياد الرسمية",
   "legal_depth_deadlines_recalculated": "آجال CPCA تم إعادة حسابها",
   "legal_depth_recalc_cpca_btn": "إعادة حساب CPCA",
-  "legal_depth_holiday_label_ph": "تسمية العطلة (مثال: عيد الفطر)"
+  "legal_depth_holiday_label_ph": "تسمية العطلة (مثال: عيد الفطر)",
+  "btp_depth_tab_costing": "الورشات والتكاليف",
+  "btp_depth_tab_tenders": "المناقصات والملحقات",
+  "btp_depth_tab_guarantees": "الكفالات والتخطيط",
+  "btp_depth_tab_quick_trades": "السباكة والكهرباء السريعة",
+  "btp_depth_retention_release": "تحرير الضمان",
+  "btp_depth_subcontractor_claims": "كشوف المقاولين الفرعيين",
+  "btp_depth_hse_incidents": "حوادث السلامة HSE",
+  "btp_depth_materials_req": "مخزون المواد والطلبات",
+  "btp_depth_daily_payroll": "العمال اليوميون",
+  "btp_depth_concrete_28d_blocked": "تنبيه حرج: مقاومة 28 يوما أقل من العتبة — تم حظر التأشيرة"
 }
-
-
-

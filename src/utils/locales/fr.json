@@ -3453,8 +3453,15 @@
   "legal_depth_holiday_calendar_title": "Calendrier Judiciaire & Jours Fériés DZ",
   "legal_depth_deadlines_recalculated": "délai(s) CPCA recalculé(s)",
   "legal_depth_recalc_cpca_btn": "Recalculer CPCA",
-  "legal_depth_holiday_label_ph": "Libellé jour férié (ex: Aïd El-Fitr)"
+  "legal_depth_holiday_label_ph": "Libellé jour férié (ex: Aïd El-Fitr)",
+  "btp_depth_tab_costing": "Chantiers & Coûts",
+  "btp_depth_tab_tenders": "Appels d’Offres & Avenants",
+  "btp_depth_tab_guarantees": "Cautions & Planning",
+  "btp_depth_tab_quick_trades": "Devis Rapides Élec/Plomberie",
+  "btp_depth_retention_release": "Mainlevée Retenue",
+  "btp_depth_subcontractor_claims": "Décomptes Sous-traitants",
+  "btp_depth_hse_incidents": "Incidents & Audits HSE",
+  "btp_depth_materials_req": "Matériaux & Réquisitions",
+  "btp_depth_daily_payroll": "Paie Journaliers",
+  "btp_depth_concrete_28d_blocked": "CRITIQUE : Résistance 28j inférieure au seuil — signature bloquée"
 }
-
-
-

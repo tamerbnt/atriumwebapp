@@ -19,6 +19,8 @@ import {
   MapPin,
   Pin,
   Eye,
+  PackageCheck,
+  HardHat,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -43,6 +45,11 @@ import {
   validateConcreteStrength,
   calculateFuelConsumptionAnomaly,
 } from '../../../utils/contractorRules';
+import {
+  evaluateConcrete28DaySignoff,
+  computeDailyWorkerPayrollLine,
+  computeMaterialSiteStock,
+} from '../../../utils/contractorDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -106,11 +113,23 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     addDailyLog,
     concretePours,
     addConcretePour,
+    updateConcretePour,
     equipmentLogs,
     addEquipmentLog,
+    siteMaterials,
+    materialRequisitions,
+    dailyWorkerPayrolls,
+    safetyIncidents,
+    adjustSiteMaterialStock,
+    addMaterialRequisition,
+    deliverMaterialRequisition,
+    addDailyWorkerPayroll,
+    markDailyWorkerPayrollPaid,
+    addSafetyIncident,
+    resolveSafetyIncident,
   } = useContractorData();
 
-  const [activeSection, setActiveSection] = useState<'logs' | 'concrete' | 'equipment'>('logs');
+  const [activeSection, setActiveSection] = useState<'logs' | 'concrete' | 'equipment' | 'hse' | 'materials' | 'payroll'>('logs');
   const [searchQuery, setSearchQuery] = useState('');
   const [weatherFilter, setWeatherFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
@@ -130,6 +149,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [isConcreteModalOpen, setIsConcreteModalOpen] = useState(false);
   const [isEquipmentModalOpen, setIsEquipmentModalOpen] = useState(false);
+  const [isHseModalOpen, setIsHseModalOpen] = useState(false);
 
   const [selectedLog, setSelectedLog] = useState<ContractorDailyLog | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -164,6 +184,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [pourSlump, setPourSlump] = useState('');
   const [pourCylinders, setPourCylinders] = useState('');
   const [pourStrength7D, setPourStrength7D] = useState('');
+  const [pourStrength28D, setPourStrength28D] = useState('');
+  const [strength28Inputs, setStrength28Inputs] = useState<Record<string, string>>({});
 
   const [eqName, setEqName] = useState('');
   const [eqCategory, setEqCategory] = useState('Excavator');
@@ -172,6 +194,18 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [eqFuelLiters, setEqFuelLiters] = useState('');
   const [eqTheoreticalBurnRate, setEqTheoreticalBurnRate] = useState('');
   const [eqOperator, setEqOperator] = useState('');
+
+  // HSE, Materials, Daily Worker Payroll quick state
+  const [hseSeverity, setHseSeverity] = useState<'NearMiss' | 'Minor' | 'Major' | 'Critical'>('NearMiss');
+  const [hseZone, setHseZone] = useState('Zone Gros Œuvre');
+  const [hseDescription, setHseDescription] = useState('');
+  const [reqMatName, setReqMatName] = useState('Ciment CPJ 42.5');
+  const [reqQty, setReqQty] = useState('4');
+  const [reqUnitCost, setReqUnitCost] = useState('15500');
+  const [payrollWorkerName, setPayrollWorkerName] = useState('');
+  const [payrollRole, setPayrollRole] = useState('Coffreur');
+  const [payrollDays, setPayrollDays] = useState('1');
+  const [payrollRate, setPayrollRate] = useState('3500');
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -189,6 +223,22 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     () =>
       equipmentLogs.filter((eq) => eq.projectId === (selectedProject?.id || selectedProjectId)),
     [equipmentLogs, selectedProject?.id, selectedProjectId]
+  );
+  const projectSafetyIncidents = useMemo(
+    () => safetyIncidents.filter((inc) => inc.projectId === (selectedProject?.id || selectedProjectId)),
+    [safetyIncidents, selectedProject?.id, selectedProjectId]
+  );
+  const projectSiteMaterials = useMemo(
+    () => siteMaterials.filter((m) => m.projectId === (selectedProject?.id || selectedProjectId)),
+    [siteMaterials, selectedProject?.id, selectedProjectId]
+  );
+  const projectRequisitions = useMemo(
+    () => materialRequisitions.filter((r) => r.projectId === (selectedProject?.id || selectedProjectId)),
+    [materialRequisitions, selectedProject?.id, selectedProjectId]
+  );
+  const projectDailyPayrolls = useMemo(
+    () => dailyWorkerPayrolls.filter((w) => w.projectId === (selectedProject?.id || selectedProjectId)),
+    [dailyWorkerPayrolls, selectedProject?.id, selectedProjectId]
   );
 
   const avgHeadcount =
@@ -442,9 +492,15 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       return;
     }
     const s7 = parseFloat(pourStrength7D) || 0;
+    const s28Parsed = parseFloat(pourStrength28D);
+    const s28 = Number.isFinite(s28Parsed) && s28Parsed > 0 ? s28Parsed : undefined;
     const targetMpa =
       pourGrade === 'B25' ? 25 : pourGrade === 'B30' ? 30 : pourGrade === 'B35' ? 35 : 20;
     const validation = validateConcreteStrength(s7, targetMpa, 7);
+    const eval28 = evaluateConcrete28DaySignoff({
+      concreteGrade: pourGrade,
+      strength28DaysMpa: s28,
+    });
     const newPour = {
       id: `pour_${Date.now()}`,
       accountId: activeAccountId,
@@ -461,8 +517,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       slumpCm: slumpNum,
       testCylindersTaken: cylNum,
       strength7DaysMpa: s7 > 0 ? s7 : undefined,
-      ctcClearanceObtained: validation.isConforming,
-      status: validation.isConforming ? 'Passed7D' : 'NonConforming',
+      strength28DaysMpa: s28,
+      ctcClearanceObtained: s28 !== undefined ? eval28.canSignOffPour : validation.isConforming,
+      signoffStatus: eval28.signoffStatus,
+      status: eval28.alertLevel === 'CRITICAL' ? 'NonConforming' : eval28.canSignOffPour ? 'Passed28D' : validation.isConforming ? 'Passed7D' : 'NonConforming',
       createdAt: new Date().toISOString(),
     };
     addConcretePour(newPour as never);
@@ -473,7 +531,128 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     setPourSlump('');
     setPourCylinders('');
     setPourStrength7D('');
+    setPourStrength28D('');
   };
+
+  const handleOpenHseAudit = useCallback((log?: ContractorDailyLog) => {
+    if (log) {
+      setHseZone(`${log.date} · ${selectedProject?.projectCode || 'Chantier'}`);
+    }
+    setIsHseModalOpen(true);
+  }, [selectedProject?.projectCode]);
+
+  const handleCreateHseIncident = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hseDescription.trim()) {
+      showToast(isAr ? 'يرجى وصف الحادث أو الملاحظة' : 'Veuillez décrire le constat ou incident HSE', 'error');
+      return;
+    }
+    addSafetyIncident({
+      id: `hse_${Date.now()}`,
+      accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
+      branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
+      staffId: currentUser?.id || 'staff_01',
+      projectId: selectedProject?.id || selectedProjectId,
+      incidentDate: new Date().toISOString().slice(0, 10),
+      severity: hseSeverity,
+      description: hseDescription.trim(),
+      status: 'Open',
+      injuryCount: hseSeverity === 'Major' || hseSeverity === 'Critical' ? 1 : 0,
+      siteZone: hseZone.trim() || 'Chantier',
+      reportedByName: currentUser?.fullName || 'Superviseur HSE',
+      createdAt: new Date().toISOString(),
+    });
+    setHseDescription('');
+    setIsHseModalOpen(false);
+    setActiveSection('hse');
+    showToast(isAr ? 'تم تسجيل محضر السلامة HSE' : 'Constat / Incident HSE enregistré', 'success');
+  };
+
+  const handleCreateRequisition = (e: React.FormEvent) => {
+    e.preventDefault();
+    const qty = parseFloat(reqQty);
+    const unitCost = parseFloat(reqUnitCost) || 0;
+    if (!reqMatName.trim() || !Number.isFinite(qty) || qty <= 0) {
+      showToast(isAr ? 'يرجى إدخال المادة والكمية' : 'Veuillez saisir le matériau et la quantité demandée', 'error');
+      return;
+    }
+    const matchedMat = projectSiteMaterials.find((m) => m.name.toLowerCase() === reqMatName.trim().toLowerCase());
+    addMaterialRequisition({
+      id: `req_${Date.now()}`,
+      accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
+      branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
+      staffId: currentUser?.id || 'staff_01',
+      projectId: selectedProject?.id || selectedProjectId,
+      materialId: matchedMat?.id,
+      reqNumber: `BSM-${String(projectRequisitions.length + 1).padStart(3, '0')}`,
+      materialName: reqMatName.trim(),
+      unit: matchedMat?.unit || 'Tonne',
+      qtyRequested: qty,
+      qtyDelivered: 0,
+      unitCostDzd: unitCost,
+      requestedBy: currentUser?.fullName || 'Chef Chantier',
+      status: 'Requested',
+      createdAt: new Date().toISOString(),
+    });
+    showToast(isAr ? 'تم إنشاء طلب تزويد المواد' : 'Bon de sortie / réquisition matériaux créé', 'success');
+  };
+
+  const handleCreateDailyPayroll = (e: React.FormEvent) => {
+    e.preventDefault();
+    const days = parseFloat(payrollDays) || 1;
+    const rate = parseFloat(payrollRate) || 0;
+    if (!payrollWorkerName.trim() || days <= 0 || rate <= 0) {
+      showToast(isAr ? 'يرجى إدخال اسم العامل والأجر اليومي' : 'Veuillez saisir le nom de l’ouvrier et le tarif journalier', 'error');
+      return;
+    }
+    const calc = computeDailyWorkerPayrollLine({ daysWorked: days, dailyRateDzd: rate, overtimeHours: 0 });
+    addDailyWorkerPayroll({
+      id: `dw_${Date.now()}`,
+      accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
+      branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
+      staffId: currentUser?.id || 'staff_01',
+      projectId: selectedProject?.id || selectedProjectId,
+      workDate: new Date().toISOString().slice(0, 10),
+      workerName: payrollWorkerName.trim(),
+      tradeRole: payrollRole,
+      daysWorked: days,
+      overtimeHours: 0,
+      dailyRateDzd: rate,
+      totalGrossDzd: calc.totalGrossDzd,
+      cacobatphDeclared: true,
+      paidStatus: 'Pending',
+      createdAt: new Date().toISOString(),
+    });
+    setPayrollWorkerName('');
+    showToast(isAr ? 'تم تسجيل أجر العامل اليومي' : 'Pointage paie journalière enregistré', 'success');
+  };
+
+  const handleUpdateConcrete28dMpa = useCallback(
+    (pour: (typeof projectConcretePours)[number], rawValue: string, targetMpa: number) => {
+      const val = parseFloat(rawValue);
+      if (!Number.isFinite(val) || val <= 0) {
+        showToast('Saisir une résistance 28j valide (MPa)', 'error');
+        return;
+      }
+      const ev = evaluateConcrete28DaySignoff({ concreteGrade: pour.concreteGrade, strength28DaysMpa: val });
+      updateConcretePour({
+        ...pour,
+        strength28DaysMpa: val,
+        signoffStatus: ev.signoffStatus,
+        ctcClearanceObtained: ev.canSignOffPour,
+        status: ev.canSignOffPour ? 'Passed28D' : 'NonConforming',
+      });
+      if (!ev.canSignOffPour) {
+        showToast(ev.message, 'error');
+      } else {
+        showToast(`Écrasement 28j validé (${val} MPa ≥ ${targetMpa} MPa)`, 'success');
+      }
+    },
+    [updateConcretePour]
+  );
 
   const handleCreateEquipmentLog = (e: React.FormEvent) => {
     e.preventDefault();
@@ -664,9 +843,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         id: 'hse',
         label: 'HSE',
         icon: <ShieldCheck size={14} />,
-        disabled: true,
-        tooltip: t('feature_not_available_phase2', language),
-        onClick: () => {},
+        onClick: () => handleOpenHseAudit(log),
       },
       {
         id: 'pin',
@@ -675,7 +852,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         onClick: () => handleTogglePinLog(log.id),
       },
     ],
-    [isAr, language, pinnedLogIds, handleTogglePinLog]
+    [isAr, pinnedLogIds, handleTogglePinLog, handleOpenHseAudit]
   );
 
   const getDetailActions = useCallback(
@@ -882,14 +1059,14 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       <div
         data-sq="ctl"
         data-sq-border="solid"
-        className="flex items-center gap-1 p-[3px] bg-neutral-100 dark:bg-[#191716] w-fit"
+        className="flex flex-wrap items-center gap-1 p-[3px] bg-neutral-100 dark:bg-[#191716] w-fit"
       >
         <button
           type="button"
           onClick={() => setActiveSection('logs')}
           data-sq="thumb"
           data-sq-border="none"
-          className={`flex items-center gap-2 px-4 py-2 t-small font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
             activeSection === 'logs'
               ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
               : 'text-black/70 dark:text-white/75 hover:text-black'
@@ -897,7 +1074,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <Calendar size={14} />
           <span>{isAr ? 'محاضر الورشة والحضور' : 'Journaux & Effectifs'}</span>
-          <span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-100 dark:bg-[#191716]">
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
             {projectLogs.length}
           </span>
         </button>
@@ -906,15 +1083,15 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           onClick={() => setActiveSection('concrete')}
           data-sq="thumb"
           data-sq-border="none"
-          className={`flex items-center gap-2 px-4 py-2 t-small font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
             activeSection === 'concrete'
               ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
               : 'text-black/70 dark:text-white/75 hover:text-black'
           }`}
         >
           <Layers size={14} />
-          <span>{isAr ? 'صبات الخرسانة ومطابقة CTC' : 'Coulées Béton & CTC (CBA 93)'}</span>
-          <span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-100 dark:bg-[#191716]">
+          <span>{isAr ? 'صبات الخرسانة ومطابقة CTC' : 'Coulées Béton & CTC (28j)'}</span>
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
             {projectConcretePours.length}
           </span>
         </button>
@@ -923,7 +1100,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           onClick={() => setActiveSection('equipment')}
           data-sq="thumb"
           data-sq-border="none"
-          className={`flex items-center gap-2 px-4 py-2 t-small font-semibold transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
             activeSection === 'equipment'
               ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
               : 'text-black/70 dark:text-white/75 hover:text-black'
@@ -931,8 +1108,59 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <Fuel size={14} />
           <span>{isAr ? 'ساعات العتاد والوقود' : 'Parc Engins & Gasoil'}</span>
-          <span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-100 dark:bg-[#191716]">
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
             {projectEquipmentLogs.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('hse')}
+          data-sq="thumb"
+          data-sq-border="none"
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
+            activeSection === 'hse'
+              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+              : 'text-black/70 dark:text-white/75 hover:text-black'
+          }`}
+        >
+          <ShieldCheck size={14} />
+          <span>{isAr ? 'حوادث السلامة HSE' : 'Incidents & Audits HSE'}</span>
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+            {projectSafetyIncidents.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('materials')}
+          data-sq="thumb"
+          data-sq-border="none"
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
+            activeSection === 'materials'
+              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+              : 'text-black/70 dark:text-white/75 hover:text-black'
+          }`}
+        >
+          <PackageCheck size={14} />
+          <span>{isAr ? 'مخزون المواد والطلبات' : 'Matériaux & Réquisitions'}</span>
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+            {projectRequisitions.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSection('payroll')}
+          data-sq="thumb"
+          data-sq-border="none"
+          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
+            activeSection === 'payroll'
+              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+              : 'text-black/70 dark:text-white/75 hover:text-black'
+          }`}
+        >
+          <HardHat size={14} />
+          <span>{isAr ? 'العمال اليوميون' : 'Paie Journaliers'}</span>
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+            {projectDailyPayrolls.length}
           </span>
         </button>
       </div>
@@ -1019,9 +1247,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 id: 'hse',
                 label: isAr ? 'تأكيد السلامة' : 'Audit HSE',
                 icon: <ShieldCheck size={14} />,
-                disabled: true,
-                tooltip: t('feature_not_available_phase2', language),
-                onClick: () => {},
+                onClick: () => handleOpenHseAudit(log),
               },
               {
                 id: 'duplicate',
@@ -1082,11 +1308,14 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               const val7 = pour.strength7DaysMpa
                 ? validateConcreteStrength(pour.strength7DaysMpa, targetMpa, 7)
                 : null;
-              const val28 = pour.strength28DaysMpa
-                ? validateConcreteStrength(pour.strength28DaysMpa, targetMpa, 28)
-                : null;
+              const eval28 = evaluateConcrete28DaySignoff({
+                concreteGrade: pour.concreteGrade,
+                strength28DaysMpa: pour.strength28DaysMpa,
+              });
+              const isCritical28 = eval28.alertLevel === 'CRITICAL';
               const isLockedFromDeshoring =
-                (val7 && !val7.isConforming) || (val28 && !val28.isConforming);
+                (val7 && !val7.isConforming) || isCritical28;
+              const draft28 = strength28Inputs[pour.id] ?? (pour.strength28DaysMpa ? String(pour.strength28DaysMpa) : '');
               return (
                 <div
                   key={pour.id}
@@ -1101,7 +1330,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                         {pour.pourDate}
                       </span>
                       <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
-                        {pour.concreteGrade}
+                        {pour.concreteGrade} · {pour.signoffStatus || 'Pending'}
                       </span>
                     </div>
                     <h3 className="font-semibold t-label text-black dark:text-white leading-tight">
@@ -1114,35 +1343,23 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   </div>
                   <div className="grid grid-cols-3 gap-2 py-2 border-y border-[var(--atr-divider)] text-center">
                     <div>
-                      <span className="t-cap text-black/55 dark:text-white/55 block">
-                        Volume
-                      </span>
-                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">
-                        {pour.volumePouredM3} m³
-                      </span>
+                      <span className="t-cap text-black/55 dark:text-white/55 block">Volume</span>
+                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">{pour.volumePouredM3} m³</span>
                     </div>
                     <div>
-                      <span className="t-cap text-black/55 dark:text-white/55 block">
-                        Slump
-                      </span>
-                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">
-                        {pour.slumpCm} cm
-                      </span>
+                      <span className="t-cap text-black/55 dark:text-white/55 block">Slump</span>
+                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">{pour.slumpCm} cm</span>
                     </div>
                     <div>
-                      <span className="t-cap text-black/55 dark:text-white/55 block">
-                        Éprouvettes
-                      </span>
-                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">
-                        {pour.testCylindersTaken} cyl.
-                      </span>
+                      <span className="t-cap text-black/55 dark:text-white/55 block">Éprouvettes</span>
+                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">{pour.testCylindersTaken} cyl.</span>
                     </div>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between t-cap">
-                      <span className="text-black/55 dark:text-white/55">Résistance 7 jours:</span>
+                      <span className="text-black/55 dark:text-white/55">Résistance 7j / 28j:</span>
                       <span className="tabular-nums font-semibold text-black dark:text-white">
-                        {pour.strength7DaysMpa ? `${pour.strength7DaysMpa} MPa` : 'En attente'}
+                        {pour.strength7DaysMpa ? `${pour.strength7DaysMpa}` : '—'} / {pour.strength28DaysMpa ? `${pour.strength28DaysMpa}` : '—'} MPa
                       </span>
                     </div>
                     <div className="flex items-center justify-between t-cap">
@@ -1151,8 +1368,57 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                         {targetMpa} MPa
                       </span>
                     </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="MPa 28j"
+                        value={draft28}
+                        onChange={(e) => setStrength28Inputs((prev) => ({ ...prev, [pour.id]: e.target.value }))}
+                        className="w-24 px-2 py-1 text-xs rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-black dark:text-white tabular-nums"
+                      />
+                      <Button
+                        size={28}
+                        tone="soft"
+                        onClick={() => handleUpdateConcrete28dMpa(pour, draft28, targetMpa)}
+                      >
+                        MàJ 28j
+                      </Button>
+                      <Button
+                        size={28}
+                        tone="accent"
+                        disabled={!eval28.canSignOffPour || pour.signoffStatus === 'SignedOff'}
+                        onClick={() => {
+                          if (!eval28.canSignOffPour) return;
+                          updateConcretePour({
+                            ...pour,
+                            ctcClearanceObtained: true,
+                            signoffStatus: 'SignedOff',
+                            signedBy: currentUser?.fullName || 'Ingénieur CTC',
+                            signedAt: new Date().toISOString(),
+                            status: 'Passed28D',
+                          });
+                          showToast('Lot béton signé & validé CTC', 'success');
+                        }}
+                      >
+                        {pour.signoffStatus === 'SignedOff' ? 'Signé CTC' : 'Signer Lot'}
+                      </Button>
+                    </div>
                   </div>
-                  {isLockedFromDeshoring ? (
+                  {isCritical28 ? (
+                    <div
+                      data-sq="ctl"
+                      data-sq-border="solid"
+                      style={{ '--sq-stroke': 'rgba(225, 29, 72, 0.45)' } as React.CSSProperties}
+                      className="p-3 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 space-y-1"
+                    >
+                      <div className="flex items-center gap-2 font-semibold t-small">
+                        <AlertOctagon size={13} className="text-rose-600 shrink-0" />
+                        <span>CRITICAL: Échec 28j — Signature bloquée</span>
+                      </div>
+                      <p className="t-cap leading-tight">{eval28.message}</p>
+                    </div>
+                  ) : isLockedFromDeshoring ? (
                     <div
                       data-sq="ctl"
                       data-sq-border="solid"
@@ -1176,7 +1442,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       className="p-2 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 flex items-center gap-2 t-small font-semibold"
                     >
                       <CheckCircle2 size={13} className="shrink-0" />
-                      <span>Conforme · Visa CTC accordé</span>
+                      <span>{pour.signoffStatus === 'SignedOff' ? 'Signé CTC 28j · Conforme' : eval28.alertLevel === 'OK' ? 'Prêt pour signature CTC 28j' : 'Conforme 7j · En attente 28j'}</span>
                     </div>
                   )}
                 </div>
@@ -1184,6 +1450,138 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             })}
           </div>
         </div>
+      )}
+
+      {activeSection === 'hse' && (
+        <ScreenPod>
+          <div className="p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="t-label font-semibold text-black dark:text-white">
+                {isAr ? 'سجل حوادث السلامة والتفتيش HSE' : 'Registre Incidents & Audits Sécurité HSE'}
+              </h2>
+              <AtriumButton variant="primary" size="sm" onClick={() => setIsHseModalOpen(true)} icon={<Plus size={14} />}>
+                {isAr ? 'تصريح حادث HSE' : 'Déclarer Incident / Audit HSE'}
+              </AtriumButton>
+            </div>
+            <div className="space-y-2">
+              {projectSafetyIncidents.map((inc) => (
+                <div key={inc.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-semibold t-small text-black dark:text-white">
+                      [{inc.severity}] {inc.siteZone || 'Chantier'} · {inc.incidentDate}
+                    </div>
+                    <div className="t-cap text-black/65 dark:text-white/65">{inc.description}</div>
+                    {inc.correctiveAction && <div className="t-cap text-emerald-700 dark:text-emerald-400">Action: {inc.correctiveAction}</div>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded-full t-cap font-semibold ${inc.status === 'Resolved' || inc.status === 'Closed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      {inc.status}
+                    </span>
+                    {inc.status !== 'Resolved' && inc.status !== 'Closed' && (
+                      <Button size={32} tone="soft" onClick={() => resolveSafetyIncident(inc.id, 'Action corrective vérifiée sur site')}>
+                        {isAr ? 'معالجة' : 'Clôturer HSE'}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </ScreenPod>
+      )}
+
+      {activeSection === 'materials' && (
+        <ScreenPod>
+          <div className="p-4 space-y-4">
+            <h2 className="t-label font-semibold text-black dark:text-white">
+              {isAr ? 'مخزون الورشة وطلبات التموين BSM' : 'Stock Matériaux Chantier & Bons de Réquisition'}
+            </h2>
+            <form onSubmit={handleCreateRequisition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <LabelInput field="reqMatName" label={isAr ? 'المادة' : 'Matériau'} value={reqMatName} onChange={setReqMatName} />
+              <LabelInput field="reqQty" label={isAr ? 'الكمية' : 'Quantité'} type="number" value={reqQty} onChange={setReqQty} />
+              <LabelInput field="reqCost" label={isAr ? 'التكلفة الأحادية (دج)' : 'Prix unitaire (DZD)'} type="number" value={reqUnitCost} onChange={setReqUnitCost} />
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+                {isAr ? 'طلب تموين BSM' : 'Émettre Réquisition'}
+              </Button>
+            </form>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">{isAr ? 'المخزون المتاح بالورشة' : 'Stock Disponible sur Site'}</h3>
+                {projectSiteMaterials.map((mat) => {
+                  const st = computeMaterialSiteStock({ openingQty: mat.stockQuantity, deliveredQty: 0, consumedQty: 0 });
+                  return (
+                    <div key={mat.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-semibold t-small text-black dark:text-white">{mat.name}</div>
+                        <div className="t-cap text-black/60 dark:text-white/60">
+                          {st.currentStockQty} {mat.unit} {st.isLowStock ? '· Stock bas' : ''}
+                        </div>
+                      </div>
+                      <Button size={32} tone="soft" onClick={() => adjustSiteMaterialStock(mat.id, -1)}>
+                        -1 {mat.unit}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="space-y-2">
+                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">{isAr ? 'طلبات المواد' : 'Réquisitions en Cours'}</h3>
+                {projectRequisitions.map((req) => (
+                  <div key={req.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold t-small text-black dark:text-white">{req.reqNumber} · {req.materialName}</div>
+                      <div className="t-cap text-black/60 dark:text-white/60">{req.qtyRequested} {req.unit} · {req.status}</div>
+                    </div>
+                    {req.status !== 'Delivered' && (
+                      <Button size={32} tone="accent" onClick={() => deliverMaterialRequisition(req.id)}>
+                        {isAr ? 'تأكيد التسليم' : 'Réceptionner'}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </ScreenPod>
+      )}
+
+      {activeSection === 'payroll' && (
+        <ScreenPod>
+          <div className="p-4 space-y-4">
+            <h2 className="t-label font-semibold text-black dark:text-white">
+              {isAr ? 'نقاط الحضور وأجور العمال اليوميين' : 'Pointage & Paie des Ouvriers Journaliers (Chantier)'}
+            </h2>
+            <form onSubmit={handleCreateDailyPayroll} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+              <LabelInput field="pwWorker" label={isAr ? 'الاسم الكامل' : 'Ouvrier'} value={payrollWorkerName} onChange={setPayrollWorkerName} placeholder="Belkacem Nabil" />
+              <LabelInput field="pwRole" label={isAr ? 'المهنة' : 'Qualification'} value={payrollRole} onChange={setPayrollRole} />
+              <LabelInput field="pwDays" label={isAr ? 'الأيام' : 'Jours'} type="number" value={payrollDays} onChange={setPayrollDays} />
+              <LabelInput field="pwRate" label={isAr ? 'الأجر اليومي' : 'Tarif/j (DZD)'} type="number" value={payrollRate} onChange={setPayrollRate} />
+              <Button tone="accent" size={40} type="submit" leading={<Plus size={14} />}>
+                {isAr ? 'تسجيل الأجر' : 'Enregistrer Paie'}
+              </Button>
+            </form>
+            <div className="space-y-2">
+              {projectDailyPayrolls.map((pw) => (
+                <div key={pw.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-semibold t-small text-black dark:text-white">{pw.workerName} · {pw.tradeRole}</div>
+                    <div className="t-cap text-black/60 dark:text-white/60">{pw.workDate} · {pw.daysWorked}j × {pw.dailyRateDzd} DZD</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums font-semibold t-small">{pw.totalGrossDzd.toLocaleString()} DZD</span>
+                    {pw.paidStatus === 'Pending' ? (
+                      <Button size={32} tone="accent" onClick={() => markDailyWorkerPayrollPaid(pw.id)}>
+                        {isAr ? 'دفع' : 'Payer'}
+                      </Button>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 t-cap font-semibold">Payé</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </ScreenPod>
       )}
 
       {activeSection === 'equipment' && (
@@ -1524,9 +1922,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       id: 'hse',
                       label: 'Audit HSE',
                       icon: <ShieldCheck className="w-[18px] h-[18px]" />,
-                      disabled: true,
-                      tooltip: t('feature_not_available_phase2', language),
-                      onClick: () => {},
+                      onClick: () => handleOpenHseAudit(log),
                     },
                   ]}
                 />
@@ -1860,17 +2256,30 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   required
                 />
               </div>
-              <LabelInput
-                field="pourStrength7D"
-                width="100%"
-                height={40}
-                corner={12}
-                label="Résistance écrasement 7 jours (MPa)"
-                type="number"
-                placeholder="18.2"
-                value={pourStrength7D}
-                onChange={setPourStrength7D}
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  field="pourStrength7D"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label="Résistance 7 jours (MPa)"
+                  type="number"
+                  placeholder="18.2"
+                  value={pourStrength7D}
+                  onChange={setPourStrength7D}
+                />
+                <LabelInput
+                  field="pourStrength28D"
+                  width="100%"
+                  height={40}
+                  corner={12}
+                  label="Résistance 28 jours (MPa)"
+                  type="number"
+                  placeholder="26.5"
+                  value={pourStrength28D}
+                  onChange={setPourStrength28D}
+                />
+              </div>
               <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
                 <Button
                   type="button"
@@ -2165,6 +2574,73 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             </div>
           );
         })()}
+      </KineticModalShell>
+      <KineticModalShell
+        isOpen={isHseModalOpen}
+        onClose={() => setIsHseModalOpen(false)}
+        maxWidthClass="max-w-md"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/50"
+      >
+        <div
+          data-sq="panel"
+          data-sq-border="solid"
+          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={18} className="text-[var(--brand-text,#BF431F)]" />
+              <h3 className="font-semibold t-label text-black dark:text-white">
+                {isAr ? 'تسجيل حادث / مراقبة السلامة HSE' : 'Audit & Déclaration Incident HSE'}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsHseModalOpen(false)}
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <form onSubmit={handleCreateHseIncident} className="space-y-4">
+            <LabelSelect
+              field="hseSeverity"
+              label={isAr ? 'درجة الخطورة' : 'Niveau de Gravité'}
+              value={hseSeverity}
+              onChange={(v) => setHseSeverity(v as 'NearMiss' | 'Minor' | 'Major' | 'Critical')}
+              options={[
+                { value: 'NearMiss', label: 'Presqu’accident (NearMiss)' },
+                { value: 'Minor', label: 'Incident Mineur (Soins)' },
+                { value: 'Major', label: 'Incident Majeur' },
+                { value: 'Critical', label: 'Critique (Arrêt Immédiat)' },
+              ]}
+            />
+            <LabelInput
+              field="hseZone"
+              label={isAr ? 'منطقة الورشة' : 'Zone du Chantier'}
+              value={hseZone}
+              onChange={setHseZone}
+              required
+            />
+            <LabelInput
+              field="hseDescription"
+              label={isAr ? 'تفاصيل الملاحظة أو الحادث' : 'Description & Mesures Immédiates'}
+              value={hseDescription}
+              onChange={setHseDescription}
+              placeholder="Ex: Port du harnais vérifié / Garde-corps R+3 renforcé"
+              required
+            />
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--atr-divider)]">
+              <Button type="button" tone="soft" size={36} onClick={() => setIsHseModalOpen(false)}>
+                {isAr ? 'إلغاء' : 'Annuler'}
+              </Button>
+              <Button type="submit" tone="accent" size={36}>
+                {isAr ? 'حفظ محضر HSE' : 'Enregistrer HSE'}
+              </Button>
+            </div>
+          </form>
+        </div>
       </KineticModalShell>
     </div>
   );

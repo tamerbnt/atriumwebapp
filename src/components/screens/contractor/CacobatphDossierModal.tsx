@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { Cloud, Printer, X, ShieldCheck, CheckCircle2, AlertTriangle, Users, Calendar, Download } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Cloud, Printer, X, CheckCircle2, AlertTriangle, Users } from 'lucide-react';
 import { showToast, useAtriumSelector } from '../../../services/store';
 import { ContractorProject, ContractorDailyLog } from '../../../types';
+import { useContractorData } from './contractorData';
+import { useStaffFoundation } from '../../common/staff/useStaffFoundation';
+import { detectOverlappingWeatherClaimDates } from '../../../utils/contractorDepth';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
@@ -13,24 +16,70 @@ interface CacobatphDossierModalProps {
   dailyLog?: ContractorDailyLog | null;
 }
 
-
-
 export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ isOpen, onClose, project, dailyLog }) => {
 	const language = useAtriumSelector((s) => s.language);
+	const accountId = useAtriumSelector((s) => s.account?.id || '');
 	const isAr = language === "ar";
-	const [onmBulletin, setOnmBulletin] = React.useState(dailyLog?.onmBulletinReference || "ONM-METEO-DZ-2026-8841");
-	const [stoppageHours, setStoppageHours] = React.useState(String(dailyLog?.stoppageHours || 5));
-	const [workerCount, setWorkerCount] = React.useState("24");
-	const [cacobatphCenter, setCacobatphCenter] = React.useState("Agence Régionale Alger Centre");
+	const { cacobatphDossiers, addCacobatphDossier } = useContractorData();
+	const { facilityStaff } = useStaffFoundation({ category: 'construction_contractor' });
+
+	const siteWorkers = useMemo(() => {
+		const list = facilityStaff || [];
+		const assigned = list.filter((s) => !project?.projectCode || !s.assignedChantierId || s.assignedChantierId === project.projectCode);
+		return assigned.length > 0 ? assigned : list;
+	}, [facilityStaff, project?.projectCode]);
+
+	const defaultDate = dailyLog?.date || new Date().toISOString().split("T")[0];
+	const [onmBulletin, setOnmBulletin] = useState(dailyLog?.onmBulletinReference || "ONM-METEO-DZ-2026-8841");
+	const [startDate, setStartDate] = useState(defaultDate);
+	const [endDate, setEndDate] = useState(defaultDate);
+	const [weatherCondition, setWeatherCondition] = useState(dailyLog?.weather || "Pluvieux");
+	const [stoppageHours, setStoppageHours] = useState(String(dailyLog?.stoppageHours || 5));
+	const [workerCount, setWorkerCount] = useState(String(siteWorkers.length || 12));
+	const [cacobatphCenter, setCacobatphCenter] = useState("Agence Régionale Alger Centre");
+
 	const handlePrint = () => {
 		window.print();
 	};
+
 	const handleValidateDossier = () => {
 		if (!onmBulletin.trim()) {
 			showToast(isAr ? "يرجى إدخال رقم النشرة الجوية الرسمية للديوان الوطني للأرصاد" : "Le numéro de bulletin météo ONM est obligatoire pour la CACOBATPH", "error");
 			return;
 		}
-		showToast(isAr ? "تم اعتماد ملف التعويض عن سوء الأحوال الجوية CACOBATPH بنجاح" : "Dossier CACOBATPH 48h validé avec succès pour transmission", "success");
+		const targetProjectId = project?.id || 'proj_btp_01';
+		const overlapCheck = detectOverlappingWeatherClaimDates(
+			{ projectId: targetProjectId, startDate, endDate },
+			cacobatphDossiers
+		);
+		if (overlapCheck.invalidRange || overlapCheck.hasOverlap) {
+			showToast(overlapCheck.message, "error");
+			return;
+		}
+		const countNum = Math.max(1, parseInt(workerCount, 10) || siteWorkers.length || 1);
+		const hoursNum = Math.max(1, parseFloat(stoppageHours) || 4);
+		addCacobatphDossier({
+			id: `caco_${Date.now()}`,
+			accountId: project?.accountId || accountId,
+			businessId: project?.businessId || 'biz_contractor',
+			branchId: project?.branchId || 'branch_contractor_main',
+			staffId: project?.staffId || 'staff_01',
+			projectId: targetProjectId,
+			periodLabel: `Intempéries ${startDate} → ${endDate}`,
+			startDate,
+			endDate,
+			stoppageHours: hoursNum,
+			weatherCondition: weatherCondition.trim() || 'Intempéries',
+			onmBulletinRef: onmBulletin.trim(),
+			cacobatphCenter: cacobatphCenter.trim(),
+			workersDeclared: countNum,
+			workerNames: siteWorkers.map((w) => w.fullName),
+			totalTaxablePayrollDzd: countNum * 2500 * Math.max(1, Math.ceil(hoursNum / 8)),
+			contributionDueDzd: Math.round(countNum * 2500 * 0.0075),
+			status: 'Filed',
+			createdAt: new Date().toISOString(),
+		});
+		showToast(isAr ? "تم اعتماد ملف التعويض عن سوء الأحوال الجوية CACOBATPH بنجاح" : "Dossier CACOBATPH 48h validé et enregistré sans chevauchement", "success");
 		onClose();
 	};
 	return (
@@ -103,6 +152,11 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 </div>
 </div>
 <div className="space-y-3 pt-2 border-t border-black/[0.10] print:hidden">
+<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+<LabelInput field="cacoStartDate" width="100%" height={40} corner={12} label={isAr ? "من تاريخ" : "Date début arrêt"} type="date" value={startDate} onChange={setStartDate} required />
+<LabelInput field="cacoEndDate" width="100%" height={40} corner={12} label={isAr ? "إلى تاريخ" : "Date fin arrêt"} type="date" value={endDate} onChange={setEndDate} required />
+<LabelInput field="cacoWeather" width="100%" height={40} corner={12} label={isAr ? "الحالة الجوية" : "Condition météo"} value={weatherCondition} onChange={setWeatherCondition} required />
+</div>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <LabelInput field="onmBulletin" width="100%" height={40} corner={12} label="N° Bulletin Météorologique ONM" value={onmBulletin} onChange={setOnmBulletin} required />
 <LabelInput field="stoppageHours" width="100%" height={40} corner={12} label="Heures d'arrêt de travail" type="number" value={stoppageHours} onChange={setStoppageHours} required />
@@ -115,47 +169,34 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 <div className="space-y-2">
 <span className="font-semibold text-black/75 t-small flex items-center gap-2">
 <Users size={14} />
-État nominatif sommaire des travailleurs en chômage-intempéries (
-{workerCount}
-{" déclarés)"}
+État nominatif des travailleurs affectés au chantier ({siteWorkers.length > 0 ? siteWorkers.length : workerCount} déclarés)
 </span>
 <table className="w-full border-collapse border border-black/[0.16] t-cap">
 <thead>
 <tr className="bg-neutral-100 font-semibold text-black/75">
-<th className="border border-black/[0.16] p-2 text-left">N° Immatriculation CNAS</th>
+<th className="border border-black/[0.16] p-2 text-left">Matricule / Réf.</th>
 <th className="border border-black/[0.16] p-2 text-left">Nom & Prénom</th>
 <th className="border border-black/[0.16] p-2 text-left">Qualification</th>
 <th className="border border-black/[0.16] p-2 text-center">Heures</th>
 </tr>
 </thead>
 <tbody>
+{siteWorkers.length === 0 ? (
 <tr>
-<td className="border border-black/[0.16] p-2 tabular-nums">16-7844-0912-14</td>
-<td className="border border-black/[0.16] p-2 font-medium">Bensalem Ahmed</td>
-<td className="border border-black/[0.16] p-2">Coffreur Boiseur Qualifié</td>
-<td className="border border-black/[0.16] p-2 text-center tabular-nums">
-{stoppageHours}
-h
+<td colSpan={4} className="border border-black/[0.16] p-3 text-center text-black/60">
+Aucun travailleur déclaré sur le personnel chantier — effectif global saisi : {workerCount}
 </td>
 </tr>
-<tr>
-<td className="border border-black/[0.16] p-2 tabular-nums">16-8120-4491-08</td>
-<td className="border border-black/[0.16] p-2 font-medium">Messaoudi Karim</td>
-<td className="border border-black/[0.16] p-2">Ferrailleur Chef d'Équipe</td>
-<td className="border border-black/[0.16] p-2 text-center tabular-nums">
-{stoppageHours}
-h
-</td>
+) : (
+siteWorkers.slice(0, 8).map((member) => (
+<tr key={member.id}>
+<td className="border border-black/[0.16] p-2 tabular-nums">{member.cacobatphCardNumber || member.id}</td>
+<td className="border border-black/[0.16] p-2 font-medium">{member.fullName}</td>
+<td className="border border-black/[0.16] p-2">{member.role}</td>
+<td className="border border-black/[0.16] p-2 text-center tabular-nums">{stoppageHours}h</td>
 </tr>
-<tr>
-<td className="border border-black/[0.16] p-2 tabular-nums">16-9055-1234-90</td>
-<td className="border border-black/[0.16] p-2 font-medium">Zitouni Mustapha</td>
-<td className="border border-black/[0.16] p-2">Conducteur d'Engin / Grutier</td>
-<td className="border border-black/[0.16] p-2 text-center tabular-nums">
-{stoppageHours}
-h
-</td>
-</tr>
+))
+)}
 </tbody>
 </table>
 </div>

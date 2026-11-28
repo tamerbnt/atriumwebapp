@@ -3453,8 +3453,15 @@
   "legal_depth_holiday_calendar_title": "Algerian Judicial & Holiday Calendar",
   "legal_depth_deadlines_recalculated": "CPCA deadline(s) recalculated",
   "legal_depth_recalc_cpca_btn": "Recalculate CPCA",
-  "legal_depth_holiday_label_ph": "Holiday label (e.g. Aid El-Fitr)"
+  "legal_depth_holiday_label_ph": "Holiday label (e.g. Aid El-Fitr)",
+  "btp_depth_tab_costing": "Sites & Costing",
+  "btp_depth_tab_tenders": "Tenders & Avenants",
+  "btp_depth_tab_guarantees": "Guarantees & Planning",
+  "btp_depth_tab_quick_trades": "Elec / Plumbing Light",
+  "btp_depth_retention_release": "Release Retention",
+  "btp_depth_subcontractor_claims": "Subcontractor Statements",
+  "btp_depth_hse_incidents": "HSE Safety Incidents",
+  "btp_depth_materials_req": "Site Materials & Requisitions",
+  "btp_depth_daily_payroll": "Daily Worker Payroll",
+  "btp_depth_concrete_28d_blocked": "CRITICAL: 28-day strength below threshold — sign-off blocked"
 }
-
-
-
