@@ -16,6 +16,7 @@ import {
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import type { GarageTechCommission } from '../../../types';
 import {
   captureQuoteUnitPricesSnapshot,
@@ -1404,12 +1405,12 @@ export const useGarageData = () => {
           () => garageService.fetchInvoices(activeBranchId),
           () => garageService.fetchSuppliers(activeBranchId),
           () => garageService.fetchPurchaseOrders(activeBranchId),
-          () => garageService.fetchFlatRateLabor(activeBranchId),
-          () => garageService.fetchTechTimeLogs(activeBranchId),
-          () => garageService.fetchInsuranceClaims(activeBranchId),
-          () => garageService.fetchInspectionPvs(activeBranchId),
-          () => garageService.fetchDetailingPackages(activeBranchId),
-          () => garageService.fetchTireStorage(activeBranchId),
+          () => isPhase2_5TableQuarantined('garage_flat_rate_labor') ? Promise.resolve([]) : garageService.fetchFlatRateLabor(activeBranchId),
+          () => isPhase2_5TableQuarantined('garage_technician_time_logs') ? Promise.resolve([]) : garageService.fetchTechTimeLogs(activeBranchId),
+          () => isPhase2_5TableQuarantined('garage_insurance_claims') ? Promise.resolve([]) : garageService.fetchInsuranceClaims(activeBranchId),
+          () => isPhase2_5TableQuarantined('garage_inspection_pvs') ? Promise.resolve([]) : garageService.fetchInspectionPvs(activeBranchId),
+          () => isPhase2_5TableQuarantined('garage_detailing_packages') ? Promise.resolve([]) : garageService.fetchDetailingPackages(activeBranchId),
+          () => isPhase2_5TableQuarantined('garage_tire_storage') ? Promise.resolve([]) : garageService.fetchTireStorage(activeBranchId),
         ],
         4
       );
@@ -1474,7 +1475,7 @@ export const useGarageData = () => {
       'garage_bays',
       'garage_fleet_contracts',
       'garage_invoices',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
@@ -1556,6 +1557,7 @@ export const useGarageData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'garage_work_orders') {
         tasks.push(async () => {

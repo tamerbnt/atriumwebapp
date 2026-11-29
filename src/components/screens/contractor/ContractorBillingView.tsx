@@ -409,12 +409,16 @@ export const ContractorBillingView: React.FC<any> = () => {
       previousCumulDzd: prevCumul,
       retentionPercent: sub.retentionPercent || 5,
     });
+    if (!currentUser?.id) {
+      showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+      return;
+    }
     addSubcontractorStatement({
       id: `st_${Date.now()}`,
       accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
       businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
       branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
-      staffId: currentUser?.id || 'staff_01',
+      staffId: currentUser.id,
       projectId: selectedProject?.id || selectedProjectId,
       subcontractorId: sub.id,
       claimNumber: `ST-${String(subStatements.length + 1).padStart(3, '0')}`,

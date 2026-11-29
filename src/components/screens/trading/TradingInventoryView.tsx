@@ -24,6 +24,7 @@ import { StockMovementModal } from './StockMovementModal';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -741,7 +742,7 @@ export const TradingInventoryView: React.FC = () => {
           statusOptions={[
             { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
             { value: 'vouchers', label: isAr ? 'السندات' : isEn ? 'Vouchers' : 'Bons', count: stockVouchers.length },
-            { value: 'wms', label: 'WMS / FEFO' },
+            ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
           ]}
           statusValue={subTab}
           onStatusChange={(val) => setSubTab(val as InventoryViewTab)}
@@ -762,7 +763,7 @@ export const TradingInventoryView: React.FC = () => {
           }}
         />
 
-        {subTab === 'wms' ? (
+        {isPhase2_5Enabled() && subTab === 'wms' ? (
           <div className="pt-4">
             <WmsWorkspace />
           </div>

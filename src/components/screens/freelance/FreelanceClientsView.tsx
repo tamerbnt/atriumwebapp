@@ -38,6 +38,7 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -1096,7 +1097,7 @@ export const FreelanceClientsView: React.FC = () => {
           { id: 'profile', label: isAr ? 'الملف' : isFr ? 'Profil' : 'Profile' },
           { id: 'projects', label: isAr ? 'المشاريع' : isFr ? 'Projets' : 'Projects' },
           { id: 'unbilled', label: isAr ? 'الفوترة' : isFr ? 'À facturer' : 'Unbilled' },
-          { id: 'crm360', label: 'CRM 360°' },
+          ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={inspectorTab}
         onTabChange={setInspectorTab}
@@ -1114,7 +1115,7 @@ export const FreelanceClientsView: React.FC = () => {
             .filter((tl) => tl.clientId === client.id && !tl.isInvoiced)
             .slice(0, 6);
 
-          if (tab === 'crm360') {
+          if (isPhase2_5Enabled() && tab === 'crm360') {
             return (
               <Customer360Panel
                 sourceVertical="freelance_solo"

@@ -347,6 +347,7 @@ import {
   INITIAL_TRADING_PRICE_LISTS,
   INITIAL_TRADING_DELIVERY_ROUNDS,
   INITIAL_TRADING_REP_COMMISSIONS,
+  DEMO_SEED_OWNER_STAFF_ID,
 } from './seedData';
 
 import { checkQuota, getCategoryTerminology, validateVoucherCode, calculateDaysRemaining, formatMoney } from '../utils/rules';
@@ -533,6 +534,7 @@ import {
   normalizeUuidOrNull,
   isDemoModeEnabled,
   requireTenantAccountId,
+  requireActorStaffId,
   TenantContextMissingError,
   scfAccountingService,
   crmService,
@@ -728,6 +730,10 @@ import {
   validateAttachmentUpload,
   validateCustomFieldKey,
 } from '../utils/platformGovernanceEngine';
+import {
+  isPhase2_5Enabled,
+  isPhase2_5TableQuarantined,
+} from '../config/featureFlags';
 import {
   buildCanonicalBiKpiDefinitions,
   evaluateBiKpiRegistry,
@@ -1101,7 +1107,7 @@ const INITIAL_BUSINESS_CONFIGS = buildInitialBusinessConfigs();
 const INITIAL_CATEGORY_FORMULES = buildInitialCategoryFormules(INITIAL_BUSINESS_CONFIGS);
 
 const DEFAULT_USER: CurrentUser = {
-  id: 'stf_01',
+  id: DEMO_SEED_OWNER_STAFF_ID,
   fullName: 'Amine Bentouati (Tamer)',
   email: 'bentouatitamer@gmail.com',
   role: 'Owner',
@@ -1336,7 +1342,7 @@ function backfillTraceability(state: AppState): AppState {
     (state.account?.id || '').trim() || (isDemoModeEnabled() ? INITIAL_ACCOUNT.id : '');
   const businessId = state.currentBusinessId || state.businesses[0]?.id || 'biz_01';
   const branchId = state.currentBranchId || state.branches[0]?.id || 'branch_gym_main';
-  const defaultStaffId = state.currentUser?.id || state.staff?.[0]?.id || 'stf_01';
+  const defaultStaffId = state.currentUser?.id || state.staff?.[0]?.id || '';
 
   const patch = <T extends Record<string, any>>(item: T): T => {
     const itemBranch = item.branchId || item.facilityId || branchId;
@@ -3483,9 +3489,12 @@ export function loginWithPinAction(pin: string) {
     return { success: true, user };
   }
 
-  if (cleanPin === '1234') {
+  if (cleanPin === '1234' && isDemoModeEnabled()) {
+    const ownerStaffId =
+      globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
+      DEMO_SEED_OWNER_STAFF_ID;
     const ownerUser: CurrentUser = {
-      id: 'stf_01',
+      id: ownerStaffId,
       fullName: globalState.account.fullName,
       email: globalState.account.email,
       role: 'Owner',
@@ -4901,7 +4910,8 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
   const tableFilterSet =
     options?.onlyTables && options.onlyTables.length > 0 ? new Set(options.onlyTables) : null;
   const shouldSyncTable = (...tables: string[]) =>
-    !tableFilterSet || tables.some((tbl) => tableFilterSet.has(tbl));
+    tables.some((tbl) => !isPhase2_5TableQuarantined(tbl)) &&
+    (!tableFilterSet || tables.some((tbl) => tableFilterSet.has(tbl)));
 
   const singleFlightKey = tableFilterSet
     ? `branch:${branchId}:delta:${Array.from(tableFilterSet).sort().join(',')}`
@@ -13702,14 +13712,18 @@ function createAtriumActions() {
       return { success: true, user };
     }
 
-    // Check account owner
+    // Check account owner (demo mode only when staff record absent)
     if (
-      cleanInput === globalState.account.email.toLowerCase() ||
-      cleanInput === 'owner@atrium.dz' ||
-      cleanInput === 'bentouatitamer@gmail.com'
+      isDemoModeEnabled() &&
+      (cleanInput === globalState.account.email.toLowerCase() ||
+        cleanInput === 'owner@atrium.dz' ||
+        cleanInput === 'bentouatitamer@gmail.com')
     ) {
+      const ownerStaffId =
+        globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
+        DEMO_SEED_OWNER_STAFF_ID;
       const ownerUser: CurrentUser = {
-        id: 'stf_01',
+        id: ownerStaffId,
         fullName: globalState.account.fullName,
         email: globalState.account.email,
         role: 'Owner',
@@ -13787,9 +13801,12 @@ function createAtriumActions() {
       return { success: true, user };
     }
 
-    if (cleanPin === '1234') {
+    if (cleanPin === '1234' && isDemoModeEnabled()) {
+      const ownerStaffId =
+        globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
+        DEMO_SEED_OWNER_STAFF_ID;
       const ownerUser: CurrentUser = {
-        id: 'stf_01',
+        id: ownerStaffId,
         fullName: globalState.account.fullName,
         email: globalState.account.email,
         role: 'Owner',
@@ -13972,15 +13989,16 @@ function createAtriumActions() {
       allowedModules: ['all'],
     };
 
-    // Build derived business config + trade preset defaults
+    // Build derived business config + trade preset defaults (specialty presets Phase 2-5 gated)
     const onboardingCtx: OnboardingContext = {
       ...(params.onboardingContext || {}),
+      selectedTradeId: isPhase2_5Enabled() ? params.onboardingContext?.selectedTradeId : undefined,
       wilayaCode: params.wilayaCode || params.onboardingContext?.wilayaCode || '16',
       capturedAt: new Date().toISOString(),
     };
     const newBusinessConfig = createDefaultBusinessConfig(newBusiness, onboardingCtx, branchId);
 
-    // Data-driven 160-trade starter catalog seed (zero cross-trade vocabulary leakage)
+    // Data-driven starter catalog seed
     const {
       starterFormules,
       starterPlans: samplePlans,
@@ -13992,7 +14010,7 @@ function createAtriumActions() {
       accountId,
       branchId,
       category: params.category,
-      tradeId: requestedTradeId || newBusinessConfig.tradePresetId,
+      tradeId: isPhase2_5Enabled() ? requestedTradeId || newBusinessConfig.tradePresetId : undefined,
       language: globalState.language || 'fr',
       currency: newBusinessConfig.currency,
       taxRate: newBusinessConfig.defaultTvaRate,
@@ -18708,7 +18726,7 @@ function createAtriumActions() {
     const prevSession = (globalState.eduSessions || []).find((s) => s.id === sessionId);
     const prevAttendanceForSession = (globalState.eduAttendance || []).filter((a) => a.sessionId === sessionId);
     const nowIso = new Date().toISOString();
-    const staffId = globalState.currentUser?.id || 'stf_01';
+    const staffId = requireActorStaffId(globalState.currentUser?.id);
     const trace = getTraceContext();
     const newRecords: EduAttendance[] = records.map((r) => {
       const prevRec = prevAttendanceForSession.find((p) => p.studentId === r.studentId);
@@ -20076,7 +20094,9 @@ function createAtriumActions() {
       'crmCommunicationLogs',
     ]);
 
-    const scanRes = runReminderEngineScan({ nowIso, showSummaryToast: false });
+    const scanRes = isPhase2_5Enabled()
+      ? runReminderEngineScan({ nowIso, showSummaryToast: false })
+      : { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] as ReminderDeliveryLog[] };
     const createdLogs: ReminderDeliveryLog[] = [...scanRes.logs];
     const updatedMap = new Map<string, EduEnrollment>();
 
@@ -25236,7 +25256,7 @@ function createAtriumActions() {
     const prevEdu = (globalState.eduAttendance || []).find(
       (a) => a.sessionId === record.sessionId && a.studentId === record.studentId
     );
-    const staffId = globalState.currentUser?.id || record.markedByStaffId || 'stf_01';
+    const staffId = requireActorStaffId(globalState.currentUser?.id, record.markedByStaffId);
     const nowIso = record.markedAt || new Date().toISOString();
     const changeHistory = appendEduAttendanceChange(
       prevEdu,
@@ -25325,7 +25345,7 @@ function createAtriumActions() {
   const unlockEduSessionAttendance = (sessionId: string, reason: string) => {
     const before = captureStoreSlices(['eduQuickAttendance', 'eduAttendance']);
     const nowIso = new Date().toISOString();
-    const staffId = globalState.currentUser?.id || 'stf_01';
+    const staffId = requireActorStaffId(globalState.currentUser?.id);
     const nextEdu = (globalState.eduAttendance || []).map((a) =>
       a.sessionId === sessionId
         ? {
@@ -25967,6 +25987,7 @@ function createAtriumActions() {
     tradeId: string,
     options?: { replaceStarterFormules?: boolean }
   ) => {
+    if (!isPhase2_5Enabled()) return null;
     if (!ensureExecutiveGuard()) return null;
     if (isTradeComingSoon(tradeId)) {
       const preset = getTradePresetById(tradeId);
@@ -28964,6 +28985,9 @@ function createAtriumActions() {
     blockedCount: number;
     logs: ReminderDeliveryLog[];
   } => {
+    if (!isPhase2_5Enabled()) {
+      return { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] };
+    }
     const ctx = resolveUnifiedContext();
     ensureCrmTemplatesSeededForBusiness(ctx.accountId, ctx.businessId);
     ensureRemindersSeededForBusiness(ctx.accountId, ctx.businessId, ctx.branchId);
@@ -31710,9 +31734,12 @@ function createAtriumActions() {
         branchId: staffMatch.facilityId,
         pinCode: staffMatch.pinCode,
       };
-    } else if (cleanPin === '1234') {
+    } else if (cleanPin === '1234' && isDemoModeEnabled()) {
+      const ownerStaffId =
+        globalState.staff.find((s) => (s.role || '').toLowerCase() === 'owner')?.id ||
+        DEMO_SEED_OWNER_STAFF_ID;
       candidateUser = {
-        id: 'stf_01',
+        id: ownerStaffId,
         fullName: globalState.account.fullName,
         email: globalState.account.email,
         role: 'Owner',
@@ -32075,6 +32102,7 @@ function createAtriumActions() {
     targetTable?: string;
     recordLabel?: string;
   }): SensitiveReadEvent | null => {
+    if (!isPhase2_5Enabled()) return null;
     const policy = selectCurrentSecurityPolicyFromState(globalState);
     if (!policy.logSensitiveReads) return null;
     const classified = isSensitiveVerticalScreen(input.category, input.screen);

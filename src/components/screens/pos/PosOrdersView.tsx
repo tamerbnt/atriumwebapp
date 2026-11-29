@@ -37,6 +37,7 @@ import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { UnifiedInvoiceComposerModal, type UnifiedInvoiceComposerPrefill } from '../../common/invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { computeRefundableQuantities, type RefundLineRequest } from '../../../utils/step6Persistence';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -1441,17 +1442,21 @@ export const PosOrdersView: React.FC = () => {
                     icon={<Printer size={15} />}
                     onClick={() => setSelectedSaleForReceipt(sale)}
                   />
-                  <InspectorWideButton
-                    label={isAr ? 'إصدار فاتورة رسمية' : isEn ? 'Issue Official Invoice' : 'Émettre Facture Officielle'}
-                    icon={<Receipt size={15} />}
-                    tone="accent"
-                    onClick={() => openUnifiedInvoiceForSale(sale)}
-                  />
-                  <InspectorWideButton
-                    label={isAr ? 'تسجيل دفعة / آجل' : isEn ? 'Record Split / Deferred Payment' : 'Règlement Différé / Mixte'}
-                    icon={<CreditCard size={15} />}
-                    onClick={() => setUnifiedPaymentSale(sale)}
-                  />
+                  {isPhase2_5Enabled() && (
+                    <>
+                      <InspectorWideButton
+                        label={isAr ? 'إصدار فاتورة رسمية' : isEn ? 'Issue Official Invoice' : 'Émettre Facture Officielle'}
+                        icon={<Receipt size={15} />}
+                        tone="accent"
+                        onClick={() => openUnifiedInvoiceForSale(sale)}
+                      />
+                      <InspectorWideButton
+                        label={isAr ? 'تسجيل دفعة / آجل' : isEn ? 'Record Split / Deferred Payment' : 'Règlement Différé / Mixte'}
+                        icon={<CreditCard size={15} />}
+                        onClick={() => setUnifiedPaymentSale(sale)}
+                      />
+                    </>
+                  )}
                 </InspectorSection>
               </div>
             );
@@ -1855,37 +1860,41 @@ export const PosOrdersView: React.FC = () => {
         warningBanner={batchPrintState?.warning}
       />
 
-      <UnifiedInvoiceComposerModal
-        isOpen={Boolean(unifiedInvoicePrefill)}
-        onClose={() => setUnifiedInvoicePrefill(null)}
-        prefill={unifiedInvoicePrefill}
-        onSaved={(doc) => {
-          setUnifiedInvoicePrefill(null);
-          setPrintUnifiedDoc(doc);
-        }}
-      />
+      {isPhase2_5Enabled() && (
+        <>
+          <UnifiedInvoiceComposerModal
+            isOpen={Boolean(unifiedInvoicePrefill)}
+            onClose={() => setUnifiedInvoicePrefill(null)}
+            prefill={unifiedInvoicePrefill}
+            onSaved={(doc) => {
+              setUnifiedInvoicePrefill(null);
+              setPrintUnifiedDoc(doc);
+            }}
+          />
 
-      <UnifiedInvoicePrintModal
-        isOpen={Boolean(printUnifiedDoc)}
-        onClose={() => setPrintUnifiedDoc(null)}
-        document={printUnifiedDoc}
-      />
+          <UnifiedInvoicePrintModal
+            isOpen={Boolean(printUnifiedDoc)}
+            onClose={() => setPrintUnifiedDoc(null)}
+            document={printUnifiedDoc}
+          />
 
-      <UnifiedPaymentModal
-        isOpen={Boolean(unifiedPaymentSale)}
-        onClose={() => setUnifiedPaymentSale(null)}
-        sourceVertical="pos_inventory"
-        partyId={unifiedPaymentSale?.memberId}
-        partyName={unifiedPaymentSale?.memberName || t('shop_receipt_walkin')}
-        defaultAmountDzd={unifiedPaymentSale?.totalAmount || 0}
-        onRecorded={(pay) => {
-          showToast({
-            type: 'success',
-            title: isAr ? 'تم تسجيل الدفعة' : isEn ? 'Payment Recorded' : 'Règlement Enregistré',
-            message: `${pay.paymentNumber} · ${pay.partyName}`,
-          });
-        }}
-      />
+          <UnifiedPaymentModal
+            isOpen={Boolean(unifiedPaymentSale)}
+            onClose={() => setUnifiedPaymentSale(null)}
+            sourceVertical="pos_inventory"
+            partyId={unifiedPaymentSale?.memberId}
+            partyName={unifiedPaymentSale?.memberName || t('shop_receipt_walkin')}
+            defaultAmountDzd={unifiedPaymentSale?.totalAmount || 0}
+            onRecorded={(pay) => {
+              showToast({
+                type: 'success',
+                title: isAr ? 'تم تسجيل الدفعة' : isEn ? 'Payment Recorded' : 'Règlement Enregistré',
+                message: `${pay.paymentNumber} · ${pay.partyName}`,
+              });
+            }}
+          />
+        </>
+      )}
 
       <PinVerificationModal
         isOpen={Boolean(saleToVoidWithPin)}

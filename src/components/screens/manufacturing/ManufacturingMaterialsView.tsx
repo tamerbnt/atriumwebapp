@@ -54,6 +54,7 @@ import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
 } from '../../common/invoicing/UnifiedInvoiceComposerModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -1485,7 +1486,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                               >
                                 {isAr ? 'تحرير CQ' : isEn ? 'Release QC' : 'Libérer CQ'}
                               </AtriumButton>
-                            ) : (
+                            ) : isPhase2_5Enabled() ? (
                               <>
                                 <AtriumButton
                                   type="button"
@@ -1506,7 +1507,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                                   FAC
                                 </AtriumButton>
                               </>
-                            )}
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -2323,14 +2324,16 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         )}
       </KineticModalShell>
 
-      <UnifiedInvoiceComposerModal
-        isOpen={Boolean(fgDeliveryPrefill)}
-        onClose={() => setFgDeliveryPrefill(null)}
-        prefill={fgDeliveryPrefill?.prefill || null}
-        onSaved={() => {
-          setFgDeliveryPrefill(null);
-        }}
-      />
+      {isPhase2_5Enabled() && (
+        <UnifiedInvoiceComposerModal
+          isOpen={Boolean(fgDeliveryPrefill)}
+          onClose={() => setFgDeliveryPrefill(null)}
+          prefill={fgDeliveryPrefill?.prefill || null}
+          onSaved={() => {
+            setFgDeliveryPrefill(null);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -46,6 +46,10 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
   const { canViewSensitivePayroll, executePayrollMigrationBackfill } = useAtriumActions();
   const isAuthorized = canViewSensitivePayroll();
   const supabaseReady = isSupabaseConfigured();
+  const gate4BackfillApproved =
+    (typeof import.meta !== 'undefined' &&
+      (import.meta as { env?: Record<string, unknown> }).env?.VITE_ATRIUM_GATE4_PAYROLL_BACKFILL === 'true') ||
+    (typeof process !== 'undefined' && process.env?.VITE_ATRIUM_GATE4_PAYROLL_BACKFILL === 'true');
 
   const {
     currentBusinessId,
@@ -251,13 +255,24 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             tone="accent"
             size={36}
             leading={<Database size={14} />}
-            disabled={!supabaseReady || isBackfilling || Boolean(completionMarker)}
+            disabled={!gate4BackfillApproved || !supabaseReady || isBackfilling || Boolean(completionMarker)}
+            title={
+              !gate4BackfillApproved
+                ? isAr
+                  ? 'بانتظار موافقة المالك (البوابة 4)'
+                  : isEn
+                  ? 'Pending owner Gate 4 sign-off (read-only Step 7a active)'
+                  : 'En attente de validation Gate 4 (inspection Step 7a seule active)'
+                : undefined
+            }
             onClick={() => void handleRunBackfill()}
           >
             {completionMarker
               ? isAr ? 'اكتمل الترحيل' : isEn ? 'Backfill Completed' : 'Reprise Effectuée'
               : isBackfilling
               ? isAr ? 'جاري الترحيل...' : isEn ? 'Backfilling...' : 'Reprise en cours...'
+              : !gate4BackfillApproved
+              ? isAr ? 'الترحيل معطل (بانتظار Gate 4)' : isEn ? 'Backfill Locked (Gate 4)' : 'Reprise verrouillée (Gate 4)'
               : isAr ? 'ترحيل إدراج فقط' : isEn ? 'Run Insert-Only DB Backfill' : 'Exécuter Reprise Base'}
           </Button>
         </div>
@@ -282,7 +297,13 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             <ShieldAlert size={16} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5 min-w-0">
               <div className="t-small font-semibold text-amber-900 dark:text-amber-200">
-                {supabaseReady
+                {!gate4BackfillApproved
+                  ? isAr
+                    ? 'معاينة 7أ متاحة — تنفيذ الترحيل 7ب معطّل بانتظار موافقة البوابة 4'
+                    : isEn
+                    ? 'Step 7a Dry-Run active — Step 7b write backfill locked pending Gate 4 approval'
+                    : 'Inspection 7a active — Reprise écriture 7b verrouillée (attente Gate 4)'
+                  : supabaseReady
                   ? isAr
                     ? 'جاهز لتنفيذ الترحيل لمرة واحدة (إدراج فقط)'
                     : isEn

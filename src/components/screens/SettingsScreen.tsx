@@ -78,6 +78,7 @@ import { PlatformGovernanceWorkspace } from '../common/platform/PlatformGovernan
 import { PayrollMigrationDryRunPanel } from '../common/staff/PayrollMigrationDryRunPanel';
 import { getEffectivePermissionContext } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
+import { isPhase2_5Enabled } from '../../config/featureFlags';
 
 interface SettingsScreenProps {
   onOpenVoucherModal: () => void;
@@ -191,8 +192,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       rbacMatrix,
     }
   );
+  const phase2_5On = isPhase2_5Enabled();
   const effectivePreferencesOnly = Boolean(preferencesOnly) || !permissionContext.isExecutive;
-  const effectiveTab: SettingsTabId = effectivePreferencesOnly ? 'preferences' : settingsTab;
+  const quarantinedTabs = new Set<SettingsTabId>([
+    'reminders',
+    'data_import',
+    'security_rbac',
+    'platform_governance',
+  ]);
+  const effectiveTab: SettingsTabId = effectivePreferencesOnly
+    ? 'preferences'
+    : !phase2_5On && quarantinedTabs.has(settingsTab)
+    ? 'business_fiscal'
+    : settingsTab;
   const { isSyncing, networkMode, lastSyncedAt, retryCloudSync } = useDashboardShellState();
   const isSupabaseConfigured = checkSupabaseConfigured();
   const {
@@ -563,7 +575,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
         const visibleTabs = effectivePreferencesOnly
           ? tabs.filter((tab) => tab.id === 'preferences')
-          : tabs;
+          : phase2_5On
+          ? tabs
+          : tabs.filter((tab) => !quarantinedTabs.has(tab.id));
 
         return (
           <div
@@ -617,13 +631,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {effectiveTab === 'reference_rates' && <SettingsReferenceRatesTab />}
 
-      {effectiveTab === 'reminders' && <ReminderEngineWorkspace />}
+      {phase2_5On && effectiveTab === 'reminders' && <ReminderEngineWorkspace />}
 
-      {effectiveTab === 'data_import' && <DataImportWorkspace />}
+      {phase2_5On && effectiveTab === 'data_import' && <DataImportWorkspace />}
 
-      {effectiveTab === 'security_rbac' && <SecurityRbacWorkspace />}
+      {phase2_5On && effectiveTab === 'security_rbac' && <SecurityRbacWorkspace />}
 
-      {effectiveTab === 'platform_governance' && <PlatformGovernanceWorkspace />}
+      {phase2_5On && effectiveTab === 'platform_governance' && <PlatformGovernanceWorkspace />}
 
       {effectiveTab === 'preferences' && (
         <>

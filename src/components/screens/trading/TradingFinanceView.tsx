@@ -27,6 +27,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -460,24 +461,26 @@ export const TradingFinanceView: React.FC = () => {
                   <CheckCircle size={13} />
                   <span>{t('trading_finance_settle_invoice', 'Encaisser')}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setUnifiedPaymentTarget({
-                      partyId: doc.clientId,
-                      partyName: doc.clientName,
-                      amountDzd: doc.netToPay,
-                      commercialDocId: doc.id,
-                    });
-                    setUnifiedPaymentOpen(true);
-                  }}
-                  data-sq="ctl-sm"
-                  data-sq-border="solid"
-                  className="px-2 py-1 t-small font-medium bg-[#F5F1EC] dark:bg-[#2B2825] text-black/80 dark:text-white/85 hover:bg-[#EAE1D8] dark:hover:bg-[#34302C] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {isAr ? 'شيك / سفتجة' : isEn ? 'Cheque / Draft' : 'Chèque / Traite'}
-                </button>
+                {isPhase2_5Enabled() && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setUnifiedPaymentTarget({
+                        partyId: doc.clientId,
+                        partyName: doc.clientName,
+                        amountDzd: doc.netToPay,
+                        commercialDocId: doc.id,
+                      });
+                      setUnifiedPaymentOpen(true);
+                    }}
+                    data-sq="ctl-sm"
+                    data-sq-border="solid"
+                    className="px-2 py-1 t-small font-medium bg-[#F5F1EC] dark:bg-[#2B2825] text-black/80 dark:text-white/85 hover:bg-[#EAE1D8] dark:hover:bg-[#34302C] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {isAr ? 'شيك / سفتجة' : isEn ? 'Cheque / Draft' : 'Chèque / Traite'}
+                  </button>
+                )}
               </>
             ) : (
               <span className="t-small tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">Soldée ✓</span>
@@ -523,53 +526,59 @@ export const TradingFinanceView: React.FC = () => {
       <ScreenHeaderBar
         icon={<Wallet size={22} />}
         title={t('trading_finance_title', 'Finances')}
-        primaryAction={{
-          label: isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement',
-          icon: <CheckCircle size={15} />,
-          onClick: () => {
-            setUnifiedPaymentTarget({
-              partyName: filteredInvoices[0]?.clientName || 'Client B2B',
-              partyId: filteredInvoices[0]?.clientId,
-              amountDzd: filteredInvoices[0]?.netToPay || 0,
-            });
-            setUnifiedPaymentOpen(true);
-          },
-        }}
+        primaryAction={
+          isPhase2_5Enabled()
+            ? {
+                label: isAr ? 'تحصيل دفعة موحدة' : isEn ? 'Record Payment' : 'Encaisser Règlement',
+                icon: <CheckCircle size={15} />,
+                onClick: () => {
+                  setUnifiedPaymentTarget({
+                    partyName: filteredInvoices[0]?.clientName || 'Client B2B',
+                    partyId: filteredInvoices[0]?.clientId,
+                    amountDzd: filteredInvoices[0]?.netToPay || 0,
+                  });
+                  setUnifiedPaymentOpen(true);
+                },
+              }
+            : undefined
+        }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-testid="trading-finance-receivables-tab"
-          onClick={() => setFinanceMode('receivables')}
-          className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
-            financeMode === 'receivables'
-              ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-              : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-          }`}
-        >
-          {isAr ? 'الذمم والتحصيلات B2B' : isEn ? 'Receivables & Cash' : 'Créances & Règlements B2B'}
-        </button>
-        <button
-          type="button"
-          data-testid="trading-finance-scf-tab"
-          onClick={() => setFinanceMode('scf')}
-          className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-            financeMode === 'scf'
-              ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-              : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-          }`}
-        >
-          <span>{isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)'}</span>
-          {pendingScfFailuresCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
-              {pendingScfFailuresCount}
-            </span>
-          )}
-        </button>
-      </div>
+      {isPhase2_5Enabled() && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="trading-finance-receivables-tab"
+            onClick={() => setFinanceMode('receivables')}
+            className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
+              financeMode === 'receivables'
+                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
+            }`}
+          >
+            {isAr ? 'الذمم والتحصيلات B2B' : isEn ? 'Receivables & Cash' : 'Créances & Règlements B2B'}
+          </button>
+          <button
+            type="button"
+            data-testid="trading-finance-scf-tab"
+            onClick={() => setFinanceMode('scf')}
+            className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              financeMode === 'scf'
+                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
+            }`}
+          >
+            <span>{isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)'}</span>
+            {pendingScfFailuresCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
+                {pendingScfFailuresCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
 
-      {financeMode === 'scf' ? (
+      {isPhase2_5Enabled() && financeMode === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="trading_commercial" />
       ) : (
         <>
@@ -907,7 +916,7 @@ export const TradingFinanceView: React.FC = () => {
         </ScreenPod>
       )}
 
-      {unifiedPayments.length > 0 && (
+      {isPhase2_5Enabled() && unifiedPayments.length > 0 && (
         <UnifiedPaymentsLedgerPanel payments={unifiedPayments} />
       )}
         </>
@@ -1200,6 +1209,7 @@ export const TradingFinanceView: React.FC = () => {
         )}
       </KineticModalShell>
 
+      {isPhase2_5Enabled() && (
       <UnifiedPaymentModal
         isOpen={unifiedPaymentOpen}
         onClose={() => setUnifiedPaymentOpen(false)}
@@ -1229,6 +1239,7 @@ export const TradingFinanceView: React.FC = () => {
           });
         }}
       />
+      )}
     </div>
   );
 };

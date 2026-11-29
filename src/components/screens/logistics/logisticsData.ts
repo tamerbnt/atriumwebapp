@@ -31,6 +31,7 @@ import {
 import { isSupabaseConfigured, logisticsService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 export function nextLogisticsSequentialCode(docKey: string, prefix: string, pad = 5): string {
   const year = new Date().getFullYear();
@@ -889,7 +890,7 @@ export const useLogisticsData = () => {
       'logistics_fleet',
       'logistics_discharges',
       'logistics_remittances',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
@@ -952,6 +953,7 @@ export const useLogisticsData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'logistics_parcels') {
         tasks.push(async () => {

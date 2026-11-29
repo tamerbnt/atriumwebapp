@@ -68,7 +68,7 @@ export const EducationCohortsView: React.FC = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { eduCohorts, eduCourses, eduClassrooms, eduEnrollments, eduStudents, staff, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { eduCohorts, eduCourses, eduClassrooms, eduEnrollments, eduStudents, staff, currentUser, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduCohorts: selectCurrentEduCohortsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
@@ -76,6 +76,7 @@ export const EducationCohortsView: React.FC = () => {
       eduEnrollments: selectCurrentEduEnrollmentsFromState(s),
       eduStudents: selectCurrentEduStudentsFromState(s),
       staff: selectCurrentStaffFromState(s),
+      currentUser: s.currentUser,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
@@ -227,11 +228,15 @@ export const EducationCohortsView: React.FC = () => {
       });
     }
     const instructor = staff.find((s) => s.id === formData.instructorId);
+    const resolvedInstructorId = instructor?.id || staff[0]?.id || currentUser?.id || '';
+    if (!resolvedInstructorId) {
+      return;
+    }
     const newCohort = addEduCohort({
       courseId: course.id,
       courseTitle: course.title,
-      instructorId: instructor?.id || staff[0]?.id || 'staff_01',
-      instructorName: instructor?.fullName || staff[0]?.fullName || 'Instructor',
+      instructorId: resolvedInstructorId,
+      instructorName: instructor?.fullName || staff[0]?.fullName || currentUser?.fullName || 'Instructor',
       classroomId: room?.id,
       classroomName: room?.name,
       name: formData.name || `${course.title} - Batch 01`,

@@ -30,6 +30,7 @@ import { useLegalData } from './legalData';
 import { LegalTimeBillingPanel } from './LegalTimeBillingPanel';
 import { LegalTradeSpecialtyPanel } from './LegalTradeSpecialtyPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -111,7 +112,9 @@ export const LegalTrustView: React.FC<any> = () => {
     shallowEqualObjects
   );
   const { retryCloudSync, postLegalScfEntryToLedger } = useAtriumActions();
-  const [legalScfViewMode, setLegalScfViewMode] = useState<'shared_scf' | 'cabinet_journal'>('shared_scf');
+  const [legalScfViewMode, setLegalScfViewMode] = useState<'shared_scf' | 'cabinet_journal'>(
+    isPhase2_5Enabled() ? 'shared_scf' : 'cabinet_journal'
+  );
   const pendingScfFailuresCount = useMemo(
     () => scfPostingFailures.filter((f) => f.status === 'pending').length,
     [scfPostingFailures]
@@ -1600,7 +1603,7 @@ export const LegalTrustView: React.FC<any> = () => {
           accountId={currentBranch?.accountId || account?.id || 'acc_legal'}
           businessId={currentBusiness?.id || currentBranch?.businessId || 'biz_legal'}
           branchId={currentBranch?.id || 'branch_legal_main'}
-          staffId={currentUser?.id || 'staff_01'}
+          staffId={currentUser?.id || ''}
           activeLegalRole={activeLegalRole}
           matters={matters}
           escrowAccounts={escrowAccounts}
@@ -1781,39 +1784,41 @@ export const LegalTrustView: React.FC<any> = () => {
           }}
         />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="legal-scf-shared-tab"
-            onClick={() => setLegalScfViewMode('shared_scf')}
-            className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-              legalScfViewMode === 'shared_scf'
-                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-            }`}
-          >
-            <span>{isAr ? 'المحاسبة الموحدة SCF (07-11)' : isEn ? 'Shared SCF Engine (Loi 07-11)' : 'Moteur Partagé SCF (Balance, Grand Livre, G50)'}</span>
-            {pendingScfFailuresCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
-                {pendingScfFailuresCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            data-testid="legal-scf-cabinet-tab"
-            onClick={() => setLegalScfViewMode('cabinet_journal')}
-            className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
-              legalScfViewMode === 'cabinet_journal'
-                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-            }`}
-          >
-            {isAr ? 'قيود ملفات المكتب' : isEn ? 'Quick Practice Entries' : 'Journal Rapide Cabinet'}
-          </button>
-        </div>
+        {isPhase2_5Enabled() && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="legal-scf-shared-tab"
+              onClick={() => setLegalScfViewMode('shared_scf')}
+              className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                legalScfViewMode === 'shared_scf'
+                  ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                  : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
+              }`}
+            >
+              <span>{isAr ? 'المحاسبة الموحدة SCF (07-11)' : isEn ? 'Shared SCF Engine (Loi 07-11)' : 'Moteur Partagé SCF (Balance, Grand Livre, G50)'}</span>
+              {pendingScfFailuresCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
+                  {pendingScfFailuresCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="legal-scf-cabinet-tab"
+              onClick={() => setLegalScfViewMode('cabinet_journal')}
+              className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
+                legalScfViewMode === 'cabinet_journal'
+                  ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                  : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
+              }`}
+            >
+              {isAr ? 'قيود ملفات المكتب' : isEn ? 'Quick Practice Entries' : 'Journal Rapide Cabinet'}
+            </button>
+          </div>
+        )}
 
-        {legalScfViewMode === 'shared_scf' ? (
+        {isPhase2_5Enabled() && legalScfViewMode === 'shared_scf' ? (
           <ScfAccountingWorkspace sourceVerticalFilter="legal_accounting" compactHeader />
         ) : (
           <>
@@ -2177,7 +2182,7 @@ export const LegalTrustView: React.FC<any> = () => {
           accountId={currentBranch?.accountId || account?.id || 'acc_legal'}
           businessId={currentBusiness?.id || currentBranch?.businessId || 'biz_legal'}
           branchId={currentBranch?.id || 'branch_legal_main'}
-          staffId={currentUser?.id || 'staff_01'}
+          staffId={currentUser?.id || ''}
           activeLegalRole={activeLegalRole}
           matters={matters}
           escrowAccounts={escrowAccounts}
@@ -3186,7 +3191,7 @@ export const LegalTrustView: React.FC<any> = () => {
         accountId={currentBranch?.accountId || account?.id || 'acc_legal'}
         businessId={currentBusiness?.id || currentBranch?.businessId || 'biz_legal'}
         branchId={currentBranch?.id || 'branch_legal_main'}
-        staffId={currentUser?.id || 'staff_01'}
+        staffId={currentUser?.id || ''}
         staffName={currentUser?.fullName || 'Maître Avocat'}
         matters={matters}
         timeEntries={timeEntries}
@@ -3201,7 +3206,7 @@ export const LegalTrustView: React.FC<any> = () => {
         accountId={currentBranch?.accountId || account?.id || 'acc_legal'}
         businessId={currentBusiness?.id || currentBranch?.businessId || 'biz_legal'}
         branchId={currentBranch?.id || 'branch_legal_main'}
-        staffId={currentUser?.id || 'staff_01'}
+        staffId={currentUser?.id || ''}
         activeLegalRole={activeLegalRole}
         matters={matters}
         escrowAccounts={escrowAccounts}

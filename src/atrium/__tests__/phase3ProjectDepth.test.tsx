@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import {
   clearOfflineQueue,
   clearQuarantinedMutations,
@@ -54,6 +55,7 @@ function HookBridge({
 
 describe('Phase 3 Step 4 (7.4 project_milestone) — Agency, Milestones, Portal, Timesheets & Profitability', () => {
   beforeEach(() => {
+    setPhase2_5EnabledForTests(true);
     clearOfflineQueue();
     clearQuarantinedMutations();
     if (typeof localStorage !== 'undefined') {
@@ -68,6 +70,10 @@ describe('Phase 3 Step 4 (7.4 project_milestone) — Agency, Milestones, Portal,
     if (pmBiz) {
       switchBusinessAction(pmBiz.id);
     }
+  });
+
+  afterEach(() => {
+    setPhase2_5EnabledForTests(null);
   });
 
   it('handles FX project setup, milestone partial approval gating, 6.1 billing, 6.2 payment collection, real profitability & overrun alerts', () => {

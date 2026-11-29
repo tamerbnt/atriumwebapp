@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   CATEGORY_TABLE_MAP,
   CORE_SYNC_TABLES,
@@ -6,6 +6,7 @@ import {
   runWithConcurrency,
   syncCoordinator,
 } from '../syncCoordinator';
+import { PHASE2_5_TABLES, setPhase2_5EnabledForTests } from '../../../config/featureFlags';
 import {
   clearOfflineQueue,
   enqueueMutation,
@@ -39,13 +40,27 @@ describe('syncCoordinator & offlineQueue', () => {
   beforeEach(() => {
     clearOfflineQueue();
     syncCoordinator.clearCursors();
+    setPhase2_5EnabledForTests(null);
   });
 
-  it('covers all 16 BusinessCategory verticals plus core sync tables', () => {
+  afterEach(() => {
+    setPhase2_5EnabledForTests(null);
+  });
+
+  it('quarantines Phase 2-5 tables by default and covers all 16 BusinessCategory verticals when enabled', () => {
     expect(CORE_SYNC_TABLES).toContain('businesses');
     expect(CORE_SYNC_TABLES).toContain('branches');
     expect(CORE_SYNC_TABLES).toContain('staff');
 
+    for (const category of ALL_16_VERTICALS) {
+      const quarantinedTables = syncCoordinator.getTablesForCategory(category);
+      expect(quarantinedTables.length, `Missing Phase 1 tables for ${category}`).toBeGreaterThanOrEqual(5);
+      for (const tbl of quarantinedTables) {
+        expect(PHASE2_5_TABLES.has(tbl), `Quarantined table ${tbl} leaked into Phase 1 sync`).toBe(false);
+      }
+    }
+
+    setPhase2_5EnabledForTests(true);
     for (const category of ALL_16_VERTICALS) {
       const tables = syncCoordinator.getTablesForCategory(category);
       expect(tables.length, `Missing tables for ${category}`).toBeGreaterThanOrEqual(6);

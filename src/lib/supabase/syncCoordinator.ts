@@ -11,6 +11,7 @@ import {
   type OfflineMutationItem,
 } from './offlineQueue';
 import { requireTenantContext } from './tenantContext';
+import { isPhase2_5RpcQuarantined, isPhase2_5TableQuarantined } from '../../config/featureFlags';
 
 export interface TraceEnvelopeContext {
   accountId?: string | null;
@@ -586,7 +587,8 @@ export const syncCoordinator = {
   },
 
   getTablesForCategory(category: BusinessCategory | string): string[] {
-    return CATEGORY_TABLE_MAP[category as BusinessCategory] || [];
+    const tables = CATEGORY_TABLE_MAP[category as BusinessCategory] || [];
+    return tables.filter((table) => !isPhase2_5TableQuarantined(table));
   },
 
   /**
@@ -599,6 +601,9 @@ export const syncCoordinator = {
     payload: Record<string, any>,
     options?: MutateOptions
   ): Promise<MutateResult> {
+    if (isPhase2_5TableQuarantined(table)) {
+      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+    }
     const versionCol = options?.versionColumn || 'version';
     const expectedVersion = options?.expectedVersion ?? payload?.[versionCol];
     const effectivePayload =
@@ -731,6 +736,9 @@ export const syncCoordinator = {
     id: string,
     restoredByStaffId?: string | null
   ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; error?: string }> {
+    if (isPhase2_5TableQuarantined(table)) {
+      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+    }
     const recordId = toValidUuid(id);
     const staffUuid = restoredByStaffId ? normalizeUuidOrNull(restoredByStaffId) : null;
     cancelQueuedMutations(table, recordId, ['soft_delete']);
@@ -795,6 +803,9 @@ export const syncCoordinator = {
     rows: Array<Record<string, any>>,
     options?: { onConflict?: string }
   ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; count: number; error?: string }> {
+    if (isPhase2_5TableQuarantined(table)) {
+      return { success: false, queued: false, count: 0, error: 'PHASE2_5_QUARANTINED' };
+    }
     if (rows.length === 0) return { success: true, queued: false, count: 0 };
 
     const queueBatchRows = (fallbackError?: string) => {
@@ -850,6 +861,9 @@ export const syncCoordinator = {
     patch: Record<string, any>,
     options?: MutateOptions
   ): Promise<MutateResult> {
+    if (isPhase2_5TableQuarantined(table)) {
+      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+    }
     const recordId = toValidUuid(id);
     const versionCol = options?.versionColumn || 'version';
     const expectedVersion = options?.expectedVersion;
@@ -999,6 +1013,9 @@ export const syncCoordinator = {
     id: string,
     deletedByStaffId?: string | null
   ): Promise<{ success: boolean; queued: boolean; blockedByCapacity?: boolean; error?: string }> {
+    if (isPhase2_5TableQuarantined(table)) {
+      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+    }
     const recordId = toValidUuid(id);
     const staffUuid = deletedByStaffId ? normalizeUuidOrNull(deletedByStaffId) : null;
     const client = getSupabaseClient();
@@ -1076,6 +1093,9 @@ export const syncCoordinator = {
     serverData?: Record<string, any> | null;
     error?: string;
   }> {
+    if (isPhase2_5RpcQuarantined(fn) || isPhase2_5TableQuarantined(conflictOptions?.table)) {
+      return { success: false, queued: false, error: 'PHASE2_5_QUARANTINED' };
+    }
     const client = getSupabaseClient();
     if (!client || !isSupabaseConfigured()) {
       const q = tryEnqueueMutation({

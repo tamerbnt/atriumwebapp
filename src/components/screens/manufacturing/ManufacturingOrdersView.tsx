@@ -45,6 +45,7 @@ import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
 } from '../../common/invoicing/UnifiedInvoiceComposerModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -958,15 +959,17 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               >
                 {isAr ? 'تقديم الخطوة' : 'Avancer Étape'}
               </AtriumButton>
-              <AtriumButton
-                type="button"
-                variant="outline"
-                size="sm"
-                icon={<FileText size={13} />}
-                onClick={() => handleOpenSalesDoc(ord, ord.status === 'Completed' ? 'facture' : 'devis')}
-              >
-                {isAr ? 'فاتورة / عرض سعر' : ord.status === 'Completed' ? 'Facturer / BL (6.1)' : 'Devis Client (6.1)'}
-              </AtriumButton>
+              {isPhase2_5Enabled() && (
+                <AtriumButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon={<FileText size={13} />}
+                  onClick={() => handleOpenSalesDoc(ord, ord.status === 'Completed' ? 'facture' : 'devis')}
+                >
+                  {isAr ? 'فاتورة / عرض سعر' : ord.status === 'Completed' ? 'Facturer / BL (6.1)' : 'Devis Client (6.1)'}
+                </AtriumButton>
+              )}
               {!hasFgLot && (ord.actualQuantityProduced || ord.targetQuantity) > 0 && (
                 <AtriumButton
                   type="button"
@@ -1266,22 +1269,24 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         }}
       />
 
-      <UnifiedInvoiceComposerModal
-        isOpen={Boolean(salesPrefill)}
-        onClose={() => setSalesPrefill(null)}
-        prefill={salesPrefill?.prefill || null}
-        onSaved={(doc) => {
-          if (salesPrefill?.order) {
-            const updated: ManufacturingOrder = {
-              ...salesPrefill.order,
-              linkedUnifiedDocId: doc.id,
-            };
-            updateOrder(updated);
-            if (selectedOrder?.id === updated.id) setSelectedOrder(updated);
-          }
-          setSalesPrefill(null);
-        }}
-      />
+      {isPhase2_5Enabled() && (
+        <UnifiedInvoiceComposerModal
+          isOpen={Boolean(salesPrefill)}
+          onClose={() => setSalesPrefill(null)}
+          prefill={salesPrefill?.prefill || null}
+          onSaved={(doc) => {
+            if (salesPrefill?.order) {
+              const updated: ManufacturingOrder = {
+                ...salesPrefill.order,
+                linkedUnifiedDocId: doc.id,
+              };
+              updateOrder(updated);
+              if (selectedOrder?.id === updated.id) setSelectedOrder(updated);
+            }
+            setSalesPrefill(null);
+          }}
+        />
+      )}
 
       <ManufacturingOrderModal
         isOpen={isOrderModalOpen}

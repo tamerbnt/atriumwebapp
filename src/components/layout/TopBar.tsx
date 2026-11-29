@@ -98,6 +98,7 @@ import {
   useTimerState,
 } from '../../services/store';
 import { formatDuration } from '../../utils/rules';
+import { isPhase2_5Enabled } from '../../config/featureFlags';
 import { Seek } from '../ui/Seek';
 import { useTranslation } from '../../utils/useTranslation';
 import { NotificationDropdown } from './NotificationDropdown';
@@ -499,8 +500,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
       ]);
     }
 
-    // Unified BI KPI Registry & Cross-Vertical Reports
-    if (activeScreen === 'bi_reports') {
+    // Unified BI KPI Registry & Cross-Vertical Reports (Phase 2-5 gated)
+    if (isPhase2_5Enabled() && activeScreen === 'bi_reports') {
       return renderBreadcrumbTrail([
         homeNode,
         { id: 'bi_reports', label: t('phase2_bi_nav', language), icon: BarChart2 },

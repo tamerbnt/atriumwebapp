@@ -70,6 +70,7 @@ import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { LiquidContinueButton } from '../ui/liquid/LiquidContinueButton';
 import { AtriumButton } from '../ui/AtriumButton';
+import { isPhase2_5Enabled } from '../../config/featureFlags';
 
 interface PowerOnboardingScreenProps {
   onComplete: () => void;
@@ -558,7 +559,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         dailyWorkflow: dailyWorkflow ?? undefined,
         teamScale: teamScale ?? undefined,
         settlementStyle: settlementStyle ?? undefined,
-        selectedTradeId: selectedTradeId ?? undefined,
+        selectedTradeId: isPhase2_5Enabled() ? selectedTradeId ?? undefined : undefined,
         referralSource: referralSource ?? undefined,
         wilayaCode,
       },

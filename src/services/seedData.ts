@@ -79,6 +79,10 @@ import type {
   PMEquipmentStock,
 } from '../types/index';
 
+export const DEMO_SEED_ACCOUNT_ID = 'acc_01';
+export const DEMO_SEED_OWNER_STAFF_ID = 'stf_01';
+export const DEMO_SEED_STAFF_ID = 'staff_01';
+
 export const INITIAL_PLANS: SubscriptionPlan[] = [
   {
     id: 'plan_free_web',

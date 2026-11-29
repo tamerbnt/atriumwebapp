@@ -2,6 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { BusinessCategory } from '../../../types/index';
 import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { CATEGORY_TABLE_MAP } from '../syncCoordinator';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 export interface RealtimeSubscriptionCallbacks {
   onDeltaChange?: (
@@ -74,8 +75,12 @@ export const realtimeService = {
    * sharing the single active branch WebSocket channel without opening extra connections.
    */
   subscribeTableChanges(tables: string[], listener: TableChangesListener): () => void {
+    const allowedTables = tables.filter((tbl) => !isPhase2_5TableQuarantined(tbl));
+    if (allowedTables.length === 0) {
+      return () => {};
+    }
     const registration: TableListenerRegistration = {
-      tables: new Set(tables),
+      tables: new Set(allowedTables),
       listener,
     };
     tableListenerRegistry.add(registration);
@@ -118,7 +123,7 @@ export const realtimeService = {
       const verticalTables = CATEGORY_TABLE_MAP[category] || [];
       const watchedBranchTables = Array.from(
         new Set([...verticalTables, ...CORE_REALTIME_BRANCH_TABLES])
-      );
+      ).filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
       const channelName = `branch-${safeBranchUuid}-${category}`;
       let channel: RealtimeChannel = client.channel(channelName);

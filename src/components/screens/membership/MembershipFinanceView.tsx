@@ -32,6 +32,7 @@ import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoi
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
@@ -331,7 +332,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
 
   const getFanActions = useCallback(
     (tx: MembershipTransaction): KineticRowFanAction[] => [
-      ...(tx.status === 'Pending'
+      ...(isPhase2_5Enabled() && tx.status === 'Pending'
         ? [
             {
               id: 'settle',
@@ -671,32 +672,34 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         icon={<DollarSign size={22} />}
         title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
         secondaryActions={
-          <div className="flex items-center gap-2">
-            <AtriumButton
-              variant="secondary"
-              size="md"
-              icon={<CreditCard size={14} />}
-              onClick={() => {
-                const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
-                setPaymentTarget({
-                  partyId: pending?.id,
-                  partyName: pending?.fullName || 'Adhérent',
-                  amountDzd: Number(pending?.balance || 4500),
-                });
-                setPaymentModalOpen(true);
-              }}
-            >
-              <span>{isAr ? 'تحصيل دفعة' : isEn ? 'Collect Payment' : 'Encaisser'}</span>
-            </AtriumButton>
-            <AtriumButton
-              variant="secondary"
-              size="md"
-              icon={<Receipt size={14} />}
-              onClick={() => setInvoiceComposerOpen(true)}
-            >
-              <span>{isAr ? 'فاتورة جديدة' : isEn ? 'New Invoice' : 'Nouvelle Facture'}</span>
-            </AtriumButton>
-          </div>
+          isPhase2_5Enabled() ? (
+            <div className="flex items-center gap-2">
+              <AtriumButton
+                variant="secondary"
+                size="md"
+                icon={<CreditCard size={14} />}
+                onClick={() => {
+                  const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
+                  setPaymentTarget({
+                    partyId: pending?.id,
+                    partyName: pending?.fullName || '',
+                    amountDzd: Number(pending?.balance ?? 0),
+                  });
+                  setPaymentModalOpen(true);
+                }}
+              >
+                <span>{isAr ? 'تحصيل دفعة' : isEn ? 'Collect Payment' : 'Encaisser'}</span>
+              </AtriumButton>
+              <AtriumButton
+                variant="secondary"
+                size="md"
+                icon={<Receipt size={14} />}
+                onClick={() => setInvoiceComposerOpen(true)}
+              >
+                <span>{isAr ? 'فاتورة جديدة' : isEn ? 'New Invoice' : 'Nouvelle Facture'}</span>
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
         primaryAction={{
           label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
@@ -707,39 +710,41 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         }}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          data-testid="membership-finance-transactions-tab"
-          onClick={() => setFinanceMode('transactions')}
-          className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
-            financeMode === 'transactions'
-              ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-              : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-          }`}
-        >
-          {isAr ? 'الاشتراكات والمدفوعات' : isEn ? 'Collections & Ledger' : 'Cotisations & Règlements'}
-        </button>
-        <button
-          type="button"
-          data-testid="membership-finance-scf-tab"
-          onClick={() => setFinanceMode('scf')}
-          className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-            financeMode === 'scf'
-              ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-              : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-          }`}
-        >
-          <span>{isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)'}</span>
-          {pendingScfFailuresCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
-              {pendingScfFailuresCount}
-            </span>
-          )}
-        </button>
-      </div>
+      {isPhase2_5Enabled() && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="membership-finance-transactions-tab"
+            onClick={() => setFinanceMode('transactions')}
+            className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
+              financeMode === 'transactions'
+                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
+            }`}
+          >
+            {isAr ? 'الاشتراكات والمدفوعات' : isEn ? 'Collections & Ledger' : 'Cotisations & Règlements'}
+          </button>
+          <button
+            type="button"
+            data-testid="membership-finance-scf-tab"
+            onClick={() => setFinanceMode('scf')}
+            className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              financeMode === 'scf'
+                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
+                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
+            }`}
+          >
+            <span>{isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)'}</span>
+            {pendingScfFailuresCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
+                {pendingScfFailuresCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
 
-      {financeMode === 'scf' ? (
+      {isPhase2_5Enabled() && financeMode === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="membership_session" />
       ) : (
         <>
@@ -1093,45 +1098,49 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           );
         }}
       />
-      {hasPersistedLedger && (
+      {isPhase2_5Enabled() && hasPersistedLedger && (
         <UnifiedPaymentsLedgerPanel payments={membershipUnifiedPayments} />
       )}
         </>
       )}
 
-      <UnifiedPaymentModal
-        isOpen={paymentModalOpen}
-        onClose={() => setPaymentModalOpen(false)}
-        sourceVertical="membership_session"
-        partyId={paymentTarget?.partyId}
-        partyName={paymentTarget?.partyName || 'Adhérent'}
-        defaultAmountDzd={paymentTarget?.amountDzd || 0}
-        onRecorded={(payment) => {
-          showToast?.({
-            type: 'success',
-            title: isAr ? 'تم التحصيل' : isEn ? 'Payment Recorded' : 'Règlement Enregistré',
-            message: `${payment.paymentNumber} · ${payment.partyName}`,
-          });
-        }}
-      />
+      {isPhase2_5Enabled() && (
+        <>
+          <UnifiedPaymentModal
+            isOpen={paymentModalOpen}
+            onClose={() => setPaymentModalOpen(false)}
+            sourceVertical="membership_session"
+            partyId={paymentTarget?.partyId}
+            partyName={paymentTarget?.partyName || 'Adhérent'}
+            defaultAmountDzd={paymentTarget?.amountDzd || 0}
+            onRecorded={(payment) => {
+              showToast?.({
+                type: 'success',
+                title: isAr ? 'تم التحصيل' : isEn ? 'Payment Recorded' : 'Règlement Enregistré',
+                message: `${payment.paymentNumber} · ${payment.partyName}`,
+              });
+            }}
+          />
 
-      <UnifiedInvoiceComposerModal
-        isOpen={invoiceComposerOpen}
-        onClose={() => setInvoiceComposerOpen(false)}
-        prefill={{
-          docType: 'facture',
-          sourceVertical: 'membership_session',
-          partyId: members[0]?.id,
-          partyName: members[0]?.fullName || '',
-        }}
-        onSaved={(doc) => setPrintUnifiedDoc(doc)}
-      />
+          <UnifiedInvoiceComposerModal
+            isOpen={invoiceComposerOpen}
+            onClose={() => setInvoiceComposerOpen(false)}
+            prefill={{
+              docType: 'facture',
+              sourceVertical: 'membership_session',
+              partyId: members[0]?.id,
+              partyName: members[0]?.fullName || '',
+            }}
+            onSaved={(doc) => setPrintUnifiedDoc(doc)}
+          />
 
-      <UnifiedInvoicePrintModal
-        isOpen={Boolean(printUnifiedDoc)}
-        onClose={() => setPrintUnifiedDoc(null)}
-        document={printUnifiedDoc}
-      />
+          <UnifiedInvoicePrintModal
+            isOpen={Boolean(printUnifiedDoc)}
+            onClose={() => setPrintUnifiedDoc(null)}
+            document={printUnifiedDoc}
+          />
+        </>
+      )}
     </div>
   );
 });

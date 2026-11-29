@@ -55,6 +55,7 @@ import { t } from '../../utils/i18n';
 import { localizeStatus } from '../../utils/rules';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { canAccessRoute } from '../../utils/routePermissions';
+import { isPhase2_5Enabled } from '../../config/featureFlags';
 
 export interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -325,8 +326,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       });
     }
 
-    // Unified BI & Cross-Vertical Reports Navigation
-    if (canAccessRoute(category, permState, 'bi_reports')) {
+    // Unified BI & Cross-Vertical Reports Navigation (Phase 2-5 gated)
+    if (isPhase2_5Enabled() && canAccessRoute(category, permState, 'bi_reports')) {
       list.push({
         id: 'nav-bi-reports',
         title: t('phase2_bi_nav', language),

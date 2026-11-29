@@ -8,7 +8,8 @@ import {
   AlertCircle,
   Coins,
 } from 'lucide-react';
-import { shallowEqualObjects, useAtriumSelector, resolveActiveScopeOrFail } from '../../services/store';
+import { shallowEqualObjects, useAtriumSelector, resolveActiveScopeOrFail, showToast } from '../../services/store';
+import { requireActorStaffId } from '../../lib/supabase/tenantContext';
 import { Modal } from '../ui/Modal';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
@@ -85,13 +86,22 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
     e.preventDefault();
     const scope = resolveActiveScopeOrFail();
     if (!scope) return;
+    if (!scope.staffId) {
+      showToast({
+        type: 'error',
+        title: isAr ? 'سياق الموظف مفقود' : isEn ? 'Actor Context Missing' : 'Acteur requis',
+        message: isAr ? 'يجب تحديد الموظف النشط لحفظ العقد التوثيقي' : isEn ? 'Active staff actor required to record notary deed.' : 'Acteur personnel actif requis pour enregistrer l’acte notarié.',
+      });
+      return;
+    }
+    const actorStaffId = requireActorStaffId(scope.staffId);
 
     const deed: NotaryDeed = {
       id: `deed_${Date.now()}`,
       accountId: scope.accountId,
       businessId: scope.businessId || 'biz_legal',
       branchId: scope.branchId,
-      staffId: scope.staffId || 'staff_01',
+      staffId: actorStaffId,
       repertoireNumber,
       repertoireIndex: nextIndex,
       actType,

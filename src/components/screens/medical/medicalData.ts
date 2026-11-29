@@ -35,6 +35,7 @@ import {
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import {
   NgapActDefinition,
   NGAP_ACT_DEFINITIONS,
@@ -1121,10 +1122,10 @@ export const useMedicalData = () => {
           () => medicalService.fetchCertificates(activeBranchId),
           () => medicalService.fetchChifaClaims(activeBranchId),
           () => medicalService.fetchConsumables(activeBranchId),
-          () => medicalService.fetchCashClosures(activeBranchId),
-          () => medicalService.fetchChifaBordereaux(activeBranchId),
-          () => medicalService.fetchDoctorPayouts(activeBranchId),
-          () => medicalService.fetchNgapActs(activeBranchId),
+          () => isPhase2_5TableQuarantined('medical_cash_closures') ? Promise.resolve([]) : medicalService.fetchCashClosures(activeBranchId),
+          () => isPhase2_5TableQuarantined('medical_chifa_bordereaux') ? Promise.resolve([]) : medicalService.fetchChifaBordereaux(activeBranchId),
+          () => isPhase2_5TableQuarantined('medical_doctor_payouts') ? Promise.resolve([]) : medicalService.fetchDoctorPayouts(activeBranchId),
+          () => isPhase2_5TableQuarantined('medical_ngap_acts') ? Promise.resolve([]) : medicalService.fetchNgapActs(activeBranchId),
         ],
         4
       );
@@ -1195,7 +1196,7 @@ export const useMedicalData = () => {
       'medical_doctor_payouts',
       'medical_cash_closures',
       'medical_ngap_acts',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
@@ -1352,6 +1353,7 @@ export const useMedicalData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'medical_staff') {
         tasks.push(async () => {

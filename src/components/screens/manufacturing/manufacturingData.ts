@@ -48,6 +48,7 @@ import {
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 function mergeMfgById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
   if (!remoteItems || remoteItems.length === 0) return localItems;
@@ -1029,12 +1030,12 @@ export const useManufacturingData = () => {
           () => manufacturingService.fetchMaterialVouchers(activeBranchId),
           () => manufacturingService.fetchQcInspections(activeBranchId),
           () => manufacturingService.fetchNcrRecords(activeBranchId),
-          () => manufacturingService.fetchAlerts(activeBranchId),
-          () => manufacturingService.fetchFinishedGoods(activeBranchId),
+          () => isPhase2_5TableQuarantined('mfg_alerts') ? Promise.resolve([]) : manufacturingService.fetchAlerts(activeBranchId),
+          () => isPhase2_5TableQuarantined('mfg_finished_goods') ? Promise.resolve([]) : manufacturingService.fetchFinishedGoods(activeBranchId),
           () => manufacturingService.fetchMachines(activeBranchId),
-          () => manufacturingService.fetchMaintenanceLogs(activeBranchId),
+          () => isPhase2_5TableQuarantined('mfg_machine_maintenance') ? Promise.resolve([]) : manufacturingService.fetchMaintenanceLogs(activeBranchId),
           () => manufacturingService.fetchSessionLogs(activeBranchId),
-          () => manufacturingService.fetchCuttingPlans(activeBranchId),
+          () => isPhase2_5TableQuarantined('mfg_cutting_plans') ? Promise.resolve([]) : manufacturingService.fetchCuttingPlans(activeBranchId),
         ],
         4
       );
@@ -1100,7 +1101,7 @@ export const useManufacturingData = () => {
       'mfg_machine_maintenance',
       'mfg_workstation_logs',
       'mfg_cutting_plans',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
@@ -1236,6 +1237,7 @@ export const useManufacturingData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'mfg_bom_recipes' || evt.table === 'mfg_bom_ingredients') {
         tasks.push(async () => {

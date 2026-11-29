@@ -37,6 +37,7 @@ import {
 import { isSupabaseConfigured, legalService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 function mergeLegalById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
   if (remote.length === 0) return prev;
@@ -777,10 +778,10 @@ export const useLegalData = () => {
           () => legalService.fetchCashReceipts(activeBranchId),
           () => legalService.fetchTimeEntries(activeBranchId),
           () => legalService.fetchFeeInvoices(activeBranchId),
-          () => legalService.fetchHolidays(activeBranchId),
-          () => legalService.fetchBailiffActs(activeBranchId),
-          () => legalService.fetchArbitrationTimelines(activeBranchId),
-          () => legalService.fetchClientLedgers(activeBranchId),
+          () => isPhase2_5TableQuarantined('legal_holiday_calendars') ? Promise.resolve([]) : legalService.fetchHolidays(activeBranchId),
+          () => isPhase2_5TableQuarantined('legal_bailiff_acts') ? Promise.resolve([]) : legalService.fetchBailiffActs(activeBranchId),
+          () => isPhase2_5TableQuarantined('legal_arbitration_timelines') ? Promise.resolve([]) : legalService.fetchArbitrationTimelines(activeBranchId),
+          () => isPhase2_5TableQuarantined('legal_client_ledgers') ? Promise.resolve([]) : legalService.fetchClientLedgers(activeBranchId),
         ],
         4
       );
@@ -821,7 +822,7 @@ export const useLegalData = () => {
       'legal_bailiff_acts',
       'legal_arbitration_timelines',
       'legal_client_ledgers',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
@@ -898,6 +899,7 @@ export const useLegalData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'legal_clients') {
         tasks.push(async () => {

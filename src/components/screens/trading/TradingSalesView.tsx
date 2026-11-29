@@ -41,6 +41,7 @@ import { CommercialDocComposerModal } from './CommercialDocComposerModal';
 import { CommercialDocPrintModal } from './CommercialDocPrintModal';
 import { UnifiedInvoiceComposerModal, type UnifiedInvoiceComposerPrefill } from '../../common/invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -700,18 +701,20 @@ export const TradingSalesView: React.FC = () => {
         }
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
-            <AtriumButton
-              variant="secondary"
-              size="md"
-              onClick={() => {
-                setUnifiedEditingDraft(null);
-                setUnifiedPrefill({ docType: 'facture', sourceVertical: 'trading_commercial' });
-                setUnifiedComposerOpen(true);
-              }}
-              icon={<FileText size={14} />}
-            >
-              <span>{isAr ? 'فاتورة موحدة' : isEn ? 'Unified Document' : 'Pièce Unifiée'}</span>
-            </AtriumButton>
+            {isPhase2_5Enabled() && (
+              <AtriumButton
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  setUnifiedEditingDraft(null);
+                  setUnifiedPrefill({ docType: 'facture', sourceVertical: 'trading_commercial' });
+                  setUnifiedComposerOpen(true);
+                }}
+                icon={<FileText size={14} />}
+              >
+                <span>{isAr ? 'فاتورة موحدة' : isEn ? 'Unified Document' : 'Pièce Unifiée'}</span>
+              </AtriumButton>
+            )}
             <AtriumButton
               variant="secondary"
               size="md"
@@ -1665,18 +1668,22 @@ export const TradingSalesView: React.FC = () => {
         prefillLinkedDoc={prefillLinkedDoc}
       />
       <CommercialDocPrintModal isOpen={!!printDoc} onClose={() => setPrintDoc(null)} document={printDoc} />
-      <UnifiedInvoiceComposerModal
-        isOpen={unifiedComposerOpen}
-        onClose={() => setUnifiedComposerOpen(false)}
-        editingDraft={unifiedEditingDraft}
-        prefill={unifiedPrefill}
-        onSaved={(doc) => setPrintUnifiedDoc(doc)}
-      />
-      <UnifiedInvoicePrintModal
-        isOpen={Boolean(printUnifiedDoc)}
-        onClose={() => setPrintUnifiedDoc(null)}
-        document={printUnifiedDoc}
-      />
+      {isPhase2_5Enabled() && (
+        <>
+          <UnifiedInvoiceComposerModal
+            isOpen={unifiedComposerOpen}
+            onClose={() => setUnifiedComposerOpen(false)}
+            editingDraft={unifiedEditingDraft}
+            prefill={unifiedPrefill}
+            onSaved={(doc) => setPrintUnifiedDoc(doc)}
+          />
+          <UnifiedInvoicePrintModal
+            isOpen={Boolean(printUnifiedDoc)}
+            onClose={() => setPrintUnifiedDoc(null)}
+            document={printUnifiedDoc}
+          />
+        </>
+      )}
     </div>
   );
 };

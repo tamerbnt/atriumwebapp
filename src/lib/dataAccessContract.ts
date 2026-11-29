@@ -6,6 +6,7 @@ import {
 import type { SupportedLanguage, UndoVerticalKey } from '../types/index';
 import { toValidUuid } from './supabase/client';
 import { syncCoordinator } from './supabase/syncCoordinator';
+import { isPhase2_5TableQuarantined } from '../config/featureFlags';
 
 export interface ContractWriteOptions {
   /** Skip registering an undo entry for background/system updates */
@@ -118,6 +119,7 @@ export function createCollectionContract<T extends { id: string }>(
     config.scope?.scopeItem ? config.scope.scopeItem(item) : item;
 
   const pushRemoteUpsert = async (item: T, options?: ContractWriteOptions) => {
+    if (isPhase2_5TableQuarantined(config.table)) return;
     try {
       if (config.remote?.upsert) {
         await config.remote.upsert(item);
@@ -135,6 +137,7 @@ export function createCollectionContract<T extends { id: string }>(
   };
 
   const pushRemoteSoftDelete = async (id: string, actorStaffId?: string) => {
+    if (isPhase2_5TableQuarantined(config.table)) return;
     try {
       if (config.remote?.softDelete) {
         await config.remote.softDelete(id, actorStaffId);
@@ -147,6 +150,7 @@ export function createCollectionContract<T extends { id: string }>(
   };
 
   const pushRemoteRestore = async (item: T, actorStaffId?: string, options?: ContractWriteOptions) => {
+    if (isPhase2_5TableQuarantined(config.table)) return;
     try {
       if (config.remote?.restore) {
         await config.remote.restore(item.id, actorStaffId);

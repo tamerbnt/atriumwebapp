@@ -47,6 +47,7 @@ import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
 } from '../../common/invoicing/UnifiedInvoiceComposerModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -704,9 +705,11 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 <AtriumButton type="button" variant="outline" size="sm" icon={<Save size={14} />} onClick={handleSaveCutPlan}>
                   {isAr ? 'حفظ مخطط التقطيع' : 'Enregistrer Plan'}
                 </AtriumButton>
-                <AtriumButton type="button" variant="primary" size="sm" icon={<FileText size={14} />} onClick={handleLaunchDimensionQuote}>
-                  {isAr ? 'إنشاء عرض سعر 6.1' : 'Créer Devis m²/ml (6.1)'}
-                </AtriumButton>
+                {isPhase2_5Enabled() && (
+                  <AtriumButton type="button" variant="primary" size="sm" icon={<FileText size={14} />} onClick={handleLaunchDimensionQuote}>
+                    {isAr ? 'إنشاء عرض سعر 6.1' : 'Créer Devis m²/ml (6.1)'}
+                  </AtriumButton>
+                )}
               </div>
             </div>
 
@@ -1437,12 +1440,14 @@ export const ManufacturingBomView: React.FC<any> = () => {
         </div>
       </KineticModalShell>
 
-      <UnifiedInvoiceComposerModal
-        isOpen={Boolean(cutQuotePrefill)}
-        onClose={() => setCutQuotePrefill(null)}
-        prefill={cutQuotePrefill}
-        onSaved={() => setCutQuotePrefill(null)}
-      />
+      {isPhase2_5Enabled() && (
+        <UnifiedInvoiceComposerModal
+          isOpen={Boolean(cutQuotePrefill)}
+          onClose={() => setCutQuotePrefill(null)}
+          prefill={cutQuotePrefill}
+          onSaved={() => setCutQuotePrefill(null)}
+        />
+      )}
     </div>
   );
 };

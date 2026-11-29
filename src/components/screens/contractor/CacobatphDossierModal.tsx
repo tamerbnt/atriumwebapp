@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Cloud, Printer, X, CheckCircle2, AlertTriangle, Users } from 'lucide-react';
 import { showToast, useAtriumSelector } from '../../../services/store';
+import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
 import { ContractorProject, ContractorDailyLog } from '../../../types';
 import { useContractorData } from './contractorData';
 import { useStaffFoundation } from '../../common/staff/useStaffFoundation';
@@ -19,6 +20,7 @@ interface CacobatphDossierModalProps {
 export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ isOpen, onClose, project, dailyLog }) => {
 	const language = useAtriumSelector((s) => s.language);
 	const accountId = useAtriumSelector((s) => s.account?.id || '');
+	const currentUserId = useAtriumSelector((s) => s.currentUser?.id || '');
 	const isAr = language === "ar";
 	const { cacobatphDossiers, addCacobatphDossier } = useContractorData();
 	const { facilityStaff } = useStaffFoundation({ category: 'construction_contractor' });
@@ -58,12 +60,18 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 		}
 		const countNum = Math.max(1, parseInt(workerCount, 10) || siteWorkers.length || 1);
 		const hoursNum = Math.max(1, parseFloat(stoppageHours) || 4);
+		const rawActorId = project?.staffId || currentUserId;
+		if (!rawActorId) {
+			showToast(isAr ? "يجب تسجيل دخول موظف نشط لإيداع ملف CACOBATPH" : "Un acteur personnel authentifié est requis pour le dossier CACOBATPH", "error");
+			return;
+		}
+		const actorStaffId = requireActorStaffId(rawActorId);
 		addCacobatphDossier({
 			id: `caco_${Date.now()}`,
 			accountId: project?.accountId || accountId,
 			businessId: project?.businessId || 'biz_contractor',
 			branchId: project?.branchId || 'branch_contractor_main',
-			staffId: project?.staffId || 'staff_01',
+			staffId: actorStaffId,
 			projectId: targetProjectId,
 			periodLabel: `Intempéries ${startDate} → ${endDate}`,
 			startDate,

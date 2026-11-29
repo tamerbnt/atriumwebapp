@@ -37,6 +37,7 @@ import {
   getTradePresetById,
   isTradeComingSoon,
 } from './tradePresets';
+import { isPhase2_5Enabled } from '../config/featureFlags';
 
 export function isExecutiveRole(role?: string | null, roleRank?: number): boolean {
   if (typeof roleRank === 'number' && roleRank >= 8) return true;
@@ -364,7 +365,7 @@ export function createDefaultBusinessConfig(
   };
 
   const selectedTradeId = onboardingContext?.selectedTradeId;
-  if (selectedTradeId && !isTradeComingSoon(selectedTradeId)) {
+  if (isPhase2_5Enabled() && selectedTradeId && !isTradeComingSoon(selectedTradeId)) {
     const preset = getTradePresetById(selectedTradeId, business.category);
     const applied = applyTradePresetToBusinessConfig(baseConfig, preset);
     if (onboardingContext?.settlementStyle === 'b2b_tva') {
@@ -689,7 +690,7 @@ export function createStarterFormulesForCategory(
   taxRate = 19,
   tradeId?: string | null
 ): CategoryFormule[] {
-  if (tradeId && !isTradeComingSoon(tradeId)) {
+  if (isPhase2_5Enabled() && tradeId && !isTradeComingSoon(tradeId)) {
     return buildTradeStarterSeed({
       businessId,
       accountId: accountId || '',
@@ -1984,7 +1985,7 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
   }
 
   const activeTradeId = config.tradePresetId || config.onboardingContext?.selectedTradeId;
-  if (activeTradeId && !isTradeComingSoon(activeTradeId)) {
+  if (isPhase2_5Enabled() && activeTradeId && !isTradeComingSoon(activeTradeId)) {
     const preset = getTradePresetById(activeTradeId, business.category);
     if (preset.category === business.category && preset.onboardingChecklist.length === steps.length) {
       steps = steps.map((step, idx) => {

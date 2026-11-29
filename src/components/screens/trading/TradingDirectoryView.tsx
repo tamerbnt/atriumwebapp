@@ -25,6 +25,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { B2bEntityModal } from './B2bEntityModal';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -1026,7 +1027,7 @@ export const TradingDirectoryView: React.FC = () => {
           { id: 'fiche', label: isAr ? 'الملف' : isEn ? 'Profile' : 'Identité' },
           { id: 'credit', label: isAr ? 'الائتمان' : isEn ? 'Credit' : 'Encours' },
           { id: 'docs', label: isAr ? 'المستندات' : isEn ? 'Docs' : 'Pièces' },
-          { id: 'crm360', label: 'CRM 360°' },
+          ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={drawerTab}
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
@@ -1044,7 +1045,7 @@ export const TradingDirectoryView: React.FC = () => {
           const limit = isClient ? ent.creditLimit || 0 : 0;
           const ratio = limit > 0 ? Math.min(100, Math.round((balance / limit) * 100)) : 0;
 
-          if (tab === 'crm360') {
+          if (isPhase2_5Enabled() && tab === 'crm360') {
             return (
               <Customer360Panel
                 sourceVertical="trading_commercial"

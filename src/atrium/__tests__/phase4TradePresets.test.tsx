@@ -1,6 +1,7 @@
 import React from 'react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import {
   atriumActions,
   selectCurrentBusinessConfigFromState,
@@ -29,7 +30,12 @@ function snapshotStore() {
 
 describe('Phase 4: 160 Trade Presets Integration (Store + Onboarding + Settings)', () => {
   beforeEach(() => {
+    setPhase2_5EnabledForTests(true);
     setLanguageAction('fr');
+  });
+
+  afterEach(() => {
+    setPhase2_5EnabledForTests(null);
   });
 
   it('rejects coming_soon medical specialty trades in completeOnboarding without mutating workspace', () => {

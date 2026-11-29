@@ -39,6 +39,7 @@ import {
   evaluateSessionIdleTimeout,
   isSensitiveVerticalScreen,
 } from './utils/rbacEngine';
+import { isPhase2_5Enabled } from './config/featureFlags';
 
 // Lazy-loaded Onboarding & Global Modals (loaded on-demand only when open)
 const PowerOnboardingScreen = React.lazy(() =>
@@ -636,9 +637,9 @@ export default function App() {
     });
   }, [isAuthenticated, isRouteAllowed, activeScreen, canonicalCategory, permissionState]);
 
-  // Sensitive vertical read audit log (Medical Clinic & Legal Accounting)
+  // Sensitive vertical read audit log (Medical Clinic & Legal Accounting — Phase 2-5 gated)
   useEffect(() => {
-    if (!isAuthenticated || !isRouteAllowed) return;
+    if (!isPhase2_5Enabled() || !isAuthenticated || !isRouteAllowed) return;
     if (!isSensitiveVerticalScreen(canonicalCategory, resolvedScreen)) return;
     atriumActions.recordSensitiveDataRead({
       category: canonicalCategory,
@@ -646,9 +647,9 @@ export default function App() {
     });
   }, [isAuthenticated, isRouteAllowed, canonicalCategory, resolvedScreen, currentBusinessId, currentUser?.id]);
 
-  // Idle session timeout auto-lock
+  // Idle session timeout auto-lock (Phase 2-5 gated)
   useEffect(() => {
-    if (!isAuthenticated || sessionLockState?.isLocked) return;
+    if (!isPhase2_5Enabled() || !isAuthenticated || sessionLockState?.isLocked) return;
     let lastTouchMs = Date.now();
     const handleActivity = () => {
       const now = Date.now();
@@ -763,7 +764,7 @@ export default function App() {
     }
 
     if (resolvedScreen === 'bi_reports') {
-      return <BiAnalyticsWorkspace />;
+      return isPhase2_5Enabled() ? <BiAnalyticsWorkspace /> : renderRestrictedFallback();
     }
 
     if (resolvedScreen === 'staff') {

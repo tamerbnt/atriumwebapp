@@ -35,6 +35,7 @@ import { CcpSlipModal } from './CcpSlipModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import {
   CreditCard,
@@ -1699,7 +1700,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                                 >
                                   {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
                                 </button>
-                                {doc.status !== 'Draft' &&
+                                {isPhase2_5Enabled() &&
+                                  doc.status !== 'Draft' &&
                                   doc.docType === 'facture' &&
                                   doc.balanceDueCentimes > 0 && (
                                     <button
@@ -1720,10 +1722,12 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 </div>
               </div>
 
-              <UnifiedPaymentsLedgerPanel
-                payments={unifiedPayments.filter((p) => p.sourceVertical === 'project_milestone')}
-                title={t('pm_depth_payments_ledger_title')}
-              />
+              {isPhase2_5Enabled() && (
+                <UnifiedPaymentsLedgerPanel
+                  payments={unifiedPayments.filter((p) => p.sourceVertical === 'project_milestone')}
+                  title={t('pm_depth_payments_ledger_title')}
+                />
+              )}
             </div>
           )}
         </div>
@@ -2155,22 +2159,24 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         document={printDoc}
       />
 
-      <UnifiedPaymentModal
-        isOpen={Boolean(paymentDoc)}
-        onClose={() => setPaymentDoc(null)}
-        sourceVertical="project_milestone"
-        partyId={paymentDoc?.partyId}
-        partyName={paymentDoc?.partyName || ''}
-        initialSelectedDocId={paymentDoc?.id}
-        defaultAmountDzd={
-          paymentDoc
-            ? Math.round(
-                centimesToDzd(paymentDoc.balanceDueCentimes) *
-                  normalizeFxRateToDzd(paymentDoc.currency, paymentDoc.fxRate)
-              )
-            : 0
-        }
-      />
+      {isPhase2_5Enabled() && (
+        <UnifiedPaymentModal
+          isOpen={Boolean(paymentDoc)}
+          onClose={() => setPaymentDoc(null)}
+          sourceVertical="project_milestone"
+          partyId={paymentDoc?.partyId}
+          partyName={paymentDoc?.partyName || ''}
+          initialSelectedDocId={paymentDoc?.id}
+          defaultAmountDzd={
+            paymentDoc
+              ? Math.round(
+                  centimesToDzd(paymentDoc.balanceDueCentimes) *
+                    normalizeFxRateToDzd(paymentDoc.currency, paymentDoc.fxRate)
+                )
+              : 0
+          }
+        />
+      )}
     </div>
   );
 };

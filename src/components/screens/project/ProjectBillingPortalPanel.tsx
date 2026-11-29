@@ -44,6 +44,7 @@ import {
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 
 interface ProjectBillingPortalPanelProps {
   projects: PMProject[];
@@ -392,17 +393,19 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               >
                 {t('pm_depth_apply_fx')}
               </AtriumButton>
-              <div className="ml-auto">
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus className="w-4 h-4" />}
-                  onClick={handleOpenQuoteComposer}
-                >
-                  {t('pm_depth_create_quote_btn')}
-                </AtriumButton>
-              </div>
+              {isPhase2_5Enabled() && (
+                <div className="ml-auto">
+                  <AtriumButton
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus className="w-4 h-4" />}
+                    onClick={handleOpenQuoteComposer}
+                  >
+                    {t('pm_depth_create_quote_btn')}
+                  </AtriumButton>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -505,15 +508,17 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             >
                               {t('pm_depth_validate_partial_btn')}
                             </AtriumButton>
-                            <AtriumButton
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              disabled={!invoiceability.eligible}
-                              onClick={() => handleBillMilestone(ms)}
-                            >
-                              {t('pm_depth_bill_milestone_btn')}
-                            </AtriumButton>
+                            {isPhase2_5Enabled() && (
+                              <AtriumButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                disabled={!invoiceability.eligible}
+                                onClick={() => handleBillMilestone(ms)}
+                              >
+                                {t('pm_depth_bill_milestone_btn')}
+                              </AtriumButton>
+                            )}
                           </div>
                         </div>
                       );
@@ -604,7 +609,8 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             >
                               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
                             </AtriumButton>
-                            {doc.status !== 'Draft' &&
+                            {isPhase2_5Enabled() &&
+                              doc.status !== 'Draft' &&
                               doc.docType === 'facture' &&
                               doc.balanceDueCentimes > 0 && (
                                 <AtriumButton
@@ -641,7 +647,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               </div>
             </div>
 
-            {projectPayments.length > 0 && (
+            {isPhase2_5Enabled() && projectPayments.length > 0 && (
               <UnifiedPaymentsLedgerPanel
                 payments={projectPayments}
                 title={t('pm_depth_payments_ledger_title')}
@@ -824,52 +830,56 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
         )}
       </div>
 
-      <UnifiedInvoiceComposerModal
-        isOpen={composerOpen}
-        onClose={() => setComposerOpen(false)}
-        prefill={composerPrefill}
-        onSaved={(doc) => {
-          if (
-            composerPrefill?.sourceEntityType === 'pm_milestone' &&
-            composerPrefill.sourceEntityId &&
-            doc.docType === 'facture' &&
-            doc.status !== 'Draft'
-          ) {
-            const invDzd = Math.round(
-              centimesToDzd(doc.totalHtFinalCentimes) *
-                normalizeFxRateToDzd(doc.currency, doc.fxRate)
-            );
-            const ms = milestones.find((m) => m.id === composerPrefill.sourceEntityId);
-            if (ms) {
-              approvePmMilestonePartial(ms.id, ms.approvedPct || 100, doc.id, invDzd);
+      {isPhase2_5Enabled() && (
+        <>
+          <UnifiedInvoiceComposerModal
+            isOpen={composerOpen}
+            onClose={() => setComposerOpen(false)}
+            prefill={composerPrefill}
+            onSaved={(doc) => {
+              if (
+                composerPrefill?.sourceEntityType === 'pm_milestone' &&
+                composerPrefill.sourceEntityId &&
+                doc.docType === 'facture' &&
+                doc.status !== 'Draft'
+              ) {
+                const invDzd = Math.round(
+                  centimesToDzd(doc.totalHtFinalCentimes) *
+                    normalizeFxRateToDzd(doc.currency, doc.fxRate)
+                );
+                const ms = milestones.find((m) => m.id === composerPrefill.sourceEntityId);
+                if (ms) {
+                  approvePmMilestonePartial(ms.id, ms.approvedPct || 100, doc.id, invDzd);
+                }
+              }
+              setComposerOpen(false);
+            }}
+          />
+
+          <UnifiedInvoicePrintModal
+            isOpen={Boolean(printDoc)}
+            onClose={() => setPrintDoc(null)}
+            document={printDoc}
+          />
+
+          <UnifiedPaymentModal
+            isOpen={Boolean(paymentDoc)}
+            onClose={() => setPaymentDoc(null)}
+            sourceVertical="project_milestone"
+            partyId={paymentDoc?.partyId}
+            partyName={paymentDoc?.partyName || activeProject.clientName}
+            initialSelectedDocId={paymentDoc?.id}
+            defaultAmountDzd={
+              paymentDoc
+                ? Math.round(
+                    centimesToDzd(paymentDoc.balanceDueCentimes) *
+                      normalizeFxRateToDzd(paymentDoc.currency, paymentDoc.fxRate)
+                  )
+                : 0
             }
-          }
-          setComposerOpen(false);
-        }}
-      />
-
-      <UnifiedInvoicePrintModal
-        isOpen={Boolean(printDoc)}
-        onClose={() => setPrintDoc(null)}
-        document={printDoc}
-      />
-
-      <UnifiedPaymentModal
-        isOpen={Boolean(paymentDoc)}
-        onClose={() => setPaymentDoc(null)}
-        sourceVertical="project_milestone"
-        partyId={paymentDoc?.partyId}
-        partyName={paymentDoc?.partyName || activeProject.clientName}
-        initialSelectedDocId={paymentDoc?.id}
-        defaultAmountDzd={
-          paymentDoc
-            ? Math.round(
-                centimesToDzd(paymentDoc.balanceDueCentimes) *
-                  normalizeFxRateToDzd(paymentDoc.currency, paymentDoc.fxRate)
-              )
-            : 0
-        }
-      />
+          />
+        </>
+      )}
     </ScreenPod>
   );
 };

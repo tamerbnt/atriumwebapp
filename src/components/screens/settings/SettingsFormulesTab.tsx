@@ -49,6 +49,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 
 export const SettingsFormulesTab: React.FC = () => {
   const {
@@ -453,6 +454,7 @@ export const SettingsFormulesTab: React.FC = () => {
       )}
 
       {/* Active Trade Preset & Modules Panel */}
+      {isPhase2_5Enabled() && (
       <div className="sq-elev-card">
         <div
           data-sq="panel"
@@ -521,6 +523,7 @@ export const SettingsFormulesTab: React.FC = () => {
           )}
         </div>
       </div>
+      )}
 
       <div className="sq-elev-card">
         <div

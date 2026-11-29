@@ -46,6 +46,7 @@ import {
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 function mergeReById<T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] {
   if (!remoteItems || remoteItems.length === 0) return localItems;
@@ -998,14 +999,14 @@ export const useRealEstateData = () => {
           () => realEstateService.fetchBuyerDemands(activeBranchId),
           () => realEstateService.fetchSaleDeals(activeBranchId),
           () => realEstateService.fetchOwnerLedger(activeBranchId),
-          () => realEstateService.fetchMaintenanceTickets(activeBranchId),
-          () => realEstateService.fetchSyndicBuildings(activeBranchId),
-          () => realEstateService.fetchSyndicFundCalls(activeBranchId),
-          () => realEstateService.fetchSyndicAssemblies(activeBranchId),
-          () => realEstateService.fetchDevPrograms(activeBranchId),
-          () => realEstateService.fetchDevLots(activeBranchId),
-          () => realEstateService.fetchStudentBeds(activeBranchId),
-          () => realEstateService.fetchVacationStays(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_maintenance_tickets') ? Promise.resolve([]) : realEstateService.fetchMaintenanceTickets(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_syndic_buildings') ? Promise.resolve([]) : realEstateService.fetchSyndicBuildings(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_syndic_fund_calls') ? Promise.resolve([]) : realEstateService.fetchSyndicFundCalls(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_syndic_assemblies') ? Promise.resolve([]) : realEstateService.fetchSyndicAssemblies(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_dev_programs') ? Promise.resolve([]) : realEstateService.fetchDevPrograms(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_dev_lots') ? Promise.resolve([]) : realEstateService.fetchDevLots(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_student_beds') ? Promise.resolve([]) : realEstateService.fetchStudentBeds(activeBranchId),
+          () => isPhase2_5TableQuarantined('re_vacation_stays') ? Promise.resolve([]) : realEstateService.fetchVacationStays(activeBranchId),
         ],
         4
       );
@@ -1056,7 +1057,7 @@ export const useRealEstateData = () => {
       're_dev_lots',
       're_student_beds',
       're_vacation_stays',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: React.Dispatch<React.SetStateAction<T[]>>) => {
@@ -1132,6 +1133,7 @@ export const useRealEstateData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       const refreshOn = <T extends { id: string }>(
         table: string,

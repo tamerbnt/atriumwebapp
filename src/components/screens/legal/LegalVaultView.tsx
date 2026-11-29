@@ -1443,7 +1443,7 @@ export const LegalVaultView: React.FC<any> = () => {
         accountId={currentBranch?.accountId || account?.id || 'acc_legal'}
         businessId={currentBusiness?.id || currentBranch?.businessId || 'biz_legal'}
         branchId={currentBranch?.id || 'branch_legal_main'}
-        staffId={currentUser?.id || 'staff_01'}
+        staffId={currentUser?.id || ''}
         activeRoleScope={targetScope}
         matters={matters}
         templates={docTemplates}

@@ -23,6 +23,7 @@ import {
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
+import { requireActorStaffId } from '../../../lib/supabase/tenantContext';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
@@ -73,6 +74,7 @@ export const ContractorSitesView: React.FC = () => {
   const {
     account,
     language,
+    currentUser,
     currentBranch,
     branches,
     isSyncing,
@@ -82,6 +84,7 @@ export const ContractorSitesView: React.FC = () => {
     (s) => ({
       account: s.account,
       language: s.language,
+      currentUser: s.currentUser,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
@@ -447,12 +450,17 @@ export const ContractorSitesView: React.FC = () => {
         marginPct,
         bidBondRatePct: 1,
       });
+      if (!currentUser?.id) {
+        showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+        return;
+      }
+      const actorStaffId = requireActorStaffId(currentUser.id);
       addTender({
         id: `ao_${Date.now()}`,
         accountId: currentBranch?.accountId || account?.id || '',
         businessId: currentBranch?.businessId || 'biz_contractor',
         branchId: currentBranch?.id || 'branch_contractor_main',
-        staffId: 'staff_01',
+        staffId: actorStaffId,
         tenderNumber: `AO-${new Date().getFullYear()}-${String(tenders.length + 1).padStart(3, '0')}`,
         clientAuthority: newTenderClient.trim(),
         title: newTenderTitle.trim(),
@@ -471,7 +479,7 @@ export const ContractorSitesView: React.FC = () => {
       setNewTenderDryCost('');
       showToast(isAr ? 'تم تسجيل دراسة السعر والمناقصة' : 'Appel d’offres et étude de prix enregistrés', 'success');
     },
-    [newTenderDryCost, newTenderMarginPct, newTenderTitle, newTenderClient, isAr, addTender, currentBranch, account?.id, tenders.length]
+    [newTenderDryCost, newTenderMarginPct, newTenderTitle, newTenderClient, isAr, addTender, currentBranch, account?.id, currentUser?.id, tenders.length]
   );
 
   const handleCreateQuickQuote = useCallback(
@@ -489,12 +497,17 @@ export const ContractorSitesView: React.FC = () => {
         hourlyRateDzd: 2500,
         tvaPercent: 19,
       });
+      if (!currentUser?.id) {
+        showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+        return;
+      }
+      const actorStaffId = requireActorStaffId(currentUser.id);
       addQuickQuote({
         id: `qq_${Date.now()}`,
         accountId: currentBranch?.accountId || account?.id || '',
         businessId: currentBranch?.businessId || 'biz_contractor',
         branchId: currentBranch?.id || 'branch_contractor_main',
-        staffId: 'staff_01',
+        staffId: actorStaffId,
         projectId: activeProject?.id || projects[0]?.id,
         quoteNumber: `DEV-${String(quickQuotes.length + 1).padStart(3, '0')}`,
         tradeDomain: newQuoteDomain,
@@ -515,7 +528,7 @@ export const ContractorSitesView: React.FC = () => {
       setNewQuoteParts('');
       showToast(isAr ? 'تم إنشاء عرض السعر السريع' : 'Devis intervention rapide créé', 'success');
     },
-    [newQuoteParts, newQuoteHours, newQuoteClient, newQuoteDomain, isAr, addQuickQuote, currentBranch, account?.id, activeProject, projects, quickQuotes.length]
+    [newQuoteParts, newQuoteHours, newQuoteClient, newQuoteDomain, isAr, addQuickQuote, currentBranch, account?.id, currentUser?.id, activeProject, projects, quickQuotes.length]
   );
 
   const handleCreateAvenant = useCallback(
@@ -527,12 +540,17 @@ export const ContractorSitesView: React.FC = () => {
         showToast(isAr ? 'يرجى إدخال عنوان وقيمة الملحق' : 'Veuillez saisir l’objet et le montant de l’avenant', 'error');
         return;
       }
+      if (!currentUser?.id) {
+        showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+        return;
+      }
+      const actorStaffId = requireActorStaffId(currentUser.id);
       addAvenant({
         id: `avn_${Date.now()}`,
         accountId: targetProj.accountId || currentBranch?.accountId || account?.id || '',
         businessId: targetProj.businessId || currentBranch?.businessId || 'biz_contractor',
         branchId: targetProj.branchId || currentBranch?.id || 'branch_contractor_main',
-        staffId: 'staff_01',
+        staffId: actorStaffId,
         projectId: targetProj.id,
         avenantNumber: `AVN-${String(avenants.length + 1).padStart(2, '0')}`,
         title: newAvenantTitle.trim(),
@@ -546,7 +564,7 @@ export const ContractorSitesView: React.FC = () => {
       setNewAvenantAmount('');
       showToast(isAr ? 'تم تسجيل الملحق التعاقدي' : 'Avenant soumis pour approbation', 'success');
     },
-    [newAvenantAmount, newAvenantTitle, activeProject, projects, isAr, addAvenant, currentBranch, account?.id, avenants.length]
+    [newAvenantAmount, newAvenantTitle, activeProject, projects, isAr, addAvenant, currentBranch, account?.id, currentUser?.id, avenants.length]
   );
 
   const handleCreateGuarantee = useCallback(
@@ -558,12 +576,17 @@ export const ContractorSitesView: React.FC = () => {
         showToast(isAr ? 'يرجى إدخال البنك ومبلغ الكفالة' : 'Veuillez saisir la banque et le montant de la caution', 'error');
         return;
       }
+      if (!currentUser?.id) {
+        showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+        return;
+      }
+      const actorStaffId = requireActorStaffId(currentUser.id);
       addBankGuarantee({
         id: `caut_${Date.now()}`,
         accountId: targetProj.accountId || currentBranch?.accountId || account?.id || '',
         businessId: targetProj.businessId || currentBranch?.businessId || 'biz_contractor',
         branchId: targetProj.branchId || currentBranch?.id || 'branch_contractor_main',
-        staffId: 'staff_01',
+        staffId: actorStaffId,
         projectId: targetProj.id,
         guaranteeNumber: `CAUT-${new Date().getFullYear()}-${String(bankGuarantees.length + 1).padStart(3, '0')}`,
         guaranteeType: newGuaranteeType,
@@ -577,18 +600,23 @@ export const ContractorSitesView: React.FC = () => {
       setNewGuaranteeAmount('');
       showToast(isAr ? 'تم تسجيل الكفالة البنكية' : 'Caution bancaire enregistrée', 'success');
     },
-    [newGuaranteeAmount, newGuaranteeBank, newGuaranteeType, activeProject, projects, isAr, addBankGuarantee, currentBranch, account?.id, bankGuarantees.length]
+    [newGuaranteeAmount, newGuaranteeBank, newGuaranteeType, activeProject, projects, isAr, addBankGuarantee, currentBranch, account?.id, currentUser?.id, bankGuarantees.length]
   );
 
   const handleCreatePlanningMilestone = useCallback(() => {
     const targetProj = activeProject || projects[0];
     if (!targetProj) return;
+    if (!currentUser?.id) {
+      showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+      return;
+    }
+    const actorStaffId = requireActorStaffId(currentUser.id);
     addPlanningTask({
       id: `plan_${Date.now()}`,
       accountId: targetProj.accountId || currentBranch?.accountId || account?.id || '',
       businessId: targetProj.businessId || currentBranch?.businessId || 'biz_contractor',
       branchId: targetProj.branchId || currentBranch?.id || 'branch_contractor_main',
-      staffId: 'staff_01',
+      staffId: actorStaffId,
       projectId: targetProj.id,
       lotCode: `LOT_${String(planningTasks.length + 1).padStart(2, '0')}`,
       taskName: isAr ? 'مرحلة استلام فني جديدة' : 'Jalon Contrôle Technique & Réception',
@@ -600,7 +628,7 @@ export const ContractorSitesView: React.FC = () => {
       createdAt: new Date().toISOString(),
     });
     showToast(isAr ? 'تمت إضافة مرحلة للتخطيط' : 'Jalon ajouté au planning chantier', 'success');
-  }, [activeProject, projects, addPlanningTask, currentBranch, account?.id, planningTasks.length, isAr]);
+  }, [activeProject, projects, addPlanningTask, currentBranch, account?.id, currentUser?.id, planningTasks.length, isAr]);
 
   const handleSelectProject = useCallback(
     (p: ContractorProject, originEl?: HTMLElement | null) => {

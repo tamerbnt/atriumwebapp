@@ -10,6 +10,7 @@ import {
   Check,
 } from 'lucide-react';
 import { shallowEqualObjects, useAtriumSelector, showToast, resolveActiveScopeOrFail } from '../../services/store';
+import { requireActorStaffId } from '../../lib/supabase/tenantContext';
 import { Modal } from '../ui/Modal';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
@@ -89,13 +90,21 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
     }
     const scope = resolveActiveScopeOrFail();
     if (!scope) return;
+    if (!scope.staffId) {
+      showToast(
+        isAr ? 'معرّف الموظف النشط مطلوب لتسجيل الموعد' : isEn ? 'Active staff actor required to record deadline' : 'Acteur personnel actif requis pour enregistrer le délai',
+        'error'
+      );
+      return;
+    }
+    const actorStaffId = requireActorStaffId(scope.staffId);
 
     const newDeadline: CPCADeadline = {
       id: `cpca_${Date.now()}`,
       accountId: scope.accountId,
       businessId: scope.businessId || 'biz_legal',
       branchId: scope.branchId,
-      staffId: scope.staffId || 'staff_01',
+      staffId: actorStaffId,
       matterId: selectedMatterId,
       caseNumber,
       courtJurisdiction,

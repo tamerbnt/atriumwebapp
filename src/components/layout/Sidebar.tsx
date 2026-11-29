@@ -68,6 +68,7 @@ import {
 import { canAccessRoute } from '../../utils/routePermissions';
 import { isNonPrintProjectPreset } from '../../utils/projectDepth';
 import { preloadCategoryScreens, preloadScreen } from '../screens/lazyScreens';
+import { isPhase2_5Enabled } from '../../config/featureFlags';
 
 interface SidebarProps {
   onOpenVoucherModal?: () => void;
@@ -1992,8 +1993,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }
 
-  // Unified BI & Cross-Vertical Reports Injection Across All Categories
+  // Unified BI & Cross-Vertical Reports Injection Across All Categories (Phase 2-5 gated)
   if (
+    isPhase2_5Enabled() &&
     canAccessRoute(category, permState, 'bi_reports') &&
     !items.some((item) => item.id === 'bi_reports')
   ) {

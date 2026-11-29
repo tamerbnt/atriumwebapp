@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured } from './client';
+import { isPhase2_5RpcQuarantined, isPhase2_5TableQuarantined } from '../../config/featureFlags';
 
 export type OfflineMutationKind = 'upsert' | 'update' | 'soft_delete' | 'restore' | 'rpc';
 
@@ -41,6 +42,17 @@ export class OfflineQueueCapacityError extends Error {
     this.name = 'OfflineQueueCapacityError';
     this.pendingCount = pendingCount;
     this.maxCapacity = maxCapacity;
+  }
+}
+
+export class OfflineQueueQuarantinedError extends Error {
+  public readonly code = 'PHASE2_5_QUARANTINED' as const;
+  public readonly target: string;
+
+  constructor(target: string) {
+    super(`PHASE2_5_QUARANTINED: Mutation targeting "${target}" is blocked while Phase 2-5 features are quarantined.`);
+    this.name = 'OfflineQueueQuarantinedError';
+    this.target = target;
   }
 }
 
@@ -587,6 +599,13 @@ export function cancelQueuedMutations(
 export function enqueueMutation(
   mutation: Omit<OfflineMutationItem, 'id' | 'enqueuedAt' | 'attempts'>
 ): OfflineMutationItem {
+  if (isPhase2_5TableQuarantined(mutation.table)) {
+    throw new OfflineQueueQuarantinedError(mutation.table || 'unknown_table');
+  }
+  if (mutation.kind === 'rpc' && isPhase2_5RpcQuarantined(mutation.fn)) {
+    throw new OfflineQueueQuarantinedError(mutation.fn || 'unknown_rpc');
+  }
+
   const queue = readQueue();
   const targetId = mutation.recordId || mutation.payload?.id;
 
@@ -819,6 +838,16 @@ export async function flushOfflineQueue(
     let conflicts = 0;
 
     for (const item of orderedQueue) {
+      // Never flush quarantined Phase 2-5 mutations while feature flag is OFF
+      if (
+        isPhase2_5TableQuarantined(item.table) ||
+        (item.kind === 'rpc' && isPhase2_5RpcQuarantined(item.fn))
+      ) {
+        failedIdsInCycle.add(item.id);
+        remaining.push(item);
+        continue;
+      }
+
       // Defer if parent dependency failed or is still pending in this flush cycle
       if (item.dependsOnId && failedIdsInCycle.has(item.dependsOnId)) {
         failedIdsInCycle.add(item.id);

@@ -547,12 +547,16 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       showToast(isAr ? 'يرجى وصف الحادث أو الملاحظة' : 'Veuillez décrire le constat ou incident HSE', 'error');
       return;
     }
+    if (!currentUser?.id) {
+      showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+      return;
+    }
     addSafetyIncident({
       id: `hse_${Date.now()}`,
       accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
       businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
       branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
-      staffId: currentUser?.id || 'staff_01',
+      staffId: currentUser.id,
       projectId: selectedProject?.id || selectedProjectId,
       incidentDate: new Date().toISOString().slice(0, 10),
       severity: hseSeverity,
@@ -577,13 +581,17 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       showToast(isAr ? 'يرجى إدخال المادة والكمية' : 'Veuillez saisir le matériau et la quantité demandée', 'error');
       return;
     }
+    if (!currentUser?.id) {
+      showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+      return;
+    }
     const matchedMat = projectSiteMaterials.find((m) => m.name.toLowerCase() === reqMatName.trim().toLowerCase());
     addMaterialRequisition({
       id: `req_${Date.now()}`,
       accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
       businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
       branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
-      staffId: currentUser?.id || 'staff_01',
+      staffId: currentUser.id,
       projectId: selectedProject?.id || selectedProjectId,
       materialId: matchedMat?.id,
       reqNumber: `BSM-${String(projectRequisitions.length + 1).padStart(3, '0')}`,
@@ -607,13 +615,17 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       showToast(isAr ? 'يرجى إدخال اسم العامل والأجر اليومي' : 'Veuillez saisir le nom de l’ouvrier et le tarif journalier', 'error');
       return;
     }
+    if (!currentUser?.id) {
+      showToast(isAr ? 'معرّف الموظف النشط مطلوب' : 'Acteur personnel actif requis', 'error');
+      return;
+    }
     const calc = computeDailyWorkerPayrollLine({ daysWorked: days, dailyRateDzd: rate, overtimeHours: 0 });
     addDailyWorkerPayroll({
       id: `dw_${Date.now()}`,
       accountId: selectedProject?.accountId || currentBranch?.accountId || account?.id || '',
       businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_contractor',
       branchId: selectedProject?.branchId || currentBranch?.id || 'branch_contractor_main',
-      staffId: currentUser?.id || 'staff_01',
+      staffId: currentUser.id,
       projectId: selectedProject?.id || selectedProjectId,
       workDate: new Date().toISOString().slice(0, 10),
       workerName: payrollWorkerName.trim(),

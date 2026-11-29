@@ -1,6 +1,7 @@
 import React from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 
 vi.mock('react-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-dom')>();
@@ -35,12 +36,17 @@ function readStoreSnapshot() {
 
 describe('Phase 2 Step 4 (6.5): Reminder & Notification Engine', () => {
   beforeEach(() => {
+    setPhase2_5EnabledForTests(true);
     clearOfflineQueue();
     clearQuarantinedMutations();
     atriumActions.resetAllData();
     setLanguageAction('fr');
     const pinResult = loginWithPinAction('1234');
     expect(pinResult.success).toBe(true);
+  });
+
+  afterEach(() => {
+    setPhase2_5EnabledForTests(null);
   });
 
   it('seeds all 13 event rules + Africa/Algiers quiet hours and triggers idempotent notifications without duplicates', () => {

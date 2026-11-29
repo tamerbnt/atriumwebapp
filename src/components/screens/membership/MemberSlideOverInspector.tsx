@@ -55,6 +55,7 @@ import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal'
 import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import {
   MemberFreezeModal,
   MemberPlanSwitchModal,
@@ -695,7 +696,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   { value: 'overview', label: L('Overview', 'Aperçu', 'نظرة عامة') },
                   { value: 'access', label: L('Access', 'Accès', 'الدخول') },
                   { value: 'billing', label: L('Billing', 'Factures', 'الفواتير') },
-                  { value: 'crm360', label: 'CRM', 'aria-label': L('360° CRM', 'CRM 360°', 'CRM 360°') },
+                  ...(isPhase2_5Enabled()
+                    ? [{ value: 'crm360', label: 'CRM', 'aria-label': L('360° CRM', 'CRM 360°', 'CRM 360°') }]
+                    : []),
                 ]}
               />
             </div>
@@ -1180,12 +1183,20 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       {balanceAmount > 0 && (
                         <Button
                           type="button"
+                          data-testid="member-3-1-collect-btn"
                           tone="accent"
                           size={40}
                           className="mt-2 w-full"
-                          onClick={() => setPaymentModalOpen(true)}
+                          disabled={!isPhase2_5Enabled()}
+                          title={!isPhase2_5Enabled() ? t('feature_not_available_phase2', esLocale) : undefined}
+                          onClick={() => {
+                            if (!isPhase2_5Enabled()) return;
+                            setPaymentModalOpen(true);
+                          }}
                         >
-                          {L('Collect balance', 'Encaisser le solde', 'تحصيل الرصيد')}
+                          {isPhase2_5Enabled()
+                            ? L('Collect balance', 'Encaisser le solde', 'تحصيل الرصيد')
+                            : `${L('Collect balance', 'Encaisser le solde', 'تحصيل الرصيد')} — ${t('feature_not_available_yet', esLocale)}`}
                         </Button>
                       )}
                     </div>
@@ -1196,12 +1207,20 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       <h3 className="!m-0">{L('Invoices', 'Factures', 'الفواتير')}</h3>
                       <Button
                         type="button"
+                        data-testid="member-3-2-new-invoice-btn"
                         tone="accent"
                         size={32}
                         leading={<Plus className="w-3.5 h-3.5" />}
-                        onClick={() => setComposerModalOpen(true)}
+                        disabled={!isPhase2_5Enabled()}
+                        title={!isPhase2_5Enabled() ? t('feature_not_available_phase2', esLocale) : undefined}
+                        onClick={() => {
+                          if (!isPhase2_5Enabled()) return;
+                          setComposerModalOpen(true);
+                        }}
                       >
-                        {L('New', 'Nouvelle', 'جديدة')}
+                        {isPhase2_5Enabled()
+                          ? L('New', 'Nouvelle', 'جديدة')
+                          : t('feature_not_available_yet', esLocale)}
                       </Button>
                     </div>
                     {memberUnifiedDocs.length > 0 && (
@@ -1291,9 +1310,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       <KineticEmptyStateMotion motionKey={`member-billing-empty-${activeMember.id}-${esLocale}`}>
                         <EmptyState
                           {...resolveCompactInvoicesEmptyState({
-                            onAction: () => {
-                              setComposerModalOpen(true);
-                            },
+                            onAction: isPhase2_5Enabled()
+                              ? () => {
+                                  setComposerModalOpen(true);
+                                }
+                              : undefined,
                             locale: esLocale,
                           })}
                         />
@@ -1303,7 +1324,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 </>
               )}
 
-              {activeTab === 'crm360' && (
+              {isPhase2_5Enabled() && activeTab === 'crm360' && (
                 <section style={{ '--k': 0 } as React.CSSProperties}>
                   <Customer360Panel
                     sourceVertical="membership_session"
@@ -1379,52 +1400,56 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       </aside>
       {activeMember && (
         <>
-          <UnifiedPaymentModal
-            isOpen={paymentModalOpen}
-            onClose={() => setPaymentModalOpen(false)}
-            sourceVertical="membership_session"
-            partyId={activeMember.id}
-            partyName={activeMember.fullName}
-            defaultAmountDzd={Number(activeMember.balance || 0)}
-            onRecorded={() => {
-              showToast(L('Payment recorded', 'Règlement enregistré', 'تم تسجيل الدفعة'));
-            }}
-          />
-          <UnifiedInvoiceComposerModal
-            isOpen={composerModalOpen}
-            onClose={() => setComposerModalOpen(false)}
-            prefill={{
-              docType: 'facture',
-              sourceVertical: 'membership_session',
-              partyId: activeMember.id,
-              partyName: activeMember.fullName,
-              partyPhone: activeMember.phoneNumber || '',
-              items: [
-                {
-                  description: planName !== '—' ? planName : L('Membership fee', 'Cotisation adhérent', 'اشتراك العضوية'),
-                  isService: true,
-                  quantity: 1,
-                  unit: 'mois',
-                  unitPriceHt: Number(
-                    matchedPlan?.price?.amount ??
-                      (matchedPlan?.price as any) ??
-                      activeMember.balance ??
-                      4500
-                  ),
-                  tvaPercent: 19,
-                  discountPercent: 0,
-                },
-              ],
-            }}
-            onSaved={(doc) => {
-              setPrintUnifiedDoc(doc);
-            }}
-          />
-          <UnifiedInvoicePrintModal
-            isOpen={Boolean(printUnifiedDoc)}
-            onClose={() => setPrintUnifiedDoc(null)}
-            document={printUnifiedDoc}
-          />
+          {isPhase2_5Enabled() && (
+            <>
+              <UnifiedPaymentModal
+                isOpen={paymentModalOpen}
+                onClose={() => setPaymentModalOpen(false)}
+                sourceVertical="membership_session"
+                partyId={activeMember.id}
+                partyName={activeMember.fullName}
+                defaultAmountDzd={Number(activeMember.balance || 0)}
+                onRecorded={() => {
+                  showToast(L('Payment recorded', 'Règlement enregistré', 'تم تسجيل الدفعة'));
+                }}
+              />
+              <UnifiedInvoiceComposerModal
+                isOpen={composerModalOpen}
+                onClose={() => setComposerModalOpen(false)}
+                prefill={{
+                  docType: 'facture',
+                  sourceVertical: 'membership_session',
+                  partyId: activeMember.id,
+                  partyName: activeMember.fullName,
+                  partyPhone: activeMember.phoneNumber || '',
+                  items: [
+                    {
+                      description: planName !== '—' ? planName : L('Membership fee', 'Cotisation adhérent', 'اشتراك العضوية'),
+                      isService: true,
+                      quantity: 1,
+                      unit: 'mois',
+                      unitPriceHt: Number(
+                        matchedPlan?.price?.amount ??
+                          (matchedPlan?.price as any) ??
+                          activeMember.balance ??
+                          0
+                      ),
+                      tvaPercent: 19,
+                      discountPercent: 0,
+                    },
+                  ],
+                }}
+                onSaved={(doc) => {
+                  setPrintUnifiedDoc(doc);
+                }}
+              />
+              <UnifiedInvoicePrintModal
+                isOpen={Boolean(printUnifiedDoc)}
+                onClose={() => setPrintUnifiedDoc(null)}
+                document={printUnifiedDoc}
+              />
+            </>
+          )}
           <MemberFreezeModal
             isOpen={freezeModalOpen}
             onClose={() => setFreezeModalOpen(false)}

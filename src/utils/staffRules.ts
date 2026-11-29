@@ -210,7 +210,7 @@ export function hydrateCurrentUserSafe<
       rawUser.email.toLowerCase() === account.email.toLowerCase()
   );
   const isOwnerFallback =
-    rawUser.id === 'stf_01' || matchesAccountEmail || Number(rawUser.roleRank ?? 0) >= 8;
+    matchesAccountEmail || Number(rawUser.roleRank ?? 0) >= 8;
 
   if (isOwnerFallback) {
     return {

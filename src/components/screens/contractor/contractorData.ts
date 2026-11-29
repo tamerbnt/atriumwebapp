@@ -31,6 +31,7 @@ import {
 import { isSupabaseConfigured, contractorService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
 function mergeContractorById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
   if (remote.length === 0) return prev;
@@ -1089,20 +1090,20 @@ export const useContractorData = () => {
           () => contractorService.fetchDailyLogs(activeBranchId),
           () => contractorService.fetchDgps(activeBranchId),
           () => contractorService.fetchServiceOrders(activeBranchId),
-          () => contractorService.fetchConcretePours(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_concrete_pours') ? Promise.resolve([]) : contractorService.fetchConcretePours(activeBranchId),
           () => contractorService.fetchSubcontractors(activeBranchId),
           () => contractorService.fetchEquipmentLogs(activeBranchId),
-          () => contractorService.fetchAvenants(activeBranchId),
-          () => contractorService.fetchTenders(activeBranchId),
-          () => contractorService.fetchBankGuarantees(activeBranchId),
-          () => contractorService.fetchSiteMaterials(activeBranchId),
-          () => contractorService.fetchMaterialRequisitions(activeBranchId),
-          () => contractorService.fetchSubcontractorStatements(activeBranchId),
-          () => contractorService.fetchDailyWorkerPayrolls(activeBranchId),
-          () => contractorService.fetchPlanningTasks(activeBranchId),
-          () => contractorService.fetchSafetyIncidents(activeBranchId),
-          () => contractorService.fetchCacobatphDossiers(activeBranchId),
-          () => contractorService.fetchQuickQuotes(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_avenants') ? Promise.resolve([]) : contractorService.fetchAvenants(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_tenders') ? Promise.resolve([]) : contractorService.fetchTenders(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_bank_guarantees') ? Promise.resolve([]) : contractorService.fetchBankGuarantees(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_materials') ? Promise.resolve([]) : contractorService.fetchSiteMaterials(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_material_requisitions') ? Promise.resolve([]) : contractorService.fetchMaterialRequisitions(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_subcontract_claims') ? Promise.resolve([]) : contractorService.fetchSubcontractorStatements(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_daily_worker_payrolls') ? Promise.resolve([]) : contractorService.fetchDailyWorkerPayrolls(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_planning_tasks') ? Promise.resolve([]) : contractorService.fetchPlanningTasks(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_safety_incidents') ? Promise.resolve([]) : contractorService.fetchSafetyIncidents(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_cacobatph_dossiers') ? Promise.resolve([]) : contractorService.fetchCacobatphDossiers(activeBranchId),
+          () => isPhase2_5TableQuarantined('btp_quick_quotes') ? Promise.resolve([]) : contractorService.fetchQuickQuotes(activeBranchId),
         ],
         4
       );
@@ -1155,7 +1156,7 @@ export const useContractorData = () => {
       'btp_cacobatph_dossiers',
       'btp_concrete_pours',
       'btp_quick_quotes',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
@@ -1316,6 +1317,7 @@ export const useContractorData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'btp_projects') {
         tasks.push(async () => {

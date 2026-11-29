@@ -45,6 +45,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { B2bEntityModal } from '../trading/B2bEntityModal';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -1052,10 +1053,7 @@ export const PosInventoryView: React.FC<any> = () => {
                     icon: <Truck size={14} />,
                     count: purchaseStats.pendingCount,
                   },
-                  {
-                    value: 'wms',
-                    label: 'WMS / FEFO',
-                  },
+                  ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
                 ]}
                 aria-label="POS Inventory Section Switcher"
               />
@@ -1082,7 +1080,7 @@ export const PosInventoryView: React.FC<any> = () => {
         }}
       />
 
-      {!isStaff && activeSubTab === 'wms' ? (
+      {!isStaff && isPhase2_5Enabled() && activeSubTab === 'wms' ? (
         <WmsWorkspace />
       ) : isStaff || activeSubTab === 'inventory' ? (
         <>

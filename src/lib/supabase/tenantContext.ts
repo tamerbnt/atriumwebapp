@@ -56,3 +56,32 @@ export function requireTenantContext(ctx: {
   }
   return { accountId, branchId };
 }
+
+export class ActorContextMissingError extends Error {
+  public readonly code = 'ACTOR_CONTEXT_MISSING' as const;
+
+  constructor(
+    message = 'ACTOR_CONTEXT_MISSING: Active authenticated staffId is required on write path.'
+  ) {
+    super(message);
+    this.name = 'ActorContextMissingError';
+  }
+}
+
+/**
+ * Resolves the first non-empty actor staffId across explicit candidates,
+ * or fails closed by throwing ActorContextMissingError.
+ */
+export function requireActorStaffId(
+  ...candidates: Array<string | null | undefined>
+): string {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+  throw new ActorContextMissingError(
+    'ACTOR_CONTEXT_MISSING: Missing staffId on write path; fallback actor assignment is disabled.'
+  );
+}
+

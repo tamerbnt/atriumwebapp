@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import {
   clearOfflineQueue,
   clearQuarantinedMutations,
@@ -30,6 +31,7 @@ function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumA
 
 describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Integration', () => {
   beforeEach(() => {
+    setPhase2_5EnabledForTests(true);
     clearOfflineQueue();
     clearQuarantinedMutations();
     if (typeof localStorage !== 'undefined') {
@@ -39,6 +41,10 @@ describe('Phase 2 Step 7 (6.8) — RBAC, Owner 2FA, PIN Lockout & Law 18-07 Inte
     setLanguageAction('en');
     const pinResult = loginWithPinAction('1234');
     expect(pinResult.success).toBe(true);
+  });
+
+  afterEach(() => {
+    setPhase2_5EnabledForTests(null);
   });
 
   it('configures RBAC cells and presets while protecting Owner governance from lockout', () => {

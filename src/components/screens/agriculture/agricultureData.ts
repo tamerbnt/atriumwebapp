@@ -27,6 +27,7 @@ import {
 import { isSupabaseConfigured, agricultureService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
+import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import {
   assertHarvestAllowedForParcel,
   computeCropCycleProfitability,
@@ -989,10 +990,10 @@ export const useAgricultureData = () => {
           () => agricultureService.fetchHarvestTickets(activeBranchId),
           () => agricultureService.fetchColdStorage(activeBranchId),
           () => agricultureService.fetchStockItems(activeBranchId),
-          () => agricultureService.fetchStockMovements(activeBranchId),
-          () => agricultureService.fetchHerdHealthEvents(activeBranchId),
-          () => agricultureService.fetchIrrigationSchedules(activeBranchId),
-          () => agricultureService.fetchTradeBatches(activeBranchId),
+          () => isPhase2_5TableQuarantined('agri_stock_movements') ? Promise.resolve([]) : agricultureService.fetchStockMovements(activeBranchId),
+          () => isPhase2_5TableQuarantined('agri_herd_health_events') ? Promise.resolve([]) : agricultureService.fetchHerdHealthEvents(activeBranchId),
+          () => isPhase2_5TableQuarantined('agri_irrigation_schedules') ? Promise.resolve([]) : agricultureService.fetchIrrigationSchedules(activeBranchId),
+          () => isPhase2_5TableQuarantined('agri_trade_batches') ? Promise.resolve([]) : agricultureService.fetchTradeBatches(activeBranchId),
         ],
         4
       );
@@ -1036,7 +1037,7 @@ export const useAgricultureData = () => {
       'agri_herd_health_events',
       'agri_irrigation_schedules',
       'agri_trade_batches',
-    ];
+    ].filter((tbl) => !isPhase2_5TableQuarantined(tbl));
 
     return realtimeService.subscribeTableChanges(watchedTables, (changedTables, deletedIdsByTable) => {
       const prune = <T extends { id: string }>(table: string, setter: Dispatch<SetStateAction<T[]>>) => {
@@ -1162,6 +1163,7 @@ export const useAgricultureData = () => {
     if (!isSupabaseConfigured()) return;
     let cancelled = false;
     const unsub = subscribeConcurrencyResolutions((evt) => {
+      if (isPhase2_5TableQuarantined(evt.table)) return;
       const tasks: Array<() => Promise<void>> = [];
       if (evt.table === 'agri_parcels') {
         tasks.push(async () => {

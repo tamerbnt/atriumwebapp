@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setPhase2_5EnabledForTests } from '../config/featureFlags.ts';
 import { FULL_16_VERTICAL_CATALOG } from './businessMapping.ts';
 import {
   COMING_SOON_TRADE_IDS,
@@ -19,6 +20,14 @@ import {
   computeHomeSetupProgress,
 } from './businessConfig.ts';
 import type { Business, SupportedLanguage } from '../types/index.ts';
+
+test.beforeEach(() => {
+  setPhase2_5EnabledForTests(true);
+});
+
+test.afterEach(() => {
+  setPhase2_5EnabledForTests(null);
+});
 
 const EXPECTED_COMING_SOON_TRADES = [
   'trade_dental_clinic',
