@@ -1,10 +1,17 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import {
+  PAYROLL_CALCULATION_VERSION,
   calculateIrg2022,
   calculateAlgerianGrossToNet,
   numberToAlgerianWordsFR,
+  roundPayrollAmount,
+  computeWorkingDaysInMonth,
+  resolveEffectiveAttendanceByDate,
+  evaluateStaffPayrollHolds,
+  allocateNextStaffMatricule,
 } from './algerianPayroll.ts';
+import type { StaffAttendanceLogRecord } from '../types/index.ts';
 
 describe('Algerian Statutory Payroll Engine', () => {
   it('IRG 2022: Exempts incomes <= 30,000 DZD completely', () => {
@@ -148,5 +155,149 @@ describe('Algerian Statutory Payroll Engine', () => {
     assert.strictEqual(legacy.rateBasis, 'legacy');
     assert.strictEqual(legacy.rateSetId, null);
     assert.deepStrictEqual(legacy.missingStatutoryParams, ['snmg_dzd']);
+  });
+
+  it('Stage 1: Removes fabricated 250/600/4000/22 defaults, computes calendar Sun-Thu days, and blocks missing baseSalary', () => {
+    // Feb 2026 has 28 days (Sun..Thu = 20 days); Mar 2026 has 31 days (Sun..Thu = 23 days)
+    assert.strictEqual(computeWorkingDaysInMonth(2, 2026), 20);
+    assert.strictEqual(computeWorkingDaysInMonth(3, 2026), 23);
+
+    const res = calculateAlgerianGrossToNet({
+      baseSalary: 40000,
+      periodMonth: 2,
+      periodYear: 2026,
+      overtimeHours50: 2,
+    });
+    // Zero Panier (600) or Transport (4000) injected automatically
+    assert.deepStrictEqual(res.primesNonImposables, []);
+    assert.strictEqual(res.totalPrimesNonImposables, 0);
+    assert.strictEqual(res.standardDays, 20);
+    // Hourly rate derived from baseSalary / (standardDays * 8) = 40000 / 160 = 250; NOT when baseSalary differs:
+    const res48k = calculateAlgerianGrossToNet({
+      baseSalary: 48000,
+      periodMonth: 2,
+      periodYear: 2026,
+      overtimeHours50: 1,
+    });
+    assert.strictEqual(res48k.hourlyRate, 300); // 48000 / (20 * 8), never hardcoded 250
+    assert.strictEqual(res48k.calculationVersion, PAYROLL_CALCULATION_VERSION);
+    assert.ok(res48k.warnings.includes('rounding_mode_unverified'));
+    assert.ok(res48k.warnings.includes('allowances_not_configured'));
+
+    // Missing/zero base salary blocks calculation cleanly
+    const blocked = calculateAlgerianGrossToNet({
+      baseSalary: 0,
+      periodMonth: 2,
+      periodYear: 2026,
+      advancesDeducted: 5000,
+    });
+    assert.strictEqual(blocked.isBlocked, true);
+    assert.deepStrictEqual(blocked.holdReasons, ['missing_base_salary']);
+    assert.strictEqual(blocked.netAPayer, 0);
+    assert.strictEqual(blocked.acomptesDeduits, 0);
+    assert.strictEqual(blocked.advanceCarryover, 5000);
+  });
+
+  it('Stage 1: roundPayrollAmount supports half_away_from_zero, half_even, floor, and ceil', () => {
+    assert.strictEqual(roundPayrollAmount(100.5, 'half_away_from_zero'), 101);
+    assert.strictEqual(roundPayrollAmount(100.5, 'half_even'), 100);
+    assert.strictEqual(roundPayrollAmount(101.5, 'half_even'), 102);
+    assert.strictEqual(roundPayrollAmount(100.9, 'floor'), 100);
+    assert.strictEqual(roundPayrollAmount(100.1, 'ceil'), 101);
+  });
+
+  it('Stage 1: resolveEffectiveAttendanceByDate honors latest append-only entry and evaluateStaffPayrollHolds flags all hold cases', () => {
+    const logs: StaffAttendanceLogRecord[] = [
+      {
+        id: 'a1',
+        staffId: 'stf_x',
+        staffName: 'Karim',
+        staffRole: 'Coach',
+        timestamp: '2026-02-10T08:00:00Z',
+        date: '2026-02-10',
+        type: 'in',
+        method: 'manual',
+        notes: '[GRID_STATUS:present]',
+        dayStatus: 'present',
+      },
+      {
+        id: 'a2',
+        staffId: 'stf_x',
+        staffName: 'Karim',
+        staffRole: 'Coach',
+        timestamp: '2026-02-10T09:00:00Z',
+        date: '2026-02-10',
+        type: 'in',
+        method: 'manual',
+        notes: '[GRID_STATUS:absent_unjustified]',
+        dayStatus: 'absent_unjustified',
+      },
+    ];
+    const resolved = resolveEffectiveAttendanceByDate(logs, 'stf_x');
+    assert.strictEqual(resolved.get('2026-02-10')?.status, 'absent_unjustified');
+
+    const holdAtt = evaluateStaffPayrollHolds({
+      member: { id: 'stf_x', salary: 50000, status: 'active', hireDate: '2025-01-01' },
+      periodMonth: 2,
+      periodYear: 2026,
+      attendanceLogs: logs,
+    });
+    assert.strictEqual(holdAtt.isBlocked, true);
+    assert.ok(holdAtt.holdReasons.includes('absent_unjustified_logged'));
+
+    const holdMidHireExitFrozen = evaluateStaffPayrollHolds({
+      member: {
+        id: 'stf_y',
+        salary: 0,
+        status: 'frozen',
+        hireDate: '2026-02-10',
+        terminationDate: '2026-02-20',
+        notes: 'Unpaid leave approved',
+      },
+      periodMonth: 2,
+      periodYear: 2026,
+      attendanceLogs: [],
+    });
+    assert.strictEqual(holdMidHireExitFrozen.isBlocked, true);
+    assert.ok(holdMidHireExitFrozen.holdReasons.includes('missing_base_salary'));
+    assert.ok(holdMidHireExitFrozen.holdReasons.includes('status_frozen'));
+    assert.ok(holdMidHireExitFrozen.holdReasons.includes('mid_month_hire'));
+    assert.ok(holdMidHireExitFrozen.holdReasons.includes('mid_month_exit'));
+    assert.ok(holdMidHireExitFrozen.holdReasons.includes('unpaid_leave_logged'));
+  });
+
+  it('Stage 1: allocateNextStaffMatricule assigns per-business sequential MAT-NNNN without MAT-GYM- prefixes', () => {
+    const used = new Set<string>();
+    const staff = [
+      { id: 's1', businessId: 'b1', matricule: undefined },
+      { id: 's2', businessId: 'b1', matricule: 'MAT-GYM-LEGACY' },
+      { id: 's3', businessId: 'b1', matricule: 'MAT-0004' },
+    ];
+    const m1 = allocateNextStaffMatricule({
+      member: staff[0],
+      allStaff: staff,
+      allSlips: [],
+      allocatedThisRun: used,
+      businessId: 'b1',
+    });
+    const m2 = allocateNextStaffMatricule({
+      member: staff[1],
+      allStaff: staff,
+      allSlips: [],
+      allocatedThisRun: used,
+      businessId: 'b1',
+    });
+    const m3 = allocateNextStaffMatricule({
+      member: staff[2],
+      allStaff: staff,
+      allSlips: [],
+      allocatedThisRun: used,
+      businessId: 'b1',
+    });
+    assert.strictEqual(m1, 'MAT-0005');
+    assert.strictEqual(m2, 'MAT-0006');
+    assert.strictEqual(m3, 'MAT-0004');
+    assert.ok(!m1.includes('MAT-GYM'));
+    assert.ok(!m2.includes('MAT-GYM'));
   });
 });

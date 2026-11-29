@@ -491,6 +491,7 @@ export const MembershipStaffView: React.FC<any> = () => {
             onOpenKiosk={() => foundation.setIsPointageScannerOpen(true)}
             onPunchStaff={foundation.handlePunchPointage}
             onManualLog={foundation.logStaffAttendanceManual}
+            onSetDayStatus={foundation.setStaffAttendanceDayStatus}
             language={language}
           />
         </ScreenPod>

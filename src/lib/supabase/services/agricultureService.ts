@@ -2,6 +2,7 @@ import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client'
 import { enqueueMutation } from '../offlineQueue';
 import { fetchAllPages } from '../pagination';
 import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { requireActorStaffId } from '../tenantContext';
 import {
   unpackAgriMetaCompat,
   evaluateMilkingBatchCompliance,
@@ -144,7 +145,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           name: row.name,
           code: row.parcel_code,
           tenureType: row.tenure_type || meta.tenureType,
@@ -248,7 +249,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           parcelId: row.parcel_id,
           cropName: row.crop_name,
           variety: variety || legacy?.variety || '',
@@ -367,7 +368,7 @@ export const agricultureService = {
             accountId: row.account_id,
             businessId: row.business_id,
             branchId: row.branch_id,
-            staffId: row.staff_id || 'staff_01',
+            staffId: row.staff_id || '',
             parcelId: row.parcel_id || meta.parcelId || '',
             cropCycleId: row.crop_cycle_id || meta.cropCycleId || undefined,
             treatmentDate: row.application_date,
@@ -456,7 +457,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           earTagNumber: row.ear_tag,
           nameOrNumber: row.name_or_number || legacy?.nameOrNumber || row.ear_tag,
           breed: breed || legacy?.breed || 'Holstein',
@@ -563,7 +564,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           sessionDate: row.milking_date,
           sessionPeriod: row.session_period === 'Soir' ? 'evening' : 'morning',
           totalTankLiters: Number(row.volume_liters || legacy?.totalTankLiters || 0),
@@ -590,7 +591,7 @@ export const agricultureService = {
             row.onil_total_subsidy_centimes != null
               ? fromCentimes(row.onil_total_subsidy_centimes)
               : legacy?.onilTotalSubsidyDzd ?? Math.round(conforming * rate),
-          operatorStaffId: row.staff_id || 'staff_01',
+          operatorStaffId: row.staff_id || '',
           isTankApproved: Boolean(row.is_tank_approved),
           isDiscarded: Boolean(row.is_discarded),
           tankRejectionReason: row.tank_rejection_reason || undefined,
@@ -644,7 +645,7 @@ export const agricultureService = {
       density: rec.density ?? null,
       onil_subsidy_rate_centimes: toCentimes(rec.onilSubsidyRateDzd || 12),
       onil_total_subsidy_centimes: toCentimes(check.onilSubsidyDzd),
-      operator_staff_id: toValidUuid(rec.operatorStaffId || rec.staffId || 'staff_01'),
+      operator_staff_id: toValidUuid(requireActorStaffId(rec.operatorStaffId, rec.staffId)),
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('agri_milking_logs', payload, {
       expectedVersion: rec.version,
@@ -689,7 +690,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           ticketNumber: row.ticket_code || plain || legacy?.ticketNumber || `PB-${row.id.slice(0, 6)}`,
           ticketCode: row.ticket_code || plain || legacy?.ticketCode,
           buyerName: row.buyer_name || legacy?.buyerName || '',
@@ -838,7 +839,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           fullName: row.full_name || legacy?.fullName || '',
           ninOrIdCard: row.nin_or_id_card || legacy?.ninOrIdCard,
           workerType: (row.worker_type || plain || legacy?.workerType || 'seasonal_piecework') as AgriWorker['workerType'],
@@ -917,7 +918,7 @@ export const agricultureService = {
           accountId: row.account_id,
           businessId: row.business_id,
           branchId: row.branch_id,
-          staffId: row.staff_id || 'staff_01',
+          staffId: row.staff_id || '',
           workerId: row.worker_id || legacy?.workerId || '',
           workerName: row.worker_name || plain || legacy?.workerName || '',
           parcelId: row.parcel_id || legacy?.parcelId || '',
@@ -938,7 +939,7 @@ export const agricultureService = {
               : legacy?.netDueDzd ?? Number(row.total_amount_dzd || 0),
           isPaid: row.is_paid ?? legacy?.isPaid ?? row.payment_status === 'Paid',
           paidAt: row.paid_at || legacy?.paidAt,
-          supervisorStaffId: row.supervisor_staff_id || row.staff_id || legacy?.supervisorStaffId || 'staff_01',
+          supervisorStaffId: row.supervisor_staff_id || row.staff_id || legacy?.supervisorStaffId || '',
           version: row.version != null ? Number(row.version) : legacy?.version,
           createdAt: row.created_at,
         };

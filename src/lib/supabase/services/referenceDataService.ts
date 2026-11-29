@@ -56,6 +56,8 @@ export interface StatutoryRateSet {
   overtimeMultiplier100: number | null;
   tvaRates: number[] | null;
   timbreConfig: TimbreConfigJson | null;
+  roundingMode?: 'half_away_from_zero' | 'half_even' | 'floor' | 'ceil' | null;
+  roundingModeVerified?: boolean;
   notes: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -79,6 +81,7 @@ export interface CreateStatutoryRateVersionInput {
   overtimeMultiplier100: number | null;
   tvaRates: number[] | null;
   timbreConfig: TimbreConfigJson | null;
+  roundingMode?: 'half_away_from_zero' | 'half_even' | 'floor' | 'ceil' | null;
   notes?: string | null;
 }
 
@@ -149,8 +152,10 @@ export function getLocalCodeBaselineStatutoryRate(): StatutoryRateSet {
       ],
       art_317_over_limit: { rate: 0.01, max_dzd: 2500 },
     },
+    roundingMode: 'half_away_from_zero',
+    roundingModeVerified: false,
     notes:
-      'Unverified code baseline (effective date unknown; snmg_dzd intentionally NULL). Seeded strictly from existing code (algerianPayroll.ts, rules.ts) pending platform-admin verification.',
+      'Unverified code baseline (effective date unknown; snmg_dzd intentionally NULL; rounding_mode half_away_from_zero unverified). Seeded strictly from existing code (algerianPayroll.ts, rules.ts) pending platform-admin verification.',
     createdBy: null,
     createdAt: '',
     updatedAt: '',
@@ -247,6 +252,14 @@ function mapStatutoryRateRow(row: any): StatutoryRateSet {
       row.overtime_multiplier_100 != null ? Number(row.overtime_multiplier_100) : null,
     tvaRates: Array.isArray(row.tva_rates) ? row.tva_rates.map(Number) : null,
     timbreConfig: row.timbre_config ?? null,
+    roundingMode:
+      row.rounding_mode === 'half_even' ||
+      row.rounding_mode === 'floor' ||
+      row.rounding_mode === 'ceil' ||
+      row.rounding_mode === 'half_away_from_zero'
+        ? row.rounding_mode
+        : 'half_away_from_zero',
+    roundingModeVerified: row.verification_status === 'verified',
     notes: row.notes ?? null,
     createdBy: row.created_by ?? null,
     createdAt: row.created_at,
@@ -376,6 +389,7 @@ export const referenceDataService = {
         overtime_multiplier_100: input.overtimeMultiplier100,
         tva_rates: input.tvaRates,
         timbre_config: input.timbreConfig,
+        rounding_mode: input.roundingMode || 'half_away_from_zero',
         notes: input.notes ?? null,
         created_by: userData?.user?.id ?? null,
       };

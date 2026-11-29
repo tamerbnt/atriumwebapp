@@ -35,6 +35,9 @@ jobs:
       - name: Run Phase 1 CI guards (strict enforcement)
         run: npm run ci:guards
 
+      - name: Run Phase 1 CI guard self-tests (12 mutation probes)
+        run: npm run ci:guards:self-test
+
       - name: Run Phase 5 Schema-Drift CI check
         run: npm run ci:schema-drift
 

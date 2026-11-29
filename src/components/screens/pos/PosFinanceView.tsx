@@ -130,14 +130,16 @@ export const PosFinanceView: React.FC = () => {
     () => posCashSessions.find((cs) => cs.status === 'open') || null,
     [posCashSessions]
   );
-  const [openingFloatInput, setOpeningFloatInput] = useState<number>(() =>
-    openSession ? centimesToDzd(openSession.openingFloatCentimes) : 15000
+  const [openingFloatInput, setOpeningFloatInput] = useState<string>(() =>
+    openSession ? String(centimesToDzd(openSession.openingFloatCentimes)) : ''
   );
   useEffect(() => {
     if (openSession) {
-      setOpeningFloatInput(centimesToDzd(openSession.openingFloatCentimes));
+      setOpeningFloatInput(String(centimesToDzd(openSession.openingFloatCentimes)));
     }
   }, [openSession?.id, openSession?.openingFloatCentimes]);
+  const [drawerFloatError, setDrawerFloatError] = useState<string | null>(null);
+  const [expenseFormError, setExpenseFormError] = useState<string | null>(null);
 
   const [actualCashInput, setActualCashInput] = useState<string>('');
   const [isZReportOpen, setIsZReportOpen] = useState(false);
@@ -175,7 +177,7 @@ export const PosFinanceView: React.FC = () => {
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [expPayee, setExpPayee] = useState('');
   const [expCategory, setExpCategory] = useState<PosExpense['category']>('Supplies');
-  const [expAmount, setExpAmount] = useState<number>(1500);
+  const [expAmount, setExpAmount] = useState<string>('');
   const [expMethod, setExpMethod] = useState<'Cash' | 'Card' | 'BaridiMob'>('Cash');
   const [expNotes, setExpNotes] = useState('');
 
@@ -208,9 +210,10 @@ export const PosFinanceView: React.FC = () => {
     );
   }, [posCashMovements, openSession]);
 
+  const parsedOpeningFloat = parseFloat(openingFloatInput);
   const openingFloatCentimes = openSession
     ? openSession.openingFloatCentimes
-    : dzdToCentimes(Math.max(0, openingFloatInput || 0));
+    : dzdToCentimes(Number.isFinite(parsedOpeningFloat) && parsedOpeningFloat >= 0 ? parsedOpeningFloat : 0);
   const openingFloat = centimesToDzd(openingFloatCentimes);
 
   const financeTotals = useMemo(() => {
@@ -328,10 +331,26 @@ export const PosFinanceView: React.FC = () => {
   }, [filteredExpenses, pinnedExpenseIds, sortBy, sortDir, branchesById, currentBranch, language]);
 
   const handleOpenDrawerSession = useCallback(() => {
+    setDrawerFloatError(null);
+    const parsed = parseFloat(openingFloatInput);
+    if (!openingFloatInput.trim() || !Number.isFinite(parsed) || parsed < 0) {
+      const msg = isAr
+        ? 'يرجى إدخال الرصيد الافتتاحي للصندوق (0 أو أكثر) قبل الفتح.'
+        : isEn
+        ? 'Please enter an explicit opening cash float (0 or greater) before opening the drawer.'
+        : 'Veuillez saisir le fond de caisse initial (0 ou plus) avant d’ouvrir la caisse.';
+      setDrawerFloatError(msg);
+      showToast({
+        type: 'warning',
+        title: isEn ? 'Opening Float Required' : 'Fond de Caisse Requis',
+        message: msg,
+      });
+      return;
+    }
     openPosCashSession({
-      openingFloatCentimes: dzdToCentimes(Math.max(0, openingFloatInput || 0)),
+      openingFloatCentimes: dzdToCentimes(parsed),
     });
-  }, [openPosCashSession, openingFloatInput]);
+  }, [openPosCashSession, openingFloatInput, isAr, isEn]);
 
   const executeCloseAndIssueZReport = useCallback(
     async (variancePinVerified: boolean) => {
@@ -372,7 +391,22 @@ export const PosFinanceView: React.FC = () => {
 
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!expPayee.trim() || expAmount <= 0) return;
+    setExpenseFormError(null);
+    const parsedAmount = parseFloat(expAmount);
+    if (!expPayee.trim() || !expAmount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      const msg = isAr
+        ? 'يرجى إدخال اسم المستفيد ومبلغ صرف صحيح أكبر من الصفر.'
+        : isEn
+        ? 'Please enter a payee and a positive payout amount.'
+        : 'Veuillez saisir un bénéficiaire et un montant positif.';
+      setExpenseFormError(msg);
+      showToast({
+        type: 'warning',
+        title: isEn ? 'Invalid Cash Payout' : 'Sortie de Caisse Invalide',
+        message: msg,
+      });
+      return;
+    }
 
     addPosCashMovement({
       sessionId: openSession?.id,
@@ -380,13 +414,14 @@ export const PosFinanceView: React.FC = () => {
       category: expCategory,
       paymentMethod: expMethod,
       direction: 'out',
-      amountCentimes: dzdToCentimes(expAmount),
+      amountCentimes: dzdToCentimes(parsedAmount),
       notes: expNotes.trim() || undefined,
     });
 
     setExpPayee('');
-    setExpAmount(1500);
+    setExpAmount('');
     setExpNotes('');
+    setExpenseFormError(null);
     setIsExpenseModalOpen(false);
   };
 
@@ -720,11 +755,20 @@ export const PosFinanceView: React.FC = () => {
               <input
                 type="number"
                 disabled={Boolean(openSession)}
+                placeholder="DZD"
                 value={openingFloatInput}
-                onChange={(e) => setOpeningFloatInput(parseFloat(e.target.value) || 0)}
+                onChange={(e) => {
+                  setOpeningFloatInput(e.target.value);
+                  setDrawerFloatError(null);
+                }}
                 className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white disabled:opacity-65 focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
               />
             </label>
+            {drawerFloatError && !openSession && (
+              <span role="alert" data-testid="pos-drawer-float-error" className="t-cap font-medium text-rose-600 dark:text-rose-400">
+                {drawerFloatError}
+              </span>
+            )}
             <label className="flex items-center gap-2 t-small font-semibold text-black/65 dark:text-white/70">
               <span>{isAr ? 'المعدود فعلياً:' : 'Espèces comptées:'}</span>
               <input
@@ -1072,7 +1116,12 @@ export const PosFinanceView: React.FC = () => {
         onClose={() => setIsExpenseModalOpen(false)}
         title={isAr ? 'تسجيل سحب نقدي من الصندوق' : isEn ? 'Record Petty Cash Expense' : 'Enregistrer une Sortie de Caisse'}
       >
-        <form onSubmit={handleAddExpense} className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+        <form onSubmit={handleAddExpense} noValidate className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+          {expenseFormError && (
+            <div role="alert" data-testid="pos-expense-form-error" className="p-2.5 rounded-[var(--r-ctl-sm,10px)] bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+              {expenseFormError}
+            </div>
+          )}
           <LabelInput
             field="Payee"
             label={isAr ? 'المستفيد / الجهة الموردة' : isEn ? 'Payee / Supplier' : 'Bénéficiaire / Fournisseur'}
@@ -1090,8 +1139,8 @@ export const PosFinanceView: React.FC = () => {
               label={isAr ? 'المبلغ (د.ج)' : isEn ? 'Amount (DZD)' : 'Montant (DZD)'}
               type="number"
               required
-              value={expAmount ? String(expAmount) : ''}
-              onChange={(v) => setExpAmount(parseFloat(v) || 0)}
+              value={expAmount}
+              onChange={setExpAmount}
               width="100%"
               height={40}
               corner={12}

@@ -107,7 +107,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [walkInName, setWalkInName] = useState('');
   const [walkInPhone, setWalkInPhone] = useState('');
-  const [walkInAmount, setWalkInAmount] = useState('500');
+  const [walkInAmount, setWalkInAmount] = useState('');
+  const [walkInFormError, setWalkInFormError] = useState<string | null>(null);
   const [walkInPaymentMethod, setWalkInPaymentMethod] = useState('cash');
   const [applyTimbreFiscal, setApplyTimbreFiscal] = useState(true);
   const [lastPrintedTicket, setLastPrintedTicket] = useState<any>(null);
@@ -303,6 +304,22 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     async (e: React.FormEvent) => {
       e.preventDefault();
       if (isCreatingWalkIn) return;
+      setWalkInFormError(null);
+      const parsedAmount = parseFloat(walkInAmount);
+      if (!walkInName.trim() || !walkInAmount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+        const msg = isRtl
+          ? 'يرجى إدخال اسم الزائر ومبلغ الحصة أكبر من الصفر.'
+          : language === 'en'
+          ? 'Please enter visitor name and a positive day-pass amount (DZD).'
+          : 'Veuillez saisir le nom du visiteur et un tarif de séance positif (DZD).';
+        setWalkInFormError(msg);
+        showToast?.({
+          type: 'warning',
+          title: isRtl ? 'بيانات غير مكتملة' : language === 'en' ? 'Validation Required' : 'Saisie Requise',
+          message: msg,
+        });
+        return;
+      }
       const activeAccountId = (account?.id || currentBranch?.accountId || '').trim();
       const activeBusinessId = (currentBusinessId || currentBranch?.businessId || '').trim();
       const activeBranchId = (currentBranchId || currentBranch?.id || '').trim();
@@ -342,7 +359,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           return;
         }
 
-        const amountNum = parseFloat(walkInAmount) || 500;
+        const amountNum = parsedAmount;
         const dayPassCalc = evaluateDayPassTotals({
           baseAmountDzd: amountNum,
           paymentMethod: walkInPaymentMethod,
@@ -360,7 +377,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           branchId: activeBranchId,
           staffId: currentUser?.id || '',
           ticketNumber: seqRes.data.formattedNumber,
-          clientName: walkInName.trim() || (isRtl ? 'زبون غير مسجل' : 'Client Séance Libre'),
+          clientName: walkInName.trim(),
           phone: walkInPhone.trim() || undefined,
           amountDzd: amountNum,
           paymentMethod: walkInPaymentMethod,
@@ -372,6 +389,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         setIsWalkInModalOpen(false);
         setWalkInName('');
         setWalkInPhone('');
+        setWalkInAmount('');
+        setWalkInFormError(null);
         playChime('success');
       } finally {
         setIsCreatingWalkIn(false);
@@ -959,7 +978,12 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   ✕
                 </button>
               </div>
-              <form onSubmit={handleCreateWalkIn} className="space-y-4">
+              <form onSubmit={handleCreateWalkIn} noValidate className="space-y-4">
+                {walkInFormError && (
+                  <div role="alert" data-testid="gym-walkin-form-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+                    {walkInFormError}
+                  </div>
+                )}
                 <LabelInput
                   label={isRtl ? 'اسم الزائر' : 'Nom du visiteur'}
                   value={walkInName}

@@ -47,6 +47,7 @@ import {
   runWithConcurrency,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
@@ -61,10 +62,10 @@ function mergeMfgById<T extends { id: string }>(localItems: T[], remoteItems: T[
 export const INITIAL_BOMS: ManufacturingBom[] = [
   {
     id: 'bom_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     finishedProductId: 'prod_table_01',
     finishedProductName: 'Table Réunion Chêne Massif 3.2m',
     bomCode: 'BOM-TAB-01',
@@ -88,10 +89,10 @@ export const INITIAL_BOMS: ManufacturingBom[] = [
   },
   {
     id: 'bom_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     finishedProductId: 'prod_chaise_01',
     finishedProductName: 'Chaise Ergonomique Coque Polypropylène',
     bomCode: 'BOM-CHAIR-04',
@@ -114,10 +115,10 @@ export const INITIAL_BOMS: ManufacturingBom[] = [
   },
   {
     id: 'bom_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     finishedProductId: 'prod_porte_01',
     finishedProductName: 'Porte Blindée Acier A2P 210x90cm (Sur-Mesure MTO)',
     bomCode: 'BOM-DOOR-02',
@@ -140,10 +141,10 @@ export const INITIAL_BOMS: ManufacturingBom[] = [
   },
   {
     id: 'bom_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     finishedProductId: 'prod_textile_01',
     finishedProductName: 'Blouson de Travail Haute Visibilité Bicolor (Textile)',
     bomCode: 'BOM-TEXT-05',
@@ -168,10 +169,10 @@ export const INITIAL_BOMS: ManufacturingBom[] = [
 export const INITIAL_ORDERS: ManufacturingOrder[] = [
   {
     id: 'of_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     orderNumber: 'OF-2026-0089',
     bomId: 'bom_01',
     productName: 'Table Réunion Chêne Massif 3.2m',
@@ -192,10 +193,10 @@ export const INITIAL_ORDERS: ManufacturingOrder[] = [
   },
   {
     id: 'of_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     orderNumber: 'OF-2026-0090',
     bomId: 'bom_02',
     productName: 'Chaise Ergonomique Coque Polypropylène',
@@ -216,10 +217,10 @@ export const INITIAL_ORDERS: ManufacturingOrder[] = [
   },
   {
     id: 'of_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     orderNumber: 'OF-2026-0091',
     bomId: 'bom_03',
     productName: 'Porte Blindée Acier A2P 210x90cm (Sur-Mesure MTO)',
@@ -240,10 +241,10 @@ export const INITIAL_ORDERS: ManufacturingOrder[] = [
   },
   {
     id: 'of_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     orderNumber: 'OF-2026-0092',
     bomId: 'bom_04',
     productName: 'Blouson de Travail Haute Visibilité Bicolor (Textile)',
@@ -264,10 +265,10 @@ export const INITIAL_ORDERS: ManufacturingOrder[] = [
   },
   {
     id: 'of_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     orderNumber: 'OF-2026-0093',
     bomId: 'bom_02',
     productName: 'Chaise Ergonomique Coque Polypropylène',
@@ -288,10 +289,10 @@ export const INITIAL_ORDERS: ManufacturingOrder[] = [
   },
   {
     id: 'of_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     orderNumber: 'OF-2026-0094',
     bomId: 'bom_01',
     productName: 'Table Réunion Chêne Massif 3.2m',
@@ -315,10 +316,10 @@ export const INITIAL_ORDERS: ManufacturingOrder[] = [
 export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   {
     id: 'raw_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-WD-01',
     name: 'Bois Chêne Brut Séché 50mm',
     category: 'Wood',
@@ -335,10 +336,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-STL-01',
     name: 'Tube Acier Rectangulaire 60x40',
     category: 'Metals',
@@ -356,10 +357,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-STL-02',
     name: 'Piètement Acier Poudré Noir',
     category: 'Metals',
@@ -376,10 +377,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-CHM-01',
     name: 'Vernis Polyuréthane Mat',
     category: 'Chemicals',
@@ -396,10 +397,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-PLS-01',
     name: 'Granulés Polypropylène Vierge',
     category: 'Plastics',
@@ -416,10 +417,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-TXT-01',
     name: 'Tissu Coton/Polyester Haute Visibilité',
     category: 'Textiles',
@@ -436,10 +437,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_07',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-TXT-02',
     name: 'Bande Réfléchissante 50mm 3M',
     category: 'Textiles',
@@ -456,10 +457,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
   },
   {
     id: 'raw_08',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'RAW-HDW-01',
     name: 'Visserie & Fixations Zinguées',
     category: 'Hardware',
@@ -479,10 +480,10 @@ export const INITIAL_RAW_MATERIALS: RawMaterialStockItem[] = [
 export const INITIAL_VOUCHERS: MaterialTransferVoucher[] = [
   {
     id: 'v_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     voucherNumber: 'BSM-2026-0042',
     voucherType: 'BonDeSortie',
     orderId: 'of_01',
@@ -498,10 +499,10 @@ export const INITIAL_VOUCHERS: MaterialTransferVoucher[] = [
   },
   {
     id: 'v_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     voucherNumber: 'BR-2026-0019',
     voucherType: 'BonDeReception',
     recipientStaffName: 'M. Amine Toumi (Magasinier Principal)',
@@ -514,10 +515,10 @@ export const INITIAL_VOUCHERS: MaterialTransferVoucher[] = [
   },
   {
     id: 'v_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     voucherNumber: 'BSM-2026-0043',
     voucherType: 'BonDeSortie',
     orderId: 'of_04',
@@ -533,10 +534,10 @@ export const INITIAL_VOUCHERS: MaterialTransferVoucher[] = [
   },
   {
     id: 'v_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     voucherNumber: 'BT-2026-0008',
     voucherType: 'BonDeTransfert',
     recipientStaffName: 'M. Rachid Larbi (Chef Atelier Métallerie)',
@@ -552,10 +553,10 @@ export const INITIAL_VOUCHERS: MaterialTransferVoucher[] = [
 export const INITIAL_QC_RECORDS: QualityInspectionRecord[] = [
   {
     id: 'qc_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     inspectionNumber: 'QC-2026-00084',
     orderId: 'of_02',
     orderNumber: 'OF-2026-0090',
@@ -578,10 +579,10 @@ export const INITIAL_QC_RECORDS: QualityInspectionRecord[] = [
   },
   {
     id: 'qc_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     inspectionNumber: 'QC-2026-00085',
     orderId: 'of_06',
     orderNumber: 'OF-2026-0094',
@@ -604,10 +605,10 @@ export const INITIAL_QC_RECORDS: QualityInspectionRecord[] = [
   },
   {
     id: 'qc_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     inspectionNumber: 'QC-2026-00086',
     orderId: 'of_05',
     orderNumber: 'OF-2026-0093',
@@ -632,10 +633,10 @@ export const INITIAL_QC_RECORDS: QualityInspectionRecord[] = [
 export const INITIAL_MFG_MACHINES: MfgMachineAsset[] = [
   {
     id: 'wc_decoupe',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     code: 'CNC-01',
     name: 'Centre Usinage CNC 5 Axes (Bois & Alu)',
     department: 'Découpe & Usinage',
@@ -653,10 +654,10 @@ export const INITIAL_MFG_MACHINES: MfgMachineAsset[] = [
   },
   {
     id: 'wc_injection',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     code: 'INJ-350T',
     name: 'Presse Injection Plastique 350T',
     department: 'Plasturgie',
@@ -673,10 +674,10 @@ export const INITIAL_MFG_MACHINES: MfgMachineAsset[] = [
   },
   {
     id: 'wc_piquage',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     code: 'TEX-LINE-02',
     name: 'Ligne Piqueuses Industrielles Double Entraînement',
     department: 'Confection Textile',
@@ -697,10 +698,10 @@ export const INITIAL_MFG_MACHINES: MfgMachineAsset[] = [
 export const INITIAL_MFG_MAINTENANCE: MfgMachineMaintenanceLog[] = [
   {
     id: 'mnt_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     ticketNumber: 'MNT-2026-00001',
     machineId: 'wc_injection',
     machineName: 'Presse Injection Plastique 350T',
@@ -720,10 +721,10 @@ export const INITIAL_MFG_MAINTENANCE: MfgMachineMaintenanceLog[] = [
 export const INITIAL_MFG_ALERTS: MfgAlertRecord[] = [
   {
     id: 'andn_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     alertNumber: 'ANDN-2026-00001',
     alertType: 'MaintenanceDue',
     severity: 'warning',
@@ -740,10 +741,10 @@ export const INITIAL_MFG_ALERTS: MfgAlertRecord[] = [
 export const INITIAL_FINISHED_GOODS: MfgFinishedGoodsLot[] = [
   {
     id: 'pfg_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     lotNumber: 'PFG-2026-00001',
     sku: 'FIN-CHAIR-04',
     productName: 'Chaise Ergonomique Coque Polypropylène',
@@ -765,10 +766,10 @@ export const INITIAL_FINISHED_GOODS: MfgFinishedGoodsLot[] = [
   },
   {
     id: 'pfg_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     lotNumber: 'PFG-2026-00002',
     sku: 'FIN-CHAIR-04',
     productName: 'Chaise Ergonomique Coque Polypropylène',
@@ -791,11 +792,11 @@ export const INITIAL_FINISHED_GOODS: MfgFinishedGoodsLot[] = [
 export const INITIAL_SESSION_LOGS: WorkstationSessionLog[] = [
   {
     id: 'wsl_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_manufacturing',
     branchId: 'branch_manufacturing_main',
-    staffId: 'staff_01',
-    operatorStaffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
+    operatorStaffId: DEMO_SEED_STAFF_ID,
     operatorName: 'Karim Belkacem (Opérateur CNC)',
     pinVerified: true,
     pinVerifiedAt: '2026-05-24T08:00:00Z',
@@ -834,10 +835,10 @@ export const INITIAL_CUTTING_PLANS: MfgCuttingPlan[] = (() => {
   return [
     {
       id: 'cut_01',
-      accountId: 'acc_01',
+      accountId: DEMO_SEED_ACCOUNT_ID,
       businessId: 'biz_manufacturing',
       branchId: 'branch_manufacturing_main',
-      staffId: 'staff_01',
+      staffId: DEMO_SEED_STAFF_ID,
       planNumber: 'CUT-2026-00001',
       title: 'Débit Profilé Aluminium Série 60 — Lot Hydra',
       tradeCategory: 'Aluminum',
@@ -877,7 +878,7 @@ export const useManufacturingData = () => {
       accountId:
         (item as { accountId?: string }).accountId ||
         currentAccountId ||
-        (isDemoModeEnabled() ? 'acc_01' : ''),
+        '',
     }) as T;
 
   const [boms, setBoms] = useState<ManufacturingBom[]>(() => {
@@ -1838,7 +1839,7 @@ export const useManufacturingData = () => {
       qcId: `qc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       ncrNumber: `NCR-${year}-${String(seq).padStart(4, '0')}`,
       inspectionNumber: `QC-REB-${year}-${String(seq).padStart(4, '0')}`,
-      accountId: currentAccountId || (isDemoModeEnabled() ? 'acc_01' : ''),
+      accountId: currentAccountId || '',
       businessId: currentBusinessId || 'biz_manufacturing',
       branchId: activeBranchId,
       staffId: currentStaffId || '',
@@ -1916,7 +1917,7 @@ export const useManufacturingData = () => {
       (o) => o.id === scopedLog.orderId || o.orderNumber === scopedLog.orderNumber
     );
     if (targetOrder) {
-      const hourlyRateDzd = targetMachine?.hourlyCostDzd || 2800;
+      const hourlyRateDzd = Number(targetMachine?.hourlyCostDzd || 0);
       const addedLaborCentimes = roundHalfAwayFromZero(
         dzdToCentimes(hourlyRateDzd) * (Math.max(0, scopedLog.durationSeconds) / 3600)
       );

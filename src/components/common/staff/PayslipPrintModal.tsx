@@ -60,8 +60,11 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
   };
 
   const amountInWords = slip ? numberToAlgerianWordsFR(slip.netAPayer) : '';
+  const isBlockedSlip = slip ? Boolean(slip.isBlocked || slip.manualCalculationRequired) : false;
   const isUnverifiedRate = slip ? slip.rateSnapshot?.verificationStatus !== 'verified' : false;
   const isLegacyBasis = slip ? slip.rateBasis !== 'versioned' : false;
+  const roundingMode = slip?.roundingMode || slip?.rateSnapshot?.roundingMode || 'half_away_from_zero';
+  const isRoundingUnverified = slip ? !slip.rateSnapshot?.roundingModeVerified : false;
 
   return (
     <KineticModalShell
@@ -88,6 +91,14 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
               <span className="t-label text-[var(--text-2)] dark:text-white/75">
                 {slip.periodLabel}
               </span>
+              {isBlockedSlip && (
+                <span
+                  data-testid="payslip-print-blocked-badge"
+                  className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
+                >
+                  {isAr ? 'حساب يدوي مطلوب — موقوف' : isEn ? 'Manual calculation required · Blocked' : 'Calcul manuel requis · Bloqué'}
+                </span>
+              )}
               {isUnverifiedRate && (
                 <span className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                   <AlertTriangle className="w-3 h-3" />
@@ -97,6 +108,11 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
               {isLegacyBasis && (
                 <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[#F3EDE7] text-[var(--text-2)] dark:bg-[#2B2825] dark:text-white/75">
                   Legacy basis
+                </span>
+              )}
+              {isRoundingUnverified && (
+                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                  Rounding ({roundingMode}) unverified
                 </span>
               )}
             </div>
@@ -130,9 +146,28 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
             <div className="inline-block px-[var(--s4,16px)] py-[var(--s1,4px)] bg-black text-white t-btn rounded-[var(--r-check,6px)]">
               Bulletin de Paie · {slip.periodLabel}
             </div>
-            {(isUnverifiedRate || isLegacyBasis) && (
+            {(isUnverifiedRate || isLegacyBasis || isRoundingUnverified) && (
               <p className="t-cap text-amber-800 font-medium">
-                {isUnverifiedRate ? 'Rates not verified' : ''}{isUnverifiedRate && isLegacyBasis ? ' · ' : ''}{isLegacyBasis ? 'Legacy basis' : ''}
+                {[
+                  isUnverifiedRate ? 'Rates not verified' : '',
+                  isLegacyBasis ? 'Legacy basis' : '',
+                  isRoundingUnverified ? `Rounding (${roundingMode}) unverified` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
+            {isBlockedSlip && (
+              <p
+                data-testid="payslip-print-blocked-banner"
+                className="t-cap text-rose-800 font-semibold bg-rose-50 border border-rose-200 px-3 py-1.5 rounded"
+              >
+                {isAr
+                  ? 'تنبيه: هذا الموظف موقوف — حساب يدوي مطلوب قبل الاعتماد.'
+                  : isEn
+                  ? 'Manual calculation required · Automated payroll calculation blocked for this employee.'
+                  : 'Calcul manuel requis · Calcul automatisé bloqué pour ce collaborateur.'}
+                {slip.holdReasons && slip.holdReasons.length > 0 ? ` (${slip.holdReasons.join(', ')})` : ''}
               </p>
             )}
           </div>

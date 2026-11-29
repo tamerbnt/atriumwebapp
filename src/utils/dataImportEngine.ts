@@ -1202,7 +1202,7 @@ export function buildSampleCsvForEntity(entityType: ImportEntityType): string {
     if (f.kind === 'phone') return '+213550112233';
     if (f.kind === 'email') return 'contact@example.dz';
     if (f.kind === 'date') return '2026-11-01';
-    if (f.kind === 'nif') return '001916001234567';
+    if (f.kind === 'nif') return '000000000000000';
     if (f.kind === 'number') return '1500';
     if (f.kind === 'integer') return '10';
     if (f.key === 'wilayaCode') return '16';

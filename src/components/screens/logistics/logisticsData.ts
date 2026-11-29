@@ -30,6 +30,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, logisticsService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
@@ -72,10 +73,10 @@ const daysAgoIso = (daysAgo: number, timeUtc = '09:00:00Z'): string => {
 const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   {
     id: 'ship_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88912',
     merchantName: 'Boutique E-commerce Électro SARL',
     recipientName: 'Abdelkader Meziani',
@@ -95,10 +96,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88913',
     merchantName: 'Cosmétique Bio Alger',
     recipientName: 'Amina Saidi',
@@ -118,10 +119,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88914',
     merchantName: 'Mode & Tissus Constantine',
     recipientName: 'Karim Bouzid',
@@ -141,10 +142,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88915',
     merchantName: 'Quincaillerie & Outillage Sétif',
     recipientName: 'Youcef Hamdi',
@@ -164,10 +165,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88916',
     merchantName: 'High-Tech Phone Bab Ezzouar',
     recipientName: 'Lina Cherif',
@@ -185,10 +186,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88917',
     merchantName: 'Artisanat & Décoration Blida',
     recipientName: 'Omar Benyahia',
@@ -207,10 +208,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_07',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88918',
     merchantName: 'Librairie Universitaire Alger',
     recipientName: 'Pr. Mourad Kaci',
@@ -230,10 +231,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_08',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88919',
     merchantName: 'Dattes & Terroir Sud Tolga',
     recipientName: 'Bilal Hadjadj',
@@ -253,10 +254,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_09',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88920',
     merchantName: 'Chaussures & Maroquinerie Tlemcen',
     recipientName: 'Samir Mansouri',
@@ -275,10 +276,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_10',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88921',
     merchantName: 'Bijoux & Accessoires Didouche',
     recipientName: 'Fatma Zohra Bensaada',
@@ -296,10 +297,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_11',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88922',
     merchantName: 'Pièces Auto Express Oued Smar',
     recipientName: 'Khaled Djerba',
@@ -318,10 +319,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
   },
   {
     id: 'ship_12',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     trackingCode: 'ATR-EXP-88923',
     merchantName: 'Sahara Equipement Sud',
     recipientName: 'Tahar Ag Othman',
@@ -344,10 +345,10 @@ const INITIAL_SHIPMENTS: LogisticsShipment[] = [
 const INITIAL_BAGS: TransportBag[] = [
   {
     id: 'bag_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     bagCode: 'BAG-16-ORN-0042',
     originHubWilaya: 16,
     destinationHubWilaya: 31,
@@ -360,10 +361,10 @@ const INITIAL_BAGS: TransportBag[] = [
   },
   {
     id: 'bag_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     bagCode: 'BAG-16-CST-0019',
     originHubWilaya: 16,
     destinationHubWilaya: 25,
@@ -376,10 +377,10 @@ const INITIAL_BAGS: TransportBag[] = [
   },
   {
     id: 'bag_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     bagCode: 'BAG-16-STF-0033',
     originHubWilaya: 16,
     destinationHubWilaya: 19,
@@ -391,10 +392,10 @@ const INITIAL_BAGS: TransportBag[] = [
   },
   {
     id: 'bag_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     bagCode: 'BAG-16-SUD-0005',
     originHubWilaya: 16,
     destinationHubWilaya: 30,
@@ -409,10 +410,10 @@ const INITIAL_BAGS: TransportBag[] = [
 const INITIAL_MANIFESTS: LogisticsManifest[] = [
   {
     id: 'man_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     manifestNumber: 'LVR-2026-041',
     driverName: 'Farid Belhadj',
     driverPhone: '0550 77 66 55',
@@ -435,10 +436,10 @@ const INITIAL_MANIFESTS: LogisticsManifest[] = [
   },
   {
     id: 'man_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     manifestNumber: 'LVR-2026-042',
     driverName: 'Hamid Benali',
     driverPhone: '0661 22 33 44',
@@ -461,10 +462,10 @@ const INITIAL_MANIFESTS: LogisticsManifest[] = [
   },
   {
     id: 'man_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     manifestNumber: 'LVR-2026-043',
     driverName: 'Sofiane Merzoug',
     driverPhone: '0770 55 44 33',
@@ -490,10 +491,10 @@ const INITIAL_MANIFESTS: LogisticsManifest[] = [
 const INITIAL_DISCHARGES: CourierCashDischarge[] = [
   {
     id: 'dech_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    cashierStaffId: 'staff_01',
+    cashierStaffId: DEMO_SEED_STAFF_ID,
     courierStaffId: 'staff_driver_01',
     manifestId: 'man_02',
     dischargeNumber: 'DECH-2026-0891',
@@ -515,10 +516,10 @@ const INITIAL_DISCHARGES: CourierCashDischarge[] = [
   },
   {
     id: 'dech_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    cashierStaffId: 'staff_01',
+    cashierStaffId: DEMO_SEED_STAFF_ID,
     courierStaffId: 'staff_driver_02',
     manifestId: 'man_01',
     dischargeNumber: 'DECH-2026-0892',
@@ -543,10 +544,10 @@ const INITIAL_DISCHARGES: CourierCashDischarge[] = [
 const INITIAL_REMITTANCES: MerchantRemittanceBatch[] = [
   {
     id: 'rem_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     batchNumber: 'LOT-CCP-2026-01',
     merchantName: 'Boutique E-commerce Électro SARL',
     ccpAccount: '0012345678',
@@ -561,10 +562,10 @@ const INITIAL_REMITTANCES: MerchantRemittanceBatch[] = [
   },
   {
     id: 'rem_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     batchNumber: 'LOT-CCP-2026-02',
     merchantName: 'Cosmétique Bio Alger',
     ccpAccount: '0023456789',
@@ -581,7 +582,7 @@ const INITIAL_REMITTANCES: MerchantRemittanceBatch[] = [
 const INITIAL_VEHICLE_LOGS: LogisticsVehicleLog[] = [
   {
     id: 'vlog_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     vehiclePlate: '01452-120-16',
@@ -595,7 +596,7 @@ const INITIAL_VEHICLE_LOGS: LogisticsVehicleLog[] = [
   },
   {
     id: 'vlog_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     vehiclePlate: '12490-120-25',
@@ -612,7 +613,7 @@ const INITIAL_VEHICLE_LOGS: LogisticsVehicleLog[] = [
 const INITIAL_CARRIER_INTEGRATIONS: LogisticsCarrierIntegration[] = [
   {
     id: 'int_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     storeName: 'Boutique E-commerce Électro SARL',
@@ -625,7 +626,7 @@ const INITIAL_CARRIER_INTEGRATIONS: LogisticsCarrierIntegration[] = [
   },
   {
     id: 'int_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     storeName: 'Cosmétique Bio Alger',
@@ -641,7 +642,7 @@ const INITIAL_CARRIER_INTEGRATIONS: LogisticsCarrierIntegration[] = [
 const INITIAL_FREIGHT_WAYBILLS: LogisticsFreightWaybill[] = [
   {
     id: 'frt_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     waybillNumber: 'FRT-2026-00001',
@@ -665,7 +666,7 @@ const INITIAL_FREIGHT_WAYBILLS: LogisticsFreightWaybill[] = [
 const INITIAL_MOVING_QUOTES: LogisticsMovingQuote[] = [
   {
     id: 'mov_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     quoteNumber: 'DEV-2026-00001',
@@ -690,7 +691,7 @@ const INITIAL_MOVING_QUOTES: LogisticsMovingQuote[] = [
 const INITIAL_COLD_CHAIN_LOGS: LogisticsColdChainLog[] = [
   {
     id: 'cold_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     vehiclePlate: '08821-121-16',
@@ -708,7 +709,7 @@ const INITIAL_COLD_CHAIN_LOGS: LogisticsColdChainLog[] = [
 const INITIAL_CUSTOMS_DOSSIERS: LogisticsCustomsDossier[] = [
   {
     id: 'cust_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     dossierNumber: 'D10-2026-00001',
@@ -729,7 +730,7 @@ const INITIAL_CUSTOMS_DOSSIERS: LogisticsCustomsDossier[] = [
 const INITIAL_TOWING_DISPATCHES: LogisticsTowingDispatch[] = [
   {
     id: 'tow_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     dispatchNumber: 'TOW-2026-00001',
@@ -750,7 +751,7 @@ const INITIAL_TOWING_DISPATCHES: LogisticsTowingDispatch[] = [
 const INITIAL_PARCEL_EVENTS: LogisticsParcelEvent[] = [
   {
     id: 'evt_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_logistics',
     branchId: 'branch_logistics_main',
     parcelId: 'ship_01',
@@ -797,7 +798,7 @@ export const useLogisticsData = () => {
       accountId:
         (item as { accountId?: string }).accountId ||
         currentAccountId ||
-        (isDemoModeEnabled() ? 'acc_01' : ''),
+        '',
       businessId: (item as { businessId?: string }).businessId || currentBusinessId || 'biz_logistics',
       branchId: (item as { branchId?: string }).branchId || activeBranchId,
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',
@@ -1401,7 +1402,7 @@ export const useLogisticsData = () => {
 
   const depthCtx = useMemo(
     () => ({
-      accountId: currentAccountId || (isDemoModeEnabled() ? 'acc_01' : ''),
+      accountId: currentAccountId || '',
       businessId: activeBusinessId,
       branchId: activeBranchId,
       staffId: currentStaffId,

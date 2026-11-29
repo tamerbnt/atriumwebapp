@@ -36,6 +36,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, legalService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
@@ -50,10 +51,10 @@ function mergeLegalById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
 export const INITIAL_LEGAL_ENTITIES: LegalClientEntity[] = [
   {
     id: 'ent_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     clientType: 'personne_morale',
     nameFr: 'SARL Atlas Distribution & Logistique',
     nameAr: 'شركة أطلس للتوزيع واللوجستيك ذ.م.م',
@@ -71,10 +72,10 @@ export const INITIAL_LEGAL_ENTITIES: LegalClientEntity[] = [
   },
   {
     id: 'ent_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     clientType: 'personne_physique',
     nameFr: 'Hadj Amine Mansouri',
     nameAr: 'الحاج أمين منصوري',
@@ -91,10 +92,10 @@ export const INITIAL_LEGAL_ENTITIES: LegalClientEntity[] = [
   },
   {
     id: 'ent_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     clientType: 'personne_morale',
     nameFr: 'EURL Méditerranée Agro-Industrie',
     nameAr: 'مؤسسة البحر الأبيض المتوسط للصناعات الغذائية ذ.ش.و.ذ.م.م',
@@ -115,10 +116,10 @@ export const INITIAL_LEGAL_ENTITIES: LegalClientEntity[] = [
 export const INITIAL_MATTERS: LegalMatter[] = [
   {
     id: 'mat_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterNumber: 'DOS-2026-0091',
     title: 'Contentieux Commercial / Recouvrement Créance SARL Atlas c/ SPA BTP',
     titleAr: 'نزاع تجاري / تحصيل دين شركة أطلس ضد ش.ذ.أ للبناء',
@@ -142,10 +143,10 @@ export const INITIAL_MATTERS: LegalMatter[] = [
   },
   {
     id: 'mat_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterNumber: 'DOS-2026-0092',
     title: 'Règlement Successoral & Partage Immobilier Famille Mansouri',
     titleAr: 'تصفية تركة وقسمة عقارية لورثة المرحوم منصوري',
@@ -166,10 +167,10 @@ export const INITIAL_MATTERS: LegalMatter[] = [
   },
   {
     id: 'mat_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterNumber: 'DOS-2026-0093',
     title: 'Litige Social / Licenciement Abusif Boualem c/ EURL Agro',
     titleAr: 'نزاع عمالي / تسريح تعسفي بوعلام ضد مؤسسة أغرو',
@@ -194,10 +195,10 @@ export const INITIAL_MATTERS: LegalMatter[] = [
 export const INITIAL_HEARINGS: LegalHearing[] = [
   {
     id: 'hear_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterId: 'mat_01',
     matterNumber: 'DOS-2026-0091',
     matterTitle: 'Contentieux Commercial / Recouvrement Créance SARL Atlas c/ SPA BTP',
@@ -218,10 +219,10 @@ export const INITIAL_HEARINGS: LegalHearing[] = [
   },
   {
     id: 'hear_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterId: 'mat_03',
     matterNumber: 'DOS-2026-0093',
     matterTitle: 'Litige Social / Licenciement Abusif Boualem c/ EURL Agro',
@@ -244,10 +245,10 @@ export const INITIAL_HEARINGS: LegalHearing[] = [
 export const INITIAL_CPCA_DEADLINES: CPCADeadline[] = [
   {
     id: 'cpca_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterId: 'mat_01',
     caseNumber: '26/01482',
     courtJurisdiction: 'Tribunal de Sidi M\'Hamed',
@@ -267,10 +268,10 @@ export const INITIAL_CPCA_DEADLINES: CPCADeadline[] = [
   },
   {
     id: 'cpca_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterId: 'mat_03',
     caseNumber: '26/00889',
     courtJurisdiction: 'Tribunal de Dar El Beïda',
@@ -292,10 +293,10 @@ export const INITIAL_CPCA_DEADLINES: CPCADeadline[] = [
 export const INITIAL_NOTARY_DEEDS: NotaryDeed[] = [
   {
     id: 'deed_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     repertoireNumber: '2026/00142',
     repertoireIndex: 142,
     actType: 'vente_immobiliere',
@@ -331,10 +332,10 @@ export const INITIAL_NOTARY_DEEDS: NotaryDeed[] = [
   },
   {
     id: 'deed_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     repertoireNumber: '2026/00143',
     repertoireIndex: 143,
     actType: 'bail_commercial',
@@ -363,10 +364,10 @@ export const INITIAL_NOTARY_DEEDS: NotaryDeed[] = [
 export const INITIAL_ESCROW_ACCOUNTS: EscrowAccount[] = [
   {
     id: 'escrow_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterId: 'mat_01',
     matterReference: 'DOS-2026-0091',
     clientName: 'SARL Atlas Distribution',
@@ -402,10 +403,10 @@ export const INITIAL_ESCROW_ACCOUNTS: EscrowAccount[] = [
   },
   {
     id: 'escrow_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     matterId: 'mat_02',
     matterReference: 'DOS-2026-0092',
     clientName: 'Dr. Mourad Belkacem (Acquéreur)',
@@ -438,10 +439,10 @@ export const INITIAL_ESCROW_ACCOUNTS: EscrowAccount[] = [
 export const INITIAL_SCF_ENTRIES: SCFJournalEntry[] = [
   {
     id: 'scf_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     entryNumber: 'EC-2026-00411',
     journalCode: 'VE',
     date: '2026-05-02',
@@ -459,10 +460,10 @@ export const INITIAL_SCF_ENTRIES: SCFJournalEntry[] = [
   },
   {
     id: 'scf_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     entryNumber: 'EC-2026-00412',
     journalCode: 'CA',
     date: '2026-05-04',
@@ -483,10 +484,10 @@ export const INITIAL_SCF_ENTRIES: SCFJournalEntry[] = [
 export const INITIAL_CASH_RECEIPTS: CashReceipt[] = [
   {
     id: 'cr_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     receiptNumber: 'RC-2026-0118',
     clientName: 'Hadj Amine Mansouri',
     matterTitle: 'Dossier Successoral Mansouri',
@@ -500,10 +501,10 @@ export const INITIAL_CASH_RECEIPTS: CashReceipt[] = [
   },
   {
     id: 'cr_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_legal',
     branchId: 'branch_legal_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     receiptNumber: 'RC-2026-0119',
     clientName: 'Dr. Mourad Belkacem',
     matterTitle: 'Provision Acte Vente Notariée El Biar',
@@ -519,10 +520,10 @@ export const INITIAL_CASH_RECEIPTS: CashReceipt[] = [
 
 export const INITIAL_DAILY_CLOSURE: DailyCashClosure = {
   id: 'close_today',
-  accountId: 'acc_01',
+  accountId: DEMO_SEED_ACCOUNT_ID,
   businessId: 'biz_legal',
   branchId: 'branch_legal_main',
-  staffId: 'staff_01',
+  staffId: DEMO_SEED_STAFF_ID,
   closureDate: '2026-05-05',
   openingFloatDzd: 25000,
   totalCashReceivedDzd: 230200,
@@ -557,7 +558,7 @@ export const useLegalData = () => {
       accountId:
         (item as { accountId?: string }).accountId ||
         currentAccountId ||
-        (isDemoModeEnabled() ? 'acc_01' : ''),
+        '',
       businessId: (item as { businessId?: string }).businessId || currentBusinessId || 'biz_legal',
       branchId: (item as { branchId?: string }).branchId || activeBranchId,
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',

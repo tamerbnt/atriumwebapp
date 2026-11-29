@@ -26,6 +26,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, agricultureService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import {
@@ -52,10 +53,10 @@ function mergeAgriById<T extends { id: string }>(prev: T[], remote: T[]): T[] {
 export const INITIAL_PARCELS: AgriParcel[] = [
   {
     id: 'parc_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     name: 'Verger Nord - Orangers Thomson & Navel',
     code: 'P-01',
     tenureType: 'concession_loi_10_03',
@@ -78,10 +79,10 @@ export const INITIAL_PARCELS: AgriParcel[] = [
   },
   {
     id: 'parc_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     name: 'Bloc Serres Multi-Chapelles Maraîchage',
     code: 'P-02',
     tenureType: 'propriete_melk',
@@ -104,10 +105,10 @@ export const INITIAL_PARCELS: AgriParcel[] = [
   },
   {
     id: 'parc_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     name: 'Oliveraie Sud - Variété Chemlal & Sigoise',
     code: 'P-03',
     tenureType: 'concession_loi_10_03',
@@ -130,10 +131,10 @@ export const INITIAL_PARCELS: AgriParcel[] = [
   },
   {
     id: 'parc_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     name: 'Plaine Céréalière - Blé Dur Simeto',
     code: 'P-04',
     tenureType: 'concession_loi_10_03',
@@ -159,10 +160,10 @@ export const INITIAL_PARCELS: AgriParcel[] = [
 export const INITIAL_CYCLES: AgriCropCycle[] = [
   {
     id: 'cycle_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     parcelId: 'parc_02',
     cropName: 'Tomates Maraîchères',
     variety: 'Marmande & Calvi F1',
@@ -182,10 +183,10 @@ export const INITIAL_CYCLES: AgriCropCycle[] = [
   },
   {
     id: 'cycle_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     parcelId: 'parc_01',
     cropName: 'Oranges Thomson & Navel',
     variety: 'Thomson Navel',
@@ -204,10 +205,10 @@ export const INITIAL_CYCLES: AgriCropCycle[] = [
   },
   {
     id: 'cycle_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     parcelId: 'parc_04',
     cropName: 'Blé Dur Simeto (CCLS)',
     variety: 'Simeto Certifié',
@@ -229,10 +230,10 @@ export const INITIAL_CYCLES: AgriCropCycle[] = [
 export const INITIAL_TREATMENTS: AgriTreatmentLog[] = [
   {
     id: 'treat_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     parcelId: 'parc_02',
     cropCycleId: 'cycle_01',
     treatmentDate: '2026-05-02',
@@ -250,10 +251,10 @@ export const INITIAL_TREATMENTS: AgriTreatmentLog[] = [
   },
   {
     id: 'treat_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     parcelId: 'parc_01',
     cropCycleId: 'cycle_02',
     treatmentDate: '2026-05-12',
@@ -274,10 +275,10 @@ export const INITIAL_TREATMENTS: AgriTreatmentLog[] = [
 export const INITIAL_WORKERS: AgriWorker[] = [
   {
     id: 'wrk_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     fullName: 'Mohamed Belkacem',
     ninOrIdCard: '10982736152431',
     phone: '0550 12 34 56',
@@ -289,10 +290,10 @@ export const INITIAL_WORKERS: AgriWorker[] = [
   },
   {
     id: 'wrk_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     fullName: 'Youcef Benali',
     ninOrIdCard: '10483920194832',
     phone: '0661 98 76 54',
@@ -304,10 +305,10 @@ export const INITIAL_WORKERS: AgriWorker[] = [
   },
   {
     id: 'wrk_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     fullName: 'Rachid Tadjerouni',
     ninOrIdCard: '11982348576102',
     phone: '0770 45 67 89',
@@ -319,10 +320,10 @@ export const INITIAL_WORKERS: AgriWorker[] = [
   },
   {
     id: 'wrk_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     fullName: 'Kamel Ouali (Conducteur Tracteur)',
     ninOrIdCard: '10582910493821',
     phone: '0540 22 33 44',
@@ -337,10 +338,10 @@ export const INITIAL_WORKERS: AgriWorker[] = [
 export const INITIAL_POINTAGES: AgriDailyPointage[] = [
   {
     id: 'pnt_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     workerId: 'wrk_01',
     workerName: 'Mohamed Belkacem',
     parcelId: 'parc_02',
@@ -352,15 +353,15 @@ export const INITIAL_POINTAGES: AgriDailyPointage[] = [
     netDueDzd: 1820,
     isPaid: true,
     paidAt: '2026-05-18T18:00:00Z',
-    supervisorStaffId: 'staff_01',
+    supervisorStaffId: DEMO_SEED_STAFF_ID,
     createdAt: '2026-05-18T07:00:00Z',
   },
   {
     id: 'pnt_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     workerId: 'wrk_02',
     workerName: 'Youcef Benali',
     parcelId: 'parc_02',
@@ -372,15 +373,15 @@ export const INITIAL_POINTAGES: AgriDailyPointage[] = [
     netDueDzd: 2560,
     isPaid: true,
     paidAt: '2026-05-18T18:00:00Z',
-    supervisorStaffId: 'staff_01',
+    supervisorStaffId: DEMO_SEED_STAFF_ID,
     createdAt: '2026-05-18T07:00:00Z',
   },
   {
     id: 'pnt_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     workerId: 'wrk_03',
     workerName: 'Rachid Tadjerouni',
     parcelId: 'parc_02',
@@ -391,7 +392,7 @@ export const INITIAL_POINTAGES: AgriDailyPointage[] = [
     cashAdvancePaidDzd: 1000,
     netDueDzd: 1500,
     isPaid: false,
-    supervisorStaffId: 'staff_01',
+    supervisorStaffId: DEMO_SEED_STAFF_ID,
     createdAt: '2026-05-18T07:00:00Z',
   },
 ];
@@ -399,10 +400,10 @@ export const INITIAL_POINTAGES: AgriDailyPointage[] = [
 export const INITIAL_DAIRY_COWS: AgriDairyCow[] = [
   {
     id: 'cow_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     earTagNumber: 'DZ-16-10482',
     nameOrNumber: 'La Blanche 01',
     breed: 'Holstein',
@@ -418,10 +419,10 @@ export const INITIAL_DAIRY_COWS: AgriDairyCow[] = [
   },
   {
     id: 'cow_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     earTagNumber: 'DZ-16-10485',
     nameOrNumber: 'Rouge Montbéliarde',
     breed: 'Montbéliarde',
@@ -438,10 +439,10 @@ export const INITIAL_DAIRY_COWS: AgriDairyCow[] = [
   },
   {
     id: 'cow_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     earTagNumber: 'DZ-16-10490',
     nameOrNumber: 'Génisse Sétifienne',
     breed: 'Fleckvieh',
@@ -456,10 +457,10 @@ export const INITIAL_DAIRY_COWS: AgriDairyCow[] = [
   },
   {
     id: 'cow_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     earTagNumber: 'DZ-16-10499',
     nameOrNumber: 'Atlas Rustique',
     breed: 'Brune de l Atlas',
@@ -476,10 +477,10 @@ export const INITIAL_DAIRY_COWS: AgriDairyCow[] = [
 export const INITIAL_MILKING_RECORDS: AgriMilkingRecord[] = [
   {
     id: 'mlk_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sessionDate: '2026-05-18',
     sessionPeriod: 'morning',
     totalTankLiters: 480,
@@ -491,15 +492,15 @@ export const INITIAL_MILKING_RECORDS: AgriMilkingRecord[] = [
     fatContentMg: 35.4,
     onilSubsidyRateDzd: 12.0,
     onilTotalSubsidyDzd: 5472, // 456 * 12
-    operatorStaffId: 'staff_01',
+    operatorStaffId: DEMO_SEED_STAFF_ID,
     createdAt: '2026-05-18T07:30:00Z',
   },
   {
     id: 'mlk_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sessionDate: '2026-05-18',
     sessionPeriod: 'evening',
     totalTankLiters: 420,
@@ -511,7 +512,7 @@ export const INITIAL_MILKING_RECORDS: AgriMilkingRecord[] = [
     fatContentMg: 36.1,
     onilSubsidyRateDzd: 12.0,
     onilTotalSubsidyDzd: 4752, // 396 * 12
-    operatorStaffId: 'staff_01',
+    operatorStaffId: DEMO_SEED_STAFF_ID,
     createdAt: '2026-05-18T18:45:00Z',
   },
 ];
@@ -519,10 +520,10 @@ export const INITIAL_MILKING_RECORDS: AgriMilkingRecord[] = [
 export const INITIAL_WEIGHBRIDGE_TICKETS: AgriWeighbridgeTicket[] = [
   {
     id: 'pes_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     ticketNumber: 'PB-2026-0041',
     buyerName: 'Mandataire Gro-Fruits Eucalyptus (Farid B.)',
     truckPlate: '00142-126-16',
@@ -548,10 +549,10 @@ export const INITIAL_WEIGHBRIDGE_TICKETS: AgriWeighbridgeTicket[] = [
   },
   {
     id: 'pes_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     ticketNumber: 'PB-2026-0042',
     buyerName: 'Coopérative Céréalière CCLS Mitidja',
     truckPlate: '04890-124-09',
@@ -580,10 +581,10 @@ export const INITIAL_WEIGHBRIDGE_TICKETS: AgriWeighbridgeTicket[] = [
 export const INITIAL_COLD_STORAGE: AgriColdStorageChamber[] = [
   {
     id: 'cold_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     chamberCode: 'CF-01',
     name: 'Chambre Froide Agrumes Nord',
     targetTempC: 4.0,
@@ -599,10 +600,10 @@ export const INITIAL_COLD_STORAGE: AgriColdStorageChamber[] = [
   },
   {
     id: 'cold_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     chamberCode: 'CF-02',
     name: 'Tunnel Pré-Refroidissement Maraîchage',
     targetTempC: 8.0,
@@ -621,10 +622,10 @@ export const INITIAL_COLD_STORAGE: AgriColdStorageChamber[] = [
 export const INITIAL_STOCK_ITEMS: AgriStockItem[] = [
   {
     id: 'stk_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'ENG-NPK-15',
     name: 'Engrais NPK 15-15-15 Fertial',
     category: 'Engrais',
@@ -638,10 +639,10 @@ export const INITIAL_STOCK_ITEMS: AgriStockItem[] = [
   },
   {
     id: 'stk_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'SEM-TOM-F1',
     name: 'Semences Tomate Calvi F1 (Sachets 5000g)',
     category: 'Semences',
@@ -655,10 +656,10 @@ export const INITIAL_STOCK_ITEMS: AgriStockItem[] = [
   },
   {
     id: 'stk_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'ALM-BOV-VL',
     name: 'Concentré Vache Laitière VL-18 (ONAB)',
     category: 'Aliments Bétail',
@@ -672,10 +673,10 @@ export const INITIAL_STOCK_ITEMS: AgriStockItem[] = [
   },
   {
     id: 'stk_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     sku: 'CARB-GO-AG',
     name: 'Gasoil Agricole Tracteurs & Groupes',
     category: 'Carburant',
@@ -692,10 +693,10 @@ export const INITIAL_STOCK_ITEMS: AgriStockItem[] = [
 export const INITIAL_STOCK_MOVEMENTS: AgriStockMovement[] = [
   {
     id: 'mov_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     stockItemId: 'stk_01',
     itemName: 'Engrais NPK 15-15-15 Fertial',
     movementType: 'out',
@@ -711,10 +712,10 @@ export const INITIAL_STOCK_MOVEMENTS: AgriStockMovement[] = [
   },
   {
     id: 'mov_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     stockItemId: 'stk_04',
     itemName: 'Gasoil Agricole Tracteurs & Groupes',
     movementType: 'out',
@@ -733,10 +734,10 @@ export const INITIAL_STOCK_MOVEMENTS: AgriStockMovement[] = [
 export const INITIAL_HERD_HEALTH: AgriHerdHealthEvent[] = [
   {
     id: 'hlth_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     animalId: 'cow_02',
     earTagNumber: 'DZ-16-10485',
     eventType: 'antibiotic_treatment',
@@ -753,10 +754,10 @@ export const INITIAL_HERD_HEALTH: AgriHerdHealthEvent[] = [
   },
   {
     id: 'hlth_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     animalId: 'cow_01',
     earTagNumber: 'DZ-16-10482',
     eventType: 'vaccination',
@@ -775,10 +776,10 @@ export const INITIAL_HERD_HEALTH: AgriHerdHealthEvent[] = [
 export const INITIAL_IRRIGATION_SCHEDULES: AgriIrrigationSchedule[] = [
   {
     id: 'irr_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     parcelId: 'parc_02',
     parcelName: 'Bloc Serres Multi-Chapelles Maraîchage',
     cropCycleId: 'cycle_01',
@@ -798,10 +799,10 @@ export const INITIAL_IRRIGATION_SCHEDULES: AgriIrrigationSchedule[] = [
 export const INITIAL_TRADE_BATCHES: AgriTradeBatch[] = [
   {
     id: 'trd_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     tradeMode: 'poultry',
     batchCode: 'AVIC-2026-B1',
     title: 'Bâtiment A — Poulet de Chair Cobb 500',
@@ -821,10 +822,10 @@ export const INITIAL_TRADE_BATCHES: AgriTradeBatch[] = [
   },
   {
     id: 'trd_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_agri',
     branchId: 'branch_agri_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     tradeMode: 'olive_pressing',
     batchCode: 'HUIL-2026-07',
     title: 'Lot Extraction Huile Chemlal Première Pression',
@@ -872,7 +873,7 @@ export const useAgricultureData = () => {
       accountId:
         (item as { accountId?: string }).accountId ||
         currentAccountId ||
-        (isDemoModeEnabled() ? 'acc_01' : ''),
+        '',
       businessId: (item as { businessId?: string }).businessId || currentBusinessId || 'biz_agri',
       branchId: (item as { branchId?: string }).branchId || activeBranchId,
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',

@@ -11,6 +11,10 @@ import {
   Eye,
 } from 'lucide-react';
 import { StaffMember, StaffAttendanceDayStatus, StaffAttendanceLogRecord } from '../../../types/index';
+import {
+  formatGridStatusNotes,
+  resolveEffectiveAttendanceByDate,
+} from '../../../utils/algerianPayroll';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -38,6 +42,7 @@ interface StaffAttendanceSubViewProps {
   onOpenKiosk: () => void;
   onPunchStaff: (staffId: string) => void;
   onManualLog: (staffId: string, date: string, type: 'in' | 'out', time: string, notes?: string) => void;
+  onSetDayStatus?: (staffId: string, date: string, status: StaffAttendanceDayStatus) => void;
   language: string;
 }
 
@@ -47,6 +52,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
   onOpenKiosk,
   onPunchStaff,
   onManualLog,
+  onSetDayStatus,
   language,
 }) => {
   const isAr = language === 'ar';
@@ -92,34 +98,39 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
     return days;
   }, [currentWeekOffset]);
 
-  const [gridStatuses, setGridStatuses] = useState<Record<string, StaffAttendanceDayStatus>>({});
+  const effectiveAttendanceByStaff = useMemo(() => {
+    const map = new Map<string, Map<string, { status: StaffAttendanceDayStatus; log: StaffAttendanceLogRecord }>>();
+    for (const member of staffList) {
+      map.set(member.id, resolveEffectiveAttendanceByDate(attendanceLogs, member.id));
+    }
+    return map;
+  }, [attendanceLogs, staffList]);
 
   const getDayStatus = useCallback(
     (staffId: string, dateStr: string): StaffAttendanceDayStatus => {
-      const key = `${staffId}_${dateStr}`;
-      if (gridStatuses[key]) return gridStatuses[key];
+      const resolved = effectiveAttendanceByStaff.get(staffId)?.get(dateStr);
+      if (resolved) return resolved.status;
 
-      const hasPunch = attendanceLogs.some((l) => l.staffId === staffId && l.date === dateStr);
       const member = staffList.find((s) => s.id === staffId);
       if (member?.status === 'on_leave' || member?.status === 'vacation') return 'vacation';
-      if (hasPunch) return 'present';
-      if (member?.isClockedInToday && dateStr === new Date().toISOString().slice(0, 10)) return 'present';
-
-      const isPast = dateStr < new Date().toISOString().slice(0, 10);
-      return isPast ? 'present' : 'rest';
+      return 'rest';
     },
-    [gridStatuses, attendanceLogs, staffList]
+    [effectiveAttendanceByStaff, staffList]
   );
 
   const cycleDayStatus = useCallback(
     (staffId: string, dateStr: string) => {
-      const key = `${staffId}_${dateStr}`;
       const current = getDayStatus(staffId, dateStr);
       const order: StaffAttendanceDayStatus[] = ['present', 'late', 'half_day', 'absent_justified', 'absent_unjustified'];
-      const nextIdx = (order.indexOf(current) + 1) % order.length;
-      setGridStatuses((prev) => ({ ...prev, [key]: order[nextIdx] }));
+      const currentIdx = order.indexOf(current);
+      const nextStatus = order[(currentIdx + 1) % order.length];
+      if (onSetDayStatus) {
+        onSetDayStatus(staffId, dateStr, nextStatus);
+      } else {
+        onManualLog(staffId, dateStr, 'in', '08:00', formatGridStatusNotes(nextStatus));
+      }
     },
-    [getDayStatus]
+    [getDayStatus, onSetDayStatus, onManualLog]
   );
 
   const getStatusText = useCallback(

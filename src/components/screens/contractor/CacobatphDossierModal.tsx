@@ -32,21 +32,27 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 	}, [facilityStaff, project?.projectCode]);
 
 	const defaultDate = dailyLog?.date || new Date().toISOString().split("T")[0];
-	const [onmBulletin, setOnmBulletin] = useState(dailyLog?.onmBulletinReference || "ONM-METEO-DZ-2026-8841");
+	const [onmBulletin, setOnmBulletin] = useState(dailyLog?.onmBulletinReference || "");
 	const [startDate, setStartDate] = useState(defaultDate);
 	const [endDate, setEndDate] = useState(defaultDate);
-	const [weatherCondition, setWeatherCondition] = useState(dailyLog?.weather || "Pluvieux");
-	const [stoppageHours, setStoppageHours] = useState(String(dailyLog?.stoppageHours || 5));
-	const [workerCount, setWorkerCount] = useState(String(siteWorkers.length || 12));
-	const [cacobatphCenter, setCacobatphCenter] = useState("Agence Régionale Alger Centre");
+	const [weatherCondition, setWeatherCondition] = useState(dailyLog?.weather || "");
+	const [stoppageHours, setStoppageHours] = useState(dailyLog?.stoppageHours ? String(dailyLog.stoppageHours) : "");
+	const [workerCount, setWorkerCount] = useState(siteWorkers.length > 0 ? String(siteWorkers.length) : "");
+	const [cacobatphCenter, setCacobatphCenter] = useState("");
+	const [formError, setFormError] = useState<string | null>(null);
 
 	const handlePrint = () => {
 		window.print();
 	};
 
 	const handleValidateDossier = () => {
-		if (!onmBulletin.trim()) {
-			showToast(isAr ? "يرجى إدخال رقم النشرة الجوية الرسمية للديوان الوطني للأرصاد" : "Le numéro de bulletin météo ONM est obligatoire pour la CACOBATPH", "error");
+		setFormError(null);
+		if (!onmBulletin.trim() || !weatherCondition.trim() || !cacobatphCenter.trim()) {
+			const msg = isAr
+				? "يرجى إدخال رقم النشرة الجوية (ONM)، الحالة الجوية، ومركز CACOBATPH."
+				: "Le bulletin météo ONM, la condition météo et l'agence CACOBATPH sont obligatoires.";
+			setFormError(msg);
+			showToast(msg, "error");
 			return;
 		}
 		const targetProjectId = project?.id || 'proj_btp_01';
@@ -55,11 +61,20 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 			cacobatphDossiers
 		);
 		if (overlapCheck.invalidRange || overlapCheck.hasOverlap) {
+			setFormError(overlapCheck.message);
 			showToast(overlapCheck.message, "error");
 			return;
 		}
-		const countNum = Math.max(1, parseInt(workerCount, 10) || siteWorkers.length || 1);
-		const hoursNum = Math.max(1, parseFloat(stoppageHours) || 4);
+		const countNum = parseInt(workerCount, 10);
+		const hoursNum = parseFloat(stoppageHours);
+		if (!Number.isFinite(countNum) || countNum <= 0 || !Number.isFinite(hoursNum) || hoursNum <= 0) {
+			const msg = isAr
+				? "يرجى إدخال عدد ساعات التوقف وعدد العمال بشكل صحيح."
+				: "Saisissez un nombre d'heures d'arrêt et d'ouvriers valide.";
+			setFormError(msg);
+			showToast(msg, "error");
+			return;
+		}
 		const rawActorId = project?.staffId || currentUserId;
 		if (!rawActorId) {
 			showToast(isAr ? "يجب تسجيل دخول موظف نشط لإيداع ملف CACOBATPH" : "Un acteur personnel authentifié est requis pour le dossier CACOBATPH", "error");
@@ -160,6 +175,11 @@ export const CacobatphDossierModal: React.FC<CacobatphDossierModalProps> = ({ is
 </div>
 </div>
 <div className="space-y-3 pt-2 border-t border-black/[0.10] print:hidden">
+{formError && (
+<div role="alert" data-testid="cacobatph-form-error" className="p-2.5 rounded-[var(--r-ctl-sm,10px)] bg-rose-50 border border-rose-300 t-small text-rose-700 font-medium">
+{formError}
+</div>
+)}
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
 <LabelInput field="cacoStartDate" width="100%" height={40} corner={12} label={isAr ? "من تاريخ" : "Date début arrêt"} type="date" value={startDate} onChange={setStartDate} required />
 <LabelInput field="cacoEndDate" width="100%" height={40} corner={12} label={isAr ? "إلى تاريخ" : "Date fin arrêt"} type="date" value={endDate} onChange={setEndDate} required />

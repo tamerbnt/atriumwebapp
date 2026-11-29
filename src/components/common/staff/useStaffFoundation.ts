@@ -79,6 +79,7 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
     approveStaffPayrollRun,
     markStaffPayrollSlipPaid,
     logStaffAttendanceManual,
+    setStaffAttendanceDayStatus,
     executePayrollMigrationBackfill,
   } = useAtriumActions();
 
@@ -613,6 +614,7 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
     approveStaffPayrollRun,
     markStaffPayrollSlipPaid,
     logStaffAttendanceManual,
+    setStaffAttendanceDayStatus,
     executePayrollMigrationBackfill,
     effectiveStatutoryRate,
     currentBusiness,

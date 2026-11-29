@@ -74,10 +74,12 @@ export const MandateModal: React.FC<MandateModalProps> = ({
   const [ownerFullName, setOwnerFullName] = useState(activeProp?.ownerName || '');
   const [ownerPhone, setOwnerPhone] = useState(activeProp?.ownerPhone || '');
   const [ownerNationalId, setOwnerNationalId] = useState(activeProp?.ownerNationalId || '');
-  const [ownerIdIssueDate, setOwnerIdIssueDate] = useState('2021-05-10');
-  const [ownerIdIssueDaira, setOwnerIdIssueDaira] = useState('Alger');
-  const [askingPriceDzd, setAskingPriceDzd] = useState(activeProp?.priceDzd || 15000000);
-  const [minimumAcceptablePriceDzd, setMinimumAcceptablePriceDzd] = useState(activeProp ? Math.round(activeProp.priceDzd * 0.95) : 14250000);
+  const [ownerIdIssueDate, setOwnerIdIssueDate] = useState('');
+  const [ownerIdIssueDaira, setOwnerIdIssueDaira] = useState('');
+  const [askingPriceDzd, setAskingPriceDzd] = useState(activeProp?.priceDzd ? String(activeProp.priceDzd) : '');
+  const [minimumAcceptablePriceDzd, setMinimumAcceptablePriceDzd] = useState(
+    activeProp?.priceDzd ? String(Math.round(activeProp.priceDzd * 0.95)) : ''
+  );
   const [commissionMode, setCommissionMode] = useState<'DecreeTranches' | 'FlatPercent' | 'FixedAmount'>('DecreeTranches');
   const [commissionRatePercent, setCommissionRatePercent] = useState(defaultSaleCommission);
   const [commissionPayer, setCommissionPayer] = useState<'Seller' | 'Buyer' | 'Split50_50'>('Split50_50');
@@ -87,6 +89,7 @@ export const MandateModal: React.FC<MandateModalProps> = ({
   const [secondaryAgentId, setSecondaryAgentId] = useState('');
   const [primarySplitPct, setPrimarySplitPct] = useState('100');
   const [notes, setNotes] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -97,10 +100,10 @@ export const MandateModal: React.FC<MandateModalProps> = ({
     setOwnerFullName(nextProp?.ownerName || '');
     setOwnerPhone(nextProp?.ownerPhone || '');
     setOwnerNationalId(nextProp?.ownerNationalId || '');
-    setOwnerIdIssueDate('2021-05-10');
-    setOwnerIdIssueDaira('Alger');
-    setAskingPriceDzd(nextProp?.priceDzd || 15000000);
-    setMinimumAcceptablePriceDzd(nextProp ? Math.round(nextProp.priceDzd * 0.95) : 14250000);
+    setOwnerIdIssueDate('');
+    setOwnerIdIssueDaira('');
+    setAskingPriceDzd(nextProp?.priceDzd ? String(nextProp.priceDzd) : '');
+    setMinimumAcceptablePriceDzd(nextProp?.priceDzd ? String(Math.round(nextProp.priceDzd * 0.95)) : '');
     setCommissionMode('DecreeTranches');
     setCommissionRatePercent(defaultSaleCommission);
     setCommissionPayer('Split50_50');
@@ -110,13 +113,16 @@ export const MandateModal: React.FC<MandateModalProps> = ({
     setSecondaryAgentId('');
     setPrimarySplitPct('100');
     setNotes('');
+    setFormError(null);
   }, [isOpen, selectedProperty]);
 
   const start = new Date(startDate);
   start.setMonth(start.getMonth() + Number(durationMonths));
   const endDate = Number.isNaN(start.getTime()) ? startDate : start.toISOString().split('T')[0];
 
-  const commissionCalc = calculateMandateCommission(askingPriceDzd, commissionMode, commissionRatePercent, 0, configuredTvaRate);
+  const parsedAskingPrice = parseFloat(askingPriceDzd) || 0;
+  const parsedMinPrice = parseFloat(minimumAcceptablePriceDzd) || 0;
+  const commissionCalc = calculateMandateCommission(parsedAskingPrice, commissionMode, commissionRatePercent, 0, configuredTvaRate);
   const overlapCheck = useMemo(
     () =>
       checkExclusiveMandateOverlap(existingMandates, {
@@ -144,14 +150,36 @@ export const MandateModal: React.FC<MandateModalProps> = ({
     if (chosen) {
       setOwnerFullName(chosen.ownerName);
       setOwnerPhone(chosen.ownerPhone);
-      setAskingPriceDzd(chosen.priceDzd);
-      setMinimumAcceptablePriceDzd(Math.round(chosen.priceDzd * 0.95));
+      setAskingPriceDzd(chosen.priceDzd ? String(chosen.priceDzd) : '');
+      setMinimumAcceptablePriceDzd(chosen.priceDzd ? String(Math.round(chosen.priceDzd * 0.95)) : '');
       if (chosen.ownerNationalId) setOwnerNationalId(chosen.ownerNationalId);
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+    if (!ownerFullName.trim() || !ownerPhone.trim() || !ownerNationalId.trim()) {
+      const msg = isAr
+        ? 'يرجى إدخال الاسم والهاتف ورقم التعريف الوطني للمالك.'
+        : isEn
+        ? 'Owner full name, phone, and national ID are required.'
+        : 'Le nom, téléphone et N° CNI du mandant sont obligatoires.';
+      setFormError(msg);
+      showToast({ type: 'error', title: isEn ? 'Missing Owner Identity' : 'Identité Mandant Requise', message: msg });
+      return;
+    }
+    if (!askingPriceDzd.trim() || parsedAskingPrice <= 0) {
+      const msg = isAr
+        ? 'يرجى إدخال السعر المطلوب بالدينار.'
+        : isEn
+        ? 'Please enter a valid positive asking price (DZD).'
+        : 'Veuillez saisir un prix demandé positif (DZD).';
+      setFormError(msg);
+      showToast({ type: 'error', title: isEn ? 'Asking Price Required' : 'Prix Demandé Requis', message: msg });
+      return;
+    }
+
     const activeAccountId = (activeProp?.accountId || currentBranch?.accountId || account?.id || '').trim();
     const activeBranchId = (activeProp?.branchId || currentBranch?.id || '').trim();
     if (!activeAccountId || !activeBranchId) {
@@ -215,10 +243,10 @@ export const MandateModal: React.FC<MandateModalProps> = ({
       ownerFullName: ownerFullName.trim(),
       ownerPhone: ownerPhone.trim(),
       ownerNationalId: ownerNationalId.trim(),
-      ownerIdIssueDate,
-      ownerIdIssueDaira,
-      askingPriceDzd: Number(askingPriceDzd) || 0,
-      minimumAcceptablePriceDzd: Number(minimumAcceptablePriceDzd) || 0,
+      ownerIdIssueDate: ownerIdIssueDate.trim(),
+      ownerIdIssueDaira: ownerIdIssueDaira.trim(),
+      askingPriceDzd: parsedAskingPrice,
+      minimumAcceptablePriceDzd: parsedMinPrice,
       commissionCalculationMode: commissionMode,
       commissionRatePercent: commissionMode === 'FlatPercent' ? commissionRatePercent : undefined,
       commissionEstimatedHtDzd: commissionCalc.baseHt,
@@ -263,7 +291,12 @@ export const MandateModal: React.FC<MandateModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-6">
+          {formError && (
+            <div role="alert" data-testid="mandate-form-error" className="p-3 rounded-[var(--r-ctl,12px)] bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+              {formError}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <LabelSelect
               label="Bien Immobilier Rattaché"
@@ -307,8 +340,8 @@ export const MandateModal: React.FC<MandateModalProps> = ({
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <LabelInput type="number" label="Prix Demandé Mandant (DZD)" value={askingPriceDzd} onChange={(v) => setAskingPriceDzd(Number(v))} required />
-            <LabelInput type="number" label="Prix Seuil Minimal Acceptable (DZD)" value={minimumAcceptablePriceDzd} onChange={(v) => setMinimumAcceptablePriceDzd(Number(v))} />
+            <LabelInput type="number" label="Prix Demandé Mandant (DZD)" value={askingPriceDzd} onChange={setAskingPriceDzd} required />
+            <LabelInput type="number" label="Prix Seuil Minimal Acceptable (DZD)" value={minimumAcceptablePriceDzd} onChange={setMinimumAcceptablePriceDzd} />
             <LabelSelect
               label="Mode Calcul Commission"
               value={commissionMode}

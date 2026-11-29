@@ -15,6 +15,7 @@ import {
   runWithConcurrency,
 } from '../../../lib/supabase/index';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_OWNER_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import type { GarageTechCommission } from '../../../types';
@@ -377,10 +378,10 @@ export const INITIAL_BAYS: WorkshopBay[] = [
 export const INITIAL_FLEETS: CorporateFleetAccount[] = [
   {
     id: 'fleet_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     companyName: 'SARL Logistique Express Algérie',
     tradeName: 'Express Colis DZ',
     contactPerson: 'Mourad Benali (Dir. Logistique)',
@@ -400,10 +401,10 @@ export const INITIAL_FLEETS: CorporateFleetAccount[] = [
   },
   {
     id: 'fleet_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     companyName: 'EURL Maghreb Pharma Distribution',
     tradeName: 'PharmaDist Blida',
     contactPerson: 'Dr. Samy Oualid',
@@ -423,10 +424,10 @@ export const INITIAL_FLEETS: CorporateFleetAccount[] = [
   },
   {
     id: 'fleet_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     companyName: 'SARL Atlas Travaux BTP',
     tradeName: 'Atlas BTP Oran',
     contactPerson: 'Ing. Rachid Meziani',
@@ -449,10 +450,10 @@ export const INITIAL_FLEETS: CorporateFleetAccount[] = [
 export const INITIAL_VEHICLES: VehicleAsset[] = [
   {
     id: 'veh_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     plateNumber: '00142-118-16',
     brand: 'Renault',
     model: 'Clio 4 (1.5 dCi 85ch)',
@@ -472,10 +473,10 @@ export const INITIAL_VEHICLES: VehicleAsset[] = [
   },
   {
     id: 'veh_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     plateNumber: '09845-120-09',
     brand: 'Peugeot',
     model: '208 (1.2 PureTech 82ch)',
@@ -495,10 +496,10 @@ export const INITIAL_VEHICLES: VehicleAsset[] = [
   },
   {
     id: 'veh_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     plateNumber: '11245-115-31',
     brand: 'Toyota',
     model: 'Hilux Double Cabine 4x4 (2.4 D-4D)',
@@ -520,10 +521,10 @@ export const INITIAL_VEHICLES: VehicleAsset[] = [
   },
   {
     id: 'veh_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     plateNumber: '03412-119-16',
     brand: 'Peugeot',
     model: 'Partner Fourgonnette (1.6 HDi 90ch)',
@@ -545,10 +546,10 @@ export const INITIAL_VEHICLES: VehicleAsset[] = [
   },
   {
     id: 'veh_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     plateNumber: '05521-121-16',
     brand: 'Dacia',
     model: 'Duster 4x2 (1.5 dCi 110ch)',
@@ -570,10 +571,10 @@ export const INITIAL_VEHICLES: VehicleAsset[] = [
   },
   {
     id: 'veh_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     plateNumber: '08123-117-16',
     brand: 'Volkswagen',
     model: 'Golf 7 (2.0 TDI 143ch)',
@@ -596,10 +597,10 @@ export const INITIAL_VEHICLES: VehicleAsset[] = [
 export const INITIAL_PARTS: SparePart[] = [
   {
     id: 'p_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'BRK-PLQ-01',
     oemReference: '410602192R',
     name: 'Jeu de Plaquettes de Frein Avant',
@@ -616,10 +617,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'BRK-DSC-02',
     oemReference: '402063149R',
     name: 'Disques de Frein Avant Ventilés (Paire)',
@@ -636,10 +637,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'OIL-5W30-05',
     oemReference: 'TOTAL-QUARTZ-INEO',
     name: 'Huile Synthèse 5W30 C3 (Bidon 5L)',
@@ -656,10 +657,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'FLT-OIL-RN-01',
     oemReference: '152085758R',
     name: 'Filtre à Huile dCi',
@@ -676,10 +677,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'FLT-AIR-PSA-02',
     oemReference: '1444TV',
     name: 'Filtre à Air Moteur HDi / PureTech',
@@ -696,10 +697,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'KIT-DIST-RN-01',
     oemReference: '119A02283R',
     name: 'Kit de Distribution + Pompe à Eau',
@@ -716,10 +717,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_07',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'BAT-70AH-01',
     oemReference: 'VARTA-E39',
     name: 'Batterie 12V 70Ah 760A AGM Start&Stop',
@@ -736,10 +737,10 @@ export const INITIAL_PARTS: SparePart[] = [
   },
   {
     id: 'p_08',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     sku: 'AMORT-AV-RN-01',
     oemReference: '543028475R',
     name: 'Amortisseurs Avant Gaz (Paire)',
@@ -759,10 +760,10 @@ export const INITIAL_PARTS: SparePart[] = [
 export const INITIAL_ORDERS: RepairOrder[] = [
   {
     id: 'ro_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     orderNumber: 'OR-2026-0042',
     vehiclePlate: '00142-118-16',
     vehicleModel: 'Renault Clio 4 (1.5 dCi 85ch)',
@@ -804,10 +805,10 @@ export const INITIAL_ORDERS: RepairOrder[] = [
   },
   {
     id: 'ro_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     orderNumber: 'OR-2026-0043',
     vehiclePlate: '09845-120-09',
     vehicleModel: 'Peugeot 208 (1.2 PureTech 82ch)',
@@ -844,10 +845,10 @@ export const INITIAL_ORDERS: RepairOrder[] = [
   },
   {
     id: 'ro_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     orderNumber: 'OR-2026-0041',
     vehiclePlate: '11245-115-31',
     vehicleModel: 'Toyota Hilux 4x4 (2.4 D-4D)',
@@ -892,10 +893,10 @@ export const INITIAL_ORDERS: RepairOrder[] = [
   },
   {
     id: 'ro_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     orderNumber: 'OR-2026-0044',
     vehiclePlate: '03412-119-16',
     vehicleModel: 'Peugeot Partner (1.6 HDi 90ch)',
@@ -930,10 +931,10 @@ export const INITIAL_ORDERS: RepairOrder[] = [
 export const INITIAL_INVOICES: GarageInvoice[] = [
   {
     id: 'inv_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_garage',
     branchId: 'branch_garage_main',
-    staffId: 'stf_01',
+    staffId: DEMO_SEED_OWNER_STAFF_ID,
     invoiceNumber: 'FAC-2026-00128',
     orderId: 'ro_03',
     orderNumber: 'OR-2026-0041',
@@ -1153,7 +1154,7 @@ export const useGarageData = () => {
   const activeBranchId = currentBranchId || 'branch_garage_main';
   const garageCtx = useMemo(
     () => ({
-      accountId: currentAccountId || (isDemoModeEnabled() ? 'acc_01' : ''),
+      accountId: currentAccountId || '',
       businessId: currentBusinessId || 'biz_garage',
       branchId: activeBranchId,
       staffId: currentStaffId || '',

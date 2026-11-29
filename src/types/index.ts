@@ -311,6 +311,7 @@ export interface StaffMember {
   ccpKey?: string;
   bankRib?: string;
   nss?: string;
+  matricule?: string;
   recruitmentType?: RecruitmentLegalType;
   contractType?: string;
   pinCode?: string;
@@ -6243,6 +6244,7 @@ export interface StaffAttendanceLogRecord {
   enteredByName?: string;
   terminalId?: string;
   notes?: string;
+  dayStatus?: StaffAttendanceDayStatus;
   lateMinutes?: number;
   version?: number;
 }
@@ -6285,6 +6287,8 @@ export interface StaffSalaryAdvance {
   version?: number;
 }
 
+export type PayrollRoundingMode = 'half_away_from_zero' | 'half_even' | 'floor' | 'ceil';
+
 export interface StatutoryRateSnapshot {
   versionId: string;
   versionCode: string;
@@ -6302,6 +6306,9 @@ export interface StatutoryRateSnapshot {
   snmgDzd: number | null;
   overtimeMultiplier50: number | null;
   overtimeMultiplier100: number | null;
+  roundingMode?: PayrollRoundingMode | null;
+  roundingModeVerified?: boolean;
+  calculationVersion?: string;
 }
 
 export interface StaffPayrollSlipRecord {
@@ -6338,6 +6345,12 @@ export interface StaffPayrollSlipRecord {
   isPaid: boolean;
   paidDate?: string;
   receiptNumber: string;
+  isBlocked?: boolean;
+  manualCalculationRequired?: boolean;
+  holdReasons?: string[];
+  calculationVersion?: string;
+  roundingMode?: PayrollRoundingMode;
+  missingStatutoryParams?: string[];
   rateSetId?: string | null;
   rateBasis?: 'legacy' | 'versioned';
   rateSnapshot?: StatutoryRateSnapshot | null;
@@ -6356,6 +6369,9 @@ export interface StaffPayrollRunRecord {
   status: 'draft' | 'approved' | 'paid';
   runType?: 'regular' | 'adjustment';
   adjustmentSeq?: number;
+  calculationVersion?: string;
+  roundingMode?: PayrollRoundingMode;
+  blockedSlipsCount?: number;
   rateSetId?: string | null;
   rateBasis?: 'legacy' | 'versioned';
   rateSnapshot?: StatutoryRateSnapshot | null;

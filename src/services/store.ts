@@ -137,6 +137,7 @@ import {
   SalonChairStation,
   EduQuickAttendanceRecord,
   StaffAttendanceLogRecord,
+  StaffAttendanceDayStatus,
   StaffWeeklyAttendance,
   StaffSalaryAdvance,
   StaffPayrollSlipRecord,
@@ -374,7 +375,15 @@ import {
   normalizeBusinessCategory,
 } from '../utils/staffRules';
 import { resolveSemanticRoute } from '../utils/routePermissions';
-import { calculateAlgerianGrossToNet } from '../utils/algerianPayroll';
+import {
+  allocateNextStaffMatricule,
+  buildStatutoryRateSnapshot,
+  calculateAlgerianGrossToNet,
+  computeWorkingDaysInMonth,
+  evaluateStaffPayrollHolds,
+  formatGridStatusNotes,
+  PAYROLL_CALCULATION_VERSION,
+} from '../utils/algerianPayroll';
 import {
   resolveNextAdjustmentSeq,
   executePayrollMigrationBackfill,
@@ -983,7 +992,6 @@ interface AppState {
   memberCheckIns: MemberCheckInLog[];
   walkInTickets: WalkInTicket[];
   salonChairStations: SalonChairStation[];
-  eduQuickAttendance: EduQuickAttendanceRecord[];
   posCashSessions: PosCashSession[];
   posCashMovements: PosCashMovement[];
   posZReports: PosZReport[];
@@ -1257,7 +1265,6 @@ const DEFAULT_STATE: AppState = {
   memberCheckIns: [],
   walkInTickets: [],
   salonChairStations: [],
-  eduQuickAttendance: [],
   posCashSessions: [],
   posCashMovements: [],
   posZReports: [],
@@ -1755,7 +1762,6 @@ let globalState: AppState = backfillTraceability((() => {
           memberCheckIns: Array.isArray(parsed.memberCheckIns) ? parsed.memberCheckIns : [],
           walkInTickets: Array.isArray(parsed.walkInTickets) ? parsed.walkInTickets : [],
           salonChairStations: Array.isArray(parsed.salonChairStations) ? parsed.salonChairStations : [],
-          eduQuickAttendance: Array.isArray(parsed.eduQuickAttendance) ? parsed.eduQuickAttendance : [],
           posCashSessions: Array.isArray(parsed.posCashSessions) ? parsed.posCashSessions : [],
           posCashMovements: Array.isArray(parsed.posCashMovements) ? parsed.posCashMovements : [],
           posZReports: Array.isArray(parsed.posZReports) ? parsed.posZReports : [],
@@ -10152,9 +10158,22 @@ function createAtriumActions() {
       ? existingRegularRun.id
       : generateClientUuid();
 
+    const paddedMonth = String(month).padStart(2, '0');
+    const lastDayNum = new Date(year, month, 0).getDate();
+    const periodStart = `${year}-${paddedMonth}-01`;
+    const periodEnd = `${year}-${paddedMonth}-${String(lastDayNum).padStart(2, '0')}`;
+    const periodStandardDays = computeWorkingDaysInMonth(month, year);
+
     const staffPool = (globalState.staff || []).filter((s) => {
-      if (s.status === 'terminated') return false;
       if (branchId && s.branchId && s.branchId !== branchId) return false;
+      const hireDate = (s.hireDate || '').slice(0, 10);
+      if (hireDate && hireDate > periodEnd) return false;
+      const termDate = (s.terminationDate || '').slice(0, 10);
+      if (termDate) {
+        if (termDate < periodStart) return false;
+      } else if (s.status === 'terminated') {
+        return false;
+      }
       return true;
     });
 
@@ -10171,13 +10190,88 @@ function createAtriumActions() {
         .map((s) => [s.staffId, s])
     );
 
+    const allocatedMatricules = new Set<string>();
+    const assignedStaffMatricules = new Map<string, string>();
+    const activeAttendanceLogs = globalState.staffAttendanceLogs || [];
+
     const slips: StaffPayrollSlipRecord[] = staffPool.map((member, idx) => {
+      const existingSlip = existingSlipsForRun.get(member.id);
+      const resolvedMatricule = allocateNextStaffMatricule({
+        member,
+        existingSlip,
+        allStaff: globalState.staff || [],
+        allSlips: globalState.staffPayrollSlips || [],
+        allocatedThisRun: allocatedMatricules,
+        businessId: member.businessId || businessId,
+      });
+      if (!member.matricule || /^MAT-GYM-/i.test(member.matricule)) {
+        assignedStaffMatricules.set(member.id, resolvedMatricule);
+      }
+
+      const holdEval = evaluateStaffPayrollHolds({
+        member,
+        periodMonth: month,
+        periodYear: year,
+        attendanceLogs: activeAttendanceLogs,
+      });
+
       const pendingAdvances = isAdjustment
         ? []
         : (globalState.staffSalaryAdvances || []).filter(
             (a) => a.staffId === member.id && a.status === 'pending'
           );
       const advancesSum = pendingAdvances.reduce((sum, a) => sum + a.amountDzd, 0);
+
+      if (holdEval.isBlocked) {
+        const roundingMode = activeRateSet.roundingMode ?? 'half_away_from_zero';
+        const isUuidRate = Boolean(activeRateSet.id && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeRateSet.id));
+        return {
+          id: existingSlip?.id || generateClientUuid(),
+          payrollRunId: runId,
+          staffId: member.id,
+          matricule: resolvedMatricule,
+          staffFullName: member.fullName,
+          role: member.role,
+          periodMonth: month,
+          periodYear: year,
+          periodLabel: isAdjustment ? `${capitalizedPeriod} (Aj. #${adjustmentSeq})` : capitalizedPeriod,
+          baseSalary: Number.isFinite(member.salary) && Number(member.salary) > 0 ? Number(member.salary) : 0,
+          actualBaseSalary: 0,
+          workedDays: 0,
+          standardDays: periodStandardDays,
+          coachingCommission: 0,
+          primesCotisables: [],
+          salaireBrutCotisable: 0,
+          cnasSalarial: 0,
+          cnasPatronal: 0,
+          salaireBrutImposable: 0,
+          irgTax: 0,
+          primesNonImposables: [],
+          acomptesDeduits: 0,
+          advanceCarryover: advancesSum,
+          autresRetenues: 0,
+          netAPayer: 0,
+          paymentMethod: member.paymentMethod || 'cash',
+          ccpNumber: member.ccpNumber,
+          ccpKey: member.ccpKey,
+          bankRib: member.bankRib,
+          nss: member.nss || existingSlip?.nss,
+          isPaid: false,
+          receiptNumber:
+            existingSlip?.receiptNumber ||
+            `FP-${year}-${String(month).padStart(2, '0')}-${isAdjustment ? `A${adjustmentSeq}-` : ''}${String(idx + 1).padStart(3, '0')}`,
+          isBlocked: true,
+          manualCalculationRequired: true,
+          holdReasons: holdEval.holdReasons,
+          calculationVersion: PAYROLL_CALCULATION_VERSION,
+          roundingMode,
+          missingStatutoryParams: activeRateSet.snmgDzd == null ? ['snmg_dzd'] : [],
+          rateSetId: isUuidRate ? activeRateSet.id : null,
+          rateBasis: isUuidRate && !activeRateSet.isLegacyBaseline ? 'versioned' : 'legacy',
+          rateSnapshot: buildStatutoryRateSnapshot(activeRateSet),
+          version: existingSlip?.version,
+        };
+      }
 
       const postedCommissions = (globalState.trainerCommissions || []).filter(
         (c) =>
@@ -10264,9 +10358,11 @@ function createAtriumActions() {
       ];
 
       const calc = calculateAlgerianGrossToNet({
-        baseSalary: member.salary || 50000,
-        workedDays: 22,
-        standardDays: 22,
+        baseSalary: member.salary,
+        periodMonth: month,
+        periodYear: year,
+        workedDays: periodStandardDays,
+        standardDays: periodStandardDays,
         primesCotisables,
         advancesDeducted: advancesSum,
         statutoryRateSet: activeRateSet,
@@ -10279,13 +10375,11 @@ function createAtriumActions() {
       totalNet += calc.netAPayer;
       totalCarryover += calc.advanceCarryover;
 
-      const existingSlip = existingSlipsForRun.get(member.id);
-
       return {
         id: existingSlip?.id || generateClientUuid(),
         payrollRunId: runId,
         staffId: member.id,
-        matricule: existingSlip?.matricule || `MAT-GYM-${String(idx + 1).padStart(3, '0')}`,
+        matricule: resolvedMatricule,
         staffFullName: member.fullName,
         role: member.role,
         periodMonth: month,
@@ -10314,12 +10408,22 @@ function createAtriumActions() {
         nss: member.nss || existingSlip?.nss,
         isPaid: false,
         receiptNumber: existingSlip?.receiptNumber || `FP-${year}-${String(month).padStart(2, '0')}-${isAdjustment ? `A${adjustmentSeq}-` : ''}${String(idx + 1).padStart(3, '0')}`,
+        isBlocked: false,
+        manualCalculationRequired: false,
+        holdReasons: [],
+        calculationVersion: calc.calculationVersion,
+        roundingMode: calc.roundingMode,
+        missingStatutoryParams: calc.missingStatutoryParams,
         rateSetId: calc.rateSetId,
         rateBasis: calc.rateBasis,
         rateSnapshot: calc.rateSnapshot,
         version: existingSlip?.version,
       };
     });
+
+    const blockedSlipsCount = slips.filter((s) => s.isBlocked).length;
+    const isUuidRate = Boolean(activeRateSet.id && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(activeRateSet.id));
+    const defaultSnapshot = slips[0]?.rateSnapshot ?? buildStatutoryRateSnapshot(activeRateSet);
 
     const newRun: StaffPayrollRunRecord = {
       id: runId,
@@ -10335,9 +10439,14 @@ function createAtriumActions() {
       status: 'draft',
       runType,
       adjustmentSeq,
-      rateSetId: slips[0]?.rateSetId ?? (isUuid(activeRateSet.id) ? activeRateSet.id : null),
-      rateBasis: slips[0]?.rateBasis ?? (isUuid(activeRateSet.id) && !activeRateSet.isLegacyBaseline ? 'versioned' : 'legacy'),
-      rateSnapshot: slips[0]?.rateSnapshot ?? null,
+      calculationVersion: PAYROLL_CALCULATION_VERSION,
+      roundingMode: activeRateSet.roundingMode ?? 'half_away_from_zero',
+      blockedSlipsCount,
+      rateSetId: slips.find((s) => s.rateSetId)?.rateSetId ?? (isUuidRate ? activeRateSet.id : null),
+      rateBasis:
+        slips.find((s) => !s.isBlocked)?.rateBasis ??
+        (isUuidRate && !activeRateSet.isLegacyBaseline ? 'versioned' : 'legacy'),
+      rateSnapshot: defaultSnapshot,
       totalGrossCotisable: totalGross,
       totalCnasSalarial: totalCnasSal,
       totalCnasPatronal: totalCnasPat,
@@ -10350,42 +10459,52 @@ function createAtriumActions() {
 
     const existingRuns = (globalState.staffPayrollRuns || []).filter((r) => r.id !== runId);
     const existingSlips = (globalState.staffPayrollSlips || []).filter((s) => s.payrollRunId !== runId);
-    const staffPoolIds = new Set(staffPool.map((s) => s.id));
+    const unblockedStaffIds = new Set(slips.filter((s) => !s.isBlocked).map((s) => s.staffId));
     const boundTrainerCommissions = (globalState.trainerCommissions || []).map((c) =>
-      c.status === 'posted_to_payroll' && !c.payrollRunId && staffPoolIds.has(c.staffId)
+      c.status === 'posted_to_payroll' && !c.payrollRunId && unblockedStaffIds.has(c.staffId)
         ? { ...c, payrollRunId: runId }
         : c
     );
     const boundVacataireLogs = (globalState.eduVacataireLogs || []).map((v) =>
-      v.status === 'posted_to_payroll' && !v.payrollRunId && staffPoolIds.has(v.instructorId)
+      v.status === 'posted_to_payroll' && !v.payrollRunId && unblockedStaffIds.has(v.instructorId)
         ? { ...v, payrollRunId: runId }
         : v
     );
     const boundTradingRepCommissions = (globalState.tradingRepCommissions || []).map((c) => {
       const targetId = c.repStaffId || c.staffId || '';
-      return c.status === 'posted_to_payroll' && !c.payrollRunId && staffPoolIds.has(targetId)
+      return c.status === 'posted_to_payroll' && !c.payrollRunId && unblockedStaffIds.has(targetId)
         ? { ...c, payrollRunId: runId }
         : c;
     });
     const boundGarageTechCommissions = (globalState.garageTechCommissions || []).map((c) =>
-      c.status === 'posted_to_payroll' && !c.payrollRunId && staffPoolIds.has(c.technicianStaffId)
+      c.status === 'posted_to_payroll' && !c.payrollRunId && unblockedStaffIds.has(c.technicianStaffId)
         ? { ...c, payrollRunId: runId }
         : c
     );
     const boundRealEstateAgentCommissions = (globalState.realEstateAgentCommissions || []).map((c) =>
-      c.status === 'posted_to_payroll' && !c.payrollRunId && staffPoolIds.has(c.agentStaffId)
+      c.status === 'posted_to_payroll' && !c.payrollRunId && unblockedStaffIds.has(c.agentStaffId)
         ? { ...c, payrollRunId: runId }
         : c
     );
     const boundMfgPieceRateEntries = (globalState.mfgPieceRateEntries || []).map((e) => {
       const targetId = e.operatorStaffId || e.staffId;
-      return e.status === 'posted_to_payroll' && !e.payrollRunId && staffPoolIds.has(targetId)
+      return e.status === 'posted_to_payroll' && !e.payrollRunId && unblockedStaffIds.has(targetId)
         ? { ...e, payrollRunId: runId }
         : e;
     });
 
+    const updatedStaffWithMatricule =
+      assignedStaffMatricules.size > 0
+        ? (globalState.staff || []).map((s) =>
+            assignedStaffMatricules.has(s.id)
+              ? { ...s, matricule: assignedStaffMatricules.get(s.id)! }
+              : s
+          )
+        : globalState.staff || [];
+
     globalState = {
       ...globalState,
+      staff: updatedStaffWithMatricule,
       staffPayrollRuns: [newRun, ...existingRuns],
       staffPayrollSlips: [...slips, ...existingSlips],
       trainerCommissions: boundTrainerCommissions,
@@ -10396,6 +10515,22 @@ function createAtriumActions() {
       mfgPieceRateEntries: boundMfgPieceRateEntries,
     };
     notify();
+
+    if (blockedSlipsCount > 0) {
+      showToast({
+        type: 'warning',
+        title: ul(
+          'Manual calculation required for held employees',
+          'Calcul manuel requis pour certains collaborateurs',
+          'يتطلب حساباً يدوياً لبعض الموظفين'
+        ),
+        message: ul(
+          `${blockedSlipsCount} employee(s) held due to missing base salary, leave/frozen/vacation, mid-month hire/exit, or absence/half-day logs.`,
+          `${blockedSlipsCount} collaborateur(s) bloqué(s) (salaire manquant, congé/suspendu, entrée/sortie en cours de mois ou absence/demi-journée).`,
+          `تم تعليق ${blockedSlipsCount} موظف(ين) لغياب الراتب أو العطلة أو الالتحاق/المغادرة خلال الشهر أو سجلات الغياب.`
+        ),
+      });
+    }
 
     if (totalCarryover > 0) {
       showToast({
@@ -10474,20 +10609,38 @@ function createAtriumActions() {
     return newRun;
   };
 
-  const approveStaffPayrollRun = (runId: string, options?: { markPaid?: boolean }) => {
+  const approveStaffPayrollRun = (runId: string, options?: { markPaid?: boolean }): boolean => {
     const run = (globalState.staffPayrollRuns || []).find((r) => r.id === runId);
-    if (!run) return;
-    if (run.status === 'paid') return;
+    if (!run) return false;
+    if (run.status === 'paid') return false;
 
     const markPaid = Boolean(options?.markPaid);
-    if (run.status === 'approved' && !markPaid) return;
+    if (run.status === 'approved' && !markPaid) return false;
 
     const periodKey = `${run.periodYear}-${String(run.periodMonth).padStart(2, '0')}`;
     const nowIso = new Date().toISOString();
     const todayIso = nowIso.slice(0, 10);
     const runSlips = (globalState.staffPayrollSlips || []).filter((s) => s.payrollRunId === runId);
+    const unblockedSlips = runSlips.filter((s) => !s.isBlocked && !s.manualCalculationRequired);
+    if (runSlips.length === 0 || unblockedSlips.length === 0) {
+      showToast({
+        type: 'error',
+        title: ul(
+          'Payroll approval blocked',
+          'Validation de paie bloquée',
+          'تعذر اعتماد كشف الرواتب'
+        ),
+        message: ul(
+          'All employees in this run require manual calculation or are blocked.',
+          'Tous les bulletins de ce cycle nécessitent un calcul manuel ou sont bloqués.',
+          'جميع القسائم في هذه الدفعة تتطلب حساباً يدوياً أو معلقة.'
+        ),
+      });
+      return false;
+    }
+
     const staffWithDeductedAdvances = new Set(
-      runSlips.filter((s) => s.acomptesDeduits > 0).map((s) => s.staffId)
+      unblockedSlips.filter((s) => s.acomptesDeduits > 0).map((s) => s.staffId)
     );
     const targetAdvanceIds =
       run.status === 'draft'
@@ -10524,7 +10677,9 @@ function createAtriumActions() {
     );
     const updatedSlips = markPaid
       ? (globalState.staffPayrollSlips || []).map((s) =>
-          s.payrollRunId === runId && !s.isPaid ? { ...s, isPaid: true, paidDate: todayIso } : s
+          s.payrollRunId === runId && !s.isPaid && !s.isBlocked && !s.manualCalculationRequired
+            ? { ...s, isPaid: true, paidDate: todayIso }
+            : s
         )
       : globalState.staffPayrollSlips || [];
 
@@ -10553,7 +10708,7 @@ function createAtriumActions() {
           Math.round((globalState.effectiveStatutoryRate?.cnasPatronalRate ?? 0.26) * 10000) / 100;
         const payrollScfDraft = buildPostingForPayrollRun(run, {
           employerCnasRatePercent,
-          slips: runSlips,
+          slips: unblockedSlips,
         });
         postScfDraftOrQueueFailure(payrollScfDraft, {
           accountId: run.accountId || globalState.account.id,
@@ -10573,11 +10728,28 @@ function createAtriumActions() {
         : ul('Payroll run approved', 'Paie validée (immuable)', 'تم اعتماد كشف الرواتب'),
       message: run.title,
     });
+    return true;
   };
 
-  const markStaffPayrollSlipPaid = (slipId: string) => {
+  const markStaffPayrollSlipPaid = (slipId: string): boolean => {
     const prevTarget = (globalState.staffPayrollSlips || []).find((s) => s.id === slipId);
-    if (!prevTarget || prevTarget.isPaid) return;
+    if (!prevTarget || prevTarget.isPaid) return false;
+    if (prevTarget.isBlocked || prevTarget.manualCalculationRequired) {
+      showToast({
+        type: 'error',
+        title: ul(
+          'Manual calculation required',
+          'Calcul manuel requis',
+          'يتطلب حساباً يدوياً'
+        ),
+        message: ul(
+          `${prevTarget.staffFullName} is blocked from automated payout.`,
+          `${prevTarget.staffFullName} est bloqué pour le paiement automatique.`,
+          `تم إيقاف الصرف التلقائي للموظف ${prevTarget.staffFullName}.`
+        ),
+      });
+      return false;
+    }
     const paidDate = new Date().toISOString().slice(0, 10);
     const updatedSlips = (globalState.staffPayrollSlips || []).map((s) =>
       s.id === slipId ? { ...s, isPaid: true, paidDate } : s
@@ -10597,6 +10769,7 @@ function createAtriumActions() {
       title: ul('Payslip marked paid', 'Bulletin marqué payé', 'تم صرف قسيمة الراتب'),
       message: `${prevTarget.staffFullName} · ${prevTarget.periodLabel}`,
     });
+    return true;
   };
 
   const logStaffAttendanceManual = (
@@ -10643,6 +10816,59 @@ function createAtriumActions() {
       title: ul('Manual attendance logged', 'Pointage manuel enregistré', 'تم تسجيل الحضور اليدوي'),
       message: `${target.fullName} · ${time}`,
     });
+  };
+
+  const setStaffAttendanceDayStatus = (
+    staffId: string,
+    date: string,
+    dayStatus: StaffAttendanceDayStatus
+  ) => {
+    const target = (globalState.staff || []).find((s) => s.id === staffId);
+    if (!target) return null;
+
+    const existingForCell = (globalState.staffAttendanceLogs || []).filter(
+      (l) => l.staffId === staffId && l.date === date
+    );
+    const maxTsMs = existingForCell.reduce((maxVal, l) => {
+      const parsed = Date.parse(l.timestamp || `${l.date}T00:00:00Z`) || 0;
+      return Math.max(maxVal, parsed);
+    }, 0);
+    const nextTsIso = new Date(Math.max(Date.now(), maxTsMs + 1000)).toISOString();
+
+    const logEntry: StaffAttendanceLogRecord = {
+      id: generateClientUuid(),
+      accountId: target.accountId || globalState.account.id,
+      businessId: target.businessId || globalState.currentBusinessId,
+      branchId: target.branchId || target.facilityId || globalState.currentBranchId,
+      staffId: target.id,
+      staffName: target.fullName,
+      staffRole: target.role,
+      timestamp: nextTsIso,
+      date,
+      type: 'in',
+      method: 'manual',
+      source: 'manual',
+      enteredBy: globalState.currentUser?.id,
+      enteredByName: globalState.currentUser?.fullName,
+      terminalId: 'WEEKLY_ATTENDANCE_GRID',
+      dayStatus,
+      lateMinutes: dayStatus === 'late' ? 15 : 0,
+      notes: formatGridStatusNotes(dayStatus),
+    };
+
+    globalState = {
+      ...globalState,
+      staffAttendanceLogs: [logEntry, ...(globalState.staffAttendanceLogs || [])],
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      staffService.upsertAttendanceLog(logEntry).catch((err) => {
+        console.error('[staffService] Failed to persist weekly attendance status:', err);
+      });
+    }
+
+    return logEntry;
   };
 
   const executePayrollMigrationBackfillAction = async (force = false) => {
@@ -18722,7 +18948,7 @@ function createAtriumActions() {
     cohortId: string,
     records: { studentId: string; studentName: string; status: AttendanceStatus; minutesLate?: number; excuseNote?: string; reason?: string }[]
   ) => {
-    const before = captureStoreSlices(['eduAttendance', 'eduQuickAttendance', 'eduSessions', 'eduStudents']);
+    const before = captureStoreSlices(['eduAttendance', 'eduSessions', 'eduStudents']);
     const prevSession = (globalState.eduSessions || []).find((s) => s.id === sessionId);
     const prevAttendanceForSession = (globalState.eduAttendance || []).filter((a) => a.sessionId === sessionId);
     const nowIso = new Date().toISOString();
@@ -18760,18 +18986,6 @@ function createAtriumActions() {
     const existing = (globalState.eduAttendance || []).filter((a) => a.sessionId !== sessionId);
     const updatedAttendance = dedupeEduAttendanceRecords([...newRecords, ...existing]);
 
-    const mappedQuick: EduQuickAttendanceRecord[] = newRecords.map((rec) => ({
-      sessionId: rec.sessionId,
-      cohortId: rec.cohortId,
-      studentId: rec.studentId,
-      studentName: rec.studentName,
-      status: rec.status.toLowerCase() as EduQuickAttendanceRecord['status'],
-      markedAt: nowIso,
-      markedByStaffId: globalState.currentUser?.fullName || staffId,
-      isLocked: true,
-    }));
-    const otherQuick = (globalState.eduQuickAttendance || []).filter((q) => q.sessionId !== sessionId);
-
     const updatedSessions = (globalState.eduSessions || []).map((s) =>
       s.id === sessionId ? { ...s, status: 'Completed' as const } : s
     );
@@ -18787,7 +19001,6 @@ function createAtriumActions() {
     globalState = {
       ...globalState,
       eduAttendance: updatedAttendance,
-      eduQuickAttendance: [...mappedQuick, ...otherQuick],
       eduSessions: updatedSessions,
       eduStudents: updatedStudents,
     };
@@ -18801,11 +19014,13 @@ function createAtriumActions() {
           ...(targetSession ? [() => educationService.upsertSession(targetSession)] : []),
         ],
         4
-      ).catch(() => {});
+      ).catch((err) => {
+        console.error('[Atrium Sync] Failed to sync batch edu_attendance:', err);
+      });
     }
 
     const presentTally = records.filter((r) => r.status === 'Present' || r.status === 'Late').length;
-    const after = captureStoreSlices(['eduAttendance', 'eduQuickAttendance', 'eduSessions', 'eduStudents']);
+    const after = captureStoreSlices(['eduAttendance', 'eduSessions', 'eduStudents']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(globalState.currentBranchId),
       operationType: 'bulk',
@@ -25228,23 +25443,7 @@ function createAtriumActions() {
   const recordQuickAttendance = (
     record: EduQuickAttendanceRecord & { changeReason?: string }
   ) => {
-    const before = captureStoreSlices(['eduQuickAttendance', 'eduAttendance', 'eduStudents']);
-    const existingQuick = (globalState.eduQuickAttendance || []).findIndex(
-      (r) => r.sessionId === record.sessionId && r.studentId === record.studentId
-    );
-    const nextQuick = [...(globalState.eduQuickAttendance || [])];
-    const cleanQuick: EduQuickAttendanceRecord = {
-      sessionId: record.sessionId,
-      cohortId: record.cohortId,
-      studentId: record.studentId,
-      studentName: record.studentName,
-      status: record.status,
-      markedAt: record.markedAt,
-      markedByStaffId: record.markedByStaffId,
-      isLocked: record.isLocked,
-    };
-    if (existingQuick >= 0) nextQuick[existingQuick] = cleanQuick;
-    else nextQuick.push(cleanQuick);
+    const before = captureStoreSlices(['eduAttendance', 'eduStudents']);
 
     const statusMap: Record<EduQuickAttendanceRecord['status'], AttendanceStatus> = {
       present: 'Present',
@@ -25301,17 +25500,18 @@ function createAtriumActions() {
 
     globalState = {
       ...globalState,
-      eduQuickAttendance: nextQuick,
       eduAttendance: nextEduAttendance,
       eduStudents: updatedStudents,
     };
     notify();
 
     if (isSupabaseConfigured()) {
-      educationService.upsertAttendance(eduRecord).catch(() => {});
+      educationService.upsertAttendance(eduRecord).catch((err) => {
+        console.error('[Atrium Sync] Failed to sync edu_attendance record:', err);
+      });
     }
 
-    const after = captureStoreSlices(['eduQuickAttendance', 'eduAttendance', 'eduStudents']);
+    const after = captureStoreSlices(['eduAttendance', 'eduStudents']);
     registerUndoEntry({
       vertical: 'education_cohort',
       operationType: 'status',
@@ -25325,9 +25525,13 @@ function createAtriumActions() {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
           if (prevEdu) {
-            educationService.upsertAttendance(prevEdu).catch(() => {});
+            educationService.upsertAttendance(prevEdu).catch((err) => {
+              console.error('[Atrium Sync] Failed to sync edu_attendance undo:', err);
+            });
           } else {
-            syncCoordinator.softDeleteRow('edu_attendance', eduRecord.id, globalState.currentUser?.id).catch(() => {});
+            syncCoordinator.softDeleteRow('edu_attendance', eduRecord.id, globalState.currentUser?.id).catch((err) => {
+              console.error('[Atrium Sync] Failed to soft-delete edu_attendance on undo:', err);
+            });
           }
         }
       },
@@ -25337,13 +25541,15 @@ function createAtriumActions() {
           syncCoordinator
             .restoreRow('edu_attendance', eduRecord.id, globalState.currentUser?.id)
             .then(() => educationService.upsertAttendance(eduRecord))
-            .catch(() => {});
+            .catch((err) => {
+              console.error('[Atrium Sync] Failed to sync edu_attendance redo:', err);
+            });
         }
       },
     });
   };
   const unlockEduSessionAttendance = (sessionId: string, reason: string) => {
-    const before = captureStoreSlices(['eduQuickAttendance', 'eduAttendance']);
+    const before = captureStoreSlices(['eduAttendance']);
     const nowIso = new Date().toISOString();
     const staffId = requireActorStaffId(globalState.currentUser?.id);
     const nextEdu = (globalState.eduAttendance || []).map((a) =>
@@ -25366,10 +25572,7 @@ function createAtriumActions() {
           }
         : a
     );
-    const nextQuick = (globalState.eduQuickAttendance || []).map((q) =>
-      q.sessionId === sessionId ? { ...q, isLocked: false } : q
-    );
-    globalState = { ...globalState, eduAttendance: nextEdu, eduQuickAttendance: nextQuick };
+    globalState = { ...globalState, eduAttendance: nextEdu };
     notify();
 
     const changedRows = nextEdu.filter((a) => a.sessionId === sessionId);
@@ -25377,17 +25580,42 @@ function createAtriumActions() {
       runWithConcurrency(
         changedRows.map((rec) => () => educationService.upsertAttendance(rec)),
         4
-      ).catch(() => {});
+      ).catch((err) => {
+        console.error('[Atrium Sync] Failed to sync edu_attendance unlock:', err);
+      });
     }
 
-    const after = captureStoreSlices(['eduQuickAttendance', 'eduAttendance']);
+    const after = captureStoreSlices(['eduAttendance']);
     registerUndoEntry({
       vertical: 'education_cohort',
       operationType: 'status',
       summary: ul('Roll call unlocked', 'Appel déverrouillé', 'إلغاء قفل الحضور'),
       toastType: 'info',
-      undo: () => restoreStoreSlices(before),
-      redo: () => restoreStoreSlices(after),
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          const prevRows = (before.eduAttendance || []).filter((a) => a.sessionId === sessionId);
+          if (prevRows.length > 0) {
+            runWithConcurrency(
+              prevRows.map((rec) => () => educationService.upsertAttendance(rec)),
+              4
+            ).catch((err) => {
+              console.error('[Atrium Sync] Failed to sync edu_attendance unlock undo:', err);
+            });
+          }
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured() && changedRows.length > 0) {
+          runWithConcurrency(
+            changedRows.map((rec) => () => educationService.upsertAttendance(rec)),
+            4
+          ).catch((err) => {
+            console.error('[Atrium Sync] Failed to sync edu_attendance unlock redo:', err);
+          });
+        }
+      },
     });
   };
   const openPosCashSession = (params: { openingFloatCentimes: number; notes?: string }): PosCashSession => {
@@ -33104,6 +33332,7 @@ function createAtriumActions() {
     approveStaffPayrollRun,
     markStaffPayrollSlipPaid,
     logStaffAttendanceManual,
+    setStaffAttendanceDayStatus,
     executePayrollMigrationBackfill: executePayrollMigrationBackfillAction,
     parkOrder,
     resumeParkedOrder,
@@ -33895,7 +34124,6 @@ export function useAtriumStore() {
     memberCheckIns: currentMemberCheckIns,
     walkInTickets: selectCurrentWalkInTicketsFromState(state),
     salonChairStations: state.salonChairStations || [],
-    eduQuickAttendance: state.eduQuickAttendance || [],
     posCashSessions: selectCurrentPosCashSessionsFromState(state),
     posCashMovements: selectCurrentPosCashMovementsFromState(state),
     posZReports: selectCurrentPosZReportsFromState(state),

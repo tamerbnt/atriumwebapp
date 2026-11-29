@@ -22,6 +22,7 @@ import type {
   CategoryFormuleType,
   FormuleDurationUnit,
 } from '../../types/index';
+import { parseAttendanceDayStatusFromNotes } from '../../utils/algerianPayroll';
 
 type DbBusiness = Database['public']['Tables']['businesses']['Row'];
 type DbBranch = Database['public']['Tables']['branches']['Row'];
@@ -357,6 +358,7 @@ export const mapAttendanceLogFromDb = (row: any): StaffAttendanceLogRecord => ({
   enteredByName: row.entered_by_name || undefined,
   terminalId: row.terminal_id || undefined,
   notes: row.notes || undefined,
+  dayStatus: row.day_status || parseAttendanceDayStatusFromNotes(row.notes) || undefined,
   version: row.version != null ? Number(row.version) : undefined,
 });
 
@@ -392,6 +394,11 @@ export const mapPayrollRunFromDb = (row: any): StaffPayrollRunRecord => ({
   rateSetId: row.rate_set_id ?? null,
   rateBasis: (row.rate_basis || (row.rate_set_id ? 'versioned' : 'legacy')) as 'legacy' | 'versioned',
   rateSnapshot: row.rate_snapshot ?? null,
+  calculationVersion:
+    row.calculation_version ||
+    row.rate_snapshot?.calculationVersion ||
+    'dz-payroll-v1-legacy',
+  roundingMode: row.rate_snapshot?.roundingMode || undefined,
   totalGrossCotisable: Number(row.total_gross_cotisable || 0),
   totalCnasSalarial: Number(row.total_cnas_salarial || 0),
   totalCnasPatronal: Number(row.total_cnas_patronal || 0),
@@ -416,8 +423,8 @@ export const mapPayrollSlipFromDb = (row: any): StaffPayrollSlipRecord => ({
   periodLabel: row.period_label,
   baseSalary: Number(row.base_salary || 0),
   actualBaseSalary: Number(row.actual_base_salary || 0),
-  workedDays: Number(row.worked_days || 22),
-  standardDays: Number(row.standard_days || 22),
+  workedDays: Number(row.worked_days ?? 0),
+  standardDays: Number(row.standard_days ?? 0),
   coachingCommission: Number(row.coaching_commission || 0),
   primesCotisables: Array.isArray(row.primes_cotisables) ? row.primes_cotisables : [],
   salaireBrutCotisable: Number(row.salaire_brut_cotisable || 0),
@@ -437,6 +444,11 @@ export const mapPayrollSlipFromDb = (row: any): StaffPayrollSlipRecord => ({
   isPaid: Boolean(row.is_paid),
   paidDate: row.paid_date || undefined,
   receiptNumber: row.receipt_number,
+  calculationVersion:
+    row.calculation_version ||
+    row.rate_snapshot?.calculationVersion ||
+    'dz-payroll-v1-legacy',
+  roundingMode: row.rate_snapshot?.roundingMode || undefined,
   rateSetId: row.rate_set_id ?? null,
   rateBasis: (row.rate_basis || (row.rate_set_id ? 'versioned' : 'legacy')) as 'legacy' | 'versioned',
   rateSnapshot: row.rate_snapshot ?? null,

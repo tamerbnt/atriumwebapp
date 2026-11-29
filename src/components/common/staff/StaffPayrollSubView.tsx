@@ -60,6 +60,8 @@ interface StaffPayrollSubViewProps {
   effectiveStatutoryRate?: StatutoryRateSet;
   businessName?: string;
   fiscalProfile?: FiscalProfile;
+  initialMonth?: number;
+  initialYear?: number;
   language: string;
 }
 
@@ -76,6 +78,8 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
   effectiveStatutoryRate,
   businessName,
   fiscalProfile,
+  initialMonth,
+  initialYear,
   language,
 }) => {
   const isAr = language === 'ar';
@@ -83,8 +87,8 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
   const { canViewSensitivePayroll } = useAtriumActions();
   const canInspectPayrollDryRun = canViewSensitivePayroll();
 
-  const [selectedMonth, setSelectedMonth] = useState<number>(11);
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
+  const [selectedMonth, setSelectedMonth] = useState<number>(initialMonth ?? 11);
+  const [selectedYear, setSelectedYear] = useState<number>(initialYear ?? 2026);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -165,15 +169,53 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
     activeRun?.rateSnapshot?.verificationStatus || effectiveStatutoryRate?.verificationStatus || 'unverified';
   const activeRateBasis =
     activeRun?.rateBasis || (effectiveStatutoryRate?.isLegacyBaseline || !effectiveStatutoryRate ? 'legacy' : 'versioned');
+  const activeRoundingMode =
+    activeRun?.roundingMode || activeRun?.rateSnapshot?.roundingMode || effectiveStatutoryRate?.roundingMode || 'half_away_from_zero';
+  const activeRoundingVerified = Boolean(
+    activeRun?.rateSnapshot?.roundingModeVerified ?? effectiveStatutoryRate?.roundingModeVerified
+  );
   const activeSnmgDzd =
     activeRun?.rateSnapshot?.snmgDzd ?? effectiveStatutoryRate?.snmgDzd ?? null;
+  const blockedSlips = useMemo(
+    () => activeSlips.filter((s) => Boolean(s.isBlocked || s.manualCalculationRequired)),
+    [activeSlips]
+  );
+  const unblockedSlipsCount = activeSlips.length - blockedSlips.length;
   const belowSnmgStaffCount = useMemo(() => {
     if (activeSnmgDzd === null) return 0;
     if (activeSlips.length > 0) {
-      return activeSlips.filter((s) => s.baseSalary > 0 && s.baseSalary < activeSnmgDzd).length;
+      return activeSlips.filter((s) => !s.isBlocked && s.baseSalary > 0 && s.baseSalary < activeSnmgDzd).length;
     }
     return staffList.filter((st) => st.status !== 'terminated' && st.salary > 0 && st.salary < activeSnmgDzd).length;
   }, [activeSnmgDzd, activeSlips, staffList]);
+
+  const formatHoldReason = useCallback(
+    (reason: string): string => {
+      switch (reason) {
+        case 'missing_base_salary':
+          return isAr ? 'راتب أساسي مفقود' : isEn ? 'Missing base salary' : 'Salaire base manquant';
+        case 'status_on_leave':
+          return isAr ? 'في عطلة' : isEn ? 'On leave' : 'En congé';
+        case 'status_frozen':
+          return isAr ? 'حساب مجمد' : isEn ? 'Suspended' : 'Suspendu';
+        case 'status_vacation':
+          return isAr ? 'عطلة سنوية' : isEn ? 'Vacation' : 'Vacances';
+        case 'mid_month_hire':
+          return isAr ? 'توظيف منتصف الشهر' : isEn ? 'Mid-month hire' : 'Embauche en cours de mois';
+        case 'mid_month_exit':
+          return isAr ? 'مغادرة منتصف الشهر' : isEn ? 'Mid-month exit' : 'Départ en cours de mois';
+        case 'unpaid_leave_logged':
+          return isAr ? 'عطلة بدون أجر' : isEn ? 'Unpaid leave' : 'Congé sans solde';
+        case 'absent_unjustified_logged':
+          return isAr ? 'غياب غير مبرر' : isEn ? 'Unexcused absence' : 'Absence injustifiée';
+        case 'half_day_logged':
+          return isAr ? 'نصف يوم عمل' : isEn ? 'Half-day log' : 'Demi-journée';
+        default:
+          return reason;
+      }
+    },
+    [isAr, isEn]
+  );
 
   const isLockedRun = Boolean(activeRun && (activeRun.status === 'approved' || activeRun.status === 'paid'));
 
@@ -215,27 +257,45 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         key: 'isPaid',
         header: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
         sortable: true,
-        renderCell: (slip) => (
-          <span
-            className={`inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold ${
-              slip.isPaid
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-            }`}
-          >
-            {slip.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'معلق' : isEn ? 'Pending' : 'À Payer'}
-          </span>
-        ),
+        renderCell: (slip) => {
+          if (slip.isBlocked || slip.manualCalculationRequired) {
+            return (
+              <span
+                data-testid={`slip-blocked-badge-${slip.staffId}`}
+                className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+              >
+                <Ban className="w-3 h-3" />
+                {isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis'}
+              </span>
+            );
+          }
+          return (
+            <span
+              className={`inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold ${
+                slip.isPaid
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+              }`}
+            >
+              {slip.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'معلق' : isEn ? 'Pending' : 'À Payer'}
+            </span>
+          );
+        },
       },
       {
         key: 'netAPayer',
         header: isAr ? 'الصافي' : isEn ? 'Net Pay' : 'Net à Payer',
         sortable: true,
-        renderCell: (slip) => (
-          <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
-            {slip.netAPayer.toLocaleString()} DZD
-          </span>
-        ),
+        renderCell: (slip) =>
+          slip.isBlocked || slip.manualCalculationRequired ? (
+            <span className="t-small font-semibold text-rose-700 dark:text-rose-300">
+              {isAr ? 'موقوف' : isEn ? 'Blocked' : 'Bloqué'}
+            </span>
+          ) : (
+            <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+              {slip.netAPayer.toLocaleString()} DZD
+            </span>
+          ),
       },
     ],
     [isAr, isEn]
@@ -244,23 +304,33 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
   const getRowMeta = useCallback(
     (slip: StaffPayrollSlipRecord): Partial<KineticRowData> => {
       const primesNonImpTotal = slip.primesNonImposables?.reduce((s, p) => s + p.amount, 0) || 0;
+      const isBlocked = Boolean(slip.isBlocked || slip.manualCalculationRequired);
+      const reasonsText = (slip.holdReasons || []).map(formatHoldReason).join(' · ');
       return {
         title: slip.staffFullName,
         subline: `${slip.matricule} · ${slip.role}`,
         avatarText: extractInitials(slip.staffFullName),
         avatarColor: computeInitialsColor(slip.staffFullName),
         categoryLabel: slip.paymentMethod.toUpperCase(),
-        statusLabel: slip.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'قيد الدفع' : isEn ? 'Pending' : 'À Payer',
-        statusVariant: slip.isPaid ? 'active' : 'warning',
-        metricPrimary: `${slip.netAPayer.toLocaleString()} DZD`,
-        metricSecondary: `${isAr ? 'إجمالي' : isEn ? 'Gross' : 'Brut'}: ${slip.salaireBrutCotisable.toLocaleString()} DZD`,
+        statusLabel: isBlocked
+          ? isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis'
+          : slip.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'قيد الدفع' : isEn ? 'Pending' : 'À Payer',
+        statusVariant: isBlocked ? 'blocked' : slip.isPaid ? 'active' : 'warning',
+        metricPrimary: isBlocked ? (isAr ? 'موقوف' : isEn ? 'Blocked' : 'Bloqué') : `${slip.netAPayer.toLocaleString()} DZD`,
+        metricSecondary: isBlocked
+          ? reasonsText || (isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis')
+          : `${isAr ? 'إجمالي' : isEn ? 'Gross' : 'Brut'}: ${slip.salaireBrutCotisable.toLocaleString()} DZD`,
         detailCol1: {
           heading: isAr ? 'الراتب الأساسي والعلاوات' : isEn ? 'Base & Bonuses' : 'Salaire Base & Primes',
           primaryText: `${isAr ? 'الأساسي' : isEn ? 'Base' : 'Base'}: ${slip.baseSalary.toLocaleString()} DZD`,
-          secondaryText: slip.coachingCommission
+          secondaryText: isBlocked
+            ? reasonsText || (isAr ? 'معلق' : isEn ? 'Blocked' : 'Bloqué')
+            : slip.coachingCommission
             ? `${isAr ? 'العلاوة' : isEn ? 'Commission' : 'Commission'}: +${slip.coachingCommission.toLocaleString()} DZD`
             : `${isAr ? 'البدلات' : isEn ? 'Allowances' : 'Indemnités'}: +${primesNonImpTotal.toLocaleString()} DZD`,
-          tertiaryText: `${isAr ? 'إجمالي خاضع' : isEn ? 'Gross' : 'Brut cotisable'}: ${slip.salaireBrutCotisable.toLocaleString()} DZD`,
+          tertiaryText: isBlocked
+            ? isAr ? 'لا يوجد احتساب تلقائي' : isEn ? 'Automated approval blocked' : 'Validation automatique bloquée'
+            : `${isAr ? 'إجمالي خاضع' : isEn ? 'Gross' : 'Brut cotisable'}: ${slip.salaireBrutCotisable.toLocaleString()} DZD`,
         },
         detailCol2: {
           heading: isAr ? 'الاقتطاعات القانونية' : isEn ? 'Statutory Deductions' : 'Retenues CNAS & IRG',
@@ -270,17 +340,18 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         },
         detailCol3: {
           heading: isAr ? 'التحويل وصافي الأجر' : isEn ? 'Disbursement' : 'Règlement & Net',
-          primaryText: `${slip.netAPayer.toLocaleString()} DZD`,
+          primaryText: isBlocked ? (isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis') : `${slip.netAPayer.toLocaleString()} DZD`,
           secondaryText: `${isAr ? 'الطريقة' : isEn ? 'Method' : 'Mode'}: ${slip.paymentMethod.toUpperCase()}`,
           tertiaryText: slip.matricule,
         },
       };
     },
-    [isAr, isEn]
+    [isAr, isEn, formatHoldReason]
   );
 
   const getFanActions = useCallback(
     (slip: StaffPayrollSlipRecord): KineticRowFanAction[] => {
+      const isBlocked = Boolean(slip.isBlocked || slip.manualCalculationRequired);
       const acts: KineticRowFanAction[] = [
         {
           id: 'print',
@@ -289,7 +360,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
           onClick: () => setActiveSlipForPrint(slip),
         },
       ];
-      if (!slip.isPaid) {
+      if (!slip.isPaid && !isBlocked) {
         acts.push({
           id: 'pay',
           label: isAr ? 'تأكيد الدفع' : isEn ? 'Mark Paid' : 'Payer',
@@ -304,6 +375,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
 
   const getDetailActions = useCallback(
     (slip: StaffPayrollSlipRecord): KineticDetailAction[] => {
+      const isBlocked = Boolean(slip.isBlocked || slip.manualCalculationRequired);
       const acts: KineticDetailAction[] = [
         {
           id: 'print',
@@ -312,7 +384,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
           onClick: () => setActiveSlipForPrint(slip),
         },
       ];
-      if (!slip.isPaid) {
+      if (!slip.isPaid && !isBlocked) {
         acts.push({
           id: 'pay',
           label: isAr ? 'دفع' : isEn ? 'Pay' : 'Payer',
@@ -464,6 +536,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     variant="secondary"
                     size="md"
                     data-testid="payroll-approve-lock-btn"
+                    disabled={activeSlips.length > 0 && unblockedSlipsCount === 0}
                     onClick={handleApproveLock}
                     icon={<Lock className="w-4 h-4 text-blue-700 dark:text-blue-400" strokeWidth={1.5} />}
                   >
@@ -473,6 +546,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     variant="primary"
                     size="md"
                     data-testid="payroll-close-pay-btn"
+                    disabled={activeSlips.length > 0 && unblockedSlipsCount === 0}
                     onClick={handleCloseAndPay}
                     icon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />}
                     className="shadow-xs"
@@ -487,6 +561,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   variant="primary"
                   size="md"
                   data-testid="payroll-mark-all-paid-btn"
+                  disabled={activeSlips.length > 0 && unblockedSlipsCount === 0}
                   onClick={handleCloseAndPay}
                   icon={<CheckCircle2 className="w-4 h-4" strokeWidth={1.5} />}
                   className="shadow-xs"
@@ -497,11 +572,13 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
             </div>
           </div>
 
-          {/* Statutory verification, legacy basis, and SNMG advisory badges */}
+          {/* Statutory verification, legacy basis, rounding, SNMG, and blocked rows advisory badges */}
           {(activeVerificationStatus !== 'verified' ||
             activeRateBasis === 'legacy' ||
+            !activeRoundingVerified ||
             activeSnmgDzd === null ||
-            belowSnmgStaffCount > 0) && (
+            belowSnmgStaffCount > 0 ||
+            blockedSlips.length > 0) && (
             <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06] t-cap">
               {activeVerificationStatus !== 'verified' && (
                 <span
@@ -518,6 +595,31 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-[#F3EDE7] text-[var(--text-1)] dark:bg-[#2B2825] dark:text-white/85"
                 >
                   Legacy basis
+                </span>
+              )}
+              {!activeRoundingVerified && (
+                <span
+                  data-testid="payroll-rounding-unverified-badge"
+                  className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+                >
+                  {isAr
+                    ? `التقريب (${activeRoundingMode}) غير موثق`
+                    : isEn
+                    ? `Rounding (${activeRoundingMode}) unverified`
+                    : `Arrondi (${activeRoundingMode}) non vérifié`}
+                </span>
+              )}
+              {blockedSlips.length > 0 && (
+                <span
+                  data-testid="payroll-blocked-slips-banner"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  {isAr
+                    ? `${blockedSlips.length} موظف موقوف — حساب يدوي مطلوب`
+                    : isEn
+                    ? `${blockedSlips.length} held — Manual calculation required`
+                    : `${blockedSlips.length} bloqué(s) — Calcul manuel requis`}
                 </span>
               )}
               {activeSnmgDzd === null && (
@@ -762,7 +864,17 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         subtitle={`${activeInspectedSlip?.matricule || ''} · ${activeInspectedSlip?.role || ''}`}
         categoryLabel={activeInspectedSlip?.paymentMethod.toUpperCase()}
         avatarText={activeInspectedSlip ? extractInitials(activeInspectedSlip.staffFullName) : 'PR'}
-        statusLabel={activeInspectedSlip?.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'قيد الدفع' : isEn ? 'Pending' : 'À Payer'}
+        statusLabel={
+          activeInspectedSlip?.isBlocked || activeInspectedSlip?.manualCalculationRequired
+            ? isAr
+              ? 'حساب يدوي مطلوب'
+              : isEn
+              ? 'Manual calculation required'
+              : 'Calcul manuel requis'
+            : activeInspectedSlip?.isPaid
+            ? isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé'
+            : isAr ? 'قيد الدفع' : isEn ? 'Pending' : 'À Payer'
+        }
         onSelectItem={(s) => setSelectedSlip(s)}
         onClose={() => setSelectedSlip(null)}
         renderBody={(slip) => {
@@ -778,7 +890,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     primary: true,
                     onClick: () => setActiveSlipForPrint(slip),
                   },
-                  ...(!slip.isPaid
+                  ...(!slip.isPaid && !slip.isBlocked && !slip.manualCalculationRequired
                     ? [
                         {
                           id: 'pay',
@@ -790,6 +902,20 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     : []),
                 ]}
               />
+              {(slip.isBlocked || slip.manualCalculationRequired) && (
+                <InspectorSection title={isAr ? 'سبب الإيقاف' : isEn ? 'Hold Reasons' : 'Motifs de blocage'}>
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={isAr ? 'الحالة' : isEn ? 'Status' : 'Statut'}
+                      value={isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis'}
+                    />
+                    <InspectorKeyValue
+                      label={isAr ? 'الأسباب' : isEn ? 'Reasons' : 'Motifs'}
+                      value={(slip.holdReasons || []).map(formatHoldReason).join(', ') || 'Blocked'}
+                    />
+                  </InspectorCard>
+                </InspectorSection>
+              )}
               <InspectorSection title={isAr ? 'تفاصيل كشف الراتب' : isEn ? 'Payslip Breakdown' : 'Détail Bulletin de Paie'}>
                 <InspectorCard>
                   <InspectorKeyValue label={isAr ? 'الراتب الأساسي' : isEn ? 'Base Salary' : 'Salaire de Base'} value={`${slip.baseSalary.toLocaleString()} DZD`} mono />
@@ -802,7 +928,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   {(slip.advanceCarryover ?? 0) > 0 && (
                     <InspectorKeyValue label={isAr ? 'سلفة مرحلة' : isEn ? 'Advance Carryover' : 'Acompte Reporté'} value={`${(slip.advanceCarryover ?? 0).toLocaleString()} DZD`} mono />
                   )}
-                  <InspectorKeyValue label={isAr ? 'الصافي للدفع' : isEn ? 'Net Payable' : 'Net à Payer'} value={`${slip.netAPayer.toLocaleString()} DZD`} mono />
+                  <InspectorKeyValue label={isAr ? 'الصافي للدفع' : isEn ? 'Net Payable' : 'Net à Payer'} value={slip.isBlocked || slip.manualCalculationRequired ? (isAr ? 'موقوف' : isEn ? 'Blocked' : 'Bloqué') : `${slip.netAPayer.toLocaleString()} DZD`} mono />
                 </InspectorCard>
               </InspectorSection>
             </div>

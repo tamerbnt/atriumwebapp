@@ -33,7 +33,8 @@ import {
   subscribeConcurrencyResolutions,
   runWithConcurrency,
 } from '../../../lib/supabase/index';
-import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { isDemoModeEnabled, requireTenantAccountId } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 import {
@@ -185,7 +186,7 @@ export const DEFAULT_ORDONNANCE_CONFIGS: Record<string, DoctorOrdonnanceConfig> 
 export const INITIAL_PATIENTS: MedicalPatient[] = [
   {
     id: 'pat_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_01',
@@ -212,7 +213,7 @@ export const INITIAL_PATIENTS: MedicalPatient[] = [
   },
   {
     id: 'pat_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_03',
@@ -239,7 +240,7 @@ export const INITIAL_PATIENTS: MedicalPatient[] = [
   },
   {
     id: 'pat_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_03',
@@ -265,7 +266,7 @@ export const INITIAL_PATIENTS: MedicalPatient[] = [
   },
   {
     id: 'pat_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_02',
@@ -291,7 +292,7 @@ export const INITIAL_PATIENTS: MedicalPatient[] = [
   },
   {
     id: 'pat_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_04',
@@ -320,7 +321,7 @@ export const INITIAL_PATIENTS: MedicalPatient[] = [
 export const INITIAL_CONSULTATIONS: MedicalConsultation[] = [
   {
     id: 'cons_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_01',
@@ -359,7 +360,7 @@ export const INITIAL_CONSULTATIONS: MedicalConsultation[] = [
   },
   {
     id: 'cons_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_03',
@@ -398,7 +399,7 @@ export const INITIAL_CONSULTATIONS: MedicalConsultation[] = [
   },
   {
     id: 'cons_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_02',
@@ -436,7 +437,7 @@ export const INITIAL_CONSULTATIONS: MedicalConsultation[] = [
   },
   {
     id: 'cons_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_03',
@@ -563,7 +564,7 @@ export const INITIAL_APPOINTMENTS: MedicalAppointmentSlot[] = [
 export const INITIAL_PRESCRIPTIONS: MedicalPrescription[] = [
   {
     id: 'rx_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_03',
@@ -607,7 +608,7 @@ export const INITIAL_PRESCRIPTIONS: MedicalPrescription[] = [
   },
   {
     id: 'rx_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_medical',
     branchId: 'branch_medical_main',
     staffId: 'doc_01',
@@ -921,7 +922,7 @@ export const useMedicalData = () => {
   const activeBranchId = currentBranchId || 'branch_medical_main';
   const medCtx = useMemo(
     () => ({
-      accountId: currentAccountId || (isDemoModeEnabled() ? 'acc_01' : ''),
+      accountId: currentAccountId || '',
       businessId: currentBusinessId || 'biz_medical',
       branchId: activeBranchId,
       staffId: currentStaffId || '',
@@ -2344,7 +2345,7 @@ export const useMedicalData = () => {
           );
 
     const batchRes = buildChifaBordereauBatch({
-      accountId: medCtx.accountId || 'acc_01',
+      accountId: requireTenantAccountId(medCtx.accountId),
       businessId: medCtx.businessId,
       branchId: activeBranchId,
       claims: targetClaims,
@@ -2598,7 +2599,7 @@ export const useMedicalData = () => {
     const nowIso = new Date().toISOString();
     let payout: MedicalDoctorPayout = {
       id: `pay_${Date.now()}_${doc.id}`,
-      accountId: medCtx.accountId || 'acc_01',
+      accountId: requireTenantAccountId(medCtx.accountId),
       businessId: medCtx.businessId,
       branchId: activeBranchId,
       practitionerId: doc.id,

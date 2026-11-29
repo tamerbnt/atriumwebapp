@@ -45,9 +45,10 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
   const [repStaffId, setRepStaffId] = useState(() => staffList[0]?.id || '');
   const [commercialDocId, setCommercialDocId] = useState('');
   const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [basisAmountDzd, setBasisAmountDzd] = useState('150000');
-  const [ratePercent, setRatePercent] = useState('2.5');
+  const [basisAmountDzd, setBasisAmountDzd] = useState('');
+  const [ratePercent, setRatePercent] = useState('');
   const [notes, setNotes] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const pendingCommissions = useMemo(
     () => tradingRepCommissions.filter((c) => c.status === 'pending' && !c.deletedAt),
@@ -86,30 +87,35 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
 
   const handleRecord = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const rep = staffList.find((s) => s.id === repStaffId) || staffList[0];
     if (!rep) {
+      const msg = L(
+        'Please create a commercial rep in staff first.',
+        'Veuillez d’abord ajouter un commercial dans l’équipe.',
+        'يرجى إضافة مندوب مبيعات في الفريق أولاً.'
+      );
+      setFormError(msg);
       showToast({
         type: 'warning',
         title: L('No Rep Selected', 'Aucun commercial sélectionné', 'لم يتم اختيار مندوب'),
-        message: L(
-          'Please create a commercial rep in staff first.',
-          'Veuillez d’abord ajouter un commercial dans l’équipe.',
-          'يرجى إضافة مندوب مبيعات في الفريق أولاً.'
-        ),
+        message: msg,
       });
       return;
     }
     const linkedDoc = commercialDocs.find((d) => d.id === commercialDocId);
     const basis = Math.max(0, parseFloat(basisAmountDzd) || 0);
-    if (basis <= 0 || previewRateBps <= 0) {
+    if (!basisAmountDzd.trim() || !ratePercent.trim() || basis <= 0 || previewRateBps <= 0) {
+      const msg = L(
+        'Enter a positive sales basis and commission rate.',
+        'Saisissez un chiffre d’affaires et un taux positifs.',
+        'أدخل مبلغ مبيعات ونسبة عمولة موجبة.'
+      );
+      setFormError(msg);
       showToast({
         type: 'warning',
         title: L('Invalid Commission', 'Montant invalide', 'قيمة غير صالحة'),
-        message: L(
-          'Enter a positive sales basis and commission rate.',
-          'Saisissez un chiffre d’affaires et un taux positifs.',
-          'أدخل مبلغ مبيعات ونسبة عمولة موجبة.'
-        ),
+        message: msg,
       });
       return;
     }
@@ -124,7 +130,10 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
       rateBps: previewRateBps,
       notes: notes.trim() || undefined,
     });
+    setBasisAmountDzd('');
+    setRatePercent('');
     setNotes('');
+    setFormError(null);
     setIsModalOpen(false);
   };
 
@@ -313,7 +322,12 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               <X size={18} />
             </button>
           </div>
-          <form onSubmit={handleRecord} className="space-y-3 t-cap">
+          <form onSubmit={handleRecord} noValidate className="space-y-3 t-cap">
+            {formError && (
+              <div role="alert" data-testid="rep-commission-form-error" className="p-2.5 rounded-[var(--r-ctl-sm,10px)] bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+                {formError}
+              </div>
+            )}
             <LabelSelect
               label={L('Sales Rep *', 'Commercial B2B *', 'المندوب التجاري *')}
               value={repStaffId}

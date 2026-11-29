@@ -47,14 +47,13 @@ type AttendanceMapState = Record<string, { status: QuickStatus }>;
 export const AcademyRollCallKiosk: React.FC = () => {
   const { language, isRtl } = useTranslation();
   const isEn = language === 'en';
-  const { eduSessions, eduCohorts, eduStudents, eduEnrollments, eduAttendance, eduQuickAttendance, currentUser, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { eduSessions, eduCohorts, eduStudents, eduEnrollments, eduAttendance, currentUser, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduSessions: selectCurrentEduSessionsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
       eduStudents: selectCurrentEduStudentsFromState(s),
       eduEnrollments: selectCurrentEduEnrollmentsFromState(s),
       eduAttendance: selectCurrentEduAttendanceFromState(s),
-      eduQuickAttendance: s.eduQuickAttendance || [],
       currentUser: s.currentUser,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -148,37 +147,14 @@ export const AcademyRollCallKiosk: React.FC = () => {
       );
       setLockedByStaff(staffSig || currentUser?.fullName || 'Professeur');
     } else {
-      const existingQuick = eduQuickAttendance.filter((r) => r.sessionId === activeSession.id);
-      if (existingQuick.length > 0) {
-        const initialMap: AttendanceMapState = {};
-        let locked = false;
-        let lastLockedTime = '';
-        let staffSig = '';
-        existingQuick.forEach((r) => {
-          initialMap[r.studentId] = { status: r.status as QuickStatus };
-          if (r.isLocked) {
-            locked = true;
-            lastLockedTime = r.markedAt;
-            staffSig = r.markedByStaffId;
-          }
-        });
-        setAttendanceMap(initialMap);
-        setIsSessionLocked(locked);
-        setLockedTimestamp(
-          lastLockedTime
-            ? new Date(lastLockedTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : null
-        );
-        setLockedByStaff(staffSig || currentUser?.fullName || 'Professeur');
-      } else {
-        const defaultMap: AttendanceMapState = {};
-        enrolledStudents.forEach((s) => {
-          defaultMap[s.id] = { status: 'present' };
-        });
-        setAttendanceMap(defaultMap);
-        setIsSessionLocked(false);
-        setLockedTimestamp(null);
-      }
+      const defaultMap: AttendanceMapState = {};
+      enrolledStudents.forEach((s) => {
+        defaultMap[s.id] = { status: 'present' };
+      });
+      setAttendanceMap(defaultMap);
+      setIsSessionLocked(false);
+      setLockedTimestamp(null);
+      setLockedByStaff('');
     }
     setPedagogyTopic(activeSession.topic || '');
   }, [activeSession?.id, enrolledStudents.length, sessionEduRecords.length]);

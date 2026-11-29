@@ -199,8 +199,11 @@ export const EducationTimetableView: React.FC = () => {
     vehicleId: '',
     vehicleLabel: '',
     isVacataire: false,
-    hourlyRateDzd: '1800',
+    hourlyRateDzd: '',
   });
+  const [sessionFormError, setSessionFormError] = useState<string | null>(null);
+  const [drivingFormError, setDrivingFormError] = useState<string | null>(null);
+  const [k12FormError, setK12FormError] = useState<string | null>(null);
 
   const [activeMode, setActiveMode] = useState<'timetable' | 'driving' | 'k12'>('timetable');
   const [drivingForm, setDrivingForm] = useState<{
@@ -221,9 +224,9 @@ export const EducationTimetableView: React.FC = () => {
     scheduledDate: new Date().toISOString().split('T')[0],
     startTime: '10:00',
     endTime: '12:00',
-    vehicleLabel: 'Clio 5 Auto-École #01',
-    vehiclePlate: '00421-125-16',
-    hoursLogged: '2',
+    vehicleLabel: '',
+    vehiclePlate: '',
+    hoursLogged: '',
     examResult: 'pending',
   });
 
@@ -237,10 +240,10 @@ export const EducationTimetableView: React.FC = () => {
   }>({
     studentId: eduStudents[0]?.id || '',
     serviceType: 'transport',
-    planName: 'Bus Scolaire Matin & Soir',
-    routeOrDiet: 'Circuit Hydra — Ben Aknoun',
-    pickupStop: 'Arrêt Val d’Hydra',
-    monthlyFeeDzd: '6500',
+    planName: '',
+    routeOrDiet: '',
+    pickupStop: '',
+    monthlyFeeDzd: '',
   });
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -356,12 +359,24 @@ export const EducationTimetableView: React.FC = () => {
 
   const handleCreateSession = (e: React.FormEvent) => {
     e.preventDefault();
+    setSessionFormError(null);
     const cohort = eduCohorts.find((c) => c.id === formData.cohortId) || eduCohorts[0];
     const room = eduClassrooms.find((r) => r.id === formData.classroomId) || eduClassrooms[0];
     const instructor = staff.find((s) => s.id === formData.instructorId) || staff[0];
     if (!cohort) return;
     const durationHours = computeSessionDurationHours(formData.startTime, formData.endTime);
-    const hourlyRate = Math.max(0, Number(formData.hourlyRateDzd || 0));
+    const hourlyRate = parseFloat(formData.hourlyRateDzd);
+    if (formData.isVacataire && (!formData.hourlyRateDzd.trim() || !Number.isFinite(hourlyRate) || hourlyRate <= 0)) {
+      const msg = isAr
+        ? 'يرجى إدخال الأجر الساعي للأستاذ المتعاقد.'
+        : isEn
+        ? 'Please enter a positive hourly rate for vacataire sessions.'
+        : 'Veuillez saisir un taux horaire positif pour la vacation.';
+      setSessionFormError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    const resolvedHourlyRate = formData.isVacataire ? hourlyRate : 0;
     const created = addEduSession({
       cohortId: cohort.id,
       cohortName: cohort.name,
@@ -376,12 +391,12 @@ export const EducationTimetableView: React.FC = () => {
       vehicleId: formData.vehicleId.trim() || undefined,
       vehicleLabel: formData.vehicleLabel.trim() || undefined,
       isVacataire: formData.isVacataire,
-      hourlyRateDzd: formData.isVacataire ? hourlyRate : undefined,
+      hourlyRateDzd: formData.isVacataire ? resolvedHourlyRate : undefined,
       durationHours: durationHours > 0 ? durationHours : undefined,
       status: 'Scheduled',
     });
     if (!created) return;
-    if (formData.isVacataire && hourlyRate > 0 && durationHours > 0) {
+    if (formData.isVacataire && resolvedHourlyRate > 0 && durationHours > 0) {
       recordEduVacataireLog({
         instructorId: created.instructorId,
         instructorName: created.instructorName,
@@ -390,7 +405,7 @@ export const EducationTimetableView: React.FC = () => {
         cohortName: created.cohortName,
         workDate: created.date,
         hoursWorked: durationHours,
-        hourlyRateDzd: hourlyRate,
+        hourlyRateDzd: resolvedHourlyRate,
         notes: created.topic || created.cohortName,
       });
     }
@@ -399,13 +414,35 @@ export const EducationTimetableView: React.FC = () => {
 
   const handleAddDrivingLog = (e: React.FormEvent) => {
     e.preventDefault();
+    setDrivingFormError(null);
     const stu = eduStudents.find((s) => s.id === drivingForm.studentId) || eduStudents[0];
     const inst = staff.find((s) => s.id === drivingForm.instructorId) || staff[0];
     if (!stu || !inst) return;
+    if (!drivingForm.vehicleLabel.trim() || !drivingForm.vehiclePlate.trim()) {
+      const msg = isAr
+        ? 'يرجى إدخال اسم السيارة ولوحة التسجيل.'
+        : isEn
+        ? 'Please enter the vehicle label and plate number.'
+        : 'Veuillez saisir le véhicule et le matricule.';
+      setDrivingFormError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    const parsedHours = parseFloat(drivingForm.hoursLogged);
     const hours =
-      Number(drivingForm.hoursLogged || 0) > 0
-        ? Number(drivingForm.hoursLogged)
-        : computeSessionDurationHours(drivingForm.startTime, drivingForm.endTime) || 1;
+      Number.isFinite(parsedHours) && parsedHours > 0
+        ? parsedHours
+        : computeSessionDurationHours(drivingForm.startTime, drivingForm.endTime);
+    if (!hours || hours <= 0) {
+      const msg = isAr
+        ? 'يرجى إدخال عدد ساعات صحيح.'
+        : isEn
+        ? 'Please enter valid session hours.'
+        : 'Veuillez saisir un nombre d’heures valide.';
+      setDrivingFormError(msg);
+      showToast(msg, 'error');
+      return;
+    }
     const created = addEduDrivingLog({
       studentId: stu.id,
       studentName: stu.fullName,
@@ -431,8 +468,19 @@ export const EducationTimetableView: React.FC = () => {
 
   const handleSaveK12Service = (e: React.FormEvent) => {
     e.preventDefault();
+    setK12FormError(null);
     const stu = eduStudents.find((s) => s.id === k12Form.studentId) || eduStudents[0];
-    if (!stu || !k12Form.planName.trim()) return;
+    const feeNum = parseFloat(k12Form.monthlyFeeDzd);
+    if (!stu || !k12Form.planName.trim() || !k12Form.monthlyFeeDzd.trim() || !Number.isFinite(feeNum) || feeNum <= 0) {
+      const msg = isAr
+        ? 'يرجى إدخال اسم الاشتراك والرسم الشهري (دج).'
+        : isEn
+        ? 'Please enter a plan name and positive monthly fee (DZD).'
+        : 'Veuillez saisir une formule et un tarif mensuel positif (DZD).';
+      setK12FormError(msg);
+      showToast(msg, 'error');
+      return;
+    }
     upsertEduK12Service({
       studentId: stu.id,
       studentName: stu.fullName,
@@ -440,11 +488,18 @@ export const EducationTimetableView: React.FC = () => {
       planName: k12Form.planName.trim(),
       routeOrDiet: k12Form.routeOrDiet.trim() || undefined,
       pickupStop: k12Form.pickupStop.trim() || undefined,
-      monthlyFeeCentimes: dzdToCentimes(Math.max(0, Number(k12Form.monthlyFeeDzd || 0))),
+      monthlyFeeCentimes: dzdToCentimes(feeNum),
       status: 'active',
       startDate: new Date().toISOString().split('T')[0],
       checkInToday: false,
     });
+    setK12Form((prev) => ({
+      ...prev,
+      planName: '',
+      routeOrDiet: '',
+      pickupStop: '',
+      monthlyFeeDzd: '',
+    }));
   };
 
   const handleExportCSV = useCallback(() => {
@@ -883,7 +938,12 @@ export const EducationTimetableView: React.FC = () => {
                   <span>{drivingConflictPreview.reason}</span>
                 </div>
               )}
-              <form onSubmit={handleAddDrivingLog} className="space-y-3">
+              <form onSubmit={handleAddDrivingLog} noValidate className="space-y-3">
+                {drivingFormError && (
+                  <div role="alert" data-testid="edu-driving-form-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+                    {drivingFormError}
+                  </div>
+                )}
                 <LabelSelect
                   field="DrivingStudent"
                   label={t('edu_col_student')}
@@ -1110,7 +1170,12 @@ export const EducationTimetableView: React.FC = () => {
                 {k12Form.serviceType === 'transport' ? <Bus size={18} /> : <Utensils size={18} />}
                 <span>{t('edu_tab_k12_services')}</span>
               </div>
-              <form onSubmit={handleSaveK12Service} className="space-y-3">
+              <form onSubmit={handleSaveK12Service} noValidate className="space-y-3">
+                {k12FormError && (
+                  <div role="alert" data-testid="edu-k12-form-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+                    {k12FormError}
+                  </div>
+                )}
                 <LabelSelect
                   field="K12Student"
                   label={t('edu_col_student')}
@@ -1576,7 +1641,12 @@ export const EducationTimetableView: React.FC = () => {
                   <X size={18} />
                 </button>
               </div>
-            <form onSubmit={handleCreateSession} className="space-y-4">
+            <form onSubmit={handleCreateSession} noValidate className="space-y-4">
+              {sessionFormError && (
+                <div role="alert" data-testid="edu-session-form-error" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 t-small font-medium">
+                  {sessionFormError}
+                </div>
+              )}
               {sessionConflictPreview.hasConflict && (
                 <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 t-small font-semibold flex items-center gap-2">
                   <AlertTriangle size={16} />

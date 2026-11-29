@@ -113,10 +113,12 @@ describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', ()
         id: 'r1',
         accountId: 'acc_t',
         businessId: 'biz_t',
+        category: 'membership_session',
         roleKey: 'reception',
         resource: 'analytics',
         action: 'view',
         allowed: true,
+        createdAt: '2026-11-28T00:00:00Z',
         updatedAt: '2026-11-28T00:00:00Z',
       },
     ];

@@ -40,7 +40,7 @@ interface PosSplitTipModalProps {
   initialDeliveryFeeDzd?: number;
   hasCustomerSelected: boolean;
   hasOpenCashSession: boolean;
-  onQuickOpenCashDrawer: () => void;
+  onQuickOpenCashDrawer: (openingFloatDzd?: number) => void;
   staff: StaffMember[];
   itemTotalsForByItems?: Array<{ id: string; label: string; itemTotalDzd: number }>;
   onConfirm: (payload: {
@@ -101,6 +101,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   ]);
 
   const [tenderedInput, setTenderedInput] = useState<string>('');
+  const [quickFloatInput, setQuickFloatInput] = useState<string>('');
   const [cashierName, setCashierName] = useState<string>(staff[0]?.fullName || 'Cashier Desk');
   const [customerPhone, setCustomerPhone] = useState<string>(initialCustomerPhone);
   const [notes, setNotes] = useState<string>('');
@@ -514,15 +515,29 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 )}
               </div>
             </div>
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<LockOpen size={14} />}
-              onClick={onQuickOpenCashDrawer}
-            >
-              {L('Open Drawer', 'Ouvrir Caisse', 'فتح الصندوق')}
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="number"
+                min="0"
+                placeholder="DZD"
+                aria-label={L('Opening Float', 'Fond initial', 'الرصيد الافتتاحي')}
+                value={quickFloatInput}
+                onChange={(e) => setQuickFloatInput(e.target.value)}
+                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#22201E] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
+              />
+              <Button
+                type="button"
+                tone="soft"
+                size={32}
+                leading={<LockOpen size={14} />}
+                onClick={() => {
+                  const val = quickFloatInput.trim() === '' ? NaN : parseFloat(quickFloatInput);
+                  onQuickOpenCashDrawer(val);
+                }}
+              >
+                {L('Open Drawer', 'Ouvrir Caisse', 'فتح الصندوق')}
+              </Button>
+            </div>
           </div>
         )}
 

@@ -188,7 +188,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           m.membershipType ||
           m.membershipPlanName ||
           (isAr ? 'اشتراك لياقة شهري' : isEn ? 'Monthly Fitness Pass' : 'Pass Fitness Mensuel'),
-        amount: Number(m.membershipFee || 4500),
+        amount: Number(m.membershipFee ?? 0),
         paymentMethod: idx % 3 === 0 ? 'BaridiMob' : idx % 2 === 0 ? 'Card' : 'Cash',
         date: new Date(Date.now() - idx * 86400000 * 2).toISOString().slice(0, 10),
         status: pendingDue > 0 ? 'Pending' : 'Settled',

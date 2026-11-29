@@ -44,7 +44,8 @@ import {
   subscribeConcurrencyResolutions,
   runWithConcurrency,
 } from '../../../lib/supabase/index';
-import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { isDemoModeEnabled, requireActorStaffId, requireTenantAccountId } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
@@ -59,10 +60,10 @@ function mergeReById<T extends { id: string }>(localItems: T[], remoteItems: T[]
 export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   {
     id: 'prop_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     title: 'Appartement Haut Standing F4 Hydra Djenane El Malik',
     propertyType: 'Apartment',
     listingType: 'Rental',
@@ -93,10 +94,10 @@ export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   },
   {
     id: 'prop_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     title: 'Bureaux Open-Space Tour Affaires Bab Ezzouar',
     propertyType: 'Office',
     listingType: 'Rental',
@@ -127,7 +128,7 @@ export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   },
   {
     id: 'prop_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -161,7 +162,7 @@ export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   },
   {
     id: 'prop_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -192,10 +193,10 @@ export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   },
   {
     id: 'prop_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     title: 'Appartement F3 Vue Mer Kouba Croix-de-Bois',
     propertyType: 'Apartment',
     listingType: 'Sale',
@@ -222,7 +223,7 @@ export const INITIAL_PROPERTIES: RealEstateProperty[] = [
   },
   {
     id: 'prop_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_03',
@@ -256,10 +257,10 @@ export const INITIAL_PROPERTIES: RealEstateProperty[] = [
 export const INITIAL_MANDATES: RealEstateMandate[] = [
   {
     id: 'mnd_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     negotiatorName: 'Karim Zerrouki',
     mandateNumber: 'MND-2026-HYD-000142',
     mandateType: 'Gestion_Locative',
@@ -291,10 +292,10 @@ export const INITIAL_MANDATES: RealEstateMandate[] = [
   },
   {
     id: 'mnd_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     negotiatorName: 'Karim Zerrouki',
     mandateNumber: 'MND-2026-BEZ-000143',
     mandateType: 'Location_Commercial',
@@ -323,7 +324,7 @@ export const INITIAL_MANDATES: RealEstateMandate[] = [
   },
   {
     id: 'mnd_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -357,7 +358,7 @@ export const INITIAL_MANDATES: RealEstateMandate[] = [
   },
   {
     id: 'mnd_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -389,10 +390,10 @@ export const INITIAL_MANDATES: RealEstateMandate[] = [
   },
   {
     id: 'mnd_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     negotiatorName: 'Karim Zerrouki',
     mandateNumber: 'MND-2026-KOU-000146',
     mandateType: 'Vente_Simple',
@@ -422,7 +423,7 @@ export const INITIAL_MANDATES: RealEstateMandate[] = [
   },
   {
     id: 'mnd_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_03',
@@ -457,10 +458,10 @@ export const INITIAL_MANDATES: RealEstateMandate[] = [
 export const INITIAL_LEASES: RealEstateLease[] = [
   {
     id: 'lease_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     leaseNumber: 'BAIL-2026-0041',
     propertyId: 'prop_01',
     propertyTitle: 'Appartement Haut Standing F4 Hydra Djenane El Malik',
@@ -484,7 +485,7 @@ export const INITIAL_LEASES: RealEstateLease[] = [
   },
   {
     id: 'lease_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -514,10 +515,10 @@ export const INITIAL_LEASES: RealEstateLease[] = [
 export const INITIAL_QUITTANCES: RentalQuittanceRecord[] = [
   {
     id: 'qtc_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     quittanceNumber: 'QTC-2026-000101',
     leaseId: 'lease_01',
     propertyId: 'prop_01',
@@ -543,10 +544,10 @@ export const INITIAL_QUITTANCES: RentalQuittanceRecord[] = [
   },
   {
     id: 'qtc_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     quittanceNumber: 'QTC-2026-000184',
     leaseId: 'lease_01',
     propertyId: 'prop_01',
@@ -572,10 +573,10 @@ export const INITIAL_QUITTANCES: RentalQuittanceRecord[] = [
   },
   {
     id: 'qtc_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     quittanceNumber: 'QTC-2026-000291',
     leaseId: 'lease_01',
     propertyId: 'prop_01',
@@ -603,10 +604,10 @@ export const INITIAL_QUITTANCES: RentalQuittanceRecord[] = [
 export const INITIAL_VISITS: BonDeVisiteRecord[] = [
   {
     id: 'vis_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     negotiatorName: 'Karim Zerrouki',
     propertyId: 'prop_03',
     propertyTitle: 'Villa Coloniale R+1 avec Piscine Chemin Mackley El Biar',
@@ -628,7 +629,7 @@ export const INITIAL_VISITS: BonDeVisiteRecord[] = [
   },
   {
     id: 'vis_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -656,10 +657,10 @@ export const INITIAL_VISITS: BonDeVisiteRecord[] = [
 export const INITIAL_INSPECTIONS: RealEstateInspection[] = [
   {
     id: 'insp_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     leaseId: 'lease_01',
     propertyTitle: 'Appartement Haut Standing F4 Hydra Djenane El Malik',
     tenantName: 'Anis Belhadj',
@@ -683,10 +684,10 @@ export const INITIAL_INSPECTIONS: RealEstateInspection[] = [
 export const INITIAL_BUYERS: BuyerDemandProfile[] = [
   {
     id: 'buy_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     clientFullName: 'Dr. Tarek Belkacem',
     clientPhone: '0660 33 44 55',
     clientEmail: 'tarek.belkacem@gmail.com',
@@ -704,7 +705,7 @@ export const INITIAL_BUYERS: BuyerDemandProfile[] = [
   },
   {
     id: 'buy_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_02',
@@ -724,7 +725,7 @@ export const INITIAL_BUYERS: BuyerDemandProfile[] = [
   },
   {
     id: 'buy_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
     staffId: 'staff_03',
@@ -746,10 +747,10 @@ export const INITIAL_BUYERS: BuyerDemandProfile[] = [
 export const INITIAL_SALE_DEALS: RealEstateSaleDeal[] = [
   {
     id: 'deal_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     dealNumber: 'DEAL-2026-00001',
     propertyId: 'prop_03',
     propertyTitle: 'Villa Coloniale R+1 avec Piscine Chemin Mackley El Biar',
@@ -764,7 +765,7 @@ export const INITIAL_SALE_DEALS: RealEstateSaleDeal[] = [
     commissionTvaDzd: 280250,
     commissionTtcDzd: 1755250,
     primaryAgentStaffId: 'staff_02',
-    secondaryAgentStaffId: 'staff_01',
+    secondaryAgentStaffId: DEMO_SEED_STAFF_ID,
     primarySplitBps: 7000,
     secondarySplitBps: 3000,
     stage: 'Notaire',
@@ -783,10 +784,10 @@ export const INITIAL_SALE_DEALS: RealEstateSaleDeal[] = [
 export const INITIAL_MAINTENANCE_TICKETS: RealEstateMaintenanceTicket[] = [
   {
     id: 'mtk_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     ticketNumber: 'MTK-2026-00001',
     propertyId: 'prop_01',
     propertyTitle: 'Appartement Haut Standing F4 Hydra Djenane El Malik',
@@ -813,10 +814,10 @@ export const INITIAL_MAINTENANCE_TICKETS: RealEstateMaintenanceTicket[] = [
 export const INITIAL_OWNER_LEDGER: RealEstateOwnerLedgerEntry[] = [
   {
     id: 'led_mtk_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_realestate',
     branchId: 'branch_realestate_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     leaseId: 'lease_01',
     propertyId: 'prop_01',
     ownerName: 'Kamel Boumaza',
@@ -859,7 +860,7 @@ export const useRealEstateData = () => {
       accountId:
         (item as { accountId?: string }).accountId ||
         currentAccountId ||
-        (isDemoModeEnabled() ? 'acc_01' : ''),
+        '',
     }) as T;
 
   const [properties, setProperties] = useState<RealEstateProperty[]>(() => {
@@ -1764,10 +1765,10 @@ export const useRealEstateData = () => {
     const nowIso = new Date().toISOString();
     const entry: RealEstateOwnerLedgerEntry = withBranch({
       id: `led_${Date.now()}_${ownerLedger.length + 1}`,
-      accountId: currentAccountId || 'acc_01',
+      accountId: requireTenantAccountId(currentAccountId),
       businessId: activeBusinessId,
       branchId: activeBranchId,
-      staffId: currentStaffId || 'staff_01',
+      staffId: requireActorStaffId(currentStaffId),
       leaseId: params.leaseId,
       propertyId: params.propertyId,
       ownerName: params.ownerName,

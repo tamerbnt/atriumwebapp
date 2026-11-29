@@ -10,10 +10,12 @@ import {
   sequenceService,
 } from '../services/sequenceService';
 import { posService } from '../services/posService';
+import { educationService } from '../services/educationService';
 import { atriumActions } from '../../../services/store';
 import {
   resetUndoEngineForTests,
   undoLatestForBranch,
+  redoLatestForBranch,
 } from '../../../services/undoEngine';
 import {
   computeElapsedMinutesFromIso,
@@ -190,7 +192,7 @@ describe('Step 6 (1.1–1.6 Persistence) & Step 7a (Read-Only Payroll Dry-Run In
     expect(seq2.data?.formattedNumber).toBe('WI-2026-00011');
   });
 
-  it('1.2: batchRecordAttendance writes locked EduAttendance truth, unlock appends changeHistory reason, and re-save logs transition', () => {
+  it('1.2: batchRecordAttendance writes unified EduAttendance truth (no eduQuickAttendance split), unlock appends changeHistory reason & syncs undo/redo remotely, and re-save logs transition', async () => {
     const initSnap = JSON.parse(atriumActions.exportDatabase());
     const eduBiz = initSnap.businesses.find((b: any) => b.category === 'education_cohort');
     if (eduBiz) atriumActions.switchBusiness(eduBiz.id);
@@ -244,7 +246,6 @@ describe('Step 6 (1.1–1.6 Persistence) & Step 7a (Read-Only Payroll Dry-Run In
     if (snap.eduStudents.length < 2) snap.eduStudents = students;
 
     snap.eduAttendance = [];
-    snap.eduQuickAttendance = [];
     atriumActions.importDatabase(JSON.stringify(snap));
 
     atriumActions.batchRecordAttendance(session.id, cohort.id, [
@@ -263,20 +264,50 @@ describe('Step 6 (1.1–1.6 Persistence) & Step 7a (Read-Only Payroll Dry-Run In
     ]);
 
     const afterSave = JSON.parse(atriumActions.exportDatabase());
+    expect('eduQuickAttendance' in afterSave).toBe(false);
     const sessionAtt = afterSave.eduAttendance.filter((a: any) => a.sessionId === session.id);
     expect(sessionAtt).toHaveLength(2);
     expect(
       sessionAtt.every((a: any) => a.isLocked === true && Boolean(a.markedBy) && Boolean(a.markedAt))
     ).toBe(true);
 
-    // Unlock session with PIN-verified audit reason
+    // Unlock session with PIN-verified audit reason + remote sync on unlock, undo, and redo
+    vi.spyOn(clientModule, 'isSupabaseConfigured').mockReturnValue(true);
+    const upsertSpy = vi
+      .spyOn(educationService, 'upsertAttendance')
+      .mockResolvedValue(true);
+
     atriumActions.unlockEduSessionAttendance(session.id, 'Student arrived late with medical excuse');
+    await Promise.resolve();
+    expect(upsertSpy).toHaveBeenCalledTimes(2);
+    expect(upsertSpy.mock.calls.every(([rec]) => rec.isLocked === false)).toBe(true);
+
     const afterUnlock = JSON.parse(atriumActions.exportDatabase());
     const unlockedRows = afterUnlock.eduAttendance.filter((a: any) => a.sessionId === session.id);
     expect(unlockedRows.every((a: any) => a.isLocked === false)).toBe(true);
     expect(unlockedRows[0].changeHistory[0].reason).toContain(
       'Unlocked: Student arrived late with medical excuse'
     );
+
+    upsertSpy.mockClear();
+    const unlockUndone = await undoLatestForBranch(
+      afterUnlock.currentBusinessId,
+      afterUnlock.currentBranchId
+    );
+    expect(unlockUndone).toBe(true);
+    expect(upsertSpy).toHaveBeenCalledTimes(2);
+    expect(upsertSpy.mock.calls.every(([rec]) => rec.isLocked === true)).toBe(true);
+
+    upsertSpy.mockClear();
+    const unlockRedone = await redoLatestForBranch(
+      afterUnlock.currentBusinessId,
+      afterUnlock.currentBranchId
+    );
+    expect(unlockRedone).toBe(true);
+    expect(upsertSpy).toHaveBeenCalledTimes(2);
+    expect(upsertSpy.mock.calls.every(([rec]) => rec.isLocked === false)).toBe(true);
+
+    vi.spyOn(clientModule, 'isSupabaseConfigured').mockReturnValue(false);
 
     // Re-save student[1] from Absent -> Late and verify changeHistory transition
     atriumActions.batchRecordAttendance(session.id, cohort.id, [

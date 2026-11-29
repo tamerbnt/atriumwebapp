@@ -188,6 +188,34 @@ describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
     expect(downSql).toContain('DROP TRIGGER IF EXISTS trg_00_staff_payroll_runs_immutable');
   });
 
+  it('verifies Stage 1 additive payroll rounding/version/attendance migration and rollback parity', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202611290001_stage1_payroll_rounding_and_version.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202611290001_stage1_payroll_rounding_and_version.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS rounding_mode text NOT NULL DEFAULT 'half_away_from_zero'");
+    expect(sql).toContain("CHECK (rounding_mode IN ('half_away_from_zero', 'half_even', 'floor', 'ceil'))");
+    expect(sql).toContain('NEW.rounding_mode IS DISTINCT FROM OLD.rounding_mode');
+    expect(sql).toContain("ADD COLUMN IF NOT EXISTS calculation_version text NOT NULL DEFAULT 'dz-payroll-v1-legacy'");
+    expect(sql).toContain('NEW.calculation_version IS NOT DISTINCT FROM OLD.calculation_version');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS day_status text');
+    expect(sql).toContain('chk_staff_attendance_logs_day_status');
+
+    expect(downSql).toContain('DROP COLUMN IF EXISTS day_status');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS calculation_version');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS rounding_mode');
+    expect(downSql).toContain('CREATE OR REPLACE FUNCTION public.fn_protect_referenced_statutory_rates()');
+
+    const specPath = path.join(ROOT_DIR, 'closure', 'payroll-calculation-spec.md');
+    expect(fs.existsSync(specPath)).toBe(true);
+    const specText = fs.readFileSync(specPath, 'utf8');
+    expect(specText).toContain('dz-payroll-v2');
+    expect(specText).toContain('dz-payroll-v1-legacy');
+    expect(specText).toContain('rounding_mode');
+    expect(specText).toContain('Gate 4');
+  });
+
   it('verifies Phase 2 Step 1 (6.1 & 6.2) unified invoicing & payments migration and rollback parity', () => {
     const p2Path = path.join(MIGRATIONS_DIR, '202611270001_phase2_invoicing_payments.sql');
     const p2DownPath = path.join(ROLLBACKS_DIR, '202611270001_phase2_invoicing_payments.down.sql');

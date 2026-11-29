@@ -1,12 +1,20 @@
 {
-  "version": 1,
-  "generatedAt": "2026-11-25",
-  "note": "Phase 1 ratchet baseline (Section 12.5). Step 5 eliminated all 66 showToastOnly handlers; baseline ratcheted to 0 across every metric.",
+  "version": 2,
+  "generatedAt": "2026-11-29",
+  "note": "Stage 1 strict + monotonic ratchet baseline (Section 12.5, Probe 12). Strict blockers stay 0; ratchets forbid any regression and shrink to 0 in Stage 2.",
   "metrics": {
     "showToastOnly": 0,
     "forbiddenLiterals": 0,
     "unregisteredStorageKeys": 0,
-    "i18nAsymmetry": 0
+    "i18nAsymmetry": 0,
+    "quarantineLeaks": 0
+  },
+  "ratchets": {
+    "catchSwallowing": 16,
+    "unsafeAnyCasts": 426,
+    "wilayaAndOfficialCopy": 8,
+    "numericCreationDefaults": 13,
+    "hardcodedJsxAlertCopy": 0
   },
   "showToastHandlers": []
 }

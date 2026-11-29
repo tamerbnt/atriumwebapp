@@ -30,6 +30,7 @@ import {
 } from '../../../services/undoEngine';
 import { isSupabaseConfigured, contractorService, realtimeService, syncCoordinator, subscribeConcurrencyResolutions, runWithConcurrency } from '../../../lib/supabase';
 import { isDemoModeEnabled } from '../../../lib/supabase/tenantContext';
+import { DEMO_SEED_ACCOUNT_ID, DEMO_SEED_STAFF_ID } from '../../../services/seedData';
 import { createCollectionContract } from '../../../lib/dataAccessContract';
 import { isPhase2_5TableQuarantined } from '../../../config/featureFlags';
 
@@ -44,10 +45,10 @@ function mergeContractorById<T extends { id: string }>(prev: T[], remote: T[]): 
 export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
   {
     id: 'proj_btp_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectCode: 'CHANT-2026-08',
     projectName: 'Construction Siège Tertiaire & Bureaux R+5',
     clientName: 'SPA Maghreb Logistique & Services (Marché Privé)',
@@ -72,10 +73,10 @@ export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
   },
   {
     id: 'proj_btp_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectCode: 'CHANT-2026-14',
     projectName: 'Aménagement Voirie & Réseaux Divers (VRD) Lotissement 120 Lots',
     clientName: 'EURL Promotion Immobilière El Bahia',
@@ -94,10 +95,10 @@ export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
   },
   {
     id: 'proj_btp_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectCode: 'CHANT-2025-22',
     projectName: 'Réhabilitation Hangar Frigorifique & Dallage Industriel Renforcé',
     clientName: 'Coopérative Agro-Alimentaire Mitidja',
@@ -116,10 +117,10 @@ export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
   },
   {
     id: 'proj_btp_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectCode: 'CHANT-2026-31',
     projectName: 'Construction Groupe Scolaire 12 Classes & Logements d\'Astreinte',
     clientName: 'Direction du Logement et des Équipements Publics (DLEP BBA)',
@@ -142,10 +143,10 @@ export const INITIAL_CONTRACTOR_PROJECTS: ContractorProject[] = [
 export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   {
     id: 'boq_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_01_GROS_OEUVRE',
     lotTitle: 'Gros Œuvre & Fondations',
@@ -163,10 +164,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_01_GROS_OEUVRE',
     lotTitle: 'Gros Œuvre & Fondations',
@@ -182,10 +183,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_01_GROS_OEUVRE',
     lotTitle: 'Gros Œuvre & Fondations',
@@ -201,10 +202,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_04',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_01_GROS_OEUVRE',
     lotTitle: 'Gros Œuvre & Fondations',
@@ -220,10 +221,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_05',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_01_GROS_OEUVRE',
     lotTitle: 'Gros Œuvre & Fondations',
@@ -239,10 +240,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_06',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_02_MACONNERIE_ENDUITS',
     lotTitle: 'Maçonnerie & Plâtrerie',
@@ -258,10 +259,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_07',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_02_MACONNERIE_ENDUITS',
     lotTitle: 'Maçonnerie & Plâtrerie',
@@ -277,10 +278,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
   },
   {
     id: 'boq_08',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_03_ETANCHEITE',
     lotTitle: 'Étanchéité & Isolation',
@@ -299,10 +300,10 @@ export const INITIAL_CONTRACTOR_BOQ_ITEMS: ContractorBoqItem[] = [
 export const INITIAL_CONTRACTOR_DAILY_LOGS: ContractorDailyLog[] = [
   {
     id: 'log_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     date: '2026-05-18',
     logDate: '2026-05-18',
@@ -332,10 +333,10 @@ export const INITIAL_CONTRACTOR_DAILY_LOGS: ContractorDailyLog[] = [
   },
   {
     id: 'log_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     date: '2026-05-17',
     logDate: '2026-05-17',
@@ -366,10 +367,10 @@ export const INITIAL_CONTRACTOR_DAILY_LOGS: ContractorDailyLog[] = [
   },
   {
     id: 'log_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     date: '2026-05-16',
     logDate: '2026-05-16',
@@ -401,10 +402,10 @@ export const INITIAL_CONTRACTOR_DAILY_LOGS: ContractorDailyLog[] = [
 export const INITIAL_CONTRACTOR_DGPS: ContractorDgp[] = [
   {
     id: 'dgp_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     dgpNumber: 'DGP-01-CHANT-08',
     periodLabel: 'Situation N°01 - Travaux Février 2026',
@@ -426,10 +427,10 @@ export const INITIAL_CONTRACTOR_DGPS: ContractorDgp[] = [
   },
   {
     id: 'dgp_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     dgpNumber: 'DGP-02-CHANT-08',
     periodLabel: 'Situation N°02 - Travaux Avril 2026',
@@ -451,10 +452,10 @@ export const INITIAL_CONTRACTOR_DGPS: ContractorDgp[] = [
   },
   {
     id: 'dgp_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_04',
     dgpNumber: 'DGP-01-CHANT-31',
     periodLabel: 'Situation N°01 - Travaux Terrassements & Fondations Mars 2026',
@@ -478,10 +479,10 @@ export const INITIAL_CONTRACTOR_DGPS: ContractorDgp[] = [
 export const INITIAL_SERVICE_ORDERS: ContractorServiceOrder[] = [
   {
     id: 'os_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     osNumber: 'OS N° 01/2026',
     osType: 'Commencement',
@@ -496,10 +497,10 @@ export const INITIAL_SERVICE_ORDERS: ContractorServiceOrder[] = [
   },
   {
     id: 'os_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     osNumber: 'OS N° 02/2026',
     osType: 'Suspension',
@@ -514,10 +515,10 @@ export const INITIAL_SERVICE_ORDERS: ContractorServiceOrder[] = [
   },
   {
     id: 'os_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     osNumber: 'OS N° 03/2026',
     osType: 'Resumption',
@@ -535,10 +536,10 @@ export const INITIAL_SERVICE_ORDERS: ContractorServiceOrder[] = [
 export const INITIAL_CONCRETE_POURS: ConcretePourRecord[] = [
   {
     id: 'pour_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     pourDate: '2026-04-12',
     elementPoured: 'Poteaux & Poutres RDC - Bloc Bureaux',
@@ -559,10 +560,10 @@ export const INITIAL_CONCRETE_POURS: ConcretePourRecord[] = [
   },
   {
     id: 'pour_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     pourDate: '2026-05-18',
     elementPoured: 'Plancher Dalle Pleine Niveau R+3 (180 m2)',
@@ -583,10 +584,10 @@ export const INITIAL_CONCRETE_POURS: ConcretePourRecord[] = [
 export const INITIAL_SUBCONTRACTORS: SubcontractorAgreement[] = [
   {
     id: 'sub_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     subcontractorName: 'SARL Bitume Sahel Étanchéité',
     tradeType: 'Étanchéité & Isolation Thermique',
@@ -602,10 +603,10 @@ export const INITIAL_SUBCONTRACTORS: SubcontractorAgreement[] = [
   },
   {
     id: 'sub_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     subcontractorName: 'EURL Glass & Profil Menuiserie Alu',
     tradeType: 'Menuiserie Aluminium & Façade Rideau',
@@ -624,10 +625,10 @@ export const INITIAL_SUBCONTRACTORS: SubcontractorAgreement[] = [
 export const INITIAL_EQUIPMENT_LOGS: EquipmentLogRecord[] = [
   {
     id: 'eq_log_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     equipmentName: 'Grue à Tour Potain MDT 178',
     equipmentCategory: 'TowerCrane',
@@ -643,10 +644,10 @@ export const INITIAL_EQUIPMENT_LOGS: EquipmentLogRecord[] = [
   },
   {
     id: 'eq_log_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     equipmentName: 'Pelle Hydraulique Caterpillar 320D',
     equipmentCategory: 'Excavator',
@@ -662,10 +663,10 @@ export const INITIAL_EQUIPMENT_LOGS: EquipmentLogRecord[] = [
   },
   {
     id: 'eq_log_03',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     equipmentName: 'Camion Benne 8x4 Sonacome HD120',
     equipmentCategory: 'DumpTruck',
@@ -685,10 +686,10 @@ export const INITIAL_EQUIPMENT_LOGS: EquipmentLogRecord[] = [
 export const INITIAL_AVENANTS: ContractorAvenant[] = [
   {
     id: 'avn_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     avenantNumber: 'AVN-2026-00001',
     title: 'Avenant N°01 — Renforcement voiles contreventement sous-sol R+5',
@@ -705,10 +706,10 @@ export const INITIAL_AVENANTS: ContractorAvenant[] = [
 export const INITIAL_TENDERS: ContractorTender[] = [
   {
     id: 'tend_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     tenderNumber: 'AO-2026-00014',
     clientAuthority: 'OPGI Dar El Beïda',
     title: 'Réalisation 80 Logements Promotionnels Aidés + VRD',
@@ -727,10 +728,10 @@ export const INITIAL_TENDERS: ContractorTender[] = [
 export const INITIAL_BANK_GUARANTEES: BankGuaranteeRecord[] = [
   {
     id: 'gau_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_04',
     guaranteeNumber: 'CAU-BNA-2026-9941',
     guaranteeType: 'bonne_execution',
@@ -743,10 +744,10 @@ export const INITIAL_BANK_GUARANTEES: BankGuaranteeRecord[] = [
   },
   {
     id: 'gau_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     guaranteeNumber: 'CAU-CPA-2026-4410',
     guaranteeType: 'avance',
@@ -762,10 +763,10 @@ export const INITIAL_BANK_GUARANTEES: BankGuaranteeRecord[] = [
 export const INITIAL_SITE_MATERIALS: SiteMaterialStockRecord[] = [
   {
     id: 'mat_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     name: 'Ciment CPJ CEM II/A 42.5 (Sacs 50kg)',
     unit: 'Tonne',
@@ -775,10 +776,10 @@ export const INITIAL_SITE_MATERIALS: SiteMaterialStockRecord[] = [
   },
   {
     id: 'mat_02',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     name: 'Acier Tor HA12 & HA14 (Fe E500)',
     unit: 'Tonne',
@@ -791,10 +792,10 @@ export const INITIAL_SITE_MATERIALS: SiteMaterialStockRecord[] = [
 export const INITIAL_MATERIAL_REQUISITIONS: MaterialRequisitionRecord[] = [
   {
     id: 'req_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     materialId: 'mat_01',
     reqNumber: 'BSM-2026-00018',
@@ -813,10 +814,10 @@ export const INITIAL_MATERIAL_REQUISITIONS: MaterialRequisitionRecord[] = [
 export const INITIAL_SUBCONTRACTOR_STATEMENTS: SubcontractorStatementRecord[] = [
   {
     id: 'st_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     subcontractorId: 'sub_01',
     claimNumber: 'ST-2026-00004',
@@ -835,10 +836,10 @@ export const INITIAL_SUBCONTRACTOR_STATEMENTS: SubcontractorStatementRecord[] = 
 export const INITIAL_DAILY_WORKER_PAYROLLS: DailyWorkerPayrollRecord[] = [
   {
     id: 'wp_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     workDate: '2026-05-18',
     workerName: 'Équipe Ferraillage (6 compagnons)',
@@ -856,10 +857,10 @@ export const INITIAL_DAILY_WORKER_PAYROLLS: DailyWorkerPayrollRecord[] = [
 export const INITIAL_PLANNING_TASKS: SitePlanningTask[] = [
   {
     id: 'plan_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     lotCode: 'LOT_01_GROS_OEUVRE',
     taskName: 'Dalle R+4 & Acrotères Toiture Terrasse',
@@ -875,10 +876,10 @@ export const INITIAL_PLANNING_TASKS: SitePlanningTask[] = [
 export const INITIAL_SAFETY_INCIDENTS: SafetyIncidentRecord[] = [
   {
     id: 'hse_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     incidentDate: '2026-05-16',
     severity: 'NearMiss',
@@ -895,10 +896,10 @@ export const INITIAL_SAFETY_INCIDENTS: SafetyIncidentRecord[] = [
 export const INITIAL_CACOBATPH_DOSSIERS: CacobatphDossierRecord[] = [
   {
     id: 'cac_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     periodLabel: 'Intempéries Pluies Février 2026',
     startDate: '2026-02-10',
@@ -919,10 +920,10 @@ export const INITIAL_CACOBATPH_DOSSIERS: CacobatphDossierRecord[] = [
 export const INITIAL_QUICK_QUOTES: ContractorQuickQuote[] = [
   {
     id: 'qq_01',
-    accountId: 'acc_01',
+    accountId: DEMO_SEED_ACCOUNT_ID,
     businessId: 'biz_contractor',
     branchId: 'branch_contractor_main',
-    staffId: 'staff_01',
+    staffId: DEMO_SEED_STAFF_ID,
     projectId: 'proj_btp_01',
     quoteNumber: 'DEVB-2026-00009',
     tradeDomain: 'electrical',
@@ -971,7 +972,7 @@ export const useContractorData = () => {
       accountId:
         (item as { accountId?: string }).accountId ||
         currentAccountId ||
-        (isDemoModeEnabled() ? 'acc_01' : ''),
+        '',
       businessId: (item as { businessId?: string }).businessId || currentBusinessId || 'biz_contractor',
       branchId: (item as { branchId?: string }).branchId || activeBranchId,
       staffId: (item as { staffId?: string }).staffId || currentStaffId || '',

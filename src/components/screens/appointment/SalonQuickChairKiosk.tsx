@@ -12,6 +12,7 @@ import {
   Clock,
 } from 'lucide-react';
 import {
+  showToast,
   useAtriumSelector,
   useAtriumActions,
   shallowEqualObjects,
@@ -238,19 +239,34 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     setCheckoutModalStationKey(null);
   }, [checkoutModalStationKey, activeStations, workstationsList, getStationPriceDzd, paymentMethod, updateSalonChairStation]);
 
+  const [addClientError, setAddClientError] = useState<string | null>(null);
+
   const handleAddNewClientToStation = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
+      setAddClientError(null);
       const service = servicesCatalog.find((s) => s.id === selectedServiceId) || servicesCatalog[0];
       const stylist = staff.find((st) => st.id === selectedStylistId) || staff[0];
       const wsMeta = workstationsList.find((w) => w.id === targetStationId);
-      const clientLabel = newClientName.trim() || (isRtl ? 'زبون صالون' : 'Client Salon');
-      const priceDzd = Number(service?.price || 1500);
+      const clientLabel = newClientName.trim();
+      const priceDzd = Number(service?.price ?? 0);
+      if (!clientLabel || !service || priceDzd <= 0) {
+        const msg = isRtl
+          ? 'يرجى إدخال اسم الزبون واختيار خدمة مسعرة.'
+          : 'Veuillez saisir le nom du client et sélectionner une prestation avec tarif.';
+        setAddClientError(msg);
+        showToast({
+          type: 'warning',
+          title: isRtl ? 'بيانات مطلوبة' : 'Saisie Requise',
+          message: msg,
+        });
+        return;
+      }
       updateSalonChairStation({
         workstationId: targetStationId,
         workstationName: wsMeta?.name || targetStationId.toUpperCase(),
         clientName: clientLabel,
-        serviceName: service?.name || 'Prestation Salon',
+        serviceName: service.name || 'Prestation Salon',
         servicePriceDzd: priceDzd,
         servicePriceCentimes: dzdToCentimes(priceDzd),
         currentStylistName: stylist?.fullName || 'Styliste',
@@ -261,6 +277,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       });
       setIsAddClientModalOpen(false);
       setNewClientName('');
+      setAddClientError(null);
     },
     [servicesCatalog, selectedServiceId, staff, selectedStylistId, workstationsList, targetStationId, newClientName, isRtl, updateSalonChairStation]
   );
@@ -768,7 +785,12 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                   ✕
                 </button>
               </div>
-              <form onSubmit={handleAddNewClientToStation} className="space-y-4">
+              <form onSubmit={handleAddNewClientToStation} noValidate className="space-y-4">
+                {addClientError && (
+                  <div role="alert" data-testid="salon-add-client-error" className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-300 dark:border-rose-800 t-small text-rose-700 dark:text-rose-300 font-medium">
+                    {addClientError}
+                  </div>
+                )}
                 <LabelSelect
                   field="targetStationId"
                   width="100%"

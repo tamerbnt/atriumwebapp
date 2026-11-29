@@ -247,6 +247,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   const [checkoutMode, setCheckoutMode] = useState<'single' | 'split'>('single');
   const [singlePaymentMethod, setSinglePaymentMethod] = useState('Cash');
   const [amountTenderedInput, setAmountTenderedInput] = useState('');
+  const [quickOpeningFloatInput, setQuickOpeningFloatInput] = useState('');
   const [selectedCashierName, setSelectedCashierName] = useState(staff[0]?.fullName || 'Cashier Desk');
   const [checkoutCustomerPhone, setCheckoutCustomerPhone] = useState('');
   const [checkoutNotes, setCheckoutNotes] = useState('');
@@ -787,11 +788,30 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
     setActiveTab('register');
   };
 
-  const handleQuickOpenCashDrawer = () => {
+  const handleQuickOpenCashDrawer = (explicitFloatDzd?: number) => {
+    const floatValue =
+      typeof explicitFloatDzd === 'number'
+        ? explicitFloatDzd
+        : parseFloat(quickOpeningFloatInput);
+    const hasExplicitInput =
+      typeof explicitFloatDzd === 'number' || quickOpeningFloatInput.trim() !== '';
+    if (!hasExplicitInput || !Number.isFinite(floatValue) || floatValue < 0) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'الرصيد الافتتاحي مطلوب' : isEn ? 'Opening Float Required' : 'Fond Initial Requis',
+        message: isAr
+          ? 'يرجى إدخال الرصيد الافتتاحي للدرج قبل الفتح.'
+          : isEn
+          ? 'Enter an opening cash float (0 or greater) before opening the drawer.'
+          : 'Saisissez le fond de caisse initial (0 ou plus) avant d’ouvrir le tiroir.',
+      });
+      return;
+    }
     openPosCashSession({
-      openingFloatCentimes: dzdToCentimes(15000),
+      openingFloatCentimes: dzdToCentimes(floatValue),
       notes: 'Opened from POS Register checkout',
     });
+    setQuickOpeningFloatInput('');
   };
 
   const handleSplitTipConfirm = (payload: {
@@ -3137,19 +3157,30 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                       : 'Aucune session de caisse ouverte pour enregistrer un encaissement espèces.'}
                 </div>
               </div>
-              <Button
-                type="button"
-                tone="soft"
-                size={32}
-                leading={<LockOpen size={14} />}
-                onClick={handleQuickOpenCashDrawer}
-              >
-                {isAr
-                  ? 'فتح الصندوق (15,000 دج)'
-                  : isEn
-                    ? 'Open Cash Drawer (15 000 DA)'
-                    : 'Ouvrir Caisse (15 000 DA)'}
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="DZD"
+                  aria-label={isAr ? 'الرصيد الافتتاحي' : isEn ? 'Opening Float' : 'Fond initial'}
+                  value={quickOpeningFloatInput}
+                  onChange={(e) => setQuickOpeningFloatInput(e.target.value)}
+                  className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#22201E] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
+                />
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={32}
+                  leading={<LockOpen size={14} />}
+                  onClick={() => handleQuickOpenCashDrawer()}
+                >
+                  {isAr
+                    ? 'فتح الصندوق'
+                    : isEn
+                      ? 'Open Cash Drawer'
+                      : 'Ouvrir Caisse'}
+                </Button>
+              </div>
             </div>
           )}
 
@@ -3454,7 +3485,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
               field="Price"
               label={t('shop_prod_price')}
               type="number"
-              placeholder="1500"
+              placeholder={t('common_amount') || '0'}
               required
               value={formPrice}
               onChange={setFormPrice}

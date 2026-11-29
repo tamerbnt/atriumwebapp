@@ -402,7 +402,7 @@ export function computeOrderActualVsStandardCosting(params: {
           (acc, step) => acc + (step.operatorRateDzdPerHour || 0) + (step.machineRateDzdPerHour || 0),
           0
         ) / routingSteps.length
-      : 2800;
+      : 0;
 
   let actualSeconds = 0;
   for (const log of orderLogs) {
