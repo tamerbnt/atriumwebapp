@@ -103,8 +103,11 @@ export function LivePopoverPanel({
     ctrl.side = pos.side;
   }, [anchor, placement, width]);
 
+  const shouldMount = mounted || open;
+
   // Setup PopoverMenuController
   useEffect(() => {
+    if (!shouldMount) return;
     const panel = panelRef.current;
     const hl = hlRef.current;
     if (!panel || !hl || !anchor) return;
@@ -119,7 +122,7 @@ export function LivePopoverPanel({
     ctrl.measure();
     ctrl.render();
 
-    if (open) {
+    if (openRef.current) {
       ctrl.setOpen(true);
     }
 
@@ -128,7 +131,7 @@ export function LivePopoverPanel({
       controllerRef.current = null;
       if (chev) chev.style.transform = '';
     };
-  }, [anchor, updatePosition, handleClosed]);
+  }, [shouldMount, anchor, updatePosition, handleClosed]);
 
   // Re-measure height & placement when dynamic content (e.g. search filtering) changes while open
   useEffect(() => {
@@ -239,7 +242,7 @@ export function LivePopoverPanel({
     };
   }, [open, anchor, updatePosition]);
 
-  if (typeof document === 'undefined' || (!mounted && !open) || !anchor) return null;
+  if (typeof document === 'undefined' || !shouldMount || !anchor) return null;
 
   const currentTheme =
     theme || (document.documentElement.classList.contains('dark') ? 'dark' : 'light');

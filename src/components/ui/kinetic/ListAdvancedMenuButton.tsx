@@ -141,6 +141,11 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
                 aria-expanded={triggerProps['aria-expanded']}
                 title={labels.menuAria}
                 onClick={triggerProps.onClick}
+                style={
+                  open || isExpanded
+                    ? undefined
+                    : ({ '--atr-soft': 'var(--atr-elev)' } as React.CSSProperties)
+                }
                 className={
                   open || isExpanded
                     ? 'bg-[#d4522f]/12 dark:bg-[#d4522f]/18 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] [--sq-stroke:rgba(201,70,31,0.5)]'
