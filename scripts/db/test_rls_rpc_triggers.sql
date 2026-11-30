@@ -3809,6 +3809,90 @@ BEGIN
   RESET ROLE;
 END $$;
 
+-- ============================================================================
+-- 36. Stage 2 — Salon Ticket Sequence & Configurable POS Variance Threshold
+-- ============================================================================
+DO $$
+DECLARE
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_biz_b uuid := '22222222-0000-4000-8000-000000000002';
+  v_br_b  uuid := '44444444-0000-4000-8000-000000000002';
+  v_sal_seq jsonb;
+  v_sal_blk jsonb;
+  v_cfg_res jsonb;
+  v_thr bigint;
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claim.sub', v_acc_a::text, true);
+
+  -- 1. Salon ticket non-fiscal sequence allocates SAL-YYYY-NNNNN & supports device blocks
+  v_sal_blk := public.reserve_sequence_block(v_biz_a, v_br_a, 'dev-salon-01', 'salon_ticket', 10, 2026::smallint);
+  IF v_sal_blk->>'prefix' <> 'SAL' OR (v_sal_blk->>'range_start')::bigint <> 1 THEN
+    RAISE EXCEPTION 'Expected salon_ticket block with SAL prefix starting at 1, got %', v_sal_blk;
+  END IF;
+
+  v_sal_seq := public.allocate_sequence_number(v_biz_a, v_br_a, 'salon_ticket', 2026::smallint);
+  IF left(v_sal_seq->>'formatted_number', 9) <> 'SAL-2026-' THEN
+    RAISE EXCEPTION 'Expected SAL-2026-* formatted number, got %', v_sal_seq;
+  END IF;
+
+  -- Cross-tenant salon_ticket block reservation denied
+  PERFORM set_config('request.jwt.claim.sub', v_acc_b::text, true);
+  BEGIN
+    PERFORM public.reserve_sequence_block(v_biz_a, v_br_a, 'dev-salon-b', 'salon_ticket', 5, 2026::smallint);
+    RAISE EXCEPTION 'Tenant B unexpectedly reserved salon_ticket block on Tenant A branch';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    NULL;
+  END;
+
+  -- 2. Configurable POS Z-report negative variance threshold on business_configs
+  PERFORM set_config('request.jwt.claim.sub', v_acc_a::text, true);
+  v_cfg_res := public.upsert_business_config(
+    v_biz_a, v_br_a, 'pos_inventory', 'DZD', 19.00, true,
+    '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, '{"dismissed":false}'::jsonb,
+    NULL, 'dev-pos-01', 125000
+  );
+  IF COALESCE((v_cfg_res->>'success')::boolean, false) IS NOT TRUE
+     OR (v_cfg_res->>'neg_variance_pin_threshold_centimes')::bigint <> 125000 THEN
+    RAISE EXCEPTION 'upsert_business_config failed to persist custom variance threshold: %', v_cfg_res;
+  END IF;
+
+  SELECT neg_variance_pin_threshold_centimes INTO v_thr
+  FROM public.business_configs
+  WHERE business_id = v_biz_a AND deleted_at IS NULL;
+  IF v_thr <> 125000 THEN
+    RAISE EXCEPTION 'Expected business_configs.neg_variance_pin_threshold_centimes = 125000, got %', v_thr;
+  END IF;
+
+  -- Negative threshold rejected by RPC & constraint
+  BEGIN
+    PERFORM public.upsert_business_config(
+      v_biz_a, v_br_a, 'pos_inventory', 'DZD', 19.00, true,
+      '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, '{"dismissed":false}'::jsonb,
+      NULL, 'dev-pos-01', -100
+    );
+    RAISE EXCEPTION 'Negative neg_variance_pin_threshold_centimes unexpectedly accepted';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+
+  -- Tenant B cannot overwrite Tenant A business_configs
+  PERFORM set_config('request.jwt.claim.sub', v_acc_b::text, true);
+  v_cfg_res := public.upsert_business_config(
+    v_biz_a, v_br_b, 'pos_inventory', 'DZD', 19.00, true,
+    '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, '{"dismissed":false}'::jsonb,
+    NULL, 'dev-b', 1000
+  );
+  IF COALESCE((v_cfg_res->>'success')::boolean, true) IS NOT FALSE THEN
+    RAISE EXCEPTION 'Tenant B unexpectedly mutated Tenant A business_configs: %', v_cfg_res;
+  END IF;
+
+  RESET ROLE;
+END $$;
+
 ROLLBACK;
 
 

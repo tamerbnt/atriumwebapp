@@ -15,7 +15,7 @@ export const configService = {
           (client as any)
             .from('business_configs')
             .select(
-              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, setup_state, version, updated_at'
+              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, setup_state, neg_variance_pin_threshold_centimes, version, updated_at'
             )
             .eq('account_id', accountId)
             .is('deleted_at', null)
@@ -54,6 +54,10 @@ export const configService = {
       onboarding_context: config.onboardingContext || {},
       category_settings: config.categorySettings || {},
       setup_state: config.setupState || { dismissed: false },
+      neg_variance_pin_threshold_centimes: Math.max(
+        0,
+        Math.round(Number(config.negativeVariancePinThresholdCentimes ?? 50000))
+      ),
       is_active: true,
       staff_id: trace.staff_id,
       updated_by_staff_id: trace.updated_by_staff_id,
@@ -93,6 +97,10 @@ export const configService = {
         p_setup_state: config.setupState || { dismissed: false },
         p_expected_version: config.version ?? null,
         p_device_id: getActiveDeviceId(),
+        p_neg_variance_pin_threshold_centimes: Math.max(
+          0,
+          Math.round(Number(config.negativeVariancePinThresholdCentimes ?? 50000))
+        ),
       },
       {
         table: 'business_configs',

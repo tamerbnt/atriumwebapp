@@ -101,19 +101,25 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
     let cancelled = false;
     void referenceDataService.fetchWilayasRef().then(({ wilayas }) => {
       if (!cancelled) setWilayasRef(wilayas);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('[LogisticsShipmentModal] Failed to load wilayas reference:', err);
+    });
     try {
       const saved = localStorage.getItem('atrium_logistics_tariffs_v1');
       if (saved) {
         setSavedTariffs({ ...DEFAULT_TARIFF_RULES, ...JSON.parse(saved) });
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[LogisticsShipmentModal] Failed to parse local tariffs cache:', err);
+    }
     if (isSupabaseConfigured() && currentBranch?.id) {
       void logisticsService.fetchWilayaTariffs(currentBranch.id).then((remote) => {
         if (!cancelled && Object.keys(remote).length > 0) {
           setSavedTariffs((prev) => ({ ...prev, ...remote }));
         }
-      }).catch(() => {});
+      }).catch((err) => {
+        console.warn('[LogisticsShipmentModal] Failed to fetch remote tariffs:', err);
+      });
     }
     return () => {
       cancelled = true;

@@ -26,6 +26,8 @@ import {
   isExecutiveRole,
   validateFiscalProfile,
 } from '../../../utils/businessConfig';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import { DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES } from '../../../utils/step6Persistence';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -83,6 +85,12 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const [catSettings, setCatSettings] = useState<CategorySpecificSettings>({
     ...currentBusinessConfig.categorySettings,
   });
+  const [negVariancePinThresholdDzd, setNegVariancePinThresholdDzd] = useState<number>(() =>
+    centimesToDzd(
+      currentBusinessConfig.negativeVariancePinThresholdCentimes ??
+        DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES
+    )
+  );
   const [posReceipt, setPosReceipt] = useState<ReceiptConfig>({ ...receiptConfig });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [highlighted, setHighlighted] = useState<string | null>(null);
@@ -103,6 +111,12 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setFiscal({ ...currentBusinessConfig.fiscalProfile });
     setInvoiceFooter(currentBusinessConfig.invoiceFooter || '');
     setCatSettings({ ...currentBusinessConfig.categorySettings });
+    setNegVariancePinThresholdDzd(
+      centimesToDzd(
+        currentBusinessConfig.negativeVariancePinThresholdCentimes ??
+          DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES
+      )
+    );
     setPosReceipt({ ...receiptConfig });
     setErrors({});
   }, [currentBusiness.id, currentBusinessConfig.updatedAt]);
@@ -163,6 +177,10 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       fiscalProfile: fiscal,
       invoiceFooter: invoiceFooter.trim() || undefined,
       categorySettings: catSettings,
+      negativeVariancePinThresholdCentimes: Math.max(
+        0,
+        dzdToCentimes(Number.isFinite(negVariancePinThresholdDzd) ? negVariancePinThresholdDzd : 0)
+      ),
     });
     if (category === 'pos_inventory') {
       updateReceiptConfig(posReceipt);
@@ -385,8 +403,12 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     <span className="t-small font-medium text-[var(--text-1)]">
                       {L('Timbre Fiscal (Cash)', 'Timbre Fiscal (Espèces)', 'الطابع الجبائي (نقداً)')}
                     </span>
-                    <span className="t-cap text-[var(--text-2)]">
-                      {L('DGI LF 2025 cash bracket', 'Barème DGI sur règlements espèces', 'تطبيق رسم الطابع عند الدفع نقداً')}
+                    <span className="t-cap text-amber-800 dark:text-amber-300">
+                      {L(
+                        'Cash stamp schedule (unverified · pending accountant sign-off)',
+                        'Barème timbre espèces (non vérifié · en attente validation comptable)',
+                        'جدول الطابع النقدي (غير موثق · بانتظار مراجعة المحاسب)'
+                      )}
                     </span>
                   </div>
                   <LiveSwitch
@@ -641,6 +663,21 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     label={L('Low Stock Warning Threshold', 'Seuil alerte stock bas', 'حد تنبيه انخفاض المخزون')}
                     value={catSettings.lowStockThreshold ?? 10}
                     onChange={(val) => updateSetting('lowStockThreshold', Number(val) || 0)}
+                  />
+                  <LabelInput
+                    type="number"
+                    min={0}
+                    step={50}
+                    disabled={!canEdit}
+                    label={L(
+                      'Z-Report Negative Variance PIN Threshold (DZD)',
+                      'Seuil PIN écart négatif Z (DZD)',
+                      'عتبة رمز PIN لعجز تقرير Z (د.ج)'
+                    )}
+                    value={negVariancePinThresholdDzd}
+                    onChange={(val) =>
+                      setNegVariancePinThresholdDzd(Math.max(0, Number(val) || 0))
+                    }
                   />
                   <LabelInput
                     disabled={!canEdit}

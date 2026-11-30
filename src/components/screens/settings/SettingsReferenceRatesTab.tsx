@@ -358,6 +358,15 @@ export const SettingsReferenceRatesTab: React.FC = () => {
             </div>
           )}
 
+          <div
+            data-sq="card"
+            data-testid="ref-timbre-unverified-banner"
+            className="p-[var(--s3,12px)] bg-amber-50/80 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 t-small flex items-center gap-[var(--s2,8px)]"
+          >
+            <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+            <span>{t('ref_timbre_unverified_banner', language)}</span>
+          </div>
+
           {/* Active Snapshot Summary */}
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-[var(--card-gap,12px)]">
             <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
@@ -533,7 +542,7 @@ export const SettingsReferenceRatesTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. Official 69 Wilayas Reference Table */}
+      {/* 3. Wilaya Reference List (unverified) */}
       <div className="sq-elev-card">
         <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">

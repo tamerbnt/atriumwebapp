@@ -52,6 +52,7 @@ describe('Phase 5 Section 10 & 11 — Security, Entitlements & Print Quality', (
 
     expect(a4Html).toContain('dir="rtl"');
     expect(a4Html).toContain('max-w-[820px]');
+    expect(a4Html).toContain('print-format-a4');
     expect(a4Html).toContain('DUPLICATA');
     expect(a4Html).toContain('12 000 دج');
 
@@ -74,6 +75,8 @@ describe('Phase 5 Section 10 & 11 — Security, Entitlements & Print Quality', (
 
     expect(thermalHtml).toContain('dir="ltr"');
     expect(thermalHtml).toContain('max-w-[380px]');
+    expect(thermalHtml).toContain('print-format-80mm');
+    expect(thermalHtml).not.toContain('print:max-w-none');
     expect(thermalHtml).toContain('1 500 DA');
   });
 
@@ -191,10 +194,65 @@ describe('Phase 5 Section 10 & 11 — Security, Entitlements & Print Quality', (
       />
     );
 
-    expect(html).toContain('NIF : —');
-    expect(html).toContain('RC : —');
+    const plainHtml = html.replace(/<\/?bdi>/g, '');
+    expect(plainHtml).toContain('NIF : —');
+    expect(plainHtml).toContain('RC : —');
     expect(html).toContain('BP-2026-11-042');
     expect(html).toContain('Karim Mansouri');
+    expect(html).toContain('Barèmes non vérifiés');
+    expect(html).toContain('Base héritée');
+
+    // Bilingual EN + AR RTL + dynamic rateSnapshot percentages
+    const customRateSlip: StaffPayrollSlipRecord = {
+      ...slip,
+      paymentMethod: 'ccp',
+      rateBasis: 'versioned',
+      rateSnapshot: {
+        id: 'rate_test',
+        versionCode: 'TEST-2026',
+        cnasSalarialRate: 0.085,
+        cnasPatronalRate: 0.255,
+        verificationStatus: 'unverified',
+        roundingMode: 'half_away_from_zero',
+        roundingModeVerified: false,
+      } as any,
+    };
+
+    const enHtml = renderToStaticMarkup(
+      <PayslipPrintModal
+        isOpen={true}
+        onClose={() => {}}
+        slip={customRateSlip}
+        businessName="Atlas Gym"
+        businessAddress="Alger"
+        language="en"
+      />
+    );
+    expect(enHtml).toContain('dir="ltr"');
+    expect(enHtml).toContain('Payslip');
+    expect(enHtml).toContain('CCP Postal Transfer');
+    expect(enHtml).toContain('8.5 %');
+    expect(enHtml).toContain('25.5%');
+    expect(enHtml).toContain('Rates not verified');
+    expect(enHtml).toContain('Algerian dinars');
+
+    const arHtml = renderToStaticMarkup(
+      <PayslipPrintModal
+        isOpen={true}
+        onClose={() => {}}
+        slip={customRateSlip}
+        businessName="Atlas Gym"
+        businessAddress="الجزائر"
+        language="ar"
+      />
+    );
+    expect(arHtml).toContain('dir="rtl"');
+    expect(arHtml).toContain('كشف الراتب');
+    expect(arHtml).toContain('تحويل بريدي CCP');
+    expect(arHtml).toContain('8.5 %');
+    expect(arHtml).toContain('25.5%');
+    expect(arHtml).toContain('المعدلات غير موثقة');
+    expect(arHtml).toContain('دينار جزائري');
   });
 
   it('escapes HTML/script XSS payloads and applies lang/dir in buildBiReportPrintHtml', () => {

@@ -484,7 +484,10 @@ Static import, dynamic `React.lazy`, test reference, and barrel `export *` scan 
 
 ---
 
-## Phase 2 Step 1 — Unified Document & Invoicing Engine + Payments Ledger (`6.1` & `6.2`)
+> **[UNRELEASED / QUARANTINED OFF IN PROD] [UNVERIFIED AGAINST LIVE POSTGRES/STAGING]**  
+> Per Round 2 Closure Governance (`closure/r0-reality-check.md` and `public/assets/aistudio/implementation_plan__18__523bb82f.md`), all **Phase 2–5** modules, routes, sync listeners, store hydrations, and UI mounts logged below (`202611270001`–`202611280017`, `bi_reports`, Settings `reminders` / `data_import` / `security_rbac` / `platform_governance`, `Unified*`, `ScfAccountingWorkspace`, `WmsWorkspace`, specialty `tradePresets`, and Step 7b payroll backfill) remain **`UNRELEASED`** (`OFF` in production with zero runtime admin override) and **`UNVERIFIED`** against live remote PostgreSQL until Stage 2 Gate R2 sign-off and subsequent phased release approval.
+
+## Phase 2 Step 1 — Unified Document & Invoicing Engine + Payments Ledger (`6.1` & `6.2`) — `[UNRELEASED / QUARANTINED]`
 
 - **Database Schema, RPCs & Rollback**: `supabase/migrations/202611270001_phase2_invoicing_payments.sql` + `supabase/rollbacks/202611270001_phase2_invoicing_payments.down.sql`.
   - Extended `sequence_counters` & `allocate_sequence_number` (`quote`/`DEV`, `order`/`BC`, `delivery_note`/`BL`, `invoice`/`FAC`, `credit_note`/`AV`, `receipt`/`REC`, `proforma`/`PRO`, `payment`/`REG`) using deferred final gap-free numbering (`draft_number` offline -> server sequential number on issue; `device_sequence_blocks` remains disallowed).
@@ -810,4 +813,61 @@ All 16 industry verticals now have paired forward/rollback migrations (`supabase
   2. **Statutory & Fiscal Accountant Review**: Certified Algerian accountant approval of `statutory_rates` values (`verification_status` remains `'unverified'`), Art. 317 cash deduction cap, transitional IRG brackets, and sector tax exemptions.
   3. **Owner Product Sign-Off**: Explicit owner approval on `3.12` CMUP stock/WIP valuation rule and `5.11` orphan file removal list (zero unapproved deletions made).
   4. **Staging Supabase Proof**: Execute `backup_postgres.sh` / `restore_drill.sh` / WAL PITR and verify private storage bucket (`expense-receipts`, `bat-deliverables`) RLS in live staging.
+
+---
+
+## Round 2 Closure — Stage 1 (`Gate R1` Approved) & Stage 2 (`Gate R2` Pending Owner Sign-Off)
+
+**Gate Status**:
+- **Stage 0 (`Gate R0`)**: Complete (`owner-sql/01–03`, `closure/r0-findings.md`, `closure/r0-reality-check.md`, `closure/5.11-orphan-evidence.md`). Note: `r0-reality-check.md` recorded the pre-remediation snapshot gaps (missing `package-lock.json` at that time, unquarantined Phase 2–5, fallback literals, unmasked `*Data.ts` guards) prior to Stage 1 & Stage 2 fixes.
+- **Stage 1 (`Gate R1`)**: **COMPLETED & APPROVED** — Enforced central Phase 2–5 production-OFF quarantine (`src/config/featureFlags.ts` / UI + sync + offlineQueue + hydration), removed all `'acc_01'` / `'staff_01'` / `'stf_01'` fallbacks (`4.2`), removed hardcoded monetary/form defaults (`4.11`), unified `eduQuickAttendance` (`1.2`), overhauled payroll & persisted `StaffAttendanceSubView` weekly logs (`7b`, `4.1`, `closure/payroll-calculation-spec.md`), promoted strict CI guards + monotonic ratchets + 13 self-test probes (`12.5`), and preserved historical migrations `202611260001` & `202611260002` untouched.
+- **Stage 2 (`Gate R2`)**: **READY FOR OWNER GATE R2 REVIEW — STOPPED AT GATE R2** (all workspace workstreams 1–7 implemented and verified; awaiting owner review & live remote PostgreSQL/Supabase execution).
+
+### 1. Stage 2 Workstreams Completed
+
+| Workstream | Scope & Files Changed | Verification & Status |
+|---|---|---|
+| **WS 1 — Additive Migration & Static Lint Honesty** | Added additive SQL migration `supabase/migrations/202611290002_stage2_salon_seq_z_threshold_storage_rls.sql` + paired rollback `supabase/rollbacks/202611290002_stage2_salon_seq_z_threshold_storage_rls.down.sql` (`BEGIN; ... COMMIT;`; `202611260001` & `202611260002` untouched). Extended `scripts/db/test_rls_rpc_triggers.sql` (Section 36) & `.github/workflows/ci-db-hardening.yml`. Renamed Vitest migration substring checks to `staticMigrationLint` in `src/lib/supabase/__tests__/migrationsAndRollbacks.test.ts`. | **Code & Static Lint PASS**; live PostgreSQL 16 execution **`UNVERIFIED` locally** (no `psql`/`docker` in container; run owner commands below). |
+| **WS 2 — Salon Ticket Sequence, Configurable Z-Threshold & Error Surfacing (`1.1`, `1.3`, `1.4`)** | Extended `sequence_counters` & `device_sequence_blocks` for `'salon_ticket'` (`SAL-YYYY-NNNNN`), updated `src/lib/supabase/services/sequenceService.ts` + `SalonQuickChairKiosk.tsx` (removing timestamp IDs). Added persistent `neg_variance_pin_threshold_centimes` (`50000` centimes default = `500 DZD` editable in Settings) on `business_configs` + `upsert_business_config` + `step6Persistence.ts`. Replaced empty `catch {}` blocks with explicit error surfacing (`catchSwallowing: 0`) and wired non-blocking truncation/missing-ID alerts for `resolveBatchSelection` exports across callers (`step5Actions.ts`). | **Unit & UI Component Tests PASS** (`referenceAndSequence.test.ts`, `step6AndStep7a.test.ts`, `step5Actions.test.ts`, `ci:guards` `catchSwallowing: 0`). |
+| **WS 3 — Multi-Tab Leader Election & Sync (`H4`)** | Added `src/lib/supabase/tabLeader.ts` (Web Locks API + `BroadcastChannel('atrium_tab_sync_v1')` fallback + `NotSupportedError` graceful fallback) and wired `offlineQueue.ts`, `syncCoordinator.ts` (including cloned `readCursors`/`writeCursors` maps fixing alias-mutation bug), `sequenceService.ts`, and `store.ts` `storage` event listeners. | **Unit Tests PASS** (`src/lib/supabase/__tests__/tabLeaderAndSync.test.ts` 4/4). |
+| **WS 4 — Routing Parity & Dead Code (`5.7`, Probe `10b`)** | Removed duplicate `'analytics'` route from `appointment_service` owner across `Sidebar.tsx`, `App.tsx`, and `routePermissions.ts`; removed unreachable `settings` switch branches in `App.tsx`; added Probe 10b automated `Sidebar.tsx` vs `App.tsx` cross-navigation parity check in `src/utils/__tests__/routePermissions.test.ts`. | **Unit Tests PASS** (`routePermissions.test.ts` Probe 10b). |
+| **WS 5 — Bilingual Print, Locale Cleanup, Scratch Removal & Wilaya/Timbre Honesty (`6.12`, `3.6`, `Infra-C`, `4.4`)** | Localized `PayslipPrintModal.tsx` across EN/FR/AR RTL (`dir`, `<bdi>` fiscal metadata isolation, localized NIF/RC labels, dynamic `rateSnapshot` percentages, net-in-words via `algerianPayroll.ts`, viewport `max-h-[90vh] overflow-y-auto print:max-h-none` anti-clipping) & `StaffPayrollSubView.tsx` enums/badges. Hardened `PrintSheetModal.tsx` + `src/index.css` `@media print`. Eliminated identical EN/FR/AR keys (`i18nAsymmetry: 0`). Replaced `"69 Wilayas"` / `"Official"` copy (`wilayaAndOfficialCopy: 0`) and annotated Timbre calculators as unverified without altering numeric math. Deleted **17/17** root scratch files (`/audit_*.mjs`, `/bad_*.json`, `/build_full_pm_translations.mjs`, `/filter_bad_keys.mjs`, `/french_keys_in_en.json`, `/pm_*.json`). | **Unit Tests & Chromium Print Audit PASS** (`phase5PrintQuality.test.tsx`, `ci:guards`, Chromium EN + AR RTL payslip & Settings inspection). |
+| **WS 6 — Upload Validation & Matched 3-Segment Storage RLS (`H6`)** | Hardened `validateFileForBucket` (`!mimeAllowed || !extAllowed`), async magic-byte verification (PDF/PNG/JPEG/TIFF/WebP) + active SVG script/event-handler blocking in `src/lib/supabase/services/storageService.ts` (removing 8 casts). Added matched 3-segment `storage.objects` RLS policies (`account_id`/`business_id`/`branch_id`) in `202611290002`. | **Client Tests PASS** (`storageAndPlans.test.ts`); live `storage.objects` RLS **`UNVERIFIED` locally** (runs in remote Supabase/CI). |
+| **WS 7 — Baseline Ratchet Reduction & Honest Reconciliation** | Tightened `scripts/ci/phase1-guards-baseline.json` (`catchSwallowing: 0`, `wilayaAndOfficialCopy: 0`, `unsafeAnyCasts: 425 / max 426`). Marked Phases 2–5 explicitly `UNRELEASED` / `UNVERIFIED` above and recorded exact Gate R2 results below. | **CI Guards PASS** (`0` strict findings, `0` ratchet regressions). |
+
+### 2. Stage 2 Post-Final-Edit Verification Results (Strictly Observed)
+
+- **`compile_applet` (`vite build`)**: **PASS (0 errors)**.
+- **`lint_applet` (`tsc --noEmit`)**: **PASS (0 errors)**.
+- **`npm run test` (`tsx --test`)**: **301 / 301 passed (11 suites, 0 failed)**.
+- **`npm run test:atrium` (`vitest run --maxWorkers=2`)**: **65 / 65 files, 477 / 477 tests passed (0 failed)**.
+- **`npm run ci:guards`**: **`[STRICT PASS]` — `0` strict findings, `0` ratchet regressions** (`showToastOnly: 0`, `forbiddenLiterals: 0`, `unregisteredStorageKeys: 0`, `i18nAsymmetry: 0`, `quarantineLeaks: 0`; ratchets: `catchSwallowing: 0 / 0`, `unsafeAnyCasts: 425 / 426`, `wilayaAndOfficialCopy: 0 / 0`, `numericCreationDefaults: 13 / 13`, `hardcodedJsxAlertCopy: 0 / 0`).
+- **`npm run ci:guards:self-test`**: **13 / 13 passed (0 failed)**.
+- **`npm run ci:schema-drift`**: **`[STRICT PASS]` — `0` schema drift issues** (`341` SQL tables discovered, `278` queried code tables, `219` `CATEGORY_TABLE_MAP`, `258` `TABLE_REPLAY_PRIORITY` + `4` legacy aliases, `35` reserved isolated).
+- **Live Headless Chromium Verification (`playwright-cli` on `http://localhost:3000`, `1440×900`)**:
+  - Verified Onboarding (`r2-01-home.png`), Gym Workspace (`r2-02-workspace.png`), `Settings -> Business & Fiscal` unverified Timbre Fiscal notice + `Reference & Tariffs` `"Tenant Wilaya Tariff Zones"` without `"69 Wilayas"` (`r2-03-settings-fiscal.png`), and Payslip modal across English & Arabic RTL (`r2-08-payslip-fixed-en.png`, `r2-09-payslip-fixed-ar.png`, `r2-10-payslip-settled.png`) confirming zero vertical clipping, settled opaque backdrop, localized `rateSnapshot` unverified banners, localized net-in-words, and localized Arabic metadata (`الرقم الجبائي` / `السجل التجاري` with `<bdi>`), with **`0` console errors**.
+  - Scope note: POS Z-threshold Settings UI & Salon `appointment_service` Sidebar/Kiosk routing parity were verified via Vitest/TSX suites (`step6AndStep7a.test.ts`, `referenceAndSequence.test.ts`, `routePermissions.test.ts` Probe 10b), not interactively clicked in Chromium during Stage 2.
+
+### 3. Owner Remote PostgreSQL / Supabase Verification Commands (Pending Gate R2 Execution)
+
+Because `psql`/`docker` are not installed in this sandbox, execute the updated database checks against staging/remote PostgreSQL 16 (and production read-only preflight `01` if not already run):
+```bash
+# 1. Staging migration + Section 36 checks (including 202611290002)
+psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202611290002_stage2_salon_seq_z_threshold_storage_rls.sql
+psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f owner-sql/03-staging-behavior-tests.sql
+psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/db/test_rls_rpc_triggers.sql
+
+# 2. Rollback parity verification on staging (optional dry-run branch / throwaway DB)
+psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/rollbacks/202611290002_stage2_salon_seq_z_threshold_storage_rls.down.sql
+
+# 3. Verify CI Postgres 16 workflow passes in GitHub Actions
+#    .github/workflows/ci-db-hardening.yml
+```
+
+### 4. Unreleased / Unverified Inventory Still Pending Human Sign-Off
+
+- **Phase 2–5 (`6.1`–`6.10`, `7.1`–`7.16`, `Section 8–12`)**: Marked **`UNRELEASED`** (`OFF` in production) and **`UNVERIFIED`** against live production Supabase.
+- **Step 7b Payroll Backfill Execution (`Gate 4`)**: Locked `OFF` pending accountant specification sign-off and live owner preflight check.
+- **Statutory & Fiscal Accountant Sign-Off**: IRG/CNAS rates, statutory rounding (`half_away_from_zero`), all 3 Timbre schedules (`rules.ts` vs `logisticsRules.ts`), and Wilaya reference catalog verification remain flagged `'unverified'` until certified accountant sign-off.
+- **`5.11` Deleted Candidate Orphans**: `closure/5.11-orphan-evidence.md` already documents snapshot status (`#1–#17` absent on disk); real-git attribution awaits owner inspection in `tamerbnt/atriumwebapp`.
 

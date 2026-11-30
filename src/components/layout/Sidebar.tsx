@@ -541,12 +541,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           label: t('nav_history', language),
         },
         {
-          id: 'analytics',
-          icon: <BarChart2 size={19} />,
-          title: t('nav_analytics', language),
-          label: t('nav_analytics', language),
-        },
-        {
           id: 'finance',
           icon: <Wallet size={19} />,
           title: t('nav_finance', language),

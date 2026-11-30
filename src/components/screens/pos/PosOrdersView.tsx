@@ -74,7 +74,7 @@ import {
   useRetainedModalValue,
 } from '../../ui/kinetic';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
-import { resolveBatchSelection } from '../../../utils/step5Actions';
+import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -1119,6 +1119,14 @@ export const PosOrdersView: React.FC = () => {
                         : 'Sélectionnez au moins un ticket valide pour lancer l’impression.',
                   });
                   return;
+                }
+                const batchWarn = formatBatchSelectionWarning(resolved, language);
+                if (batchWarn) {
+                  showToast({
+                    type: 'warning',
+                    title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                    message: batchWarn,
+                  });
                 }
                 const headerTitle = receiptConfig?.headerTitle || currentBranch?.name || 'ATRIUM POS';
                 const pages: PrintSheetPage[] = resolved.selectedItems.map((sale) => ({

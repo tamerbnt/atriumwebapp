@@ -12,6 +12,7 @@ import {
 } from './offlineQueue';
 import { requireTenantContext } from './tenantContext';
 import { isPhase2_5RpcQuarantined, isPhase2_5TableQuarantined } from '../../config/featureFlags';
+import { publishTabSyncEvent, subscribeTabSyncEvents } from './tabLeader';
 
 export interface TraceEnvelopeContext {
   accountId?: string | null;
@@ -516,23 +517,37 @@ function readCursors(): Record<string, string> {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const raw = window.localStorage.getItem(CURSOR_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
     }
   } catch {
     // ignore
   }
-  return memoryCursorMap;
+  return { ...memoryCursorMap };
 }
 
 function writeCursors(map: Record<string, string>): void {
-  Object.assign(memoryCursorMap, map);
+  const nextMap = { ...map };
+  Object.keys(memoryCursorMap).forEach((k) => delete memoryCursorMap[k]);
+  Object.assign(memoryCursorMap, nextMap);
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(CURSOR_STORAGE_KEY, JSON.stringify(map));
+      window.localStorage.setItem(CURSOR_STORAGE_KEY, JSON.stringify(nextMap));
     }
-  } catch {
-    // ignore
+    publishTabSyncEvent('cursor_updated', CURSOR_STORAGE_KEY);
+  } catch (err) {
+    console.warn('[syncCoordinator] Failed to persist delta cursors:', err);
   }
+}
+
+export function subscribeSyncCursorChanges(listener: () => void): () => void {
+  return subscribeTabSyncEvents((ev) => {
+    if (ev.topic === 'cursor_updated' || ev.storageKey === CURSOR_STORAGE_KEY) {
+      listener();
+    }
+  });
 }
 
 async function fetchServerRowForConflict(

@@ -58,6 +58,32 @@ export function resolveBatchSelection<T>(
   };
 }
 
+export function formatBatchSelectionWarning(
+  result: Pick<BatchSelectionResult<unknown>, 'missingIds' | 'truncatedCount'>,
+  language: 'en' | 'fr' | 'ar' | string = 'fr'
+): string | null {
+  const missing = result.missingIds.length;
+  const truncated = result.truncatedCount;
+  if (missing === 0 && truncated === 0) return null;
+
+  if (language === 'ar') {
+    const parts: string[] = [];
+    if (missing > 0) parts.push(`تم تجاهل ${missing} سجل(سجلات) غير متوفرة أو محذوفة`);
+    if (truncated > 0) parts.push(`تم تجاوز الحد الأقصى (${truncated} سجل إضافي غير مشمول)`);
+    return parts.join(' · ');
+  }
+  if (language === 'en') {
+    const parts: string[] = [];
+    if (missing > 0) parts.push(`${missing} unavailable or deleted record(s) skipped`);
+    if (truncated > 0) parts.push(`Batch limit reached (${truncated} additional item(s) omitted)`);
+    return parts.join(' · ');
+  }
+  const parts: string[] = [];
+  if (missing > 0) parts.push(`${missing} élément(s) introuvable(s) ou supprimé(s) ignoré(s)`);
+  if (truncated > 0) parts.push(`Limite de lot atteinte (${truncated} élément(s) supplémentaire(s) omis)`);
+  return parts.join(' · ');
+}
+
 export interface ClassEnrollmentCheckInput {
   eventId: string;
   memberId: string;

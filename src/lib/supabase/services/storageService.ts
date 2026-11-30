@@ -44,11 +44,16 @@ const BUCKET_RULES: Record<
   },
 };
 
+export const EMPTY_MIME_ALLOWED_EXTS = new Set<string>(['ai', 'eps']);
+
 export function validateFileForBucket(
   bucket: AtriumStorageBucket,
   file: Pick<File, 'name' | 'type' | 'size'>
 ): { valid: true } | { valid: false; reason: string } {
   const rules = BUCKET_RULES[bucket];
+  if (!rules) {
+    return { valid: false, reason: `Unknown storage bucket: ${bucket}.` };
+  }
   if (file.size <= 0) {
     return { valid: false, reason: 'File is empty (0 bytes).' };
   }
@@ -57,14 +62,125 @@ export function validateFileForBucket(
     return { valid: false, reason: `File exceeds ${maxMb} MB limit.` };
   }
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const mime = (file.type || '').toLowerCase();
-  if (!rules.allowedMimes.has(mime) && !rules.allowedExts.has(ext)) {
+  const mime = (file.type || '').toLowerCase().split(';')[0].trim();
+
+  if (!ext || !rules.allowedExts.has(ext)) {
     return {
       valid: false,
-      reason: `Unsupported file type (${mime || ext || 'unknown'}).`,
+      reason: `Unsupported file extension (.${ext || 'unknown'}).`,
     };
   }
+
+  const emptyMimeAllowed = mime === '' && EMPTY_MIME_ALLOWED_EXTS.has(ext);
+  if (!emptyMimeAllowed && !rules.allowedMimes.has(mime)) {
+    return {
+      valid: false,
+      reason: `Unsupported or mismatched MIME type (${mime || 'empty'}) for .${ext}.`,
+    };
+  }
+
   return { valid: true };
+}
+
+function startsWithBytes(bytes: Uint8Array, prefix: number[], offset = 0): boolean {
+  if (bytes.length < offset + prefix.length) return false;
+  for (let i = 0; i < prefix.length; i++) {
+    if (bytes[offset + i] !== prefix[i]) return false;
+  }
+  return true;
+}
+
+const SVG_DANGEROUS_PATTERN =
+  /<script\b|<\s*(?:foreignObject|iframe|object|embed|applet)\b|\bon[a-z]+\s*=|(?:href|xlink:href|src|action|formaction)\s*=\s*["']?\s*(?:javascript:|vbscript:|data:text\/html)/i;
+
+type ReadableBinary = Pick<File, 'name' | 'type' | 'size'> & {
+  slice?: (start?: number, end?: number) => Blob | ReadableBinary;
+  arrayBuffer?: () => Promise<ArrayBuffer>;
+  text?: () => Promise<string>;
+};
+
+export async function validateFileContentForBucket(
+  bucket: AtriumStorageBucket,
+  file: ReadableBinary
+): Promise<{ valid: true } | { valid: false; reason: string }> {
+  const baseCheck = validateFileForBucket(bucket, file);
+  if (!baseCheck.valid) return baseCheck;
+
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const headBlob: Pick<ReadableBinary, 'arrayBuffer' | 'text'> =
+    typeof file.slice === 'function' ? file.slice(0, Math.min(file.size, 65536)) : file;
+
+  if (ext === 'svg') {
+    const rawSvg =
+      typeof file.text === 'function'
+        ? await file.text()
+        : typeof headBlob.arrayBuffer === 'function'
+        ? new TextDecoder().decode(await headBlob.arrayBuffer())
+        : '';
+    if (!/<svg\b/i.test(rawSvg)) {
+      return { valid: false, reason: 'Invalid SVG markup: missing <svg> root element.' };
+    }
+    if (SVG_DANGEROUS_PATTERN.test(rawSvg)) {
+      return {
+        valid: false,
+        reason: 'Blocked unsafe SVG payload containing active scripts or event handlers.',
+      };
+    }
+    return { valid: true };
+  }
+
+  const buffer =
+    typeof headBlob.arrayBuffer === 'function' ? await headBlob.arrayBuffer() : null;
+  if (!buffer) {
+    return { valid: false, reason: 'Unable to inspect binary file signature.' };
+  }
+  const bytes = new Uint8Array(buffer);
+
+  if (ext === 'pdf') {
+    if (!startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) {
+      return { valid: false, reason: 'Invalid PDF signature (expected %PDF- header).' };
+    }
+    return { valid: true };
+  }
+  if (ext === 'png') {
+    if (!startsWithBytes(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+      return { valid: false, reason: 'Invalid PNG signature.' };
+    }
+    return { valid: true };
+  }
+  if (ext === 'jpg' || ext === 'jpeg') {
+    if (!startsWithBytes(bytes, [0xff, 0xd8, 0xff])) {
+      return { valid: false, reason: 'Invalid JPEG signature.' };
+    }
+    return { valid: true };
+  }
+  if (ext === 'webp') {
+    const isRiff = startsWithBytes(bytes, [0x52, 0x49, 0x46, 0x46], 0);
+    const isWebp = startsWithBytes(bytes, [0x57, 0x45, 0x42, 0x50], 8);
+    if (!isRiff || !isWebp) {
+      return { valid: false, reason: 'Invalid WebP signature.' };
+    }
+    return { valid: true };
+  }
+  if (ext === 'tif' || ext === 'tiff') {
+    const isLittle = startsWithBytes(bytes, [0x49, 0x49, 0x2a, 0x00]);
+    const isBig = startsWithBytes(bytes, [0x4d, 0x4d, 0x00, 0x2a]);
+    if (!isLittle && !isBig) {
+      return { valid: false, reason: 'Invalid TIFF signature.' };
+    }
+    return { valid: true };
+  }
+  if (ext === 'ai' || ext === 'eps') {
+    const isPs = startsWithBytes(bytes, [0x25, 0x21, 0x50, 0x53]); // %!PS
+    const isPdf = startsWithBytes(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]); // %PDF-
+    const isDosEps = startsWithBytes(bytes, [0xc5, 0xd0, 0xd3, 0xc6]); // DOS binary EPS
+    if (!isPs && !isPdf && !isDosEps) {
+      return { valid: false, reason: 'Invalid PostScript/Illustrator header.' };
+    }
+    return { valid: true };
+  }
+
+  return { valid: false, reason: `Unsupported file signature for .${ext}.` };
 }
 
 function readFileAsDataUrl(file: File): Promise<string | undefined> {
@@ -90,7 +206,7 @@ function sanitizeFileName(name: string): string {
 
 export const storageService = {
   async uploadScopedFile(opts: StorageUploadOptions): Promise<StorageUploadResult> {
-    const check = validateFileForBucket(opts.bucket, opts.file);
+    const check = await validateFileContentForBucket(opts.bucket, opts.file);
     if (!check.valid) {
       return { success: false, error: check.reason };
     }
@@ -131,7 +247,7 @@ export const storageService = {
     }
 
     try {
-      const { error: uploadError } = await (client as any).storage
+      const { error: uploadError } = await client.storage
         .from(opts.bucket)
         .upload(storagePath, opts.file, {
           upsert: false,
@@ -142,7 +258,7 @@ export const storageService = {
         return { success: false, error: uploadError.message || 'Storage upload failed.' };
       }
 
-      const { data: signedData } = await (client as any).storage
+      const { data: signedData } = await client.storage
         .from(opts.bucket)
         .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
 
@@ -152,8 +268,11 @@ export const storageService = {
         signedUrl: signedData?.signedUrl || localPreviewUrl,
         localPreviewUrl,
       };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Storage upload failed.' };
+    } catch (err: unknown) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Storage upload failed.',
+      };
     }
   },
 };

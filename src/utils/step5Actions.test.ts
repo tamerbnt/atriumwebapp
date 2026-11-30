@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   resolveBatchSelection,
+  formatBatchSelectionWarning,
   evaluateClassEnrollment,
   planWeekDuplication,
   prepareDepositReceiptPrint,
@@ -11,17 +12,21 @@ import {
 } from './step5Actions.ts';
 
 describe('Step 5 Pure Action Helpers', () => {
-  it('handles 0, 1000+, and deleted/missing selections cleanly', () => {
+  it('handles 0, 1000+, and deleted/missing selections cleanly with localized warnings', () => {
     const items = Array.from({ length: 1200 }, (_, i) => ({ id: `rec_${i}`, name: `R${i}` }));
 
     const empty = resolveBatchSelection([], items, (r) => r.id);
     assert.equal(empty.isEmpty, true);
     assert.equal(empty.selectedItems.length, 0);
+    assert.equal(formatBatchSelectionWarning(empty, 'en'), null);
 
     const mixedIds = ['rec_0', 'deleted_999', 'rec_1', 'rec_0'];
     const mixed = resolveBatchSelection(mixedIds, items, (r) => r.id);
     assert.equal(mixed.selectedItems.length, 2);
     assert.deepEqual(mixed.missingIds, ['deleted_999']);
+    assert.match(formatBatchSelectionWarning(mixed, 'fr') || '', /1 élément\(s\) introuvable\(s\)/);
+    assert.match(formatBatchSelectionWarning(mixed, 'en') || '', /1 unavailable or deleted/);
+    assert.match(formatBatchSelectionWarning(mixed, 'ar') || '', /تجاهل 1 سجل/);
 
     const capped = resolveBatchSelection(
       items.map((x) => x.id),
@@ -31,6 +36,9 @@ describe('Step 5 Pure Action Helpers', () => {
     );
     assert.equal(capped.selectedItems.length, 1000);
     assert.equal(capped.truncatedCount, 200);
+    assert.match(formatBatchSelectionWarning(capped, 'en') || '', /200 additional item/);
+    assert.match(formatBatchSelectionWarning(capped, 'fr') || '', /200 élément\(s\) supplémentaire/);
+    assert.match(formatBatchSelectionWarning(capped, 'ar') || '', /200 سجل إضافي/);
   });
 
   it('enforces class enrollment capacity, waitlist, and duplicate prevention (3.4)', () => {

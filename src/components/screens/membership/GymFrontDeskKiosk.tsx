@@ -157,7 +157,9 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         osc.start(audioCtx.currentTime);
         osc.stop(audioCtx.currentTime + 0.4);
       }
-    } catch {}
+    } catch (err) {
+      console.warn('[GymFrontDeskKiosk] Audio chime unavailable:', err);
+    }
   }, []);
 
   const searchResults = useMemo(() => {

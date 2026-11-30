@@ -665,3 +665,89 @@ export function numberToAlgerianWordsFR(amount: number): string {
 
   return result.trim().charAt(0).toUpperCase() + result.trim().slice(1) + ' dinars algériens';
 }
+
+export function numberToAlgerianWordsEN(amount: number): string {
+  const units = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const teens = ['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+  const n = Math.floor(Math.abs(amount));
+  if (n === 0) return 'Zero Algerian dinars';
+
+  function convertHundreds(val: number): string {
+    const parts: string[] = [];
+    const h = Math.floor(val / 100);
+    const r = val % 100;
+    if (h > 0) parts.push(`${units[h]} hundred`);
+    if (r >= 10 && r < 20) {
+      parts.push(teens[r - 10]);
+    } else if (r > 0) {
+      const t = Math.floor(r / 10);
+      const u = r % 10;
+      if (t > 0 && u > 0) parts.push(`${tens[t]}-${units[u]}`);
+      else if (t > 0) parts.push(tens[t]);
+      else parts.push(units[u]);
+    }
+    return parts.join(' ');
+  }
+
+  const millions = Math.floor(n / 1_000_000);
+  const thousands = Math.floor((n % 1_000_000) / 1000);
+  const remainder = n % 1000;
+  const segments: string[] = [];
+  if (millions > 0) segments.push(`${convertHundreds(millions)} million`);
+  if (thousands > 0) segments.push(`${convertHundreds(thousands)} thousand`);
+  if (remainder > 0) segments.push(convertHundreds(remainder));
+  const text = segments.join(' ').trim();
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)} Algerian ${n === 1 ? 'dinar' : 'dinars'}`;
+}
+
+export function numberToAlgerianWordsAR(amount: number): string {
+  const n = Math.floor(Math.abs(amount));
+  if (n === 0) return 'صفر دينار جزائري';
+  const ones = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة'];
+  const teens = ['عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  const tens = ['', 'عشرة', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const hundreds = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+
+  function convertUnder1000(val: number): string {
+    const parts: string[] = [];
+    const h = Math.floor(val / 100);
+    const r = val % 100;
+    if (h > 0) parts.push(hundreds[h]);
+    if (r >= 10 && r < 20) {
+      parts.push(teens[r - 10]);
+    } else if (r > 0) {
+      const t = Math.floor(r / 10);
+      const u = r % 10;
+      if (u > 0 && t > 0) parts.push(`${ones[u]} و${tens[t]}`);
+      else if (t > 0) parts.push(tens[t]);
+      else parts.push(ones[u]);
+    }
+    return parts.join(' و');
+  }
+
+  const millions = Math.floor(n / 1_000_000);
+  const thousands = Math.floor((n % 1_000_000) / 1000);
+  const remainder = n % 1000;
+  const segments: string[] = [];
+  if (millions > 0) {
+    if (millions === 1) segments.push('مليون');
+    else if (millions === 2) segments.push('مليونان');
+    else segments.push(`${convertUnder1000(millions)} ${millions <= 10 ? 'ملايين' : 'مليون'}`);
+  }
+  if (thousands > 0) {
+    if (thousands === 1) segments.push('ألف');
+    else if (thousands === 2) segments.push('ألفان');
+    else segments.push(`${convertUnder1000(thousands)} ${thousands <= 10 ? 'آلاف' : 'ألف'}`);
+  }
+  if (remainder > 0) segments.push(convertUnder1000(remainder));
+  return `${segments.join(' و')} دينار جزائري`;
+}
+
+export function numberToAlgerianWords(amount: number, language: string = 'fr'): string {
+  if (language === 'ar') return numberToAlgerianWordsAR(amount);
+  if (language === 'en') return numberToAlgerianWordsEN(amount);
+  return numberToAlgerianWordsFR(amount);
+}
+

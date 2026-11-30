@@ -509,9 +509,15 @@ export function calculateCommercialTotals(input: CommercialCalculationInput): Co
 }
 
 /**
- * Article 317 du Code du Timbre Algérien
- * Computes progressive fiscal stamp duty strictly on cash receipts.
+ * UNVERIFIED SCHEDULE — Pending Algerian CPA / accountant sign-off against active DGI Loi de Finances.
+ * Progressive cash fiscal stamp duty schedule (legacy Art. 317 draft table).
  */
+export const COMMERCIAL_TIMBRE_SCHEDULE_STATUS = {
+  verificationStatus: 'unverified' as const,
+  scheduleName: 'commercial_art_317_draft',
+  note: 'Unverified schedule pending accountant sign-off (LF 2025/2026 cash stamp verification required).',
+};
+
 export function calculateArt317Timbre(amountDzd: number): number {
   const amt = Math.max(0, amountDzd);
   if (amt <= 500) return 0;

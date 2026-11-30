@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { validateFileForBucket } from '../services/storageService';
+import {
+  validateFileForBucket,
+  validateFileContentForBucket,
+} from '../services/storageService';
 import { mapMembershipPlanFromDb } from '../services/memberService';
 
 describe('storageService.validateFileForBucket', () => {
@@ -29,7 +32,7 @@ describe('storageService.validateFileForBucket', () => {
     expect(hugeRes.valid).toBe(false);
   });
 
-  it('rejects disallowed executable/archive formats for bat-deliverables', () => {
+  it('rejects disallowed executable/archive formats and spoofed MIME+extension mismatches', () => {
     const exeRes = validateFileForBucket('bat-deliverables', {
       name: 'payload.exe',
       type: 'application/octet-stream',
@@ -37,12 +40,69 @@ describe('storageService.validateFileForBucket', () => {
     });
     expect(exeRes.valid).toBe(false);
 
+    // Spoofed executable disguised with allowed MIME must fail extension check
+    const spoofedMimeRes = validateFileForBucket('expense-receipts', {
+      name: 'trojan.exe',
+      type: 'application/pdf',
+      size: 2048,
+    });
+    expect(spoofedMimeRes.valid).toBe(false);
+
+    // Allowed extension with disallowed MIME must fail MIME check
+    const badMimeRes = validateFileForBucket('expense-receipts', {
+      name: 'fake.pdf',
+      type: 'application/x-msdownload',
+      size: 2048,
+    });
+    expect(badMimeRes.valid).toBe(false);
+
+    // Empty browser MIME is only permitted for .ai and .eps
     const aiRes = validateFileForBucket('bat-deliverables', {
       name: 'pack.ai',
       type: '',
       size: 2048,
     });
     expect(aiRes).toEqual({ valid: true });
+
+    const emptyMimePdf = validateFileForBucket('expense-receipts', {
+      name: 'receipt.pdf',
+      type: '',
+      size: 2048,
+    });
+    expect(emptyMimePdf.valid).toBe(false);
+  });
+
+  it('enforces binary magic-byte headers and blocks SVG XSS payloads', async () => {
+    const validPdf = new File(['%PDF-1.7 test'], 'receipt.pdf', { type: 'application/pdf' });
+    expect(await validateFileContentForBucket('expense-receipts', validPdf)).toEqual({ valid: true });
+
+    const spoofedPdf = new File(['MZ\x90\x00not a pdf'], 'receipt.pdf', {
+      type: 'application/pdf',
+    });
+    const spoofPdfRes = await validateFileContentForBucket('expense-receipts', spoofedPdf);
+    expect(spoofPdfRes.valid).toBe(false);
+
+    const validPng = new File(
+      [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00])],
+      'proof.png',
+      { type: 'image/png' }
+    );
+    expect(await validateFileContentForBucket('expense-receipts', validPng)).toEqual({ valid: true });
+
+    const xssSvg = new File(
+      ['<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>fetch(1)</script></svg>'],
+      'logo.svg',
+      { type: 'image/svg+xml' }
+    );
+    const xssRes = await validateFileContentForBucket('bat-deliverables', xssSvg);
+    expect(xssRes.valid).toBe(false);
+
+    const cleanSvg = new File(
+      ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'],
+      'logo.svg',
+      { type: 'image/svg+xml' }
+    );
+    expect(await validateFileContentForBucket('bat-deliverables', cleanSvg)).toEqual({ valid: true });
   });
 });
 

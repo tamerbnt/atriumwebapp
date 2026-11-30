@@ -97,9 +97,15 @@ export function calculateVolumetricWeight(
 }
 
 /**
- * Computes Article 317 Code du Timbre (Algerian Progressive Stamp Duty on Cash Collections)
- * Applies to Cash-on-Delivery (espèces) settlements.
+ * UNVERIFIED SCHEDULE — Pending Algerian CPA / accountant sign-off against active DGI Loi de Finances.
+ * Logistics COD cash stamp schedule (legacy Art. 317 draft brackets; applies to cash COD collections).
  */
+export const LOGISTICS_TIMBRE_SCHEDULE_STATUS = {
+  verificationStatus: 'unverified' as const,
+  scheduleName: 'logistics_cod_art_317_draft',
+  note: 'Unverified schedule pending accountant sign-off (LF 2025/2026 cash stamp verification required).',
+};
+
 export function computeAlgerianFiscalStamp(amountDzd: number): number {
   if (amountDzd <= 500) return 0;
   if (amountDzd <= 3000) return 20;

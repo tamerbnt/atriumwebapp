@@ -79,10 +79,15 @@ export function calculateMandateCommission(
 }
 
 /**
- * Computes Algerian Fiscal Stamp Duty (Article 317 du Code du Timbre) on rent receipts.
- * Strictly applies to CASH payments (Espèces).
- * Exempt for Bank Cheque, Virement, or BaridiMob.
+ * UNVERIFIED SCHEDULE — Pending Algerian CPA / accountant sign-off against active DGI Loi de Finances.
+ * Rental receipt cash stamp schedule (legacy Art. 317 draft brackets; strictly cash payments).
  */
+export const RENTAL_TIMBRE_SCHEDULE_STATUS = {
+  verificationStatus: 'unverified' as const,
+  scheduleName: 'rental_art_317_draft',
+  note: 'Unverified schedule pending accountant sign-off (LF 2025/2026 cash stamp verification required).',
+};
+
 export function computeRentalTimbreFiscal(
   amountDzd: number,
   paymentMethod: 'Cash' | 'Cheque' | 'Virement' | 'BaridiMob' | string = 'Cash'

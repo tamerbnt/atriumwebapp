@@ -6,8 +6,8 @@ const ROOT_DIR = path.resolve(__dirname, '../../../..');
 const MIGRATIONS_DIR = path.join(ROOT_DIR, 'supabase', 'migrations');
 const ROLLBACKS_DIR = path.join(ROOT_DIR, 'supabase', 'rollbacks');
 
-describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
-  it('ensures every forward migration in supabase/migrations has a paired .down.sql rollback', () => {
+describe('staticMigrationLint: Migrations, Paired Rollbacks & SQL Harness Parity', () => {
+  it('staticMigrationLint: ensures every forward migration in supabase/migrations has a paired .down.sql rollback', () => {
     const migrationFiles = fs
       .readdirSync(MIGRATIONS_DIR)
       .filter((f) => f.endsWith('.sql'))
@@ -1091,6 +1091,34 @@ describe('Migrations, Paired Rollbacks & Database Hardening Contracts', () => {
     expect(rlsHarness).toContain('35. Phase 5 Section 10 — Voucher Rate Limiting & License Entitlement RPC');
     expect(rlsHarness).toContain('VOUCHER_RATE_LIMITED');
     expect(rlsHarness).toContain('check_account_license_entitlement');
+  });
+
+  it('staticMigrationLint: verifies Stage 2 migration (salon_ticket, neg_variance_pin_threshold_centimes, 3-segment storage RLS) and Section 36 SQL harness', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202611290002_stage2_salon_seq_z_threshold_storage_rls.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202611290002_stage2_salon_seq_z_threshold_storage_rls.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain("'salon_ticket'");
+    expect(sql).toContain("WHEN 'salon_ticket' THEN 'SAL'");
+    expect(sql).toContain("CHECK (doc_type IN ('walk_in_ticket', 'deposit_receipt', 'salon_ticket'))");
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS neg_variance_pin_threshold_centimes bigint NOT NULL DEFAULT 50000');
+    expect(sql).toContain('chk_business_configs_neg_variance_pin_threshold');
+    expect(sql).toContain('p_neg_variance_pin_threshold_centimes bigint DEFAULT NULL');
+    expect(sql).toContain("split_part(name, '/', 2)");
+    expect(sql).toContain("br.business_id = split_part(name, '/', 2)::uuid");
+
+    expect(downSql).toContain('DROP COLUMN IF EXISTS neg_variance_pin_threshold_centimes');
+    expect(downSql).toContain("CHECK (doc_type IN ('walk_in_ticket', 'deposit_receipt'))");
+    expect(downSql).toContain('CREATE OR REPLACE FUNCTION public.upsert_business_config(');
+
+    const rlsHarness = fs.readFileSync(
+      path.join(ROOT_DIR, 'scripts', 'db', 'test_rls_rpc_triggers.sql'),
+      'utf8'
+    );
+    expect(rlsHarness).toContain('36. Stage 2 — Salon Ticket Sequence & Configurable POS Variance Threshold');
+    expect(rlsHarness).toContain("'salon_ticket'");
+    expect(rlsHarness).toContain('neg_variance_pin_threshold_centimes');
   });
 });
 

@@ -187,8 +187,8 @@ describe('Step 7b Workforce Payroll & Attendance Workflows', () => {
     expect(html).toContain('Salle Oran');
     expect(html).toContain('999888777666555');
     expect(html).toContain('31/00-555444');
-    expect(html).toContain('Rates not verified');
-    expect(html).toContain('Legacy basis');
+    expect(html).toContain('Barèmes non vérifiés');
+    expect(html).toContain('Base héritée');
     expect(html).toContain('1');
     expect(html).not.toContain('002416098124589');
     expect(html).not.toContain('16/00-88124');

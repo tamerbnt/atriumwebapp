@@ -1,10 +1,12 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { getActiveDeviceId } from '../syncCoordinator';
+import { publishTabSyncEvent, subscribeTabSyncEvents, withLeaderLock } from '../tabLeader';
 
 export type ServerSequenceDocType =
   | 'z_report'
   | 'walk_in_ticket'
   | 'deposit_receipt'
+  | 'salon_ticket'
   | 'payroll_run'
   | 'ncr'
   | 'inspection'
@@ -37,7 +39,7 @@ export type ServerSequenceDocType =
   | 'btp_incident'
   | 'btp_quick_quote';
 
-export type DeviceBlockDocType = 'walk_in_ticket' | 'deposit_receipt';
+export type DeviceBlockDocType = 'walk_in_ticket' | 'deposit_receipt' | 'salon_ticket';
 
 export interface ServerSequenceAllocation {
   docType: ServerSequenceDocType;
@@ -68,12 +70,17 @@ export interface OfflineBlockAllocationResult {
 }
 
 const DEVICE_BLOCKS_STORAGE_KEY = 'atrium_device_seq_blocks_v1';
-const ALLOWED_DEVICE_BLOCK_TYPES = new Set<string>(['walk_in_ticket', 'deposit_receipt']);
+const ALLOWED_DEVICE_BLOCK_TYPES = new Set<string>([
+  'walk_in_ticket',
+  'deposit_receipt',
+  'salon_ticket',
+]);
 
 const DOC_PREFIX: Record<string, string> = {
   z_report: 'Z',
   walk_in_ticket: 'WI',
   deposit_receipt: 'DR',
+  salon_ticket: 'SAL',
   payroll_run: 'PAY',
   ncr: 'NCR',
   inspection: 'INSP',
@@ -128,9 +135,10 @@ function saveCachedDeviceBlocks(blocks: DeviceSequenceBlock[]): void {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(DEVICE_BLOCKS_STORAGE_KEY, JSON.stringify(blocks));
+      publishTabSyncEvent('sequence_block_updated', DEVICE_BLOCKS_STORAGE_KEY, { count: blocks.length });
     }
-  } catch {
-    // ignore storage quota errors
+  } catch (err) {
+    console.warn('[sequenceService] Failed to persist device blocks cache:', err);
   }
 }
 
@@ -138,10 +146,19 @@ export function clearCachedDeviceBlocks(): void {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.removeItem(DEVICE_BLOCKS_STORAGE_KEY);
+      publishTabSyncEvent('sequence_block_updated', DEVICE_BLOCKS_STORAGE_KEY, { count: 0 });
     }
-  } catch {
-    // ignore
+  } catch (err) {
+    console.warn('[sequenceService] Failed to clear device blocks cache:', err);
   }
+}
+
+export function subscribeDeviceBlockChanges(listener: () => void): () => void {
+  return subscribeTabSyncEvents((ev) => {
+    if (ev.topic === 'sequence_block_updated' || ev.storageKey === DEVICE_BLOCKS_STORAGE_KEY) {
+      listener();
+    }
+  });
 }
 
 export function seedLocalDeviceBlock(block: DeviceSequenceBlock): void {
@@ -212,8 +229,8 @@ export const sequenceService = {
   },
 
   /**
-   * Reserves an offline device block strictly for walk-in tickets (`1.1`) or deposit receipts (`3.9`).
-   * Fiscal invoices and Z-reports are explicitly rejected.
+   * Reserves an offline device block strictly for walk-in tickets (`1.1`), deposit receipts (`3.9`),
+   * or non-fiscal salon tickets (`1.3`). Fiscal invoices and Z-reports are explicitly rejected.
    */
   async reserveDeviceBlock(ctx: {
     businessId: string;
@@ -235,46 +252,50 @@ export const sequenceService = {
       return { error: 'Supabase connection required to reserve a new device sequence block.' };
     }
 
+    const businessUuid = toValidUuid(ctx.businessId);
+    const branchUuid = toValidUuid(ctx.branchId);
     const deviceId = ctx.deviceId || getActiveDeviceId();
     const year = ctx.fiscalYear ?? new Date().getFullYear();
     const blockSize = Math.min(500, Math.max(1, Math.floor(ctx.blockSize ?? 50)));
 
-    try {
-      const { data, error } = await (client as any).rpc('reserve_sequence_block', {
-        p_business_id: toValidUuid(ctx.businessId),
-        p_branch_id: toValidUuid(ctx.branchId),
-        p_device_id: deviceId,
-        p_doc_type: ctx.docType,
-        p_block_size: blockSize,
-        p_fiscal_year: year,
-      });
+    return withLeaderLock(`atrium:seq:${businessUuid}:${branchUuid}:${ctx.docType}`, async () => {
+      try {
+        const { data, error } = await (client as any).rpc('reserve_sequence_block', {
+          p_business_id: businessUuid,
+          p_branch_id: branchUuid,
+          p_device_id: deviceId,
+          p_doc_type: ctx.docType,
+          p_block_size: blockSize,
+          p_fiscal_year: year,
+        });
 
-      if (error || !data) {
-        return { error: error?.message || 'reserve_sequence_block RPC failed.' };
+        if (error || !data) {
+          return { error: error?.message || 'reserve_sequence_block RPC failed.' };
+        }
+
+        const block: DeviceSequenceBlock = {
+          businessId: businessUuid,
+          branchId: branchUuid,
+          deviceId,
+          docType: ctx.docType,
+          fiscalYear: Number(data.fiscal_year ?? year),
+          rangeStart: Number(data.range_start),
+          rangeEnd: Number(data.range_end),
+          nextNumber: Number(data.range_start),
+          prefix: String(data.prefix || DOC_PREFIX[ctx.docType]),
+          allocatedAt: new Date().toISOString(),
+        };
+        seedLocalDeviceBlock(block);
+        return { block };
+      } catch (err: any) {
+        return { error: err?.message || 'Failed to reserve device sequence block.' };
       }
-
-      const block: DeviceSequenceBlock = {
-        businessId: toValidUuid(ctx.businessId),
-        branchId: toValidUuid(ctx.branchId),
-        deviceId,
-        docType: ctx.docType,
-        fiscalYear: Number(data.fiscal_year ?? year),
-        rangeStart: Number(data.range_start),
-        rangeEnd: Number(data.range_end),
-        nextNumber: Number(data.range_start),
-        prefix: String(data.prefix || DOC_PREFIX[ctx.docType]),
-        allocatedAt: new Date().toISOString(),
-      };
-      seedLocalDeviceBlock(block);
-      return { block };
-    } catch (err: any) {
-      return { error: err?.message || 'Failed to reserve device sequence block.' };
-    }
+    });
   },
 
   /**
-   * Consumes the next number from a cached device block (offline-safe) for walk-in tickets
-   * or deposit receipts, automatically reserving a fresh block when online and exhausted.
+   * Consumes the next number from a cached device block (offline-safe) for walk-in tickets,
+   * deposit receipts, or salon tickets, serialized across browser tabs via Web Locks.
    */
   async allocateFromDeviceBlock(ctx: {
     businessId: string;
@@ -296,57 +317,23 @@ export const sequenceService = {
     const deviceId = ctx.deviceId || getActiveDeviceId();
     const year = ctx.fiscalYear ?? new Date().getFullYear();
 
-    const blocks = getCachedDeviceBlocks();
-    const idx = blocks.findIndex(
-      (b) =>
-        b.businessId === businessUuid &&
-        b.branchId === branchUuid &&
-        b.deviceId === deviceId &&
-        b.docType === ctx.docType &&
-        b.fiscalYear === year &&
-        b.nextNumber <= b.rangeEnd
-    );
-
-    if (idx >= 0) {
-      const block = blocks[idx];
-      const seqNumber = block.nextNumber;
-      blocks[idx] = { ...block, nextNumber: seqNumber + 1 };
-      saveCachedDeviceBlocks(blocks);
-      return {
-        data: {
-          seqNumber,
-          fiscalYear: year,
-          formattedNumber: formatSequenceNumber(ctx.docType, year, seqNumber),
-          source: 'device_block',
-        },
-      };
-    }
-
-    // No cached block available: try reserving a fresh block on server if online
-    const reserved = await this.reserveDeviceBlock({
-      businessId: ctx.businessId,
-      branchId: ctx.branchId,
-      docType: ctx.docType,
-      fiscalYear: year,
-      deviceId,
-      blockSize: ctx.blockSize,
-    });
-
-    if (reserved.block) {
-      const updatedBlocks = getCachedDeviceBlocks();
-      const newIdx = updatedBlocks.findIndex(
+    return withLeaderLock(`atrium:seq:${businessUuid}:${branchUuid}:${ctx.docType}`, async () => {
+      const blocks = getCachedDeviceBlocks();
+      const idx = blocks.findIndex(
         (b) =>
-          b.businessId === reserved.block!.businessId &&
-          b.branchId === reserved.block!.branchId &&
-          b.deviceId === reserved.block!.deviceId &&
-          b.docType === reserved.block!.docType &&
-          b.fiscalYear === reserved.block!.fiscalYear &&
-          b.rangeStart === reserved.block!.rangeStart
+          b.businessId === businessUuid &&
+          b.branchId === branchUuid &&
+          b.deviceId === deviceId &&
+          b.docType === ctx.docType &&
+          b.fiscalYear === year &&
+          b.nextNumber <= b.rangeEnd
       );
-      if (newIdx >= 0) {
-        const seqNumber = updatedBlocks[newIdx].nextNumber;
-        updatedBlocks[newIdx] = { ...updatedBlocks[newIdx], nextNumber: seqNumber + 1 };
-        saveCachedDeviceBlocks(updatedBlocks);
+
+      if (idx >= 0) {
+        const block = blocks[idx];
+        const seqNumber = block.nextNumber;
+        blocks[idx] = { ...block, nextNumber: seqNumber + 1 };
+        saveCachedDeviceBlocks(blocks);
         return {
           data: {
             seqNumber,
@@ -356,12 +343,75 @@ export const sequenceService = {
           },
         };
       }
-    }
 
-    return {
-      error:
-        reserved.error ||
-        'No offline sequence block is cached on this device. Connect to reserve a sequence block.',
-    };
+      const client = getSupabaseClient();
+      if (!client || !isSupabaseConfigured()) {
+        return {
+          error: 'Supabase connection required to reserve a new device sequence block.',
+        };
+      }
+
+      const blockSize = Math.min(500, Math.max(1, Math.floor(ctx.blockSize ?? 50)));
+      try {
+        const { data, error } = await (client as any).rpc('reserve_sequence_block', {
+          p_business_id: businessUuid,
+          p_branch_id: branchUuid,
+          p_device_id: deviceId,
+          p_doc_type: ctx.docType,
+          p_block_size: blockSize,
+          p_fiscal_year: year,
+        });
+
+        if (error || !data) {
+          return {
+            error:
+              error?.message ||
+              'No offline sequence block is cached on this device. Connect to reserve a sequence block.',
+          };
+        }
+
+        const block: DeviceSequenceBlock = {
+          businessId: businessUuid,
+          branchId: branchUuid,
+          deviceId,
+          docType: ctx.docType,
+          fiscalYear: Number(data.fiscal_year ?? year),
+          rangeStart: Number(data.range_start),
+          rangeEnd: Number(data.range_end),
+          nextNumber: Number(data.range_start) + 1,
+          prefix: String(data.prefix || DOC_PREFIX[ctx.docType]),
+          allocatedAt: new Date().toISOString(),
+        };
+        const latestBlocks = getCachedDeviceBlocks().filter(
+          (b) =>
+            !(
+              b.businessId === block.businessId &&
+              b.branchId === block.branchId &&
+              b.deviceId === block.deviceId &&
+              b.docType === block.docType &&
+              b.fiscalYear === block.fiscalYear &&
+              b.rangeStart === block.rangeStart
+            )
+        );
+        latestBlocks.push(block);
+        saveCachedDeviceBlocks(latestBlocks);
+
+        const seqNumber = Number(data.range_start);
+        return {
+          data: {
+            seqNumber,
+            fiscalYear: year,
+            formattedNumber: formatSequenceNumber(ctx.docType, year, seqNumber),
+            source: 'device_block',
+          },
+        };
+      } catch (err: any) {
+        return {
+          error:
+            err?.message ||
+            'No offline sequence block is cached on this device. Connect to reserve a sequence block.',
+        };
+      }
+    });
   },
 };

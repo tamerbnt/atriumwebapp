@@ -2208,7 +2208,7 @@ export const FULL_16_VERTICAL_CATALOG: CatalogBusinessTrade[] = [
     category: 'logistics_delivery',
     name: { fr: 'Réseau Messagerie & Encaissement COD (Inter-Wilayas)', ar: 'شبكة نقل طرود مع الدفع عند الاستلام', en: 'National COD Parcel Delivery Network' },
     badge: { fr: 'Ramassage & CRBT', ar: 'توصيل مع الدفع', en: 'COD Network' },
-    keywords: ['cod', 'livraison e-commerce', 'crbt', '69 wilayas', 'دفع عند الاستلام', 'توصيل تجارة الكترونية'],
+    keywords: ['cod', 'livraison e-commerce', 'crbt', 'wilayas', 'دفع عند الاستلام', 'توصيل تجارة الكترونية'],
   },
   {
     id: 'trade_freight_transport',

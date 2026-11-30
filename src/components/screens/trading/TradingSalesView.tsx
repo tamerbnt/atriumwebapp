@@ -35,7 +35,7 @@ import {
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { computeRemainingConvertibleItems, reconcileDeliveryRoundStops } from '../../../utils/tradingDepth';
-import { resolveBatchSelection } from '../../../utils/step5Actions';
+import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
 import { CommercialDocPrintModal } from './CommercialDocPrintModal';
@@ -983,6 +983,14 @@ export const TradingSalesView: React.FC = () => {
                   message: isAr ? 'اختر مستنداً واحداً على الأقل للتصدير.' : 'Sélectionnez au moins une pièce commerciale.',
                 });
                 return;
+              }
+              const batchWarn = formatBatchSelectionWarning(resolved, language);
+              if (batchWarn) {
+                showToast({
+                  type: 'warning',
+                  title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                  message: batchWarn,
+                });
               }
               const headers = ['N° Pièce', 'Type', 'Client', 'Date', 'Statut', 'Total HT', 'TVA', 'Total TTC'];
               const rows = resolved.selectedItems.map((d) => [

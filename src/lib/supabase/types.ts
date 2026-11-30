@@ -1871,6 +1871,7 @@ export interface Database {
           category_settings: Json;
           setup_state: Json;
           is_active: boolean;
+          neg_variance_pin_threshold_centimes: number;
           version: number;
           staff_id: string | null;
           updated_by_staff_id: string | null;
@@ -1893,6 +1894,7 @@ export interface Database {
           category_settings?: Json;
           setup_state?: Json;
           is_active?: boolean;
+          neg_variance_pin_threshold_centimes?: number;
           version?: number;
           staff_id?: string | null;
           updated_by_staff_id?: string | null;
@@ -1979,6 +1981,7 @@ export interface Database {
           p_setup_state?: Json;
           p_expected_version?: number | null;
           p_device_id?: string | null;
+          p_neg_variance_pin_threshold_centimes?: number | null;
         };
         Returns: Json;
       };

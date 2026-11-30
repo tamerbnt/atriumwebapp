@@ -32,7 +32,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
-import { resolveBatchSelection } from '../../../utils/step5Actions';
+import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { EduDrivingLogKind, EduSession } from '../../../types';
 import {
@@ -1436,6 +1436,14 @@ export const EducationTimetableView: React.FC = () => {
                   message: isAr ? 'اختر حصة واحدة على الأقل للطباعة.' : 'Sélectionnez au moins une séance valide.',
                 });
                 return;
+              }
+              const batchWarn = formatBatchSelectionWarning(resolved, language);
+              if (batchWarn) {
+                showToast({
+                  type: 'warning',
+                  title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                  message: batchWarn,
+                });
               }
               openAttendanceSheetPrint(
                 resolved.selectedItems,

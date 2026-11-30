@@ -24,8 +24,12 @@ function persistTariffRules(
   }
   try {
     localStorage.setItem('atrium_logistics_tariffs_v1', JSON.stringify(rules));
-  } catch {}
-  void logisticsService.upsertWilayaTariffs(rules, ctx).catch(() => {});
+  } catch (err) {
+    console.warn('[WilayaTariffModal] Failed to cache tariff rules locally:', err);
+  }
+  void logisticsService.upsertWilayaTariffs(rules, ctx).catch((err) => {
+    console.warn('[WilayaTariffModal] Failed to sync tariff rules:', err);
+  });
   return true;
 }
 
@@ -62,7 +66,9 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
     let cancelled = false;
     void referenceDataService.fetchWilayasRef().then(({ wilayas }) => {
       if (!cancelled) setWilayasRef(wilayas);
-    }).catch(() => {});
+    }).catch((err) => {
+      console.warn('[WilayaTariffModal] Failed to fetch wilayas reference:', err);
+    });
     return () => {
       cancelled = true;
     };
@@ -79,7 +85,9 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
         savedRulesRef.current = cloneSnapshot(merged);
         try {
           localStorage.setItem('atrium_logistics_tariffs_v1', JSON.stringify(merged));
-        } catch {}
+        } catch (err) {
+          console.warn('[WilayaTariffModal] Failed to update local tariff rules cache:', err);
+        }
         return merged;
       });
     });

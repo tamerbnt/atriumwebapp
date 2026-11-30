@@ -10,9 +10,9 @@
     "quarantineLeaks": 0
   },
   "ratchets": {
-    "catchSwallowing": 16,
+    "catchSwallowing": 0,
     "unsafeAnyCasts": 426,
-    "wilayaAndOfficialCopy": 8,
+    "wilayaAndOfficialCopy": 0,
     "numericCreationDefaults": 13,
     "hardcodedJsxAlertCopy": 0
   },

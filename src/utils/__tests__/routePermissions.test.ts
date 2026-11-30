@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   canAccessRoute,
@@ -142,7 +144,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'scheduler', 'shop', 'finance', 'history', 'registrations', 'analytics', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'scheduler', 'shop', 'finance', 'history', 'registrations', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'staff' }))).toEqual(
       new Set(['home', 'dashboard', 'scheduler', 'members'])
@@ -435,6 +437,142 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       storeActions.switchStaffUser(activeTarget.id);
       // Should still be Owner (switch rejected for frozen staff)
       expect(readStoreSlice().currentUserRole).toBe('Owner');
+    }
+  });
+
+  it('enforces Sidebar.tsx vs App.tsx cross-navigation parity and dead-branch elimination (5.7, Probe 10b)', () => {
+    const sidebarSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/Sidebar.tsx'), 'utf8');
+    const appSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+
+    // 1. appointment_service owner has NO duplicate 'analytics' nav item in Sidebar or App
+    const apptSidebarSlice = sidebarSrc.slice(
+      sidebarSrc.indexOf("category === 'appointment_service'"),
+      sidebarSrc.indexOf("category === 'rental_booking'")
+    );
+    expect(apptSidebarSlice).not.toContain("id: 'analytics'");
+    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'owner' }, 'analytics')).toBe(false);
+
+    const apptAppSlice = appSrc.slice(
+      appSrc.indexOf("canonicalCategory === 'appointment_service'"),
+      appSrc.indexOf("canonicalCategory === 'pos_inventory'")
+    );
+    expect(apptAppSlice).not.toContain("case 'analytics':");
+
+    // 2. App.tsx has zero unreachable 'settings' branches after the early return in renderActiveScreen
+    const renderStart = appSrc.indexOf('const renderActiveScreen = () => {');
+    const earlySettingsEnd = appSrc.indexOf("if (resolvedScreen === 'bi_reports')", renderStart);
+    const bodyAfterEarlySettings = appSrc.slice(earlySettingsEnd, appSrc.indexOf('const renderedActiveScreen =', earlySettingsEnd));
+    expect(bodyAfterEarlySettings).not.toMatch(/case\s+'settings'\s*:/);
+    expect(bodyAfterEarlySettings).not.toMatch(/activeScreen\s*===\s*'settings'/);
+
+    // 3. Cross-navigation parity: every static item id declared in every Sidebar category/role block
+    //    must be permitted by canAccessRoute AND handled in App.tsx (never dead).
+    const appHandledScreens = new Set(
+      [...appSrc.matchAll(/case\s+'([a-z0-9_]+)'\s*:/g)].map((m) => m[1])
+    );
+    for (const s of ['home', 'settings', 'preferences', 'staff', 'bi_reports']) {
+      appHandledScreens.add(s);
+    }
+
+    const sidebarChecks: Array<{ category: string; sliceStart: string; sliceEnd: string; state: any }> = [
+      {
+        category: 'appointment_service',
+        sliceStart: "category === 'appointment_service'",
+        sliceEnd: "category === 'rental_booking'",
+        state: { activeAppointmentRole: 'owner' },
+      },
+      {
+        category: 'pos_inventory',
+        sliceStart: "category === 'pos_inventory'",
+        sliceEnd: "category === 'appointment_service'",
+        state: { activePosRole: 'owner' },
+      },
+      {
+        category: 'membership_session',
+        sliceStart: 'if (activeMembershipRole === \'staff\')',
+        sliceEnd: '// Always prepend global',
+        state: { activeMembershipRole: 'owner' },
+      },
+      {
+        category: 'freelance_solo',
+        sliceStart: "category === 'freelance_solo'",
+        sliceEnd: "category === 'pos_inventory'",
+        state: { currentUser: { role: 'Owner', roleRank: 8 } },
+      },
+      {
+        category: 'rental_booking',
+        sliceStart: "category === 'rental_booking'",
+        sliceEnd: "category === 'education_cohort'",
+        state: { currentUser: { role: 'Owner', roleRank: 8 } },
+      },
+      {
+        category: 'trading_commercial',
+        sliceStart: "category === 'trading_commercial'",
+        sliceEnd: "category === 'medical_clinic'",
+        state: { currentUser: { role: 'Owner', roleRank: 8 } },
+      },
+      {
+        category: 'medical_clinic',
+        sliceStart: "category === 'medical_clinic'",
+        sliceEnd: "category === 'auto_garage'",
+        state: { currentUser: { role: 'Owner', roleRank: 8 } },
+      },
+    ];
+
+    for (const check of sidebarChecks) {
+      const start = sidebarSrc.indexOf(check.sliceStart);
+      const end = sidebarSrc.indexOf(check.sliceEnd, start);
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      const block = sidebarSrc.slice(start, end);
+      // Extract non-staff block (after '} else {' if dual-role, otherwise whole block)
+      const ownerPart = block.includes('} else {') ? block.slice(block.indexOf('} else {')) : block;
+      const declaredIds = [...ownerPart.matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+      expect(declaredIds.length).toBeGreaterThan(0);
+      for (const id of declaredIds) {
+        expect(
+          canAccessRoute(check.category, check.state, id),
+          `Sidebar route '${id}' for ${check.category} owner must be permitted by routePermissions`
+        ).toBe(true);
+        expect(
+          appHandledScreens.has(id),
+          `Sidebar route '${id}' for ${check.category} must be handled in App.tsx`
+        ).toBe(true);
+      }
+    }
+
+    // Dual-role staff checks: verify Sidebar staff items match canAccessRoute identically
+    const staffParityCases: Array<{ category: string; state: any; sliceStart: string; sliceEnd: string }> = [
+      {
+        category: 'appointment_service',
+        state: { activeAppointmentRole: 'staff' },
+        sliceStart: "category === 'appointment_service'",
+        sliceEnd: "if (activeAppointmentRole === 'staff') {",
+      },
+      {
+        category: 'pos_inventory',
+        state: { activePosRole: 'staff' },
+        sliceStart: "category === 'pos_inventory'",
+        sliceEnd: "if (activePosRole === 'staff') {",
+      },
+      {
+        category: 'education_cohort',
+        state: { activeEducationRole: 'staff' },
+        sliceStart: "category === 'education_cohort'",
+        sliceEnd: "if (activeEducationRole === 'staff') {",
+      },
+    ];
+
+    for (const sc of staffParityCases) {
+      const catStart = sidebarSrc.indexOf(sc.sliceStart);
+      const staffStart = sidebarSrc.indexOf(sc.sliceEnd, catStart);
+      const staffEnd = sidebarSrc.indexOf('} else {', staffStart);
+      const staffBlock = sidebarSrc.slice(staffStart, staffEnd);
+      const staffIds = [...staffBlock.matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+      expect(staffIds.length).toBeGreaterThan(0);
+      for (const id of staffIds) {
+        expect(canAccessRoute(sc.category, sc.state, id)).toBe(true);
+      }
     }
   });
 });

@@ -361,6 +361,7 @@ export function createDefaultBusinessConfig(
     onboardingContext: onboardingContext ? { ...onboardingContext } : {},
     categorySettings: derived.categorySettings,
     setupState: { dismissed: false, completedStepIds: [] },
+    negativeVariancePinThresholdCentimes: 50000,
     updatedAt: new Date().toISOString(),
   };
 

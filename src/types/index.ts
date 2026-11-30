@@ -2101,7 +2101,7 @@ export type LegalRole =
 // ============================================================================
 
 export type LogisticsRole =
-  | 'gerant'          // Gérant / Direction (Tarifs, KPIs 69 Wilayas, Bilan COD, Règlements CCP)
+  | 'gerant'          // Gérant / Direction (Tarifs, KPIs Wilayas, Bilan COD, Règlements CCP)
   | 'dispatcher'      // Régulateur / Dispatcher (Tournées Chauffeurs, Manifestes LVR, Arbitrage Échecs)
   | 'hub_sorter'      // Agent de Tri Hub (Scanner Haute Cadence, Sacs-Navette & Scellés de Sécurité)
   | 'stop_desk_agent';// Agent Guichetier Stop-Desk (Rayonnage, Retrait OTP, CNI & Caisse Journalière)
@@ -6612,6 +6612,7 @@ export interface BusinessCategoryConfig {
   accountingPeriodClosedMonths?: string[];
   invoiceFooter?: string;
   systemLanguage?: SupportedLanguage;
+  negativeVariancePinThresholdCentimes?: number;
   version?: number;
   updatedAt?: string;
 }

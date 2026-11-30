@@ -241,7 +241,6 @@ const ROUTE_ALLOWLIST_BY_CATEGORY_ROLE: Record<string, Record<string, Set<string
       'members',
       'shop',
       'history',
-      'analytics',
       'finance',
       'registrations',
       'staff',

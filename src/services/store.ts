@@ -559,6 +559,8 @@ import {
   securityService,
   platformGovernanceService,
   biService,
+  publishTabSyncEvent,
+  subscribeTabSyncEvents,
   type StatutoryRateSet,
 } from '../lib/supabase/index';
 import type { ConcurrencyConflictEvent } from '../lib/supabase/index';
@@ -1933,6 +1935,7 @@ export function flushAtriumPersist(): void {
   try {
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(buildPersistableState(globalState)));
+      publishTabSyncEvent('state_updated', STORAGE_KEY);
     }
   } catch (e) {
     console.warn('Failed to persist state', e);
@@ -1956,6 +1959,44 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       flushAtriumPersist();
+    }
+  });
+  subscribeTabSyncEvents((ev) => {
+    if (ev.topic === 'state_updated' || ev.storageKey === STORAGE_KEY) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              const sanitized: Record<string, any> = {};
+              for (const [k, v] of Object.entries(parsed)) {
+                if (!TRANSIENT_UI_KEYS.has(k as keyof AppState)) {
+                  sanitized[k] = v;
+                }
+              }
+              globalState = backfillTraceability({
+                ...globalState,
+                ...sanitized,
+              });
+              lastPersistedSnapshot = globalState;
+              hasPendingPersist = false;
+              notify(false, true);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[store] Failed to merge cross-tab state snapshot:', err);
+      }
+      return;
+    }
+    if (
+      ev.topic === 'queue_updated' ||
+      ev.topic === 'quarantine_updated' ||
+      ev.topic === 'sequence_block_updated' ||
+      ev.topic === 'cursor_updated'
+    ) {
+      notify(false, true);
     }
   });
 }
@@ -3171,7 +3212,9 @@ function applyResolvedLanguage(language: SupportedLanguage, isAuto: boolean) {
       localStorage.setItem('atrium_language', language);
       localStorage.setItem('atrium_language_mode', isAuto ? 'auto' : 'manual');
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[store] Failed to persist language preference:', err);
+  }
   globalState = { ...globalState, language, isLanguageAuto: isAuto };
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
@@ -3221,7 +3264,9 @@ export function setDensityAction(density: AppDensity) {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('atrium_density', density);
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[store] Failed to persist density preference:', err);
+  }
   globalState = { ...globalState, density };
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-density', density);
@@ -7758,7 +7803,9 @@ function createAtriumActions() {
               getActiveDeviceId(),
               { checkInId: deniedId }
             )
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to sync denied gym check-in:', err);
+            });
         }
       }
       return evaluation;
@@ -7841,16 +7888,36 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('gym_check_ins', checkInId, globalState.currentUser?.id).catch(() => {});
-          memberService.updateMember(member).catch(() => {});
+          syncCoordinator.softDeleteRow('gym_check_ins', checkInId, globalState.currentUser?.id).catch((err) => {
+            console.warn('[store] Failed to soft-delete gym check-in on undo:', err);
+            showToast({
+              type: 'warning',
+              title: ul('Sync Pending', 'Synchronisation en attente', 'المزامنة قيد الانتظار'),
+              message: err?.message || ul('Check-in undo will retry on next sync.', 'Annulation passage en attente de sync.', 'سيتم إعادة مزامنة إلغاء الدخول.'),
+            });
+          });
+          memberService.updateMember(member).catch((err) => {
+            console.warn('[store] Failed to revert member quota on check-in undo:', err);
+          });
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         const updatedM = after.members.find((m) => m.id === id);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('gym_check_ins', checkInId, globalState.currentUser?.id).catch(() => {});
-          if (updatedM) memberService.updateMember(updatedM).catch(() => {});
+          syncCoordinator.restoreRow('gym_check_ins', checkInId, globalState.currentUser?.id).catch((err) => {
+            console.warn('[store] Failed to restore gym check-in on redo:', err);
+            showToast({
+              type: 'warning',
+              title: ul('Sync Pending', 'Synchronisation en attente', 'المزامنة قيد الانتظار'),
+              message: err?.message || ul('Check-in redo will retry on next sync.', 'Rétablissement passage en attente.', 'سيتم إعادة مزامنة تسجيل الدخول.'),
+            });
+          });
+          if (updatedM) {
+            memberService.updateMember(updatedM).catch((err) => {
+              console.warn('[store] Failed to sync member quota on check-in redo:', err);
+            });
+          }
         }
       },
     });
@@ -25340,7 +25407,9 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('gym_walk_in_tickets', normalizedTicket.id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.softDeleteRow('gym_walk_in_tickets', normalizedTicket.id, globalState.currentUser?.id).catch((err) => {
+            console.warn('[store] Failed to soft-delete walk-in ticket on undo:', err);
+          });
         }
       },
       redo: () => {
@@ -25355,7 +25424,9 @@ function createAtriumActions() {
                 branchId: globalState.currentBranchId,
               })
             )
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to restore walk-in ticket on redo:', err);
+            });
         }
       },
     });
@@ -25394,7 +25465,14 @@ function createAtriumActions() {
           businessId: globalState.currentBusinessId,
           branchId: globalState.currentBranchId,
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn('[store] Failed to persist salon chair station:', err);
+          showToast({
+            type: 'warning',
+            title: ul('Chair Sync Queued', 'Synchronisation poste en attente', 'مزامنة الكرسي قيد الانتظار'),
+            message: err?.message || ul('Chair state saved locally and queued.', 'État du poste enregistré localement.', 'تم حفظ حالة الكرسي محلياً.'),
+          });
+        });
     }
     const after = captureStoreSlices(['salonChairStations']);
     registerUndoEntry({
@@ -25417,9 +25495,13 @@ function createAtriumActions() {
                 businessId: globalState.currentBusinessId,
                 branchId: globalState.currentBranchId,
               })
-              .catch(() => {});
+              .catch((err) => {
+                console.warn('[store] Failed to revert salon chair station on undo:', err);
+              });
           } else {
-            syncCoordinator.softDeleteRow('salon_chair_stations', normalizedInput.workstationId, globalState.currentUser?.id).catch(() => {});
+            syncCoordinator.softDeleteRow('salon_chair_stations', normalizedInput.workstationId, globalState.currentUser?.id).catch((err) => {
+              console.warn('[store] Failed to delete salon chair station on undo:', err);
+            });
           }
         }
       },
@@ -25435,7 +25517,9 @@ function createAtriumActions() {
                 branchId: globalState.currentBranchId,
               })
             )
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to restore salon chair station on redo:', err);
+            });
         }
       },
     });
@@ -25643,7 +25727,9 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      posService.upsertCashSession(session).catch(() => {});
+      posService.upsertCashSession(session).catch((err) => {
+        console.warn('[store] Failed to sync POS cash session open:', err);
+      });
     }
     const after = captureStoreSlices(['posCashSessions']);
     registerUndoEntry({
@@ -25655,7 +25741,9 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.softDeleteRow('pos_cash_sessions', session.id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.softDeleteRow('pos_cash_sessions', session.id, globalState.currentUser?.id).catch((err) => {
+            console.warn('[store] Failed to undo POS cash session:', err);
+          });
         }
       },
       redo: () => {
@@ -25664,7 +25752,9 @@ function createAtriumActions() {
           syncCoordinator
             .restoreRow('pos_cash_sessions', session.id, globalState.currentUser?.id)
             .then(() => posService.upsertCashSession(session))
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to redo POS cash session:', err);
+            });
         }
       },
     });
@@ -25707,7 +25797,9 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      posService.upsertCashMovement(mv).catch(() => {});
+      posService.upsertCashMovement(mv).catch((err) => {
+        console.warn('[store] Failed to sync POS cash movement:', err);
+      });
     }
     const after = captureStoreSlices(['posCashMovements']);
     registerUndoEntry({
@@ -25723,7 +25815,9 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          posService.deleteCashMovement(mv.id, globalState.currentUser?.id).catch(() => {});
+          posService.deleteCashMovement(mv.id, globalState.currentUser?.id).catch((err) => {
+            console.warn('[store] Failed to undo POS cash movement:', err);
+          });
         }
       },
       redo: () => {
@@ -25732,7 +25826,9 @@ function createAtriumActions() {
           syncCoordinator
             .restoreRow('pos_cash_movements', mv.id, globalState.currentUser?.id)
             .then(() => posService.upsertCashMovement(mv))
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to redo POS cash movement:', err);
+            });
         }
       },
     });
@@ -25748,7 +25844,9 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      posService.deleteCashMovement(movementId, globalState.currentUser?.id).catch(() => {});
+      posService.deleteCashMovement(movementId, globalState.currentUser?.id).catch((err) => {
+        console.warn('[store] Failed to delete POS cash movement remotely:', err);
+      });
     }
     const after = captureStoreSlices(['posCashMovements']);
     registerUndoEntry({
@@ -25767,13 +25865,17 @@ function createAtriumActions() {
           syncCoordinator
             .restoreRow('pos_cash_movements', movementId, globalState.currentUser?.id)
             .then(() => posService.upsertCashMovement(target))
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to restore deleted POS cash movement:', err);
+            });
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          posService.deleteCashMovement(movementId, globalState.currentUser?.id).catch(() => {});
+          posService.deleteCashMovement(movementId, globalState.currentUser?.id).catch((err) => {
+            console.warn('[store] Failed to redo delete POS cash movement:', err);
+          });
         }
       },
     });
@@ -25906,12 +26008,27 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      await posService.upsertCashSession(closedSession).catch(() => {});
+      await posService.upsertCashSession(closedSession).catch((err) => {
+        console.warn('[store] Failed to sync closed POS cash session:', err);
+        showToast({
+          type: 'warning',
+          title: ul('Z-Report Sync Queued', 'Clôture en file d’attente', 'تقرير Z قيد الانتظار'),
+          message: err?.message || ul('Register closure saved locally and queued.', 'Clôture enregistrée localement.', 'تم حفظ إغلاق الصندوق محلياً.'),
+        });
+      });
     }
 
     const canFinalizeOnline = isSupabaseConfigured() && globalState.networkMode !== 'offline';
     if (canFinalizeOnline) {
-      const res = await posService.upsertZReport(provisionalReport).catch(() => null);
+      const res = await posService.upsertZReport(provisionalReport).catch((err) => {
+        console.warn('[store] Failed to finalize Z-report online:', err);
+        showToast({
+          type: 'warning',
+          title: ul('Z-Report Finalization Pending', 'Validation Z en attente', 'اعتماد تقرير Z قيد الانتظار'),
+          message: err?.message || ul('Provisional Z-report queued for server finalization.', 'Rapport Z provisoire mis en file.', 'تم وضع التقرير في قائمة المزامنة.'),
+        });
+        return null;
+      });
       if (res?.zNumber) {
         const finalizedAt = new Date().toISOString();
         const finalizedReport: PosZReport = {
@@ -25931,7 +26048,9 @@ function createAtriumActions() {
       }
     } else if (isSupabaseConfigured()) {
       // Queue provisional close when offline
-      await posService.upsertZReport(provisionalReport).catch(() => {});
+      await posService.upsertZReport(provisionalReport).catch((err) => {
+        console.warn('[store] Failed to queue provisional Z-report offline:', err);
+      });
     }
 
     return provisionalReport;
@@ -26129,7 +26248,9 @@ function createAtriumActions() {
               address: targetBiz.address,
               phone: targetBiz.phone,
             })
-            .catch(() => {});
+            .catch((err) => {
+              console.warn('[store] Failed to sync business identity update:', err);
+            });
         }
       },
     });
@@ -26149,6 +26270,7 @@ function createAtriumActions() {
         | 'invoiceFooter'
         | 'accountingPeriodClosedMonths'
         | 'systemLanguage'
+        | 'negativeVariancePinThresholdCentimes'
       >
     >
   ) => {
@@ -26182,7 +26304,14 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      configService.upsertBusinessConfig(nextConfig).catch(() => {});
+      configService.upsertBusinessConfig(nextConfig).catch((err) => {
+        console.warn('[store] Failed to sync business configuration:', err);
+        showToast({
+          type: 'warning',
+          title: ul('Config Sync Queued', 'Synchronisation en attente', 'مزامنة الإعدادات قيد الانتظار'),
+          message: err?.message || ul('Saved locally and queued for cloud sync.', 'Enregistré localement et mis en file d’attente.', 'تم الحفظ محلياً وفي انتظار المزامنة.'),
+        });
+      });
     }
     const after = captureStoreSlices(['businessConfigs']);
     registerUndoEntry({
@@ -26198,13 +26327,17 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          configService.upsertBusinessConfig(current).catch(() => {});
+          configService.upsertBusinessConfig(current).catch((err) => {
+            console.warn('[store] Failed to revert business config on undo:', err);
+          });
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
-          configService.upsertBusinessConfig(nextConfig).catch(() => {});
+          configService.upsertBusinessConfig(nextConfig).catch((err) => {
+            console.warn('[store] Failed to redo business config:', err);
+          });
         }
       },
     });
@@ -28101,8 +28234,12 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      scfAccountingService.setPeriodStatus(biz.id, cleanKey, status, reason).catch(() => {});
-      configService.upsertBusinessConfig(nextConfig).catch(() => {});
+      scfAccountingService.setPeriodStatus(biz.id, cleanKey, status, reason).catch((err) => {
+        console.warn('[store] Failed to sync accounting period status:', err);
+      });
+      configService.upsertBusinessConfig(nextConfig).catch((err) => {
+        console.warn('[store] Failed to sync period config update:', err);
+      });
     }
 
     showToast({

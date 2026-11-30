@@ -167,6 +167,56 @@ describe('sequenceService — device blocks & document-type guardrails', () => {
     expect(exhausted.error).toBeTruthy();
   });
 
+  it('allocates sequentially from cached device blocks for salon_ticket (SAL-YYYY-NNNNN) and fails closed when exhausted', async () => {
+    const biz = '11111111-1111-4111-8111-111111111111';
+    const br = '22222222-2222-4222-8222-222222222222';
+    seedLocalDeviceBlock({
+      businessId: toValidUuid(biz),
+      branchId: toValidUuid(br),
+      deviceId: 'dev-salon-01',
+      docType: 'salon_ticket',
+      fiscalYear: 2026,
+      rangeStart: 1,
+      rangeEnd: 2,
+      nextNumber: 1,
+      prefix: 'SAL',
+      allocatedAt: '2026-11-29T00:00:00.000Z',
+    });
+
+    const first = await sequenceService.allocateFromDeviceBlock({
+      businessId: biz,
+      branchId: br,
+      docType: 'salon_ticket',
+      fiscalYear: 2026,
+      deviceId: 'dev-salon-01',
+    });
+    expect(first.data).toEqual({
+      seqNumber: 1,
+      fiscalYear: 2026,
+      formattedNumber: 'SAL-2026-00001',
+      source: 'device_block',
+    });
+
+    const second = await sequenceService.allocateFromDeviceBlock({
+      businessId: biz,
+      branchId: br,
+      docType: 'salon_ticket',
+      fiscalYear: 2026,
+      deviceId: 'dev-salon-01',
+    });
+    expect(second.data?.formattedNumber).toBe('SAL-2026-00002');
+
+    const exhausted = await sequenceService.allocateFromDeviceBlock({
+      businessId: biz,
+      branchId: br,
+      docType: 'salon_ticket',
+      fiscalYear: 2026,
+      deviceId: 'dev-salon-01',
+    });
+    expect(exhausted.data).toBeUndefined();
+    expect(exhausted.error).toBeTruthy();
+  });
+
   it('rejects fiscal_invoice and z_report from device block reservation', async () => {
     const biz = '11111111-1111-4111-8111-111111111111';
     const br = '22222222-2222-4222-8222-222222222222';

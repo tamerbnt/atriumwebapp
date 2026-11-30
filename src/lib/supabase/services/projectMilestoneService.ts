@@ -896,7 +896,7 @@ export const projectMilestoneService = {
   },
 
   // ============================================================
-  // Talents (69 Wilayas + CCP Banking)
+  // Talents (Wilaya Reference + CCP Banking)
   // ============================================================
   async fetchTalents(branchId: string, updatedAfter?: string | null): Promise<PMTalent[]> {
     const client = getSupabaseClient();

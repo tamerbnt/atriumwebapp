@@ -228,6 +228,15 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
     if (activeRun) onApprovePayroll(activeRun.id, { markPaid: true });
   };
 
+  const formatPaymentMethod = useCallback(
+    (method: string): string => {
+      if (method === 'ccp') return isAr ? 'تحويل CCP' : isEn ? 'CCP Transfer' : 'Virement CCP';
+      if (method === 'bank_transfer') return isAr ? 'تحويل بنكي' : isEn ? 'Bank Transfer' : 'Virement Bancaire';
+      return isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces';
+    },
+    [isAr, isEn]
+  );
+
   const columns: ColumnDefinition<StaffPayrollSlipRecord>[] = useMemo(
     () => [
       {
@@ -249,7 +258,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         sortable: true,
         renderCell: (slip) => (
           <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white/85">
-            {slip.paymentMethod}
+            {formatPaymentMethod(slip.paymentMethod)}
           </span>
         ),
       },
@@ -311,7 +320,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         subline: `${slip.matricule} · ${slip.role}`,
         avatarText: extractInitials(slip.staffFullName),
         avatarColor: computeInitialsColor(slip.staffFullName),
-        categoryLabel: slip.paymentMethod.toUpperCase(),
+        categoryLabel: formatPaymentMethod(slip.paymentMethod),
         statusLabel: isBlocked
           ? isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis'
           : slip.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'قيد الدفع' : isEn ? 'Pending' : 'À Payer',
@@ -334,19 +343,19 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         },
         detailCol2: {
           heading: isAr ? 'الاقتطاعات القانونية' : isEn ? 'Statutory Deductions' : 'Retenues CNAS & IRG',
-          primaryText: `CNAS (9%): -${slip.cnasSalarial.toLocaleString()} DZD`,
+          primaryText: `CNAS (${slip.rateSnapshot?.cnasSalarialRate != null ? Number((slip.rateSnapshot.cnasSalarialRate * 100).toFixed(1)) : 9}%): -${slip.cnasSalarial.toLocaleString()} DZD`,
           secondaryText: `IRG: -${slip.irgTax.toLocaleString()} DZD`,
           tertiaryText: slip.acomptesDeduits > 0 ? `${isAr ? 'سلف مخصومة' : isEn ? 'Advances' : 'Acomptes'}: -${slip.acomptesDeduits.toLocaleString()} DZD` : isAr ? 'بدون سلفيات' : isEn ? 'No advances' : 'Aucun acompte déduit',
         },
         detailCol3: {
           heading: isAr ? 'التحويل وصافي الأجر' : isEn ? 'Disbursement' : 'Règlement & Net',
           primaryText: isBlocked ? (isAr ? 'حساب يدوي مطلوب' : isEn ? 'Manual calculation required' : 'Calcul manuel requis') : `${slip.netAPayer.toLocaleString()} DZD`,
-          secondaryText: `${isAr ? 'الطريقة' : isEn ? 'Method' : 'Mode'}: ${slip.paymentMethod.toUpperCase()}`,
+          secondaryText: `${isAr ? 'الطريقة' : isEn ? 'Method' : 'Mode'}: ${formatPaymentMethod(slip.paymentMethod)}`,
           tertiaryText: slip.matricule,
         },
       };
     },
-    [isAr, isEn, formatHoldReason]
+    [isAr, isEn, formatHoldReason, formatPaymentMethod]
   );
 
   const getFanActions = useCallback(
@@ -463,8 +472,16 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                       value: r.id,
                       label:
                         r.runType === 'adjustment' || (r.adjustmentSeq ?? 0) > 0
-                          ? `Adjustment #${r.adjustmentSeq ?? 1} (${r.status})`
-                          : `Regular (${r.status})`,
+                          ? isAr
+                            ? `تسوية #${r.adjustmentSeq ?? 1} (${r.status})`
+                            : isEn
+                            ? `Adjustment #${r.adjustmentSeq ?? 1} (${r.status})`
+                            : `Ajustement #${r.adjustmentSeq ?? 1} (${r.status})`
+                          : isAr
+                          ? `عادي (${r.status})`
+                          : isEn
+                          ? `Regular (${r.status})`
+                          : `Régulière (${r.status})`,
                     }))}
                   />
                 )}
@@ -586,7 +603,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Rates not verified
+                  {isAr ? 'المعدلات غير موثقة' : isEn ? 'Rates not verified' : 'Barèmes non vérifiés'}
                 </span>
               )}
               {activeRateBasis === 'legacy' && (
@@ -594,7 +611,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   data-testid="payroll-legacy-basis-badge"
                   className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-[#F3EDE7] text-[var(--text-1)] dark:bg-[#2B2825] dark:text-white/85"
                 >
-                  Legacy basis
+                  {isAr ? 'مرجع موروث' : isEn ? 'Legacy basis' : 'Base héritée'}
                 </span>
               )}
               {!activeRoundingVerified && (
@@ -862,7 +879,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         language={language}
         title={activeInspectedSlip?.staffFullName || ''}
         subtitle={`${activeInspectedSlip?.matricule || ''} · ${activeInspectedSlip?.role || ''}`}
-        categoryLabel={activeInspectedSlip?.paymentMethod.toUpperCase()}
+        categoryLabel={activeInspectedSlip ? formatPaymentMethod(activeInspectedSlip.paymentMethod) : undefined}
         avatarText={activeInspectedSlip ? extractInitials(activeInspectedSlip.staffFullName) : 'PR'}
         statusLabel={
           activeInspectedSlip?.isBlocked || activeInspectedSlip?.manualCalculationRequired
@@ -911,7 +928,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     />
                     <InspectorKeyValue
                       label={isAr ? 'الأسباب' : isEn ? 'Reasons' : 'Motifs'}
-                      value={(slip.holdReasons || []).map(formatHoldReason).join(', ') || 'Blocked'}
+                      value={(slip.holdReasons || []).map(formatHoldReason).join(', ') || (isAr ? 'موقوف' : isEn ? 'Blocked' : 'Bloqué')}
                     />
                   </InspectorCard>
                 </InspectorSection>
@@ -921,7 +938,11 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   <InspectorKeyValue label={isAr ? 'الراتب الأساسي' : isEn ? 'Base Salary' : 'Salaire de Base'} value={`${slip.baseSalary.toLocaleString()} DZD`} mono />
                   <InspectorKeyValue label={isAr ? 'العلاوات' : isEn ? 'Bonuses' : 'Commissions / Primes'} value={`${(slip.coachingCommission || 0).toLocaleString()} DZD`} mono />
                   <InspectorKeyValue label={isAr ? 'الخاضع للضمان' : isEn ? 'Gross Taxable' : 'Salaire Brut Cotisable'} value={`${slip.salaireBrutCotisable.toLocaleString()} DZD`} mono />
-                  <InspectorKeyValue label="CNAS (9%)" value={`-${slip.cnasSalarial.toLocaleString()} DZD`} mono />
+                  <InspectorKeyValue
+                    label={`CNAS (${slip.rateSnapshot?.cnasSalarialRate != null ? Number((slip.rateSnapshot.cnasSalarialRate * 100).toFixed(1)) : 9}%)`}
+                    value={`-${slip.cnasSalarial.toLocaleString()} DZD`}
+                    mono
+                  />
                   <InspectorKeyValue label="IRG" value={`-${slip.irgTax.toLocaleString()} DZD`} mono />
                   <InspectorKeyValue label={isAr ? 'البدلات غير الخاضعة' : isEn ? 'Non-Taxable' : 'Indemnités Non Imp.'} value={`+${primesNonImpTotal.toLocaleString()} DZD`} mono />
                   <InspectorKeyValue label={isAr ? 'السلفيات المخصومة' : isEn ? 'Advances' : 'Acomptes Déduits'} value={`-${slip.acomptesDeduits.toLocaleString()} DZD`} mono />

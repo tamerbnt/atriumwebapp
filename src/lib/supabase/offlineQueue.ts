@@ -1,5 +1,6 @@
 import { getSupabaseClient, isSupabaseConfigured } from './client';
 import { isPhase2_5RpcQuarantined, isPhase2_5TableQuarantined } from '../../config/featureFlags';
+import { publishTabSyncEvent, subscribeTabSyncEvents, withLeaderLock } from './tabLeader';
 
 export type OfflineMutationKind = 'upsert' | 'update' | 'soft_delete' | 'restore' | 'rpc';
 
@@ -470,6 +471,7 @@ function writeQueue(items: OfflineMutationItem[]): void {
   writeJsonArray(QUEUE_STORAGE_KEY, items, (v) => {
     memoryFallbackQueue = v;
   });
+  publishTabSyncEvent('queue_updated', QUEUE_STORAGE_KEY, { count: items.length });
 }
 
 function readQuarantine(): QuarantinedMutationItem[] {
@@ -479,6 +481,19 @@ function readQuarantine(): QuarantinedMutationItem[] {
 function writeQuarantine(items: QuarantinedMutationItem[]): void {
   writeJsonArray(QUARANTINE_STORAGE_KEY, items, (v) => {
     memoryFallbackQuarantine = v;
+  });
+  publishTabSyncEvent('quarantine_updated', QUARANTINE_STORAGE_KEY, { count: items.length });
+}
+
+export function subscribeOfflineQueueChanges(
+  listener: (kind: 'queue' | 'quarantine') => void
+): () => void {
+  return subscribeTabSyncEvents((ev) => {
+    if (ev.topic === 'queue_updated' || ev.storageKey === QUEUE_STORAGE_KEY) {
+      listener('queue');
+    } else if (ev.topic === 'quarantine_updated' || ev.storageKey === QUARANTINE_STORAGE_KEY) {
+      listener('quarantine');
+    }
   });
 }
 
@@ -819,13 +834,15 @@ export async function flushOfflineQueue(
 }> {
   if (activeFlushPromise) return activeFlushPromise;
 
-  activeFlushPromise = (async () => {
-    const client = getSupabaseClient();
-    const rawQueue = readQueue();
+  activeFlushPromise = withLeaderLock(
+    'atrium:offline_queue_flush',
+    async () => {
+      const client = getSupabaseClient();
+      const rawQueue = readQueue();
 
-    if (!client || !isSupabaseConfigured() || rawQueue.length === 0) {
-      return { processed: 0, succeeded: 0, failed: 0, conflicts: 0 };
-    }
+      if (!client || !isSupabaseConfigured() || rawQueue.length === 0) {
+        return { processed: 0, succeeded: 0, failed: 0, conflicts: 0 };
+      }
 
     const orderedQueue = sortQueueForReplay(rawQueue);
     const nowMs = options.nowMs ?? Date.now();
@@ -999,7 +1016,12 @@ export async function flushOfflineQueue(
 
     writeQueue(remaining);
     return { processed, succeeded, failed, conflicts };
-  })();
+    },
+    {
+      ifAvailable: true,
+      onBusy: () => ({ processed: 0, succeeded: 0, failed: 0, conflicts: 0 }),
+    }
+  );
 
   try {
     return await activeFlushPromise;

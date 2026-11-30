@@ -20,10 +20,11 @@ import {
   selectCurrentServicesFromState,
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
 import { SalonChairStation } from '../../../types/index';
-import { toValidUuid } from '../../../lib/supabase/index';
+import { sequenceService, toValidUuid } from '../../../lib/supabase/index';
 import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
 import { computeElapsedMinutesFromIso } from '../../../utils/step6Persistence';
 import { calculateArt317Timbre, formatMoney } from '../../../utils/rules';
@@ -61,6 +62,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     staff,
     branches,
     currentBranch,
+    currentBusiness,
     salonChairStations,
     language,
     isSyncing,
@@ -74,6 +76,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       staff: selectCurrentStaffFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusiness: selectCurrentBusinessFromState(s),
       salonChairStations: selectCurrentSalonChairStationsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
@@ -96,6 +99,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   const [checkoutModalStationKey, setCheckoutModalStationKey] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [lastReceipt, setLastReceipt] = useState<any>(null);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [isAddClientModalOpen, setIsAddClientModalOpen] = useState(false);
   const [targetStationId, setTargetStationId] = useState('ws_1');
   const [newClientName, setNewClientName] = useState('');
@@ -201,43 +205,95 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     [activeStations, workstationsList, updateSalonChairStation]
   );
 
-  const handleConfirmCheckout = useCallback(() => {
-    if (!checkoutModalStationKey) return;
+  const handleConfirmCheckout = useCallback(async () => {
+    if (!checkoutModalStationKey || isCheckingOut) return;
     const current = activeStations[checkoutModalStationKey];
     const wsMeta = workstationsList.find((w) => w.id === checkoutModalStationKey);
     if (!current) return;
-    const priceDzd = getStationPriceDzd(current);
-    const timbre = paymentMethod === 'cash' ? calculateArt317Timbre(priceDzd) : 0;
-    const nowStamp = new Date();
-    const datePart = nowStamp.toISOString().slice(0, 10).replace(/-/g, '');
-    const seqPart = String(nowStamp.getTime()).slice(-4);
-    const receiptNum = `REC-SAL-${datePart}-${seqPart}`;
-    const nextReceipt = {
-      clientName: current.clientName,
-      serviceName: current.serviceName,
-      amountDzd: priceDzd,
-      timbreFiscalDzd: timbre,
-      paymentMethod,
-      receiptNumber: receiptNum,
-    };
 
-    updateSalonChairStation({
-      workstationId: current.workstationId || checkoutModalStationKey,
-      workstationName: current.workstationName || wsMeta?.name || checkoutModalStationKey,
-      stage: 'waiting',
-      clientName: undefined,
-      serviceName: undefined,
-      servicePriceDzd: undefined,
-      servicePriceCentimes: undefined,
-      currentStylistId: undefined,
-      currentStylistName: undefined,
-      currentAppointmentId: undefined,
-      startTime: undefined,
-      elapsedMinutes: 0,
-    });
-    setLastReceipt(nextReceipt);
-    setCheckoutModalStationKey(null);
-  }, [checkoutModalStationKey, activeStations, workstationsList, getStationPriceDzd, paymentMethod, updateSalonChairStation]);
+    const activeBusinessId = (currentBusiness?.id || currentBranch?.businessId || '').trim();
+    const activeBranchId = (currentBranch?.id || '').trim();
+    if (!activeBusinessId || !activeBranchId) {
+      showToast({
+        type: 'error',
+        title: isRtl ? 'سياق الفرع مفقود' : 'Contexte établissement manquant',
+        message: isRtl
+          ? 'تعذر تحديد المنشأة أو الفرع لإصدار رقم الوصل.'
+          : 'Impossible d’identifier l’établissement ou la branche pour numéroter le ticket.',
+      });
+      return;
+    }
+
+    setIsCheckingOut(true);
+    try {
+      const seqRes = await sequenceService.allocateFromDeviceBlock({
+        businessId: activeBusinessId,
+        branchId: activeBranchId,
+        docType: 'salon_ticket',
+      });
+      if (!seqRes.data?.formattedNumber) {
+        showToast({
+          type: 'error',
+          title: isRtl
+            ? 'تعذر تخصيص رقم التذكرة'
+            : language === 'en'
+            ? 'Ticket Number Allocation Failed'
+            : 'Attribution de numéro indisponible',
+          message:
+            seqRes.error ||
+            (isRtl
+              ? 'اتصل بالخادم لحجز نطاق تذاكر الصالون لهذا الجهاز.'
+              : language === 'en'
+              ? 'Connect once to reserve a sequential salon ticket block for this device.'
+              : 'Connectez-vous pour réserver une plage séquentielle salon sur cet appareil.'),
+        });
+        return;
+      }
+
+      const priceDzd = getStationPriceDzd(current);
+      const timbre = paymentMethod === 'cash' ? calculateArt317Timbre(priceDzd) : 0;
+      const nextReceipt = {
+        clientName: current.clientName,
+        serviceName: current.serviceName,
+        amountDzd: priceDzd,
+        timbreFiscalDzd: timbre,
+        paymentMethod,
+        receiptNumber: seqRes.data.formattedNumber,
+      };
+
+      updateSalonChairStation({
+        workstationId: current.workstationId || checkoutModalStationKey,
+        workstationName: current.workstationName || wsMeta?.name || checkoutModalStationKey,
+        stage: 'waiting',
+        clientName: undefined,
+        serviceName: undefined,
+        servicePriceDzd: undefined,
+        servicePriceCentimes: undefined,
+        currentStylistId: undefined,
+        currentStylistName: undefined,
+        currentAppointmentId: undefined,
+        startTime: undefined,
+        elapsedMinutes: 0,
+      });
+      setLastReceipt(nextReceipt);
+      setCheckoutModalStationKey(null);
+    } finally {
+      setIsCheckingOut(false);
+    }
+  }, [
+    checkoutModalStationKey,
+    isCheckingOut,
+    activeStations,
+    workstationsList,
+    currentBusiness?.id,
+    currentBranch?.businessId,
+    currentBranch?.id,
+    isRtl,
+    language,
+    getStationPriceDzd,
+    paymentMethod,
+    updateSalonChairStation,
+  ]);
 
   const [addClientError, setAddClientError] = useState<string | null>(null);
 
@@ -751,7 +807,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 type="button"
                 tone="accent"
                 size={40}
-                onClick={handleConfirmCheckout}
+                disabled={isCheckingOut}
+                onClick={() => void handleConfirmCheckout()}
               >
                 {isRtl ? 'تأكيد' : 'Valider'}
               </Button>

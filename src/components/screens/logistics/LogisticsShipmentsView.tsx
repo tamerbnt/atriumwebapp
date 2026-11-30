@@ -30,7 +30,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { StopDeskHandoverModal } from './StopDeskHandoverModal';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { resolveBatchSelection } from '../../../utils/step5Actions';
+import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -768,6 +768,15 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             icon: <Truck size={14} />,
             onClick: (ids) => {
               if (ids.size === 0) return;
+              const batchCheck = resolveBatchSelection(Array.from(ids), shipments, (s) => s.id);
+              const batchWarn = formatBatchSelectionWarning(batchCheck, language);
+              if (batchWarn) {
+                showToast({
+                  type: 'warning',
+                  title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                  message: batchWarn,
+                });
+              }
               setIsBulkStatusModalOpen(true);
             },
           }}
@@ -1130,13 +1139,12 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                   ? `تحديث حالة ${batch.selectedItems.length} شحنات`
                   : `Mettre à jour ${batch.selectedItems.length} colis`}
               </h3>
-              {batch.missingIds.length > 0 && (
-                <p className="t-small text-amber-700 dark:text-amber-300">
-                  {isAr
-                    ? `تم تجاهل ${batch.missingIds.length} سجلات محذوفة.`
-                    : `${batch.missingIds.length} colis supprimés ignorés.`}
-                </p>
-              )}
+              {(() => {
+                const modalWarn = formatBatchSelectionWarning(batch, language);
+                return modalWarn ? (
+                  <p className="t-small text-amber-700 dark:text-amber-300">{modalWarn}</p>
+                ) : null;
+              })()}
               <LabelSelect
                 label={isAr ? 'المرحلة الجديدة' : 'Nouveau statut'}
                 value={bulkStatusTarget}

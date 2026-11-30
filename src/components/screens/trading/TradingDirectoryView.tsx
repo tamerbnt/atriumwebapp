@@ -20,7 +20,7 @@ import {
 import { runUndoBatch } from '../../../services/undoEngine';
 import { B2bClient, B2bSupplier } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
-import { resolveBatchSelection } from '../../../utils/step5Actions';
+import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { B2bEntityModal } from './B2bEntityModal';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
@@ -685,6 +685,14 @@ export const TradingDirectoryView: React.FC = () => {
                   });
                   return;
                 }
+                const batchWarn = formatBatchSelectionWarning(resolved, language);
+                if (batchWarn) {
+                  showToast({
+                    type: 'warning',
+                    title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                    message: batchWarn,
+                  });
+                }
                 const headers = ['Raison Sociale', 'NIF', 'Contact', 'Téléphone', 'Wilaya', 'Encours', 'Plafond'];
                 const rows = resolved.selectedItems.map((c) => [
                   c.companyName,
@@ -848,6 +856,14 @@ export const TradingDirectoryView: React.FC = () => {
                     message: isAr ? 'اختر مورداً واحداً على الأقل للتصدير.' : 'Sélectionnez au moins un fournisseur valide.',
                   });
                   return;
+                }
+                const batchWarn = formatBatchSelectionWarning(resolved, language);
+                if (batchWarn) {
+                  showToast({
+                    type: 'warning',
+                    title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                    message: batchWarn,
+                  });
                 }
                 const headers = ['Fournisseur', 'NIF', 'Contact', 'Téléphone', 'Catégorie', 'Délai (j)'];
                 const rows = resolved.selectedItems.map((s) => [

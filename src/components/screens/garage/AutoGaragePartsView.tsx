@@ -21,7 +21,7 @@ import {
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { resolveBatchSelection } from '../../../utils/step5Actions';
+import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { useGarageData, SparePart } from './garageData';
 import { AutoGaragePurchasingPanel } from './AutoGaragePurchasingPanel';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
@@ -838,6 +838,14 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                   message: isAr ? 'اختر قطعة غيار واحدة على الأقل.' : 'Sélectionnez au moins une référence de pièce.',
                 });
                 return;
+              }
+              const batchWarn = formatBatchSelectionWarning(resolved, language);
+              if (batchWarn) {
+                showToast({
+                  type: 'warning',
+                  title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                  message: batchWarn,
+                });
               }
               setBulkRestockParts(resolved.selectedItems);
               setBulkRestockQty('5');

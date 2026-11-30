@@ -45,7 +45,9 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         setIsVisible(false);
         try {
           document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
-        } catch {}
+        } catch (err) {
+          console.warn('[AtriumIntroOverlay] Failed to dispatch introcomplete event:', err);
+        }
         onComplete?.();
         return;
       }
@@ -61,7 +63,9 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
     if (!cv || !intro || !grain || !fwb) {
       try {
         sessionStorage.setItem('atrium-intro-seen', '1');
-      } catch {}
+      } catch (err) {
+        console.warn('[AtriumIntroOverlay] Failed to store intro marker:', err);
+      }
       document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
       onComplete?.();
       return;
@@ -71,7 +75,9 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
     if (!ctx) {
       try {
         sessionStorage.setItem('atrium-intro-seen', '1');
-      } catch {}
+      } catch (err) {
+        console.warn('[AtriumIntroOverlay] Failed to store intro marker:', err);
+      }
       document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
       onComplete?.();
       return;
@@ -1168,10 +1174,14 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           if (cv) cv.style.filter = 'none';
           try {
             sessionStorage.setItem('atrium-intro-seen', '1');
-          } catch {}
+          } catch (err) {
+            console.warn('[AtriumIntroOverlay] Failed to store intro marker:', err);
+          }
           try {
             document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
-          } catch {}
+          } catch (err) {
+            console.warn('[AtriumIntroOverlay] Failed to dispatch introcomplete event:', err);
+          }
           setIsVisible(false);
           onComplete?.();
         }
@@ -1251,8 +1261,12 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       clearTimeout(dissolveTimeout);
       if (ac && ac.state !== 'closed') {
         try {
-          ac.close().catch(() => {});
-        } catch {}
+          ac.close().catch((err) => {
+            console.warn('[AtriumIntroOverlay] AudioContext close error:', err);
+          });
+        } catch (err) {
+          console.warn('[AtriumIntroOverlay] AudioContext teardown error:', err);
+        }
         ac = null;
       }
       if (snd) {

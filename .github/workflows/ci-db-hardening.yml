@@ -140,8 +140,16 @@ jobs:
               'gym_record_check_in',
               'pos_refund_with_stock',
               'pos_undo_refund_with_stock',
-              'approve_payroll_run'
+              'approve_payroll_run',
+              'upsert_business_config',
+              'reserve_sequence_block'
             );
+
+          SELECT column_name
+          FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND table_name = 'business_configs'
+            AND column_name = 'neg_variance_pin_threshold_centimes';
           SQL
 
       - name: Verify backup & restore drill round-trip

@@ -224,7 +224,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const handleReplayIntro = () => {
     try {
       sessionStorage.removeItem('atrium-intro-seen');
-    } catch {}
+    } catch (err) {
+      console.warn('[PowerOnboarding] Could not clear intro session marker:', err);
+    }
     window.dispatchEvent(new CustomEvent('atrium:replayintro'));
   };
 

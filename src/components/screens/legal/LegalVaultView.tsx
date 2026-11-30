@@ -125,7 +125,9 @@ export const LegalVaultView: React.FC<any> = () => {
     try {
       const saved = localStorage.getItem('atrium_legal_vault_v2');
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch (err) {
+      console.warn('[LegalVault] Failed to read cached vault items:', err);
+    }
     return [];
   });
 
@@ -165,7 +167,9 @@ export const LegalVaultView: React.FC<any> = () => {
     setVaultItems(items);
     try {
       localStorage.setItem('atrium_legal_vault_v2', JSON.stringify(items));
-    } catch {}
+    } catch (err) {
+      console.warn('[LegalVault] Failed to persist vault items to storage:', err);
+    }
   }, []);
 
   const targetScope = useMemo<'avocat' | 'notaire' | 'comptable' | 'secretaire'>(() => {

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
   selectCurrentSalesFromState,
   selectCurrentPosCashSessionsFromState,
   selectCurrentPosCashMovementsFromState,
@@ -28,6 +29,7 @@ import {
 import { PosCashMovement, PosZReport } from '../../../types/index';
 import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
 import {
+  DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES,
   computeDrawerExpectedCentimes,
   computeVarianceCentimes,
   requiresVarianceManagerPin,
@@ -110,6 +112,7 @@ export const PosFinanceView: React.FC = () => {
     posZReports,
     posCustomerCreditEntries,
     currentBranch,
+    currentBusinessConfig,
     branches,
     currentUser,
   } = useAtriumSelector(
@@ -120,11 +123,20 @@ export const PosFinanceView: React.FC = () => {
       posZReports: selectCurrentPosZReportsFromState(s),
       posCustomerCreditEntries: selectCurrentPosCreditEntriesFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
     }),
     shallowEqualObjects
   );
+  const negVariancePinThresholdCentimes = Math.max(
+    0,
+    Math.round(
+      currentBusinessConfig?.negativeVariancePinThresholdCentimes ??
+        DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES
+    )
+  );
+  const negVariancePinThresholdDzd = centimesToDzd(negVariancePinThresholdCentimes);
 
   const openSession = useMemo(
     () => posCashSessions.find((cs) => cs.status === 'open') || null,
@@ -265,7 +277,9 @@ export const PosFinanceView: React.FC = () => {
       actualCountedCentimes,
       cashVariance: centimesToDzd(varianceCentimes),
       varianceCentimes,
-      pinRequiredForClose: hasCounted && requiresVarianceManagerPin(varianceCentimes),
+      pinRequiredForClose:
+        hasCounted &&
+        requiresVarianceManagerPin(varianceCentimes, negVariancePinThresholdCentimes),
       hasCounted,
       paymentCentimes,
       drawerSummary,
@@ -286,6 +300,7 @@ export const PosFinanceView: React.FC = () => {
     branchesById,
     currentBranch,
     language,
+    negVariancePinThresholdCentimes,
   ]);
 
   const filteredExpenses = useMemo(() => {
@@ -744,7 +759,13 @@ export const PosFinanceView: React.FC = () => {
             {financeTotals.pinRequiredForClose && (
               <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
                 <ShieldCheck size={13} />
-                <span>{isAr ? 'يتطلب PIN للمطابقة' : isEn ? 'Manager PIN required (>500 DA variance)' : 'PIN gérant requis (>500 DA écart)'}</span>
+                <span>
+                  {isAr
+                    ? `يتطلب PIN للمطابقة (>${formatMoney(negVariancePinThresholdDzd)})`
+                    : isEn
+                    ? `Manager PIN required (>${formatMoney(negVariancePinThresholdDzd)} variance)`
+                    : `PIN gérant requis (>${formatMoney(negVariancePinThresholdDzd)} écart)`}
+                </span>
               </span>
             )}
           </div>
@@ -1417,10 +1438,10 @@ export const PosFinanceView: React.FC = () => {
         title={isAr ? 'تأكيد فرق الصندوق برمز PIN' : isEn ? 'Variance Manager PIN Required' : 'Validation Écart Caisse (PIN)'}
         description={
           isAr
-            ? 'يتجاوز العجز النقدي عتبة 500 د.ج. أدخل رمز PIN المدير.'
+            ? `يتجاوز العجز النقدي عتبة ${formatMoney(negVariancePinThresholdDzd)}. أدخل رمز PIN المدير.`
             : isEn
-            ? 'Negative cash variance exceeds 500 DA. Manager PIN is required to close.'
-            : 'Écart négatif supérieur à 500 DA. Code PIN gérant requis.'
+            ? `Negative cash variance exceeds ${formatMoney(negVariancePinThresholdDzd)}. Manager PIN is required to close.`
+            : `Écart négatif supérieur à ${formatMoney(negVariancePinThresholdDzd)}. Code PIN gérant requis.`
         }
       />
     </div>

@@ -468,6 +468,10 @@ export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => ({
   onboardingContext: (row.onboarding_context && typeof row.onboarding_context === 'object' ? row.onboarding_context : {}) as any,
   categorySettings: (row.category_settings && typeof row.category_settings === 'object' ? row.category_settings : {}) as any,
   setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as any,
+  negativeVariancePinThresholdCentimes:
+    row.neg_variance_pin_threshold_centimes != null
+      ? Number(row.neg_variance_pin_threshold_centimes)
+      : 50000,
   version: row.version != null ? Number(row.version) : undefined,
   updatedAt: row.updated_at || undefined,
 });

@@ -338,7 +338,9 @@ export default function App() {
     const handleReplayIntro = () => {
       try {
         sessionStorage.removeItem('atrium-intro-seen');
-      } catch { }
+      } catch (err) {
+        console.warn('[App] Could not clear intro session marker:', err);
+      }
       setIsIntroActive(true);
     };
     document.addEventListener('atrium:introcomplete', handleIntroComplete);
@@ -884,8 +886,6 @@ export default function App() {
           ) : (
             renderRestrictedFallback()
           );
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -909,8 +909,6 @@ export default function App() {
           return <FreelanceFinanceView />;
         case 'history':
           return <FreelanceHistoryView />;
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -935,8 +933,6 @@ export default function App() {
           return <VenueHistoryView />;
         case 'analytics':
           return <VenueDashboardView />;
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -979,8 +975,6 @@ export default function App() {
           return <EducationFinanceView />;
         case 'history':
           return <EducationHistoryView />;
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -1013,17 +1007,12 @@ export default function App() {
           return <TradingHistoryView />;
         case 'analytics':
           return <TradingDashboardView />;
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
     }
 
     if (canonicalCategory === 'medical_clinic') {
-      if (activeScreen === 'settings') {
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
-      }
       switch (resolvedScreen) {
         case 'dashboard':
           return <MedicalDashboardView />;
@@ -1047,9 +1036,6 @@ export default function App() {
     }
 
     if (canonicalCategory === 'auto_garage') {
-      if (activeScreen === 'settings') {
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
-      }
       if (activeGarageRole === 'mecanicien') {
         switch (resolvedScreen) {
           case 'dashboard':
@@ -1100,13 +1086,6 @@ export default function App() {
     }
 
     if (canonicalCategory === 'real_estate') {
-      if (activeScreen === 'settings') {
-        if (activeRealEstateRole !== 'direction') {
-          return renderRestrictedFallback();
-        }
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
-      }
-
       // Role-specific screen permission guards
       if (activeRealEstateRole === 'negociateur') {
         if (resolvedScreen === 'scheduler' || resolvedScreen === 'finance') {
@@ -1148,13 +1127,6 @@ export default function App() {
     }
 
     if (canonicalCategory === 'manufacturing_production') {
-      if (activeScreen === 'settings') {
-        if (activeManufacturingRole !== 'gerant') {
-          return renderRestrictedFallback();
-        }
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
-      }
-
       // Role-specific screen permission guards & specialized routing
       if (activeManufacturingRole === 'operateur') {
         switch (resolvedScreen) {
@@ -1373,9 +1345,6 @@ export default function App() {
     }
 
     if (canonicalCategory === 'construction_contractor') {
-      if (activeScreen === 'settings') {
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
-      }
       if (activeContractorRole === 'chef_chantier') {
         switch (resolvedScreen) {
           case 'dashboard':
@@ -1416,13 +1385,6 @@ export default function App() {
     }
 
     if (canonicalCategory === 'agriculture_farming') {
-      if (activeScreen === 'settings') {
-        if (activeAgriRole !== 'gerant') {
-          return renderRestrictedFallback();
-        }
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
-      }
-
       // Role-specific screen permission guards & specialized routing
       if (activeAgriRole === 'chef_culture') {
         switch (resolvedScreen) {
@@ -1549,8 +1511,6 @@ export default function App() {
               onOpenVoucherModal={handleOpenVoucherModal}
             />
           );
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -1601,15 +1561,6 @@ export default function App() {
           return <AppointmentHistoryView />;
         case 'registrations':
           return <AppointmentScheduleView />;
-        case 'analytics':
-          return (
-            <AppointmentDashboardView
-              onAddMember={handleOpenAddMember}
-              onOpenVoucherModal={handleOpenVoucherModal}
-            />
-          );
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -1659,8 +1610,6 @@ export default function App() {
               onOpenVoucherModal={handleOpenVoucherModal}
             />
           );
-        case 'settings':
-          return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
         default:
           return renderRestrictedFallback();
       }
@@ -1698,8 +1647,6 @@ export default function App() {
         return <MembershipFinanceView />;
       case 'history':
         return <MembershipHistoryView />;
-      case 'settings':
-        return <SettingsScreen onOpenVoucherModal={handleOpenVoucherModal} />;
       default:
         return renderRestrictedFallback();
     }

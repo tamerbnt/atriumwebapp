@@ -101,15 +101,23 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
       ? 'max-w-[460px]'
       : 'max-w-[820px]';
 
+  const printFormatClass =
+    format === '80mm'
+      ? 'print-format-80mm'
+      : format === 'a4'
+      ? 'print-format-a4 print:max-w-none'
+      : 'print:max-w-none';
+
   return (
     <div
+      data-print-modal="true"
       className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 print:static print:inset-auto print:bg-white print:p-0 print:block"
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className={`w-full ${widthClass} max-h-[90vh] flex flex-col rounded-2xl bg-[var(--atr-card,#fff)] dark:bg-[#22201E] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden print:max-w-none print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white`}>
+      <div className={`w-full ${widthClass} ${printFormatClass} max-h-[90vh] flex flex-col rounded-2xl bg-[var(--atr-card,#fff)] dark:bg-[#22201E] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white`}>
         {/* Header bar (hidden on print) */}
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/[0.07] dark:border-white/[0.08] print:hidden">
           <div className="min-w-0">

@@ -3,6 +3,7 @@ export * from './client';
 export * from './mappers';
 export * from './pagination';
 export * from './offlineQueue';
+export * from './tabLeader';
 export * from './tenantContext';
 export * from './syncCoordinator';
 export * from './services/auditService';

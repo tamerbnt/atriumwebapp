@@ -477,6 +477,19 @@ describe('Step 6 (1.1–1.6 Persistence) & Step 7a (Read-Only Payroll Dry-Run In
       (r: any) => r.id === provisionalReport.id
     );
     expect(reprintedReport.reprintedCount).toBe(1);
+
+    // Configurable Z-report negative variance threshold overrides default 500 DZD cleanly
+    expect(requiresVarianceManagerPin(-120000, dzdToCentimes(1000))).toBe(true);
+    expect(requiresVarianceManagerPin(-90000, dzdToCentimes(1000))).toBe(false);
+    expect(requiresVarianceManagerPin(-10000, dzdToCentimes(50))).toBe(true);
+
+    atriumActions.updateBusinessConfig({
+      negativeVariancePinThresholdCentimes: dzdToCentimes(1500),
+    });
+    const cfgAfterUpdate = JSON.parse(atriumActions.exportDatabase()).businessConfigs?.[
+      afterReprint.currentBusinessId
+    ];
+    expect(cfgAfterUpdate?.negativeVariancePinThresholdCentimes).toBe(150000);
   });
 
   it('1.5: supports sequential partial refunds with quantity clamping, stock restoration, status progression, and undo reversal', async () => {

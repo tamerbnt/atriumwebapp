@@ -1170,18 +1170,27 @@ div[tabindex],
   aside,
   header,
   nav,
+  footer,
   button,
   .no-print,
   [data-no-print="true"],
+  [data-topbar="true"],
   .pointer-events-none.fixed,
-  .toast-container {
+  .toast-container,
+  [role="status"][aria-live] {
     display: none !important;
   }
 
   body,
   html,
-  #root {
+  #root,
+  main,
+  [data-theme="dark"],
+  [data-atrium-theme="dark"],
+  .dark {
     background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    background-image: none !important;
     color: #000000 !important;
     overflow: visible !important;
     height: auto !important;
@@ -1189,14 +1198,24 @@ div[tabindex],
     padding: 0 !important;
   }
 
-  /* Expand modal viewport and printable document to pure clean paper */
-  .fixed.inset-0 {
-    position: static !important;
-    background: transparent !important;
-    padding: 0 !important;
+  /* When a print modal (#payslip-document or PrintSheetModal) is open, prevent background views from overlapping */
+  body:has([data-print-modal="true"]) main,
+  body:has([data-print-modal="true"]) [data-list-pod-root="true"] {
+    display: none !important;
   }
 
-  .printable-document {
+  /* Expand modal viewport and printable document to pure clean paper */
+  .fixed.inset-0,
+  [data-print-modal="true"] {
+    position: static !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .printable-document,
+  #payslip-document {
     box-shadow: none !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -1230,6 +1249,28 @@ div[tabindex],
   #payslip-document tr {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+  }
+
+  /* Prevent overlapping expanded payroll/list drawer rows on direct page print */
+  [data-sq="card"],
+  .udc-row-item,
+  .udc-card-item,
+  .kinetic-detail-row {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    contain: none !important;
+    content-visibility: visible !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+  }
+
+  .print-format-a4 {
+    page: a4;
+    width: 100% !important;
+    max-width: 100% !important;
   }
 
   .print-format-80mm {

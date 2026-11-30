@@ -156,10 +156,15 @@ export function calculateWeighbridgeNetWeight(
 }
 
 /**
- * Computes Article 317 Timbre Fiscal Gradué as prescribed by Algerian Tax Law.
- * Strictly applies to cash (espèces) transactions over 5,000 DZD, capped at 2,500 DZD.
- * Non-cash payment methods (cheque, transfer, BaridiMob) are completely exempt (0 DZD).
+ * UNVERIFIED SCHEDULE — Pending Algerian CPA / accountant sign-off against active DGI Loi de Finances.
+ * Agricultural cash stamp schedule (legacy Art. 317 draft brackets; non-cash exempt).
  */
+export const AGRI_TIMBRE_SCHEDULE_STATUS = {
+  verificationStatus: 'unverified' as const,
+  scheduleName: 'agri_art_317_draft',
+  note: 'Unverified schedule pending accountant sign-off (LF 2025/2026 cash stamp verification required).',
+};
+
 export function calculateArt317Timbre(
   amountDzd: number,
   paymentMethod: string = 'cash'
