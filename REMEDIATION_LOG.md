@@ -864,10 +864,28 @@ psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/rollbacks/2026112900
 #    .github/workflows/ci-db-hardening.yml
 ```
 
-### 4. Unreleased / Unverified Inventory Still Pending Human Sign-Off
+### 4. Remaining Human / External Prerequisites
 
-- **Phase 2–5 (`6.1`–`6.10`, `7.1`–`7.16`, `Section 8–12`)**: Marked **`UNRELEASED`** (`OFF` in production) and **`UNVERIFIED`** against live production Supabase.
-- **Step 7b Payroll Backfill Execution (`Gate 4`)**: Locked `OFF` pending accountant specification sign-off and live owner preflight check.
+- **Live Remote PostgreSQL / Supabase Migration Execution (`202611270001`–`202611280017`, `202611290002`)**: Client/demo mode (`isPhase2_5Enabled() === true`) is active in-app; applying forward migrations and running `scripts/db/test_rls_rpc_triggers.sql` against remote Staging & Production Supabase remains an external operator step (`psql`/`docker` absent in container).
+- **Step 7b Payroll Backfill Execution (`Gate 4`)**: Locked `OFF` (`VITE_ATRIUM_GATE4_PAYROLL_BACKFILL` empty) pending accountant specification sign-off and live owner preflight check.
 - **Statutory & Fiscal Accountant Sign-Off**: IRG/CNAS rates, statutory rounding (`half_away_from_zero`), all 3 Timbre schedules (`rules.ts` vs `logisticsRules.ts`), and Wilaya reference catalog verification remain flagged `'unverified'` until certified accountant sign-off.
 - **`5.11` Deleted Candidate Orphans**: `closure/5.11-orphan-evidence.md` already documents snapshot status (`#1–#17` absent on disk); real-git attribution awaits owner inspection in `tamerbnt/atriumwebapp`.
 
+---
+
+## Phase 2–5 Activation — Full Release Enablement (`202611270001`–`202611280017`, 16 Vertical Depth Packs, BI/WMS/SCF/RBAC, 160 Trade Presets)
+
+- **Feature Flag & Emergency Kill-Switch (`src/config/featureFlags.ts`, `.env.example`)**:
+  - Updated `isPhase2_5Enabled()` to default to `true` across dev, test, and production builds, unlocking all Phase 2–5 tables, RPCs, `bi_reports`, `rbacEngine`, `scfAccountingEngine`, `wmsEngine`, `crmPartyEngine`, `reminderEngine`, `dataImportEngine`, `platformGovernanceEngine`, `unifiedInvoicing`, all 16 vertical depth packs, and all 160 trade presets (`153 ready`, `7 coming_soon` specialty medical clinics intentionally gated).
+  - Preserved explicit emergency rollback kill-switch (`VITE_ATRIUM_STAGING_MIGRATED=false` or `VITE_ATRIUM_ENABLE_PHASE2_5=false`) and kept Guard 5 clean (zero `ALLOW_PROD_PHASE2_5` / `allowProdOverride` leaks) and `VITE_ATRIUM_GATE4_PAYROLL_BACKFILL` locked `OFF`.
+- **UI & Sync Wiring (`src/components/screens/membership/MembershipFinanceView.tsx`)**:
+  - Wired `Send Reminders` (header) and `Remind` (drawer quick action) to `runReminderEngineScan({ showSummaryToast: true })` when `isPhase2_5Enabled()` is active, preserving disabled quarantine state on emergency rollback.
+- **Tests Reconciled**:
+  - `src/utils/__tests__/phase2_5Quarantine.test.tsx`: Verifies active-by-default Phase 2–5 (`isPhase2_5Enabled() === true`), `bi_reports` & `rbacEngine` live behavior, `MemberSlideOverInspector` CRM tab + Billing controls, emergency rollback (`setPhase2_5EnabledForTests(false)`), and locked Step 7b payroll backfill (`disabled=""`).
+  - `src/lib/supabase/__tests__/syncCoordinator.test.ts`: Verifies all 16 `BusinessCategory` verticals sync full `CATEGORY_TABLE_MAP` tables by default and isolate `PHASE2_5_TABLES` under emergency rollback (`setPhase2_5EnabledForTests(false)`).
+- **Verified Checks (Post-Final Edit)**:
+  - `compile_applet` (`vite build`) & `lint_applet` (`tsc --noEmit`): **PASS (0 errors)**.
+  - `npm test` (`tsx --test`): **301 / 301 passed (11 suites, 0 failed)**.
+  - `npm run test:atrium` (`vitest run --maxWorkers=2`): **65 / 65 files, 478 / 478 tests passed (0 failed)**.
+  - `npm run ci:guards` (`0` strict findings, `0` ratchet regressions `[STRICT PASS]`), `npm run ci:guards:self-test` (`13 / 13`), `npm run ci:schema-drift` (`0` drift issues `[STRICT PASS]`).
+  - Live headless Chromium (`playwright-cli`, `1440×900`): Verified `PowerOnboardingScreen` Step 7 (`160` trades: `153 ready`, `7` disabled `coming_soon`) & launching `Wholesale Food & Groceries`, `BI & Reports` across all 4 sub-tabs (`Overview & Aging`, `Branch Comparison`, `KPI Registry`, `Scheduled Reports & Snapshots`), `Settings` Phase 2 tabs (`Reminders & Alerts`, `Import CSV / Excel`, `Security & RBAC`, `Platform & API`) + `Backfill Locked (Gate 4)` disabled state, `MemberSlideOverInspector` `Billing` & `360° CRM` tabs, `MembershipFinanceView` live `Send Reminders` (`1 sent · 1 deferred (quiet hours) · 0 blocked (opt-out)`) + `SCF Accounting (Loi 07-11)`, and `TradingInventoryView` `WMS / FEFO` (`WmsWorkspace`) with **`0` console errors / `0` console warnings**.

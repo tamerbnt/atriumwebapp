@@ -34,7 +34,7 @@ import { PayrollMigrationDryRunPanel } from '../../components/common/staff/Payro
 import { atriumActions, loginWithPinAction, setLanguageAction } from '../../services/store';
 import type { Member, RbacPermissionRule } from '../../types/index';
 
-describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', () => {
+describe('Phase 2-5 Activation & Emergency Rollback Quarantine (A5, 3.1, 3.2)', () => {
   beforeEach(() => {
     setProductionSimulationForTests(null);
     setPhase2_5EnabledForTests(null);
@@ -49,26 +49,33 @@ describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', ()
     clearOfflineQueue();
   });
 
-  it('defaults Phase 2-5 OFF and blocks any runtime override when production mode is active', () => {
-    expect(isPhase2_5Enabled()).toBe(false);
-    expect(phase2_5Flags.isEnabled()).toBe(false);
-    expect(phase2_5Flags.isBiReportsEnabled()).toBe(false);
-    expect(phase2_5Flags.isRbacMatrixEnabled()).toBe(false);
+  it('activates Phase 2-5 by default across dev/test/prod and ignores test-only overrides in production simulation', () => {
+    expect(isPhase2_5Enabled()).toBe(true);
+    expect(phase2_5Flags.isEnabled()).toBe(true);
+    expect(phase2_5Flags.isBiReportsEnabled()).toBe(true);
+    expect(phase2_5Flags.isRbacMatrixEnabled()).toBe(true);
+    expect(isPhase2_5TableQuarantined('unified_documents')).toBe(false);
+    expect(isPhase2_5TableQuarantined('btp_tenders')).toBe(false);
+    expect(isPhase2_5RpcQuarantined('issue_unified_document')).toBe(false);
 
-    // Even if a test or client attempts to toggle Phase 2-5 ON, PROD blocks it completely
+    // Production simulation ignores test-only runtime override
     setProductionSimulationForTests(true);
-    setPhase2_5EnabledForTests(true);
+    setPhase2_5EnabledForTests(false);
+    expect(isPhase2_5Enabled()).toBe(true);
+
+    // Phase 1 core tables are never quarantined even under rollback
+    setProductionSimulationForTests(false);
+    expect(isPhase2_5TableQuarantined('members')).toBe(false);
+    expect(isPhase2_5TableQuarantined('staff_payroll_slips')).toBe(false);
+  });
+
+  it('blocks quarantined Phase 2-5 tables/RPCs when emergency rollback is engaged', async () => {
+    setPhase2_5EnabledForTests(false);
     expect(isPhase2_5Enabled()).toBe(false);
     expect(isPhase2_5TableQuarantined('unified_documents')).toBe(true);
     expect(isPhase2_5TableQuarantined('btp_tenders')).toBe(true);
     expect(isPhase2_5RpcQuarantined('issue_unified_document')).toBe(true);
 
-    // Phase 1 core tables are never quarantined
-    expect(isPhase2_5TableQuarantined('members')).toBe(false);
-    expect(isPhase2_5TableQuarantined('staff_payroll_slips')).toBe(false);
-  });
-
-  it('blocks quarantined Phase 2-5 tables/RPCs across offlineQueue, syncCoordinator, and realtimeService', async () => {
     // 1. offlineQueue rejects quarantined tables and RPCs
     expect(() =>
       enqueueMutation({
@@ -107,7 +114,7 @@ describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', ()
     expect(PHASE2_5_RPCS.size).toBeGreaterThan(50);
   });
 
-  it('hides bi_reports and detaches rbacEngine from routePermissions when Phase 2-5 is OFF', () => {
+  it('enables bi_reports and live rbacEngine route overrides by default, and rolls back cleanly when disabled', () => {
     const rbacGrant: RbacPermissionRule[] = [
       {
         id: 'r1',
@@ -129,9 +136,28 @@ describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', ()
         { currentUser: { id: 'u1', role: 'owner' } },
         'bi_reports'
       )
-    ).toBe(false);
+    ).toBe(true);
 
-    // Even with an explicit RBAC override granting 'analytics' to reception, detached RBAC stays inactive
+    expect(
+      canAccessRoute(
+        'membership_session',
+        {
+          currentUser: { id: 'u2', role: 'reception' },
+          activeMembershipRole: 'reception',
+          rbacMatrix: rbacGrant,
+        },
+        'analytics'
+      )
+    ).toBe(true);
+
+    setPhase2_5EnabledForTests(false);
+    expect(
+      canAccessRoute(
+        'membership_session',
+        { currentUser: { id: 'u1', role: 'owner' } },
+        'bi_reports'
+      )
+    ).toBe(false);
     expect(
       canAccessRoute(
         'membership_session',
@@ -145,7 +171,7 @@ describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', ()
     ).toBe(false);
   });
 
-  it('renders MemberSlideOverInspector 3.1/3.2 buttons disabled ("Not available yet") and hides CRM 360 tab', () => {
+  it('renders MemberSlideOverInspector 3.1/3.2 buttons enabled and exposes CRM tab when Phase 2-5 is active', () => {
     const member: Member = {
       id: 'mem_q1',
       tenantId: 'acc_test',
@@ -182,11 +208,10 @@ describe('Stage 1 Item 2 — Full-Stack Phase 2-5 Quarantine (A5, 3.1, 3.2)', ()
       />
     );
 
-    expect(html).not.toContain('CRM 360');
+    expect(html).toContain('CRM');
     expect(html).toContain('data-testid="member-3-1-collect-btn"');
     expect(html).toContain('data-testid="member-3-2-new-invoice-btn"');
-    expect(html).toContain('Not available yet');
-    expect(html).toContain('disabled=""');
+    expect(html).not.toContain('Not available yet');
   });
 
   it('keeps Step 7a Dry-Run Inspector reachable while Step 7b backfill trigger remains locked', () => {

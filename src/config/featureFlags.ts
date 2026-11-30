@@ -1,12 +1,13 @@
 /**
- * Central Feature Flag & Phase 2-5 Quarantine Policy (Closure Stage 1 — A5).
+ * Central Feature Flag & Phase 2-5 Activation Policy (Phase 2-5 Active).
  *
- * Strict Production Policy:
- * - Phase 2-5 flags default to OFF in dev, test, and production.
- * - In production builds (`import.meta.env.PROD === true` outside tests), Phase 2-5
- *   capabilities are OFF for ALL users with ZERO runtime admin/user override.
- * - Only explicitly designated migrated staging (`VITE_ATRIUM_STAGING_MIGRATED === 'true'`)
- *   or local dev opt-in (`VITE_ATRIUM_ENABLE_PHASE2_5 === 'true'`) enables Phase 2-5.
+ * Policy:
+ * - Phase 2-5 capabilities (202611270001-202611280017, 16 vertical depth packs,
+ *   BI/WMS/SCF/RBAC, 160 trade presets) are ENABLED by default across dev, test,
+ *   and production builds.
+ * - Emergency rollback kill-switch: setting `VITE_ATRIUM_ENABLE_PHASE2_5 === 'false'`
+ *   or `VITE_ATRIUM_STAGING_MIGRATED === 'false'` re-enables full Phase 2-5 table,
+ *   RPC, sync, offline queue, route, and UI quarantine cleanly.
  */
 
 export const PHASE2_5_TABLES: ReadonlySet<string> = new Set([
@@ -286,34 +287,28 @@ export function setProductionSimulationForTests(isProd: boolean | null): void {
 
 /**
  * Master Phase 2-5 feature flag.
- * - Production builds: ALWAYS false unless explicit staging flag `VITE_ATRIUM_STAGING_MIGRATED === 'true'`.
- *   Zero runtime user/admin override is permitted in production.
- * - Dev/test builds: OFF by default; requires explicit `VITE_ATRIUM_ENABLE_PHASE2_5 === 'true'`
- *   or Vitest/node:test test opt-in.
+ * - Enabled by default across dev, test, and production builds.
+ * - Emergency rollback kill-switch: setting `VITE_ATRIUM_ENABLE_PHASE2_5 === 'false'`
+ *   or `VITE_ATRIUM_STAGING_MIGRATED === 'false'` re-enables full Phase 2-5 quarantine.
+ * - Production simulation blocks runtime test overrides (`setPhase2_5EnabledForTests`).
  */
 export function isPhase2_5Enabled(): boolean {
+  if (readViteEnv('VITE_ATRIUM_STAGING_MIGRATED') === 'false') {
+    return false;
+  }
+  if (readViteEnv('VITE_ATRIUM_ENABLE_PHASE2_5') === 'false') {
+    return false;
+  }
+
   if (isProductionBuildMode()) {
-    return readViteEnv('VITE_ATRIUM_STAGING_MIGRATED') === 'true';
+    return true;
   }
 
   if (isTestRuntime() && testPhase2_5Override !== null) {
     return testPhase2_5Override;
   }
 
-  if (readViteEnv('VITE_ATRIUM_STAGING_MIGRATED') === 'true') {
-    return true;
-  }
-
-  const metaEnv =
-    typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, unknown> }).env
-      ? (import.meta as { env?: Record<string, unknown> }).env
-      : undefined;
-  const isDev = Boolean(metaEnv?.DEV) || readViteEnv('NODE_ENV') === 'development';
-  if (isDev && readViteEnv('VITE_ATRIUM_ENABLE_PHASE2_5') === 'true') {
-    return true;
-  }
-
-  return false;
+  return true;
 }
 
 export function isPhase2_5TableQuarantined(tableName: string | undefined | null): boolean {

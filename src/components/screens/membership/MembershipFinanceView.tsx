@@ -103,7 +103,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
     shallowEqualObjects
   );
 
-  const { retryCloudSync, updateMember } = useAtriumActions();
+  const { retryCloudSync, updateMember, runReminderEngineScan } = useAtriumActions();
   const [financeMode, setFinanceMode] = useState<'transactions' | 'scf'>('transactions');
   const pendingScfFailuresCount = useMemo(
     () => scfPostingFailures.filter((f) => f.status === 'pending').length,
@@ -704,9 +704,12 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         primaryAction={{
           label: isAr ? 'تذكير بالمتأخرات' : isEn ? 'Send Reminders' : 'Relancer impayés',
           icon: <Send size={15} />,
-          disabled: true,
-          tooltip: t('feature_not_available_phase2', language),
-          onClick: () => {},
+          disabled: !isPhase2_5Enabled(),
+          tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
+          onClick: () => {
+            if (!isPhase2_5Enabled()) return;
+            runReminderEngineScan({ showSummaryToast: true });
+          },
         }}
       />
 
@@ -1038,9 +1041,12 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                       id: 'remind',
                       label: isAr ? 'تذكير' : isEn ? 'Remind' : 'Relancer',
                       icon: <Send className="w-[18px] h-[18px]" />,
-                      disabled: true,
-                      tooltip: t('feature_not_available_phase2', language),
-                      onClick: () => {},
+                      disabled: !isPhase2_5Enabled(),
+                      tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
+                      onClick: () => {
+                        if (!isPhase2_5Enabled()) return;
+                        runReminderEngineScan({ showSummaryToast: true });
+                      },
                     },
                   ]}
                 />
