@@ -82,7 +82,7 @@ ALTER TABLE public.garage_purchase_orders
   ADD COLUMN IF NOT EXISTS warranty_expiry_date date,
   ADD COLUMN IF NOT EXISTS lines_received jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS notes text,
-  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.scf_journal_entries(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.journal_entries(id) ON DELETE SET NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_garage_purchase_orders_branch_num
   ON public.garage_purchase_orders (business_id, branch_id, po_number)

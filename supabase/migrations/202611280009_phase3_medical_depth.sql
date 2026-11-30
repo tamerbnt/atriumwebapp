@@ -56,7 +56,7 @@ ALTER TABLE public.medical_consumables
 ALTER TABLE public.medical_invoices
   ADD COLUMN IF NOT EXISTS chifa_bordereau_id uuid,
   ADD COLUMN IF NOT EXISTS unified_document_id uuid REFERENCES public.unified_documents(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.scf_journal_entries(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.journal_entries(id) ON DELETE SET NULL;
 
 -- 6) Normalized medical_ngap_acts
 CREATE TABLE IF NOT EXISTS public.medical_ngap_acts (
@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS public.medical_chifa_bordereaux (
   reimbursed_at timestamptz,
   settlement_reference text,
   unified_payment_id uuid REFERENCES public.unified_payments(id) ON DELETE SET NULL,
-  journal_entry_id uuid REFERENCES public.scf_journal_entries(id) ON DELETE SET NULL,
+  journal_entry_id uuid REFERENCES public.journal_entries(id) ON DELETE SET NULL,
   notes text,
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS public.medical_doctor_payouts (
   status text NOT NULL DEFAULT 'issued'
     CHECK (status IN ('pending', 'issued', 'posted_to_payroll')),
   payroll_run_id uuid REFERENCES public.staff_payroll_runs(id) ON DELETE SET NULL,
-  journal_entry_id uuid REFERENCES public.scf_journal_entries(id) ON DELETE SET NULL,
+  journal_entry_id uuid REFERENCES public.journal_entries(id) ON DELETE SET NULL,
   issued_at timestamptz NOT NULL DEFAULT now(),
   notes text,
   version int NOT NULL DEFAULT 1,

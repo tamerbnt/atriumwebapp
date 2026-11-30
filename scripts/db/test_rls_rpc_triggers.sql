@@ -702,9 +702,9 @@ END $$;
 -- ----------------------------------------------------------------------------
 DO $$
 DECLARE
-  v_biz_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_br_a  uuid := '11111111-1111-1111-1111-111111111111';
-  v_user_a uuid := '99999999-9999-9999-9999-999999999991';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
   v_entry_id uuid := gen_random_uuid();
   v_res jsonb;
   v_entry public.journal_entries%ROWTYPE;
@@ -783,12 +783,12 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_acc_b uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_party_src uuid := gen_random_uuid();
   v_party_tgt uuid := gen_random_uuid();
   v_res jsonb;
@@ -846,11 +846,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_rule_id uuid := gen_random_uuid();
   v_res1 jsonb;
   v_res2 jsonb;
@@ -909,11 +909,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_wh1 uuid := gen_random_uuid();
   v_wh2 uuid := gen_random_uuid();
   v_prod uuid := gen_random_uuid();
@@ -1017,10 +1017,10 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_map_id uuid := gen_random_uuid();
   v_job_id uuid := gen_random_uuid();
   v_count int;
@@ -1065,11 +1065,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_dsr_id uuid := gen_random_uuid();
   v_unprotected_count int;
   v_count int;
@@ -1144,12 +1144,12 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
-  v_staff_a uuid := '33333333-1111-1111-1111-111111111111';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_staff_a uuid := 'dddddddd-0000-4000-8000-000000000001';
   v_rule_id uuid := gen_random_uuid();
   v_req_id uuid := gen_random_uuid();
   v_att_id uuid := gen_random_uuid();
@@ -1234,11 +1234,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_kpi_id uuid := gen_random_uuid();
   v_rep_id uuid := gen_random_uuid();
   v_count int;
@@ -1283,7 +1283,7 @@ BEGIN
     CURRENT_DATE - 60,
     CURRENT_DATE - 31,
     '{"gross_invoiced_revenue": 2500000}'::jsonb,
-    '[{"branchId": "22222222-2222-2222-2222-222222222222", "revenueCentimes": 2500000}]'::jsonb,
+    '[{"branchId": "33333333-0000-4000-8000-000000000001", "revenueCentimes": 2500000}]'::jsonb,
     '[{"bucket": "current", "amountCentimes": 400000}]'::jsonb
   );
   IF (v_res ->> 'snapshot_id') IS NULL THEN
@@ -1298,12 +1298,12 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
-  v_staff_a uuid := '33333333-1111-1111-1111-111111111111';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_staff_a uuid := 'dddddddd-0000-4000-8000-000000000001';
   v_mem_1 uuid := gen_random_uuid();
   v_mem_2 uuid := gen_random_uuid();
   v_ev_id uuid := gen_random_uuid();
@@ -1375,12 +1375,12 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
-  v_staff_a uuid := '33333333-1111-1111-1111-111111111111';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_staff_a uuid := 'dddddddd-0000-4000-8000-000000000001';
   v_client_id uuid := gen_random_uuid();
   v_apt_id uuid := gen_random_uuid();
   v_pkg_id uuid := gen_random_uuid();
@@ -1479,11 +1479,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_biz_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_tbl1_id uuid := gen_random_uuid();
   v_tbl2_id uuid := gen_random_uuid();
   v_kds_id uuid := gen_random_uuid();
@@ -1571,11 +1571,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_biz_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_br_a  uuid := '22222222-2222-2222-2222-222222222222';
-  v_user_a uuid := '99999999-1111-1111-1111-111111111111';
-  v_user_b uuid := '99999999-2222-2222-2222-222222222222';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_proj_id uuid := gen_random_uuid();
   v_ms_id uuid := gen_random_uuid();
   v_bat_id uuid := gen_random_uuid();
@@ -2172,17 +2172,16 @@ DECLARE
   v_conv_res jsonb;
   v_rel_res jsonb;
 BEGIN
-  SELECT account_id, business_id, id INTO v_acc_a, v_biz_a, v_br_a FROM public.branches LIMIT 1;
-  SELECT user_id INTO v_user_a FROM public.account_members WHERE account_id = v_acc_a LIMIT 1;
-  SELECT user_id INTO v_user_b FROM public.account_members WHERE account_id <> v_acc_a LIMIT 1;
-  IF v_acc_a IS NULL OR v_user_a IS NULL OR v_user_b IS NULL THEN
-    RETURN;
-  END IF;
+  v_acc_a  := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_biz_a  := '11111111-0000-4000-8000-000000000001';
+  v_br_a   := '33333333-0000-4000-8000-000000000001';
+  v_user_a := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b := 'bbbbbbbb-0000-4000-8000-000000000002';
 
   INSERT INTO public.trading_warehouses (id, account_id, business_id, branch_id, code, name, is_default)
   VALUES
-    (v_dep_a, v_acc_a, v_biz_a, v_br_a, 'DEP-A', 'Dépôt Principal', true),
-    (v_dep_b, v_acc_a, v_biz_a, v_br_a, 'DEP-B', 'Dépôt Annexe', false);
+    (v_dep_a, v_acc_a, v_biz_a, v_br_a, 'DEP-26-A', 'Dépôt Principal', true),
+    (v_dep_b, v_acc_a, v_biz_a, v_br_a, 'DEP-26-B', 'Dépôt Annexe', false);
 
   INSERT INTO public.trading_b2b_clients (id, account_id, business_id, branch_id, company_name, price_tier, credit_limit_dzd)
   VALUES (v_cli_id, v_acc_a, v_biz_a, v_br_a, 'SARL Atlas Négoce', 'wholesale', 500000);
@@ -2340,8 +2339,8 @@ DECLARE
   v_biz_b uuid;
   v_br_a uuid;
   v_br_b uuid;
-  v_user_a uuid := '00000000-0000-0000-0000-000000000901'::uuid;
-  v_user_b uuid := '00000000-0000-0000-0000-000000000902'::uuid;
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001'::uuid;
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002'::uuid;
   v_doc_id uuid := gen_random_uuid();
   v_pat_id uuid := gen_random_uuid();
   v_con_id uuid := gen_random_uuid();
@@ -2353,24 +2352,18 @@ DECLARE
   v_fefo_res jsonb;
   v_cash_res jsonb;
 BEGIN
-  SELECT id INTO v_acc_a FROM public.accounts ORDER BY created_at ASC LIMIT 1;
-  SELECT id INTO v_acc_b FROM public.accounts WHERE id <> v_acc_a ORDER BY created_at ASC LIMIT 1;
-  IF v_acc_a IS NULL THEN
-    INSERT INTO public.accounts (name, email) VALUES ('Med Test A', 'med-a@atrium.test') RETURNING id INTO v_acc_a;
-  END IF;
-  IF v_acc_b IS NULL THEN
-    INSERT INTO public.accounts (name, email) VALUES ('Med Test B', 'med-b@atrium.test') RETURNING id INTO v_acc_b;
-  END IF;
+  v_acc_a := v_user_a;
+  v_acc_b := v_user_b;
 
-  INSERT INTO public.businesses (account_id, name, vertical)
+  INSERT INTO public.businesses (account_id, name, category)
   VALUES (v_acc_a, 'Polyclinique El-Chifa Test', 'medical_clinic') RETURNING id INTO v_biz_a;
-  INSERT INTO public.businesses (account_id, name, vertical)
+  INSERT INTO public.businesses (account_id, name, category)
   VALUES (v_acc_b, 'Clinique Confrère Test', 'medical_clinic') RETURNING id INTO v_biz_b;
 
-  INSERT INTO public.branches (account_id, business_id, name, is_main)
-  VALUES (v_acc_a, v_biz_a, 'Siège Alger', true) RETURNING id INTO v_br_a;
-  INSERT INTO public.branches (account_id, business_id, name, is_main)
-  VALUES (v_acc_b, v_biz_b, 'Siège Oran', true) RETURNING id INTO v_br_b;
+  INSERT INTO public.branches (account_id, business_id, name, code, is_main_branch)
+  VALUES (v_acc_a, v_biz_a, 'Siège Alger', 'MED-A', true) RETURNING id INTO v_br_a;
+  INSERT INTO public.branches (account_id, business_id, name, code, is_main_branch)
+  VALUES (v_acc_b, v_biz_b, 'Siège Oran', 'MED-B', true) RETURNING id INTO v_br_b;
 
   INSERT INTO public.staff (account_id, business_id, branch_id, auth_user_id, full_name, role, status)
   VALUES
@@ -2494,11 +2487,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_user_a uuid := 'aaaaaaaa-1111-1111-1111-111111111111';
-  v_user_b uuid := 'bbbbbbbb-1111-1111-1111-111111111111';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '11111111-1111-1111-1111-111111111112';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
   v_bay_id uuid := gen_random_uuid();
   v_wo1_id uuid := gen_random_uuid();
   v_wo2_id uuid := gen_random_uuid();
@@ -2622,11 +2615,11 @@ END $$;
 -- ============================================================================
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-  v_user_a uuid := 'aaaaaaaa-1111-1111-1111-111111111111';
-  v_user_b uuid := 'bbbbbbbb-1111-1111-1111-111111111111';
-  v_biz_a uuid := '11111111-1111-1111-1111-111111111111';
-  v_br_a  uuid := '11111111-1111-1111-1111-111111111112';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
   v_prop_id uuid := gen_random_uuid();
   v_mnd1_id uuid := gen_random_uuid();
   v_mnd2_id uuid := gen_random_uuid();
@@ -2643,9 +2636,9 @@ DECLARE
   v_rent numeric;
 BEGIN
   INSERT INTO public.re_properties (
-    id, account_id, business_id, branch_id, reference_code, title, property_type, transaction_type, wilaya, price_dzd
+    id, account_id, business_id, branch_id, reference_code, title, property_type, transaction_type, wilaya, asking_price_dzd
   ) VALUES (
-    v_prop_id, v_acc_a, v_biz_a, v_br_a, 'RE-TEST-01', 'F4 Hydra Test', 'Apartment', 'Sale', '16 Alger', 42000000
+    v_prop_id, v_acc_a, v_biz_a, v_br_a, 'RE-TEST-01', 'F4 Hydra Test', 'Apartment', 'Vente', '16 Alger', 42000000
   );
 
   INSERT INTO public.re_mandates (
@@ -2782,8 +2775,8 @@ DECLARE
   v_biz_b uuid;
   v_br_a uuid;
   v_br_b uuid;
-  v_user_a uuid := '00000000-0000-0000-0000-000000000911'::uuid;
-  v_user_b uuid := '00000000-0000-0000-0000-000000000912'::uuid;
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001'::uuid;
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002'::uuid;
   v_bom_id uuid := gen_random_uuid();
   v_of_id uuid := gen_random_uuid();
   v_ws_id uuid := gen_random_uuid();
@@ -2797,24 +2790,18 @@ DECLARE
   v_status text;
   v_ver int;
 BEGIN
-  SELECT id INTO v_acc_a FROM public.accounts ORDER BY created_at ASC LIMIT 1;
-  SELECT id INTO v_acc_b FROM public.accounts WHERE id <> v_acc_a ORDER BY created_at ASC LIMIT 1;
-  IF v_acc_a IS NULL THEN
-    INSERT INTO public.accounts (name, email) VALUES ('Mfg Test A', 'mfg-a@atrium.test') RETURNING id INTO v_acc_a;
-  END IF;
-  IF v_acc_b IS NULL THEN
-    INSERT INTO public.accounts (name, email) VALUES ('Mfg Test B', 'mfg-b@atrium.test') RETURNING id INTO v_acc_b;
-  END IF;
+  v_acc_a := v_user_a;
+  v_acc_b := v_user_b;
 
-  INSERT INTO public.businesses (account_id, name, vertical)
+  INSERT INTO public.businesses (account_id, name, category)
   VALUES (v_acc_a, 'Atelier Atlas Test', 'manufacturing_production') RETURNING id INTO v_biz_a;
-  INSERT INTO public.businesses (account_id, name, vertical)
+  INSERT INTO public.businesses (account_id, name, category)
   VALUES (v_acc_b, 'Usine Concurrent Test', 'manufacturing_production') RETURNING id INTO v_biz_b;
 
-  INSERT INTO public.branches (account_id, business_id, name, is_main)
-  VALUES (v_acc_a, v_biz_a, 'Usine Rouiba', true) RETURNING id INTO v_br_a;
-  INSERT INTO public.branches (account_id, business_id, name, is_main)
-  VALUES (v_acc_b, v_biz_b, 'Usine Sétif', true) RETURNING id INTO v_br_b;
+  INSERT INTO public.branches (account_id, business_id, name, code, is_main_branch)
+  VALUES (v_acc_a, v_biz_a, 'Usine Rouiba', 'MFG-A', true) RETURNING id INTO v_br_a;
+  INSERT INTO public.branches (account_id, business_id, name, code, is_main_branch)
+  VALUES (v_acc_b, v_biz_b, 'Usine Sétif', 'MFG-B', true) RETURNING id INTO v_br_b;
 
   INSERT INTO public.staff (account_id, business_id, branch_id, auth_user_id, full_name, role, status)
   VALUES
@@ -2933,8 +2920,8 @@ DECLARE
   v_biz_b uuid;
   v_br_a uuid;
   v_br_b uuid;
-  v_user_a uuid := '00000000-0000-0000-0000-000000001011'::uuid;
-  v_user_b uuid := '00000000-0000-0000-0000-000000001012'::uuid;
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001'::uuid;
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002'::uuid;
   v_matter_id uuid := gen_random_uuid();
   v_dl_id uuid := gen_random_uuid();
   v_te_id uuid := gen_random_uuid();
@@ -2953,24 +2940,18 @@ DECLARE
   v_bal bigint;
   v_billed boolean;
 BEGIN
-  SELECT id INTO v_acc_a FROM public.accounts ORDER BY created_at ASC LIMIT 1;
-  SELECT id INTO v_acc_b FROM public.accounts WHERE id <> v_acc_a ORDER BY created_at ASC LIMIT 1;
-  IF v_acc_a IS NULL THEN
-    INSERT INTO public.accounts (name, email) VALUES ('Legal Test A', 'legal-a@atrium.test') RETURNING id INTO v_acc_a;
-  END IF;
-  IF v_acc_b IS NULL THEN
-    INSERT INTO public.accounts (name, email) VALUES ('Legal Test B', 'legal-b@atrium.test') RETURNING id INTO v_acc_b;
-  END IF;
+  v_acc_a := v_user_a;
+  v_acc_b := v_user_b;
 
-  INSERT INTO public.businesses (account_id, name, vertical)
+  INSERT INTO public.businesses (account_id, name, category)
   VALUES (v_acc_a, 'Cabinet Maître Benali Test', 'legal_accounting') RETURNING id INTO v_biz_a;
-  INSERT INTO public.businesses (account_id, name, vertical)
+  INSERT INTO public.businesses (account_id, name, category)
   VALUES (v_acc_b, 'Étude Concurrent Test', 'legal_accounting') RETURNING id INTO v_biz_b;
 
-  INSERT INTO public.branches (account_id, business_id, name, is_main)
-  VALUES (v_acc_a, v_biz_a, 'Cabinet Alger Centre', true) RETURNING id INTO v_br_a;
-  INSERT INTO public.branches (account_id, business_id, name, is_main)
-  VALUES (v_acc_b, v_biz_b, 'Cabinet Oran', true) RETURNING id INTO v_br_b;
+  INSERT INTO public.branches (account_id, business_id, name, code, is_main_branch)
+  VALUES (v_acc_a, v_biz_a, 'Cabinet Alger Centre', 'LEG-A', true) RETURNING id INTO v_br_a;
+  INSERT INTO public.branches (account_id, business_id, name, code, is_main_branch)
+  VALUES (v_acc_b, v_biz_b, 'Cabinet Oran', 'LEG-B', true) RETURNING id INTO v_br_b;
 
   INSERT INTO public.staff (account_id, business_id, branch_id, auth_user_id, full_name, role, status)
   VALUES
@@ -3135,10 +3116,10 @@ END $$;
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
-  v_acc_a uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1';
-  v_acc_b uuid := 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2';
-  v_user_a uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
-  v_user_b uuid := 'bbbbbbbb-0000-0000-0000-000000000002';
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_user_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
   v_biz_a uuid;
   v_br_a uuid;
   v_driver_id uuid := gen_random_uuid();
@@ -3343,18 +3324,12 @@ DECLARE
   v_proj public.btp_projects%ROWTYPE;
   v_pour public.btp_concrete_pours%ROWTYPE;
 BEGIN
-  SELECT account_id, id INTO v_acc_a, v_user_a FROM public.users WHERE account_id IS NOT NULL ORDER BY created_at ASC LIMIT 1;
-  SELECT account_id, id INTO v_acc_b, v_user_b FROM public.users WHERE account_id IS NOT NULL AND account_id IS DISTINCT FROM v_acc_a ORDER BY created_at ASC LIMIT 1;
-  SELECT b.id, br.id INTO v_biz_a, v_br_a
-  FROM public.businesses b
-  JOIN public.branches br ON br.business_id = b.id
-  WHERE b.account_id = v_acc_a
-  LIMIT 1;
-
-  IF v_acc_a IS NULL OR v_acc_b IS NULL OR v_biz_a IS NULL OR v_br_a IS NULL THEN
-    RAISE NOTICE 'Skipping Section 33: seed accounts/branches not found';
-    RETURN;
-  END IF;
+  v_acc_a  := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b  := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_user_a := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a  := '11111111-0000-4000-8000-000000000001';
+  v_br_a   := '33333333-0000-4000-8000-000000000001';
 
   INSERT INTO public.btp_projects (
     id, account_id, business_id, branch_id, project_code, title, client_name,
@@ -3583,12 +3558,9 @@ BEGIN
   RESET ROLE;
 END $$;
 
-ROLLBACK;
-
 -- ============================================================================
 -- Section 34: Phase 3 Step 16 (7.16 agriculture_farming) Depth, RLS & Edge-Case Guards
 -- ============================================================================
-BEGIN;
 
 DO $$
 DECLARE
@@ -3613,18 +3585,12 @@ DECLARE
   v_mv public.agri_stock_movements;
   v_milk public.agri_milking_logs;
 BEGIN
-  SELECT account_id, auth_user_id INTO v_acc_a, v_user_a FROM public.staff WHERE deleted_at IS NULL ORDER BY created_at LIMIT 1;
-  SELECT account_id, auth_user_id INTO v_acc_b, v_user_b FROM public.staff WHERE account_id <> v_acc_a AND deleted_at IS NULL ORDER BY created_at LIMIT 1;
-  SELECT b.id, br.id INTO v_biz_a, v_br_a
-  FROM public.businesses b
-  JOIN public.branches br ON br.business_id = b.id
-  WHERE b.account_id = v_acc_a
-  LIMIT 1;
-
-  IF v_acc_a IS NULL OR v_acc_b IS NULL OR v_biz_a IS NULL OR v_br_a IS NULL THEN
-    RAISE NOTICE 'Skipping Section 34: seed accounts/branches not found';
-    RETURN;
-  END IF;
+  v_acc_a  := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b  := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_user_a := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_user_b := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a  := '11111111-0000-4000-8000-000000000001';
+  v_br_a   := '33333333-0000-4000-8000-000000000001';
 
   INSERT INTO public.agri_parcels (
     id, account_id, business_id, branch_id, parcel_code, name, surface_hectares,
