@@ -73,6 +73,8 @@ describe('staticMigrationLint: Migrations, Paired Rollbacks & SQL Harness Parity
       'utf8'
     );
     expect(restoreScript).toContain('pg_restore');
+    expect(restoreScript).toContain('IS_FRESH_EPHEMERAL_DB');
+    expect(restoreScript).toContain('HAS_EXISTING_TABLES');
     expect(restoreScript).toContain('fn_enforce_optimistic_version');
     expect(restoreScript).toContain('deleted_at IS NULL');
 

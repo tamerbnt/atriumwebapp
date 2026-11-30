@@ -73,10 +73,12 @@ if [[ "$BACKUP_FILE" == *.enc ]]; then
 fi
 
 TARGET_DB_URL="${RESTORE_DATABASE_URL:-}"
+IS_FRESH_EPHEMERAL_DB=false
 if [[ -z "$TARGET_DB_URL" ]]; then
   EPHEMERAL_DB_NAME="atrium_drill_$(date -u +%Y%m%d%H%M%S)_$$"
   echo "[restore-drill] Creating ephemeral staging DB ${EPHEMERAL_DB_NAME}"
   psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"${EPHEMERAL_DB_NAME}\";"
+  IS_FRESH_EPHEMERAL_DB=true
   # Replace database path in ADMIN_DATABASE_URL
   BASE_URL="${ADMIN_DATABASE_URL%%\?*}"
   QUERY_PART=""
@@ -87,14 +89,22 @@ if [[ -z "$TARGET_DB_URL" ]]; then
 fi
 
 echo "[restore-drill] Restoring archive into target database"
-pg_restore \
-  --no-owner \
-  --no-privileges \
-  --clean \
-  --if-exists \
-  --exit-on-error \
-  --dbname="$TARGET_DB_URL" \
-  "$SOURCE_DUMP"
+PG_RESTORE_ARGS=(
+  --no-owner
+  --no-privileges
+  --exit-on-error
+  --dbname="$TARGET_DB_URL"
+)
+if [[ "$IS_FRESH_EPHEMERAL_DB" != "true" ]]; then
+  # Only pass --clean --if-exists when the target database already has tables;
+  # on an empty database, pg_restore --clean --if-exists fails on DROP TRIGGER/POLICY/CONSTRAINT ON missing relations.
+  HAS_EXISTING_TABLES="$(psql "$TARGET_DB_URL" -tAc "SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public');" 2>/dev/null || echo 'f')"
+  if [[ "$HAS_EXISTING_TABLES" == "t" ]]; then
+    PG_RESTORE_ARGS+=(--clean --if-exists)
+  fi
+fi
+
+pg_restore "${PG_RESTORE_ARGS[@]}" "$SOURCE_DUMP"
 
 echo "[restore-drill] Running post-restore enterprise invariant assertions"
 psql "$TARGET_DB_URL" -v ON_ERROR_STOP=1 <<'SQL'
