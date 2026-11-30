@@ -20,6 +20,10 @@ DROP TABLE IF EXISTS public.mfg_machine_maintenance;
 DROP TABLE IF EXISTS public.mfg_finished_goods;
 DROP TABLE IF EXISTS public.mfg_alerts;
 
+DROP FUNCTION IF EXISTS public.fn_enforce_updated_at();
+
+DROP FUNCTION IF EXISTS public.fn_enforce_updated_at();
+
 ALTER TABLE public.mfg_workstations
   DROP COLUMN IF EXISTS version,
   DROP COLUMN IF EXISTS next_maintenance_due_date,

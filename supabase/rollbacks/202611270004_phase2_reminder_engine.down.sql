@@ -4,6 +4,8 @@ BEGIN;
 DROP FUNCTION IF EXISTS public.dispatch_reminder_idempotent(
   uuid, uuid, uuid, uuid, text, text, text, text, uuid, text, text, text, text, text, timestamptz, uuid, text, text
 );
+DROP FUNCTION IF EXISTS public.is_business_member(uuid);
+DROP FUNCTION IF EXISTS public.is_business_member(uuid);
 
 DROP POLICY IF EXISTS "reminder_delivery_logs_tenant_access" ON public.reminder_delivery_logs;
 DROP INDEX IF EXISTS public.idx_reminder_delivery_business_date;

@@ -159,6 +159,39 @@ CREATE POLICY "reminder_delivery_logs_tenant_access"
 --   Enforces caller membership, opt-out guard, quiet-hours deferral, and
 --   strict at-most-once delivery per (business_id, idempotency_key).
 -- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.is_business_member(p_business_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    p_business_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.businesses b
+      WHERE b.id = p_business_id
+        AND b.deleted_at IS NULL
+        AND b.account_id = public.get_auth_account_id()
+        AND (
+          b.account_id = auth.uid()
+          OR public.is_tenant_admin()
+          OR EXISTS (
+            SELECT 1
+            FROM public.branches br
+            WHERE br.business_id = b.id
+              AND br.is_active = true
+              AND br.deleted_at IS NULL
+              AND public.can_access_branch(br.id)
+          )
+        )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_business_member(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_business_member(uuid) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.dispatch_reminder_idempotent(
   p_id uuid,
   p_business_id uuid,

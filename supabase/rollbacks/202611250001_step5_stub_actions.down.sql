@@ -35,3 +35,5 @@ DROP TRIGGER IF EXISTS trg_gym_class_enrollments_updated_at ON public.gym_class_
 DROP INDEX IF EXISTS public.idx_gym_class_enrollments_event;
 DROP INDEX IF EXISTS public.uq_gym_class_enrollments_active;
 DROP TABLE IF EXISTS public.gym_class_enrollments;
+
+DROP FUNCTION IF EXISTS public.set_updated_at();

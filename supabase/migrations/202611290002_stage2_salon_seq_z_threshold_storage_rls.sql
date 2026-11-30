@@ -51,6 +51,8 @@ ALTER TABLE public.sequence_counters
       'proforma',
       'payment',
       'journal_entry',
+      'wms_transfer',
+      'wms_cycle_count',
       'quittance',
       're_mandate',
       're_lease',
@@ -129,6 +131,8 @@ AS $$
     WHEN 'proforma' THEN 'PRO'
     WHEN 'payment' THEN 'REG'
     WHEN 'journal_entry' THEN 'EC'
+    WHEN 'wms_transfer' THEN 'TRF'
+    WHEN 'wms_cycle_count' THEN 'INV'
     WHEN 'quittance' THEN 'QTC'
     WHEN 're_mandate' THEN 'MND'
     WHEN 're_lease' THEN 'BAIL'
@@ -195,7 +199,7 @@ BEGIN
   IF p_doc_type NOT IN (
     'z_report', 'walk_in_ticket', 'deposit_receipt', 'salon_ticket', 'payroll_run', 'ncr', 'inspection',
     'quote', 'order', 'delivery_note', 'invoice', 'credit_note', 'receipt', 'proforma',
-    'payment', 'journal_entry',
+    'payment', 'journal_entry', 'wms_transfer', 'wms_cycle_count',
     'quittance', 're_mandate', 're_lease', 're_fund_call',
     'mfg_alert', 'mfg_maint', 'mfg_fg_lot', 'mfg_cut',
     'legal_inv', 'legal_bailiff', 'legal_arb', 'legal_tpl', 'legal_ledger',

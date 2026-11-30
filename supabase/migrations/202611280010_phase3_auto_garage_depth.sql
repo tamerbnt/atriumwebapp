@@ -56,7 +56,7 @@ ALTER TABLE public.garage_work_orders
   ADD COLUMN IF NOT EXISTS reopen_reason text,
   ADD COLUMN IF NOT EXISTS reopened_at timestamptz,
   ADD COLUMN IF NOT EXISTS unified_document_id uuid REFERENCES public.unified_documents(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.scf_journal_entries(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.journal_entries(id) ON DELETE SET NULL;
 
 -- 3) Extend garage_parts, garage_suppliers & garage_purchase_orders (Fix 5.2 real purchasing)
 ALTER TABLE public.garage_parts

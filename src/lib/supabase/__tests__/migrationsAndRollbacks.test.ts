@@ -1120,6 +1120,35 @@ describe('staticMigrationLint: Migrations, Paired Rollbacks & SQL Harness Parity
     expect(rlsHarness).toContain("'salon_ticket'");
     expect(rlsHarness).toContain('neg_variance_pin_threshold_centimes');
   });
+
+  it('staticMigrationLint: verifies CI sequential helper parity and valid journal_entries FKs without touching 202611260001/0002', () => {
+    const m25 = fs.readFileSync(path.join(MIGRATIONS_DIR, '202611250001_step5_stub_actions.sql'), 'utf8');
+    const m27_4 = fs.readFileSync(path.join(MIGRATIONS_DIR, '202611270004_phase2_reminder_engine.sql'), 'utf8');
+    const m27_7 = fs.readFileSync(path.join(MIGRATIONS_DIR, '202611270007_phase2_rbac_rls.sql'), 'utf8');
+    const m28_9 = fs.readFileSync(path.join(MIGRATIONS_DIR, '202611280009_phase3_medical_depth.sql'), 'utf8');
+    const m28_10 = fs.readFileSync(path.join(MIGRATIONS_DIR, '202611280010_phase3_auto_garage_depth.sql'), 'utf8');
+    const m28_12 = fs.readFileSync(path.join(MIGRATIONS_DIR, '202611280012_phase3_manufacturing_depth.sql'), 'utf8');
+
+    expect(m25).toContain('CREATE OR REPLACE FUNCTION public.set_updated_at()');
+    expect(m27_4).toContain('CREATE OR REPLACE FUNCTION public.is_business_member(');
+    expect(m27_7).toContain('CREATE OR REPLACE FUNCTION public.has_business_access(');
+    expect(m27_7).toContain('CREATE OR REPLACE FUNCTION public.has_branch_access(');
+    expect(m28_9).toContain('CREATE OR REPLACE FUNCTION public.is_tenant_branch_member(');
+    expect(m28_9).toContain('CREATE OR REPLACE FUNCTION public.fn_set_updated_at()');
+    expect(m28_9).toContain('CREATE OR REPLACE FUNCTION public.fn_bump_version()');
+    expect(m28_12).toContain('CREATE OR REPLACE FUNCTION public.fn_enforce_updated_at()');
+
+    expect(m28_9).not.toContain('REFERENCES public.scf_journal_entries');
+    expect(m28_10).not.toContain('REFERENCES public.scf_journal_entries');
+    expect(m28_9).toContain('REFERENCES public.journal_entries(id)');
+    expect(m28_10).toContain('REFERENCES public.journal_entries(id)');
+
+    const rlsHarness = fs.readFileSync(
+      path.join(ROOT_DIR, 'scripts', 'db', 'test_rls_rpc_triggers.sql'),
+      'utf8'
+    );
+    expect(rlsHarness).toContain('37. CI Parity — Migration Helper Functions & journal_entries FKs');
+  });
 });
 
 

@@ -3536,6 +3536,53 @@ BEGIN
   RESET ROLE;
 END $$;
 
+-- ============================================================================
+-- 37. CI Parity — Migration Helper Functions & journal_entries FKs
+-- ============================================================================
+DO $$
+DECLARE
+  v_acc_a uuid := 'aaaaaaaa-0000-4000-8000-000000000001';
+  v_acc_b uuid := 'bbbbbbbb-0000-4000-8000-000000000002';
+  v_biz_a uuid := '11111111-0000-4000-8000-000000000001';
+  v_br_a  uuid := '33333333-0000-4000-8000-000000000001';
+  v_fn    text;
+BEGIN
+  FOREACH v_fn IN ARRAY ARRAY[
+    'set_updated_at()',
+    'is_business_member(uuid)',
+    'has_business_access(uuid)',
+    'has_branch_access(uuid, uuid)',
+    'is_tenant_branch_member(uuid, uuid)',
+    'fn_set_updated_at()',
+    'fn_bump_version()',
+    'fn_enforce_updated_at()'
+  ]
+  LOOP
+    IF to_regprocedure('public.' || v_fn) IS NULL THEN
+      RAISE EXCEPTION 'Missing required migration helper function: public.%', v_fn;
+    END IF;
+  END LOOP;
+
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claim.sub', v_acc_a::text, true);
+  IF NOT public.is_business_member(v_biz_a)
+     OR NOT public.has_business_access(v_biz_a)
+     OR NOT public.has_branch_access(v_biz_a, v_br_a)
+     OR NOT public.is_tenant_branch_member(v_biz_a, v_br_a) THEN
+    RAISE EXCEPTION 'Tenant A helper access checks unexpectedly returned false';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', v_acc_b::text, true);
+  IF public.is_business_member(v_biz_a)
+     OR public.has_business_access(v_biz_a)
+     OR public.has_branch_access(v_biz_a, v_br_a)
+     OR public.is_tenant_branch_member(v_biz_a, v_br_a) THEN
+    RAISE EXCEPTION 'Tenant B unexpectedly granted access to Tenant A business/branch';
+  END IF;
+
+  RESET ROLE;
+END $$;
+
 ROLLBACK;
 
 -- ============================================================================

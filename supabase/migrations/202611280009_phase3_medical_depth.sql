@@ -42,7 +42,7 @@ ALTER TABLE public.medical_consultations
   ADD COLUMN IF NOT EXISTS is_paid boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'Cash',
   ADD COLUMN IF NOT EXISTS unified_document_id uuid REFERENCES public.unified_documents(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.scf_journal_entries(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS journal_entry_id uuid REFERENCES public.journal_entries(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS allergy_override_confirmed boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS allergy_override_reason text,
   ADD COLUMN IF NOT EXISTS prescription_metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
@@ -187,7 +187,60 @@ CREATE INDEX IF NOT EXISTS idx_medical_cash_closures_branch_date
   ON public.medical_cash_closures (business_id, branch_id, closure_date DESC)
   WHERE deleted_at IS NULL;
 
--- 10) RLS + updated_at/version triggers for new tables
+-- 10) Helper functions + RLS + updated_at/version triggers for new tables
+CREATE OR REPLACE FUNCTION public.is_tenant_branch_member(p_business_id uuid, p_branch_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    p_business_id IS NOT NULL
+    AND p_branch_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.branches br
+      JOIN public.businesses b ON b.id = br.business_id
+      WHERE br.id = p_branch_id
+        AND br.business_id = p_business_id
+        AND br.account_id = public.get_auth_account_id()
+        AND br.is_active = true
+        AND br.deleted_at IS NULL
+        AND b.deleted_at IS NULL
+    )
+    AND public.can_access_branch(p_branch_id);
+$$;
+
+REVOKE ALL ON FUNCTION public.is_tenant_branch_member(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_tenant_branch_member(uuid, uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.fn_set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.fn_bump_version()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.version IS NOT NULL AND OLD.version IS NOT NULL AND NEW.version < OLD.version THEN
+    RAISE EXCEPTION 'CONFLICT_STALE_VERSION: expected version %, current version %', NEW.version, OLD.version
+      USING ERRCODE = '40001';
+  END IF;
+  NEW.version := COALESCE(OLD.version, 0) + 1;
+  RETURN NEW;
+END;
+$$;
+
 DO $$
 DECLARE
   t text;

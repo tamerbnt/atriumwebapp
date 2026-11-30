@@ -168,6 +168,126 @@ $$;
 REVOKE ALL ON FUNCTION public.can_rbac(uuid, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.can_rbac(uuid, text, text) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.has_business_access(p_business_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    p_business_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.businesses b
+      WHERE b.id = p_business_id
+        AND b.deleted_at IS NULL
+        AND b.account_id = public.get_auth_account_id()
+        AND (
+          b.account_id = auth.uid()
+          OR public.is_tenant_admin()
+          OR EXISTS (
+            SELECT 1
+            FROM public.branches br
+            WHERE br.business_id = b.id
+              AND br.is_active = true
+              AND br.deleted_at IS NULL
+              AND public.can_access_branch(br.id)
+          )
+        )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.has_business_access(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_business_access(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.has_branch_access(p_business_id uuid, p_branch_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    p_business_id IS NOT NULL
+    AND p_branch_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.branches br
+      JOIN public.businesses b ON b.id = br.business_id
+      WHERE br.id = p_branch_id
+        AND br.business_id = p_business_id
+        AND br.account_id = public.get_auth_account_id()
+        AND br.is_active = true
+        AND br.deleted_at IS NULL
+        AND b.deleted_at IS NULL
+    )
+    AND public.can_access_branch(p_branch_id);
+$$;
+
+REVOKE ALL ON FUNCTION public.has_branch_access(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_branch_access(uuid, uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.has_business_access(p_business_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    p_business_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.businesses b
+      WHERE b.id = p_business_id
+        AND b.deleted_at IS NULL
+        AND b.account_id = public.get_auth_account_id()
+        AND (
+          b.account_id = auth.uid()
+          OR public.is_tenant_admin()
+          OR EXISTS (
+            SELECT 1
+            FROM public.branches br
+            WHERE br.business_id = b.id
+              AND br.is_active = true
+              AND br.deleted_at IS NULL
+              AND public.can_access_branch(br.id)
+          )
+        )
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.has_business_access(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_business_access(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.has_branch_access(p_business_id uuid, p_branch_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT
+    p_business_id IS NOT NULL
+    AND p_branch_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.branches br
+      JOIN public.businesses b ON b.id = br.business_id
+      WHERE br.id = p_branch_id
+        AND br.business_id = p_business_id
+        AND br.account_id = public.get_auth_account_id()
+        AND br.is_active = true
+        AND br.deleted_at IS NULL
+        AND b.deleted_at IS NULL
+    )
+    AND public.can_access_branch(p_branch_id);
+$$;
+
+REVOKE ALL ON FUNCTION public.has_branch_access(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.has_branch_access(uuid, uuid) TO authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 6.8c Workspace Security Policy (Owner 2FA, Session Timeout, PIN Lockout)
 -- ----------------------------------------------------------------------------

@@ -15,6 +15,10 @@ DROP TABLE IF EXISTS public.medical_doctor_payouts;
 DROP TABLE IF EXISTS public.medical_chifa_bordereaux;
 DROP TABLE IF EXISTS public.medical_ngap_acts;
 
+DROP FUNCTION IF EXISTS public.fn_bump_version();
+DROP FUNCTION IF EXISTS public.fn_set_updated_at();
+DROP FUNCTION IF EXISTS public.is_tenant_branch_member(uuid, uuid);
+
 ALTER TABLE public.medical_invoices
   DROP COLUMN IF EXISTS journal_entry_id,
   DROP COLUMN IF EXISTS unified_document_id,

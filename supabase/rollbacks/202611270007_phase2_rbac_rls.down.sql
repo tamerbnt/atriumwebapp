@@ -33,6 +33,8 @@ END $$;
 
 DROP FUNCTION IF EXISTS public.process_data_subject_request(uuid, text, jsonb, text);
 DROP FUNCTION IF EXISTS public.log_sensitive_read_event(uuid, uuid, text, text, text, text, timestamptz);
+DROP FUNCTION IF EXISTS public.has_branch_access(uuid, uuid);
+DROP FUNCTION IF EXISTS public.has_business_access(uuid);
 DROP FUNCTION IF EXISTS public.can_rbac(uuid, text, text);
 
 DROP TABLE IF EXISTS public.data_subject_requests CASCADE;

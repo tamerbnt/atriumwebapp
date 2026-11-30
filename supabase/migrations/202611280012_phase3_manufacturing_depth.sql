@@ -752,6 +752,17 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 12) Enable RLS + Tenant+Branch Policies + Triggers on New Tables
 -- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.fn_enforce_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
 DO $$
 DECLARE
   t text;

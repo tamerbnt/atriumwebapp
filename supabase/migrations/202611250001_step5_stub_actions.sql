@@ -6,6 +6,17 @@
 --        3.12 (mfg_ncr_records + mfg_scrap_with_ncr atomic RPC, CMUP held)
 -- ============================================================================
 
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
 -- ----------------------------------------------------------------------------
 -- 1. Gym Class Enrollments (3.4) & Schedule Coach Confirmation (3.5)
 -- ----------------------------------------------------------------------------
