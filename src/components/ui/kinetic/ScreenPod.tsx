@@ -114,22 +114,25 @@ export const ScreenPod: React.FC<ScreenPodProps> = React.memo(
     const isCollapsed = Boolean(isExpanded && focusCtx?.collapsedPodIds.has(podId));
     const isExpandedActive = Boolean(isExpanded && !isCollapsed);
 
+    const registerPod = focusCtx?.registerPod;
+    const unregisterPod = focusCtx?.unregisterPod;
+
     useLayoutEffect(() => {
-      if (!focusCtx) return;
-      focusCtx.registerPod(podId, {
+      if (!registerPod) return;
+      registerPod(podId, {
         el: isCollapsed ? null : outerRef.current,
         hasToolbar,
         podRole,
         collapsibleWhenExpanded,
       });
-    }, [focusCtx, podId, isCollapsed, hasToolbar, podRole, collapsibleWhenExpanded]);
+    }, [registerPod, podId, isCollapsed, hasToolbar, podRole, collapsibleWhenExpanded]);
 
     useLayoutEffect(() => {
-      if (!focusCtx) return;
+      if (!unregisterPod) return;
       return () => {
-        focusCtx.unregisterPod(podId);
+        unregisterPod(podId);
       };
-    }, [focusCtx, podId]);
+    }, [unregisterPod, podId]);
 
     if (isCollapsed) {
       return null;

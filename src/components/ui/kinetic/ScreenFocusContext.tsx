@@ -176,46 +176,58 @@ export const ScreenFocusProvider: React.FC<{
   const [collapsedPodIds, setCollapsedPodIds] = useState<Set<string>>(
     () => new Set()
   );
+  const prevExpandedActivePodRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     if (!isExpanded || !activeListPodId) {
+      prevExpandedActivePodRef.current = null;
       setCollapsedPodIds((prev) => (prev.size === 0 ? prev : new Set()));
       return;
     }
+
+    const sameExpandedPod = prevExpandedActivePodRef.current === activeListPodId;
+    prevExpandedActivePodRef.current = activeListPodId;
 
     const activeMeta = podRefs.current.get(activeListPodId);
     const activeRect = activeMeta?.el?.isConnected
       ? activeMeta.el.getBoundingClientRect()
       : null;
 
-    const next = new Set<string>();
-    podRefs.current.forEach((meta, id) => {
-      if (id === activeListPodId) return;
-      if (meta.collapsibleWhenExpanded === true) {
-        next.add(id);
-        return;
-      }
-      if (meta.collapsibleWhenExpanded === false || meta.hasToolbar) return;
-
-      // Auto-collapse auxiliary non-toolbar pods strictly stacked ABOVE the active list pod
-      // (never collapse side-by-side grid siblings like scanner + live log on FrontDeskKiosk)
-      if (
-        meta.el?.isConnected &&
-        activeRect &&
-        meta.order < (activeMeta?.order ?? Infinity)
-      ) {
-        const auxRect = meta.el.getBoundingClientRect();
-        const isVerticallyAbove =
-          auxRect.height > 0 &&
-          auxRect.bottom <= activeRect.top + 24 &&
-          Math.abs(auxRect.top - activeRect.top) > 36;
-        if (isVerticallyAbove || meta.podRole === 'auxiliary') {
-          next.add(id);
-        }
-      }
-    });
-
     setCollapsedPodIds((prev) => {
+      const next = new Set<string>();
+      podRefs.current.forEach((meta, id) => {
+        if (id === activeListPodId) return;
+        if (meta.collapsibleWhenExpanded === true) {
+          next.add(id);
+          return;
+        }
+        if (meta.collapsibleWhenExpanded === false || meta.hasToolbar) return;
+
+        // Preserve already-collapsed pods for the same active expanded pod so
+        // returning null (el === null) does not bounce them back into mounting.
+        if (sameExpandedPod && prev.has(id)) {
+          next.add(id);
+          return;
+        }
+
+        // Auto-collapse auxiliary non-toolbar pods strictly stacked ABOVE the active list pod
+        // (never collapse side-by-side grid siblings like scanner + live log on FrontDeskKiosk)
+        if (
+          meta.el?.isConnected &&
+          activeRect &&
+          meta.order < (activeMeta?.order ?? Infinity)
+        ) {
+          const auxRect = meta.el.getBoundingClientRect();
+          const isVerticallyAbove =
+            auxRect.height > 0 &&
+            auxRect.bottom <= activeRect.top + 24 &&
+            Math.abs(auxRect.top - activeRect.top) > 36;
+          if (isVerticallyAbove || meta.podRole === 'auxiliary') {
+            next.add(id);
+          }
+        }
+      });
+
       if (prev.size === next.size) {
         let same = true;
         prev.forEach((v) => {

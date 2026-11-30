@@ -2493,11 +2493,35 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   border-radius: var(--r);
   background: #F4EFEA;
 }
+.d.seg-surface-white {
+  background: #FFFFFF;
+}
 [data-theme="dark"] .d,
 [data-atrium-theme="dark"] .d,
 .dark .d {
   background: #242220;
   --sq-stroke: var(--sq-css-ctl, rgba(255, 255, 255, 0.135));
+}
+[data-theme="dark"] .d.seg-surface-white,
+[data-atrium-theme="dark"] .d.seg-surface-white,
+.dark .d.seg-surface-white {
+  background: #22201E;
+}
+.toolbar-white-btn.toolbar-white-btn {
+  --b: #FFFFFF;
+}
+.toolbar-white-btn.toolbar-white-btn:hover {
+  --b: #FBF8F5;
+}
+[data-theme="dark"] .toolbar-white-btn.toolbar-white-btn,
+[data-atrium-theme="dark"] .toolbar-white-btn.toolbar-white-btn,
+.dark .toolbar-white-btn.toolbar-white-btn {
+  --b: #22201E;
+}
+[data-theme="dark"] .toolbar-white-btn.toolbar-white-btn:hover,
+[data-atrium-theme="dark"] .toolbar-white-btn.toolbar-white-btn:hover,
+.dark .toolbar-white-btn.toolbar-white-btn:hover {
+  --b: #2B2825;
 }
 .d[data-atr-size="sm"] {
   --h: var(--seg-m-h, 32px);

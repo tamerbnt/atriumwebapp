@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { LivePopoverPanel, popoverClasses } from './LivePopoverPanel';
 
 export type LiveMenuItem =
@@ -41,15 +41,19 @@ export function LiveDropdownMenu({
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
 
-  const handleSetRef = (el: HTMLElement | null) => {
+  const handleSetRef = useCallback((el: HTMLElement | null) => {
     triggerRef.current = el;
-    setAnchorEl(el);
-  };
+    setAnchorEl((prev) => (prev === el ? prev : el));
+  }, []);
 
-  const handleToggle = (e: React.MouseEvent) => {
+  const handleToggle = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     setOpen((prev) => !prev);
-  };
+  }, []);
+
+  const handleRequestClose = useCallback(() => {
+    setOpen(false);
+  }, []);
 
   const handleItemClick = (item: Extract<LiveMenuItem, { id: string }>) => {
     if (item.disabled) return;
@@ -78,7 +82,7 @@ export function LiveDropdownMenu({
         placement={placement}
         width="menu"
         focus="first"
-        onRequestClose={() => setOpen(false)}
+        onRequestClose={handleRequestClose}
       >
         {items.map((item, idx) => {
           if ('type' in item && item.type === 'separator') {

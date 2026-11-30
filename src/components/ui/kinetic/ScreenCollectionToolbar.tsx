@@ -236,6 +236,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             <div className="shrink-0">
               <LiveSegmentedControl
                 size="md"
+                className="seg-surface-white"
                 options={statusOptions}
                 value={statusValue ?? String(statusOptions[0]?.value ?? '')}
                 onValueChange={onStatusChange}
@@ -301,6 +302,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             {showViewToggle && (
               <LiveSegmentedControl
                 size="md"
+                className="seg-surface-white"
                 options={viewSwitcherOptions}
                 value={viewMode}
                 onValueChange={(val) => onViewModeChange(val as 'list' | 'grid' | 'calendar')}

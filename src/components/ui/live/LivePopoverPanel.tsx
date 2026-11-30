@@ -57,6 +57,9 @@ export function LivePopoverPanel({
   const closedRef = useRef(onClosed);
   closedRef.current = onClosed;
 
+  const openRef = useRef(open);
+  openRef.current = open;
+
   useEffect(() => {
     if (open) {
       setMounted(true);
@@ -64,11 +67,11 @@ export function LivePopoverPanel({
   }, [open]);
 
   const handleClosed = useCallback(() => {
-    if (!open) {
+    if (!openRef.current) {
       setMounted(false);
     }
     closedRef.current?.();
-  }, [open]);
+  }, []);
 
   const updatePosition = useCallback(() => {
     const panel = panelRef.current;

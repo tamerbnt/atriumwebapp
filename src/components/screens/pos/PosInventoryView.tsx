@@ -896,9 +896,9 @@ export const PosInventoryView: React.FC<any> = () => {
         sortable: true,
         renderCell: (doc) => (
           <div className="t-cap">
-            <div className="font-semibold text-black dark:text-white truncate">{doc.supplierName}</div>
+            <div className="font-semibold text-black dark:text-white truncate">{doc?.supplierName || '—'}</div>
             <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
-              {doc.items.length} {isAr ? 'أصناف محددة' : 'articles commandés'}
+              {Array.isArray(doc?.items) ? doc.items.length : 0} {isAr ? 'أصناف محددة' : 'articles commandés'}
             </div>
           </div>
         ),
@@ -926,7 +926,7 @@ export const PosInventoryView: React.FC<any> = () => {
         sortable: true,
         renderCell: (doc) => (
           <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
-            {formatMoney(doc.totalTtc)}
+            {formatMoney(doc?.totalTtc ?? 0)}
           </span>
         ),
       },
@@ -1394,7 +1394,7 @@ export const PosInventoryView: React.FC<any> = () => {
                   statusLabel: isReceived ? (isAr ? 'تم الاستلام' : 'Réceptionné') : isAr ? 'قيد التوريد' : 'En commande',
                   statusVariant: isReceived ? 'active' : 'info',
                   metricPrimary: formatMoney(doc.totalTtc),
-                  metricSecondary: `${doc.items.length} ${isAr ? 'أصناف' : 'articles'}`,
+                  metricSecondary: `${Array.isArray(doc.items) ? doc.items.length : 0} ${isAr ? 'أصناف' : 'articles'}`,
                   branchName: branchInfo.name,
                   branchCode: branchInfo.code,
                 };
