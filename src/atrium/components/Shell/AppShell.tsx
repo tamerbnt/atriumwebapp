@@ -4,6 +4,7 @@ import { createContext, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { cx, useControllable, useIsoLayoutEffect } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
+import { isShellMotionActive, onShellMotionSettled } from '../../motion/shellGate';
 import { BarBody, PushBody } from './shellBodies';
 import s from './AppShell.module.css';
 
@@ -44,7 +45,7 @@ export interface AppShellProps {
 
 const HIDE_AFTER = 48; // px scrolled down before the bar goes
 const SHOW_AFTER = 24; // px scrolled up before it comes back
-const COOLDOWN = 520; // ms after a move before the next one (the layout settles, no ping-pong)
+const COOLDOWN = 600; // ms after a move before the next one (the layout settles, no ping-pong)
 
 /**
  * The app frame: sidebar rail, top bar, page card.
@@ -68,7 +69,10 @@ export function AppShell({
   const root = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const barBg = useRef<HTMLDivElement>(null);
   const mainFrame = useRef<HTMLDivElement>(null);
+  const mainBg = useRef<HTMLDivElement>(null);
+  const mainViewport = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   const body = useRef<BarBody | null>(null);
   const pushBody = useRef<PushBody | null>(null);
@@ -133,7 +137,14 @@ export function AppShell({
     if (scrollRef) (scrollRef as { current: HTMLElement | null }).current = main.current;
     const b = new BarBody(bar.current, mainFrame.current, root.current, hiddenRef.current);
     body.current = b;
-    const pb = new PushBody(content.current, root.current, sidebarOpenRef.current);
+    const pb = new PushBody(content.current, root.current, sidebarOpenRef.current, {
+      bar: bar.current,
+      barBg: barBg.current,
+      mainFrame: mainFrame.current,
+      mainBg: mainBg.current,
+      mainViewport: mainViewport.current,
+      mainInner: main.current,
+    });
     pushBody.current = pb;
 
     const measure = (forceSnap = false) => {
@@ -157,19 +168,35 @@ export function AppShell({
 
     let ro: ResizeObserver | undefined;
     let measureRaf: number | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(() => {
-        if (measureRaf !== null) return;
-        measureRaf = requestAnimationFrame(() => {
-          measureRaf = null;
-          measure(false);
-        });
+    let pendingMeasure = false;
+    const scheduleMeasure = () => {
+      if (isShellMotionActive()) {
+        pendingMeasure = true;
+        return;
+      }
+      if (measureRaf !== null) return;
+      measureRaf = requestAnimationFrame(() => {
+        measureRaf = null;
+        if (isShellMotionActive()) {
+          pendingMeasure = true;
+          return;
+        }
+        measure(false);
       });
+    };
+    const unsubSettled = onShellMotionSettled(() => {
+      if (!pendingMeasure) return;
+      pendingMeasure = false;
+      measure(false);
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(scheduleMeasure);
       ro.observe(bar.current);
       ro.observe(root.current);
     }
     return () => {
       if (measureRaf !== null) cancelAnimationFrame(measureRaf);
+      unsubSettled();
       ro?.disconnect();
       b.dispose();
       pb.dispose();
@@ -268,13 +295,17 @@ export function AppShell({
         <div ref={content} className={s.content}>
           <div className={s.slot}>
             <div ref={bar} className={s.bar} onFocusCapture={onBarFocus}>
+              <div ref={barBg} className={s.barBg} aria-hidden="true" />
               {topbar}
             </div>
           </div>
           <div ref={mainFrame} className={s.mainFrame} data-sq="app" data-sq-border="solid">
-            <main ref={main} id={mainId} className={s.mainInner} aria-label={mainLabel} tabIndex={-1}>
-              {children}
-            </main>
+            <div ref={mainBg} className={s.mainBg} aria-hidden="true" />
+            <div ref={mainViewport} className={s.mainViewport}>
+              <main ref={main} id={mainId} className={s.mainInner} aria-label={mainLabel} tabIndex={-1}>
+                {children}
+              </main>
+            </div>
           </div>
           {floatingOverlay && (
             <div className={s.floatingOverlay}>

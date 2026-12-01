@@ -1,6 +1,7 @@
 import { Loop, Body, Scheduler } from '../motion/loop';
 import { Spring } from '../motion/spring';
 import { motion, configureMotion, __resetMotionEnvForTests } from '../motion/env';
+import { beginShellMotion, __resetShellGateForTests } from '../motion/shellGate';
 
 /** a hand-cranked requestAnimationFrame */
 function fakeScheduler() {
@@ -61,7 +62,10 @@ class TestBody implements Body {
   }
 }
 
-beforeEach(() => __resetMotionEnvForTests());
+beforeEach(() => {
+  __resetMotionEnvForTests();
+  __resetShellGateForTests();
+});
 
 describe('Loop', () => {
   it('runs nothing until something wakes, and nothing again once everything is at rest', () => {
@@ -185,6 +189,21 @@ describe('Loop', () => {
     it('never downgrades a pinned tier', () => {
       configureMotion({ tier: 'full' });
       runSlow(200, 50);
+      expect(motion.tier).toBe('full');
+    });
+
+    it('shields Frame-0 shell-wake commit spikes from causing premature tier downgrade', () => {
+      const token = {};
+      beginShellMotion(token);
+      const t = fakeScheduler();
+      const loop = new Loop(t.sched);
+      const b = new TestBody(1e9);
+      b.settled = () => false;
+      loop.wake(b);
+      // Frame 1 (wake) + Frame 2 (heavy 90ms Frame-0 commit hitch) followed by 44 fast 16ms frames
+      t.frame(16);
+      t.frame(90);
+      for (let i = 0; i < 44; i++) t.frame(16);
       expect(motion.tier).toBe('full');
     });
   });

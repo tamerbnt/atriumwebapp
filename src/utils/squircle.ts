@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import { squirclePath } from '@/atrium/motion/shapes';
+import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
 import { injectSquircleMaskStyles } from './squircleMasks';
 
 const CSS_MASK_TOKENS = new Set([
@@ -94,7 +95,17 @@ const dirtyQueue = new Set<HTMLElement>();
 let ro: ResizeObserver | null = null;
 let mo: MutationObserver | null = null;
 let rafId: number | null = null;
+let settledUnsub: (() => void) | null = null;
 let rootTokensCache: { smooth: number; tokens: Record<string, number> } | null = null;
+
+function ensureSettledFlushSubscription(): void {
+  if (settledUnsub) return;
+  settledUnsub = onShellMotionSettled(() => {
+    if (dirtyQueue.size > 0) {
+      flushDirtyQueue();
+    }
+  });
+}
 
 function readRootTokens(): { smooth: number; tokens: Record<string, number> } {
   if (rootTokensCache) return rootTokensCache;
@@ -471,6 +482,10 @@ interface PendingWrite {
 function flushDirtyQueue(): void {
   rafId = null;
   if (dirtyQueue.size === 0) return;
+  if (isShellMotionActive()) {
+    ensureSettledFlushSubscription();
+    return;
+  }
 
   const { smooth, tokens } = readRootTokens();
   const writes: PendingWrite[] = [];
@@ -664,6 +679,10 @@ function flushDirtyQueue(): void {
 
 export function enqueueSquircleElement(el: HTMLElement): void {
   dirtyQueue.add(el);
+  if (isShellMotionActive()) {
+    ensureSettledFlushSubscription();
+    return;
+  }
   if (rafId === null && typeof requestAnimationFrame !== 'undefined') {
     rafId = requestAnimationFrame(flushDirtyQueue);
   }
@@ -672,6 +691,10 @@ export function enqueueSquircleElement(el: HTMLElement): void {
 /** Immediately synchronize a single element synchronously (e.g., inside transition frames). */
 export function syncSquircleNow(el: HTMLElement | null): void {
   if (!el || !el.isConnected) return;
+  if (isShellMotionActive()) {
+    enqueueSquircleElement(el);
+    return;
+  }
   ensureSharedSquircleDefs();
   const attr = el.getAttribute('data-sq');
   if (!attr || attr === 'none') {
@@ -888,6 +911,7 @@ let engineInstalled = false;
 export function initSquircleEngine(): void {
   if (engineInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
   engineInstalled = true;
+  ensureSettledFlushSubscription();
   ensureSharedSquircleDefs();
 
   const dpr = Number(window.devicePixelRatio) || 1;

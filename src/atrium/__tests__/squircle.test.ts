@@ -336,5 +336,45 @@ describe('60% squircle DOM overlay engine (syncSquircleNow)', () => {
       cleanup();
     }
   });
+
+  it('defers squircle DOM writes while shellGate is active and flushes synchronously on settle before removing data-shell-moving', async () => {
+    const { beginShellMotion, endShellMotion, __resetShellGateForTests } = await import(
+      '../motion/shellGate'
+    );
+    const { host, attrs, cleanup } = installDomStub({
+      width: '300px',
+      height: '120px',
+      offsetWidth: 300,
+      offsetHeight: 120,
+      borderWidth: 0,
+    });
+    const docAttrs = new Map<string, string>();
+    (globalThis as any).document.documentElement = {
+      setAttribute: (k: string, v: string) => docAttrs.set(k, v),
+      removeAttribute: (k: string) => docAttrs.delete(k),
+    };
+
+    try {
+      __resetShellGateForTests();
+      attrs.set('data-sq', 'card');
+      attrs.set('data-sq-border', 'none');
+
+      const token = {};
+      beginShellMotion(token);
+      expect(docAttrs.has('data-shell-moving')).toBe(true);
+
+      // Should NOT write clipPath mid-flight
+      syncSquircleNow(host);
+      expect(host.style.clipPath).toBeUndefined();
+
+      // Ending shell motion flushes queued element synchronously and clears data-shell-moving
+      endShellMotion(token);
+      expect(docAttrs.has('data-shell-moving')).toBe(false);
+      expect(host.style.clipPath).toMatch(/^path\('/);
+    } finally {
+      __resetShellGateForTests();
+      cleanup();
+    }
+  });
 });
 

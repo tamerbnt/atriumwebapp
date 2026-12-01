@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { useTranslation } from '../../utils/useTranslation';
+import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
 
 export interface ScrollJumpPillProps {
   /** Optional target scroll container ref. If omitted, targets targetContainerId or #main-content-scroll */
@@ -119,10 +120,27 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
     const container = getContainer();
     if (!container) return;
 
+    let pendingResize = false;
     const onScrollOrResize = () => {
+      if (isShellMotionActive()) {
+        pendingResize = true;
+        return;
+      }
       if (rafIdRef.current !== null) return;
-      rafIdRef.current = requestAnimationFrame(updateMetrics);
+      rafIdRef.current = requestAnimationFrame(() => {
+        if (isShellMotionActive()) {
+          rafIdRef.current = null;
+          pendingResize = true;
+          return;
+        }
+        updateMetrics();
+      });
     };
+    const unsubShell = onShellMotionSettled(() => {
+      if (!pendingResize) return;
+      pendingResize = false;
+      updateMetrics();
+    });
 
     // Initial check
     updateMetrics();
@@ -143,6 +161,7 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
     }
 
     return () => {
+      unsubShell();
       targetEventElement.removeEventListener('scroll', onScrollOrResize);
       window.removeEventListener('resize', onScrollOrResize);
       ro?.disconnect();

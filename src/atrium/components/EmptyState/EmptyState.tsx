@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { isShellMotionActive, onShellMotionSettled } from '../../motion/shellGate';
 import './EmptyState.css';
 
 export type Tone = 'neutral' | 'positive' | 'warning' | 'error';
@@ -175,14 +176,27 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
     updateLayout(rect.width, rect.height);
 
     if (typeof ResizeObserver === 'undefined') return;
+    let pendingSize: { w: number; h: number } | null = null;
+    const unsubShell = onShellMotionSettled(() => {
+      if (!pendingSize) return;
+      const { w, h } = pendingSize;
+      pendingSize = null;
+      updateLayout(w, h);
+    });
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
-      if (entry) {
-        updateLayout(entry.contentRect.width, entry.contentRect.height);
+      if (!entry) return;
+      if (isShellMotionActive()) {
+        pendingSize = { w: entry.contentRect.width, h: entry.contentRect.height };
+        return;
       }
+      updateLayout(entry.contentRect.width, entry.contentRect.height);
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      unsubShell();
+      observer.disconnect();
+    };
   }, [needsObserver, ghostTracks, ghostRows]);
 
   useEffect(() => {

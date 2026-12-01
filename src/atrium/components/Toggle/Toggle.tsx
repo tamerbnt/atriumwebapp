@@ -5,6 +5,7 @@ import type { ButtonHTMLAttributes, PointerEvent } from 'react';
 import { cx, sizeProps, useControllable, useIsoLayoutEffect, useMergedRef } from '../../hooks';
 import type { Size } from '../../hooks';
 import { wake } from '../../motion/loop';
+import { isShellMotionActive, onShellMotionSettled } from '../../motion/shellGate';
 import { ToggleBody } from './toggleBody';
 import s from './Toggle.module.css';
 
@@ -51,12 +52,25 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle
       body.render();
     };
     sync();
+    let pendingShellSync = false;
+    const unsubShell = onShellMotionSettled(() => {
+      if (!pendingShellSync) return;
+      pendingShellSync = false;
+      sync();
+    });
     let ro: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(sync);
+      ro = new ResizeObserver(() => {
+        if (isShellMotionActive()) {
+          pendingShellSync = true;
+          return;
+        }
+        sync();
+      });
       ro.observe(root);
     }
     return () => {
+      unsubShell();
       ro?.disconnect();
       body.dispose();
       bodyRef.current = null;

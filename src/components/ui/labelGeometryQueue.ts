@@ -1,3 +1,5 @@
+import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
+
 /**
  * Shared read-then-write microtask batcher for LabelInput & LabelSelect geometry sync.
  * Prevents N sequential ResizeObserver callbacks inside a modal from interleaving
@@ -11,31 +13,53 @@ type GeometryEntry = {
 const pendingWrites = new Set<() => void>();
 const pendingReadWrite = new Set<GeometryEntry>();
 let flushScheduled = false;
+let settledUnsub: (() => void) | null = null;
+
+function flushNow(): void {
+  if (pendingReadWrite.size > 0) {
+    const entries = Array.from(pendingReadWrite);
+    pendingReadWrite.clear();
+    // Phase 1: batch all DOM layout reads together
+    for (let i = 0; i < entries.length; i++) {
+      entries[i].read();
+    }
+    // Phase 2: batch all SVG DOM writes together
+    for (let i = 0; i < entries.length; i++) {
+      entries[i].write();
+    }
+  }
+  if (pendingWrites.size > 0) {
+    const writers = Array.from(pendingWrites);
+    pendingWrites.clear();
+    for (let i = 0; i < writers.length; i++) {
+      writers[i]();
+    }
+  }
+}
+
+function ensureSettledSubscription(): void {
+  if (settledUnsub) return;
+  settledUnsub = onShellMotionSettled(() => {
+    if (pendingReadWrite.size > 0 || pendingWrites.size > 0) {
+      flushNow();
+    }
+  });
+}
 
 function scheduleFlush(): void {
+  if (isShellMotionActive()) {
+    ensureSettledSubscription();
+    return;
+  }
   if (flushScheduled) return;
   flushScheduled = true;
   queueMicrotask(() => {
     flushScheduled = false;
-    if (pendingReadWrite.size > 0) {
-      const entries = Array.from(pendingReadWrite);
-      pendingReadWrite.clear();
-      // Phase 1: batch all DOM layout reads together
-      for (let i = 0; i < entries.length; i++) {
-        entries[i].read();
-      }
-      // Phase 2: batch all SVG DOM writes together
-      for (let i = 0; i < entries.length; i++) {
-        entries[i].write();
-      }
+    if (isShellMotionActive()) {
+      ensureSettledSubscription();
+      return;
     }
-    if (pendingWrites.size > 0) {
-      const writers = Array.from(pendingWrites);
-      pendingWrites.clear();
-      for (let i = 0; i < writers.length; i++) {
-        writers[i]();
-      }
-    }
+    flushNow();
   });
 }
 

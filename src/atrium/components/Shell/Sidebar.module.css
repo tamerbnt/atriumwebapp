@@ -40,6 +40,7 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  contain: layout style paint;
 }
 .panelCapL {
   position: absolute;
@@ -195,6 +196,11 @@
 .root[data-sb-moving] .pillCapR {
   will-change: transform;
 }
+.root[data-sb-moving] .pillCapL,
+.root[data-sb-moving] .pillMid,
+.root[data-sb-moving] .pillCapR {
+  box-shadow: none;
+}
 
 .item {
   position: relative;
@@ -300,6 +306,11 @@
   opacity: clamp(0, (var(--open) - 0.32 - var(--i, 0) * 0.03) * 2.6, 1);
   transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * -10px), 0, 0);
 }
+.root[data-sb-moving] .lab,
+.root[data-sb-moving] .badge,
+.root[data-sb-moving] .footer {
+  will-change: transform, opacity;
+}
 
 /* In collapsed state: prevent mouse interactions while collapsed */
 .root:not([data-open]) .lab,
@@ -352,8 +363,12 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  transform: translate3d(calc((var(--wx) - var(--wr)) * var(--open)), 0, 0);
+  transform: translate3d(calc((var(--wx) - var(--wr)) * max(0, var(--open))), 0, 0);
   box-shadow: 0 0 0 3px var(--atr-bg);
+}
+.root[data-sb-moving] .edge,
+.root[data-sb-moving] .edge svg {
+  will-change: transform;
 }
 .edge svg {
   width: var(--s3, 12px);
@@ -363,7 +378,7 @@
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transform: rotate(calc(var(--open) * 180deg));
+  transform: rotate(calc(clamp(0, var(--open), 1.05) * 180deg));
 }
 .edge:focus-visible { outline: 2px solid var(--atr-ink); outline-offset: 2px; }
 
@@ -398,10 +413,10 @@
 [dir="rtl"] .edge {
   left: auto;
   right: calc(var(--wr) - 11px);
-  transform: translate3d(calc((var(--wx) - var(--wr)) * -1 * var(--open)), 0, 0);
+  transform: translate3d(calc((var(--wx) - var(--wr)) * -1 * max(0, var(--open))), 0, 0);
 }
 [dir="rtl"] .edge svg {
-  transform: rotate(calc(var(--open) * -180deg + 180deg));
+  transform: rotate(calc(clamp(0, var(--open), 1.05) * -180deg + 180deg));
 }
 [dir="rtl"] .brandTitle {
   letter-spacing: 0;

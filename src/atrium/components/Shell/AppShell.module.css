@@ -2,12 +2,14 @@
   --gap: var(--sb-to-content, 16px);
   --bar-h: var(--top-h, 56px);
   --r: var(--r-app, 40px);
+  --sb-w-cur: var(--sb-w, 68px);
+  --push-w: 0px;
   position: relative;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: var(--sb-w, 68px) minmax(0, 1fr);
+  grid-template-columns: var(--sb-w-cur) minmax(0, 1fr);
   column-gap: var(--gap);
   padding: var(--inset, 12px);
   overflow: hidden;
@@ -16,14 +18,13 @@
   font-family: var(--font-ui, inherit);
   transition: none;
 }
-/* expanded: the grid column flips once, and the content's transform (PushBody) cancels the jump */
 .root[data-expanded] {
-  grid-template-columns: var(--atr-rail-open, 244px) minmax(0, 1fr);
+  --sb-w-cur: var(--atr-rail-open, 244px);
 }
 
 .side { grid-column: 1; min-height: 0; height: 100%; }
 
-/* The content wrapper holds both the topbar slot and the main card, gliding together on the compositor GPU thread */
+/* The content wrapper holds both the topbar slot and the main card, keeping its far edge pinned */
 .content {
   grid-column: 2;
   min-width: 0;
@@ -32,9 +33,7 @@
   position: relative;
   display: grid;
   grid-template-rows: var(--bar-h) minmax(0, 1fr);
-  will-change: transform;
 }
-.root[data-push-settled] .content { will-change: auto; }
 /* hidden: the row collapses once, and the card's transform (BarBody) cancels the jump */
 .root[data-bar='hidden'] .content { grid-template-rows: 0 minmax(0, 1fr); }
 
@@ -48,17 +47,35 @@
   align-items: center;
   gap: var(--top-gap, 8px);
   padding: var(--top-pad-y, 8px) var(--s4, 16px);
-  background: var(--atr-elev, var(--atr-card));
+  background: transparent;
   border: 0;
   border-radius: var(--atr-r-bar, 27px);
-  box-shadow: 0 1px 2px rgba(23, 19, 15, 0.03), 0 4px 12px rgba(23, 19, 15, 0.035);
   will-change: transform;
 }
-:global([data-atrium-theme='dark']) .bar,
-:global([data-theme='dark']) .bar,
-:global(.dark) .bar {
+.barBg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--atr-r-bar, 27px);
+  background: var(--atr-elev, var(--atr-card));
+  box-shadow: 0 1px 2px rgba(23, 19, 15, 0.03), 0 4px 12px rgba(23, 19, 15, 0.035);
+}
+:global([data-atrium-theme='dark']) .barBg,
+:global([data-theme='dark']) .barBg,
+:global(.dark) .barBg {
   background: #1D1B19;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.36);
+}
+.root[data-push-dir='expand'] .barBg {
+  inset-inline-start: calc(-1 * var(--push-w, 0px));
+}
+.root[data-push-dir] .barBg {
+  will-change: clip-path;
+}
+.root[data-push-dir='collapse'] [data-topbar-left] {
+  overflow-x: clip;
+  will-change: clip-path;
 }
 .root[data-bar='hidden'][data-settled] .bar { visibility: hidden; will-change: auto; }
 
@@ -72,6 +89,27 @@
   --sq-stroke: var(--sq-stroke-app, rgba(23, 19, 15, 0.04));
   will-change: transform;
 }
+.mainBg {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--atr-card);
+  border-radius: var(--r-app, 40px);
+  box-shadow: inset 0 0 0 1px rgba(23, 19, 15, 0.04);
+}
+:global([data-atrium-theme='dark']) .mainBg,
+:global([data-theme='dark']) .mainBg,
+:global(.dark) .mainBg {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.045);
+}
+.mainViewport {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
 .mainInner {
   width: 100%;
   height: 100%;
@@ -83,6 +121,42 @@
   -webkit-overflow-scrolling: touch;
   outline: none;
 }
+
+.root[data-push-dir] .mainFrame {
+  background: transparent !important;
+  overflow: visible !important;
+}
+.root[data-push-dir] .mainBg {
+  display: block;
+  will-change: clip-path;
+}
+.root[data-push-dir='expand'] .mainBg {
+  inset-inline-start: calc(-1 * var(--push-w, 0px));
+}
+.root[data-push-dir='collapse'] .mainViewport {
+  overflow: hidden;
+  border-radius: var(--r-app, 40px);
+  will-change: clip-path;
+}
+.root[data-push-dir] .mainInner {
+  border-radius: var(--r-app, 40px);
+}
+
+@keyframes pushInnerEaseA {
+  from { opacity: 0.94; }
+  to { opacity: 1; }
+}
+@keyframes pushInnerEaseB {
+  from { opacity: 0.94; }
+  to { opacity: 1; }
+}
+.root[data-push-ease='0'] .mainInner {
+  animation: pushInnerEaseA 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.root[data-push-ease='1'] .mainInner {
+  animation: pushInnerEaseB 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .root[data-bar='hidden'] .mainFrame { margin-top: 0; }
 .root[data-settled] .mainFrame { will-change: auto; }
 
