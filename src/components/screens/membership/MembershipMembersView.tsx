@@ -46,7 +46,7 @@ import { AppointmentModal } from '../../modals/AppointmentModal';
 import { MemberSlideOverInspector } from './MemberSlideOverInspector';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { SkeletonCollectionScreen, SkeletonTable, SkeletonCardGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { Button } from '@/atrium/core';
 import {
   ScreenHeaderBar,
@@ -1673,7 +1673,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           onResetAllFilters={handleResetFilters}
         />
 
-        {mountCollectionStage && (
+        {mountCollectionStage ? (
           <KineticCollectionStage<Member>
             scrollContainerRef={scrollContainerRef}
             items={isErrorState || isBranchForbidden ? EMPTY_MEMBERS : sortedMembers}
@@ -1710,6 +1710,20 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
           />
+        ) : viewMode === 'list' ? (
+          <SkeletonTable
+            columns={[
+              { width: '2.5*', minWidth: '180px' },
+              { width: '1.5*', minWidth: '120px' },
+              { width: '1.5*', minWidth: '120px' },
+              { width: '1.2*', minWidth: '100px' },
+              { width: '1.2*', minWidth: '100px' },
+            ]}
+            rowCount={6}
+            showHeaderControls={false}
+          />
+        ) : (
+          <SkeletonCardGrid count={6} />
         )}
       </ScreenPod>
 

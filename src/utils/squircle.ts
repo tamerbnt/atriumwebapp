@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import { squirclePath } from '@/atrium/motion/shapes';
-import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
 import { injectSquircleMaskStyles } from './squircleMasks';
 
 const CSS_MASK_TOKENS = new Set([
@@ -95,17 +94,7 @@ const dirtyQueue = new Set<HTMLElement>();
 let ro: ResizeObserver | null = null;
 let mo: MutationObserver | null = null;
 let rafId: number | null = null;
-let settledUnsub: (() => void) | null = null;
 let rootTokensCache: { smooth: number; tokens: Record<string, number> } | null = null;
-
-function ensureSettledFlushSubscription(): void {
-  if (settledUnsub) return;
-  settledUnsub = onShellMotionSettled(() => {
-    if (dirtyQueue.size > 0) {
-      flushDirtyQueue();
-    }
-  });
-}
 
 function readRootTokens(): { smooth: number; tokens: Record<string, number> } {
   if (rootTokensCache) return rootTokensCache;
@@ -479,37 +468,39 @@ interface PendingWrite {
   strokePathStr: string;
 }
 
+const SQUIRCLE_FRAME_BUDGET_MS = 5;
+const SQUIRCLE_MIN_BATCH = 12;
+
 function flushDirtyQueue(): void {
   rafId = null;
   if (dirtyQueue.size === 0) return;
-  if (isShellMotionActive()) {
-    ensureSettledFlushSubscription();
-    return;
-  }
 
+  const startTs = typeof performance !== 'undefined' ? performance.now() : 0;
   const { smooth, tokens } = readRootTokens();
   const writes: PendingWrite[] = [];
   const cleans: HTMLElement[] = [];
   const posRelWrites: HTMLElement[] = [];
+  const processed: HTMLElement[] = [];
 
-  // Phase A: Batch all DOM reads together before any writes (zero layout thrash)
-  dirtyQueue.forEach((el) => {
+  // Phase A: Batch DOM reads within a ~5ms frame budget so heavy screen mounts never stall animations
+  for (const el of dirtyQueue) {
+    processed.push(el);
     if (!el.isConnected) {
       trackedElements.delete(el);
       ro?.unobserve(el);
-      return;
+      continue;
     }
     const attr = el.getAttribute('data-sq');
     if (!attr || attr === 'none') {
       cleans.push(el);
       cachedEntries.delete(el);
-      return;
+      continue;
     }
 
     const prev = cachedEntries.get(el);
     const offW = el.offsetWidth;
     const offH = el.offsetHeight;
-    if (offW <= 0 || offH <= 0) return;
+    if (offW <= 0 || offH <= 0) continue;
 
     // Fast-path: if border-box dimensions and smoothing match cache, skip expensive getComputedStyle
     if (
@@ -518,12 +509,12 @@ function flushDirtyQueue(): void {
       prev.h === offH &&
       prev.s === smooth
     ) {
-      return;
+      continue;
     }
 
     const cs = getComputedStyle(el);
     const { w, h, bt, br, bb, bl } = measureBorderBox(el, cs);
-    if (w <= 0 || h <= 0) return;
+    if (w <= 0 || h <= 0) continue;
 
     const r = resolveRadiusPx(el, tokens, cs);
     const { needsStroke, strokeWidth: rawStrokeWidth } = resolveStrokeWidth(el, cs, bt, br, bb, bl);
@@ -558,11 +549,11 @@ function flushDirtyQueue(): void {
       if (needsPosRelative) {
         posRelWrites.push(el);
       }
-      return;
+      continue;
     }
 
     const outerD = squirclePath(0, 0, w, h, r, smooth);
-    if (!outerD) return;
+    if (!outerD) continue;
 
     let strokeD = '';
     if (needsStroke) {
@@ -592,9 +583,23 @@ function flushDirtyQueue(): void {
       clipPathStr: `path('${outerD}')`,
       strokePathStr: strokeD,
     });
-  });
 
-  dirtyQueue.clear();
+    if (
+      processed.length >= SQUIRCLE_MIN_BATCH &&
+      startTs > 0 &&
+      typeof performance !== 'undefined' &&
+      performance.now() - startTs >= SQUIRCLE_FRAME_BUDGET_MS
+    ) {
+      break;
+    }
+  }
+
+  for (let i = 0; i < processed.length; i++) {
+    dirtyQueue.delete(processed[i]);
+  }
+  if (dirtyQueue.size > 0 && rafId === null && typeof requestAnimationFrame !== 'undefined') {
+    rafId = requestAnimationFrame(flushDirtyQueue);
+  }
 
   // Phase B: Batch all DOM writes together (zero layout reads)
   for (let i = 0; i < cleans.length; i++) {
@@ -679,10 +684,6 @@ function flushDirtyQueue(): void {
 
 export function enqueueSquircleElement(el: HTMLElement): void {
   dirtyQueue.add(el);
-  if (isShellMotionActive()) {
-    ensureSettledFlushSubscription();
-    return;
-  }
   if (rafId === null && typeof requestAnimationFrame !== 'undefined') {
     rafId = requestAnimationFrame(flushDirtyQueue);
   }
@@ -691,10 +692,6 @@ export function enqueueSquircleElement(el: HTMLElement): void {
 /** Immediately synchronize a single element synchronously (e.g., inside transition frames). */
 export function syncSquircleNow(el: HTMLElement | null): void {
   if (!el || !el.isConnected) return;
-  if (isShellMotionActive()) {
-    enqueueSquircleElement(el);
-    return;
-  }
   ensureSharedSquircleDefs();
   const attr = el.getAttribute('data-sq');
   if (!attr || attr === 'none') {
@@ -911,7 +908,6 @@ let engineInstalled = false;
 export function initSquircleEngine(): void {
   if (engineInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
   engineInstalled = true;
-  ensureSettledFlushSubscription();
   ensureSharedSquircleDefs();
 
   const dpr = Number(window.devicePixelRatio) || 1;

@@ -4,8 +4,7 @@ import { createContext, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { cx, useControllable, useIsoLayoutEffect } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
-import { isShellMotionActive, onShellMotionSettled } from '../../motion/shellGate';
-import { BarBody, PushBody } from './shellBodies';
+import { BarBody } from './shellBodies';
 import s from './AppShell.module.css';
 
 export interface ShellContextValue {
@@ -15,13 +14,13 @@ export interface ShellContextValue {
 export const ShellContext = createContext<ShellContextValue | null>(null);
 
 export interface AppShellProps {
-  /** a <Sidebar />. It takes the rail's width; its expanded panel overlays or pushes the page. */
+  /** a <Sidebar />. It takes the rail's width when unpinned or expanded width when pinned; hover overlay floats above content. */
   sidebar: ReactNode;
   /** the content of the top bar (breadcrumbs, filters, icon buttons…) */
   topbar: ReactNode;
   /** the page. It is the shell's scroll container (a rounded card). */
   children: ReactNode;
-  /** sidebar expanded? controlled */
+  /** sidebar pinned open? controlled */
   sidebarOpen?: boolean;
   defaultSidebarOpen?: boolean;
   onSidebarOpenChange?: (open: boolean) => void;
@@ -50,12 +49,9 @@ const COOLDOWN = 600; // ms after a move before the next one (the layout settles
 /**
  * The app frame: sidebar rail, top bar, page card.
  *
- * The top bar can leave and return. Hiding it gives its space to the page: the layout changes once
- * and a spring-driven transform on the bar and the card carries the move, so there is no layout work
- * per frame.
- *
- * When the sidebar expands, the content area (top bar + main card) is pushed in lockstep with the
- * sidebar's spring using a single-commit FLIP compositor transform: zero reflow per frame.
+ * The top bar can leave and return via a spring-driven compositor transform.
+ * Pinning/unpinning the sidebar performs an Instant Clean Snap of the grid column
+ * in a single frame while the sidebar glides smoothly over ~180ms.
  */
 export function AppShell({
   sidebar, topbar, children,
@@ -69,15 +65,10 @@ export function AppShell({
   const root = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const barBg = useRef<HTMLDivElement>(null);
   const mainFrame = useRef<HTMLDivElement>(null);
-  const mainBg = useRef<HTMLDivElement>(null);
-  const mainViewport = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   const body = useRef<BarBody | null>(null);
-  const pushBody = useRef<PushBody | null>(null);
   const hiddenRef = useRef(hidden);
-  const sidebarOpenRef = useRef(sidebarOpen);
   const queued = useRef<boolean | null>(null);
   const queueTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastMove = useRef(0);
@@ -137,58 +128,29 @@ export function AppShell({
     if (scrollRef) (scrollRef as { current: HTMLElement | null }).current = main.current;
     const b = new BarBody(bar.current, mainFrame.current, root.current, hiddenRef.current);
     body.current = b;
-    const pb = new PushBody(content.current, root.current, sidebarOpenRef.current, {
-      bar: bar.current,
-      barBg: barBg.current,
-      mainFrame: mainFrame.current,
-      mainBg: mainBg.current,
-      mainViewport: mainViewport.current,
-      mainInner: main.current,
-    });
-    pushBody.current = pb;
 
     const measure = (forceSnap = false) => {
-      if (!root.current || !bar.current || !content.current) return;
+      if (!root.current || !bar.current) return;
       rootTopRef.current = root.current.getBoundingClientRect().top;
       const gap = parseFloat(getComputedStyle(root.current as Element).columnGap) || 12;
       b.H = (bar.current as HTMLElement).offsetHeight + gap;
-      pb.measure();
       if (forceSnap || !b.moving) {
         b.snap();
         b.render();
         b.onSleep();
-      }
-      if (forceSnap || !pb.moving) {
-        pb.snap();
-        pb.render();
-        pb.onSleep();
       }
     };
     measure(true);
 
     let ro: ResizeObserver | undefined;
     let measureRaf: number | null = null;
-    let pendingMeasure = false;
     const scheduleMeasure = () => {
-      if (isShellMotionActive()) {
-        pendingMeasure = true;
-        return;
-      }
       if (measureRaf !== null) return;
       measureRaf = requestAnimationFrame(() => {
         measureRaf = null;
-        if (isShellMotionActive()) {
-          pendingMeasure = true;
-          return;
-        }
         measure(false);
       });
     };
-    const unsubSettled = onShellMotionSettled(() => {
-      if (!pendingMeasure) return;
-      pendingMeasure = false;
-      measure(false);
-    });
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(scheduleMeasure);
       ro.observe(bar.current);
@@ -196,12 +158,9 @@ export function AppShell({
     }
     return () => {
       if (measureRaf !== null) cancelAnimationFrame(measureRaf);
-      unsubSettled();
       ro?.disconnect();
       b.dispose();
-      pb.dispose();
       body.current = null;
-      pushBody.current = null;
     };
   }, []);
 
@@ -216,16 +175,6 @@ export function AppShell({
     b.setHidden(hidden);
     b.render();
   }, [hidden]);
-
-  // The push layout flips in this commit; PushBody cancels the visual jump before paint and glides smoothly.
-  useIsoLayoutEffect(() => {
-    if (sidebarOpenRef.current === sidebarOpen) return;
-    sidebarOpenRef.current = sidebarOpen;
-    const pb = pushBody.current;
-    if (!pb) return;
-    pb.setOpen(sidebarOpen);
-    pb.render();
-  }, [sidebarOpen]);
 
   // scroll direction → hide / show
   useEffect(() => {
@@ -295,17 +244,13 @@ export function AppShell({
         <div ref={content} className={s.content}>
           <div className={s.slot}>
             <div ref={bar} className={s.bar} onFocusCapture={onBarFocus}>
-              <div ref={barBg} className={s.barBg} aria-hidden="true" />
               {topbar}
             </div>
           </div>
           <div ref={mainFrame} className={s.mainFrame} data-sq="app" data-sq-border="solid">
-            <div ref={mainBg} className={s.mainBg} aria-hidden="true" />
-            <div ref={mainViewport} className={s.mainViewport}>
-              <main ref={main} id={mainId} className={s.mainInner} aria-label={mainLabel} tabIndex={-1}>
-                {children}
-              </main>
-            </div>
+            <main ref={main} id={mainId} className={s.mainInner} aria-label={mainLabel} tabIndex={-1}>
+              {children}
+            </main>
           </div>
           {floatingOverlay && (
             <div className={s.floatingOverlay}>

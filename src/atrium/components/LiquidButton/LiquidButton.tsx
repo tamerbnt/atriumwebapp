@@ -5,7 +5,6 @@ import type { ButtonHTMLAttributes, MouseEvent, PointerEvent } from 'react';
 import { cx, sizeProps, useIsoLayoutEffect, useMergedRef } from '../../hooks';
 import type { Size } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
-import { isShellMotionActive, onShellMotionSettled } from '../../motion/shellGate';
 import { squirclePath } from '../../motion/shapes';
 import { LiquidButtonBody, H, R0 } from './liquidButtonBody';
 import type { LiquidKind, LiquidStatus, LbEls } from './liquidButtonBody';
@@ -150,27 +149,12 @@ export const LiquidButton = forwardRef<HTMLButtonElement, LiquidButtonProps>(fun
 
     let ro: ResizeObserver | undefined;
     let resizeRaf = 0;
-    let pendingShellMeasure = false;
-    const unsubShell = onShellMotionSettled(() => {
-      if (!pendingShellMeasure) return;
-      pendingShellMeasure = false;
-      rect.current = null;
-      body.measure();
-    });
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(() => {
         rect.current = null;
-        if (isShellMotionActive()) {
-          pendingShellMeasure = true;
-          return;
-        }
         if (resizeRaf) return;
         resizeRaf = requestAnimationFrame(() => {
           resizeRaf = 0;
-          if (isShellMotionActive()) {
-            pendingShellMeasure = true;
-            return;
-          }
           body.measure();
         });
       });
@@ -191,7 +175,6 @@ export const LiquidButton = forwardRef<HTMLButtonElement, LiquidButtonProps>(fun
     mounted.current = true;
     return () => {
       mounted.current = false;
-      unsubShell();
       ro?.disconnect();
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       io?.disconnect();

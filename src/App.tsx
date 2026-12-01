@@ -24,6 +24,7 @@ const LoginScreen = React.lazy(() =>
   import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }))
 );
 import { ScreenSuspenseFallback } from './components/ui/skeleton/ScreenSuspenseFallback';
+import { motion } from '@/atrium/motion/env';
 import { ScreenFocusProvider } from './components/ui/kinetic/ScreenFocusContext';
 import { AccessRestrictedView } from './components/common/AccessRestrictedView';
 import {
@@ -1652,9 +1653,55 @@ export default function App() {
     }
   };
 
+  const currentRouteKey = `${resolvedScreen}::${canonicalCategory}::${effectiveRole}::${currentBusiness?.id || ''}`;
+  const [settledRouteKey, setSettledRouteKey] = useState(currentRouteKey);
+  const routeSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isScreenTransitioning = currentRouteKey !== settledRouteKey;
+
+  useEffect(() => {
+    if (routeSettleTimerRef.current !== null) {
+      clearTimeout(routeSettleTimerRef.current);
+      routeSettleTimerRef.current = null;
+    }
+
+    if (currentRouteKey === settledRouteKey) return;
+
+    if (typeof document !== 'undefined') {
+      const scroller = document.getElementById('main-content-scroll');
+      if (scroller && scroller.scrollTop > 0) {
+        scroller.scrollTop = 0;
+      }
+    }
+
+    if (motion.reduced || motion.instant) {
+      React.startTransition(() => {
+        setSettledRouteKey(currentRouteKey);
+      });
+      return;
+    }
+
+    // Keep Frame 0..135ms clear on the lightweight CSS-mask destination skeleton so the sidebar
+    // liquid pill glides smoothly, then mount the destination screen concurrently via startTransition.
+    routeSettleTimerRef.current = setTimeout(() => {
+      routeSettleTimerRef.current = null;
+      React.startTransition(() => {
+        setSettledRouteKey(currentRouteKey);
+      });
+    }, 135);
+
+    return () => {
+      if (routeSettleTimerRef.current !== null) {
+        clearTimeout(routeSettleTimerRef.current);
+        routeSettleTimerRef.current = null;
+      }
+    };
+  }, [currentRouteKey, settledRouteKey]);
+
   const renderedActiveScreen = useMemo(() => {
+    if (isScreenTransitioning) return null;
     return renderActiveScreen();
   }, [
+    isScreenTransitioning,
     resolvedScreen,
     canonicalCategory,
     currentBusiness?.id,
@@ -1779,11 +1826,18 @@ export default function App() {
                   fallback={
                     <ScreenSuspenseFallback
                       category={currentBusiness?.category}
-                      screen={activeScreen}
+                      screen={resolvedScreen}
                     />
                   }
                 >
-                  {renderedActiveScreen}
+                  {isScreenTransitioning ? (
+                    <ScreenSuspenseFallback
+                      category={currentBusiness?.category}
+                      screen={resolvedScreen}
+                    />
+                  ) : (
+                    renderedActiveScreen
+                  )}
                 </React.Suspense>
               </ScreenFocusProvider>
             </div>

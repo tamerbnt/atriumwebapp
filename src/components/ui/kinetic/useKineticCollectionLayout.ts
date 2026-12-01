@@ -1,5 +1,4 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
 import {
   Sp,
   wake,
@@ -1126,12 +1125,6 @@ export function useKineticCollectionLayout<T>({
     scr.addEventListener('scroll', onScroll, { passive: true });
 
     let ro: ResizeObserver | undefined;
-    let pendingViewportSync = false;
-    const unsubSettled = onShellMotionSettled(() => {
-      if (!pendingViewportSync) return;
-      pendingViewportSync = false;
-      syncWindowOnScroll();
-    });
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver((entries) => {
         for (const entry of entries) {
@@ -1139,10 +1132,6 @@ export function useKineticCollectionLayout<T>({
           if (nextH !== viewportHRef.current) {
             const delta = Math.abs(nextH - viewportHRef.current);
             viewportHRef.current = nextH;
-            if (isShellMotionActive()) {
-              pendingViewportSync = true;
-              continue;
-            }
             if (movingRowsRef.current.size === 0 || delta > 80) {
               syncWindowOnScroll();
             }
@@ -1154,7 +1143,6 @@ export function useKineticCollectionLayout<T>({
 
     return () => {
       scr.removeEventListener('scroll', onScroll);
-      unsubSettled();
       ro?.disconnect();
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
     };
@@ -1171,29 +1159,15 @@ export function useKineticCollectionLayout<T>({
     if (typeof ResizeObserver === 'undefined') return;
     let prevW = containerWidthRef.current;
     let resizeRaf = 0;
-    let pendingResizePlace = false;
-    const unsubSettled = onShellMotionSettled(() => {
-      if (!pendingResizePlace) return;
-      pendingResizePlace = false;
-      place(true);
-    });
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.round(el.clientWidth || entry.contentRect.width);
         if (w > 0 && w !== prevW) {
           prevW = w;
           containerWidthRef.current = w;
-          if (isShellMotionActive()) {
-            pendingResizePlace = true;
-            continue;
-          }
           if (!resizeRaf) {
             resizeRaf = requestAnimationFrame(() => {
               resizeRaf = 0;
-              if (isShellMotionActive()) {
-                pendingResizePlace = true;
-                return;
-              }
               place(true);
             });
           }
@@ -1202,7 +1176,6 @@ export function useKineticCollectionLayout<T>({
     });
     ro.observe(el);
     return () => {
-      unsubSettled();
       ro.disconnect();
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
     };

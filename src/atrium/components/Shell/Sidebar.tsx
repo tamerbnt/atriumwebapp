@@ -1,6 +1,6 @@
 'use client';
 
-import { useContext, useEffect, useRef, memo } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { cx, useControllable, useIsoLayoutEffect } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
@@ -21,22 +21,25 @@ export interface SidebarProps {
   activeId?: string;
   onSelect?: (id: string) => void;
   onItemHover?: (id: string) => void;
-  /** expanded? controlled */
+  /** pinned expanded? controlled */
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   /** logo mark (shown in the rail) + name (shown when expanded) */
   brand?: { mark: ReactNode; title: string };
-  /** optional custom brand click override (defaults to toggling the sidebar) */
+  /** optional custom brand click override (defaults to toggling pinned state) */
   onBrandClick?: () => void;
   footer?: ReactNode;
-  /** how it opens: the edge handle always works; 'hover' also opens on a mouse hover (with intent delay) */
+  /** how hover behaves: the edge handle and brand always toggle pin; 'hover' also opens a temporary overlay (120ms intent delay) */
   expandOn?: 'click' | 'hover';
   /** accessible name of the landmark */
   label?: string;
   className?: string;
   style?: CSSProperties;
 }
+
+const HOVER_ENTER_MS = 120;
+const HOVER_LEAVE_MS = 200;
 
 const Chevron = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -45,18 +48,18 @@ const Chevron = () => (
 );
 
 /**
- * Collapsible navigation sidebar with kinetic spring physics.
- *
- * When expanded, it pushes the topbar and page content in synchronized lockstep.
- * Stays pinned open across all clicks until explicitly toggled via logo or edge button.
- * Incorporates a fluid direct-DOM magnetic hover pill with velocity stretch (0 React re-renders).
+ * Dual-mode navigation sidebar with ~180ms zero-bounce GPU glide:
+ * - Hover Overlay (120ms intent, 200ms leave grace): floats over content with zero layout reflow;
+ *   clicking nav items switches screens without closing or reshaping until the pointer exits.
+ * - Click-to-Pin (Brand Logo/Title or Orange Edge Button): toggles persistent layout width via
+ *   Instant Clean Snap on the shell grid while the panel glides smoothly.
  */
 function SidebarInner({
   items, activeId, onSelect, onItemHover, open: openProp, defaultOpen, onOpenChange, brand, onBrandClick, footer,
-  expandOn = 'click', label = 'Main navigation', className, style,
+  expandOn = 'hover', label = 'Main navigation', className, style,
 }: SidebarProps) {
   const shellCtx = useContext(ShellContext);
-  const [open, setOpen] = useControllable<boolean>(
+  const [pinned, setPinned] = useControllable<boolean>(
     openProp ?? shellCtx?.sidebarOpen,
     defaultOpen ?? shellCtx?.sidebarOpen ?? false,
     (v) => {
@@ -64,6 +67,10 @@ function SidebarInner({
       shellCtx?.setSidebarOpen(v);
     }
   );
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const visualOpen = pinned || hoverOpen;
+  const isOverlay = hoverOpen && !pinned;
+
   const root = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const edge = useRef<HTMLButtonElement>(null);
@@ -73,18 +80,25 @@ function SidebarInner({
   const body = useRef<SidebarBody | null>(null);
   const hoverBody = useRef<SidebarHoverBody | null>(null);
   const activeBody = useRef<SidebarActiveBody | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
+
+  const visualOpenRef = useRef(visualOpen);
+  visualOpenRef.current = visualOpen;
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+  const hoverOpenRef = useRef(hoverOpen);
+  hoverOpenRef.current = hoverOpen;
+
   const activeIdx = items.findIndex((it) => it.id === activeId);
   const activeIdxRef = useRef(activeIdx);
   activeIdxRef.current = activeIdx;
   const itemsSig = items.map((it) => it.id).join('|');
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ignoreHoverUntilLeave = useRef(false);
 
   useIsoLayoutEffect(() => {
     if (!root.current) return;
     initMotionEnv();
-    const b = new SidebarBody(root.current, openRef.current);
+    const b = new SidebarBody(root.current, visualOpenRef.current);
     body.current = b;
     b.snap();
     b.render();
@@ -92,11 +106,12 @@ function SidebarInner({
     if (magneticHlRef.current) {
       const hb = new SidebarHoverBody(magneticHlRef.current);
       hoverBody.current = hb;
+      hb.measure();
       hb.snap();
     }
 
     return () => {
-      clearTimeout(timer.current);
+      clearTimeout(hoverTimer.current);
       b.dispose();
       hoverBody.current?.dispose();
       body.current = null;
@@ -151,36 +166,75 @@ function SidebarInner({
   }, [activeIdx]);
 
   useIsoLayoutEffect(() => {
-    body.current?.setOpen(open);
-  }, [open]);
+    body.current?.setOpen(visualOpen);
+  }, [visualOpen]);
 
-  // Keyboard accessibility: Escape folds it back to the rail.
-  // Pinned persistence: outside clicks do NOT shrink the sidebar.
+  // Keyboard accessibility: Escape unpins if pinned or dismisses an active hover overlay.
   useEffect(() => {
-    if (!open) return;
+    if (!pinned && !hoverOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
-        if (root.current?.contains(document.activeElement)) edge.current?.focus();
+        clearTimeout(hoverTimer.current);
+        ignoreHoverUntilLeave.current = true;
+        setHoverOpen(false);
+        if (pinnedRef.current) {
+          setPinned(false);
+          if (root.current?.contains(document.activeElement)) edge.current?.focus();
+        }
       }
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
     };
-  }, [open, setOpen]);
+  }, [pinned, hoverOpen, setPinned]);
 
-  const intent = (v: boolean, ms: number) => (e: { pointerType?: string }) => {
-    if (expandOn !== 'hover' || e.pointerType === 'touch') return;
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOpen(v), ms);
+  const canHoverDesktop = (pointerType?: string) => {
+    if (expandOn !== 'hover' || pointerType === 'touch') return false;
+    if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024) return false;
+    return true;
   };
+
+  const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
+    if (!canHoverDesktop(e.pointerType)) return;
+    clearTimeout(hoverTimer.current);
+    if (pinnedRef.current || ignoreHoverUntilLeave.current) return;
+    hoverTimer.current = setTimeout(() => {
+      if (!pinnedRef.current && !ignoreHoverUntilLeave.current) {
+        setHoverOpen(true);
+      }
+    }, HOVER_ENTER_MS);
+  };
+
+  const handlePointerLeave = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'touch') return;
+    clearTimeout(hoverTimer.current);
+    ignoreHoverUntilLeave.current = false;
+    if (!hoverOpenRef.current) return;
+    hoverTimer.current = setTimeout(() => {
+      setHoverOpen(false);
+    }, HOVER_LEAVE_MS);
+  };
+
+  const togglePin = useCallback(() => {
+    clearTimeout(hoverTimer.current);
+    if (pinnedRef.current) {
+      // Collapse while cursor may still be inside the sidebar: suppress hover re-open until pointer leaves.
+      ignoreHoverUntilLeave.current = true;
+      setHoverOpen(false);
+      setPinned(false);
+    } else {
+      ignoreHoverUntilLeave.current = false;
+      setHoverOpen(false);
+      setPinned(true);
+    }
+  }, [setPinned]);
 
   const handleBrandClick = () => {
     if (onBrandClick) {
       onBrandClick();
     } else {
-      setOpen(!open);
+      togglePin();
     }
   };
 
@@ -209,14 +263,16 @@ function SidebarInner({
     <nav
       ref={root}
       aria-label={label}
-      data-open={open ? '' : undefined}
+      data-open={visualOpen ? '' : undefined}
+      data-overlay={isOverlay ? '' : undefined}
       className={cx(s.root, className)}
       style={style}
-      onPointerEnter={intent(true, 180)}
-      onPointerLeave={intent(false, 260)}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
     >
       <div className={s.panel}>
         <div className={s.panelBg} aria-hidden="true">
+          <span className={s.panelShadow} />
           <span className={s.panelCapL} />
           <span className={s.panelMid} />
           <span className={s.panelCapR} />
@@ -272,8 +328,11 @@ function SidebarInner({
                 className={s.item}
                 aria-current={it.id === activeId ? 'page' : undefined}
                 aria-label={it.label}
-                title={open ? undefined : it.label}
+                title={visualOpen ? undefined : it.label}
                 style={{ ['--i' as string]: i + 1 } as CSSProperties}
+                onPointerDown={() => {
+                  onItemHover?.(it.id);
+                }}
                 onClick={() => {
                   hoverBody.current?.setHover(null);
                   activeBody.current?.setIndex(i, true);
@@ -293,9 +352,9 @@ function SidebarInner({
         ref={edge}
         type="button"
         className={s.edge}
-        aria-expanded={open}
-        aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
-        onClick={() => setOpen(!open)}
+        aria-expanded={pinned}
+        aria-label={pinned ? 'Collapse sidebar' : 'Expand sidebar'}
+        onClick={togglePin}
       >
         <Chevron />
       </button>

@@ -1,5 +1,4 @@
 import { motion, downgradeTier, initMotionEnv } from './env';
-import { isShellMotionActive } from './shellGate';
 
 /**
  * One animated thing. Bodies are woken when something happens (hover, click, state change),
@@ -45,7 +44,6 @@ export class Loop {
   private last = 0;
   private seen = 0;
   private slow = 0;
-  private shellWakeGrace = 0;
   /** frames rendered since creation, for diagnostics and tests */
   frames = 0;
 
@@ -62,9 +60,6 @@ export class Loop {
     if (!this.awake.has(b)) {
       this.awake.add(b);
       b.onWake?.();
-    }
-    if (isShellMotionActive()) {
-      this.shellWakeGrace = Math.max(this.shellWakeGrace, 2);
     }
     if (!this.handle) {
       this.last = 0;
@@ -84,7 +79,6 @@ export class Loop {
     this.last = 0;
     this.seen = 0;
     this.slow = 0;
-    this.shellWakeGrace = 0;
   }
 
   private sleep(b: Body): void {
@@ -92,8 +86,8 @@ export class Loop {
     b.onSleep?.();
   }
 
-  private govern(dt: number, skipSlowSample: boolean): void {
-    if (dt > GAP || skipSlowSample) return;
+  private govern(dt: number): void {
+    if (dt > GAP) return;
     this.seen++;
     if (dt > SLOW_FRAME) this.slow++;
     if (this.seen >= WINDOW) {
@@ -108,11 +102,8 @@ export class Loop {
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
     this.frames++;
-    const inShellGrace = this.shellWakeGrace > 0 && isShellMotionActive();
-    if (this.shellWakeGrace > 0) this.shellWakeGrace--;
-    this.govern(raw, inShellGrace && raw > SLOW_FRAME);
-    const maxFrameDt = inShellGrace ? 1 / 30 : GAP;
-    const clampedRaw = Math.min(Math.max(raw, 0), maxFrameDt);
+    this.govern(raw);
+    const clampedRaw = Math.min(Math.max(raw, 0), MAX_DT);
     // Sub-step physics on long frames (>33ms) so real elapsed time is integrated without numerical instability
     const subSteps = clampedRaw > 0.034 ? (clampedRaw > 0.07 ? 3 : 2) : 1;
     const dt = clampedRaw / subSteps;

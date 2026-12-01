@@ -4,23 +4,18 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   SidebarBody,
-  PushBody,
   BarBody,
   SidebarHoverBody,
   SidebarActiveBody,
+  SIDEBAR_SPRING_K,
+  SIDEBAR_SPRING_Z,
   SHELL_SPRING_K,
   SHELL_SPRING_Z,
 } from '../components/Shell/shellBodies';
 import { __resetMotionEnvForTests } from '../motion/env';
-import {
-  isShellMotionActive,
-  onShellMotionSettled,
-  __resetShellGateForTests,
-} from '../motion/shellGate';
 
 beforeEach(() => {
   __resetMotionEnvForTests();
-  __resetShellGateForTests();
 });
 
 const mockNode = (extra: object = {}): any => {
@@ -52,164 +47,70 @@ const mockNode = (extra: object = {}): any => {
     el.style?.getPropertyValue?.(k) || (k === '--atr-rail' ? '60px' : k === '--atr-rail-open' ? '236px' : ''),
 });
 
-const createPushHarness = (dir: 'ltr' | 'rtl' = 'ltr') => {
-  const root = mockNode();
-  root.style.setProperty('--atr-rail', '68px');
-  root.style.setProperty('--atr-rail-open', '244px');
-  root.style.setProperty('--atr-r-bar', '27px');
-  root.style.setProperty('--r-app', '40px');
-  root.dir = dir;
-
-  const barLeft = mockNode();
-  const barCenter = mockNode();
-  const barRight = mockNode();
-  const barBg = mockNode();
-  const bar = mockNode({
-    querySelector: (sel: string) => {
-      if (sel === '[data-topbar-left]') return barLeft;
-      if (sel === '[data-topbar-center]') return barCenter;
-      if (sel === '[data-topbar-right]') return barRight;
-      return null;
-    },
-  });
-  const content = mockNode();
-  const mainFrame = mockNode();
-  const mainBg = mockNode();
-  const mainViewport = mockNode();
-  const mainInner = mockNode();
-
-  return {
-    root,
-    content,
-    bar,
-    barBg,
-    barLeft,
-    barCenter,
-    barRight,
-    mainFrame,
-    mainBg,
-    mainViewport,
-    mainInner,
-    els: { bar, barBg, mainFrame, mainBg, mainViewport, mainInner },
-  };
-};
-
 describe('shellBodies', () => {
-  describe('critically damped smooth-cushion shell tuning & lockstep coherence', () => {
-    it('shares critically damped smooth-cushion preset (k=260, z=1) with zero bounce and lockstep motion across SidebarBody, PushBody, and BarBody', () => {
-      expect(SHELL_SPRING_K).toBe(260);
-      expect(SHELL_SPRING_Z).toBe(1);
+  describe('zero-bounce pure smooth deceleration tuning', () => {
+    it('glides SidebarBody (k=2400, z=1) monotonically to target in ~180ms with zero overshoot', () => {
+      expect(SIDEBAR_SPRING_K).toBe(2400);
+      expect(SIDEBAR_SPRING_Z).toBe(1);
 
       const sbRoot = mockNode();
-      const h = createPushHarness('ltr');
-      const barRoot = mockNode();
-
       const sb = new SidebarBody(sbRoot, false);
-      const push = new PushBody(h.content, h.root, false, h.els);
-      const barBody = new BarBody(h.bar, h.mainFrame, barRoot, false);
-      barBody.H = 72;
 
       sb.setOpen(true);
-      push.setOpen(true);
-      barBody.setHidden(true);
+      expect(sbRoot.hasAttribute('data-sb-moving')).toBe(true);
 
       let maxOpen = 0;
       let prevOpen = 0;
-      for (let i = 1; i <= 120; i++) {
+      let settleFrames = -1;
+      for (let i = 1; i <= 30; i++) {
         sb.step(1 / 60);
-        push.step(1 / 60);
-        barBody.step(1 / 60);
         sb.render();
-        push.render();
-        barBody.render();
-
         const openVal = parseFloat(sbRoot.style.getPropertyValue('--open'));
         expect(openVal).toBeGreaterThanOrEqual(prevOpen - 1e-6);
         prevOpen = openVal;
-        if (openVal > maxOpen) {
-          maxOpen = openVal;
+        if (openVal > maxOpen) maxOpen = openVal;
+        if (settleFrames === -1 && sb.settled()) {
+          settleFrames = i;
         }
-
-        // Verify frame-by-frame coherence between SidebarBody (--open) and PushBody (clipPath)
-        const pClamped = Math.max(0, Math.min(1, openVal));
-        const expectedClip = Math.round(pClamped * 176 * 1000) / 1000;
-        const clipMatch = h.mainBg.style.clipPath.match(/inset\(0 ([\d.]+)px 0 ([\d.]+)px round 40px\)/);
-        expect(clipMatch).not.toBeNull();
-        expect(Math.abs(parseFloat(clipMatch![2]) - expectedClip)).toBeLessThan(0.25);
-
-        // Inner content and topbar never translate horizontally (zero rightward shove)
-        expect(h.mainInner.style.transform).toBe('');
-        expect(h.barLeft.style.transform).toBe('');
-        expect(h.barCenter.style.transform).toBe('');
-        expect(h.barRight.style.transform).toBe('');
-        // PushBody never clobbers content or BarBody transforms on bar / mainFrame
-        expect(h.content.style.transform).toBe('');
-
-        // Verify BarBody moves synchronously at the exact same spring progress on bar & mainFrame
-        const expectedBarY = Math.round(-openVal * 72 * 1000) / 1000;
-        const actualBarMatch = h.bar.style.transform.match(/translate3d\(0,([-\d.]+)px,0\)/);
-        expect(actualBarMatch).not.toBeNull();
-        expect(Math.abs(parseFloat(actualBarMatch![1]) - expectedBarY)).toBeLessThan(0.25);
       }
 
-      // Strictly bounded in [0, 1] with zero overshoot / bounce-back
+      // Strictly bounded in [0, 1] with zero overshoot and settles in ~180ms (<= 18 frames @ 60fps)
       expect(maxOpen).toBeLessThanOrEqual(1);
       expect(maxOpen).toBeGreaterThan(0.99);
-
+      expect(settleFrames).toBeGreaterThan(0);
+      expect(settleFrames).toBeLessThanOrEqual(18);
       expect(sb.settled()).toBe(true);
-      expect(push.settled()).toBe(true);
-      expect(barBody.settled()).toBe(true);
 
+      sb.onSleep();
+      expect(sbRoot.hasAttribute('data-sb-moving')).toBe(false);
       sb.dispose();
-      push.dispose();
-      barBody.dispose();
     });
 
-    it('ref-counts active shell bodies in shellGate and fires settled callback only when all sleep or dispose', () => {
-      const sbRoot = mockNode();
-      const h = createPushHarness('ltr');
+    it('glides BarBody (k=260, z=1) smoothly without overshoot on bar & mainFrame', () => {
+      expect(SHELL_SPRING_K).toBe(260);
+      expect(SHELL_SPRING_Z).toBe(1);
+
+      const bar = mockNode();
+      const mainFrame = mockNode();
       const barRoot = mockNode();
 
-      const sb = new SidebarBody(sbRoot, false);
-      const push = new PushBody(h.content, h.root, false, h.els);
-      const barBody = new BarBody(h.bar, h.mainFrame, barRoot, false);
-
-      let settledCalls = 0;
-      const unsub = onShellMotionSettled(() => {
-        settledCalls++;
-      });
-
-      expect(isShellMotionActive()).toBe(false);
-
-      // Start sidebar + push simultaneously
-      sb.setOpen(true);
-      push.setOpen(true);
-      expect(isShellMotionActive()).toBe(true);
-
-      // Also start bar mid-flight
+      const barBody = new BarBody(bar, mainFrame, barRoot, false);
+      barBody.H = 72;
       barBody.setHidden(true);
-      expect(isShellMotionActive()).toBe(true);
 
-      // Sleeping sb & push alone must NOT drop the gate while barBody is still active
-      sb.onSleep();
-      push.onSleep();
-      expect(isShellMotionActive()).toBe(true);
-      expect(settledCalls).toBe(0);
+      let prevY = 0;
+      for (let i = 1; i <= 120; i++) {
+        barBody.step(1 / 60);
+        barBody.render();
+        const match = bar.style.transform.match(/translate3d\(0,([-\d.]+)px,0\)/);
+        expect(match).not.toBeNull();
+        const y = parseFloat(match![1]);
+        expect(y).toBeLessThanOrEqual(prevY + 1e-6);
+        expect(y).toBeGreaterThanOrEqual(-72);
+        prevY = y;
+      }
 
-      // Sleeping the final active body drops the gate and notifies once
-      barBody.onSleep();
-      expect(isShellMotionActive()).toBe(false);
-      expect(settledCalls).toBe(1);
-
-      // Unmounting mid-flight via dispose() also cleans up the gate safely
-      push.setOpen(false);
-      expect(isShellMotionActive()).toBe(true);
-      push.dispose();
-      expect(isShellMotionActive()).toBe(false);
-      expect(settledCalls).toBe(2);
-
-      unsub();
-      sb.dispose();
+      expect(barBody.settled()).toBe(true);
       barBody.dispose();
     });
   });
@@ -225,138 +126,14 @@ describe('shellBodies', () => {
 
       body.setOpen(true);
       expect(body.target).toBe(1);
-      // step forward
-      for (let i = 0; i < 60; i++) body.step(1 / 60);
+      for (let i = 0; i < 20; i++) body.step(1 / 60);
       body.render();
       const val = parseFloat(root.style.getPropertyValue('--open'));
-      expect(val).toBeGreaterThan(0.9);
+      expect(val).toBeGreaterThan(0.99);
       body.dispose();
     });
   });
 
-  describe('PushBody', () => {
-    it('keeps outer surfaces and inner content right-pinned on expand with zero bounce or horizontal shove, and clears styles on sleep', () => {
-      const h = createPushHarness('ltr');
-      const push = new PushBody(h.content, h.root, false, h.els);
-      push.measure();
-      expect(push.W).toBe(176);
-
-      // Start expansion: at target=1 and p=0, barBg/mainBg extend left (0px left clip), inner content stays pinned
-      push.setOpen(true);
-      push.render();
-      expect(h.root.attrs['data-push-dir']).toBe('expand');
-      expect(h.root.style.getPropertyValue('--push-w')).toBe('176px');
-      expect(h.mainBg.style.clipPath).toBe('inset(0 0px 0 0px round 40px)');
-      expect(h.barBg.style.clipPath).toBe('inset(0 0px 0 0px round 27px)');
-      expect(h.mainInner.style.transform).toBe('');
-      expect(h.barLeft.style.transform).toBe('');
-      expect(h.barCenter.style.transform).toBe('');
-      expect(h.barRight.style.transform).toBe('');
-
-      // Throughout expand, leftClip stays monotonically in [0, 176] and mainInner never translates or clips
-      let prevClip = 0;
-      for (let i = 0; i < 120; i++) {
-        push.step(1 / 60);
-        push.render();
-        const match = h.mainBg.style.clipPath.match(/inset\(0 [\d.]+px 0 ([\d.]+)px round 40px\)/);
-        expect(match).not.toBeNull();
-        const clipVal = parseFloat(match![1]);
-        expect(clipVal).toBeGreaterThanOrEqual(prevClip - 1e-6);
-        expect(clipVal).toBeLessThanOrEqual(176);
-        prevClip = clipVal;
-        expect(h.mainInner.style.clipPath).toBe('');
-        expect(h.mainInner.style.transform).toBe('');
-      }
-      expect(push.settled()).toBe(true);
-
-      push.onSleep();
-      expect(h.root.hasAttribute('data-push-dir')).toBe(false);
-      expect(h.root.hasAttribute('data-push-settled')).toBe(true);
-      expect(h.mainBg.style.clipPath).toBe('');
-      expect(h.barBg.style.clipPath).toBe('');
-      expect(h.mainInner.style.transform).toBe('');
-      expect(h.mainInner.style.clipPath).toBe('');
-      expect(h.barLeft.style.transform).toBe('');
-      expect(h.barLeft.style.clipPath).toBe('');
-      expect(h.barCenter.style.transform).toBe('');
-
-      push.dispose();
-    });
-
-    it('clips mainViewport and barLeft cleanly on collapse without shoving content right, and supports RTL mirroring', () => {
-      const h = createPushHarness('ltr');
-      const push = new PushBody(h.content, h.root, true, h.els);
-      push.measure();
-      push.snap();
-      push.onSleep();
-
-      // Start collapse: at p=1, 176px left edge is clipped while content stays right-pinned (no +176px translate)
-      push.setOpen(false);
-      push.render();
-      expect(h.root.attrs['data-push-dir']).toBe('collapse');
-      expect(h.mainBg.style.clipPath).toBe('inset(0 0px 0 176px round 40px)');
-      expect(h.mainViewport.style.clipPath).toBe('inset(0 0px 0 176px round 40px)');
-      expect(h.barLeft.style.clipPath).toBe('inset(0 0px 0 160px round 0px)');
-      expect(h.mainInner.style.transform).toBe('');
-      expect(h.barLeft.style.transform).toBe('');
-
-      for (let i = 0; i < 120; i++) {
-        push.step(1 / 60);
-        push.render();
-        const match = h.mainBg.style.clipPath.match(/inset\(0 ([\d.]+)px 0 ([\d.]+)px round 40px\)/);
-        expect(match).not.toBeNull();
-        expect(parseFloat(match![2])).toBeGreaterThanOrEqual(0);
-        expect(parseFloat(match![2])).toBeLessThanOrEqual(176);
-        expect(h.mainInner.style.transform).toBe('');
-      }
-      expect(push.settled()).toBe(true);
-      push.onSleep();
-      expect(h.mainViewport.style.clipPath).toBe('');
-      expect(h.barLeft.style.clipPath).toBe('');
-      push.dispose();
-
-      // Verify RTL mirroring
-      const rtl = createPushHarness('rtl');
-      const prevComputed = (globalThis as any).getComputedStyle;
-      (globalThis as any).getComputedStyle = (el: any) => ({
-        direction: el.dir || 'ltr',
-        getPropertyValue: (k: string) =>
-          el.style?.getPropertyValue?.(k) || (k === '--atr-rail' ? '68px' : k === '--atr-rail-open' ? '244px' : ''),
-      });
-      try {
-        const rtlPush = new PushBody(rtl.content, rtl.root, true, rtl.els);
-        rtlPush.snap();
-        rtlPush.setOpen(false);
-        rtlPush.render();
-        expect(rtl.mainBg.style.clipPath).toBe('inset(0 176px 0 0px round 40px)');
-        expect(rtl.barLeft.style.clipPath).toBe('inset(0 160px 0 0px round 0px)');
-        expect(rtl.mainInner.style.transform).toBe('');
-        rtlPush.dispose();
-      } finally {
-        (globalThis as any).getComputedStyle = prevComputed;
-      }
-    });
-
-    it('reverses smoothly mid-flight without discontinuity', () => {
-      const h = createPushHarness('ltr');
-      const push = new PushBody(h.content, h.root, false, h.els);
-      push.setOpen(true);
-      for (let i = 0; i < 10; i++) push.step(1 / 60);
-      push.render();
-      const midClipMatch = h.mainBg.style.clipPath.match(/inset\(0 [\d.]+px 0 ([\d.]+)px/);
-      const midClipBefore = parseFloat(midClipMatch![1]);
-
-      // Reverse mid-flight to collapse
-      push.setOpen(false);
-      push.render();
-      expect(h.root.attrs['data-push-dir']).toBe('collapse');
-      const midClipAfterMatch = h.mainBg.style.clipPath.match(/inset\(0 [\d.]+px 0 ([\d.]+)px/);
-      const midClipAfter = parseFloat(midClipAfterMatch![1]);
-      expect(Math.abs(midClipAfter - midClipBefore)).toBeLessThan(0.01);
-
-      push.dispose();
-    });
-  });
 
   describe('SidebarHoverBody', () => {
     it('appears at hovered row without flying in from 0, tracks pointer, stretches and fades out', () => {

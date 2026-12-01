@@ -1,5 +1,3 @@
-import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
-
 /**
  * Shared read-then-write microtask batcher for LabelInput & LabelSelect geometry sync.
  * Prevents N sequential ResizeObserver callbacks inside a modal from interleaving
@@ -13,7 +11,6 @@ type GeometryEntry = {
 const pendingWrites = new Set<() => void>();
 const pendingReadWrite = new Set<GeometryEntry>();
 let flushScheduled = false;
-let settledUnsub: (() => void) | null = null;
 
 function flushNow(): void {
   if (pendingReadWrite.size > 0) {
@@ -37,28 +34,11 @@ function flushNow(): void {
   }
 }
 
-function ensureSettledSubscription(): void {
-  if (settledUnsub) return;
-  settledUnsub = onShellMotionSettled(() => {
-    if (pendingReadWrite.size > 0 || pendingWrites.size > 0) {
-      flushNow();
-    }
-  });
-}
-
 function scheduleFlush(): void {
-  if (isShellMotionActive()) {
-    ensureSettledSubscription();
-    return;
-  }
   if (flushScheduled) return;
   flushScheduled = true;
   queueMicrotask(() => {
     flushScheduled = false;
-    if (isShellMotionActive()) {
-      ensureSettledSubscription();
-      return;
-    }
     flushNow();
   });
 }

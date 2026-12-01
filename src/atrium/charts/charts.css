@@ -196,10 +196,6 @@
   transform: translate3d(0, -3px, 0);
 }
 
-[data-shell-moving] .ax-card {
-  transition: none !important;
-}
-
 [data-atrium-theme='dark'] .ax-card:not([data-surface='light']) > .ax-card-bg,
 .dark .ax-card:not([data-surface='light']) > .ax-card-bg,
 .ax-card[data-surface='dark'] > .ax-card-bg,

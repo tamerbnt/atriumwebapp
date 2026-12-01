@@ -1,11 +1,13 @@
-/* The rail is the only thing that takes layout space (--sb-w). Expanding draws a panel over the
-   page, clipped by one clip-path that follows --open, so nothing reflows and no icon ever moves. */
+/* The rail takes layout space (--sb-w) when unpinned, and --atr-rail-open when pinned.
+   Expanding draws a 3-part GPU capsule driven strictly by --open (0..1), so hover overlays float
+   at 120fps with zero layout reflow and zero per-frame shadow re-blur. */
 .root {
   --open: 0;
   --wr: var(--sb-w, 68px);
   --wx: var(--atr-rail-open, 244px);
-  --bleed: 18px; /* extra panel hidden behind the clip, shown only by the spring's overshoot */
+  --span: calc(var(--wx) - var(--wr));
   --r: var(--atr-r-sidebar, 34px);
+  --pill-r: calc(var(--sb-item, 44px) / 2);
   position: relative;
   width: 100%;
   height: 100%;
@@ -34,13 +36,34 @@
 }
 
 /* 3-part GPU-composited backdrop: left 34px radius cap + scaleX center fill + translating right 34px radius cap.
-   Preserves exact 34px corner radii & spring overshoot with zero clip-path or layout work per frame. */
+   Preserves exact 34px corner radii with zero clip-path or layout work per frame. */
 .panelBg {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  contain: layout style paint;
+  contain: layout style;
+}
+/* Overlay elevation sits behind the 3 opaque backdrop pieces so its blur never bleeds leftward onto .panelMid */
+.panelShadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 34px;
+  width: 34px;
+  border-radius: 0 var(--r) var(--r) 0;
+  background: transparent;
+  transform: translate3d(calc(var(--span) * max(0, var(--open))), 0, 0);
+  opacity: 0;
+}
+.root[data-overlay] .panelShadow {
+  opacity: 1;
+  box-shadow: 10px 0 28px -4px rgba(17, 15, 13, 0.24), 4px 0 12px -2px rgba(17, 15, 13, 0.14);
+}
+:global([data-atrium-theme='dark']) .root[data-overlay] .panelShadow,
+:global([data-theme='dark']) .root[data-overlay] .panelShadow,
+:global(.dark) .root[data-overlay] .panelShadow {
+  box-shadow: 12px 0 34px -4px rgba(0, 0, 0, 0.56), 4px 0 14px -2px rgba(0, 0, 0, 0.38);
 }
 .panelCapL {
   position: absolute;
@@ -56,7 +79,7 @@
   top: 0;
   bottom: 0;
   left: 34px;
-  width: calc(var(--wx) - var(--wr) + 2px);
+  width: calc(var(--span) + 2px);
   background: var(--atr-side);
   transform-origin: 0 50%;
   transform: scaleX(max(0, var(--open)));
@@ -69,8 +92,9 @@
   width: 34px;
   border-radius: 0 var(--r) var(--r) 0;
   background: var(--atr-side);
-  transform: translate3d(calc((var(--wx) - var(--wr)) * max(0, var(--open))), 0, 0);
+  transform: translate3d(calc(var(--span) * max(0, var(--open))), 0, 0);
 }
+.root[data-sb-moving] .panelShadow,
 .root[data-sb-moving] .panelMid,
 .root[data-sb-moving] .panelCapR {
   will-change: transform;
@@ -123,6 +147,13 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .list > li {
@@ -151,13 +182,11 @@
 .magneticHl {
   z-index: 1;
   --pill-bg: rgba(212, 82, 47, 0.18);
-  --pill-shadow: 0 2px 10px -2px rgba(212, 82, 47, 0.14);
 }
 
 .activeBlob {
   z-index: 2;
   --pill-bg: var(--brand-fill, #C9461F);
-  --pill-shadow: 0 4px 12px -2px rgba(201, 70, 31, 0.36);
 }
 
 .pillCapL {
@@ -165,41 +194,51 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 22px;
-  border-radius: 22px 0 0 22px;
+  width: var(--pill-r);
+  border-radius: var(--pill-r) 0 0 var(--pill-r);
   background: var(--pill-bg);
-  box-shadow: var(--pill-shadow);
 }
 .pillMid {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 22px;
-  width: 176px;
+  left: var(--pill-r);
+  width: var(--span);
   background: var(--pill-bg);
-  box-shadow: var(--pill-shadow);
   transform-origin: 0 50%;
-  transform: scaleX(clamp(0, var(--open), 1.15));
+  transform: scaleX(clamp(0, var(--open), 1));
 }
 .pillCapR {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 22px;
-  width: 22px;
-  border-radius: 0 22px 22px 0;
+  left: var(--pill-r);
+  width: var(--pill-r);
+  border-radius: 0 var(--pill-r) var(--pill-r) 0;
   background: var(--pill-bg);
-  box-shadow: var(--pill-shadow);
-  transform: translate3d(calc(176px * clamp(0, var(--open), 1.15)), 0, 0);
+  transform: translate3d(calc(var(--span) * clamp(0, var(--open), 1)), 0, 0);
+}
+/* Opaque active pill: 1px internal overlap prevents fractional-DPI seams while keeping exact outer capsule bounds */
+.activeBlob .pillCapL {
+  width: calc(var(--pill-r) + 1px);
+}
+.activeBlob .pillMid {
+  width: calc(var(--span) + 1px);
+}
+/* Unified outer glow on the composited capsule when settled — never creates internal seams between pieces */
+.root:not([data-sb-moving]) .activeBlob:not([data-moving]) {
+  filter: drop-shadow(0 4px 10px rgba(201, 70, 31, 0.34));
+}
+.root[data-open] .activeBlob {
+  will-change: transform;
 }
 .root[data-sb-moving] .pillMid,
 .root[data-sb-moving] .pillCapR {
   will-change: transform;
 }
-.root[data-sb-moving] .pillCapL,
-.root[data-sb-moving] .pillMid,
-.root[data-sb-moving] .pillCapR {
-  box-shadow: none;
+.root[data-sb-moving] .activeBlob,
+.activeBlob[data-moving] {
+  filter: none;
 }
 
 .item {
@@ -209,7 +248,7 @@
   align-items: center;
   box-sizing: border-box;
   /* Static full width; parent clip-path controls visible area — no per-frame layout */
-  width: calc(var(--sb-item, 44px) + 176px);
+  width: calc(var(--sb-item, 44px) + var(--span));
   height: var(--sb-item, 44px);
   margin: 0 var(--sb-pad, 12px);
   padding: 0;
@@ -220,7 +259,7 @@
   letter-spacing: var(--tr-13);
   text-align: left;
   cursor: pointer;
-  border-radius: 22px;
+  border-radius: var(--pill-r);
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
   transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s ease;
@@ -378,7 +417,7 @@
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transform: rotate(calc(clamp(0, var(--open), 1.05) * 180deg));
+  transform: rotate(calc(clamp(0, var(--open), 1) * 180deg));
 }
 .edge:focus-visible { outline: 2px solid var(--atr-ink); outline-offset: 2px; }
 
@@ -404,19 +443,33 @@
   transform-origin: 100% 50%;
   transform: scaleX(max(0, var(--open)));
 }
+[dir="rtl"] .panelShadow {
+  left: auto;
+  right: 34px;
+  border-radius: var(--r) 0 0 var(--r);
+  transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
+}
+[dir="rtl"] .root[data-overlay] .panelShadow {
+  box-shadow: -10px 0 28px -4px rgba(17, 15, 13, 0.24), -4px 0 12px -2px rgba(17, 15, 13, 0.14);
+}
+:global([data-atrium-theme='dark']) [dir="rtl"] .root[data-overlay] .panelShadow,
+:global([data-theme='dark']) [dir="rtl"] .root[data-overlay] .panelShadow,
+:global(.dark) [dir="rtl"] .root[data-overlay] .panelShadow {
+  box-shadow: -12px 0 34px -4px rgba(0, 0, 0, 0.56), -4px 0 14px -2px rgba(0, 0, 0, 0.38);
+}
 [dir="rtl"] .panelCapR {
   left: auto;
   right: 34px;
   border-radius: var(--r) 0 0 var(--r);
-  transform: translate3d(calc((var(--wx) - var(--wr)) * -1 * max(0, var(--open))), 0, 0);
+  transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
 [dir="rtl"] .edge {
   left: auto;
   right: calc(var(--wr) - 11px);
-  transform: translate3d(calc((var(--wx) - var(--wr)) * -1 * max(0, var(--open))), 0, 0);
+  transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
 [dir="rtl"] .edge svg {
-  transform: rotate(calc(clamp(0, var(--open), 1.05) * -180deg + 180deg));
+  transform: rotate(calc(clamp(0, var(--open), 1) * -180deg + 180deg));
 }
 [dir="rtl"] .brandTitle {
   letter-spacing: 0;
@@ -433,18 +486,18 @@
 [dir="rtl"] .pillCapL {
   left: auto;
   right: 0;
-  border-radius: 0 22px 22px 0;
+  border-radius: 0 var(--pill-r) var(--pill-r) 0;
 }
 [dir="rtl"] .pillMid {
   left: auto;
-  right: 22px;
+  right: var(--pill-r);
   transform-origin: 100% 50%;
 }
 [dir="rtl"] .pillCapR {
   left: auto;
-  right: 22px;
-  border-radius: 22px 0 0 22px;
-  transform: translate3d(calc(-176px * clamp(0, var(--open), 1.15)), 0, 0);
+  right: var(--pill-r);
+  border-radius: var(--pill-r) 0 0 var(--pill-r);
+  transform: translate3d(calc(var(--span) * -1 * clamp(0, var(--open), 1)), 0, 0);
 }
 [dir="rtl"] .lab {
   transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * 10px), 0, 0);

@@ -1,4 +1,5 @@
 import React from 'react';
+import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import {
   SkeletonHomeView,
   SkeletonDashboardGym,
@@ -24,6 +25,7 @@ import {
   SkeletonFinanceAudit,
   SkeletonCollectionScreen,
   SkeletonAnalytics,
+  SkeletonSettingsView,
 } from './StructuralSkeletons';
 
 interface ScreenSuspenseFallbackProps {
@@ -32,16 +34,22 @@ interface ScreenSuspenseFallbackProps {
 }
 
 export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
-  category = 'membership_fitness',
+  category = 'membership_session',
   screen = 'home',
 }) => {
+  const normalizedCategory = normalizeBusinessCategory(category);
+
   if (screen === 'home') {
-    return <SkeletonHomeView category={category} />;
+    return <SkeletonHomeView category={normalizedCategory} />;
+  }
+
+  if (screen === 'settings' || screen === 'preferences') {
+    return <SkeletonSettingsView />;
   }
 
   // 1. Category Dashboards
   if (screen === 'dashboard' || screen.endsWith('_dashboard')) {
-    switch (category) {
+    switch (normalizedCategory) {
       case 'appointment_service':
         return <SkeletonDashboardSalon />;
       case 'pos_inventory':
@@ -72,7 +80,7 @@ export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
         return <SkeletonDashboardTrading />;
       case 'project_milestone':
         return <SkeletonDashboardProject />;
-      case 'membership_fitness':
+      case 'membership_session':
       default:
         return <SkeletonDashboardGym />;
     }
@@ -90,8 +98,13 @@ export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
     return <SkeletonSchedulerView />;
   }
 
-  // 3. POS Cash Register
-  if (screen === 'register' || screen === 'pos_register') {
+  // 3. POS Cash Register & Membership Pro Shop
+  if (
+    screen === 'register' ||
+    screen === 'pos_register' ||
+    (screen === 'shop' &&
+      (normalizedCategory === 'pos_inventory' || normalizedCategory === 'membership_session'))
+  ) {
     return <SkeletonPosRegister />;
   }
 
@@ -100,13 +113,20 @@ export const ScreenSuspenseFallback: React.FC<ScreenSuspenseFallbackProps> = ({
     return <SkeletonCalendarTimeline />;
   }
 
-  // 5. Analytics View
-  if (screen === 'analytics') {
+  // 5. Analytics & BI Views
+  if (screen === 'analytics' || screen === 'bi_reports' || screen.endsWith('_reports')) {
     return <SkeletonAnalytics />;
   }
 
   // 6. Finance & Billing Audits
-  if (screen.includes('finance') || screen.includes('billing') || screen.includes('trust')) {
+  if (
+    screen.includes('finance') ||
+    screen.includes('billing') ||
+    screen.includes('trust') ||
+    screen.includes('payroll') ||
+    screen.includes('ccp') ||
+    screen.includes('expenses')
+  ) {
     return <SkeletonFinanceAudit />;
   }
 

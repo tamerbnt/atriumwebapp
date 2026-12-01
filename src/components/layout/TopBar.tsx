@@ -121,7 +121,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
     if (!activeTimer.isRunning && !isFreelance) return null;
 
     return (
-      <div data-topbar-center="" className="flex items-center h-[var(--top-ctl-h,40px)] gap-[var(--s2,8px)] px-[var(--s3,12px)] rounded-full bg-[#F3EDE7]/95 dark:bg-[#22201E] t-small shadow-[0_1px_4px_rgba(23,19,15,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] relative z-[1]">
+      <div className="flex items-center h-[var(--top-ctl-h,40px)] gap-[var(--s2,8px)] px-[var(--s3,12px)] rounded-full bg-[#F3EDE7]/95 dark:bg-[#22201E] t-small shadow-[0_1px_4px_rgba(23,19,15,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] relative z-[1]">
         {activeTimer.isRunning ? (
           <>
             <span className={`w-[var(--s2,8px)] h-[var(--s2,8px)] rounded-full ${activeTimer.isPaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
@@ -979,7 +979,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       className="w-full h-full flex items-center justify-between gap-[var(--top-gap,8px)] shrink-0 select-none"
     >
       {/* Left: Mobile Toggle & Working Interactive Breadcrumbs */}
-      <div data-topbar-left="" className="flex items-center gap-[var(--top-gap,8px)] min-w-0 flex-1 relative z-[1]">
+      <div className="flex items-center gap-[var(--top-gap,8px)] min-w-0 flex-1 relative z-[1]">
         <button
           type="button"
           data-no-liquid="true"
@@ -999,7 +999,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       {!isProjectMilestone && <TopBarTimerWidget isFreelance={isFreelance} language={language} />}
 
       {/* Right Controls */}
-      <div data-topbar-right="" className="flex items-center gap-[var(--top-gap,8px)] shrink-0 relative z-[2]">
+      <div className="flex items-center gap-[var(--top-gap,8px)] shrink-0 relative z-[2]">
         {/* Expanding Search Lens / Command Palette Trigger */}
         {onOpenCommandPalette && (
           <Seek

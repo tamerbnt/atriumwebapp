@@ -1820,3 +1820,76 @@ export const SkeletonHomeView: React.FC<{
     </div>
   );
 };
+
+// ==========================================
+// 32. Dedicated Settings Screen Skeleton
+// ==========================================
+export const SkeletonSettingsView: React.FC<{
+  isOffline?: boolean;
+  isTimedOut?: boolean;
+  lastSyncedAt?: string | null;
+  onRetry?: () => Promise<void> | void;
+}> = ({ isOffline, isTimedOut, lastSyncedAt, onRetry }) => {
+  return (
+    <div
+      className="flex flex-col gap-[var(--ph-mb,24px)] animate-in fade-in duration-200"
+      role="status"
+      aria-label="Loading settings"
+    >
+      <span className="sr-only">Loading settings...</span>
+      <OfflineRetryBanner
+        isOffline={isOffline}
+        isTimedOut={isTimedOut}
+        lastSyncedAt={lastSyncedAt}
+        onRetry={onRetry}
+      />
+      <SkeletonPageHeader hasIcon hasActionBtn={false} hasFacility={false} />
+      {/* Tab pills */}
+      <div className="flex gap-[var(--s2,8px)] overflow-x-auto pb-[var(--s1,4px)]">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <SkeletonBox key={i} width={120} height={36} rounded="rounded-full" />
+        ))}
+      </div>
+      {/* Settings Card 1 */}
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        className="p-[var(--card-pad,20px)] bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-[var(--s4,16px)]"
+      >
+        <SkeletonText size="sm" width="200px" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)]">
+          <SkeletonBox height={48} sq="ctl" />
+          <SkeletonBox height={48} sq="ctl" />
+        </div>
+      </div>
+      {/* Settings Card 2 */}
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
+      >
+        <SkeletonText size="sm" width="180px" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--card-gap,12px)]">
+          <SkeletonBox height={56} sq="ctl" />
+          <SkeletonBox height={56} sq="ctl" />
+          <SkeletonBox height={56} sq="ctl" />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
+// 33. Staged Lower Dashboard Pod Placeholder
+// ==========================================
+export const SkeletonDashboardLowerPod: React.FC = () => (
+  <div role="status" aria-label="Loading lower analytics">
+    <span className="sr-only">Loading analytics...</span>
+    <SkeletonPodSection layout="equal" titleWidth="250px">
+      <SkeletonPodCard kind="heatmap" spanClass="col-span-full" />
+      <SkeletonPodCard kind="heatmap" spanClass="col-span-1" />
+      <SkeletonPodCard kind="funnel" spanClass="col-span-1" />
+    </SkeletonPodSection>
+  </div>
+);
+

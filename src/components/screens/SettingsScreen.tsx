@@ -66,8 +66,7 @@ import { Button, LiquidButton, Toggle } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { t, getSystemDefaultLanguage, SUPPORTED_LANGUAGES } from '../../utils/i18n';
 import { useSkeletonLoading } from '../../hooks/useSkeletonLoading';
-import { SkeletonPageHeader } from '../ui/skeleton/StructuralSkeletons';
-import { SkeletonBox, SkeletonText } from '../ui/skeleton/SkeletonPrimitives';
+import { SkeletonSettingsView } from '../ui/skeleton/StructuralSkeletons';
 import { SettingsBusinessFiscalTab } from './settings/SettingsBusinessFiscalTab';
 import { SettingsFormulesTab } from './settings/SettingsFormulesTab';
 import { SettingsReferenceRatesTab } from './settings/SettingsReferenceRatesTab';
@@ -375,38 +374,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   if (showSkeleton && (!account || networkMode === 'force_skeleton')) {
     return (
-      <div className="flex flex-col gap-[var(--ph-mb,24px)] animate-in fade-in duration-200">
-        <SkeletonPageHeader hasIcon hasActionBtn={false} hasFacility={false} />
-        {/* Tab pills */}
-        <div className="flex gap-[var(--s2,8px)] overflow-x-auto pb-[var(--s1,4px)]">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <SkeletonBox key={i} width={120} height={36} rounded="rounded-full" />
-          ))}
-        </div>
-        {/* Settings Card 1 */}
-        <div
-          data-sq="panel"
-          className="p-[var(--card-pad,20px)] bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-[var(--s4,16px)]"
-        >
-          <SkeletonText size="sm" width="200px" />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)]">
-            <SkeletonBox height={48} sq="ctl" />
-            <SkeletonBox height={48} sq="ctl" />
-          </div>
-        </div>
-        {/* Settings Card 2 */}
-        <div
-          data-sq="panel"
-          className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
-        >
-          <SkeletonText size="sm" width="180px" />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--card-gap,12px)]">
-            <SkeletonBox height={56} sq="ctl" />
-            <SkeletonBox height={56} sq="ctl" />
-            <SkeletonBox height={56} sq="ctl" />
-          </div>
-        </div>
-      </div>
+      <SkeletonSettingsView
+        isOffline={isOffline}
+        isTimedOut={isTimedOut}
+        onRetry={retry}
+      />
     );
   }
 

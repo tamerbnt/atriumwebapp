@@ -3,7 +3,6 @@
   --bar-h: var(--top-h, 56px);
   --r: var(--r-app, 40px);
   --sb-w-cur: var(--sb-w, 68px);
-  --push-w: 0px;
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -13,24 +12,31 @@
   column-gap: var(--gap);
   padding: var(--inset, 12px);
   overflow: hidden;
+  contain: layout style;
   background: var(--atr-bg);
   color: var(--text-1, var(--atr-ink));
   font-family: var(--font-ui, inherit);
-  transition: none;
 }
 .root[data-expanded] {
   --sb-w-cur: var(--atr-rail-open, 244px);
 }
 
-.side { grid-column: 1; min-height: 0; height: 100%; }
+.side {
+  grid-column: 1;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+  z-index: 45;
+}
 
-/* The content wrapper holds both the topbar slot and the main card, keeping its far edge pinned */
+/* The content wrapper holds both the topbar slot and the main card */
 .content {
   grid-column: 2;
   min-width: 0;
   min-height: 0;
   height: 100%;
   position: relative;
+  z-index: 1;
   display: grid;
   grid-template-rows: var(--bar-h) minmax(0, 1fr);
 }
@@ -47,35 +53,17 @@
   align-items: center;
   gap: var(--top-gap, 8px);
   padding: var(--top-pad-y, 8px) var(--s4, 16px);
-  background: transparent;
+  background: var(--atr-elev, var(--atr-card));
   border: 0;
   border-radius: var(--atr-r-bar, 27px);
+  box-shadow: 0 1px 2px rgba(23, 19, 15, 0.03), 0 4px 12px rgba(23, 19, 15, 0.035);
   will-change: transform;
 }
-.barBg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  border-radius: var(--atr-r-bar, 27px);
-  background: var(--atr-elev, var(--atr-card));
-  box-shadow: 0 1px 2px rgba(23, 19, 15, 0.03), 0 4px 12px rgba(23, 19, 15, 0.035);
-}
-:global([data-atrium-theme='dark']) .barBg,
-:global([data-theme='dark']) .barBg,
-:global(.dark) .barBg {
+:global([data-atrium-theme='dark']) .bar,
+:global([data-theme='dark']) .bar,
+:global(.dark) .bar {
   background: #1D1B19;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.36);
-}
-.root[data-push-dir='expand'] .barBg {
-  inset-inline-start: calc(-1 * var(--push-w, 0px));
-}
-.root[data-push-dir] .barBg {
-  will-change: clip-path;
-}
-.root[data-push-dir='collapse'] [data-topbar-left] {
-  overflow-x: clip;
-  will-change: clip-path;
 }
 .root[data-bar='hidden'][data-settled] .bar { visibility: hidden; will-change: auto; }
 
@@ -86,75 +74,22 @@
   position: relative;
   margin-top: var(--top-to-container, 16px);
   background: var(--atr-card);
-  --sq-stroke: var(--sq-stroke-app, rgba(23, 19, 15, 0.04));
-  will-change: transform;
-}
-.mainBg {
-  display: none;
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: var(--atr-card);
   border-radius: var(--r-app, 40px);
-  box-shadow: inset 0 0 0 1px rgba(23, 19, 15, 0.04);
-}
-:global([data-atrium-theme='dark']) .mainBg,
-:global([data-theme='dark']) .mainBg,
-:global(.dark) .mainBg {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.045);
-}
-.mainViewport {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
+  --sq-stroke: var(--sq-stroke-app, rgba(23, 19, 15, 0.04));
+  contain: layout style;
+  will-change: transform;
 }
 .mainInner {
   width: 100%;
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
+  border-radius: var(--r-app, 40px);
   /* scroll-behavior: smooth removed — it queues wheel ticks through the
      browser's smoothing interpolator, making scroll feel floaty/lagging.
      The AppleOverscrollProvider handles all rubber-band physics directly. */
   -webkit-overflow-scrolling: touch;
   outline: none;
-}
-
-.root[data-push-dir] .mainFrame {
-  background: transparent !important;
-  overflow: visible !important;
-}
-.root[data-push-dir] .mainBg {
-  display: block;
-  will-change: clip-path;
-}
-.root[data-push-dir='expand'] .mainBg {
-  inset-inline-start: calc(-1 * var(--push-w, 0px));
-}
-.root[data-push-dir='collapse'] .mainViewport {
-  overflow: hidden;
-  border-radius: var(--r-app, 40px);
-  will-change: clip-path;
-}
-.root[data-push-dir] .mainInner {
-  border-radius: var(--r-app, 40px);
-}
-
-@keyframes pushInnerEaseA {
-  from { opacity: 0.94; }
-  to { opacity: 1; }
-}
-@keyframes pushInnerEaseB {
-  from { opacity: 0.94; }
-  to { opacity: 1; }
-}
-.root[data-push-ease='0'] .mainInner {
-  animation: pushInnerEaseA 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.root[data-push-ease='1'] .mainInner {
-  animation: pushInnerEaseB 115ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .root[data-bar='hidden'] .mainFrame { margin-top: 0; }

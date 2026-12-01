@@ -2,7 +2,6 @@ import { Spring } from '../../motion/spring';
 import { Body, wake, unschedule } from '../../motion/loop';
 import { f } from '../../motion/liquid';
 import { squirclePath } from '../../motion/shapes';
-import { isShellMotionActive, onShellMotionSettled } from '../../motion/shellGate';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -131,25 +130,11 @@ export interface SegSyncTask {
 const pendingSegTasks = new Set<SegSyncTask>();
 let segBatchRaf: number | null = null;
 let fontsHooked = false;
-let segSettledUnsub: (() => void) | null = null;
 const activeSegTasks = new Set<SegSyncTask>();
-
-function ensureSegSettledFlush(): void {
-  if (segSettledUnsub) return;
-  segSettledUnsub = onShellMotionSettled(() => {
-    if (pendingSegTasks.size > 0) {
-      flushSegBatch();
-    }
-  });
-}
 
 function flushSegBatch(): void {
   segBatchRaf = null;
   if (pendingSegTasks.size === 0) return;
-  if (isShellMotionActive()) {
-    ensureSegSettledFlush();
-    return;
-  }
   const tasks = Array.from(pendingSegTasks);
   pendingSegTasks.clear();
   for (let i = 0; i < tasks.length; i++) {
@@ -162,10 +147,6 @@ function flushSegBatch(): void {
 
 export function scheduleSegSync(task: SegSyncTask): void {
   pendingSegTasks.add(task);
-  if (isShellMotionActive()) {
-    ensureSegSettledFlush();
-    return;
-  }
   if (typeof requestAnimationFrame === 'undefined') {
     flushSegBatch();
     return;

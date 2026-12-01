@@ -78,7 +78,7 @@ interface SidebarProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
+const SidebarInner: React.FC<SidebarProps> = ({
   onOpenVoucherModal,
   isOpenMobile = false,
   onCloseMobile,
@@ -2034,26 +2034,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const handleItemSelect = useCallback((id: string) => {
     const item = dockNavItems.find(it => it.id === id);
     const target = item ? item.id : (id as ActiveScreen);
-    // Preload target chunk and transition route state non-blockingly so the liquid
-    // pill spring and destination mount run concurrently with zero 120ms artificial delay.
+    // Preload chunk immediately on frame 0 and close mobile drawer if open
     preloadScreen(target, category);
-    React.startTransition(() => {
-      setScreen(target);
-    });
     if (onCloseMobile) onCloseMobile();
+    // Commit route synchronously so App.tsx swaps in the lightweight CSS-mask destination skeleton on Frame 0
+    // while keeping the main thread clear for the sidebar pill glide.
+    setScreen(target);
   }, [dockNavItems, category, onCloseMobile]);
 
   const handleItemHover = useCallback((id: string) => {
     preloadScreen(id, category);
   }, [category]);
 
-  // Stable array: only recreated when dockNavItems identity changes (role/category/language change).
-  // Prevents AtriumSidebar from re-rendering on every screen navigation.
+  // Stable array & props: prevent AtriumSidebar from re-rendering mid-flight.
   const sidebarItems = useMemo<SidebarItem[]>(() => dockNavItems.map(item => ({
     id: item.id,
     label: item.label,
     icon: item.icon,
   })), [dockNavItems]);
+
+  const brandConfig = useMemo(() => ({
+    mark: <AtriumLogo variant="mark" height={24} style={{ color: '#E8643F' }} />,
+    title: 'ATRIUM',
+  }), []);
+
+  const footerContent = useMemo(() => (
+    category === 'project_milestone' ? (
+      <div className="flex flex-col items-center gap-[var(--s1,4px)] px-[var(--s2,8px)]">
+        <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--brand-fill)] text-white flex items-center justify-center font-semibold t-small shrink-0 shadow-xs">
+          {activePmRole === 'direction' ? 'D' : activePmRole === 'chef_projet' ? 'Y' : activePmRole === 'crea' ? 'M' : activePmRole === 'superviseur' ? 'S' : activePmRole === 'rh' ? 'R' : 'N'}
+        </div>
+        <span className="t-cap text-white/75 truncate">
+          Atrium
+        </span>
+      </div>
+    ) : (
+      <span className="t-cap text-white/75 block select-none">
+        Atrium
+      </span>
+    )
+  ), [category, activePmRole]);
 
   // Resolve current active item id
   let activeId: string = activeScreen;
@@ -2103,29 +2123,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onItemHover={handleItemHover}
           open={openProp}
           onOpenChange={onOpenChangeProp}
-          expandOn="click"
-          brand={{
-            mark: <AtriumLogo variant="mark" height={24} style={{ color: '#E8643F' }} />,
-            title: 'ATRIUM',
-          }}
-          footer={
-            category === 'project_milestone' ? (
-              <div className="flex flex-col items-center gap-[var(--s1,4px)] px-[var(--s2,8px)]">
-                <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--brand-fill)] text-white flex items-center justify-center font-semibold t-small shrink-0 shadow-xs">
-                  {activePmRole === 'direction' ? 'D' : activePmRole === 'chef_projet' ? 'Y' : activePmRole === 'crea' ? 'M' : activePmRole === 'superviseur' ? 'S' : activePmRole === 'rh' ? 'R' : 'N'}
-                </div>
-                <span className="t-cap text-white/75 truncate">
-                  Atrium
-                </span>
-              </div>
-            ) : (
-              <span className="t-cap text-white/75 block select-none">
-                Atrium
-              </span>
-            )
-          }
+          expandOn="hover"
+          brand={brandConfig}
+          footer={footerContent}
         />
       </div>
     </>
   );
 };
+
+export const Sidebar = React.memo(SidebarInner);

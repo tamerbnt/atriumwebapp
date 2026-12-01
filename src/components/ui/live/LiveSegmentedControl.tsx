@@ -1,7 +1,6 @@
 import React, { forwardRef, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle } from 'react';
 import { SegmentedBlobController } from '../../../utils/atriumSprings';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
-import { isShellMotionActive, onShellMotionSettled } from '@/atrium/motion/shellGate';
 import { LiveButtonSize } from './LiveButton';
 
 export interface SegmentedOption {
@@ -149,25 +148,11 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
 
       let ro: ResizeObserver | undefined;
       let resizeRaf = 0;
-      let pendingShellSync = false;
-      const unsubShell = onShellMotionSettled(() => {
-        if (!pendingShellSync) return;
-        pendingShellSync = false;
-        refresh();
-      });
       if (typeof ResizeObserver !== 'undefined') {
         ro = new ResizeObserver(() => {
-          if (isShellMotionActive()) {
-            pendingShellSync = true;
-            return;
-          }
           if (resizeRaf) return;
           resizeRaf = requestAnimationFrame(() => {
             resizeRaf = 0;
-            if (isShellMotionActive()) {
-              pendingShellSync = true;
-              return;
-            }
             refresh();
           });
         });
@@ -188,7 +173,6 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
 
       return () => {
         active = false;
-        unsubShell();
         ro?.disconnect();
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
         controller.dispose();

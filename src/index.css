@@ -2971,30 +2971,6 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.56));
 }
 
-/* During active shell push/bar transitions, suspend pixel clip-path, SVG stroke hairlines,
-   and offscreen alpha drop-shadow filters so resizing containers glide smoothly at 60fps+
-   without stale-width clipping or Frame-0 GPU blur stalls. */
-html[data-shell-moving] [data-sq]:not([data-sq="none"]) {
-  clip-path: none !important;
-  -webkit-clip-path: none !important;
-}
-html[data-shell-moving] [data-push-settled] [data-sq="app"]:not([data-sq="none"]) {
-  overflow: hidden !important;
-}
-html[data-shell-moving] [data-sq]:not([data-sq="none"]) > svg[data-sq-stroke] {
-  opacity: 0 !important;
-}
-html[data-shell-moving] .sq-elev-card {
-  filter: none !important;
-  box-shadow: 0 2px 10px rgba(23, 19, 15, 0.045) !important;
-}
-html[data-shell-moving].dark .sq-elev-card,
-html[data-shell-moving][data-theme="dark"] .sq-elev-card,
-html[data-shell-moving][data-atrium-theme="dark"] .sq-elev-card {
-  filter: none !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32) !important;
-}
-
 /* End Atrium Pod Container Architecture */
 
 @layer base {

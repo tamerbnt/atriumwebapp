@@ -26,7 +26,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
-import { SkeletonDashboardGym } from '../../ui/skeleton/StructuralSkeletons';
+import { SkeletonDashboardGym, SkeletonDashboardLowerPod } from '../../ui/skeleton/StructuralSkeletons';
 import {
   DashboardBentoFrame,
   DashboardHeader,
@@ -319,7 +319,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
         </DashboardPodGrid>
       </DashboardPod>
 
-      {mountLowerPods && (
+      {mountLowerPods ? (
         <DashboardPod title={getDashboardPodTitle('membership', 'pipeline', language)}>
           <DashboardPodGrid layout="equal">
             <HourlyHeatmap
@@ -394,6 +394,8 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
             />
           </DashboardPodGrid>
         </DashboardPod>
+      ) : (
+        <SkeletonDashboardLowerPod />
       )}
 
       <DashboardPod
