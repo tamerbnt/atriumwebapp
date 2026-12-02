@@ -1,0 +1,2056 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  Edit,
+  Eye,
+  Mail,
+  Phone,
+  Plus,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
+  selectCurrentCrmCredentialsFromState,
+  selectCurrentCrmPartiesFromState,
+  selectCurrentSalesFromState,
+  selectCurrentUnifiedDocumentsFromState,
+  selectCurrentUnifiedPaymentsFromState,
+  shallowEqualObjects,
+  showToast,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../../services/store';
+import type {
+  CrmCredential,
+  CrmCredentialType,
+  CrmLifecycleStage,
+  CrmLinkEntityType,
+  CrmPartyKind,
+  UnifiedDocument,
+  VerticalClientRecord,
+} from '../../../types/index';
+import {
+  verticalClientsService,
+  type VerticalClientTableName,
+} from '../../../lib/supabase/services/verticalClientsService';
+import { registerScanLookupEntries, type ScanLookupEntry } from '../../../services/scanBus';
+import { generateAlgerianEan13 } from '../../../utils/autoIdEngine';
+import { computePartyRfmScore } from '../../../utils/crmPartyEngine';
+import { ALGERIA_58_WILAYAS } from '../../../utils/algerianWilayas';
+import { centimesToDzd } from '../../../utils/money';
+import { formatMoney } from '../../../utils/rules';
+import { runUndoBatch, pickLocalizedText } from '../../../services/undoEngine';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
+import {
+  ActiveFilterChip,
+  InspectorBigStat,
+  InspectorCard,
+  InspectorKeyValue,
+  InspectorListItem,
+  InspectorNotesField,
+  InspectorProgressBar,
+  InspectorQuickActions,
+  InspectorSection,
+  KineticBulkAction,
+  KineticCollectionStage,
+  KineticColumnHeader,
+  KineticDetailAction,
+  KineticFilterModal,
+  KineticFilterSection,
+  KineticFloatingBulkBar,
+  KineticModalShell,
+  KineticRowData,
+  KineticRowFanAction,
+  KineticSlideOverInspector,
+  ScreenCollectionToolbar,
+  ScreenHeaderBar,
+  ScreenKpiBanner,
+  ScreenPod,
+  buildBranchesByIdMap,
+  downloadCsvSafe,
+  resolveRecordBranch,
+} from '../../ui/kinetic';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
+import { LabelTextarea } from '../../ui/LabelTextarea';
+import { Button } from '@/atrium/core';
+import { Customer360Panel } from '../crm/Customer360Panel';
+import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
+import { UnifiedPaymentModal } from '../invoicing/UnifiedPaymentModal';
+import { UnifiedInvoiceComposerModal } from '../invoicing/UnifiedInvoiceComposerModal';
+import { UnifiedInvoicePrintModal } from '../invoicing/UnifiedInvoicePrintModal';
+import { EmptyState, resolveCompactInvoicesEmptyState } from '../../../atrium/components/EmptyState';
+
+export interface VerticalRoleTabDef {
+  value: string;
+  label: string;
+  partyKind?: CrmPartyKind;
+}
+
+export interface VerticalExtraFieldDef {
+  key: string;
+  label: string;
+  type?: 'text' | 'number' | 'select';
+  placeholder?: string;
+  options?: Array<{ value: string; label: string }>;
+  defaultValue?: string;
+  /** Which roles see this field; omit for all roles */
+  visibleForRoles?: string[];
+}
+
+export interface VerticalClientsWorkspaceProps {
+  tableName: VerticalClientTableName;
+  sourceVertical: string;
+  entityType: CrmLinkEntityType;
+  headerIcon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  singularLabel: string;
+  pluralLabel: string;
+  roleTabs: VerticalRoleTabDef[];
+  /** Custom primary KPI override; defaults to Active & VIP count */
+  primaryKpiLabel?: string;
+  secondaryKpiLabel?: string;
+  darkKpiLabel?: string;
+  showFiscalFields?: boolean;
+  showBalanceField?: boolean;
+  balanceLabel?: string;
+  domainTabLabel: string;
+  extraFields?: VerticalExtraFieldDef[];
+  headerSecondaryActions?: React.ReactNode;
+  /** Column labels matching Kinetic 5-column layout */
+  columns: [string, string, string, string, string];
+  /** Format a row's role badge & metric columns specifically for the vertical */
+  formatRowOverrides?: (
+    client: VerticalClientRecord,
+    context: {
+      locale: 'en' | 'fr' | 'ar';
+      roleLabel: string;
+      branchName: string;
+      rfmTierLabel: string;
+    }
+  ) => Partial<KineticRowData>;
+  /** Extra custom quick action tile on inspector overview tab */
+  domainQuickAction?: {
+    id: string;
+    label: string;
+    icon: React.ReactNode;
+    onTrigger: (
+      client: VerticalClientRecord,
+      upsertClient: (updated: VerticalClientRecord) => Promise<void>
+    ) => void;
+  };
+  /** Custom cards inside the Inspector Overview tab */
+  renderOverviewExtras?: (
+    client: VerticalClientRecord,
+    upsertClient: (updated: VerticalClientRecord) => Promise<void>
+  ) => React.ReactNode;
+  /** Vertical-specific operational tab inside the Slide-Over Inspector */
+  renderDomainTab: (
+    client: VerticalClientRecord,
+    upsertClient: (updated: VerticalClientRecord) => Promise<void>
+  ) => React.ReactNode;
+  /** Optional external hook to sync created/updated clients (e.g. pm_clients store sync) */
+  onClientSaved?: (client: VerticalClientRecord, isNew: boolean) => void;
+  onClientDeleted?: (client: VerticalClientRecord) => void;
+  /** Optional external initial records hydration (e.g. from pmClients in store) */
+  externalSeedRecords?: VerticalClientRecord[];
+  /** Optional scan-lookup enricher for this vertical */
+  buildExtraScanEntries?: (client: VerticalClientRecord) => ScanLookupEntry[];
+  /** Optional billing amount suggestion in DZD for UnifiedInvoiceComposer */
+  defaultInvoiceItemLabel?: string;
+  defaultInvoiceUnitPrice?: number;
+}
+
+const AVATAR_PALETTE = [
+  '#d4522f',
+  '#096b40',
+  '#1d4ed8',
+  '#9333ea',
+  '#b45309',
+  '#0f766e',
+  '#be123c',
+];
+
+function getAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  }
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+}
+
+function getInitials(name: string): string {
+  const parts = (name || 'CL').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return (name || 'CL').slice(0, 2).toUpperCase();
+}
+
+const LIFECYCLE_LABELS: Record<CrmLifecycleStage, { en: string; fr: string; ar: string }> = {
+  lead: { en: 'Lead', fr: 'Prospect', ar: 'عميل محتمل' },
+  qualified: { en: 'Qualified', fr: 'Qualifié', ar: 'مؤهل' },
+  customer: { en: 'Active', fr: 'Client actif', ar: 'نشط' },
+  vip: { en: 'VIP', fr: 'VIP', ar: 'VIP' },
+  at_risk: { en: 'At Risk', fr: 'À risque', ar: 'معرض للخطر' },
+  churned: { en: 'Archived', fr: 'Archivé', ar: 'مؤرشف' },
+};
+
+const RFM_BADGE_MAP: Record<string, { labelFr: string; labelEn: string; labelAr: string; cls: string }> = {
+  champion: {
+    labelFr: 'Champion',
+    labelEn: 'Champion',
+    labelAr: 'ممتاز',
+    cls: 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]',
+  },
+  loyal: {
+    labelFr: 'Fidèle',
+    labelEn: 'Loyal',
+    labelAr: 'وفي',
+    cls: 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]',
+  },
+  promising: {
+    labelFr: 'Prometteur',
+    labelEn: 'Promising',
+    labelAr: 'واعد',
+    cls: 'bg-[#E0F2FE] text-[#0369A1] dark:bg-[#172A3A] dark:text-[#7DD3FC]',
+  },
+  new: {
+    labelFr: 'Nouveau',
+    labelEn: 'New',
+    labelAr: 'جديد',
+    cls: 'bg-[#F3EDE7] text-black/75 dark:bg-[#2B2825] dark:text-white/80',
+  },
+  at_risk: {
+    labelFr: 'À relancer',
+    labelEn: 'At Risk',
+    labelAr: 'يحتاج متابعة',
+    cls: 'bg-[#FCEFD2] text-[#8A5A06] dark:bg-[#3A2E14] dark:text-[#FFD166]',
+  },
+  hibernating: {
+    labelFr: 'Dormant',
+    labelEn: 'Dormant',
+    labelAr: 'خامل',
+    cls: 'bg-[#FDE4DF] text-[#B8321C] dark:bg-[#3D1E1A] dark:text-[#FF8D7A]',
+  },
+};
+
+export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> = ({
+  tableName,
+  sourceVertical,
+  entityType,
+  headerIcon,
+  title,
+  subtitle,
+  singularLabel,
+  pluralLabel,
+  roleTabs,
+  primaryKpiLabel,
+  secondaryKpiLabel,
+  darkKpiLabel,
+  showFiscalFields = true,
+  showBalanceField = true,
+  balanceLabel,
+  domainTabLabel,
+  extraFields = [],
+  headerSecondaryActions,
+  columns,
+  formatRowOverrides,
+  domainQuickAction,
+  renderOverviewExtras,
+  renderDomainTab,
+  onClientSaved,
+  onClientDeleted,
+  externalSeedRecords,
+  buildExtraScanEntries,
+  defaultInvoiceItemLabel,
+  defaultInvoiceUnitPrice = 0,
+}) => {
+  const {
+    accountId,
+    businessId,
+    branchId,
+    currentBranch,
+    branches,
+    currentBusiness,
+    currentUser,
+    language,
+    crmParties,
+    crmCredentials,
+    unifiedDocuments,
+    unifiedPayments,
+    sales,
+  } = useAtriumSelector(
+    (s) => ({
+      accountId: s.account?.id || 'acc_default',
+      businessId: s.currentBusinessId || 'biz_default',
+      branchId: s.currentBranchId || 'branch_main',
+      currentBranch: selectCurrentBranchFromState(s),
+      branches: s.branches || [],
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentUser: s.currentUser,
+      language: s.language || 'fr',
+      crmParties: selectCurrentCrmPartiesFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
+      unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
+      sales: selectCurrentSalesFromState(s),
+    }),
+    shallowEqualObjects
+  );
+
+  const {
+    ensurePartyForEntity,
+    upsertCrmCredential,
+    revokeCrmCredential,
+  } = useAtriumActions();
+
+  const locale: 'en' | 'fr' | 'ar' =
+    language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+  const L = useCallback(
+    (en: string, fr: string, ar: string) =>
+      locale === 'ar' ? ar : locale === 'en' ? en : fr,
+    [locale]
+  );
+
+  const [clients, setClients] = useState<VerticalClientRecord[]>(() =>
+    externalSeedRecords && externalSeedRecords.length > 0 ? externalSeedRecords : []
+  );
+  const [isLoading, setIsLoading] = useState(true);
+  const [roleFilter, setRoleFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [branchFilter, setBranchFilter] = useState<string>('All');
+  const [wilayaFilter, setWilayaFilter] = useState<string>('All');
+  const [rfmFilter, setRfmFilter] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [sortBy, setSortBy] = useState<string>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set());
+
+  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const [inspectedClient, setInspectedClient] = useState<VerticalClientRecord | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<'overview' | 'records' | 'billing' | 'crm360'>('overview');
+  const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingClient, setEditingClient] = useState<VerticalClientRecord | null>(null);
+  const [formOpenerEl, setFormOpenerEl] = useState<HTMLElement | null>(null);
+
+  // Add/Edit form fields
+  const [fFullName, setFFullName] = useState('');
+  const [fRole, setFRole] = useState(roleTabs[0]?.value || 'Standard');
+  const [fPhone, setFPhone] = useState('');
+  const [fEmail, setFEmail] = useState('');
+  const [fWilaya, setFWilaya] = useState('16');
+  const [fAddress, setFAddress] = useState('');
+  const [fNif, setFNif] = useState('');
+  const [fRc, setFRc] = useState('');
+  const [fNis, setFNis] = useState('');
+  const [fAi, setFAi] = useState('');
+  const [fLifecycle, setFLifecycle] = useState<CrmLifecycleStage>('customer');
+  const [fCreditLimitDzd, setFCreditLimitDzd] = useState('0');
+  const [fBalanceDzd, setFBalanceDzd] = useState('0');
+  const [fTags, setFTags] = useState('');
+  const [fNotes, setFNotes] = useState('');
+  const [fMeta, setFMeta] = useState<Record<string, string>>({});
+
+  // Smart Pass & Billing Modals
+  const [passTarget, setPassTarget] = useState<VerticalClientRecord | null>(null);
+  const [paymentModalClient, setPaymentModalClient] = useState<VerticalClientRecord | null>(null);
+  const [invoiceComposerClient, setInvoiceComposerClient] = useState<VerticalClientRecord | null>(null);
+  const [printUnifiedDoc, setPrintUnifiedDoc] = useState<UnifiedDocument | null>(null);
+
+  const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  // Initial fetch & hydration
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    verticalClientsService
+      .fetchClients(tableName, businessId, branchId)
+      .then((rows) => {
+        if (!active) return;
+        const mergedMap = new Map<string, VerticalClientRecord>();
+        for (const row of rows) {
+          mergedMap.set(row.id, row);
+        }
+        if (externalSeedRecords) {
+          for (const seed of externalSeedRecords) {
+            if (!mergedMap.has(seed.id)) {
+              mergedMap.set(seed.id, seed);
+            }
+          }
+        }
+        setClients(Array.from(mergedMap.values()));
+      })
+      .catch((err) => {
+        void err;
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tableName, businessId, branchId, externalSeedRecords]);
+
+  // Keep inspected client fresh when list changes
+  const activeInspectedClient = useMemo(() => {
+    if (!inspectedClient) return null;
+    return clients.find((c) => c.id === inspectedClient.id) || inspectedClient;
+  }, [inspectedClient, clients]);
+
+  // Listen for global ScanBus focus-client event
+  useEffect(() => {
+    const handleFocusClient = (e: Event) => {
+      const detail = (e as CustomEvent<{ clientId?: string; entityId?: string; tab?: string }>).detail;
+      const targetId = detail?.clientId || detail?.entityId;
+      if (!targetId) return;
+      const found = clients.find((c) => c.id === targetId);
+      if (found) {
+        setInspectedClient(found);
+        setInspectorTab((detail?.tab as any) || 'overview');
+      }
+    };
+    window.addEventListener('atrium:focus-client-id', handleFocusClient);
+    return () => window.removeEventListener('atrium:focus-client-id', handleFocusClient);
+  }, [clients]);
+
+  // Register client tokens in global ScanBus
+  useEffect(() => {
+    if (clients.length === 0) return;
+    const entries: ScanLookupEntry[] = [];
+    for (const c of clients) {
+      if (c.cardToken) {
+        entries.push({
+          token: c.cardToken,
+          entityKind: 'client',
+          entityId: c.id,
+          label: c.fullName,
+          vertical: sourceVertical,
+          meta: { tableName, phone: c.phone },
+        });
+      }
+      if (c.barcodeValue) {
+        entries.push({
+          token: c.barcodeValue,
+          entityKind: 'client',
+          entityId: c.id,
+          label: c.fullName,
+          vertical: sourceVertical,
+        });
+      }
+      if (c.rfidUid) {
+        entries.push({
+          token: c.rfidUid,
+          entityKind: 'client',
+          entityId: c.id,
+          label: c.fullName,
+          vertical: sourceVertical,
+        });
+      }
+      if (c.nfcUid) {
+        entries.push({
+          token: c.nfcUid,
+          entityKind: 'client',
+          entityId: c.id,
+          label: c.fullName,
+          vertical: sourceVertical,
+        });
+      }
+      if (buildExtraScanEntries) {
+        entries.push(...buildExtraScanEntries(c));
+      }
+    }
+    registerScanLookupEntries(entries);
+  }, [clients, sourceVertical, tableName, buildExtraScanEntries]);
+
+  // Compute live RFM enrichment per client
+  const rfmByClientId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computePartyRfmScore>>();
+    const byPartyId = new Map<string, typeof crmParties[number]>();
+    crmParties.forEach((p) => byPartyId.set(p.id, p));
+
+    for (const client of clients) {
+      const party = client.crmPartyId ? byPartyId.get(client.crmPartyId) : undefined;
+      const clientPayments = unifiedPayments.filter((p) => p.partyId === client.id);
+      const clientDocs = unifiedDocuments.filter((d) => d.partyId === client.id);
+      const clientSales = sales.filter((s) => s.memberId === client.id);
+      const totalSpendDzd =
+        clientPayments.reduce((sum, p) => sum + Number(p.amountCentimes || 0) / 100, 0) +
+        clientSales.reduce((sum, s) => sum + Number(s.totalAmount || 0), 0) +
+        Number(client.meta?.total_spent || 0);
+      const txCount = clientPayments.length + clientDocs.length + clientSales.length + Number(client.meta?.total_visits || 0);
+      const lastDate = party?.lastInteractionAt || client.updatedAt;
+      const rfm = computePartyRfmScore({
+        lastInteractionIso: lastDate,
+        interactionCount90d: Math.max(txCount, client.lifecycleStage === 'vip' ? 6 : 1),
+        lifetimeSpendDzd: Math.max(totalSpendDzd, centimesToDzd(client.balanceCentimes || 0)),
+      });
+      map.set(client.id, rfm);
+    }
+    return map;
+  }, [clients, crmParties, unifiedPayments, unifiedDocuments, sales]);
+
+  const roleLabelByValue = useMemo(() => {
+    const map = new Map<string, string>();
+    roleTabs.forEach((r) => map.set(r.value, r.label));
+    return map;
+  }, [roleTabs]);
+
+  const upsertClientRecord = useCallback(
+    async (record: VerticalClientRecord, isNew = false) => {
+      const partyKind: CrmPartyKind =
+        roleTabs.find((r) => r.value === record.clientRole)?.partyKind ||
+        (record.nif || record.rc ? 'company' : 'person');
+
+      const { party } = ensurePartyForEntity({
+        businessId: record.businessId || businessId,
+        branchId: record.branchId || branchId,
+        sourceVertical,
+        entityType,
+        entityId: record.id,
+        partyKind,
+        displayName: record.fullName,
+        phone: record.phone,
+        email: record.email,
+        nif: record.nif,
+        rc: record.rc,
+        nis: record.nis,
+        ai: record.ai,
+        address: record.address,
+        wilayaCode: record.wilayaCode,
+        preferredLanguage: locale,
+      });
+
+      const enriched: VerticalClientRecord = {
+        ...record,
+        crmPartyId: party.id,
+        barcodeValue:
+          record.barcodeValue ||
+          generateAlgerianEan13(record.id.replace(/\D/g, '').slice(-9) || String(Date.now()).slice(-9)),
+      };
+
+      setClients((prev) => {
+        const exists = prev.some((c) => c.id === enriched.id);
+        return exists
+          ? prev.map((c) => (c.id === enriched.id ? enriched : c))
+          : [enriched, ...prev];
+      });
+
+      await verticalClientsService.upsertClient(tableName, enriched, currentUser?.id);
+      onClientSaved?.(enriched, isNew);
+    },
+    [
+      roleTabs,
+      ensurePartyForEntity,
+      businessId,
+      branchId,
+      sourceVertical,
+      entityType,
+      locale,
+      tableName,
+      currentUser?.id,
+      onClientSaved,
+    ]
+  );
+
+  const deleteClientRecord = useCallback(
+    async (record: VerticalClientRecord) => {
+      setClients((prev) => prev.filter((c) => c.id !== record.id));
+      await verticalClientsService.deleteClient(tableName, record, currentUser?.id);
+      onClientDeleted?.(record);
+      if (inspectedClient?.id === record.id) {
+        setInspectedClient(null);
+      }
+    },
+    [tableName, currentUser?.id, onClientDeleted, inspectedClient?.id]
+  );
+
+  // Open add/edit modal
+  const openCreateModal = useCallback(
+    (originEl?: HTMLElement | null) => {
+      setFormOpenerEl(originEl || null);
+      setEditingClient(null);
+      setFFullName('');
+      setFRole(
+        roleFilter !== 'All' && roleTabs.some((r) => r.value === roleFilter)
+          ? roleFilter
+          : roleTabs[0]?.value || 'Standard'
+      );
+      setFPhone('');
+      setFEmail('');
+      setFWilaya('16');
+      setFAddress('');
+      setFNif('');
+      setFRc('');
+      setFNis('');
+      setFAi('');
+      setFLifecycle('customer');
+      setFCreditLimitDzd('0');
+      setFBalanceDzd('0');
+      setFTags('');
+      setFNotes('');
+      const initialMeta: Record<string, string> = {};
+      extraFields.forEach((ef) => {
+        if (ef.defaultValue !== undefined) initialMeta[ef.key] = ef.defaultValue;
+      });
+      setFMeta(initialMeta);
+      setFormOpen(true);
+    },
+    [roleFilter, roleTabs, extraFields]
+  );
+
+  const openEditModal = useCallback(
+    (client: VerticalClientRecord, originEl?: HTMLElement | null) => {
+      setFormOpenerEl(originEl || null);
+      setEditingClient(client);
+      setFFullName(client.fullName);
+      setFRole(client.clientRole || roleTabs[0]?.value || 'Standard');
+      setFPhone(client.phone || '');
+      setFEmail(client.email || '');
+      setFWilaya(client.wilayaCode || '16');
+      setFAddress(client.address || '');
+      setFNif(client.nif || '');
+      setFRc(client.rc || '');
+      setFNis(client.nis || '');
+      setFAi(client.ai || '');
+      setFLifecycle(client.lifecycleStage || 'customer');
+      setFCreditLimitDzd(String(Math.round(centimesToDzd(client.creditLimitCentimes || 0))));
+      setFBalanceDzd(String(Math.round(centimesToDzd(client.balanceCentimes || 0))));
+      setFTags((client.tags || []).join(', '));
+      setFNotes(client.notes || '');
+      const nextMeta: Record<string, string> = {};
+      extraFields.forEach((ef) => {
+        const val = client.meta?.[ef.key];
+        nextMeta[ef.key] = val !== undefined && val !== null ? String(val) : ef.defaultValue || '';
+      });
+      setFMeta(nextMeta);
+      setFormOpen(true);
+    },
+    [roleTabs, extraFields]
+  );
+
+  const handleSaveForm = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmedName = fFullName.trim();
+      if (!trimmedName) {
+        showToast({
+          type: 'warning',
+          title: L('Missing name', 'Nom requis', 'الاسم مطلوب'),
+          message: L('Please enter a full name or company name.', 'Veuillez saisir un nom complet ou raison sociale.', 'يرجى إدخال الاسم الكامل.'),
+        });
+        return;
+      }
+
+      const isNew = !editingClient;
+      const newId =
+        editingClient?.id ||
+        (typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${tableName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+
+      const parsedMeta: Record<string, string | number | boolean | undefined> = {
+        ...(editingClient?.meta || {}),
+      };
+      extraFields.forEach((ef) => {
+        const raw = fMeta[ef.key];
+        if (ef.type === 'number') {
+          parsedMeta[ef.key] = raw ? Number(raw) : 0;
+        } else {
+          parsedMeta[ef.key] = raw?.trim() || undefined;
+        }
+      });
+
+      const parsedTags = fTags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      const record: VerticalClientRecord = {
+        id: newId,
+        accountId,
+        businessId,
+        branchId,
+        fullName: trimmedName,
+        clientRole: fRole,
+        phone: fPhone.trim() || undefined,
+        email: fEmail.trim() || undefined,
+        wilayaCode: fWilaya || undefined,
+        address: fAddress.trim() || undefined,
+        nif: fNif.trim() || undefined,
+        rc: fRc.trim() || undefined,
+        nis: fNis.trim() || undefined,
+        ai: fAi.trim() || undefined,
+        balanceCentimes: Math.round((parseFloat(fBalanceDzd) || 0) * 100),
+        creditLimitCentimes: Math.round((parseFloat(fCreditLimitDzd) || 0) * 100),
+        loyaltyPoints: editingClient?.loyaltyPoints || 0,
+        lifecycleStage: fLifecycle,
+        rfmTier: editingClient?.rfmTier || 'new',
+        crmPartyId: editingClient?.crmPartyId,
+        cardToken: editingClient?.cardToken,
+        barcodeValue: editingClient?.barcodeValue,
+        rfidUid: editingClient?.rfidUid,
+        nfcUid: editingClient?.nfcUid,
+        tags: parsedTags,
+        notes: fNotes.trim() || undefined,
+        meta: parsedMeta,
+        version: (editingClient?.version || 0) + 1,
+        createdAt: editingClient?.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await upsertClientRecord(record, isNew);
+      setFormOpen(false);
+      showToast({
+        type: 'success',
+        title: isNew ? L('Client added', 'Client ajouté', 'تمت إضافة العميل') : L('Client updated', 'Fiche mise à jour', 'تم تحديث العميل'),
+        message: record.fullName,
+      });
+    },
+    [
+      fFullName,
+      editingClient,
+      tableName,
+      extraFields,
+      fMeta,
+      fTags,
+      accountId,
+      businessId,
+      branchId,
+      fRole,
+      fPhone,
+      fEmail,
+      fWilaya,
+      fAddress,
+      fNif,
+      fRc,
+      fNis,
+      fAi,
+      fBalanceDzd,
+      fCreditLimitDzd,
+      fLifecycle,
+      fNotes,
+      upsertClientRecord,
+      L,
+    ]
+  );
+
+  // KPI metrics
+  const { activeCount, attentionCount, vipCount, totalBalanceDzd } = useMemo(() => {
+    let act = 0;
+    let att = 0;
+    let vip = 0;
+    let bal = 0;
+    for (const c of clients) {
+      if (c.lifecycleStage !== 'churned') act++;
+      if (c.lifecycleStage === 'vip') vip++;
+      const rfm = rfmByClientId.get(c.id);
+      if (
+        c.lifecycleStage === 'at_risk' ||
+        rfm?.tier === 'at_risk' ||
+        rfm?.tier === 'hibernating' ||
+        (c.balanceCentimes || 0) > 0
+      ) {
+        att++;
+      }
+      bal += centimesToDzd(c.balanceCentimes || 0);
+    }
+    return {
+      activeCount: act,
+      attentionCount: att,
+      vipCount: vip,
+      totalBalanceDzd: Math.round(bal),
+    };
+  }, [clients, rfmByClientId]);
+
+  // Filtering + Sorting
+  const filteredClients = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = clients.filter((c) => {
+      if (roleFilter !== 'All' && c.clientRole !== roleFilter) return false;
+      if (statusFilter === 'Active' && (c.lifecycleStage === 'churned' || c.lifecycleStage === 'at_risk')) return false;
+      if (statusFilter === 'VIP' && c.lifecycleStage !== 'vip') return false;
+      if (statusFilter === 'Attention') {
+        const rfm = rfmByClientId.get(c.id);
+        const needsAtt =
+          c.lifecycleStage === 'at_risk' ||
+          rfm?.tier === 'at_risk' ||
+          rfm?.tier === 'hibernating' ||
+          (c.balanceCentimes || 0) > 0;
+        if (!needsAtt) return false;
+      }
+      if (statusFilter === 'Archived' && c.lifecycleStage !== 'churned') return false;
+      if (branchFilter !== 'All' && c.branchId !== branchFilter) return false;
+      if (wilayaFilter !== 'All' && c.wilayaCode !== wilayaFilter) return false;
+      if (rfmFilter !== 'All') {
+        const tier = rfmByClientId.get(c.id)?.tier || c.rfmTier;
+        if (tier !== rfmFilter) return false;
+      }
+      if (q) {
+        const hay = `${c.fullName} ${c.phone || ''} ${c.email || ''} ${c.nif || ''} ${c.rc || ''} ${c.barcodeValue || ''} ${c.rfidUid || ''} ${(c.tags || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      const aPinned = pinnedIds.has(a.id) ? 0 : 1;
+      const bPinned = pinnedIds.has(b.id) ? 0 : 1;
+      if (aPinned !== bPinned) return aPinned - bPinned;
+
+      let cmp = 0;
+      if (sortBy === 'name') {
+        cmp = a.fullName.localeCompare(b.fullName);
+      } else if (sortBy === 'role') {
+        cmp = a.clientRole.localeCompare(b.clientRole);
+      } else if (sortBy === 'balance') {
+        cmp = (a.balanceCentimes || 0) - (b.balanceCentimes || 0);
+      } else if (sortBy === 'rfm') {
+        const ra = rfmByClientId.get(a.id)?.score || 0;
+        const rb = rfmByClientId.get(b.id)?.score || 0;
+        cmp = ra - rb;
+      } else {
+        cmp = a.fullName.localeCompare(b.fullName);
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [
+    clients,
+    roleFilter,
+    statusFilter,
+    branchFilter,
+    wilayaFilter,
+    rfmFilter,
+    searchQuery,
+    pinnedIds,
+    sortBy,
+    sortDir,
+    rfmByClientId,
+  ]);
+
+  const clientsById = useMemo(() => {
+    const map = new Map<string, VerticalClientRecord>();
+    clients.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [clients]);
+
+  const stageColumns = useMemo<KineticColumnHeader[]>(
+    () => [
+      { key: 'name', label: columns[0] },
+      { key: 'role', label: columns[1] },
+      { key: 'rfm', label: columns[2] },
+      { key: 'balance', label: columns[3] },
+      { key: 'branch', label: columns[4] },
+    ],
+    [columns]
+  );
+
+  const getRowData = useCallback(
+    (client: VerticalClientRecord): KineticRowData => {
+      const branch = resolveRecordBranch(client, branchesById, currentBranch, language);
+      const rfm = rfmByClientId.get(client.id);
+      const rfmInfo = RFM_BADGE_MAP[rfm?.tier || client.rfmTier || 'new'] || RFM_BADGE_MAP.new;
+      const rfmLabel = locale === 'ar' ? rfmInfo.labelAr : locale === 'en' ? rfmInfo.labelEn : rfmInfo.labelFr;
+      const roleLabel = roleLabelByValue.get(client.clientRole) || client.clientRole;
+      const balDzd = Math.round(centimesToDzd(client.balanceCentimes || 0));
+
+      const statusVariant =
+        client.lifecycleStage === 'churned'
+          ? 'blocked'
+          : client.lifecycleStage === 'at_risk' || rfm?.tier === 'at_risk'
+          ? 'warning'
+          : client.lifecycleStage === 'vip'
+          ? 'active'
+          : 'active';
+
+      const baseRow: KineticRowData = {
+        id: client.id,
+        title: client.fullName,
+        subline: client.phone || client.email || client.nif || '—',
+        avatarColor: getAvatarColor(client.fullName),
+        vipBadge:
+          client.lifecycleStage === 'vip' || pinnedIds.has(client.id) ? 'VIP' : undefined,
+        categoryLabel: roleLabel,
+        statusLabel: `${rfmLabel} (${rfm?.score ?? 50})`,
+        statusVariant,
+        metricPrimary:
+          balDzd > 0 ? `${balDzd.toLocaleString('en-US')} DZD` : L('Settled', 'À jour', 'مسدد'),
+        metricSecondary:
+          client.barcodeValue || client.rfidUid || `PASS-${client.id.slice(0, 6).toUpperCase()}`,
+        branchName: branch.name,
+        branchCode: branch.code,
+        notes: client.notes,
+        detailCol1: {
+          heading: L('Contact & Wilaya', 'Contact & Wilaya', 'الاتصال والولاية'),
+          primaryText: client.phone || L('No phone', 'Sans téléphone', 'لا يوجد هاتف'),
+          secondaryText: client.email || client.address || '—',
+          tertiaryText: client.wilayaCode
+            ? `W${client.wilayaCode} · ${
+                ALGERIA_58_WILAYAS.find((w) => String(w.code).padStart(2, '0') === client.wilayaCode || String(w.code) === client.wilayaCode)?.nameFr || ''
+              }`
+            : branch.name,
+        },
+        detailCol2: {
+          heading: L('CRM & Auto-ID', 'CRM & Identification', 'المتابعة والبطاقة'),
+          primaryText: LIFECYCLE_LABELS[client.lifecycleStage || 'customer'][locale],
+          secondaryText: client.nif ? `NIF ${client.nif}` : `${L('RFM Score', 'Score RFM', 'نقاط RFM')}: ${rfm?.score ?? 50}/100`,
+          tertiaryText: client.rfidUid
+            ? `RFID: ${client.rfidUid}`
+            : client.barcodeValue
+            ? `EAN: ${client.barcodeValue}`
+            : L('Smart Pass ready', 'Pass QR prêt', 'البطاقة جاهزة'),
+        },
+      };
+
+      if (formatRowOverrides) {
+        return {
+          ...baseRow,
+          ...formatRowOverrides(client, {
+            locale,
+            roleLabel,
+            branchName: branch.name,
+            rfmTierLabel: rfmLabel,
+          }),
+        };
+      }
+      return baseRow;
+    },
+    [
+      branchesById,
+      currentBranch,
+      language,
+      rfmByClientId,
+      locale,
+      roleLabelByValue,
+      pinnedIds,
+      L,
+      formatRowOverrides,
+    ]
+  );
+
+  const getFanActions = useCallback(
+    (client: VerticalClientRecord): KineticRowFanAction[] => [
+      {
+        id: 'pass',
+        label: L('Smart Pass', 'Badge QR / NFC', 'البطاقة الذكية'),
+        icon: <QrCode className="w-[15px] h-[15px]" />,
+        onClick: () => setPassTarget(client),
+      },
+      {
+        id: 'edit',
+        label: L(`Edit ${client.fullName}`, `Modifier ${client.fullName}`, `تعديل ${client.fullName}`),
+        icon: <Edit className="w-[15px] h-[15px]" />,
+        onClick: (e) => openEditModal(client, e.currentTarget),
+      },
+      {
+        id: 'del',
+        label: L(`Delete ${client.fullName}`, `Supprimer ${client.fullName}`, `حذف ${client.fullName}`),
+        icon: <Trash2 className="w-[15px] h-[15px]" />,
+        isDanger: true,
+        onClick: () => void deleteClientRecord(client),
+      },
+    ],
+    [L, openEditModal, deleteClientRecord]
+  );
+
+  const getDetailActions = useCallback(
+    (client: VerticalClientRecord): KineticDetailAction[] => [
+      {
+        id: 'details',
+        label: L('Open 360°', 'Ouvrir fiche', 'فتح الملف'),
+        icon: <Eye className="w-3.5 h-3.5" />,
+        onClick: () => {
+          setInspectorTab('overview');
+          setInspectedClient(client);
+        },
+      },
+      {
+        id: 'pass',
+        label: L('QR / NFC Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
+        icon: <QrCode className="w-3.5 h-3.5" />,
+        onClick: () => setPassTarget(client),
+      },
+      {
+        id: 'crm',
+        label: 'CRM 360°',
+        icon: <Sparkles className="w-3.5 h-3.5" />,
+        onClick: () => {
+          setInspectorTab('crm360');
+          setInspectedClient(client);
+        },
+      },
+      {
+        id: 'edit',
+        label: L('Edit', 'Modifier', 'تعديل'),
+        icon: <Edit className="w-3.5 h-3.5" />,
+        onClick: () => openEditModal(client),
+      },
+      {
+        id: 'delete',
+        label: L('Delete', 'Supprimer', 'حذف'),
+        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        onClick: () => void deleteClientRecord(client),
+      },
+    ],
+    [L, openEditModal, deleteClientRecord]
+  );
+
+  const handleToggleSort = useCallback((colKey: string) => {
+    setSortBy((prev) => {
+      if (prev === colKey) {
+        setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+        return prev;
+      }
+      setSortDir('asc');
+      return colKey;
+    });
+  }, []);
+
+  const handleSelectRow = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleToggleSelectAll = useCallback(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === filteredClients.length && filteredClients.length > 0) {
+        return new Set();
+      }
+      return new Set(filteredClients.map((c) => c.id));
+    });
+  }, [filteredClients]);
+
+  const handleToggleExpand = useCallback((id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleExportCsv = useCallback(() => {
+    const headers = [
+      L('Full Name', 'Nom complet', 'الاسم الكامل'),
+      L('Role', 'Catégorie', 'الدور'),
+      L('Phone', 'Téléphone', 'الهاتف'),
+      L('Email', 'E-mail', 'البريد'),
+      'Wilaya',
+      'NIF',
+      'RC',
+      L('Lifecycle', 'Statut CRM', 'المرحلة'),
+      L('RFM Tier', 'Segment RFM', 'RFM'),
+      L('Balance (DZD)', 'Solde (DZD)', 'الرصيد (دج)'),
+      'Barcode EAN-13',
+      'RFID UID',
+    ];
+    const rows = filteredClients.map((c) => [
+      c.fullName,
+      roleLabelByValue.get(c.clientRole) || c.clientRole,
+      c.phone || '',
+      c.email || '',
+      c.wilayaCode || '',
+      c.nif || '',
+      c.rc || '',
+      LIFECYCLE_LABELS[c.lifecycleStage || 'customer'][locale],
+      rfmByClientId.get(c.id)?.tier || c.rfmTier,
+      String(Math.round(centimesToDzd(c.balanceCentimes || 0))),
+      c.barcodeValue || '',
+      c.rfidUid || '',
+    ]);
+    downloadCsvSafe(
+      `atrium-${tableName}-${new Date().toISOString().split('T')[0]}.csv`,
+      headers,
+      rows
+    );
+  }, [filteredClients, L, roleLabelByValue, locale, rfmByClientId, tableName]);
+
+  const handleBulkVip = useCallback(() => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    runUndoBatch(
+      {
+        vertical: sourceVertical,
+        operationType: 'bulk',
+        affectedCount: ids.length,
+        toastType: 'success',
+        summary: pickLocalizedText(language, {
+          en: `Promoted ${ids.length} client(s) to VIP`,
+          fr: `${ids.length} client(s) promu(s) VIP`,
+          ar: `تمت ترقية ${ids.length} عملاء إلى VIP`,
+        }),
+      },
+      () => {
+        ids.forEach((id) => {
+          const c = clientsById.get(id);
+          if (c) void upsertClientRecord({ ...c, lifecycleStage: 'vip' });
+        });
+      }
+    );
+    setSelectedIds(new Set());
+  }, [selectedIds, sourceVertical, language, clientsById, upsertClientRecord]);
+
+  const handleBulkDelete = useCallback(() => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    runUndoBatch(
+      {
+        vertical: sourceVertical,
+        operationType: 'bulk',
+        affectedCount: ids.length,
+        toastType: 'info',
+        summary: pickLocalizedText(language, {
+          en: `Deleted ${ids.length} client(s)`,
+          fr: `${ids.length} client(s) supprimé(s)`,
+          ar: `تم حذف ${ids.length} عملاء`,
+        }),
+      },
+      () => {
+        ids.forEach((id) => {
+          const c = clientsById.get(id);
+          if (c) void deleteClientRecord(c);
+        });
+      }
+    );
+    setSelectedIds(new Set());
+  }, [selectedIds, sourceVertical, language, clientsById, deleteClientRecord]);
+
+  const bulkActions = useMemo<KineticBulkAction[]>(
+    () => [
+      {
+        id: 'vip',
+        label: L('Mark VIP', 'Passer VIP', 'ترقية VIP'),
+        icon: <Sparkles className="w-4 h-4" />,
+        onClick: handleBulkVip,
+      },
+    ],
+    [L, handleBulkVip]
+  );
+
+  const activeChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (roleFilter !== 'All') {
+      chips.push({
+        key: 'role',
+        label: roleLabelByValue.get(roleFilter) || roleFilter,
+        onRemove: () => setRoleFilter('All'),
+      });
+    }
+    if (statusFilter !== 'All') {
+      chips.push({
+        key: 'status',
+        label: statusFilter,
+        onRemove: () => setStatusFilter('All'),
+      });
+    }
+    if (branchFilter !== 'All') {
+      chips.push({
+        key: 'branch',
+        label: branchesById.get(branchFilter)?.name || branchFilter,
+        onRemove: () => setBranchFilter('All'),
+      });
+    }
+    if (wilayaFilter !== 'All') {
+      chips.push({
+        key: 'wilaya',
+        label: `W${wilayaFilter}`,
+        onRemove: () => setWilayaFilter('All'),
+      });
+    }
+    if (rfmFilter !== 'All') {
+      chips.push({
+        key: 'rfm',
+        label: `RFM: ${rfmFilter}`,
+        onRemove: () => setRfmFilter('All'),
+      });
+    }
+    return chips;
+  }, [roleFilter, roleLabelByValue, statusFilter, branchFilter, branchesById, wilayaFilter, rfmFilter]);
+
+  const resetAllFilters = useCallback(() => {
+    setRoleFilter('All');
+    setStatusFilter('All');
+    setBranchFilter('All');
+    setWilayaFilter('All');
+    setRfmFilter('All');
+    setSearchQuery('');
+  }, []);
+
+  const filterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      {
+        id: 'rfm',
+        label: L('RFM Segment', 'Segmentation RFM', 'تصنيف RFM'),
+        value: rfmFilter,
+        onChange: setRfmFilter,
+        kind: 'tiles',
+        columns: 3,
+        options: [
+          { value: 'All', label: L('All', 'Tous', 'الكل') },
+          { value: 'champion', label: L('Champion', 'Champion', 'ممتاز') },
+          { value: 'loyal', label: L('Loyal', 'Fidèle', 'وفي') },
+          { value: 'promising', label: L('Promising', 'Prometteur', 'واعد') },
+          { value: 'at_risk', label: L('At Risk', 'À risque', 'معرض للخطر') },
+          { value: 'hibernating', label: L('Dormant', 'Dormant', 'خامل') },
+        ],
+      },
+      {
+        id: 'branch',
+        label: L('Branch', 'Branche', 'الفرع'),
+        value: branchFilter,
+        onChange: setBranchFilter,
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'All', label: L('All Branches', 'Toutes', 'الكل'), count: clients.length },
+          ...branches.map((b) => ({
+            value: b.id,
+            label: b.name,
+            count: clients.filter((c) => c.branchId === b.id).length,
+          })),
+        ],
+      },
+      {
+        id: 'status',
+        label: L('Lifecycle Stage', 'Cycle de vie', 'المرحلة'),
+        value: statusFilter,
+        onChange: setStatusFilter,
+        kind: 'segmented',
+        options: [
+          { value: 'All', label: L('All', 'Tous', 'الكل') },
+          { value: 'Active', label: L('Active', 'Actifs', 'نشط') },
+          { value: 'VIP', label: 'VIP' },
+          { value: 'Attention', label: L('Attention', 'À suivre', 'متابعة') },
+          { value: 'Archived', label: L('Archived', 'Archivés', 'مؤرشف') },
+        ],
+      },
+    ],
+    [L, rfmFilter, branchFilter, clients, branches, statusFilter]
+  );
+
+  // Unified billing helpers for inspected client
+  const inspectedClientDocs = useMemo(() => {
+    if (!activeInspectedClient) return [];
+    const nameLower = activeInspectedClient.fullName.trim().toLowerCase();
+    return unifiedDocuments.filter(
+      (d) =>
+        d.partyId === activeInspectedClient.id ||
+        (nameLower && d.partyName?.trim().toLowerCase() === nameLower)
+    );
+  }, [activeInspectedClient, unifiedDocuments]);
+
+  const inspectedClientCredentials = useMemo(() => {
+    if (!passTarget && !activeInspectedClient) return [];
+    const targetId = (passTarget || activeInspectedClient)!.id;
+    return crmCredentials.filter((c) => c.entityId === targetId && !c.deletedAt);
+  }, [passTarget, activeInspectedClient, crmCredentials]);
+
+  const filterKey = `${roleFilter}|${statusFilter}|${branchFilter}|${wilayaFilter}|${rfmFilter}|${searchQuery}`;
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200 relative">
+      <ScreenHeaderBar
+        icon={headerIcon}
+        title={title}
+        subtitle={subtitle}
+        secondaryActions={headerSecondaryActions}
+        primaryAction={{
+          label: `${L('Add', 'Nouveau', 'إضافة')} ${singularLabel}`,
+          onClick: (originEl) => openCreateModal(originEl),
+          icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 'add-vertical-client',
+        }}
+      />
+
+      <ScreenKpiBanner
+        heading={`${pluralLabel} · ${L('CRM & Retention', 'CRM & Fidélisation', 'إدارة العملاء')}`}
+        language={language}
+        primaryCard={{
+          label: primaryKpiLabel || L(`Active ${pluralLabel}`, `Base active ${pluralLabel.toLowerCase()}`, `قاعدة ${pluralLabel} النشطة`),
+          badgeText: `↗ ${vipCount} VIP`,
+          count: activeCount,
+          isActive: statusFilter === 'Active',
+          onToggle: () => setStatusFilter((s) => (s === 'Active' ? 'All' : 'Active')),
+        }}
+        secondaryCard={{
+          label: secondaryKpiLabel || L('Follow-up / Balance Due', 'Relances & Soldes ouverts', 'متابعة / أرصدة مفتوحة'),
+          badgeText: L('Requires action', 'Action requise', 'يتطلب متابعة'),
+          count: attentionCount,
+          isActive: statusFilter === 'Attention',
+          onToggle: () => setStatusFilter((s) => (s === 'Attention' ? 'All' : 'Attention')),
+        }}
+        darkCard={{
+          label: darkKpiLabel || L('Portfolio Outstanding / Value', 'Encours & Valeur Portefeuille', 'قيمة المحفظة / الرصيد'),
+          badgeCount: clients.length,
+          badgeSuffix: ` ${pluralLabel.toLowerCase()}`,
+          valueCount: totalBalanceDzd,
+          valueSuffix: ' DZD',
+          caption: L('Synced to CRM 360° & Smart Pass ID', 'Synchronisé CRM 360° & Smart Pass', 'متزامن مع CRM 360° والبطاقة الذكية'),
+        }}
+      />
+
+      <ScreenPod>
+        {roleTabs.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <LiveSegmentedControl
+              size="sm"
+              value={roleFilter}
+              onValueChange={setRoleFilter}
+              aria-label={L('Client category tabs', 'Onglets catégories clients', 'أدوار العملاء')}
+              options={[
+                {
+                  value: 'All',
+                  label: `${L('All', 'Tous', 'الكل')} (${clients.length})`,
+                },
+                ...roleTabs.map((rt) => ({
+                  value: rt.value,
+                  label: `${rt.label} (${clients.filter((c) => c.clientRole === rt.value).length})`,
+                })),
+              ]}
+            />
+          </div>
+        )}
+
+        <ScreenCollectionToolbar
+          title={pluralLabel}
+          liveRegionText={`${filteredClients.length} ${pluralLabel.toLowerCase()}`}
+          language={language}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={L('Search name, phone, NIF, RFID, barcode...', 'Rechercher nom, tél, NIF, RFID, code-barres...', 'بحث بالاسم، الهاتف، NIF، البطاقة...')}
+          statusOptions={[
+            { value: 'All', label: L('All', 'Tous', 'الكل') },
+            { value: 'Active', label: L('Active', 'Actifs', 'نشط') },
+            { value: 'VIP', label: 'VIP' },
+            { value: 'Attention', label: L('Follow-up', 'À suivre', 'متابعة') },
+          ]}
+          statusValue={statusFilter === 'Archived' ? 'All' : statusFilter}
+          onStatusChange={setStatusFilter}
+          hasActiveAdvancedFilters={activeChips.length > 0}
+          activeFiltersCount={activeChips.length}
+          isFilterModalOpen={isFilterModalOpen}
+          filterButtonRef={filterButtonRef}
+          onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
+          viewMode={viewMode}
+          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onExport={handleExportCsv}
+          activeChips={activeChips}
+          onResetAllFilters={resetAllFilters}
+        />
+
+        {isLoading && clients.length === 0 ? (
+          <div className="py-12 text-center t-small text-black/60 dark:text-white/60">
+            {L('Loading client directory...', 'Chargement du répertoire clients...', 'جاري تحميل قائمة العملاء...')}
+          </div>
+        ) : (
+          <KineticCollectionStage<VerticalClientRecord>
+            scrollContainerRef={scrollContainerRef}
+            items={filteredClients}
+            keyExtractor={(c) => c.id}
+            columns={stageColumns}
+            getRowData={getRowData}
+            viewMode={viewMode}
+            filterKey={filterKey}
+            expandedIds={expandedIds}
+            selectedIds={selectedIds}
+            pinnedIds={pinnedIds}
+            openItemId={activeInspectedClient?.id ?? null}
+            sortBy={sortBy}
+            sortDir={sortDir}
+            language={language}
+            ariaLabel={pluralLabel}
+            emptyMessage={L(
+              `No ${pluralLabel.toLowerCase()} yet. Click "Add ${singularLabel}" to create your first CRM profile.`,
+              `Aucun(e) ${singularLabel.toLowerCase()} enregistré(e). Cliquez sur « Nouveau ${singularLabel} » pour créer la première fiche CRM.`,
+              `لا يوجد ${pluralLabel} بعد. انقر لإضافة أول ملف عميل.`
+            )}
+            onToggleSelectAll={handleToggleSelectAll}
+            onToggleSort={handleToggleSort}
+            onSelectRow={handleSelectRow}
+            onToggleExpand={handleToggleExpand}
+            onOpenDetails={(id, el) => {
+              const found = clientsById.get(id);
+              if (found) {
+                setDrawerOpenerEl(el || null);
+                setInspectorTab('overview');
+                setInspectedClient(found);
+              }
+            }}
+            onEdit={(id, el) => {
+              const found = clientsById.get(id);
+              if (found) openEditModal(found, el);
+            }}
+            onSecondaryAction={(id) => {
+              const found = clientsById.get(id);
+              if (found) setPassTarget(found);
+            }}
+            secondaryIcon={<QrCode className="w-[15px] h-[15px]" />}
+            secondaryLabel={L('Smart Pass', 'Pass QR/NFC', 'البطاقة الذكية')}
+            onDelete={(id) => {
+              const found = clientsById.get(id);
+              if (found) void deleteClientRecord(found);
+            }}
+            getFanActions={getFanActions}
+            getDetailActions={getDetailActions}
+          />
+        )}
+      </ScreenPod>
+
+      <KineticFilterModal
+        isOpen={isFilterModalOpen}
+        onClose={() => setIsFilterModalOpen(false)}
+        triggerRef={filterButtonRef}
+        language={language}
+        displayCount={filteredClients.length}
+        entityPluralLabel={pluralLabel.toLowerCase()}
+        hasActiveFilters={activeChips.length > 0}
+        onResetFilters={resetAllFilters}
+        sections={filterSections}
+      />
+
+      <KineticFloatingBulkBar
+        selectedCount={selectedIds.size}
+        language={language}
+        actions={bulkActions}
+        onExport={handleExportCsv}
+        onDelete={handleBulkDelete}
+        onClear={() => setSelectedIds(new Set())}
+      />
+
+      {/* Slide-Over 360° CRM Inspector matching MembershipMembersView */}
+      <KineticSlideOverInspector<VerticalClientRecord>
+        isOpen={Boolean(activeInspectedClient)}
+        item={activeInspectedClient}
+        allItems={filteredClients}
+        keyExtractor={(c) => c.id}
+        openerElement={drawerOpenerEl}
+        language={language}
+        title={activeInspectedClient?.fullName || singularLabel}
+        subtitle={`ID: ${activeInspectedClient?.barcodeValue || activeInspectedClient?.cardToken || activeInspectedClient?.id.slice(0, 8).toUpperCase() || ''}`}
+        avatarText={activeInspectedClient ? getInitials(activeInspectedClient.fullName) : 'CL'}
+        avatarColor={activeInspectedClient ? getAvatarColor(activeInspectedClient.fullName) : '#d4522f'}
+        categoryLabel={activeInspectedClient ? (roleLabelByValue.get(activeInspectedClient.clientRole) || activeInspectedClient.clientRole) : undefined}
+        branchName={
+          activeInspectedClient
+            ? resolveRecordBranch(activeInspectedClient, branchesById, currentBranch, language).name
+            : undefined
+        }
+        statusLabel={
+          activeInspectedClient
+            ? LIFECYCLE_LABELS[activeInspectedClient.lifecycleStage || 'customer'][locale]
+            : undefined
+        }
+        tabs={[
+          { id: 'overview', label: L('Overview', 'Aperçu', 'نظرة عامة') },
+          { id: 'records', label: domainTabLabel },
+          { id: 'billing', label: L('Billing', 'Factures', 'الفواتير') },
+          ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
+        ]}
+        activeTab={inspectorTab}
+        onTabChange={(t) => setInspectorTab(t as any)}
+        onClose={() => setInspectedClient(null)}
+        onSelectItem={(c) => setInspectedClient(c)}
+        onDelete={(c) => void deleteClientRecord(c)}
+        renderBody={(client, tab) => {
+          const rfm = rfmByClientId.get(client.id);
+          const balDzd = Math.round(centimesToDzd(client.balanceCentimes || 0));
+          const limitDzd = Math.round(centimesToDzd(client.creditLimitCentimes || 0));
+
+          if (tab === 'overview') {
+            return (
+              <>
+                <InspectorSection index={0} title={L('Quick actions', 'Actions rapides', 'إجراءات سريعة')}>
+                  <InspectorQuickActions
+                    actions={[
+                      {
+                        id: 'pass',
+                        label: L('Smart Pass', 'Pass QR/NFC', 'بطاقة QR/NFC'),
+                        icon: <QrCode className="w-[18px] h-[18px]" />,
+                        primary: true,
+                        onClick: () => setPassTarget(client),
+                      },
+                      {
+                        id: 'edit',
+                        label: L('Edit', 'Modifier', 'تعديل'),
+                        icon: <Edit className="w-[18px] h-[18px]" />,
+                        onClick: (e) => openEditModal(client, e.currentTarget),
+                      },
+                      {
+                        id: 'pin',
+                        label: pinnedIds.has(client.id) ? L('Unpin', 'Détacher', 'إلغاء التثبيت') : L('Pin VIP', 'Épingler VIP', 'تثبيت VIP'),
+                        icon: <ShieldCheck className="w-[18px] h-[18px]" />,
+                        onClick: () => {
+                          setPinnedIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(client.id)) next.delete(client.id);
+                            else next.add(client.id);
+                            return next;
+                          });
+                        },
+                      },
+                      domainQuickAction
+                        ? {
+                            id: domainQuickAction.id,
+                            label: domainQuickAction.label,
+                            icon: domainQuickAction.icon,
+                            onClick: () =>
+                              domainQuickAction.onTrigger(client, (updated) =>
+                                upsertClientRecord(updated, false)
+                              ),
+                          }
+                        : {
+                            id: 'crm_go',
+                            label: 'CRM 360°',
+                            icon: <Sparkles className="w-[18px] h-[18px]" />,
+                            onClick: () => setInspectorTab('crm360'),
+                          },
+                    ]}
+                  />
+                </InspectorSection>
+
+                <InspectorSection index={1}>
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={L('Role / Segment', 'Catégorie', 'الفئة')}
+                      value={roleLabelByValue.get(client.clientRole) || client.clientRole}
+                    />
+                    <InspectorKeyValue
+                      label={L('RFM Health Score', 'Score Santé RFM', 'مؤشر RFM')}
+                      value={`${rfm?.score ?? 50} / 100`}
+                      tone={(rfm?.score ?? 50) >= 65 ? 'ok' : (rfm?.score ?? 50) < 35 ? 'danger' : 'warn'}
+                    />
+                    <div className="pt-1 pb-2">
+                      <InspectorProgressBar
+                        percent={rfm?.score ?? 50}
+                        tone={(rfm?.score ?? 50) >= 65 ? 'ok' : (rfm?.score ?? 50) < 35 ? 'danger' : 'warn'}
+                      />
+                    </div>
+                    {showBalanceField && (
+                      <InspectorKeyValue
+                        label={balanceLabel || L('Current Balance', 'Solde en cours', 'الرصيد الحالي')}
+                        value={`${balDzd.toLocaleString('en-US')} DZD`}
+                        tone={balDzd > 0 ? 'accent' : 'ok'}
+                        isLast={!limitDzd}
+                      />
+                    )}
+                    {limitDzd > 0 && (
+                      <InspectorKeyValue
+                        label={L('Credit Ceiling', 'Plafond crédit', 'سقف الائتمان')}
+                        value={`${limitDzd.toLocaleString('en-US')} DZD`}
+                        isLast
+                      />
+                    )}
+                  </InspectorCard>
+                </InspectorSection>
+
+                {renderOverviewExtras && renderOverviewExtras(client, (u) => upsertClientRecord(u, false))}
+
+                <InspectorSection index={2} title={L('Contact & Fiscal Identity', 'Contact & Identité Fiscale', 'الاتصال والهوية الضريبية')}>
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={L('Phone', 'Téléphone', 'الهاتف')}
+                      icon={<Phone className="w-3.5 h-3.5" />}
+                      value={client.phone || L('Not provided', 'Non renseigné', 'غير مسجل')}
+                      copyText={client.phone}
+                    />
+                    <InspectorKeyValue
+                      label={L('Email', 'E-mail', 'البريد')}
+                      icon={<Mail className="w-3.5 h-3.5" />}
+                      value={client.email || '—'}
+                      copyText={client.email}
+                    />
+                    <InspectorKeyValue
+                      label="Wilaya"
+                      icon={<Building2 className="w-3.5 h-3.5" />}
+                      value={
+                        client.wilayaCode
+                          ? `${client.wilayaCode} — ${
+                              ALGERIA_58_WILAYAS.find((w) => String(w.code).padStart(2, '0') === client.wilayaCode || String(w.code) === client.wilayaCode)?.nameFr || ''
+                            }`
+                          : '—'
+                      }
+                      isLast={!showFiscalFields && !client.nif && !client.rc}
+                    />
+                    {(showFiscalFields || client.nif || client.rc) && (
+                      <>
+                        <InspectorKeyValue
+                          label="NIF"
+                          value={client.nif || '—'}
+                          copyText={client.nif}
+                        />
+                        <InspectorKeyValue
+                          label="RC"
+                          value={client.rc || '—'}
+                          copyText={client.rc}
+                          isLast={!client.nis && !client.ai}
+                        />
+                        {(client.nis || client.ai) && (
+                          <InspectorKeyValue
+                            label="NIS / AI"
+                            value={[client.nis, client.ai].filter(Boolean).join(' · ') || '—'}
+                            isLast
+                          />
+                        )}
+                      </>
+                    )}
+                  </InspectorCard>
+                </InspectorSection>
+
+                <InspectorSection index={3} title={L('Staff Notes', 'Notes internes', 'ملاحظات الفريق')}>
+                  <InspectorNotesField
+                    value={client.notes || ''}
+                    onSave={(nextNotes) => {
+                      void upsertClientRecord({ ...client, notes: nextNotes });
+                      showToast({
+                        type: 'info',
+                        title: L('Notes saved', 'Notes enregistrées', 'تم حفظ الملاحظات'),
+                        message: client.fullName,
+                      });
+                    }}
+                  />
+                </InspectorSection>
+              </>
+            );
+          }
+
+          if (tab === 'records') {
+            return renderDomainTab(client, (updated) => upsertClientRecord(updated, false));
+          }
+
+          if (tab === 'billing') {
+            return (
+              <>
+                <InspectorSection index={0} title={balanceLabel || L('Financial Balance', 'Situation Financière', 'الوضعية المالية')}>
+                  <InspectorBigStat
+                    value={balDzd > 0 ? `${balDzd.toLocaleString('en-US')} DZD` : L('Settled', 'Soldé', 'مسدد')}
+                    tone={balDzd > 0 ? 'accent' : 'ok'}
+                    action={
+                      balDzd > 0 && isPhase2_5Enabled()
+                        ? {
+                            label: L('Collect payment', 'Encaisser un règlement', 'تحصيل دفعة'),
+                            onClick: () => setPaymentModalClient(client),
+                          }
+                        : undefined
+                    }
+                  />
+                </InspectorSection>
+
+                <InspectorSection
+                  index={1}
+                  title={L('Invoices & Documents', 'Factures & Pièces', 'الفواتير والمستندات')}
+                  action={
+                    isPhase2_5Enabled() ? (
+                      <Button
+                        type="button"
+                        tone="accent"
+                        size={32}
+                        leading={<Plus className="w-3.5 h-3.5" />}
+                        onClick={() => setInvoiceComposerClient(client)}
+                      >
+                        {L('New', 'Nouvelle', 'جديدة')}
+                      </Button>
+                    ) : undefined
+                  }
+                >
+                  {inspectedClientDocs.length > 0 ? (
+                    <InspectorCard>
+                      {inspectedClientDocs.slice(0, 10).map((doc, idx) => {
+                        const totalDzd = Math.round(centimesToDzd(doc.totalTtcCentimes));
+                        const dueDzd = Math.round(centimesToDzd(doc.balanceDueCentimes));
+                        const paid = dueDzd <= 0 && doc.status !== 'Voided' && doc.status !== 'Canceled';
+                        return (
+                          <InspectorListItem
+                            key={doc.id}
+                            title={`${doc.docNumber || doc.draftNumber} · ${doc.docType.toUpperCase()}`}
+                            subtitle={doc.docDate}
+                            metaRight={`${totalDzd.toLocaleString('en-US')} DZD`}
+                            badge={{
+                              label: paid ? L('Paid', 'Payée', 'مدفوعة') : L('Due', 'À régler', 'مستحقة'),
+                              tone: paid ? 'ok' : 'warn',
+                            }}
+                            onClick={() => setPrintUnifiedDoc(doc)}
+                            isLast={idx === Math.min(9, inspectedClientDocs.length - 1)}
+                          />
+                        );
+                      })}
+                    </InspectorCard>
+                  ) : (
+                    <EmptyState
+                      {...resolveCompactInvoicesEmptyState({
+                        onAction: isPhase2_5Enabled()
+                          ? () => setInvoiceComposerClient(client)
+                          : undefined,
+                        locale,
+                      })}
+                    />
+                  )}
+                </InspectorSection>
+              </>
+            );
+          }
+
+          return (
+            <Customer360Panel
+              sourceVertical={sourceVertical}
+              entityType={entityType}
+              entityId={client.id}
+              partyKind={client.nif || client.rc ? 'company' : 'person'}
+              displayName={client.fullName}
+              phone={client.phone}
+              email={client.email}
+              nif={client.nif}
+              rc={client.rc}
+              nis={client.nis}
+              ai={client.ai}
+              address={client.address}
+              wilayaCode={client.wilayaCode}
+            />
+          );
+        }}
+      />
+
+      {/* Add / Edit Client Modal */}
+      <KineticModalShell
+        isOpen={formOpen}
+        onClose={() => setFormOpen(false)}
+        originElement={formOpenerEl}
+        maxWidthClass="max-w-2xl"
+        zIndexClass="z-[70]"
+      >
+        <form
+          onSubmit={handleSaveForm}
+          data-sq="panel"
+          data-sq-border="solid"
+          className="bg-white dark:bg-[#262422] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-[#d4522f]/12 text-[#ab391a] dark:text-[#FF8D7A] grid place-items-center"
+              >
+                <Users className="w-4 h-4" />
+              </span>
+              <h3 className="t-card font-semibold text-black dark:text-white">
+                {editingClient
+                  ? `${L('Edit', 'Modifier', 'تعديل')} ${singularLabel}`
+                  : `${L('New', 'Nouveau', 'جديد')} ${singularLabel}`}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <LabelInput
+                field="clientFullName"
+                label={`${L('Full Name / Company', 'Nom complet / Raison sociale', 'الاسم الكامل / الشركة')} *`}
+                value={fFullName}
+                onChange={setFFullName}
+                placeholder={L('e.g. SARL Atlas Distribution', 'ex. Benali Mohamed / SARL Atlas', 'مثال: شركة أطلس')}
+                required
+              />
+            </div>
+
+            {roleTabs.length > 0 && (
+              <LabelSelect
+                field="clientRole"
+                label={L('Role / Category', 'Catégorie client', 'نوع العميل')}
+                value={fRole}
+                onChange={setFRole}
+                options={roleTabs.map((r) => ({ value: r.value, label: r.label }))}
+              />
+            )}
+
+            <LabelSelect
+              field="clientLifecycle"
+              label={L('CRM Stage', 'Statut CRM', 'مرحلة CRM')}
+              value={fLifecycle}
+              onChange={(v) => setFLifecycle(v as CrmLifecycleStage)}
+              options={(Object.keys(LIFECYCLE_LABELS) as CrmLifecycleStage[]).map((k) => ({
+                value: k,
+                label: LIFECYCLE_LABELS[k][locale],
+              }))}
+            />
+
+            <LabelInput
+              field="clientPhone"
+              label={L('Phone / WhatsApp', 'Téléphone / WhatsApp', 'الهاتف / واتساب')}
+              value={fPhone}
+              onChange={setFPhone}
+              placeholder="0550 12 34 56"
+            />
+
+            <LabelInput
+              field="clientEmail"
+              label={L('Email', 'E-mail', 'البريد الإلكتروني')}
+              value={fEmail}
+              onChange={setFEmail}
+              placeholder="client@example.dz"
+            />
+
+            <LabelSelect
+              field="clientWilaya"
+              label="Wilaya"
+              value={fWilaya}
+              onChange={setFWilaya}
+              options={ALGERIA_58_WILAYAS.map((w) => ({
+                value: String(w.code).padStart(2, '0'),
+                label: `${String(w.code).padStart(2, '0')} — ${locale === 'ar' ? w.nameAr : w.nameFr}`,
+              }))}
+            />
+
+            <LabelInput
+              field="clientAddress"
+              label={L('Address', 'Adresse', 'العنوان')}
+              value={fAddress}
+              onChange={setFAddress}
+              placeholder={L('Street / District', 'Rue, Commune', 'الحي / الشارع')}
+            />
+
+            {showBalanceField && (
+              <>
+                <LabelInput
+                  field="clientBalance"
+                  label={balanceLabel || L('Current Balance (DZD)', 'Solde actuel (DZD)', 'الرصيد الحالي (دج)')}
+                  type="number"
+                  value={fBalanceDzd}
+                  onChange={setFBalanceDzd}
+                />
+                <LabelInput
+                  field="clientCreditLimit"
+                  label={L('Credit Limit (DZD)', 'Plafond crédit (DZD)', 'سقف الائتمان (دج)')}
+                  type="number"
+                  value={fCreditLimitDzd}
+                  onChange={setFCreditLimitDzd}
+                />
+              </>
+            )}
+
+            {showFiscalFields && (
+              <>
+                <LabelInput
+                  field="clientNif"
+                  label="NIF"
+                  value={fNif}
+                  onChange={setFNif}
+                  placeholder="001616012345678"
+                />
+                <LabelInput
+                  field="clientRc"
+                  label="RC"
+                  value={fRc}
+                  onChange={setFRc}
+                  placeholder="16/00-0123456B24"
+                />
+                <LabelInput
+                  field="clientNis"
+                  label="NIS"
+                  value={fNis}
+                  onChange={setFNis}
+                  placeholder="001616010012345"
+                />
+                <LabelInput
+                  field="clientAi"
+                  label="AI"
+                  value={fAi}
+                  onChange={setFAi}
+                  placeholder="16012345678"
+                />
+              </>
+            )}
+
+            {/* Vertical-specific custom fields */}
+            {extraFields
+              .filter((ef) => !ef.visibleForRoles || ef.visibleForRoles.includes(fRole))
+              .map((ef) =>
+                ef.type === 'select' && ef.options ? (
+                  <LabelSelect
+                    key={ef.key}
+                    field={`meta_${ef.key}`}
+                    label={ef.label}
+                    value={fMeta[ef.key] || ef.defaultValue || ef.options[0]?.value || ''}
+                    onChange={(v) => setFMeta((m) => ({ ...m, [ef.key]: v }))}
+                    options={ef.options}
+                  />
+                ) : (
+                  <LabelInput
+                    key={ef.key}
+                    field={`meta_${ef.key}`}
+                    label={ef.label}
+                    type={ef.type === 'number' ? 'number' : 'text'}
+                    value={fMeta[ef.key] || ''}
+                    onChange={(v) => setFMeta((m) => ({ ...m, [ef.key]: v }))}
+                    placeholder={ef.placeholder}
+                  />
+                )
+              )}
+
+            <div className="sm:col-span-2">
+              <LabelInput
+                field="clientTags"
+                label={L('Tags (comma separated)', 'Tags (séparés par virgule)', 'الوسوم')}
+                value={fTags}
+                onChange={setFTags}
+                placeholder="VIP, Grossiste, Alger"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <LabelTextarea
+                field="clientNotes"
+                label={L('Notes', 'Notes internes', 'ملاحظات')}
+                value={fNotes}
+                onChange={setFNotes}
+                rows={2}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setFormOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" tone="accent" size={40}>
+              <CheckCircle2 className="w-4 h-4 mr-1.5" />
+              {L('Save Client', 'Enregistrer', 'حفظ العميل')}
+            </Button>
+          </div>
+        </form>
+      </KineticModalShell>
+
+      {/* CR80 Smart Pass (ISO QR + EAN-13 + RFID + WebNFC) */}
+      {passTarget && (
+        <ClientSmartPassModal
+          isOpen={Boolean(passTarget)}
+          onClose={() => setPassTarget(null)}
+          locale={locale}
+          subject={{
+            id: passTarget.id,
+            vertical: sourceVertical,
+            businessId: passTarget.businessId || businessId,
+            branchName:
+              currentBranch?.name || currentBusiness?.name || 'ATRIUM',
+            fullName: passTarget.fullName,
+            roleLabel: roleLabelByValue.get(passTarget.clientRole) || passTarget.clientRole,
+            subtitle: passTarget.nif ? `NIF: ${passTarget.nif}` : passTarget.wilayaCode ? `Wilaya ${passTarget.wilayaCode}` : undefined,
+            phone: passTarget.phone,
+            codeNumber: passTarget.barcodeValue,
+            qrToken: passTarget.cardToken,
+            barcodeValue: passTarget.barcodeValue,
+            rfidUid: passTarget.rfidUid,
+            nfcUid: passTarget.nfcUid,
+            statusLabel: LIFECYCLE_LABELS[passTarget.lifecycleStage || 'customer'][locale],
+          }}
+          credentials={inspectedClientCredentials as CrmCredential[]}
+          onBindCredential={async ({ type, value, label }) => {
+            upsertCrmCredential({
+              sourceVertical,
+              entityId: passTarget.id,
+              credentialType: type as CrmCredentialType,
+              credentialValue: value,
+              label,
+            });
+            const patch: Partial<VerticalClientRecord> = {};
+            if (type === 'qr_token') patch.cardToken = value;
+            if (type === 'barcode_ean13' || type === 'barcode_code128') patch.barcodeValue = value;
+            if (type === 'rfid_uid') patch.rfidUid = value;
+            if (type === 'nfc_uid') patch.nfcUid = value;
+            const nextRec = { ...passTarget, ...patch };
+            setPassTarget(nextRec);
+            await upsertClientRecord(nextRec, false);
+          }}
+          onRevokeCredential={async (credId) => {
+            revokeCrmCredential(credId);
+          }}
+          showToast={(msg) => showToast({ type: 'info', title: 'Smart Pass', message: msg })}
+        />
+      )}
+
+      {/* Unified Payment & Invoice Composer */}
+      {paymentModalClient && isPhase2_5Enabled() && (
+        <UnifiedPaymentModal
+          isOpen={Boolean(paymentModalClient)}
+          onClose={() => setPaymentModalClient(null)}
+          sourceVertical={sourceVertical as any}
+          partyId={paymentModalClient.id}
+          partyName={paymentModalClient.fullName}
+          defaultAmountDzd={Math.round(centimesToDzd(paymentModalClient.balanceCentimes || 0))}
+          onRecorded={() => {
+            const target = paymentModalClient;
+            setPaymentModalClient(null);
+            if (target) {
+              void upsertClientRecord({ ...target, balanceCentimes: 0 }, false);
+            }
+          }}
+        />
+      )}
+
+      {invoiceComposerClient && isPhase2_5Enabled() && (
+        <UnifiedInvoiceComposerModal
+          isOpen={Boolean(invoiceComposerClient)}
+          onClose={() => setInvoiceComposerClient(null)}
+          prefill={{
+            docType: 'facture',
+            sourceVertical: sourceVertical as any,
+            partyId: invoiceComposerClient.id,
+            partyName: invoiceComposerClient.fullName,
+            partyPhone: invoiceComposerClient.phone || '',
+            items: [
+              {
+                description: defaultInvoiceItemLabel || singularLabel,
+                isService: true,
+                quantity: 1,
+                unit: 'u',
+                unitPriceHt: defaultInvoiceUnitPrice,
+                tvaPercent: 19,
+                discountPercent: 0,
+              },
+            ],
+          }}
+          onSaved={(doc) => {
+            setInvoiceComposerClient(null);
+            setPrintUnifiedDoc(doc);
+          }}
+        />
+      )}
+
+      <UnifiedInvoicePrintModal
+        isOpen={Boolean(printUnifiedDoc)}
+        onClose={() => setPrintUnifiedDoc(null)}
+        document={printUnifiedDoc}
+      />
+    </div>
+  );
+};

@@ -10,7 +10,10 @@ import {
   Printer,
   Building2,
   Clock,
+  QrCode,
 } from 'lucide-react';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import {
   showToast,
   useAtriumSelector,
@@ -107,6 +110,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   const [selectedStylistId, setSelectedStylistId] = useState(staff[0]?.id || '');
   const [inspectedStationId, setInspectedStationId] = useState<string | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
+  const [isChairScannerOpen, setIsChairScannerOpen] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -204,6 +208,60 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     },
     [activeStations, workstationsList, updateSalonChairStation]
   );
+
+  useEffect(() => {
+    if (appointments.length === 0) return;
+    registerScanLookupEntries(
+      appointments.map((a) => ({
+        keys: [a.clientId, a.id, a.clientPhone],
+        hit: {
+          kind: 'client',
+          id: a.clientId || a.id,
+          vertical: 'appointment_service',
+          label: a.clientName,
+          subtitle: a.serviceName || a.clientPhone,
+          tokenValue: a.clientId || a.id,
+        },
+      }))
+    );
+  }, [appointments]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const isClient =
+        event.lookupHit?.kind === 'client' || event.parsed.tokenType === 'client';
+      if (!isClient) return false;
+      const clientLabel = event.lookupHit?.label?.trim();
+      if (clientLabel) {
+        const activeEntry = Object.entries(activeStations).find(
+          ([, st]) => st.clientName?.toLowerCase() === clientLabel.toLowerCase()
+        );
+        if (activeEntry) {
+          handleAdvanceStage(activeEntry[0]);
+          showToast({
+            type: 'success',
+            title: clientLabel,
+            message: isRtl ? 'تم تحديث حالة المحطة بالمسح' : 'Statut fauteuil avancé par scan',
+          });
+          return true;
+        }
+        setNewClientName(clientLabel);
+      } else if (event.parsed.entityId) {
+        setNewClientName(event.parsed.entityId);
+      }
+      const firstFree = workstationsList.find((ws) => !activeStations[ws.id]);
+      if (firstFree) {
+        setTargetStationId(firstFree.id);
+      }
+      setIsAddClientModalOpen(true);
+      showToast({
+        type: 'info',
+        title: clientLabel || event.raw,
+        message: isRtl ? 'اختر الخدمة لتسكين الزبون' : 'Sélectionnez la prestation pour installer le client',
+      });
+      return true;
+    });
+  }, [activeStations, workstationsList, handleAdvanceStage, isRtl]);
 
   const handleConfirmCheckout = useCallback(async () => {
     if (!checkoutModalStationKey || isCheckingOut) return;
@@ -372,6 +430,17 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<Scissors size={22} />}
         title={isRtl ? 'المحطات' : language === 'en' ? 'Stations' : 'Fauteuils'}
+        secondaryActions={
+          <Button
+            type="button"
+            tone="soft"
+            size={40}
+            leading={<QrCode size={15} />}
+            onClick={() => setIsChairScannerOpen(true)}
+          >
+            {isRtl ? 'مسح بطاقة' : language === 'en' ? 'Scan Pass' : 'Scanner Pass'}
+          </Button>
+        }
         primaryAction={{
           label: isRtl ? 'تسكين زبون جديد' : 'Installer un Client',
           icon: <Plus size={15} strokeWidth={2.5} />,
@@ -988,6 +1057,14 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           </div>
         )}
       </KineticModalShell>
+
+      {isChairScannerOpen && (
+        <UniversalCameraScannerModal
+          isOpen={isChairScannerOpen}
+          onClose={() => setIsChairScannerOpen(false)}
+          title={isRtl ? 'ماسح الصالون · بطاقة العميل QR / NFC' : 'Scanner Salon · Pass Client QR / NFC'}
+        />
+      )}
     </div>
   );
 });

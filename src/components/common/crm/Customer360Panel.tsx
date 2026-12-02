@@ -1,17 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
   CheckCircle2,
   Clock,
+  CreditCard,
+  FilePlus2,
   GitMerge,
   Mail,
   MessageSquare,
   Phone,
+  Plus,
+  QrCode,
   RefreshCw,
   Send,
   ShieldBan,
+  Sparkles,
   StickyNote,
+  Tag,
+  Trash2,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -21,16 +30,19 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import {
   buildParty360Summary,
+  computePartyRfmScore,
   detectPartyDuplicates,
   normalizeAlgerianPhoneForCrm,
   renderCrmTemplate,
 } from '../../../utils/crmPartyEngine';
 import type {
   CrmChannel,
+  CrmLifecycleStage,
   CrmLinkEntityType,
   CrmParty,
   CrmPartyKind,
   CrmPartyNote,
+  CrmRelationshipKind,
   CrmTaskChannel,
 } from '../../../types/index';
 import {
@@ -43,6 +55,11 @@ import {
   selectCurrentCrmFollowUpTasksFromState,
   selectCurrentCrmMessageTemplatesFromState,
   selectCurrentCrmCommunicationLogsFromState,
+  selectCurrentCrmCredentialsFromState,
+  selectCurrentCrmPartyRelationshipsFromState,
+  selectCurrentCrmWalletEntriesFromState,
+  selectCurrentPlatformAttachmentsFromState,
+  selectCurrentPlatformCustomFieldsFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentUnifiedPaymentsFromState,
   selectCurrentCommercialDocsFromState,
@@ -52,6 +69,7 @@ import {
   selectCurrentBusinessFromState,
 } from '../../../services/store';
 import { CrmPartyMergeModal } from './CrmPartyMergeModal';
+import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
 
 export interface Customer360PanelProps {
   sourceVertical: string;
@@ -69,7 +87,13 @@ export interface Customer360PanelProps {
   wilayaCode?: string;
 }
 
-type CrmSubView = 'timeline' | 'tasks' | 'comms';
+type CrmSubView = 'timeline' | 'tasks' | 'comms' | 'vault';
+
+interface GatewayProviderStatus {
+  whatsapp: boolean;
+  sms: boolean;
+  email: boolean;
+}
 
 export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   sourceVertical,
@@ -95,6 +119,11 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     tasks,
     templates,
     comms,
+    credentials,
+    relationships,
+    walletEntries,
+    attachments,
+    customFields,
     unifiedDocuments,
     unifiedPayments,
     commercialDocs,
@@ -111,6 +140,11 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       tasks: selectCurrentCrmFollowUpTasksFromState(s),
       templates: selectCurrentCrmMessageTemplatesFromState(s),
       comms: selectCurrentCrmCommunicationLogsFromState(s),
+      credentials: selectCurrentCrmCredentialsFromState(s),
+      relationships: selectCurrentCrmPartyRelationshipsFromState(s),
+      walletEntries: selectCurrentCrmWalletEntriesFromState(s),
+      attachments: selectCurrentPlatformAttachmentsFromState(s),
+      customFields: selectCurrentPlatformCustomFieldsFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       commercialDocs: selectCurrentCommercialDocsFromState(s),
@@ -127,8 +161,17 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     addCrmPartyNote,
     upsertCrmFollowUpTask,
     completeCrmFollowUpTask,
-    sendCrmCommunication,
+    upsertCrmMessageTemplate,
+    dispatchCrmCommunicationViaServer,
     retryCrmCommunication,
+    upsertCrmCredential,
+    revokeCrmCredential,
+    upsertCrmRelationship,
+    removeCrmRelationship,
+    recordCrmWalletEntry,
+    registerPlatformAttachment,
+    upsertPlatformCustomField,
+    showToast,
   } = useAtriumActions();
 
   const isAr = language === 'ar';
@@ -137,6 +180,15 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
 
   const [subView, setSubView] = useState<CrmSubView>('timeline');
   const [mergeTarget, setMergeTarget] = useState<CrmParty | null>(null);
+  const [isSmartPassOpen, setIsSmartPassOpen] = useState(false);
+
+  // Live gateway status probe
+  const [gatewayStatus, setGatewayStatus] = useState<GatewayProviderStatus>({
+    whatsapp: false,
+    sms: false,
+    email: false,
+  });
+  const [isDispatching, setIsDispatching] = useState(false);
 
   // Note & Follow-Up Form
   const [noteType, setNoteType] = useState<CrmPartyNote['noteType']>('note');
@@ -146,6 +198,28 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const [taskDueAt, setTaskDueAt] = useState(() =>
     new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
   );
+
+  // Tags & Lifecycle State
+  const [newTagInput, setNewTagInput] = useState('');
+  const [lostReasonInput, setLostReasonInput] = useState('');
+
+  // Wallet & Loyalty Form
+  const [walletAmountInput, setWalletAmountInput] = useState('');
+  const [walletPointsInput, setWalletPointsInput] = useState('');
+  const [walletNoteInput, setWalletNoteInput] = useState('');
+
+  // Relationship Form
+  const [relTargetPartyId, setRelTargetPartyId] = useState('');
+  const [relKind, setRelKind] = useState<CrmRelationshipKind>('company_contact');
+  const [relRoleTitle, setRelRoleTitle] = useState('');
+
+  // Document Vault Form
+  const [vaultFileName, setVaultFileName] = useState('');
+  const [vaultDocType, setVaultDocType] = useState('CNI / Registre');
+
+  // Custom Field Creator Form
+  const [cfLabel, setCfLabel] = useState('');
+  const [cfValueDraft, setCfValueDraft] = useState<Record<string, string>>({});
 
   // Communication Composer State
   const [selectedTplId, setSelectedTplId] = useState<string>('');
@@ -157,6 +231,35 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const [varAmount, setVarAmount] = useState('');
   const [varDueDate, setVarDueDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [allowMissingVars, setAllowMissingVars] = useState(false);
+
+  // Template Creator State
+  const [showTplForm, setShowTplForm] = useState(false);
+  const [tplName, setTplName] = useState('');
+  const [tplChannel, setTplChannel] = useState<CrmChannel>('whatsapp');
+  const [tplBodyFr, setTplBodyFr] = useState('Bonjour {{name}}, votre dossier {{doc_number}} est prêt.');
+  const [tplBodyAr, setTplBodyAr] = useState('مرحباً {{name}}، ملفكم {{doc_number}} جاهز.');
+  const [tplBodyEn, setTplBodyEn] = useState('Hello {{name}}, your file {{doc_number}} is ready.');
+
+  useEffect(() => {
+    if (typeof fetch !== 'function') return;
+    let active = true;
+    fetch('/api/crm/providers/status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setGatewayStatus({
+          whatsapp: Boolean(data.whatsapp?.configured),
+          sms: Boolean(data.sms?.configured),
+          email: Boolean(data.email?.configured),
+        });
+      })
+      .catch((err) => {
+        void err;
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Resolve or lazily ensure linked CrmParty for this vertical record
   const matchedLink = useMemo(
@@ -207,7 +310,12 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     ensurePartyForEntity,
   ]);
 
-  // Select default template when templates load
+  useEffect(() => {
+    if (activeParty?.lostReason !== undefined) {
+      setLostReasonInput(activeParty.lostReason || '');
+    }
+  }, [activeParty?.id, activeParty?.lostReason]);
+
   useEffect(() => {
     if (!selectedTplId && templates.length > 0) {
       setSelectedTplId(templates[0].id);
@@ -265,6 +373,14 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     comms,
   ]);
 
+  const rfm = useMemo(() => {
+    if (!summary) return null;
+    return computePartyRfmScore({
+      timeline: summary.timeline,
+      totalBilledDzd: summary.totalBilledDzd,
+    });
+  }, [summary]);
+
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTplId) || templates[0],
     [templates, selectedTplId]
@@ -289,7 +405,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     return renderCrmTemplate(selectedTemplate, commLang, templateVariables);
   }, [selectedTemplate, commLang, templateVariables]);
 
-  if (!activeParty || !summary) {
+  if (!activeParty || !summary || !rfm) {
     return (
       <div className="p-4 text-center t-small text-black/60 dark:text-white/60">
         {L('Loading Customer 360° profile…', 'Chargement du profil 360°…', 'جاري تحميل الملف الموحد…')}
@@ -300,22 +416,136 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const partyNotes = notes.filter((n) => n.partyId === activeParty.id && !n.deletedAt);
   const partyTasks = tasks.filter((t) => t.partyId === activeParty.id && !t.deletedAt);
   const partyComms = comms.filter((c) => c.partyId === activeParty.id);
+  const entityCreds = credentials.filter(
+    (c) => (c.entityId === entityId || c.partyId === activeParty.id) && c.status === 'active'
+  );
+  const partyRels = relationships.filter(
+    (r) => r.parentPartyId === activeParty.id || r.childPartyId === activeParty.id
+  );
+  const partyWallets = walletEntries.filter((w) => w.partyId === activeParty.id);
+  const partyAttachments = attachments.filter(
+    (a) => a.entityId === entityId || a.entityId === activeParty.id
+  );
+  const clientCustomFields = customFields.filter(
+    (f) => f.entityType === 'crm_party' || f.entityType === entityType
+  );
+  const otherParties = parties.filter((p) => p.id !== activeParty.id && !p.deletedAt);
+  const walletBalanceDzd = Math.round((activeParty.walletBalanceCentimes || 0) / 100);
 
-  const handleSend = () => {
-    sendCrmCommunication({
-      partyId: activeParty.id,
-      templateId: selectedTemplate?.id,
-      channel: commChannel,
-      language: commLang,
-      variables: templateVariables,
-      allowMissingVariables: allowMissingVars,
-      providerConfigured: false,
+  const handleSend = async () => {
+    setIsDispatching(true);
+    try {
+      await dispatchCrmCommunicationViaServer({
+        partyId: activeParty.id,
+        templateId: selectedTemplate?.id,
+        channel: commChannel,
+        language: commLang,
+        variables: templateVariables,
+        allowMissingVariables: allowMissingVars,
+      });
+    } finally {
+      setIsDispatching(false);
+    }
+  };
+
+  const handleAddTag = () => {
+    const clean = newTagInput.trim();
+    if (!clean) return;
+    const nextTags = Array.from(new Set([...(activeParty.tags || []), clean]));
+    upsertCrmParty({
+      id: activeParty.id,
+      displayName: activeParty.displayName,
+      tags: nextTags,
+    });
+    setNewTagInput('');
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    upsertCrmParty({
+      id: activeParty.id,
+      displayName: activeParty.displayName,
+      tags: (activeParty.tags || []).filter((t) => t !== tagToRemove),
     });
   };
 
+  const handleWalletAdjust = (kind: 'credit_add' | 'credit_spend' | 'points_earn') => {
+    const dzd = Number(walletAmountInput || 0);
+    const pts = Number(walletPointsInput || 0);
+    if (dzd <= 0 && pts <= 0) return;
+    recordCrmWalletEntry({
+      partyId: activeParty.id,
+      entryType: kind,
+      amountDzd: dzd > 0 ? dzd : 0,
+      pointsDelta: pts > 0 ? pts : 0,
+      note: walletNoteInput || L('Manual adjustment', 'Ajustement manuel', 'تعديل يدوي'),
+    });
+    setWalletAmountInput('');
+    setWalletPointsInput('');
+    setWalletNoteInput('');
+  };
+
+  const handleVaultFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    registerPlatformAttachment({
+      entityType: 'crm_party',
+      entityId: activeParty.id,
+      entityLabel: `${activeParty.displayName} (${vaultDocType})`,
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size || 1024,
+      customMetadata: { category: vaultDocType, vertical: sourceVertical },
+    });
+    showToast({
+      type: 'success',
+      title: L('Document vaulted', 'Document archivé', 'تم حفظ المستند'),
+      message: file.name,
+    });
+    e.target.value = '';
+  };
+
+  const handleRegisterVaultEntry = () => {
+    const name = vaultFileName.trim();
+    if (!name) return;
+    registerPlatformAttachment({
+      entityType: 'crm_party',
+      entityId: activeParty.id,
+      entityLabel: `${activeParty.displayName} (${vaultDocType})`,
+      fileName: name,
+      mimeType: 'application/pdf',
+      sizeBytes: 24576,
+      customMetadata: { category: vaultDocType, vertical: sourceVertical },
+    });
+    setVaultFileName('');
+  };
+
+  const handleCreateTemplate = () => {
+    if (!tplName.trim() || !tplBodyFr.trim()) return;
+    const created = upsertCrmMessageTemplate({
+      code: tplName.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 28),
+      channel: tplChannel,
+      name: tplName.trim(),
+      bodyFr: tplBodyFr.trim(),
+      bodyAr: tplBodyAr.trim() || tplBodyFr.trim(),
+      bodyEn: tplBodyEn.trim() || tplBodyFr.trim(),
+      variables: ['name', 'doc_number', 'amount', 'due_date', 'business_name'],
+    });
+    setSelectedTplId(created.id);
+    setCommChannel(created.channel);
+    setTplName('');
+    setShowTplForm(false);
+  };
+
+  const rfmTone =
+    rfm.tier === 'champion' || rfm.tier === 'loyal'
+      ? 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]'
+      : rfm.tier === 'at_risk' || rfm.tier === 'dormant'
+      ? 'bg-[#FDE4DF] text-[#c0283d] dark:bg-[#3D1E1A] dark:text-[#FF8D7A]'
+      : 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-[#172554] dark:text-[#93C5FD]';
+
   return (
     <div data-testid="customer-360-panel" className="space-y-4 select-text">
-      {/* Header Identity & +213 Normalization */}
+      {/* Header Identity, RFM Score, Lifecycle & Smart Pass */}
       <div
         data-sq="card"
         data-sq-border="none"
@@ -328,10 +558,14 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                 ? `${phoneNorm.e164} · ${phoneNorm.operator}`
                 : activeParty.phoneRaw || L('No phone', 'Sans téléphone', 'بدون هاتف')}
             </span>
+            <span className={`px-2.5 py-0.5 rounded-full t-cap font-semibold inline-flex items-center gap-1 ${rfmTone}`}>
+              <Sparkles className="w-3 h-3" />
+              RFM {rfm.score}/100 · {rfm.tier.toUpperCase()}
+            </span>
             {activeParty.sharedPhoneGroup && (
               <span className="px-2.5 py-0.5 rounded-full t-small font-medium bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD] inline-flex items-center gap-1">
                 <Users className="w-3 h-3" />
-                {L('Shared family line', 'Ligne familiale partagée', 'رقم عائلي مشترك')}
+                {L('Shared line', 'Ligne partagée', 'رقم مشترك')}
               </span>
             )}
             {summary.linkedVerticals.map((v) => (
@@ -345,9 +579,60 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="t-small text-black/70 dark:text-white/70">
-              {L('Shared phone', 'Tél. partagé', 'هاتف مشترك')}
-            </span>
+            <Button
+              type="button"
+              tone="soft"
+              size={32}
+              leading={<QrCode className="w-3.5 h-3.5" />}
+              onClick={() => setIsSmartPassOpen(true)}
+            >
+              {L('Smart Pass / NFC', 'Carte QR / NFC', 'بطاقة QR / NFC')}
+              {entityCreds.length > 0 ? ` (${entityCreds.length})` : ''}
+            </Button>
+          </div>
+        </div>
+
+        {/* Lifecycle Stage, Language & Shared Phone */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--atr-divider)]">
+          <LabelSelect
+            field="crmLifecycleStage"
+            label={L('Pipeline Stage', 'Cycle de vie', 'مرحلة العميل')}
+            value={activeParty.lifecycleStage || 'customer'}
+            onChange={(v) =>
+              upsertCrmParty({
+                id: activeParty.id,
+                displayName: activeParty.displayName,
+                lifecycleStage: v as CrmLifecycleStage,
+              })
+            }
+            options={[
+              { value: 'lead', label: L('Lead / Prospect', 'Prospect', 'عميل محتمل') },
+              { value: 'qualified', label: L('Qualified', 'Qualifié', 'مؤهل') },
+              { value: 'customer', label: L('Active Client', 'Client Actif', 'عميل نشط') },
+              { value: 'vip', label: 'VIP / Champion' },
+              { value: 'at_risk', label: L('At Risk', 'À risque', 'معرض للفقدان') },
+              { value: 'churned', label: L('Churned / Lost', 'Perdu / Inactif', 'مفقود / متوقف') },
+            ]}
+          />
+          <LabelSelect
+            field="crmPrefLanguage"
+            label={L('Preferred Lang', 'Langue préférée', 'اللغة المفضلة')}
+            value={activeParty.preferredLanguage}
+            onChange={(v) =>
+              upsertCrmParty({
+                id: activeParty.id,
+                displayName: activeParty.displayName,
+                preferredLanguage: v as 'fr' | 'ar' | 'en',
+              })
+            }
+            options={[
+              { value: 'fr', label: 'Français' },
+              { value: 'ar', label: 'العربية' },
+              { value: 'en', label: 'English' },
+            ]}
+          />
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/70 dark:bg-black/20">
+            <span className="t-small font-medium">{L('Shared phone', 'Tél. partagé', 'هاتف مشترك')}</span>
             <LiveSwitch
               checked={Boolean(activeParty.sharedPhoneGroup)}
               aria-label={L('Shared family phone', 'Téléphone familial partagé', 'رقم عائلي مشترك')}
@@ -362,8 +647,77 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           </div>
         </div>
 
+        {activeParty.lifecycleStage === 'churned' && (
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <LabelInput
+                field="crmLostReason"
+                label={L('Loss Reason', 'Motif de perte', 'سبب التوقف')}
+                value={lostReasonInput}
+                onChange={setLostReasonInput}
+                placeholder={L('Price, competitor, relocated…', 'Prix, concurrence…', 'السعر، المنافسة…')}
+              />
+            </div>
+            <Button
+              type="button"
+              tone="soft"
+              size={36}
+              onClick={() =>
+                upsertCrmParty({
+                  id: activeParty.id,
+                  displayName: activeParty.displayName,
+                  lostReason: lostReasonInput,
+                })
+              }
+            >
+              {L('Save', 'Enregistrer', 'حفظ')}
+            </Button>
+          </div>
+        )}
+
+        {/* Tags Editor */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {(activeParty.tags || []).map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white dark:bg-[#2B2825] t-cap font-medium"
+            >
+              <Tag className="w-3 h-3 text-[var(--atr-acc,#d4522f)]" />
+              {tag}
+              <button
+                type="button"
+                onClick={() => handleRemoveTag(tag)}
+                className="text-black/45 hover:text-rose-600 cursor-pointer"
+                aria-label={`Remove tag ${tag}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          <div className="inline-flex items-center gap-1">
+            <input
+              type="text"
+              value={newTagInput}
+              onChange={(e) => setNewTagInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddTag();
+                }
+              }}
+              placeholder={L('+ Add tag', '+ Tag / Seg.', '+ وسم')}
+              className="w-28 px-2.5 py-1 rounded-full bg-white/80 dark:bg-black/25 t-cap outline-none border border-[var(--atr-divider)]"
+            />
+            {newTagInput.trim() && (
+              <Button type="button" tone="soft" size={28} onClick={handleAddTag}>
+                <Plus className="w-3 h-3" />
+              </Button>
+            )}
+          </div>
+        </div>
+
         {/* Consent & Opt-Out Matrix */}
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--atr-divider)]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--atr-divider)]">
           <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white/70 dark:bg-black/20">
             <span className="t-small font-medium">SMS</span>
             <LiveSwitch
@@ -478,7 +832,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       )}
 
       {/* 360 KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <div className="p-3 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E]">
           <div className="t-cap text-black/65 dark:text-white/65">{L('Billed', 'Facturé', 'المفوتر')}</div>
           <div className="t-kpi-s font-bold tabular-nums">{summary.totalBilledDzd.toLocaleString('en-US')} DA</div>
@@ -493,6 +847,12 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           <div className="t-cap text-black/65 dark:text-white/65">{L('Balance', 'Solde dû', 'الرصيد')}</div>
           <div className="t-kpi-s font-bold tabular-nums text-[var(--atr-acc,#d4522f)]">
             {summary.openBalanceDzd.toLocaleString('en-US')} DA
+          </div>
+        </div>
+        <div className="p-3 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E]">
+          <div className="t-cap text-black/65 dark:text-white/65">{L('Avoir / Points', 'Avoir / Fidélité', 'الرصيد / النقاط')}</div>
+          <div className="t-kpi-s font-bold tabular-nums">
+            {walletBalanceDzd.toLocaleString('en-US')} DA · {activeParty.loyaltyPoints || 0} pts
           </div>
         </div>
         <div className="p-3 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E]">
@@ -523,6 +883,11 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
             value: 'comms',
             label: L('Messages', 'Messages', 'الرسائل'),
             count: partyComms.length,
+          },
+          {
+            value: 'vault',
+            label: L('Vault & Wallet', 'Coffre & Réseau', 'المحفظة والملفات'),
+            count: partyAttachments.length + partyRels.length,
           },
         ]}
       />
@@ -722,7 +1087,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         </div>
       )}
 
-      {/* TAB 3: Template Composer & Delivery Log */}
+      {/* TAB 3: Template Composer, Custom Template CRUD & Delivery Log */}
       {subView === 'comms' && (
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
@@ -739,6 +1104,59 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                     'قام هذا العميل بإيقاف استقبال الرسائل. تم حظر الإرسال.'
                   )}
                 </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="t-cap text-black/65 dark:text-white/65">
+                {gatewayStatus[commChannel]
+                  ? L('Server gateway ready', 'Passerelle serveur connectée', 'البوابة متصلة بالخادم')
+                  : L('Local handoff mode (configure server env for auto-send)', 'Mode relai local (WhatsApp Web / Mail)', 'وضع التحويل اليدوي')}
+              </span>
+              <Button
+                type="button"
+                tone="soft"
+                size={28}
+                leading={<Plus className="w-3.5 h-3.5" />}
+                onClick={() => setShowTplForm((v) => !v)}
+              >
+                {L('New Template', 'Nouveau modèle', 'قالب جديد')}
+              </Button>
+            </div>
+
+            {showTplForm && (
+              <div className="p-3 rounded-xl bg-white/85 dark:bg-black/25 space-y-2 border border-[var(--atr-divider)]">
+                <div className="grid grid-cols-2 gap-2">
+                  <LabelInput
+                    field="newTplName"
+                    label={L('Template Name', 'Nom du modèle', 'اسم القالب')}
+                    value={tplName}
+                    onChange={setTplName}
+                    placeholder={L('Invoice Reminder', 'Relance Facture', 'تذكير بالفاتورة')}
+                  />
+                  <LabelSelect
+                    field="newTplChannel"
+                    label={L('Channel', 'Canal', 'القناة')}
+                    value={tplChannel}
+                    onChange={(v) => setTplChannel(v as CrmChannel)}
+                    options={[
+                      { value: 'whatsapp', label: 'WhatsApp' },
+                      { value: 'sms', label: 'SMS' },
+                      { value: 'email', label: 'Email' },
+                    ]}
+                  />
+                </div>
+                <LabelTextarea field="newTplFr" label="Français" value={tplBodyFr} onChange={setTplBodyFr} rows={2} />
+                <LabelTextarea field="newTplAr" label="العربية" value={tplBodyAr} onChange={setTplBodyAr} rows={2} />
+                <LabelTextarea field="newTplEn" label="English" value={tplBodyEn} onChange={setTplBodyEn} rows={2} />
+                <div className="flex justify-end gap-2">
+                  <Button type="button" tone="soft" size={32} onClick={() => setShowTplForm(false)}>
+                    {L('Cancel', 'Annuler', 'إلغاء')}
+                  </Button>
+                  <Button type="button" tone="accent" size={32} onClick={handleCreateTemplate}>
+                    {L('Save Template', 'Enregistrer', 'حفظ القالب')}
+                  </Button>
+                </div>
               </div>
             )}
 
@@ -865,11 +1283,14 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                   type="button"
                   tone="accent"
                   size={36}
+                  disabled={isDispatching}
                   data-testid="crm-send-comm-btn"
                   leading={<Send className="w-3.5 h-3.5" />}
-                  onClick={handleSend}
+                  onClick={() => void handleSend()}
                 >
-                  {L('Send via Gateway', 'Envoyer (passerelle)', 'إرسال عبر البوابة')}
+                  {isDispatching
+                    ? L('Sending…', 'Envoi…', 'جاري الإرسال…')
+                    : L('Send via Gateway', 'Envoyer (passerelle)', 'إرسال عبر البوابة')}
                 </Button>
               </div>
             </div>
@@ -943,12 +1364,314 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         </div>
       )}
 
+      {/* TAB 4: Wallet / Avoir, Relationships, Document Vault & Custom Fields */}
+      {subView === 'vault' && (
+        <div className="space-y-4">
+          {/* Wallet / Digital Avoir */}
+          <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="m-0 font-semibold t-label flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+                {L('Digital Wallet / Avoir & Loyalty', 'Portefeuille Avoir & Points Fidélité', 'المحفظة ونقاط الولاء')}
+              </h4>
+              <span className="t-small font-bold tabular-nums">
+                {walletBalanceDzd.toLocaleString('en-US')} DA · {activeParty.loyaltyPoints || 0} pts
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <LabelInput
+                field="walletAmt"
+                type="number"
+                label={L('Amount (DZD)', 'Montant (DA)', 'المبلغ (دج)')}
+                value={walletAmountInput}
+                onChange={setWalletAmountInput}
+              />
+              <LabelInput
+                field="walletPts"
+                type="number"
+                label={L('Points', 'Points', 'نقاط')}
+                value={walletPointsInput}
+                onChange={setWalletPointsInput}
+              />
+              <LabelInput
+                field="walletNote"
+                label={L('Reference / Note', 'Réf. / Motif', 'المرجع')}
+                value={walletNoteInput}
+                onChange={setWalletNoteInput}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" tone="accent" size={32} onClick={() => handleWalletAdjust('credit_add')}>
+                {L('+ Credit Avoir', '+ Créditer Avoir', '+ شحن رصيد')}
+              </Button>
+              <Button type="button" tone="soft" size={32} onClick={() => handleWalletAdjust('credit_spend')}>
+                {L('- Debit Wallet', '- Débiter', '- خصم من المحفظة')}
+              </Button>
+              <Button type="button" tone="soft" size={32} onClick={() => handleWalletAdjust('points_earn')}>
+                {L('+ Add Points', '+ Points', '+ إضافة نقاط')}
+              </Button>
+            </div>
+            {partyWallets.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                {partyWallets.slice(0, 5).map((w) => (
+                  <div key={w.id} className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/70 dark:bg-black/20 t-cap">
+                    <span>{w.note || w.entryType}</span>
+                    <span className="font-semibold tabular-nums">
+                      {w.amountCentimes !== 0 ? `${Math.round(w.amountCentimes / 100)} DA` : ''}{' '}
+                      {w.pointsDelta !== 0 ? `${w.pointsDelta > 0 ? '+' : ''}${w.pointsDelta} pts` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Relationships (Company <-> Contact / Family / Fleet) */}
+          <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+            <h4 className="m-0 font-semibold t-label flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+              {L('Company, Family & Fleet Graph', 'Contacts Liés / Famille / Flotte', 'العلاقات والشركات المرتبطة')}
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <LabelSelect
+                field="relTarget"
+                label={L('Related Party', 'Tiers associé', 'الطرف المرتبط')}
+                value={relTargetPartyId}
+                onChange={setRelTargetPartyId}
+                options={[
+                  { value: '', label: L('Select party…', 'Sélectionner…', 'اختر ملفاً…') },
+                  ...otherParties.slice(0, 50).map((p) => ({
+                    value: p.id,
+                    label: `${p.displayName}${p.phoneLocal ? ` (${p.phoneLocal})` : ''}`,
+                  })),
+                ]}
+              />
+              <LabelSelect
+                field="relKind"
+                label={L('Relation', 'Lien', 'الصلة')}
+                value={relKind}
+                onChange={(v) => setRelKind(v as CrmRelationshipKind)}
+                options={[
+                  { value: 'company_contact', label: L('Company Contact', 'Contact Société', 'ممثل شركة') },
+                  { value: 'family_head', label: L('Family Head', 'Chef de famille', 'رب عائلة') },
+                  { value: 'dependent', label: L('Dependent / Child', 'Ayant droit / Enfant', 'تابع / طفل') },
+                  { value: 'fleet_driver', label: L('Fleet Driver', 'Chauffeur Flotte', 'سائق أسطول') },
+                  { value: 'landlord_agent', label: L('Property Agent', 'Mandataire', 'وكيل عقاري') },
+                  { value: 'guarantor', label: L('Guarantor', 'Garant / Caution', 'ضامن') },
+                  { value: 'partner', label: L('Partner', 'Partenaire', 'شريك') },
+                ]}
+              />
+              <LabelInput
+                field="relRole"
+                label={L('Role / Title', 'Fonction', 'الصفة')}
+                value={relRoleTitle}
+                onChange={setRelRoleTitle}
+                placeholder={L('CFO, Parent, Driver…', 'DAF, Parent, Gérant…', 'مدير، ولي…')}
+              />
+            </div>
+            <Button
+              type="button"
+              tone="soft"
+              size={32}
+              disabled={!relTargetPartyId}
+              onClick={() => {
+                if (!relTargetPartyId) return;
+                upsertCrmRelationship({
+                  parentPartyId: activeParty.id,
+                  childPartyId: relTargetPartyId,
+                  relationshipKind: relKind,
+                  roleTitle: relRoleTitle,
+                });
+                setRelTargetPartyId('');
+                setRelRoleTitle('');
+              }}
+            >
+              {L('Link Contact', 'Ajouter le lien', 'ربط الملف')}
+            </Button>
+
+            {partyRels.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                {partyRels.map((rel) => {
+                  const otherId = rel.parentPartyId === activeParty.id ? rel.childPartyId : rel.parentPartyId;
+                  const other = parties.find((p) => p.id === otherId);
+                  return (
+                    <div
+                      key={rel.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/75 dark:bg-black/20 t-small"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-semibold">{other?.displayName || otherId}</span>{' '}
+                        <span className="t-cap text-black/60 dark:text-white/60">
+                          · {rel.relationshipKind.replace('_', ' ')}
+                          {rel.roleTitle ? ` (${rel.roleTitle})` : ''}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeCrmRelationship(rel.id)}
+                        className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                        aria-label="Remove relation"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Client Document Vault & Custom Fields */}
+          <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+            <h4 className="m-0 font-semibold t-label flex items-center gap-2">
+              <FilePlus2 className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+              {L('KYC & Client Document Vault', 'Coffre Documentaire KYC / Contrats', 'خزينة الوثائق والمرفقات')}
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <LabelInput
+                field="vaultDocType"
+                label={L('Doc Category', 'Catégorie', 'نوع الوثيقة')}
+                value={vaultDocType}
+                onChange={setVaultDocType}
+              />
+              <LabelInput
+                field="vaultFileName"
+                label={L('Reference / Filename', 'Référence document', 'اسم الملف')}
+                value={vaultFileName}
+                onChange={setVaultFileName}
+                placeholder="RC_2026.pdf"
+              />
+              <div className="flex items-end gap-2">
+                <Button type="button" tone="soft" size={36} onClick={handleRegisterVaultEntry}>
+                  {L('Register', 'Indexer', 'تسجيل')}
+                </Button>
+                <label className="px-3 py-2 rounded-xl bg-[var(--atr-acc,#d4522f)] text-white t-small font-semibold cursor-pointer">
+                  {L('Upload', 'Fichier', 'رفع')}
+                  <input type="file" className="hidden" onChange={handleVaultFilePick} />
+                </label>
+              </div>
+            </div>
+            {partyAttachments.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                {partyAttachments.map((att) => (
+                  <div key={att.id} className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/75 dark:bg-black/20 t-cap">
+                    <span className="font-medium truncate">{att.fileName}</span>
+                    <span className="text-black/55 dark:text-white/55 tabular-nums">
+                      {Math.max(1, Math.round(att.sizeBytes / 1024))} KB · {att.createdAt.slice(0, 10)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Custom Fields Section */}
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-2">
+              <div className="t-small font-semibold flex items-center gap-1.5">
+                <CreditCard className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+                {L('Custom CRM Fields', 'Champs personnalisés CRM', 'حقول CRM مخصصة')}
+              </div>
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <LabelInput
+                    field="newCfLabel"
+                    label={L('New Custom Field', 'Nouveau champ', 'حقل جديد')}
+                    value={cfLabel}
+                    onChange={setCfLabel}
+                    placeholder={L('e.g. Delivery Zone, VAT Exemption', 'ex: Zone livraison, Exonération', 'مثال: منطقة التوصيل')}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={36}
+                  disabled={!cfLabel.trim()}
+                  onClick={() => {
+                    if (!cfLabel.trim()) return;
+                    upsertPlatformCustomField({
+                      entityType: 'crm_party',
+                      fieldKey: cfLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+                      labelEn: cfLabel.trim(),
+                      labelFr: cfLabel.trim(),
+                      labelAr: cfLabel.trim(),
+                      fieldType: 'text',
+                    });
+                    setCfLabel('');
+                  }}
+                >
+                  {L('Add Field', 'Ajouter', 'إضافة')}
+                </Button>
+              </div>
+              {clientCustomFields.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {clientCustomFields.map((cf) => (
+                    <LabelInput
+                      key={cf.id}
+                      field={`cf_${cf.fieldKey}`}
+                      label={isAr ? cf.labelAr : isEn ? cf.labelEn : cf.labelFr}
+                      value={cfValueDraft[cf.fieldKey] ?? ''}
+                      onChange={(val) =>
+                        setCfValueDraft((prev) => ({ ...prev, [cf.fieldKey]: val }))
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <CrmPartyMergeModal
         isOpen={Boolean(mergeTarget)}
         onClose={() => setMergeTarget(null)}
         sourceParty={mergeTarget}
         targetParty={activeParty}
         onMerged={() => setMergeTarget(null)}
+      />
+
+      <ClientSmartPassModal
+        isOpen={isSmartPassOpen}
+        onClose={() => setIsSmartPassOpen(false)}
+        locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+        subject={{
+          id: entityId,
+          vertical: sourceVertical,
+          businessId: activeParty.businessId,
+          branchName: currentBusiness?.name,
+          fullName: activeParty.displayName,
+          roleLabel: activeParty.partyKind.toUpperCase(),
+          subtitle: activeParty.wilayaCode ? `Wilaya ${activeParty.wilayaCode}` : undefined,
+          phone: activeParty.phoneE164 || activeParty.phoneRaw,
+          qrToken: activeParty.cardToken,
+        }}
+        credentials={entityCreds}
+        onBindCredential={async ({ type, value, label }) => {
+          upsertCrmCredential({
+            partyId: activeParty.id,
+            sourceVertical,
+            entityId,
+            credentialType: type,
+            credentialValue: value,
+            label,
+          });
+          if (type === 'qr') {
+            upsertCrmParty({
+              id: activeParty.id,
+              displayName: activeParty.displayName,
+              cardToken: value,
+            });
+          }
+        }}
+        onRevokeCredential={async (credIdOrType) => {
+          revokeCrmCredential(credIdOrType, 'Revoked in Customer 360');
+        }}
+        showToast={(msg) =>
+          showToast({
+            type: 'success',
+            title: L('Smart Pass', 'Carte Client', 'البطاقة الذكية'),
+            message: msg,
+          })
+        }
       />
     </div>
   );

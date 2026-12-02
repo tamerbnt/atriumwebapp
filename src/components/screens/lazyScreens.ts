@@ -165,6 +165,15 @@ export const LogisticsHistoryView = lazyNamed<any>(() => import('./logistics/Log
 export const ContractorHistoryView = lazyNamed<any>(() => import('./contractor/ContractorHistoryView'), 'ContractorHistoryView');
 export const AgricultureHistoryView = lazyNamed<any>(() => import('./agriculture/AgricultureHistoryView'), 'AgricultureHistoryView');
 export const BiAnalyticsWorkspace = lazyNamed<any>(() => import('../common/bi/BiAnalyticsWorkspace'), 'BiAnalyticsWorkspace');
+export const PosClientsView = lazyNamed<any>(() => import('./pos/PosClientsView'), 'PosClientsView');
+export const AutoGarageClientsView = lazyNamed<any>(() => import('./garage/AutoGarageClientsView'), 'AutoGarageClientsView');
+export const LegalClientsView = lazyNamed<any>(() => import('./legal/LegalClientsView'), 'LegalClientsView');
+export const RealEstateClientsView = lazyNamed<any>(() => import('./realestate/RealEstateClientsView'), 'RealEstateClientsView');
+export const ProjectClientsView = lazyNamed<any>(() => import('./project/ProjectClientsView'), 'ProjectClientsView');
+export const LogisticsClientsView = lazyNamed<any>(() => import('./logistics/LogisticsClientsView'), 'LogisticsClientsView');
+export const ManufacturingClientsView = lazyNamed<any>(() => import('./manufacturing/ManufacturingClientsView'), 'ManufacturingClientsView');
+export const ContractorClientsView = lazyNamed<any>(() => import('./contractor/ContractorClientsView'), 'ContractorClientsView');
+export const AgricultureClientsView = lazyNamed<any>(() => import('./agriculture/AgricultureClientsView'), 'AgricultureClientsView');
 
 /**
  * Intelligent background preloader for all screens of the active business category.
@@ -202,6 +211,7 @@ export function preloadCategoryScreens(category: string): void {
         PosRegisterView.preload();
         PosInventoryView.preload();
         PosOrdersView.preload();
+        PosClientsView.preload();
         PosFinanceView.preload();
         PosHistoryView.preload();
         break;
@@ -242,6 +252,7 @@ export function preloadCategoryScreens(category: string): void {
         ProjectSuperviseurView.preload();
         ProjectRhView.preload();
         ProjectComptaView.preload();
+        ProjectClientsView.preload();
         ProjectHistoryView.preload();
         break;
       case 'trading_commercial':
@@ -268,6 +279,7 @@ export function preloadCategoryScreens(category: string): void {
         AutoGarageDashboardView.preload();
         AutoGarageOrdersView.preload();
         AutoGarageVehiclesView.preload();
+        AutoGarageClientsView.preload();
         AutoGaragePartsView.preload();
         AutoGarageBillingView.preload();
         AutoGarageHistoryView.preload();
@@ -276,6 +288,7 @@ export function preloadCategoryScreens(category: string): void {
         RealEstateDashboardView.preload();
         RealEstateMandatesView.preload();
         RealEstatePropertiesView.preload();
+        RealEstateClientsView.preload();
         RealEstateLeasesView.preload();
         RealEstateInspectionsView.preload();
         RealEstateFinanceView.preload();
@@ -286,6 +299,7 @@ export function preloadCategoryScreens(category: string): void {
         ManufacturingOrdersView.preload();
         ManufacturingBomView.preload();
         ManufacturingMaterialsView.preload();
+        ManufacturingClientsView.preload();
         ManufacturingQcView.preload();
         ManufacturingWorkstationView.preload();
         ManufacturingHistoryView.preload();
@@ -293,6 +307,7 @@ export function preloadCategoryScreens(category: string): void {
       case 'legal_accounting':
         LegalDashboardView.preload();
         LegalMattersView.preload();
+        LegalClientsView.preload();
         LegalHearingsView.preload();
         LegalVaultView.preload();
         LegalTrustView.preload();
@@ -301,6 +316,7 @@ export function preloadCategoryScreens(category: string): void {
       case 'logistics_delivery':
         LogisticsDashboardView.preload();
         LogisticsShipmentsView.preload();
+        LogisticsClientsView.preload();
         LogisticsManifestsView.preload();
         LogisticsScannerView.preload();
         LogisticsCodView.preload();
@@ -309,6 +325,7 @@ export function preloadCategoryScreens(category: string): void {
       case 'construction_contractor':
         ContractorDashboardView.preload();
         ContractorSitesView.preload();
+        ContractorClientsView.preload();
         ContractorBoqView.preload();
         ContractorDailyLogsView.preload();
         ContractorBillingView.preload();
@@ -317,6 +334,7 @@ export function preloadCategoryScreens(category: string): void {
       case 'agriculture_farming':
         AgricultureDashboardView.preload();
         AgricultureParcelsView.preload();
+        AgricultureClientsView.preload();
         AgricultureCyclesView.preload();
         AgricultureHarvestView.preload();
         AgricultureLivestockView.preload();
@@ -405,12 +423,27 @@ export function preloadScreen(screenId: string, category = 'membership_session')
         case 'orders':
           PosOrdersView.preload();
           break;
+        case 'clients':
+          PosClientsView.preload();
+          break;
         case 'finance':
           PosFinanceView.preload();
           break;
         case 'history':
           PosHistoryView.preload();
           break;
+      }
+    } else if (screenId === 'clients') {
+      switch (category) {
+        case 'auto_garage': AutoGarageClientsView.preload(); break;
+        case 'real_estate': RealEstateClientsView.preload(); break;
+        case 'manufacturing_production': ManufacturingClientsView.preload(); break;
+        case 'legal_accounting': LegalClientsView.preload(); break;
+        case 'logistics_delivery': LogisticsClientsView.preload(); break;
+        case 'construction_contractor': ContractorClientsView.preload(); break;
+        case 'agriculture_farming': AgricultureClientsView.preload(); break;
+        case 'project_milestone': ProjectClientsView.preload(); break;
+        default: preloadCategoryScreens(category); break;
       }
     } else {
       // Fallback: preload the category bundle

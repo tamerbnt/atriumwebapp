@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   X,
   Eye,
+  QrCode,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -25,6 +26,7 @@ import {
   selectCurrentTimeLogsFromState,
   selectCurrentFreelanceInvoicesFromState,
   selectCurrentBranchFromState,
+  selectCurrentCrmCredentialsFromState,
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -38,6 +40,7 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -81,6 +84,7 @@ export const FreelanceClientsView: React.FC = () => {
     freelanceInvoices,
     branches,
     currentBranch,
+    crmCredentials,
   } = useAtriumSelector(
     (s) => ({
       freelanceClients: selectCurrentFreelanceClientsFromState(s),
@@ -89,6 +93,7 @@ export const FreelanceClientsView: React.FC = () => {
       freelanceInvoices: selectCurrentFreelanceInvoicesFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
     }),
     shallowEqualObjects
   );
@@ -101,6 +106,8 @@ export const FreelanceClientsView: React.FC = () => {
     startTimer,
     billUnbilledHours,
     setScreen,
+    upsertCrmCredential,
+    revokeCrmCredential,
   } = useAtriumActions();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,6 +118,7 @@ export const FreelanceClientsView: React.FC = () => {
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [selectedClient, setSelectedClient] = useState<FreelanceClient | null>(null);
+  const [smartPassClient, setSmartPassClient] = useState<FreelanceClient | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState<string>('profile');
 
@@ -1267,6 +1275,12 @@ export const FreelanceClientsView: React.FC = () => {
                       icon: <Edit2 size={16} />,
                       onClick: () => handleOpenEditModal(client),
                     },
+                    {
+                      id: 'smartpass',
+                      label: isAr ? 'بطاقة Smart Pass' : isFr ? 'Smart Pass' : 'Smart Pass',
+                      icon: <QrCode size={16} />,
+                      onClick: () => setSmartPassClient(client),
+                    },
                     ...(unbilled.count > 0
                       ? [
                           {
@@ -1635,6 +1649,47 @@ export const FreelanceClientsView: React.FC = () => {
           </div>
         )}
       </KineticModalShell>
+
+      {smartPassClient && (
+        <ClientSmartPassModal
+          isOpen={Boolean(smartPassClient)}
+          onClose={() => setSmartPassClient(null)}
+          locale={language as 'en' | 'fr' | 'ar'}
+          subject={{
+            id: smartPassClient.id,
+            vertical: 'freelance_solo',
+            businessId: smartPassClient.businessId,
+            branchName: resolveRecordBranch(smartPassClient, branchesById, currentBranch, language).name,
+            fullName: smartPassClient.name,
+            roleLabel: smartPassClient.status === 'ActiveRetainer' ? 'RETAINER VIP' : 'CLIENT PROJET',
+            subtitle: smartPassClient.company || smartPassClient.email,
+            phone: smartPassClient.phone,
+            codeNumber: smartPassClient.id.slice(0, 12).toUpperCase(),
+            statusLabel: smartPassClient.status,
+          }}
+          credentials={crmCredentials.filter((c) => c.entityId === smartPassClient.id && c.status === 'active')}
+          onBindCredential={async ({ type, value, label }) => {
+            upsertCrmCredential({
+              partyId: smartPassClient.crmPartyId,
+              sourceVertical: 'freelance_solo',
+              entityId: smartPassClient.id,
+              credentialType: type,
+              credentialValue: value,
+              label,
+            });
+          }}
+          onRevokeCredential={async (credIdOrType) => {
+            revokeCrmCredential(credIdOrType, 'Revoked from Freelance Smart Pass');
+          }}
+          showToast={(msg) =>
+            showToast({
+              type: 'info',
+              title: 'Smart Pass',
+              message: msg,
+            })
+          }
+        />
+      )}
     </div>
   );
 };

@@ -198,6 +198,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: t('nav_pm_dir_reports', language),
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+        {
           id: 'history',
           icon: <History size={19} />,
           title: t('nav_history', language),
@@ -249,6 +255,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Wallet size={19} />,
           title: t('nav_pm_cp_expenses', language),
           label: t('nav_pm_cp_expenses', language),
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
       ];
     } else if (activePmRole === 'crea') {
@@ -359,6 +371,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           title: t('nav_pm_compta_stock', language),
           label: t('nav_pm_compta_stock', language),
         },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
       ];
     }
   } else if (category === 'freelance_solo') {
@@ -439,6 +457,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           title: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
           label: language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Inventory',
         },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
       ];
     } else {
       items = [
@@ -459,6 +483,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <ClipboardList size={19} />,
           title: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
           label: language === 'ar' ? 'الطلبات' : language === 'fr' ? 'Commandes' : 'Orders',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'dashboard',
@@ -821,6 +851,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+        {
           id: 'finance',
           icon: <FileText size={19} />,
           title: language === 'ar' ? 'العروض' : language === 'fr' ? 'Devis' : 'Quotes',
@@ -908,6 +944,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'الأساطيل' : language === 'fr' ? 'Flottes' : 'Fleets',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+        {
           id: 'scheduler',
           icon: <CheckCircle2 size={19} />,
           title: language === 'ar' ? 'للدفع' : language === 'fr' ? 'À Régler' : 'To Pay',
@@ -933,6 +975,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Car size={19} />,
           title: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
           label: language === 'ar' ? 'المركبات' : language === 'fr' ? 'Véhicules' : 'Vehicles',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'shop',
@@ -982,6 +1030,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+        {
           id: 'registrations',
           icon: <FileCheck size={19} />,
           title: language === 'ar' ? 'الزيارات' : language === 'fr' ? 'Visites' : 'Visits',
@@ -1001,6 +1055,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Building2 size={19} />,
           title: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
           label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1028,6 +1088,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <LayoutDashboard size={19} />,
           title: dashboardLabel,
           label: dashboardLabel,
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'finance',
@@ -1067,6 +1133,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Building2 size={19} />,
           title: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
           label: language === 'ar' ? 'العقارات' : language === 'fr' ? 'Biens' : 'Properties',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1128,6 +1200,18 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'B2B Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'B2B Clients',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+        {
           id: 'finance',
           icon: <ShieldCheck size={19} />,
           title: language === 'ar' ? 'الجودة' : language === 'fr' ? 'Qualité' : 'Quality',
@@ -1162,6 +1246,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Layers size={19} />,
           title: language === 'ar' ? 'المخرجات' : language === 'fr' ? 'Sorties' : 'Issues',
           label: language === 'ar' ? 'المخرجات' : language === 'fr' ? 'Sorties' : 'Issues',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'finance',
@@ -1259,6 +1349,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'العقود' : language === 'fr' ? 'Actes' : 'Deeds',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'الأطراف والعملاء' : language === 'fr' ? 'Parties & Clients' : 'Clients & Parties',
+          label: language === 'ar' ? 'الأطراف والعملاء' : language === 'fr' ? 'Parties & Clients' : 'Clients & Parties',
+        },
+        {
           id: 'scheduler',
           icon: <Landmark size={19} />,
           title: language === 'ar' ? 'الشهر العقاري' : language === 'fr' ? 'Foncier' : 'Registry',
@@ -1300,8 +1396,14 @@ const SidebarInner: React.FC<SidebarProps> = ({
         {
           id: 'members',
           icon: <Briefcase size={19} />,
-          title: language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Clients',
-          label: language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Clients',
+          title: language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Mandates',
+          label: language === 'ar' ? 'الشركات' : language === 'fr' ? 'Mandats' : 'Mandates',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1344,6 +1446,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
         },
         {
           id: 'members',
+          icon: <Briefcase size={19} />,
+          title: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
+          label: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
+        },
+        {
+          id: 'clients',
           icon: <Users size={19} />,
           title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
           label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
@@ -1386,6 +1494,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Briefcase size={19} />,
           title: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
           label: language === 'ar' ? 'القضايا' : language === 'fr' ? 'Dossiers' : 'Cases',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'الموكلون' : language === 'fr' ? 'Mandants' : 'Clients',
+          label: language === 'ar' ? 'الموكلون' : language === 'fr' ? 'Mandants' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1433,6 +1547,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Package size={19} />,
           title: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
           label: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
+          label: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
         },
         {
           id: 'registrations',
@@ -1489,6 +1609,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'الاستلام' : language === 'fr' ? 'Guichet' : 'Counter',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+        {
           id: 'finance',
           icon: <CreditCard size={19} />,
           title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Cashier',
@@ -1520,6 +1646,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Package size={19} />,
           title: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
           label: language === 'ar' ? 'الطرود' : language === 'fr' ? 'Colis' : 'Parcels',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
+          label: language === 'ar' ? 'التجار والمستلمون' : language === 'fr' ? 'Expéditeurs' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1569,6 +1701,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'المشاريع' : language === 'fr' ? 'Projets' : 'Projects',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'أصحاب المشاريع' : language === 'fr' ? 'Clients BTP' : 'Clients',
+          label: language === 'ar' ? 'أصحاب المشاريع' : language === 'fr' ? 'Clients BTP' : 'Clients',
+        },
+        {
           id: 'scheduler',
           icon: <Clock size={19} />,
           title: language === 'ar' ? 'الآجال' : language === 'fr' ? 'Délais' : 'Deadlines',
@@ -1606,6 +1744,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <HardHat size={19} />,
           title: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
           label: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
         },
         {
           id: 'shop',
@@ -1686,6 +1830,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'المراجعة' : language === 'fr' ? 'Révision' : 'Revisions',
         },
         {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
+        },
+        {
           id: 'settings',
           icon: <Settings size={19} />,
           title: t('nav_preferences', language),
@@ -1705,6 +1855,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <FileText size={19} />,
           title: language === 'ar' ? 'الفواتير' : language === 'fr' ? 'Décomptes' : 'Billings',
           label: language === 'ar' ? 'الفواتير' : language === 'fr' ? 'Décomptes' : 'Billings',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients BTP' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1734,6 +1890,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Sprout size={19} />,
           title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
           label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1771,6 +1933,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           title: language === 'ar' ? 'الحصاد' : language === 'fr' ? 'Récoltes' : 'Harvest',
           label: language === 'ar' ? 'الحصاد' : language === 'fr' ? 'Récoltes' : 'Harvest',
         },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+        },
       ];
     } else if (activeAgriRole === 'comptable_agricole' || (activeAgriRole as string) === 'comptable') {
       items = [
@@ -1785,6 +1953,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Sprout size={19} />,
           title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
           label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
         },
         {
           id: 'scheduler',
@@ -1824,6 +1998,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Sprout size={19} />,
           title: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
           label: language === 'ar' ? 'القطع' : language === 'fr' ? 'Parcelles' : 'Parcels',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
+          label: language === 'ar' ? 'الزبائن والتعاونيات' : language === 'fr' ? 'Acheteurs & Coop.' : 'Clients',
         },
         {
           id: 'scheduler',

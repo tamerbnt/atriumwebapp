@@ -279,6 +279,10 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_agri_irrigation_schedules_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 irrigation scheduling & ANRH borehole logs synced to agri_irrigation_schedules' },
   { key: 'atrium_agri_trade_batches_v2', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Step 16 multi-trade farming batches (poultry, sheep/goat, beekeeping, olive, nursery, packing) synced to agri_trade_batches' },
   { key: 'atrium_agri_trade_mode_v2', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Step 16 active farming trade mode selector' },
+  { key: 'atrium_autoid_hardware_profile_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Auto-ID terminal scanner/NFC/RFID/label hardware profile settings' },
+  { key: 'atrium_autoid_lookup_index_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Offline O(1) Auto-ID barcode/QR/RFID/NFC lookup cache' },
+  { key: 'atrium_scan_audit_local_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Recent Auto-ID scan audit log buffer synced to scan_audit_events' },
+  { key: 'atrium_vertical_clients_v1', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Unified offline cache for vertical client CRM directories synced to *_clients tables' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));

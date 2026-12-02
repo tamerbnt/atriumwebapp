@@ -1,0 +1,126 @@
+import React from 'react';
+import { Factory, PackageCheck, ShieldCheck } from 'lucide-react';
+import { showToast } from '../../../services/store';
+import { useManufacturingData } from './manufacturingData';
+import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
+
+export const ManufacturingClientsView: React.FC = () => {
+  const { orders, boms, finishedGoods } = useManufacturingData() as any;
+
+  const safeOrders: any[] = Array.isArray(orders) ? orders : [];
+  const safeBoms: any[] = Array.isArray(boms) ? boms : [];
+  const safeFinishedGoods: any[] = Array.isArray(finishedGoods) ? finishedGoods : [];
+
+  return (
+    <VerticalClientsWorkspace
+      tableName="mfg_clients"
+      sourceVertical="manufacturing_production"
+      entityType="member"
+      headerIcon={<Factory size={22} />}
+      title="Donneurs d'Ordres, Distributeurs & Export"
+      subtitle="Comptes usine B2B, Incoterms, niveaux QC, plafonds crédit & badges portail RFID/GS1"
+      singularLabel="Client Usine"
+      pluralLabel="Clients Production"
+      columns={[
+        'Donneur d’ordre / Usine',
+        'Segment B2B',
+        'Qualité & RFM',
+        'En-cours / Plafond',
+        'Site Production',
+      ]}
+      roleTabs={[
+        { value: 'Distributor', label: 'Distributeurs', partyKind: 'company' },
+        { value: 'OEM', label: 'OEM / Marque Blanche', partyKind: 'company' },
+        { value: 'Export', label: 'Export / CIF-FOB', partyKind: 'company' },
+        { value: 'Subcontractor', label: 'Sous-traitants', partyKind: 'company' },
+      ]}
+      primaryKpiLabel="Comptes industriels actifs"
+      secondaryKpiLabel="Commandes & Plafonds"
+      darkKpiLabel="Encours Production B2B"
+      balanceLabel="En-cours B2B (DZD)"
+      domainTabLabel="Ordres & Lots"
+      extraFields={[
+        {
+          key: 'incoterm',
+          label: 'Incoterm',
+          type: 'select',
+          defaultValue: 'EXW',
+          options: [
+            { value: 'EXW', label: 'EXW — Départ Usine' },
+            { value: 'FOB', label: 'FOB — Franco à bord' },
+            { value: 'CIF', label: 'CIF — Coût Assurance Fret' },
+            { value: 'DDP', label: 'DDP — Rendu Droits Acquittés' },
+          ],
+        },
+        {
+          key: 'quality_tier',
+          label: 'Exigence Contrôle Qualité',
+          type: 'select',
+          defaultValue: 'Standard',
+          options: [
+            { value: 'Standard', label: 'Standard ISO' },
+            { value: 'ISO9001', label: 'ISO 9001 Certifié' },
+            { value: 'PharmaFood', label: 'GMP / Agroalimentaire Strict' },
+          ],
+        },
+      ]}
+      domainQuickAction={{
+        id: 'lots_status',
+        label: 'Lots Prêts',
+        icon: <PackageCheck className="w-[18px] h-[18px] text-[#096b40]" />,
+        onTrigger: (client) => {
+          const ready = safeFinishedGoods.filter((f) => f.status === 'Released').length;
+          showToast({
+            type: 'info',
+            title: 'Lots Produits Finis',
+            message: `${client.fullName}: ${ready} lot(s) libéré(s) en expédition`,
+          });
+        },
+      }}
+      formatRowOverrides={(client) => ({
+        metricSecondary: `${client.meta?.incoterm || 'EXW'} · ${client.meta?.quality_tier || 'Standard'}`,
+      })}
+      renderOverviewExtras={(client) => (
+        <InspectorSection index={1} title="Spécifications Industrielles">
+          <InspectorCard>
+            <InspectorKeyValue label="Incoterm" value={String(client.meta?.incoterm || 'EXW')} />
+            <InspectorKeyValue label="Niveau Qualité" value={String(client.meta?.quality_tier || 'Standard')} isLast />
+          </InspectorCard>
+        </InspectorSection>
+      )}
+      renderDomainTab={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const clientOrders = safeOrders.filter(
+          (o) => nameLower && o.customerName?.trim().toLowerCase() === nameLower
+        );
+        return (
+          <>
+            <InspectorSection index={0} title={`Ordres de Fabrication (${clientOrders.length})`}>
+              {clientOrders.length > 0 ? (
+                <InspectorCard>
+                  {clientOrders.slice(0, 8).map((of, idx) => (
+                    <InspectorListItem
+                      key={of.id}
+                      title={`${of.orderNumber || of.id} · ${of.productName}`}
+                      subtitle={`${of.targetQuantity || of.quantity} u. · Échéance ${of.dueDate || '—'}`}
+                      badge={{
+                        label: of.status,
+                        tone: of.status === 'Completed' ? 'ok' : of.status === 'InProgress' ? 'accent' : 'neutral',
+                      }}
+                      isLast={idx === Math.min(7, clientOrders.length - 1)}
+                    />
+                  ))}
+                </InspectorCard>
+              ) : (
+                <div className="t-small text-black/55 dark:text-white/55 py-2">
+                  Aucun OF directement affecté. Nomenclatures actives : {safeBoms.length}.
+                </div>
+              )}
+            </InspectorSection>
+          </>
+        );
+      }}
+    />
+  );
+};

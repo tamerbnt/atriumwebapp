@@ -8,6 +8,7 @@ import {
   Edit2,
   Check,
   X,
+  QrCode,
 } from 'lucide-react';
 import {
   showToast,
@@ -16,6 +17,7 @@ import {
   selectCurrentRentalRentersFromState,
   selectCurrentRentalBookingsFromState,
   selectCurrentBranchFromState,
+  selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -23,6 +25,9 @@ import { RentalRenter } from '../../../types/index';
 import { formatCurrencyAmount } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
+import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -59,7 +64,7 @@ const STATUS_PILL_OK =
 const STATUS_PILL_INFO =
   'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
 
-type DrawerTab = 'dossier' | 'bookings' | 'finances';
+type DrawerTab = 'dossier' | 'bookings' | 'finances' | 'crm360';
 
 const extractStr = (val: any): string =>
   typeof val === 'string' ? val : val?.target?.value ?? String(val ?? '');
@@ -69,12 +74,13 @@ export const VenueRentersView: React.FC = () => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
-  const { rentalRenters, rentalBookings, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { rentalRenters, rentalBookings, currentBranch, branches, crmCredentials, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       rentalRenters: selectCurrentRentalRentersFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
@@ -86,6 +92,8 @@ export const VenueRentersView: React.FC = () => {
     deleteRentalRenter,
     ensurePartyForEntity,
     retryCloudSync,
+    upsertCrmCredential,
+    revokeCrmCredential,
   } = useAtriumActions();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,6 +112,7 @@ export const VenueRentersView: React.FC = () => {
   const [renterSortDir, setRenterSortDir] = useState<'asc' | 'desc'>('asc');
 
   const [selectedRenter, setSelectedRenter] = useState<RentalRenter | null>(null);
+  const [smartPassRenter, setSmartPassRenter] = useState<RentalRenter | null>(null);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('dossier');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
 
@@ -801,6 +810,7 @@ export const VenueRentersView: React.FC = () => {
           { id: 'dossier', label: isFr ? 'Dossier' : 'Profile' },
           { id: 'bookings', label: isFr ? 'Réservations' : 'Bookings' },
           { id: 'finances', label: 'Finances' },
+          ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={drawerTab}
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
@@ -810,6 +820,21 @@ export const VenueRentersView: React.FC = () => {
         holdToDelete
         renderBody={(renter, tab) => {
           const renterBookings = rentalBookings.filter((b) => b.renterId === renter.id);
+
+          if (isPhase2_5Enabled() && tab === 'crm360') {
+            return (
+              <Customer360Panel
+                sourceVertical="rental_booking"
+                entityType="renter"
+                entityId={renter.id}
+                partyKind={renter.companyName ? 'company' : 'person'}
+                displayName={renter.fullName}
+                phone={renter.phone}
+                email={renter.email}
+                notes={renter.notes}
+              />
+            );
+          }
 
           if (tab === 'bookings') {
             return (
@@ -943,6 +968,12 @@ export const VenueRentersView: React.FC = () => {
                         message: `${renter.fullName} → ${res.party.id}`,
                       });
                     },
+                  },
+                  {
+                    id: 'smartpass',
+                    label: isAr ? 'بطاقة الدخول' : isFr ? 'Badge / Pass QR' : 'Smart Access Pass',
+                    icon: <QrCode size={15} />,
+                    onClick: () => setSmartPassRenter(renter),
                   },
                 ]}
               />
@@ -1155,6 +1186,47 @@ export const VenueRentersView: React.FC = () => {
         onClose={() => setIsBookingModalOpen(false)}
         initialRenterId={bookingRenterId}
       />
+
+      {smartPassRenter && (
+        <ClientSmartPassModal
+          isOpen={Boolean(smartPassRenter)}
+          onClose={() => setSmartPassRenter(null)}
+          locale={language as 'en' | 'fr' | 'ar'}
+          subject={{
+            id: smartPassRenter.id,
+            vertical: 'rental_booking',
+            businessId: smartPassRenter.businessId,
+            branchName: resolveRecordBranch(smartPassRenter, branchesById, currentBranch, language).name,
+            fullName: smartPassRenter.fullName,
+            roleLabel: smartPassRenter.companyName ? 'CORPORATE RENTER' : 'LOCATAIRE PRIVÉ',
+            subtitle: smartPassRenter.companyName || smartPassRenter.idDocNumber || smartPassRenter.email,
+            phone: smartPassRenter.phone,
+            codeNumber: smartPassRenter.idDocNumber || smartPassRenter.id.slice(0, 12).toUpperCase(),
+            statusLabel: `${smartPassRenter.totalBookings} réservations`,
+          }}
+          credentials={crmCredentials.filter((c) => c.entityId === smartPassRenter.id && c.status === 'active')}
+          onBindCredential={async ({ type, value, label }) => {
+            upsertCrmCredential({
+              partyId: smartPassRenter.crmPartyId,
+              sourceVertical: 'rental_booking',
+              entityId: smartPassRenter.id,
+              credentialType: type,
+              credentialValue: value,
+              label,
+            });
+          }}
+          onRevokeCredential={async (credIdOrType) => {
+            revokeCrmCredential(credIdOrType, 'Revoked from Rental Smart Pass');
+          }}
+          showToast={(msg) =>
+            showToast({
+              type: 'info',
+              title: 'Rental Smart Pass',
+              message: msg,
+            })
+          }
+        />
+      )}
     </div>
   );
 };

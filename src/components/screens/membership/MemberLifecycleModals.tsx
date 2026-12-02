@@ -29,9 +29,14 @@ import {
   evaluateMemberFreeze,
   evaluateMemberResume,
   evaluateUnusedSessionRefund,
-  generateQrMatrix21x21,
 } from '../../../utils/membershipDepth';
 import { formatMoney } from '../../../utils/rules';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import {
+  selectCurrentCrmCredentialsFromState,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../../services/store';
 
 type Locale = 'en' | 'fr' | 'ar';
 
@@ -811,99 +816,50 @@ export const MemberQrPassModal: React.FC<MemberQrPassModalProps> = ({
   locale,
   showToast,
 }) => {
-  const [copied, setCopied] = useState(false);
+  const credentials = useAtriumSelector(selectCurrentCrmCredentialsFromState);
+  const { upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
   const qrPayload = useMemo(() => member.qrToken || buildMemberQrPayload(member), [member]);
-  const matrix = useMemo(() => generateQrMatrix21x21(qrPayload), [qrPayload]);
-
-  const handleCopy = () => {
-    try {
-      navigator.clipboard?.writeText(qrPayload);
-    } catch {
-      // ignore clipboard restriction
-    }
-    setCopied(true);
-    showToast(`${pickL(locale, 'QR token copied', 'Code QR copié', 'تم نسخ الرمز')}: ${qrPayload}`);
-    setTimeout(() => setCopied(false), 1800);
-  };
+  const memberCreds = useMemo(
+    () => credentials.filter((c) => c.entityId === member.id && c.status === 'active'),
+    [credentials, member.id]
+  );
 
   return (
-    <KineticModalShell
-      isOpen={isOpen}
-      onClose={onClose}
-      maxWidthClass="max-w-sm"
-      zIndexClass="z-[70]"
-      scrimClassName="bg-[#1F1D1B]/45"
-    >
-      <div
-        data-sq="panel"
-        data-sq-border="solid"
-        data-testid="member-qr-pass-modal"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center space-y-4"
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-left rtl:text-right">
-            <QrCode className="w-5 h-5 text-[var(--atr-acc,#d4522f)]" />
-            <h3 className="t-card font-semibold text-black dark:text-white">
-              {pickL(locale, 'Member QR Pass', 'Badge QR Adhérent', 'بطاقة QR للعضو')}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/65 dark:text-white/70 hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="inline-block p-4 rounded-2xl bg-white border border-black/10 shadow-sm">
-          <svg
-            viewBox="0 0 21 21"
-            className="w-44 h-44 mx-auto"
-            role="img"
-            aria-label={`QR Pass ${qrPayload}`}
-          >
-            <rect width="21" height="21" fill="#FFFFFF" />
-            {matrix.map((row, r) =>
-              row.map((on, c) =>
-                on ? <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#111111" /> : null
-              )
-            )}
-          </svg>
-        </div>
-
-        <div
-          data-sq="card"
-          data-sq-border="none"
-          className="bg-[#F5F1EC] dark:bg-[#22201E] p-3.5 text-left rtl:text-right space-y-1 t-cap"
-        >
-          <div className="font-semibold text-black dark:text-white">{member.fullName}</div>
-          <div className="text-black/65 dark:text-white/65">
-            {member.membershipPlanName || 'Standard'} {branchName ? `· ${branchName}` : ''}
-          </div>
-          <div className="font-mono text-[11px] text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] break-all pt-1">
-            {qrPayload}
-          </div>
-        </div>
-
-        <div className="flex gap-2">
-          <Button type="button" tone="soft" size={40} className="flex-1" onClick={handleCopy}>
-            {copied ? <Check className="w-4 h-4 mr-1.5" /> : <Copy className="w-4 h-4 mr-1.5" />}
-            {pickL(locale, 'Copy Code', 'Copier', 'نسخ')}
-          </Button>
-          <Button
-            type="button"
-            tone="accent"
-            size={40}
-            className="flex-1"
-            onClick={() => window.print()}
-          >
-            <Printer className="w-4 h-4 mr-1.5" />
-            {pickL(locale, 'Print', 'Imprimer', 'طباعة')}
-          </Button>
-        </div>
-      </div>
-    </KineticModalShell>
+    <div data-testid="member-qr-pass-modal">
+      <ClientSmartPassModal
+        isOpen={isOpen}
+        onClose={onClose}
+        locale={locale}
+        subject={{
+          id: member.id,
+          vertical: 'membership_session',
+          businessId: member.businessId,
+          branchName,
+          fullName: member.fullName,
+          roleLabel: member.membershipPlanName || 'MEMBER',
+          subtitle: member.subscriptionStatus ? String(member.subscriptionStatus).toUpperCase() : undefined,
+          phone: member.phoneNumber,
+          codeNumber: member.cardNumber || member.id.slice(0, 12),
+          qrToken: qrPayload,
+          rfidUid: member.rfidUid,
+          validUntil: member.expirationDate ? String(member.expirationDate).slice(0, 10) : undefined,
+          statusLabel: member.subscriptionStatus,
+        }}
+        credentials={memberCreds}
+        onBindCredential={async ({ type, value, label }) => {
+          upsertCrmCredential({
+            sourceVertical: 'membership_session',
+            entityId: member.id,
+            credentialType: type,
+            credentialValue: value,
+            label,
+          });
+        }}
+        onRevokeCredential={async (credIdOrType) => {
+          revokeCrmCredential(credIdOrType, 'Revoked in Member Smart Pass');
+        }}
+        showToast={showToast}
+      />
+    </div>
   );
 };

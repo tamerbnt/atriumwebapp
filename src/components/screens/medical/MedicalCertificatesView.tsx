@@ -2,7 +2,6 @@ import React, { useState, useMemo, useRef, useCallback } from 'react';
 import {
   Plus,
   Printer,
-  QrCode,
   CheckCircle2,
   X,
   FileBadge,
@@ -10,6 +9,7 @@ import {
   Download,
   Pin,
 } from 'lucide-react';
+import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
 import {
   showToast,
   useAtriumSelector,
@@ -1156,7 +1156,10 @@ export const MedicalCertificatesView: React.FC<any> = () => {
 
             <div className="mt-8 pt-4 border-t border-black/[0.12] flex justify-between items-end">
               <div className="flex items-center gap-3">
-                <QrCode size={40} className="text-black" />
+                <IsoQrSvg
+                  value={retainedActivePrintCert.qrHash || `MED-CERT:${retainedActivePrintCert.id}`}
+                  className="w-14 h-14 shrink-0"
+                />
                 <div className="t-cap tabular-nums text-black/55">
                   <p className="font-semibold text-black/75">AUTHENTICITÉ VÉRIFIÉE</p>
                   <p>{retainedActivePrintCert.qrHash}</p>

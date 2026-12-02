@@ -11,7 +11,14 @@ import {
   MessageCircle,
   BookOpen,
   MapPin,
+  QrCode,
 } from 'lucide-react';
+import {
+  playScanFeedbackTone,
+  registerScanLookupEntries,
+  subscribeScanBus,
+} from '../../../services/scanBus';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import {
   showToast,
   useAtriumSelector,
@@ -105,6 +112,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
   const [unlockReason, setUnlockReason] = useState('');
   const [pendingSaveReason, setPendingSaveReason] = useState<string | undefined>(undefined);
   const [notifyingStudent, setNotifyingStudent] = useState<EduStudent | null>(null);
+  const [isRollCallScannerOpen, setIsRollCallScannerOpen] = useState(false);
 
   const sessionEduRecords = useMemo(() => {
     if (!activeSession) return [];
@@ -213,6 +221,57 @@ export const AcademyRollCallKiosk: React.FC = () => {
       },
     }));
   };
+
+  useEffect(() => {
+    if (enrolledStudents.length === 0) return;
+    registerScanLookupEntries(
+      enrolledStudents.map((s) => ({
+        keys: [s.id, s.phone, s.guardianPhone, `ATRIUM:CLI:education_cohort:${s.id}`],
+        hit: {
+          kind: 'client',
+          id: s.id,
+          vertical: 'education_cohort',
+          label: s.fullName,
+          subtitle: activeCohort?.name || activeSession?.cohortName || s.phone,
+          tokenValue: s.id,
+        },
+      }))
+    );
+  }, [enrolledStudents, activeCohort?.name, activeSession?.cohortName]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const targetId = (event.lookupHit?.id || event.parsed.entityId || '').toLowerCase();
+      const student = enrolledStudents.find(
+        (s) =>
+          s.id.toLowerCase() === targetId ||
+          s.id.toLowerCase() === clean ||
+          (s.phone && s.phone.trim() === event.raw.trim())
+      );
+      if (!student) return false;
+      if (isSessionLocked) {
+        playScanFeedbackTone('warn');
+        showToast({
+          type: 'warning',
+          title: isRtl ? 'ورقة الحضور مغلقة' : 'Appel verrouillé',
+          message: student.fullName,
+        });
+        return true;
+      }
+      setAttendanceMap((prev) => ({
+        ...prev,
+        [student.id]: { status: 'present' },
+      }));
+      playScanFeedbackTone('ok');
+      showToast({
+        type: 'success',
+        title: student.fullName,
+        message: isRtl ? 'تم تسجيل الحضور بالمسح' : isEn ? 'Marked Present via Scan' : 'Pointé Présent par scan',
+      });
+      return true;
+    });
+  }, [enrolledStudents, isSessionLocked, isRtl, isEn]);
 
   const handleSubmitRollCall = () => {
     if (!activeSession) return;
@@ -476,6 +535,17 @@ export const AcademyRollCallKiosk: React.FC = () => {
               />
             </div>
           </div>
+          <button
+            type="button"
+            data-sq="ctl"
+            data-sq-border="solid"
+            onClick={() => setIsRollCallScannerOpen(true)}
+            className="h-10 px-3 bg-white dark:bg-[#292624] text-black dark:text-white t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
+            title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC / RFID'}
+          >
+            <QrCode size={15} />
+            <span className="hidden md:inline">{isRtl ? 'مسح البطاقات' : isEn ? 'Scan Cards' : 'Scanner Badges'}</span>
+          </button>
           <ListAdvancedMenuButton
             language={language}
             canResetFilters={searchQuery.trim().length > 0}
@@ -801,6 +871,15 @@ export const AcademyRollCallKiosk: React.FC = () => {
           </form>
         </div>
       </KineticModalShell>
+
+      {isRollCallScannerOpen && (
+        <UniversalCameraScannerModal
+          isOpen={isRollCallScannerOpen}
+          onClose={() => setIsRollCallScannerOpen(false)}
+          continuous
+          title={isRtl ? 'تسجيل الحضور السريع · بطاقات الطلبة' : isEn ? 'Roll-Call Badge Scanner' : 'Appel Rapide · Scan Badges Étudiants'}
+        />
+      )}
     </div>
   );
 };

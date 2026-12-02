@@ -11,6 +11,7 @@ import {
   Plus,
   Microscope,
   Activity,
+  QrCode,
 } from 'lucide-react';
 import {
   atriumActions,
@@ -18,6 +19,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -28,6 +30,9 @@ import { MedicalPatientModal } from './MedicalPatientModal';
 import { MedicalConsultationModal } from './MedicalConsultationModal';
 import { MedicalLabViewerModal } from './MedicalLabViewerModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { Button } from '../../../atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -70,17 +75,18 @@ const MEMBER_PILL_DANGER =
   'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
 
 export const MedicalPatientsView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, branches, crmCredentials, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
@@ -117,6 +123,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
   const [isLabModalOpen, setIsLabModalOpen] = useState(false);
 
   const [inspectedPatient, setInspectedPatient] = useState<MedicalPatient | null>(null);
+  const [smartPassPatient, setSmartPassPatient] = useState<MedicalPatient | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('dossier');
 
@@ -835,6 +842,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
           { id: 'dossier', label: isAr ? 'الملف' : isFr ? 'Dossier' : 'Overview' },
           { id: 'vitals', label: isAr ? 'المؤشرات والمخابر' : isFr ? 'Constantes & Labo' : 'Vitals & Labs' },
           { id: 'history', label: isAr ? 'الفحوصات' : isFr ? 'Consultations' : 'Visits' },
+          ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -850,6 +858,17 @@ export const MedicalPatientsView: React.FC<any> = () => {
             (patient.chronicConditions && patient.chronicConditions.length > 0);
           return (
             <div className="space-y-5">
+              {isPhase2_5Enabled() && tab === 'crm360' && (
+                <Customer360Panel
+                  sourceVertical="medical_clinic"
+                  entityType="patient"
+                  entityId={patient.id}
+                  partyKind="person"
+                  displayName={patient.fullName}
+                  phone={patient.phone}
+                  notes={patient.notes}
+                />
+              )}
               {tab === 'dossier' && (
                 <>
                   <InspectorSection
@@ -919,6 +938,12 @@ export const MedicalPatientsView: React.FC<any> = () => {
                               });
                             }
                           },
+                        },
+                        {
+                          id: 'smartpass',
+                          label: isAr ? 'بطاقة المريض QR' : isFr ? 'Bracelet / Pass' : 'Patient Smart Pass',
+                          icon: <QrCode size={15} />,
+                          onClick: () => setSmartPassPatient(patient),
                         },
                       ]}
                     />
@@ -1543,6 +1568,47 @@ export const MedicalPatientsView: React.FC<any> = () => {
           setIsLabModalOpen(false);
         }}
       />
+
+      {smartPassPatient && (
+        <ClientSmartPassModal
+          isOpen={Boolean(smartPassPatient)}
+          onClose={() => setSmartPassPatient(null)}
+          locale={language as 'en' | 'fr' | 'ar'}
+          subject={{
+            id: smartPassPatient.id,
+            vertical: 'medical_clinic',
+            businessId: smartPassPatient.businessId,
+            branchName: resolveRecordBranch(smartPassPatient, branchesById, currentBranch, language).name,
+            fullName: smartPassPatient.fullName,
+            roleLabel: smartPassPatient.bloodGroup ? `PATIENT · ${smartPassPatient.bloodGroup}` : 'PATIENT EHR',
+            subtitle: `Chifa: ${smartPassPatient.chifaCardNumber || smartPassPatient.nationalId || '—'}`,
+            phone: smartPassPatient.phone,
+            codeNumber: smartPassPatient.chifaCardNumber || smartPassPatient.nationalId || smartPassPatient.id.slice(0, 12).toUpperCase(),
+            statusLabel: smartPassPatient.hasChifa100PercentAld ? '100% ALD' : 'CNAS 80%',
+          }}
+          credentials={crmCredentials.filter((c) => c.entityId === smartPassPatient.id && c.status === 'active')}
+          onBindCredential={async ({ type, value, label }) => {
+            upsertCrmCredential({
+              partyId: smartPassPatient.crmPartyId,
+              sourceVertical: 'medical_clinic',
+              entityId: smartPassPatient.id,
+              credentialType: type,
+              credentialValue: value,
+              label,
+            });
+          }}
+          onRevokeCredential={async (credIdOrType) => {
+            revokeCrmCredential(credIdOrType, 'Revoked from Patient Smart Pass');
+          }}
+          showToast={(msg) =>
+            showToast({
+              type: 'info',
+              title: 'Patient Smart Pass',
+              message: msg,
+            })
+          }
+        />
+      )}
     </div>
   );
 };

@@ -180,6 +180,13 @@ import {
   CrmFollowUpTask,
   CrmMessageTemplate,
   CrmCommunicationLog,
+  CrmCredential,
+  CrmCredentialType,
+  CrmCredentialStatus,
+  CrmPartyRelationship,
+  CrmRelationshipKind,
+  CrmWalletEntry,
+  ScanAuditEvent,
   ReminderEventType,
   ReminderChannel,
   ReminderDeliveryStatus,
@@ -569,6 +576,7 @@ import {
   planWeekDuplication,
   prepareDepositReceiptPrint,
 } from '../utils/step5Actions';
+import { registerScanLookupEntries } from './scanBus';
 import { dzdToCentimes, centimesToDzd } from '../utils/money';
 import {
   calculateUnifiedDocumentTotals,
@@ -791,6 +799,7 @@ export type ActiveScreen =
   | 'dashboard'
   | 'analytics'
   | 'members'
+  | 'clients'
   | 'staff'
   | 'registrations'
   | 'shop'
@@ -1028,6 +1037,9 @@ interface AppState {
   crmFollowUpTasks: CrmFollowUpTask[];
   crmMessageTemplates: CrmMessageTemplate[];
   crmCommunicationLogs: CrmCommunicationLog[];
+  crmCredentials: CrmCredential[];
+  crmPartyRelationships: CrmPartyRelationship[];
+  crmWalletEntries: CrmWalletEntry[];
   // Phase 2 Step 4 (6.5 Reminder & Notification Engine)
   reminderQuietHoursConfigs: ReminderQuietHoursConfig[];
   reminderRules: ReminderRule[];
@@ -1299,6 +1311,9 @@ const DEFAULT_STATE: AppState = {
   crmFollowUpTasks: [],
   crmMessageTemplates: [],
   crmCommunicationLogs: [],
+  crmCredentials: [],
+  crmPartyRelationships: [],
+  crmWalletEntries: [],
   reminderQuietHoursConfigs: [],
   reminderRules: [],
   reminderDeliveryLogs: [],
@@ -1666,6 +1681,9 @@ let globalState: AppState = backfillTraceability((() => {
           crmFollowUpTasks: Array.isArray(parsed.crmFollowUpTasks) ? parsed.crmFollowUpTasks : [],
           crmMessageTemplates: Array.isArray(parsed.crmMessageTemplates) ? parsed.crmMessageTemplates : [],
           crmCommunicationLogs: Array.isArray(parsed.crmCommunicationLogs) ? parsed.crmCommunicationLogs : [],
+          crmCredentials: Array.isArray(parsed.crmCredentials) ? parsed.crmCredentials : [],
+          crmPartyRelationships: Array.isArray(parsed.crmPartyRelationships) ? parsed.crmPartyRelationships : [],
+          crmWalletEntries: Array.isArray(parsed.crmWalletEntries) ? parsed.crmWalletEntries : [],
           reminderQuietHoursConfigs: Array.isArray(parsed.reminderQuietHoursConfigs)
             ? parsed.reminderQuietHoursConfigs
             : [],
@@ -2722,6 +2740,21 @@ export function selectCurrentCrmCommunicationLogsFromState(state: AppState): Crm
   cachedCrmCommsBiz = bizId;
   cachedCrmCommsRes = list.filter((c) => c.businessId === bizId && !c.deletedAt);
   return cachedCrmCommsRes;
+}
+
+export function selectCurrentCrmCredentialsFromState(state: AppState): CrmCredential[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.crmCredentials || []).filter((c) => c.businessId === bizId && !c.deletedAt);
+}
+
+export function selectCurrentCrmPartyRelationshipsFromState(state: AppState): CrmPartyRelationship[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.crmPartyRelationships || []).filter((r) => r.businessId === bizId && !r.deletedAt);
+}
+
+export function selectCurrentCrmWalletEntriesFromState(state: AppState): CrmWalletEntry[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.crmWalletEntries || []).filter((w) => w.businessId === bizId && !w.deletedAt);
 }
 
 let cachedRemQhSrc: ReminderQuietHoursConfig[] | undefined;
@@ -4868,6 +4901,9 @@ function pruneDeletedRecords(
     crm_follow_up_tasks: 'crmFollowUpTasks',
     crm_message_templates: 'crmMessageTemplates',
     crm_communication_logs: 'crmCommunicationLogs',
+    crm_credentials: 'crmCredentials',
+    crm_party_relationships: 'crmPartyRelationships',
+    crm_wallets: 'crmWalletEntries',
     reminder_quiet_hours_configs: 'reminderQuietHoursConfigs',
     reminder_rules: 'reminderRules',
     reminder_delivery_logs: 'reminderDeliveryLogs',
@@ -5262,6 +5298,33 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           } else if (logs.length > 0) {
             updates.crmCommunicationLogs = [...logs, ...others];
           }
+        }
+      });
+    }
+    if (shouldSyncTable('crm_credentials')) {
+      tasks.push(async () => {
+        const creds = await crmService.fetchCredentials(businessId);
+        if (creds.length > 0) {
+          const others = (globalState.crmCredentials || []).filter((c) => c.businessId !== businessId);
+          updates.crmCredentials = [...creds, ...others];
+        }
+      });
+    }
+    if (shouldSyncTable('crm_party_relationships')) {
+      tasks.push(async () => {
+        const rels = await crmService.fetchRelationships(businessId);
+        if (rels.length > 0) {
+          const others = (globalState.crmPartyRelationships || []).filter((r) => r.businessId !== businessId);
+          updates.crmPartyRelationships = [...rels, ...others];
+        }
+      });
+    }
+    if (shouldSyncTable('crm_wallets')) {
+      tasks.push(async () => {
+        const wallets = await crmService.fetchWalletEntries(businessId);
+        if (wallets.length > 0) {
+          const others = (globalState.crmWalletEntries || []).filter((w) => w.businessId !== businessId);
+          updates.crmWalletEntries = [...wallets, ...others];
         }
       });
     }
@@ -20195,6 +20258,367 @@ function createAtriumActions() {
     return updated;
   };
 
+  const upsertCrmCredential = (input: {
+    id?: string;
+    partyId?: string;
+    sourceVertical: string;
+    entityId: string;
+    credentialType: CrmCredentialType;
+    credentialValue: string;
+    label?: string;
+    status?: CrmCredentialStatus;
+  }): CrmCredential => {
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const cleanValue = input.credentialValue.trim();
+    const existing =
+      (input.id && (globalState.crmCredentials || []).find((c) => c.id === input.id)) ||
+      (globalState.crmCredentials || []).find(
+        (c) =>
+          c.businessId === ctx.businessId &&
+          !c.deletedAt &&
+          c.entityId === input.entityId &&
+          c.credentialType === input.credentialType &&
+          c.credentialValue === cleanValue
+      );
+
+    const nextCred: CrmCredential = existing
+      ? {
+          ...existing,
+          partyId: input.partyId ?? existing.partyId,
+          label: input.label ?? existing.label,
+          status: input.status ?? 'active',
+          updatedAt: nowIso,
+          version: (existing.version ?? 1) + 1,
+        }
+      : {
+          id: input.id || generateClientUuid(),
+          accountId: ctx.accountId,
+          businessId: ctx.businessId,
+          branchId: ctx.branchId,
+          partyId: input.partyId,
+          sourceVertical: input.sourceVertical,
+          entityId: input.entityId,
+          credentialType: input.credentialType,
+          credentialValue: cleanValue,
+          label: input.label,
+          status: input.status || 'active',
+          issuedAt: nowIso,
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+    globalState = {
+      ...globalState,
+      crmCredentials: existing
+        ? (globalState.crmCredentials || []).map((c) => (c.id === existing.id ? nextCred : c))
+        : [nextCred, ...(globalState.crmCredentials || [])],
+    };
+    notify();
+
+    registerScanLookupEntries([
+      {
+        code: cleanValue,
+        entityType: 'client',
+        entityId: input.entityId,
+        vertical: input.sourceVertical,
+        businessId: ctx.businessId,
+        label: input.label || cleanValue,
+        subtitle: input.credentialType.toUpperCase(),
+      },
+    ]);
+
+    if (isSupabaseConfigured()) {
+      crmService.upsertCredential(nextCred, globalState.currentUser?.id).catch(() => {});
+    }
+    return nextCred;
+  };
+
+  const revokeCrmCredential = (
+    credentialIdOrValue: string,
+    reason = 'Revoked by operator'
+  ): boolean => {
+    const bizId = globalState.currentBusinessId || '';
+    const existing = (globalState.crmCredentials || []).find(
+      (c) =>
+        c.businessId === bizId &&
+        !c.deletedAt &&
+        c.status === 'active' &&
+        (c.id === credentialIdOrValue || c.credentialValue === credentialIdOrValue || c.credentialType === credentialIdOrValue)
+    );
+    if (!existing) return false;
+    const nowIso = new Date().toISOString();
+    const updated: CrmCredential = {
+      ...existing,
+      status: 'revoked',
+      revokedAt: nowIso,
+      revokeReason: reason,
+      updatedAt: nowIso,
+      version: (existing.version ?? 1) + 1,
+    };
+    globalState = {
+      ...globalState,
+      crmCredentials: (globalState.crmCredentials || []).map((c) =>
+        c.id === existing.id ? updated : c
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      crmService.upsertCredential(updated, globalState.currentUser?.id).catch(() => {});
+    }
+    return true;
+  };
+
+  const upsertCrmRelationship = (input: {
+    id?: string;
+    parentPartyId: string;
+    childPartyId: string;
+    relationshipKind: CrmRelationshipKind;
+    roleTitle?: string;
+    notes?: string;
+  }): CrmPartyRelationship | null => {
+    if (!input.parentPartyId || !input.childPartyId || input.parentPartyId === input.childPartyId) {
+      return null;
+    }
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const existing = input.id
+      ? (globalState.crmPartyRelationships || []).find((r) => r.id === input.id)
+      : undefined;
+
+    const rel: CrmPartyRelationship = existing
+      ? {
+          ...existing,
+          relationshipKind: input.relationshipKind,
+          roleTitle: input.roleTitle,
+          notes: input.notes,
+          updatedAt: nowIso,
+          version: (existing.version ?? 1) + 1,
+        }
+      : {
+          id: input.id || generateClientUuid(),
+          accountId: ctx.accountId,
+          businessId: ctx.businessId,
+          branchId: ctx.branchId,
+          parentPartyId: input.parentPartyId,
+          childPartyId: input.childPartyId,
+          relationshipKind: input.relationshipKind,
+          roleTitle: input.roleTitle?.trim() || undefined,
+          notes: input.notes?.trim() || undefined,
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+    globalState = {
+      ...globalState,
+      crmPartyRelationships: existing
+        ? (globalState.crmPartyRelationships || []).map((r) => (r.id === existing.id ? rel : r))
+        : [rel, ...(globalState.crmPartyRelationships || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      crmService.upsertRelationship(rel, globalState.currentUser?.id).catch(() => {});
+    }
+    return rel;
+  };
+
+  const removeCrmRelationship = (relationshipId: string): boolean => {
+    const existing = (globalState.crmPartyRelationships || []).find((r) => r.id === relationshipId);
+    if (!existing) return false;
+    const nowIso = new Date().toISOString();
+    const updated: CrmPartyRelationship = {
+      ...existing,
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      crmPartyRelationships: (globalState.crmPartyRelationships || []).map((r) =>
+        r.id === relationshipId ? updated : r
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      crmService.upsertRelationship(updated, globalState.currentUser?.id).catch(() => {});
+    }
+    return true;
+  };
+
+  const recordCrmWalletEntry = (input: {
+    partyId: string;
+    entryType: CrmWalletEntry['entryType'];
+    amountDzd?: number;
+    pointsDelta?: number;
+    referenceDocId?: string;
+    note?: string;
+  }): CrmWalletEntry | null => {
+    const party = resolveActivePartyRecord(input.partyId);
+    if (!party) return null;
+    const nowIso = new Date().toISOString();
+    const rawCentimes = Math.round((input.amountDzd || 0) * 100);
+    const signedCentimes =
+      input.entryType === 'credit_spend' ? -Math.abs(rawCentimes) : Math.abs(rawCentimes);
+    const prevBalance = Math.round(party.walletBalanceCentimes || 0);
+    const balanceAfterCentimes = Math.max(0, prevBalance + signedCentimes);
+
+    const rawPts = Math.round(input.pointsDelta || 0);
+    const signedPts =
+      input.entryType === 'points_redeem' ? -Math.abs(rawPts) : Math.abs(rawPts);
+    const prevPoints = Math.round(party.loyaltyPoints || 0);
+    const pointsAfter = Math.max(0, prevPoints + signedPts);
+
+    const entry: CrmWalletEntry = {
+      id: generateClientUuid(),
+      accountId: party.accountId,
+      businessId: party.businessId,
+      branchId: party.branchId,
+      partyId: party.id,
+      entryType: input.entryType,
+      amountCentimes: signedCentimes,
+      pointsDelta: signedPts,
+      balanceAfterCentimes,
+      pointsAfter,
+      referenceDocId: input.referenceDocId,
+      note: input.note?.trim() || undefined,
+      createdByStaffId: globalState.currentUser?.id,
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const nextParty: CrmParty = {
+      ...party,
+      walletBalanceCentimes: balanceAfterCentimes,
+      loyaltyPoints: pointsAfter,
+      updatedAt: nowIso,
+      version: (party.version ?? 1) + 1,
+    };
+
+    globalState = {
+      ...globalState,
+      crmWalletEntries: [entry, ...(globalState.crmWalletEntries || [])],
+      crmParties: (globalState.crmParties || []).map((p) => (p.id === party.id ? nextParty : p)),
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      crmService.recordWalletEntry(entry, globalState.currentUser?.id).catch(() => {});
+      crmService.upsertParty(nextParty, globalState.currentUser?.id).catch(() => {});
+    }
+    return entry;
+  };
+
+  const logScanAudit = (input: {
+    scanChannel: ScanAuditEvent['scanChannel'];
+    symbology: string;
+    rawCode: string;
+    resolvedEntityType?: string;
+    resolvedEntityId?: string;
+    resolvedLabel?: string;
+    actionTaken?: string;
+  }): ScanAuditEvent => {
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const evt: ScanAuditEvent = {
+      id: generateClientUuid(),
+      accountId: ctx.accountId,
+      businessId: ctx.businessId,
+      branchId: ctx.branchId,
+      scanChannel: input.scanChannel,
+      symbology: input.symbology,
+      rawCode: input.rawCode,
+      resolvedEntityType: input.resolvedEntityType,
+      resolvedEntityId: input.resolvedEntityId,
+      resolvedLabel: input.resolvedLabel,
+      actionTaken: input.actionTaken,
+      scannedByStaffId: globalState.currentUser?.id,
+      deviceId: getActiveDeviceId(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    if (isSupabaseConfigured()) {
+      crmService.logScanAuditEvent(evt, globalState.currentUser?.id).catch(() => {});
+    }
+    return evt;
+  };
+
+  const dispatchCrmCommunicationViaServer = async (input: {
+    partyId: string;
+    templateId?: string;
+    channel: CrmChannel;
+    language: 'en' | 'fr' | 'ar';
+    variables?: Record<string, string | number | null | undefined>;
+    customSubject?: string;
+    customBody?: string;
+    allowMissingVariables?: boolean;
+  }) => {
+    const party = resolveActivePartyRecord(input.partyId);
+    if (!party) {
+      return sendCrmCommunication(input);
+    }
+
+    const tpl = input.templateId
+      ? (globalState.crmMessageTemplates || []).find((t) => t.id === input.templateId)
+      : undefined;
+    const rendered = tpl && !input.customBody
+      ? renderCrmTemplate(tpl, input.language, input.variables || {})
+      : {
+          subject: input.customSubject || '',
+          body: input.customBody || '',
+          missingVariables: [] as string[],
+        };
+
+    const recipient = input.channel === 'email' ? party.email : party.phoneE164 || party.phoneRaw;
+    if (
+      party.optOutAll ||
+      !recipient ||
+      (rendered.missingVariables.length > 0 && !input.allowMissingVariables)
+    ) {
+      return sendCrmCommunication({ ...input, providerConfigured: true });
+    }
+
+    try {
+      const token =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem('supabase.auth.token') || undefined
+          : undefined;
+      const resp = await fetch('/api/crm/dispatch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          channel: input.channel,
+          recipient,
+          subject: rendered.subject || undefined,
+          body: rendered.body,
+          language: input.language,
+        }),
+      });
+      const json = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        configured?: boolean;
+        providerName?: string;
+        errorMessage?: string;
+      };
+      return sendCrmCommunication({
+        ...input,
+        providerConfigured: Boolean(json.configured),
+        simulateProviderFailure: Boolean(json.configured && !json.ok),
+        providerName: json.providerName,
+      });
+    } catch (err) {
+      void err;
+      return sendCrmCommunication({
+        ...input,
+        providerConfigured: false,
+      });
+    }
+  };
+
   const issueStudentCardQr = (studentId: string): EduStudent | null => {
     const student = (globalState.eduStudents || []).find((s) => s.id === studentId);
     if (!student) return null;
@@ -25165,6 +25589,9 @@ function createAtriumActions() {
       crmFollowUpTasks: Array.isArray(parsed.crmFollowUpTasks) ? parsed.crmFollowUpTasks : [],
       crmMessageTemplates: Array.isArray(parsed.crmMessageTemplates) ? parsed.crmMessageTemplates : [],
       crmCommunicationLogs: Array.isArray(parsed.crmCommunicationLogs) ? parsed.crmCommunicationLogs : [],
+      crmCredentials: Array.isArray(parsed.crmCredentials) ? parsed.crmCredentials : [],
+      crmPartyRelationships: Array.isArray(parsed.crmPartyRelationships) ? parsed.crmPartyRelationships : [],
+      crmWalletEntries: Array.isArray(parsed.crmWalletEntries) ? parsed.crmWalletEntries : [],
       reminderQuietHoursConfigs: Array.isArray(parsed.reminderQuietHoursConfigs)
         ? parsed.reminderQuietHoursConfigs
         : [],
@@ -33795,7 +34222,14 @@ function createAtriumActions() {
     completeCrmFollowUpTask,
     upsertCrmMessageTemplate,
     sendCrmCommunication,
+    dispatchCrmCommunicationViaServer,
     retryCrmCommunication,
+    upsertCrmCredential,
+    revokeCrmCredential,
+    upsertCrmRelationship,
+    removeCrmRelationship,
+    recordCrmWalletEntry,
+    logScanAudit,
     saveReminderQuietHours,
     upsertReminderRule,
     toggleReminderRule,

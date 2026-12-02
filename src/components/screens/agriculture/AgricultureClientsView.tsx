@@ -1,0 +1,152 @@
+import React from 'react';
+import { Scale, Sprout, ThermometerSnowflake } from 'lucide-react';
+import { showToast } from '../../../services/store';
+import { useAgricultureData } from './agricultureData';
+import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
+import { formatMoney } from '../../../utils/rules';
+
+export const AgricultureClientsView: React.FC = () => {
+  const { weighbridgeTickets, tradeBatches } = useAgricultureData() as any;
+
+  const safeTickets: any[] = Array.isArray(weighbridgeTickets) ? weighbridgeTickets : [];
+  const safeBatches: any[] = Array.isArray(tradeBatches) ? tradeBatches : [];
+
+  return (
+    <VerticalClientsWorkspace
+      tableName="agri_clients"
+      sourceVertical="agriculture_farming"
+      entityType="member"
+      headerIcon={<Sprout size={22} />}
+      title="Acheteurs, Coopératives, Abattoirs & Laiteries"
+      subtitle="Carte Fellaḥ, agréments sanitaires, chaîne du froid, pesées pont-bascule & pass QR tare"
+      singularLabel="Partenaire Agricole"
+      pluralLabel="Clients & Coopératives"
+      columns={[
+        'Client / Coopérative',
+        'Filière',
+        'Agrément & RFM',
+        'En-cours / Tonnage',
+        'Exploitation',
+      ]}
+      roleTabs={[
+        { value: 'Grossiste', label: 'Grossistes / Marché', partyKind: 'company' },
+        { value: 'Cooperative', label: 'Coopératives', partyKind: 'company' },
+        { value: 'Abattoir', label: 'Abattoirs / Viande', partyKind: 'company' },
+        { value: 'Laiterie', label: 'Laiteries / Collecte', partyKind: 'company' },
+        { value: 'Exportateur', label: 'Exportateurs', partyKind: 'company' },
+        { value: 'Intrants', label: 'Fournisseurs Intrants', partyKind: 'company' },
+      ]}
+      primaryKpiLabel="Acheteurs & Collecteurs actifs"
+      secondaryKpiLabel="Créances & Pesées à régler"
+      darkKpiLabel="Encours Campagne Agricole"
+      balanceLabel="Solde Campagne (DZD)"
+      domainTabLabel="Pesées & Lots"
+      extraFields={[
+        {
+          key: 'carte_fellah_no',
+          label: 'N° Carte Fellaḥ / Chambre Agri',
+          placeholder: 'FEL-09-2026-00412',
+        },
+        {
+          key: 'sanitary_agrement_no',
+          label: 'Agrément Sanitaire / Vétérinaire',
+          placeholder: 'AG-SAN-16-882',
+        },
+        {
+          key: 'cold_storage_pref',
+          label: 'Préférence Chaîne du Froid',
+          type: 'select',
+          defaultValue: 'Chilled_2_4C',
+          options: [
+            { value: 'Ambient', label: 'Ambiant (Céréales / Sec)' },
+            { value: 'Chilled_2_4C', label: 'Réfrigéré (+2°C / +4°C)' },
+            { value: 'Frozen_Neg18C', label: 'Surgelé (-18°C)' },
+          ],
+        },
+      ]}
+      domainQuickAction={{
+        id: 'weighbridge_summary',
+        label: 'Pesées Pont',
+        icon: <Scale className="w-[18px] h-[18px] text-[#096b40]" />,
+        onTrigger: (client) => {
+          const nameLower = client.fullName.trim().toLowerCase();
+          const matched = safeTickets.filter(
+            (t) => nameLower && t.buyerName?.trim().toLowerCase() === nameLower
+          );
+          const totalKg = matched.reduce((s, t) => s + Number(t.netWeightKg || 0), 0);
+          showToast({
+            type: 'info',
+            title: 'Tickets Pont-Bascule',
+            message: `${client.fullName}: ${matched.length} pesée(s) · ${totalKg.toLocaleString('en-US')} kg net`,
+          });
+        },
+      }}
+      formatRowOverrides={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const matched = safeTickets.filter(
+          (t) => nameLower && t.buyerName?.trim().toLowerCase() === nameLower
+        );
+        const totalKg = matched.reduce((s, t) => s + Number(t.netWeightKg || 0), 0);
+        return {
+          metricSecondary: `${totalKg.toLocaleString('en-US')} kg · ${client.meta?.cold_storage_pref || 'Standard'}`,
+        };
+      }}
+      renderOverviewExtras={(client) => (
+        <InspectorSection index={1} title="Agréments & Chaîne du Froid">
+          <InspectorCard>
+            <InspectorKeyValue label="Carte Fellaḥ" value={String(client.meta?.carte_fellah_no || '—')} />
+            <InspectorKeyValue label="Agrément Sanitaire" value={String(client.meta?.sanitary_agrement_no || '—')} />
+            <InspectorKeyValue
+              label="Température Requise"
+              icon={<ThermometerSnowflake className="w-3.5 h-3.5" />}
+              value={String(client.meta?.cold_storage_pref || 'Ambient')}
+              isLast
+            />
+          </InspectorCard>
+        </InspectorSection>
+      )}
+      renderDomainTab={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const clientTickets = safeTickets.filter(
+          (t) => nameLower && t.buyerName?.trim().toLowerCase() === nameLower
+        );
+        const totalKg = clientTickets.reduce((s, t) => s + Number(t.netWeightKg || 0), 0);
+        const totalRevenue = clientTickets.reduce((s, t) => s + Number(t.totalAmountDzd || 0), 0);
+
+        return (
+          <>
+            <InspectorSection index={0} title="Volume Enlevé (Pont-Bascule)">
+              <InspectorBigStat
+                value={`${totalKg.toLocaleString('en-US')} kg`}
+                tone="ok"
+                caption={`${clientTickets.length} bon(s) de pesée · ${formatMoney(totalRevenue)}`}
+              />
+            </InspectorSection>
+
+            <InspectorSection index={1} title={`Bons de Pesée (${clientTickets.length})`}>
+              {clientTickets.length > 0 ? (
+                <InspectorCard>
+                  {clientTickets.slice(0, 8).map((tk, idx) => (
+                    <InspectorListItem
+                      key={tk.id}
+                      title={`${tk.ticketNumber || tk.id} · ${tk.cropName || tk.productName || 'Récolte'}`}
+                      subtitle={`${tk.date || tk.createdAt?.split('T')[0] || ''} · ${tk.vehiclePlate || ''}`}
+                      metaRight={`${Number(tk.netWeightKg || 0).toLocaleString('en-US')} kg`}
+                      badge={{ label: tk.status || 'Validé', tone: 'ok' }}
+                      isLast={idx === Math.min(7, clientTickets.length - 1)}
+                    />
+                  ))}
+                </InspectorCard>
+              ) : (
+                <div className="t-small text-black/55 dark:text-white/55 py-2">
+                  Aucun bon de pesée associé. Lots filière actifs : {safeBatches.length}.
+                </div>
+              )}
+            </InspectorSection>
+          </>
+        );
+      }}
+    />
+  );
+};

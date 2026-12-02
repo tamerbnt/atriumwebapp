@@ -154,7 +154,7 @@ export function mapScreenToRbacResource(
     if (cat === 'medical_clinic' && s === 'registrations') return 'medical_records';
     return 'registrations';
   }
-  if (s === 'members' || s === 'trading_directory') {
+  if (s === 'members' || s === 'clients' || s === 'trading_directory') {
     if (cat === 'legal_accounting') return 'legal_records';
     if (cat === 'medical_clinic') return 'medical_records';
     return 'members';

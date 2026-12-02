@@ -5,15 +5,24 @@ import type {
   CrmChannel,
   CrmCommunicationLog,
   CrmCommunicationStatus,
+  CrmCredential,
+  CrmCredentialStatus,
+  CrmCredentialType,
   CrmFollowUpTask,
+  CrmLifecycleStage,
   CrmLinkEntityType,
   CrmMessageTemplate,
   CrmParty,
   CrmPartyKind,
   CrmPartyLink,
   CrmPartyNote,
+  CrmPartyRelationship,
+  CrmRelationshipKind,
+  CrmRfmTier,
   CrmTaskChannel,
   CrmTaskStatus,
+  CrmWalletEntry,
+  ScanAuditEvent,
 } from '../../../types/index';
 
 export function mapCrmPartyFromDb(row: any): CrmParty {
@@ -48,6 +57,76 @@ export function mapCrmPartyFromDb(row: any): CrmParty {
     mergedByStaffId: row.merged_by_staff_id || undefined,
     notes: row.notes || undefined,
     tags: Array.isArray(row.tags) ? row.tags : [],
+    lifecycleStage: (row.lifecycle_stage || 'customer') as CrmLifecycleStage,
+    acquisitionSource: row.acquisition_source || undefined,
+    lostReason: row.lost_reason || undefined,
+    walletBalanceCentimes: row.wallet_balance_centimes != null ? Number(row.wallet_balance_centimes) : 0,
+    loyaltyPoints: row.loyalty_points != null ? Number(row.loyalty_points) : 0,
+    rfmTier: (row.rfm_tier || 'new') as CrmRfmTier,
+    cardToken: row.card_token || undefined,
+    version: row.version != null ? Number(row.version) : undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at || undefined,
+  };
+}
+
+export function mapCrmCredentialFromDb(row: any): CrmCredential {
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    businessId: row.business_id,
+    branchId: row.branch_id || undefined,
+    partyId: row.party_id || undefined,
+    sourceVertical: row.source_vertical || 'membership_session',
+    entityId: row.entity_id || '',
+    credentialType: (row.credential_type || 'qr') as CrmCredentialType,
+    credentialValue: row.credential_value || '',
+    label: row.label || undefined,
+    status: (row.status || 'active') as CrmCredentialStatus,
+    issuedAt: row.issued_at || row.created_at,
+    revokedAt: row.revoked_at || undefined,
+    revokeReason: row.revoke_reason || undefined,
+    version: row.version != null ? Number(row.version) : undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at || undefined,
+  };
+}
+
+export function mapCrmRelationshipFromDb(row: any): CrmPartyRelationship {
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    businessId: row.business_id,
+    branchId: row.branch_id || undefined,
+    parentPartyId: row.parent_party_id,
+    childPartyId: row.child_party_id,
+    relationshipKind: (row.relationship_kind || 'company_contact') as CrmRelationshipKind,
+    roleTitle: row.role_title || undefined,
+    notes: row.notes || undefined,
+    version: row.version != null ? Number(row.version) : undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at || undefined,
+  };
+}
+
+export function mapCrmWalletEntryFromDb(row: any): CrmWalletEntry {
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    businessId: row.business_id,
+    branchId: row.branch_id || undefined,
+    partyId: row.party_id,
+    entryType: (row.entry_type || 'credit_add') as CrmWalletEntry['entryType'],
+    amountCentimes: Number(row.amount_centimes || 0),
+    pointsDelta: Number(row.points_delta || 0),
+    balanceAfterCentimes: Number(row.balance_after_centimes || 0),
+    pointsAfter: Number(row.points_after || 0),
+    referenceDocId: row.reference_doc_id || undefined,
+    note: row.note || undefined,
+    createdByStaffId: row.created_by_staff_id || undefined,
     version: row.version != null ? Number(row.version) : undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -341,6 +420,13 @@ export const crmService = {
       merged_by_staff_id: party.mergedByStaffId ? toValidUuid(party.mergedByStaffId) : null,
       notes: party.notes || null,
       tags: party.tags || [],
+      lifecycle_stage: party.lifecycleStage || 'customer',
+      acquisition_source: party.acquisitionSource || null,
+      lost_reason: party.lostReason || null,
+      wallet_balance_centimes: Math.round(party.walletBalanceCentimes || 0),
+      loyalty_points: Math.round(party.loyaltyPoints || 0),
+      rfm_tier: party.rfmTier || 'new',
+      card_token: party.cardToken || null,
       updated_at: new Date().toISOString(),
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('crm_parties', payload, {
@@ -528,5 +614,188 @@ export const crmService = {
       }
     );
     return { success: res.success, error: res.error };
+  },
+
+  async fetchCredentials(businessId: string): Promise<CrmCredential[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    try {
+      const rows = await fetchAllPages<any>((from, to) =>
+        (client as any)
+          .from('crm_credentials')
+          .select('*')
+          .eq('business_id', toValidUuid(businessId))
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .range(from, to)
+      );
+      return rows.map(mapCrmCredentialFromDb);
+    } catch (err) {
+      void err;
+      return [];
+    }
+  },
+
+  async upsertCredential(cred: CrmCredential, staffId?: string): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: cred.accountId,
+      businessId: cred.businessId,
+      branchId: cred.branchId || cred.businessId,
+      staffId,
+    });
+    const payload = {
+      id: toValidUuid(cred.id),
+      account_id: trace.account_id,
+      business_id: toValidUuid(cred.businessId),
+      branch_id: cred.branchId ? toValidUuid(cred.branchId) : null,
+      party_id: cred.partyId ? toValidUuid(cred.partyId) : null,
+      source_vertical: cred.sourceVertical,
+      entity_id: cred.entityId,
+      credential_type: cred.credentialType,
+      credential_value: cred.credentialValue.trim(),
+      label: cred.label || null,
+      status: cred.status,
+      issued_at: cred.issuedAt,
+      revoked_at: cred.revokedAt || null,
+      revoke_reason: cred.revokeReason || null,
+      updated_at: new Date().toISOString(),
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('crm_credentials', payload, {
+      expectedVersion: cred.version,
+      entityType: 'CrmCredential',
+      entityLabel: `${cred.credentialType}:${cred.credentialValue}`,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async fetchRelationships(businessId: string): Promise<CrmPartyRelationship[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    try {
+      const rows = await fetchAllPages<any>((from, to) =>
+        (client as any)
+          .from('crm_party_relationships')
+          .select('*')
+          .eq('business_id', toValidUuid(businessId))
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .range(from, to)
+      );
+      return rows.map(mapCrmRelationshipFromDb);
+    } catch (err) {
+      void err;
+      return [];
+    }
+  },
+
+  async upsertRelationship(rel: CrmPartyRelationship, staffId?: string): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: rel.accountId,
+      businessId: rel.businessId,
+      branchId: rel.branchId || rel.businessId,
+      staffId,
+    });
+    const payload = {
+      id: toValidUuid(rel.id),
+      account_id: trace.account_id,
+      business_id: toValidUuid(rel.businessId),
+      branch_id: rel.branchId ? toValidUuid(rel.branchId) : null,
+      parent_party_id: toValidUuid(rel.parentPartyId),
+      child_party_id: toValidUuid(rel.childPartyId),
+      relationship_kind: rel.relationshipKind,
+      role_title: rel.roleTitle || null,
+      notes: rel.notes || null,
+      updated_at: new Date().toISOString(),
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('crm_party_relationships', payload, {
+      expectedVersion: rel.version,
+      entityType: 'CrmPartyRelationship',
+      entityLabel: rel.relationshipKind,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async fetchWalletEntries(businessId: string): Promise<CrmWalletEntry[]> {
+    const client = getSupabaseClient();
+    if (!client) return [];
+    try {
+      const rows = await fetchAllPages<any>((from, to) =>
+        (client as any)
+          .from('crm_wallets')
+          .select('*')
+          .eq('business_id', toValidUuid(businessId))
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
+          .range(from, to)
+      );
+      return rows.map(mapCrmWalletEntryFromDb);
+    } catch (err) {
+      void err;
+      return [];
+    }
+  },
+
+  async recordWalletEntry(entry: CrmWalletEntry, staffId?: string): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: entry.accountId,
+      businessId: entry.businessId,
+      branchId: entry.branchId || entry.businessId,
+      staffId,
+    });
+    const payload = {
+      id: toValidUuid(entry.id),
+      account_id: trace.account_id,
+      business_id: toValidUuid(entry.businessId),
+      branch_id: entry.branchId ? toValidUuid(entry.branchId) : null,
+      party_id: toValidUuid(entry.partyId),
+      entry_type: entry.entryType,
+      amount_centimes: Math.round(entry.amountCentimes),
+      points_delta: Math.round(entry.pointsDelta),
+      balance_after_centimes: Math.round(entry.balanceAfterCentimes),
+      points_after: Math.round(entry.pointsAfter),
+      reference_doc_id: entry.referenceDocId || null,
+      note: entry.note || null,
+      created_by_staff_id: entry.createdByStaffId ? toValidUuid(entry.createdByStaffId) : null,
+      updated_at: new Date().toISOString(),
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('crm_wallets', payload, {
+      entityType: 'CrmWalletEntry',
+      entityLabel: entry.entryType,
+      localData: payload,
+    });
+    return res.success;
+  },
+
+  async logScanAuditEvent(event: ScanAuditEvent, staffId?: string): Promise<boolean> {
+    const trace = buildTraceEnvelope({
+      accountId: event.accountId,
+      businessId: event.businessId,
+      branchId: event.branchId || event.businessId,
+      staffId,
+    });
+    const payload = {
+      id: toValidUuid(event.id),
+      account_id: trace.account_id,
+      business_id: toValidUuid(event.businessId),
+      branch_id: event.branchId ? toValidUuid(event.branchId) : null,
+      scan_channel: event.scanChannel,
+      symbology: event.symbology,
+      raw_code: event.rawCode,
+      resolved_entity_type: event.resolvedEntityType || null,
+      resolved_entity_id: event.resolvedEntityId || null,
+      resolved_label: event.resolvedLabel || null,
+      action_taken: event.actionTaken || null,
+      scanned_by_staff_id: event.scannedByStaffId ? toValidUuid(event.scannedByStaffId) : null,
+      device_id: trace.device_id,
+      updated_at: new Date().toISOString(),
+    };
+    const res = await syncCoordinator.mutateOrQueueUpsert('scan_audit_events', payload, {
+      entityType: 'ScanAuditEvent',
+      entityLabel: `${event.symbology}:${event.rawCode}`,
+      localData: payload,
+    });
+    return res.success;
   },
 };

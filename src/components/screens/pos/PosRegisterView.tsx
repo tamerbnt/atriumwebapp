@@ -28,7 +28,10 @@ import {
   UtensilsCrossed,
   ChefHat,
   Scale,
+  QrCode,
 } from 'lucide-react';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -224,6 +227,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   const [settlingKitchenOrder, setSettlingKitchenOrder] = useState<PosKitchenOrder | null>(null);
   const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null);
   const [barcodePrintTarget, setBarcodePrintTarget] = useState<BarcodeLabelTarget | null>(null);
+  const [isRegisterScannerOpen, setIsRegisterScannerOpen] = useState(false);
   const [isSplitTipModalOpen, setIsSplitTipModalOpen] = useState(false);
 
   const [barcodeQuery, setBarcodeQuery] = useState('');
@@ -593,6 +597,90 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
       });
     }
   };
+
+  useEffect(() => {
+    if (products.length === 0) return;
+    registerScanLookupEntries(
+      products.map((p) => ({
+        keys: [p.barcode, p.sku, p.pluCode, p.id],
+        hit: {
+          kind: 'product',
+          id: p.id,
+          vertical: 'pos_inventory',
+          label: p.name,
+          subtitle: `${p.sku || ''} · ${formatMoney(p.price.amount)}`,
+          tokenValue: p.barcode || p.sku,
+        },
+      }))
+    );
+  }, [products]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      if (event.lookupHit?.kind === 'client' || event.parsed.tokenType === 'client') {
+        const targetClientId = event.lookupHit?.id || event.parsed.entityId || '';
+        const matchedMember = members.find(
+          (m) =>
+            m.id === targetClientId ||
+            (m.cardId && m.cardId.toLowerCase() === event.raw.toLowerCase()) ||
+            (m.phoneNumber && m.phoneNumber === event.raw)
+        );
+        if (matchedMember) {
+          setSelectedCustomerId(matchedMember.id);
+        } else if (event.lookupHit?.label) {
+          setCheckoutNotes((prev) =>
+            prev.includes(event.lookupHit!.label)
+              ? prev
+              : [prev, `Client: ${event.lookupHit!.label}`].filter(Boolean).join(' · ')
+          );
+        }
+        if (soundEnabled) playBeep(960, 0.08);
+        showToast({
+          type: 'success',
+          title: event.lookupHit?.label || (isAr ? 'تم ربط العميل' : isEn ? 'Customer Attached' : 'Client rattaché au ticket'),
+          message: event.raw,
+        });
+        return true;
+      }
+
+      const scaleParsed = parseScaleBarcodeOrPlu(event.raw);
+      if (scaleParsed.matched && scaleParsed.pluCode) {
+        const pluClean = scaleParsed.pluCode.toLowerCase();
+        const foundScaleProd = products.find(
+          (p) =>
+            (p.pluCode && p.pluCode.toLowerCase() === pluClean) ||
+            p.sku.toLowerCase() === pluClean ||
+            (p.barcode && p.barcode.toLowerCase() === event.raw.toLowerCase())
+        );
+        if (foundScaleProd) {
+          addToCart(foundScaleProd, {
+            skipVariantModal: true,
+            weightKg: scaleParsed.weightKg,
+            quantity: scaleParsed.weightKg || 1,
+            unitPriceOverride: scaleParsed.priceDzd != null ? scaleParsed.priceDzd : undefined,
+          });
+          if (soundEnabled) playBeep(980, 0.08);
+          return true;
+        }
+      }
+
+      const clean = event.raw.trim().toLowerCase();
+      const found = products.find(
+        (p) =>
+          (event.lookupHit?.kind === 'product' && p.id === event.lookupHit.id) ||
+          (p.barcode && p.barcode.toLowerCase() === clean) ||
+          p.sku.toLowerCase() === clean ||
+          (p.pluCode && p.pluCode.toLowerCase() === clean) ||
+          p.id.toLowerCase() === clean
+      );
+      if (found) {
+        addToCart(found);
+        if (soundEnabled) playBeep(880, 0.08);
+        return true;
+      }
+      return false;
+    });
+  }, [products, members, addToCart, soundEnabled, isAr, isEn]);
 
   const updateQuantity = (lineKey: string, delta: number) => {
     setCart((prev) =>
@@ -1673,6 +1761,17 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                     prefix={<Barcode size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
                   />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsRegisterScannerOpen(true)}
+                  data-sq="ctl"
+                  data-sq-border="solid"
+                  className="px-3 py-2 bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white t-small font-semibold hover:opacity-90 cursor-pointer transition-opacity shrink-0 flex items-center gap-1.5"
+                  title={isAr ? 'مسح بالكاميرا / NFC / RFID' : isEn ? 'Camera / NFC / RFID Scan' : 'Scanner Caméra / NFC / RFID'}
+                  aria-label="Open Camera NFC RFID Scanner"
+                >
+                  <QrCode size={15} />
+                </button>
                 <button
                   type="submit"
                   data-sq="ctl"
@@ -3583,6 +3682,15 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         onClose={() => setBarcodePrintTarget(null)}
         target={barcodePrintTarget}
       />
+
+      {isRegisterScannerOpen && (
+        <UniversalCameraScannerModal
+          isOpen={isRegisterScannerOpen}
+          onClose={() => setIsRegisterScannerOpen(false)}
+          continuous
+          title={isAr ? 'ماسح الكاشير · باركود / بطاقة عميل' : isEn ? 'Register Auto-ID Scanner' : 'Scanner Caisse · Produits & Clients'}
+        />
+      )}
     </div>
   );
 };

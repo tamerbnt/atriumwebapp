@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Barcode, Printer, X } from 'lucide-react';
+import { Barcode, Printer, QrCode, X } from 'lucide-react';
 import { useTranslation } from '../../../utils/useTranslation';
-import { buildDeterministicBarcodeBars, formatCentimesDzd } from '../../../utils/wmsEngine';
+import { formatCentimesDzd } from '../../../utils/wmsEngine';
 import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
+import { IsoQrSvg, StandardBarcodeSvg } from '../autoid/AutoIdSvg';
+import type { AutoBarcodeFormat } from '../../../utils/autoIdEngine';
 
 export interface BarcodeLabelTarget {
   code: string;
@@ -33,19 +35,10 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const [formatMode, setFormatMode] = useState<'80mm' | 'a4_grid'>('a4_grid');
+  const [formatMode, setFormatMode] = useState<'50x30' | '80mm' | 'a4_grid'>('a4_grid');
+  const [symbology, setSymbology] = useState<AutoBarcodeFormat>('auto');
+  const [includeQr, setIncludeQr] = useState<boolean>(true);
   const [copies, setCopies] = useState<number>(6);
-
-  const bars = useMemo(() => {
-    if (!target) return [];
-    return buildDeterministicBarcodeBars(target.code || target.sku || target.lotNumber || '000000');
-  }, [target]);
-
-  const maxBarX = useMemo(() => {
-    if (bars.length === 0) return 120;
-    const last = bars[bars.length - 1];
-    return Math.max(120, last.x + last.w + 4);
-  }, [bars]);
 
   const labelList = useMemo(() => {
     const n = Math.min(24, Math.max(1, Number.isFinite(copies) ? Math.round(copies) : 1));
@@ -54,13 +47,21 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
 
   if (!target) return null;
 
+  const activeCode = target.code || target.sku || target.lotNumber || '000000';
+  const qrData = `ATRIUM:PRD:${activeCode}${target.lotNumber ? `:LOT:${target.lotNumber}` : ''}${
+    target.expiryDate ? `:EXP:${target.expiryDate}` : ''
+  }`;
+
   return (
     <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
       maxWidthClass="max-w-3xl print:max-w-none"
       scrimClassName="bg-black/70 print:p-0 print:bg-white print:static print:z-auto"
-      ariaLabel={t('phase2_wms_barcode_title', L('Print Barcode Labels', 'Impression Étiquettes Codes-Barres', 'طباعة ملصقات الباركود'))}
+      ariaLabel={t(
+        'phase2_wms_barcode_title',
+        L('Print Barcode & QR Labels', 'Impression Étiquettes Codes-Barres & QR', 'طباعة ملصقات الباركود و QR')
+      )}
     >
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
@@ -72,7 +73,10 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
           <div className="flex items-center gap-2 min-w-0">
             <Barcode size={18} />
             <span className="t-small font-semibold truncate">
-              {t('phase2_wms_barcode_title', L('Print Barcode Labels', 'Impression Étiquettes Codes-Barres', 'طباعة ملصقات الباركود'))}
+              {t(
+                'phase2_wms_barcode_title',
+                L('Print Barcode & QR Labels', 'Impression Étiquettes Codes-Barres & QR', 'طباعة ملصقات الباركود و QR')
+              )}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -96,13 +100,13 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
         </div>
 
         <div className="px-5 py-3 border-b border-stone-200 bg-stone-50 flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <AtriumButton
-              variant={formatMode === 'a4_grid' ? 'primary' : 'secondary'}
+              variant={formatMode === '50x30' ? 'primary' : 'secondary'}
               size="xs"
-              onClick={() => setFormatMode('a4_grid')}
+              onClick={() => setFormatMode('50x30')}
             >
-              {L('A4 Label Sheet', 'Planche A4', 'ورقة A4')}
+              {L('50×30mm Roll', 'Rouleau 50×30mm', 'لفة 50×30 مم')}
             </AtriumButton>
             <AtriumButton
               variant={formatMode === '80mm' ? 'primary' : 'secondary'}
@@ -111,26 +115,56 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
             >
               {L('Thermal 80mm', 'Thermique 80mm', 'حراري 80 مم')}
             </AtriumButton>
+            <AtriumButton
+              variant={formatMode === 'a4_grid' ? 'primary' : 'secondary'}
+              size="xs"
+              onClick={() => setFormatMode('a4_grid')}
+            >
+              {L('A4 24-Up Sheet', 'Planche A4', 'ورقة A4')}
+            </AtriumButton>
           </div>
-          <div className="w-36">
-            <LabelInput
-              field="copies"
-              label={L('Labels Count', 'Nb étiquettes', 'عدد الملصقات')}
-              type="number"
-              min={1}
-              max={24}
-              value={String(copies)}
-              onChange={(val) => setCopies(Number(val || 1))}
-            />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={symbology}
+              onChange={(e) => setSymbology(e.target.value as AutoBarcodeFormat)}
+              className="px-2 py-1 text-xs border border-stone-300 rounded bg-white text-black"
+            >
+              <option value="auto">{L('Auto (EAN-13 / Code-128)', 'Auto (EAN-13 / Code-128)', 'تلقائي')}</option>
+              <option value="ean13">EAN-13 (GS1 613)</option>
+              <option value="code128">Code-128</option>
+            </select>
+            <label className="flex items-center gap-1 text-xs text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeQr}
+                onChange={(e) => setIncludeQr(e.target.checked)}
+              />
+              <QrCode size={13} />
+              QR
+            </label>
+            <div className="w-28">
+              <LabelInput
+                field="copies"
+                label={L('Copies', 'Nb', 'النسخ')}
+                type="number"
+                min={1}
+                max={24}
+                value={String(copies)}
+                onChange={(val) => setCopies(Number(val || 1))}
+              />
+            </div>
           </div>
         </div>
 
         <div className="overflow-y-auto flex-1 p-5 bg-white text-black print:p-0 print:overflow-visible">
           <div
             className={
-              formatMode === '80mm'
-                ? 'mx-auto max-w-[300px] space-y-3'
-                : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3'
+              formatMode === '50x30'
+                ? 'mx-auto max-w-[220px] space-y-2'
+                : formatMode === '80mm'
+                  ? 'mx-auto max-w-[300px] space-y-3'
+                  : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3'
             }
           >
             {labelList.map((idx) => (
@@ -158,27 +192,20 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                   )}
                 </div>
 
-                <div className="my-2 flex flex-col items-center">
-                  <svg
-                    viewBox={`0 0 ${maxBarX} 36`}
-                    className="w-full h-10"
-                    role="img"
-                    aria-label={target.code}
-                  >
-                    {bars.map((b, bIdx) => (
-                      <rect
-                        key={bIdx}
-                        x={b.x}
-                        y={2}
-                        width={b.w}
-                        height={32}
-                        fill="#111111"
-                      />
-                    ))}
-                  </svg>
-                  <div className="text-[11px] font-mono tracking-widest text-stone-800 mt-0.5">
-                    {target.code}
+                <div className="my-2 flex items-center gap-2">
+                  <div className="flex-1 min-w-0">
+                    <StandardBarcodeSvg
+                      value={activeCode}
+                      format={symbology}
+                      height={38}
+                      className="w-full h-10"
+                    />
                   </div>
+                  {includeQr && (
+                    <div className="shrink-0 border border-stone-200 p-0.5 rounded bg-white">
+                      <IsoQrSvg value={qrData} className="w-12 h-12" />
+                    </div>
+                  )}
                 </div>
 
                 {target.expiryDate && (

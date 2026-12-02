@@ -25,6 +25,7 @@ import {
 import { MedicalPrescription, DoctorOrdonnanceConfig } from '../../../types';
 import { useMedicalData, NGAP_ACTS } from './medicalData';
 import { evaluatePrescriptionAllergySafety } from '../../../utils/medicalDepth';
+import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -1258,7 +1259,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                       </div>
                       <div className="flex justify-between items-end pt-4 border-t border-black/[0.10] mt-6">
                         <div className="flex items-center gap-2">
-                          <QrCode size={36} className="text-black/75" />
+                          <IsoQrSvg value={rx.qrCodeHash || `ORD-CHIFA:${rx.id}`} className="w-12 h-12 shrink-0" />
                           <div className="t-cap tabular-nums text-black/55 leading-tight">
                             ORD-CHIFA
                             <br />
@@ -1294,7 +1295,9 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                         data-sq-stroke-w={2}
                         className="p-5 bg-white dark:bg-[#22201E] [--sq-stroke:rgba(212,82,47,0.4)] flex flex-col items-center justify-center space-y-2 text-center mb-3"
                       >
-                        <QrCode size={72} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                        <div className="p-2 rounded-lg bg-white border border-black/10">
+                          <IsoQrSvg value={rx.qrCodeHash || `ORD-CHIFA:${rx.id}`} className="w-24 h-24" />
+                        </div>
                         <div>
                           <div className="tabular-nums font-semibold t-small text-black dark:text-white">
                             {rx.qrCodeHash}

@@ -374,6 +374,7 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
   auto_garage: [
     'garage_staff',
     'garage_bays',
+    'garage_clients',
     'garage_vehicles',
     'garage_work_orders',
     'garage_work_order_items',
@@ -408,6 +409,7 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
   ],
   manufacturing_production: [
     'mfg_staff',
+    'mfg_clients',
     'mfg_workstations',
     'mfg_raw_materials',
     'mfg_bom_recipes',
@@ -449,6 +451,7 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
     'logistics_drivers',
     'logistics_wilaya_tariffs',
     'logistics_merchants',
+    'logistics_clients',
     'logistics_carrier_integrations',
     'logistics_courier_bags',
     'logistics_parcels',
@@ -468,6 +471,7 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
   ],
   construction_contractor: [
     'btp_staff',
+    'contractor_clients',
     'btp_projects',
     'btp_boq_items',
     'btp_decomptes',
@@ -481,6 +485,7 @@ export const CATEGORY_TABLE_MAP: Record<BusinessCategory, string[]> = {
   ],
   agriculture_farming: [
     'agri_staff',
+    'agri_clients',
     'agri_parcels',
     'agri_crop_cycles',
     'agri_livestock',

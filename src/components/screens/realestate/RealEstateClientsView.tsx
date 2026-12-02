@@ -1,0 +1,190 @@
+import React from 'react';
+import { Building2, Home, Key, UserCheck } from 'lucide-react';
+import { showToast } from '../../../services/store';
+import { useRealEstateData } from './realEstateData';
+import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
+import { formatMoney } from '../../../utils/rules';
+import { ALGERIA_58_WILAYAS } from '../../../utils/algerianWilayas';
+
+export const RealEstateClientsView: React.FC = () => {
+  const { properties, leases, buyers } = useRealEstateData() as any;
+
+  const safeProps: any[] = Array.isArray(properties) ? properties : [];
+  const safeLeases: any[] = Array.isArray(leases) ? leases : [];
+  const safeBuyers: any[] = Array.isArray(buyers) ? buyers : [];
+
+  return (
+    <VerticalClientsWorkspace
+      tableName="re_clients"
+      sourceVertical="real_estate"
+      entityType="member"
+      headerIcon={<Building2 size={22} />}
+      title="Clients Immobiliers (Acheteurs, Locataires & Bailleurs)"
+      subtitle="Matching biens, financement CNEP/VEFA, NIN notarial, baux et visites QR"
+      singularLabel="Contact Immo"
+      pluralLabel="Clients Immobiliers"
+      columns={[
+        'Client / Bailleur',
+        'Rôle Immo',
+        'Scoring RFM',
+        'Budget / Loyer',
+        'Agence',
+      ]}
+      roleTabs={[
+        { value: 'Buyer', label: 'Acheteurs', partyKind: 'person' },
+        { value: 'Tenant', label: 'Locataires', partyKind: 'person' },
+        { value: 'Owner', label: 'Propriétaires', partyKind: 'person' },
+        { value: 'Investor', label: 'Investisseurs', partyKind: 'company' },
+      ]}
+      primaryKpiLabel="Portefeuille Clients Immo"
+      secondaryKpiLabel="Dossiers CNEP / Relances"
+      darkKpiLabel="Engagements & Budgets"
+      balanceLabel="Budget / Dépôt Garantie (DZD)"
+      domainTabLabel="Biens & Baux"
+      extraFields={[
+        {
+          key: 'nin',
+          label: 'N° NIN (Carte biométrique)',
+          placeholder: '109816010012345678',
+        },
+        {
+          key: 'budget_dzd',
+          label: 'Budget Max (DZD)',
+          type: 'number',
+          placeholder: '25000000',
+        },
+        {
+          key: 'financing_mode',
+          label: 'Mode de financement',
+          type: 'select',
+          defaultValue: 'Cash',
+          options: [
+            { value: 'Cash', label: 'Comptant (Cash)' },
+            { value: 'CNEP', label: 'Crédit CNEP / Bancaire' },
+            { value: 'VEFA', label: 'Vente sur plans (VEFA)' },
+          ],
+        },
+      ]}
+      domainQuickAction={{
+        id: 'match_properties',
+        label: 'Matching Biens',
+        icon: <Home className="w-[18px] h-[18px] text-[#096b40]" />,
+        onTrigger: (client) => {
+          const budget = Number(client.meta?.budget_dzd || 0);
+          const matched = safeProps.filter((p) => !budget || Number(p.priceDzd || 0) <= budget);
+          showToast({
+            type: 'info',
+            title: `${matched.length} bien(s) compatible(s)`,
+            message: `${client.fullName} · Budget ${budget > 0 ? formatMoney(budget) : 'Libre'}`,
+          });
+        },
+      }}
+      formatRowOverrides={(client) => {
+        const budget = Number(client.meta?.budget_dzd || 0);
+        const fin = String(client.meta?.financing_mode || 'Cash');
+        return {
+          metricPrimary: budget > 0 ? formatMoney(budget) : '—',
+          metricSecondary: `${fin} · ${client.wilayaCode ? `W${client.wilayaCode}` : 'National'}`,
+        };
+      }}
+      renderOverviewExtras={(client) => (
+        <InspectorSection index={1} title="Profil Notarial & Financement">
+          <InspectorCard>
+            <InspectorKeyValue label="NIN Biométrique" value={String(client.meta?.nin || '—')} />
+            <InspectorKeyValue label="Financement" value={String(client.meta?.financing_mode || 'Cash')} />
+            <InspectorKeyValue
+              label="Budget Cible"
+              value={
+                Number(client.meta?.budget_dzd || 0) > 0
+                  ? formatMoney(Number(client.meta?.budget_dzd))
+                  : '—'
+              }
+              isLast
+            />
+          </InspectorCard>
+        </InspectorSection>
+      )}
+      renderDomainTab={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const ownedProps = safeProps.filter(
+          (p) => nameLower && p.ownerName?.trim().toLowerCase() === nameLower
+        );
+        const clientLeases = safeLeases.filter(
+          (l) => nameLower && l.tenantName?.trim().toLowerCase() === nameLower
+        );
+        const budget = Number(client.meta?.budget_dzd || 0);
+        const compatibleProps = safeProps.filter(
+          (p) => p.status === 'Available' && (!budget || Number(p.priceDzd || 0) <= budget)
+        );
+        const buyerDemand = safeBuyers.find(
+          (b) => nameLower && b.buyerName?.trim().toLowerCase() === nameLower
+        );
+
+        return (
+          <>
+            {buyerDemand && (
+              <InspectorSection index={0} title="Fiche Recherche Acquéreur">
+                <InspectorCard>
+                  <InspectorKeyValue label="Typologie" value={buyerDemand.desiredType || 'Appartement'} />
+                  <InspectorKeyValue label="Secteur" value={buyerDemand.preferredZone || 'Alger'} isLast />
+                </InspectorCard>
+              </InspectorSection>
+            )}
+
+            <InspectorSection index={0} title={`Baux & Contrats Locatifs (${clientLeases.length})`}>
+              {clientLeases.length > 0 ? (
+                <InspectorCard>
+                  {clientLeases.map((l, idx) => (
+                    <InspectorListItem
+                      key={l.id}
+                      title={l.propertyTitle || l.leaseNumber}
+                      subtitle={`${l.startDate} → ${l.endDate}`}
+                      metaRight={formatMoney(l.monthlyRentDzd || 0)}
+                      badge={{ label: l.status || 'Actif', tone: 'ok' }}
+                      isLast={idx === clientLeases.length - 1}
+                    />
+                  ))}
+                </InspectorCard>
+              ) : (
+                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                  <Key className="w-4 h-4" />
+                  Aucun bail locatif actif pour ce contact.
+                </div>
+              )}
+            </InspectorSection>
+
+            <InspectorSection
+              index={1}
+              title={
+                ownedProps.length > 0
+                  ? `Biens en Mandat (${ownedProps.length})`
+                  : `Biens compatibles budget (${compatibleProps.length})`
+              }
+            >
+              {(ownedProps.length > 0 ? ownedProps : compatibleProps).slice(0, 6).length > 0 ? (
+                <InspectorCard>
+                  {(ownedProps.length > 0 ? ownedProps : compatibleProps).slice(0, 6).map((p, idx, arr) => (
+                    <InspectorListItem
+                      key={p.id}
+                      title={p.title}
+                      subtitle={`${p.cityWilaya} · ${p.surfaceM2} m²`}
+                      metaRight={formatMoney(p.priceDzd)}
+                      badge={{ label: p.status, tone: p.status === 'Available' ? 'ok' : 'neutral' }}
+                      isLast={idx === arr.length - 1}
+                    />
+                  ))}
+                </InspectorCard>
+              ) : (
+                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                  <UserCheck className="w-4 h-4" />
+                  {`Aucun bien trouvé (${ALGERIA_58_WILAYAS[15]?.nameFr}).`}
+                </div>
+              )}
+            </InspectorSection>
+          </>
+        );
+      }}
+    />
+  );
+};

@@ -17,6 +17,7 @@ import {
   Package,
   FileCheck2,
   Sparkles,
+  QrCode,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -29,6 +30,7 @@ import {
   selectCurrentSalonLoyaltyLedgerFromState,
   selectCurrentSalonPrepaidPackagesFromState,
   selectCurrentSalonConsentFormsFromState,
+  selectCurrentCrmCredentialsFromState,
   showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -43,6 +45,9 @@ import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { buildWhatsappBookingUrl, normalizeSalonMemberRecord } from '../../../utils/appointmentDepth';
 import { AppointmentModal } from '../../modals/AppointmentModal';
+import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -88,6 +93,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
       consentForms,
       branches,
       currentBranch,
+      crmCredentials,
       language,
       isSyncing,
       networkMode,
@@ -103,6 +109,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         consentForms: selectCurrentSalonConsentFormsFromState(s),
         branches: s.branches,
         currentBranch: selectCurrentBranchFromState(s),
+        crmCredentials: selectCurrentCrmCredentialsFromState(s),
         language: s.language,
         isSyncing: s.isSyncing,
         networkMode: s.networkMode || 'online',
@@ -112,12 +119,13 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
       shallowEqualObjects
     );
 
-    const { updateMember, deleteMember, retryCloudSync } = useAtriumActions();
+    const { updateMember, deleteMember, retryCloudSync, upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
     const isAr = language === 'ar';
     const isEn = language === 'en';
 
     const [isNewBookingModalOpen, setIsNewBookingModalOpen] = useState(false);
     const [bookingClientId, setBookingClientId] = useState<string | undefined>(undefined);
+    const [smartPassClient, setSmartPassClient] = useState<Member | null>(null);
     const [segmentFilter, setSegmentFilter] = useState<ClientSegmentFilter>('all');
     const [selectedStylistFilter, setSelectedStylistFilter] = useState('All');
     const [selectedHairFilter, setSelectedHairFilter] = useState('All');
@@ -207,7 +215,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         if (
           segmentFilter === 'walkin' &&
           client.clientType !== 'walkin' &&
-          !client.segmentData?.isWalkIn
+          !client.segmentData?.isWalkIn &&
+          !client.fullName.toLowerCase().includes('passage')
         ) {
           return false;
         }
@@ -895,6 +904,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             { id: 'overview', label: isAr ? 'التشخيص' : isEn ? 'Diagnostic' : 'Diagnostic & Accueil' },
             { id: 'formulas', label: isAr ? 'الوصفات' : isEn ? 'Formulas' : 'Formules Couleur' },
             { id: 'history', label: isAr ? 'الزيارات' : isEn ? 'Visits' : 'Visites & Notes' },
+            ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
           ]}
           onClose={() => setInspectingClient(null)}
           onSelectItem={(c) => setInspectingClient(c)}
@@ -909,6 +919,21 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             const allergies = client.segmentData?.allergies || [];
             const formulas = client.segmentData?.colorFormulas || [];
             const branchName = resolveRecordBranch(client, branchesById, currentBranch, language).name;
+
+            if (isPhase2_5Enabled() && activeTab === 'crm360') {
+              return (
+                <Customer360Panel
+                  sourceVertical="appointment_service"
+                  entityType="appointment_client"
+                  entityId={client.id}
+                  partyKind="person"
+                  displayName={client.fullName}
+                  phone={client.phoneNumber}
+                  email={client.email}
+                  notes={client.notes}
+                />
+              );
+            }
 
             if (activeTab === 'formulas') {
               return (
@@ -1094,6 +1119,12 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                           showToast?.({ type: 'success', title: 'Copié', message: client.phoneNumber || '—' });
                         },
                       },
+                      {
+                        id: 'smartpass',
+                        label: isAr ? 'بطاقة VIP' : isEn ? 'Smart Pass' : 'Carte Fidélité QR',
+                        icon: <QrCode className="w-[18px] h-[18px]" />,
+                        onClick: () => setSmartPassClient(client),
+                      },
                     ]}
                   />
                 </InspectorSection>
@@ -1209,6 +1240,49 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           }}
           initialClientId={bookingClientId}
         />
+
+        {smartPassClient && (
+          <ClientSmartPassModal
+            isOpen={Boolean(smartPassClient)}
+            onClose={() => setSmartPassClient(null)}
+            locale={language as 'en' | 'fr' | 'ar'}
+            subject={{
+              id: smartPassClient.id,
+              vertical: 'appointment_service',
+              businessId: smartPassClient.businessId,
+              branchName: resolveRecordBranch(smartPassClient, branchesById, currentBranch, language).name,
+              fullName: smartPassClient.fullName,
+              roleLabel: smartPassClient.segmentData?.isVip ? 'VIP LOUNGE' : 'CLIENT SALON',
+              subtitle: `${smartPassClient.segmentData?.preferredStylistName || 'Salon'} · ${Number(smartPassClient.segmentData?.loyaltyPoints || 0)} pts`,
+              phone: smartPassClient.phoneNumber,
+              codeNumber: smartPassClient.cardNumber || smartPassClient.id.slice(0, 12).toUpperCase(),
+              qrToken: smartPassClient.qrToken,
+              rfidUid: smartPassClient.rfidUid,
+              statusLabel: smartPassClient.segmentData?.isVip ? 'VIP' : 'Standard',
+            }}
+            credentials={crmCredentials.filter((c) => c.entityId === smartPassClient.id && c.status === 'active')}
+            onBindCredential={async ({ type, value, label }) => {
+              upsertCrmCredential({
+                partyId: smartPassClient.crmPartyId,
+                sourceVertical: 'appointment_service',
+                entityId: smartPassClient.id,
+                credentialType: type,
+                credentialValue: value,
+                label,
+              });
+            }}
+            onRevokeCredential={async (credIdOrType) => {
+              revokeCrmCredential(credIdOrType, 'Revoked from Salon Smart Pass');
+            }}
+            showToast={(msg) =>
+              showToast?.({
+                type: 'info',
+                title: 'Smart Pass',
+                message: msg,
+              })
+            }
+          />
+        )}
       </div>
     );
   }

@@ -659,3 +659,52 @@ export function buildParty360Summary(params: {
     timeline,
   };
 }
+
+export interface RfmScoreSummary {
+  tier: 'champion' | 'loyal' | 'promising' | 'at_risk' | 'dormant' | 'new';
+  score: number;
+  recencyDays: number | null;
+  frequencyCount: number;
+  monetaryDzd: number;
+}
+
+export function computePartyRfmScore(params: {
+  timeline: Party360TimelineItem[];
+  totalBilledDzd: number;
+  refDateIso?: string;
+}): RfmScoreSummary {
+  const refMs = new Date(params.refDateIso || new Date().toISOString()).getTime();
+  const monetaryDzd = Math.max(0, Math.round(params.totalBilledDzd));
+  const activityItems = params.timeline.filter(
+    (item) => item.kind !== 'note' && item.kind !== 'communication'
+  );
+  const frequencyCount = activityItems.length;
+
+  let latestMs = 0;
+  for (const item of activityItems) {
+    const ms = new Date(item.date).getTime();
+    if (Number.isFinite(ms) && ms > latestMs) latestMs = ms;
+  }
+
+  const recencyDays =
+    latestMs > 0 ? Math.max(0, Math.floor((refMs - latestMs) / 86_400_000)) : null;
+
+  if (frequencyCount === 0) {
+    return { tier: 'new', score: 25, recencyDays: null, frequencyCount: 0, monetaryDzd };
+  }
+
+  const rPts =
+    recencyDays === null ? 1 : recencyDays <= 14 ? 5 : recencyDays <= 35 ? 4 : recencyDays <= 75 ? 3 : recencyDays <= 120 ? 2 : 1;
+  const fPts = frequencyCount >= 12 ? 5 : frequencyCount >= 6 ? 4 : frequencyCount >= 3 ? 3 : frequencyCount >= 2 ? 2 : 1;
+  const mPts = monetaryDzd >= 150000 ? 5 : monetaryDzd >= 50000 ? 4 : monetaryDzd >= 15000 ? 3 : monetaryDzd > 0 ? 2 : 1;
+
+  const score = Math.round(((rPts + fPts + mPts) / 15) * 100);
+  let tier: RfmScoreSummary['tier'] = 'promising';
+  if (rPts >= 4 && fPts >= 4 && mPts >= 4) tier = 'champion';
+  else if (rPts >= 3 && fPts >= 3) tier = 'loyal';
+  else if (rPts <= 1 && frequencyCount >= 2) tier = 'dormant';
+  else if (rPts === 2) tier = 'at_risk';
+
+  return { tier, score, recencyDays, frequencyCount, monetaryDzd };
+}
+

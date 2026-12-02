@@ -28,13 +28,18 @@ import {
   selectCurrentEduParentCommsFromState,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
+  selectCurrentCrmCredentialsFromState,
   useAtriumActions,
+  showToast,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { EduStudent, StudentStatus } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { CertificateModal } from './CertificateModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import {
   buildStudentCardQrPayload,
   buildStudentTermReportCard,
@@ -80,14 +85,14 @@ import {
 } from '../../ui/kinetic';
 
 type FilterKey = 'all' | 'active' | 'minors' | 'overdue' | 'graduated';
-type StudentDrawerTab = 'academic' | 'financial' | 'guardian' | 'portal' | 'certificates';
+type StudentDrawerTab = 'academic' | 'financial' | 'guardian' | 'portal' | 'certificates' | 'crm360';
 
 export const EducationStudentsView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
-  const { eduStudents, eduCohorts, eduEnrollments, eduAttendance, eduGrades, eduCertificates, eduParentComms, currentBusiness, currentBranch, branches, activeEducationRole, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { eduStudents, eduCohorts, eduEnrollments, eduAttendance, eduGrades, eduCertificates, eduParentComms, currentBusiness, currentBranch, branches, crmCredentials, activeEducationRole, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduStudents: selectCurrentEduStudentsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
@@ -99,6 +104,7 @@ export const EducationStudentsView: React.FC = () => {
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       activeEducationRole: s.activeEducationRole || 'owner',
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -118,6 +124,8 @@ export const EducationStudentsView: React.FC = () => {
     markEduParentCommRead,
     setScreen,
     retryCloudSync,
+    upsertCrmCredential,
+    revokeCrmCredential,
   } = useAtriumActions();
 
   const isStaff = activeEducationRole === 'staff';
@@ -1014,6 +1022,7 @@ export const EducationStudentsView: React.FC = () => {
           { id: 'guardian', label: isAr ? 'الولي' : isEn ? 'Guardian' : 'Tuteur' },
           { id: 'portal', label: isAr ? 'البوابة' : isEn ? 'Portal' : 'Portail' },
           { id: 'certificates', label: isAr ? 'الشهادات' : isEn ? 'Certs' : 'Diplômes' },
+          ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={activeDrawerTab}
         onTabChange={(id) => setActiveDrawerTab(id as StudentDrawerTab)}
@@ -1028,6 +1037,20 @@ export const EducationStudentsView: React.FC = () => {
         }}
         renderBody={(st, tab) => {
           const attRate = st.attendanceRatePercent ?? 100;
+          if (isPhase2_5Enabled() && tab === 'crm360') {
+            return (
+              <Customer360Panel
+                sourceVertical="education_cohort"
+                entityType="student"
+                entityId={st.id}
+                partyKind="person"
+                displayName={st.fullName}
+                phone={st.phone}
+                email={st.email}
+                notes={st.notes}
+              />
+            );
+          }
           if (!isStaff && tab === 'financial') {
             const totalDue = studentEnrollments.reduce((acc, e) => acc + (e.balanceDue || 0), 0);
             return (
@@ -1685,62 +1708,59 @@ export const EducationStudentsView: React.FC = () => {
         }}
       />
 
-      <KineticModalShell
-        isOpen={Boolean(qrCardStudent)}
-        onClose={() => setQrCardStudent(null)}
-        maxWidthClass="max-w-sm"
-        zIndexClass="z-50"
-        scrimClassName="bg-black/50"
-      >
-        {qrCardStudent && (() => {
-          const qrCode = qrCardStudent.studentCardQr || buildStudentCardQrPayload(qrCardStudent);
-          return (
-            <div
-              data-sq="panel"
-              data-sq-border="solid"
-              className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h2 className="t-card font-semibold text-black dark:text-white">{t('edu_btn_issue_card_qr')}</h2>
-                <button
-                  type="button"
-                  onClick={() => setQrCardStudent(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 hover:bg-neutral-100 cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] text-center space-y-2">
-                <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)]">
-                  <QrCode size={32} />
-                </div>
-                <div className="t-label font-semibold text-black dark:text-white">{qrCardStudent.fullName}</div>
-                <div className="t-cap text-black/65 dark:text-white/65">{qrCardStudent.schoolGrade || 'Learner'}</div>
-                <div className="t-small font-mono font-semibold text-[var(--brand-text,#BF431F)] break-all" data-testid="student-qr-payload">
-                  {qrCode}
-                </div>
-                {qrCardStudent.portalToken && (
-                  <div className="t-cap text-black/60 dark:text-white/60">
-                    Portal Token: <b className="font-mono">{qrCardStudent.portalToken}</b>
-                  </div>
-                )}
-              </div>
-              <Button
-                tone="accent"
-                size={40}
-                className="w-full justify-center"
-                onClick={() => {
-                  if (typeof window !== 'undefined' && typeof window.print === 'function') {
-                    window.print();
-                  }
-                }}
-              >
-                {t('edu_cert_print')}
-              </Button>
-            </div>
-          );
-        })()}
-      </KineticModalShell>
+      {qrCardStudent && (() => {
+        const qrCode = qrCardStudent.studentCardQr || buildStudentCardQrPayload(qrCardStudent);
+        return (
+          <div>
+            <span className="sr-only" data-testid="student-qr-payload">
+              {qrCode}
+            </span>
+            <ClientSmartPassModal
+              isOpen={Boolean(qrCardStudent)}
+              onClose={() => setQrCardStudent(null)}
+              locale={language as 'en' | 'fr' | 'ar'}
+              subject={{
+                id: qrCardStudent.id,
+                vertical: 'education_cohort',
+                businessId: qrCardStudent.businessId,
+                branchName: resolveRecordBranch(qrCardStudent, branchesById, currentBranch, language).name,
+                fullName: qrCardStudent.fullName,
+                roleLabel: qrCardStudent.schoolGrade || 'STUDENT BADGE',
+                subtitle: qrCardStudent.portalToken
+                  ? `Portal: ${qrCardStudent.portalToken}`
+                  : qrCardStudent.guardianName
+                    ? `Tuteur: ${qrCardStudent.guardianName}`
+                    : undefined,
+                phone: qrCardStudent.phone,
+                codeNumber: qrCardStudent.id.slice(0, 12).toUpperCase(),
+                qrToken: qrCode,
+                statusLabel: qrCardStudent.status,
+              }}
+              credentials={crmCredentials.filter((c) => c.entityId === qrCardStudent.id && c.status === 'active')}
+              onBindCredential={async ({ type, value, label }) => {
+                upsertCrmCredential({
+                  partyId: qrCardStudent.crmPartyId,
+                  sourceVertical: 'education_cohort',
+                  entityId: qrCardStudent.id,
+                  credentialType: type,
+                  credentialValue: value,
+                  label,
+                });
+              }}
+              onRevokeCredential={async (credIdOrType) => {
+                revokeCrmCredential(credIdOrType, 'Revoked from Student Smart Pass');
+              }}
+              showToast={(msg) =>
+                showToast({
+                  type: 'info',
+                  title: 'Student Smart Pass',
+                  message: msg,
+                })
+              }
+            />
+          </div>
+        );
+      })()}
 
       <KineticModalShell
         isOpen={Boolean(transferSourceEnrollmentId)}

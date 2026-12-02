@@ -13,9 +13,13 @@ import {
   loginWithPinAction,
   logoutAction,
   setScreenAction,
+  selectMemberAction,
+  showToastAction,
   atriumActions,
   shallowEqualObjects,
 } from './services/store';
+import { attachGlobalHidScanner, subscribeScanBus } from './services/scanBus';
+import { verifyAutoIdWithServer } from './utils/autoIdEngine';
 import { Member } from './types/index';
 import { AppShell } from '@/atrium/core';
 import { Sidebar } from './components/layout/Sidebar';
@@ -204,6 +208,15 @@ import {
   ContractorHistoryView,
   AgricultureHistoryView,
   BiAnalyticsWorkspace,
+  PosClientsView,
+  AutoGarageClientsView,
+  LegalClientsView,
+  RealEstateClientsView,
+  ProjectClientsView,
+  LogisticsClientsView,
+  ManufacturingClientsView,
+  ContractorClientsView,
+  AgricultureClientsView,
 } from './components/screens/lazyScreens';
 import { ToastStack } from './components/ui/ToastStack';
 import { ScrollJumpPill } from './components/ui/ScrollJumpPill';
@@ -691,6 +704,107 @@ export default function App() {
     currentSecurityPolicy.requirePinOnIdle,
   ]);
 
+  // Global 4-channel Auto-ID ScanBus + USB HID Keyboard-Wedge listener
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const detachHid = attachGlobalHidScanner();
+    const verticalsWithSeparateClients = new Set([
+      'pos_inventory',
+      'auto_garage',
+      'legal_accounting',
+      'real_estate',
+      'project_milestone',
+      'logistics_delivery',
+      'manufacturing_production',
+      'construction_contractor',
+      'agriculture_farming',
+    ]);
+
+    const unsubBus = subscribeScanBus((event) => {
+      atriumActions.logScanAudit({
+        scanChannel: event.channel,
+        symbology: event.parsed.format,
+        rawCode: event.raw,
+        resolvedEntityType: event.lookupHit?.kind || event.parsed.tokenType,
+        resolvedEntityId: event.lookupHit?.id || event.parsed.entityId,
+        resolvedLabel: event.lookupHit?.label,
+        actionTaken: 'global_route',
+      });
+
+      if (event.parsed.format === 'atrium_v1_signed') {
+        void verifyAutoIdWithServer(event.raw).then((res) => {
+          if (res.ok && (!res.valid || res.expired)) {
+            showToastAction({
+              type: 'error',
+              title: language === 'ar' ? 'بطاقة منتهية أو غير صالحة' : language === 'en' ? 'Invalid or Expired Pass' : 'Badge expiré ou signature invalide',
+              message: res.reason || event.raw,
+            });
+          }
+        });
+      }
+
+      const isClientScan =
+        event.lookupHit?.kind === 'client' || event.parsed.tokenType === 'client';
+      if (isClientScan) {
+        const targetId = event.lookupHit?.id || event.parsed.entityId || '';
+        const cat = normalizeBusinessCategory(businessCategoryRef.current);
+        const targetScreen = verticalsWithSeparateClients.has(cat) ? 'clients' : 'members';
+        if (activeScreenRef.current !== targetScreen) {
+          setScreenAction(targetScreen);
+        }
+        if (targetId) {
+          if (cat === 'membership_session') {
+            selectMemberAction(targetId);
+          }
+          const dispatchFocus = () => {
+            window.dispatchEvent(
+              new CustomEvent('atrium:focus-client-id', {
+                detail: { clientId: targetId, entityId: targetId },
+              })
+            );
+          };
+          dispatchFocus();
+          window.setTimeout(dispatchFocus, 260);
+        }
+        showToastAction({
+          type: 'success',
+          title: event.lookupHit?.label || (language === 'ar' ? 'تم تحديد العميل' : language === 'en' ? 'Client Identified' : 'Client identifié'),
+          message: event.lookupHit?.subtitle || event.raw,
+        });
+        return true;
+      }
+
+      const isParcelScan =
+        event.lookupHit?.kind === 'parcel' || event.parsed.tokenType === 'parcel';
+      if (isParcelScan && normalizeBusinessCategory(businessCategoryRef.current) === 'logistics_delivery') {
+        if (activeScreenRef.current !== 'registrations') {
+          setScreenAction('registrations');
+        }
+        showToastAction({
+          type: 'info',
+          title: event.lookupHit?.label || 'AWB',
+          message: event.raw,
+        });
+        return true;
+      }
+
+      if (event.lookupHit) {
+        showToastAction({
+          type: 'info',
+          title: event.lookupHit.label,
+          message: event.lookupHit.subtitle || event.raw,
+        });
+        return true;
+      }
+      return false;
+    });
+
+    return () => {
+      unsubBus();
+      detachHid();
+    };
+  }, [isAuthenticated, language]);
+
   const isFreelance = canonicalCategory === 'freelance_solo';
   const isProjectMilestone = canonicalCategory === 'project_milestone';
 
@@ -878,6 +992,8 @@ export default function App() {
           return <ProjectSuperviseurView initialTab="missions" />;
         case 'members':
           return <ProjectRhView initialTab="talents" />;
+        case 'clients':
+          return <ProjectClientsView />;
         case 'finance':
         case 'shop':
           return <ProjectComptaView initialTab="payroll" />;
@@ -1071,6 +1187,8 @@ export default function App() {
           return <AutoGarageOrdersView />;
         case 'members':
           return <AutoGarageVehiclesView />;
+        case 'clients':
+          return <AutoGarageClientsView />;
         case 'shop':
           return <AutoGaragePartsView />;
         case 'finance':
@@ -1110,6 +1228,8 @@ export default function App() {
           return <RealEstateMandatesView />;
         case 'members':
           return <RealEstatePropertiesView />;
+        case 'clients':
+          return <RealEstateClientsView />;
         case 'scheduler':
           return <RealEstateLeasesView />;
         case 'registrations':
@@ -1145,6 +1265,8 @@ export default function App() {
         switch (resolvedScreen) {
           case 'dashboard':
             return <ManufacturingDashboardView />;
+          case 'clients':
+            return <ManufacturingClientsView />;
           case 'shop':
           case 'members':
           case 'finance':
@@ -1179,6 +1301,8 @@ export default function App() {
             return <ManufacturingBomView />;
           case 'members':
             return <ManufacturingMaterialsView />;
+          case 'clients':
+            return <ManufacturingClientsView />;
           case 'finance':
             return <ManufacturingQcView />;
           default:
@@ -1197,6 +1321,8 @@ export default function App() {
           return <ManufacturingBomView />;
         case 'members':
           return <ManufacturingMaterialsView />;
+        case 'clients':
+          return <ManufacturingClientsView />;
         case 'finance':
           return <ManufacturingQcView />;
         case 'history':
@@ -1214,6 +1340,8 @@ export default function App() {
             return <LegalTrustView />;
           case 'members':
             return <LegalMattersView />;
+          case 'clients':
+            return <LegalClientsView />;
           case 'scheduler':
             return <LegalHearingsView />;
           case 'registrations':
@@ -1227,6 +1355,8 @@ export default function App() {
           return <LegalDashboardView />;
         case 'members':
           return <LegalMattersView />;
+        case 'clients':
+          return <LegalClientsView />;
         case 'scheduler':
           return <LegalHearingsView />;
         case 'registrations':
@@ -1315,6 +1445,8 @@ export default function App() {
             return <LogisticsScannerView />;
           case 'members':
             return <LogisticsShipmentsView />;
+          case 'clients':
+            return <LogisticsClientsView />;
           case 'scheduler':
             return <LogisticsManifestsView />;
           case 'finance':
@@ -1328,6 +1460,8 @@ export default function App() {
           return <LogisticsDashboardView />;
         case 'members':
           return <LogisticsShipmentsView />;
+        case 'clients':
+          return <LogisticsClientsView />;
         case 'scheduler':
           return <LogisticsManifestsView />;
         case 'registrations':
@@ -1368,6 +1502,8 @@ export default function App() {
         case 'members':
         case 'registrations':
           return <ContractorSitesView />;
+        case 'clients':
+          return <ContractorClientsView />;
         case 'shop':
           return <ContractorBoqView />;
         case 'scheduler':
@@ -1391,6 +1527,8 @@ export default function App() {
         switch (resolvedScreen) {
           case 'members':
             return <AgricultureParcelsView />;
+          case 'clients':
+            return <AgricultureClientsView />;
           case 'scheduler':
             return <AgricultureCyclesView />;
           case 'shop':
@@ -1415,6 +1553,8 @@ export default function App() {
             return <AgricultureWholesaleView />;
           case 'shop':
             return <AgricultureHarvestView />;
+          case 'clients':
+            return <AgricultureClientsView />;
           default:
             return renderRestrictedFallback();
         }
@@ -1426,6 +1566,8 @@ export default function App() {
             return <AgricultureDashboardView />;
           case 'members':
             return <AgricultureParcelsView />;
+          case 'clients':
+            return <AgricultureClientsView />;
           case 'scheduler':
             return <AgricultureCyclesView />;
           case 'shop':
@@ -1445,6 +1587,8 @@ export default function App() {
           return <AgricultureDashboardView />;
         case 'members':
           return <AgricultureParcelsView />;
+        case 'clients':
+          return <AgricultureClientsView />;
         case 'scheduler':
           return <AgricultureCyclesView />;
         case 'shop':
@@ -1579,6 +1723,8 @@ export default function App() {
           case 'registrations':
           case 'members':
             return <PosOrdersView />;
+          case 'clients':
+            return <PosClientsView />;
           default:
             return renderRestrictedFallback();
         }
@@ -1598,6 +1744,8 @@ export default function App() {
           return <PosInventoryView />;
         case 'registrations':
           return <PosOrdersView />;
+        case 'clients':
+          return <PosClientsView />;
         case 'finance':
           return <PosFinanceView />;
         case 'history':

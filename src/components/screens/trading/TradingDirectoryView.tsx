@@ -7,6 +7,7 @@ import {
   Edit,
   Trash2,
   Download,
+  QrCode,
 } from 'lucide-react';
 import {
   showToast,
@@ -15,6 +16,7 @@ import {
   selectCurrentB2bClientsFromState,
   selectCurrentCommercialDocsFromState,
   selectCurrentBranchFromState,
+  selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { runUndoBatch } from '../../../services/undoEngine';
@@ -25,6 +27,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { B2bEntityModal } from './B2bEntityModal';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
+import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -67,13 +70,14 @@ export const TradingDirectoryView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { b2bClients, b2bSuppliers, commercialDocs, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { b2bClients, b2bSuppliers, commercialDocs, currentBranch, branches, crmCredentials, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       b2bClients: selectCurrentB2bClientsFromState(s),
       b2bSuppliers: s.b2bSuppliers || [],
       commercialDocs: selectCurrentCommercialDocsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -81,7 +85,7 @@ export const TradingDirectoryView: React.FC = () => {
     }),
     shallowEqualObjects
   );
-  const { deleteB2bClient, deleteB2bSupplier, retryCloudSync } = useAtriumActions();
+  const { deleteB2bClient, deleteB2bSupplier, retryCloudSync, upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
 
   const [mode, setMode] = useState<DirectoryMode>('clients');
   const [branchFilter, setBranchFilter] = useState<string>('All');
@@ -95,6 +99,7 @@ export const TradingDirectoryView: React.FC = () => {
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [selectedEntity, setSelectedEntity] = useState<B2bClient | B2bSupplier | null>(null);
+  const [smartPassEntity, setSmartPassEntity] = useState<B2bClient | B2bSupplier | null>(null);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('fiche');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1188,6 +1193,12 @@ export const TradingDirectoryView: React.FC = () => {
                       setEntityModalOpen(true);
                     },
                   },
+                  {
+                    id: 'smartpass',
+                    label: isAr ? 'بطاقة B2B' : isEn ? 'Smart Pass' : 'Carte B2B / QR',
+                    icon: <QrCode size={15} />,
+                    onClick: () => setSmartPassEntity(ent),
+                  },
                 ]}
               />
               <InspectorSection index={0} title="Identifiants Fiscaux Certifiés">
@@ -1231,6 +1242,46 @@ export const TradingDirectoryView: React.FC = () => {
         editingEntity={editingEntity as any}
       />
       <CommercialDocComposerModal isOpen={composerOpen} onClose={() => setComposerOpen(false)} />
+      {smartPassEntity && (
+        <ClientSmartPassModal
+          isOpen={Boolean(smartPassEntity)}
+          onClose={() => setSmartPassEntity(null)}
+          locale={language as 'en' | 'fr' | 'ar'}
+          subject={{
+            id: smartPassEntity.id,
+            vertical: 'trading_commercial',
+            businessId: smartPassEntity.businessId,
+            branchName: resolveRecordBranch(smartPassEntity, branchesById, currentBranch, language).name,
+            fullName: 'companyName' in smartPassEntity ? smartPassEntity.companyName : smartPassEntity.supplierName,
+            roleLabel: 'outstandingBalance' in smartPassEntity ? 'CLIENT B2B' : 'FOURNISSEUR B2B',
+            subtitle: `${smartPassEntity.contactName || 'Standard'} · NIF ${smartPassEntity.nif || '—'}`,
+            phone: smartPassEntity.phone,
+            codeNumber: smartPassEntity.nif || smartPassEntity.rc || smartPassEntity.id.slice(0, 12).toUpperCase(),
+            statusLabel: smartPassEntity.city || undefined,
+          }}
+          credentials={crmCredentials.filter((c) => c.entityId === smartPassEntity.id && c.status === 'active')}
+          onBindCredential={async ({ type, value, label }) => {
+            upsertCrmCredential({
+              partyId: (smartPassEntity as any).crmPartyId,
+              sourceVertical: 'trading_commercial',
+              entityId: smartPassEntity.id,
+              credentialType: type,
+              credentialValue: value,
+              label,
+            });
+          }}
+          onRevokeCredential={async (credIdOrType) => {
+            revokeCrmCredential(credIdOrType, 'Revoked from Trading Smart Pass');
+          }}
+          showToast={(msg) =>
+            showToast({
+              type: 'info',
+              title: 'Smart Pass B2B',
+              message: msg,
+            })
+          }
+        />
+      )}
     </div>
   );
 };

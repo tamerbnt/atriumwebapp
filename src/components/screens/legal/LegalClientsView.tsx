@@ -1,0 +1,215 @@
+import React from 'react';
+import { Briefcase, Gavel, ShieldCheck } from 'lucide-react';
+import { showToast } from '../../../services/store';
+import { useLegalData } from './legalData';
+import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
+import { centimesToDzd } from '../../../utils/money';
+import { formatMoney } from '../../../utils/rules';
+
+export const LegalClientsView: React.FC = () => {
+  const { matters, notaryDeeds, escrowAccounts, entities } = useLegalData() as any;
+
+  const safeMatters: any[] = Array.isArray(matters) ? matters : [];
+  const safeDeeds: any[] = Array.isArray(notaryDeeds) ? notaryDeeds : [];
+  const safeEscrows: any[] = Array.isArray(escrowAccounts) ? escrowAccounts : [];
+
+  return (
+    <VerticalClientsWorkspace
+      tableName="legal_clients"
+      sourceVertical="legal_accounting"
+      entityType="member"
+      headerIcon={<Briefcase size={22} />}
+      title="Clients & Mandants Cabinet"
+      subtitle="Personnes physiques, sociétés, contrôle conflit d'intérêts, séquestre CARPA & KYC"
+      singularLabel="Mandant"
+      pluralLabel="Clients & Mandants"
+      columns={[
+        'Mandant / Société',
+        'Qualité',
+        'Statut Conflit & RFM',
+        'Séquestre CARPA',
+        'Cabinet',
+      ]}
+      roleTabs={[
+        { value: 'Individual', label: 'Particuliers', partyKind: 'person' },
+        { value: 'Corporate', label: 'Sociétés (NIF/RC)', partyKind: 'company' },
+      ]}
+      primaryKpiLabel="Mandants actifs"
+      secondaryKpiLabel="Conflits / Provision ouverte"
+      darkKpiLabel="Fonds Séquestre CARPA"
+      balanceLabel="Solde Séquestre / CARPA (DZD)"
+      domainTabLabel="Dossiers & Actes"
+      extraFields={[
+        {
+          key: 'cnas_number',
+          label: 'N° CNAS / CASNOS',
+          placeholder: '16-00498210',
+        },
+        {
+          key: 'conflict_check_status',
+          label: "Contrôle conflit d'intérêts",
+          type: 'select',
+          defaultValue: 'clear',
+          options: [
+            { value: 'clear', label: 'Vérifié — Aucun conflit' },
+            { value: 'pending', label: 'En cours de vérification' },
+            { value: 'flagged', label: 'Conflit signalé' },
+          ],
+        },
+      ]}
+      domainQuickAction={{
+        id: 'conflict_check',
+        label: 'Contrôle Conflit',
+        icon: <ShieldCheck className="w-[18px] h-[18px] text-[#096b40]" />,
+        onTrigger: (client, upsertClient) => {
+          const cur = String(client.meta?.conflict_check_status || 'clear');
+          const next = cur === 'clear' ? 'flagged' : 'clear';
+          void upsertClient({
+            ...client,
+            meta: { ...client.meta, conflict_check_status: next },
+          });
+          showToast({
+            type: next === 'clear' ? 'success' : 'warning',
+            title: next === 'clear' ? "Aucun conflit d'intérêts" : 'Conflit signalé',
+            message: client.fullName,
+          });
+        },
+      }}
+      formatRowOverrides={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const linkedCount =
+          safeMatters.filter((m) => m.clientName?.trim().toLowerCase() === nameLower).length +
+          safeDeeds.filter((d) => d.clientName?.trim().toLowerCase() === nameLower).length;
+        const conflict = String(client.meta?.conflict_check_status || 'clear');
+        return {
+          statusLabel: conflict === 'flagged' ? 'Conflit signalé' : conflict === 'pending' ? 'À vérifier' : 'Conflit OK',
+          statusVariant: conflict === 'flagged' ? 'blocked' : conflict === 'pending' ? 'warning' : 'active',
+          metricSecondary: `${linkedCount} dossier(s)/acte(s)`,
+        };
+      }}
+      renderOverviewExtras={(client) => {
+        const conflict = String(client.meta?.conflict_check_status || 'clear');
+        return (
+          <InspectorSection index={1} title="Conformité & Conflit d'intérêts">
+            <InspectorCard>
+              <InspectorKeyValue
+                label="Contrôle Conflit"
+                value={
+                  conflict === 'clear'
+                    ? 'Vérifié — OK'
+                    : conflict === 'flagged'
+                    ? 'Conflit signalé'
+                    : 'En attente'
+                }
+                tone={conflict === 'clear' ? 'ok' : conflict === 'flagged' ? 'danger' : 'warn'}
+              />
+              <InspectorKeyValue
+                label="N° CNAS / CASNOS"
+                value={String(client.meta?.cnas_number || '—')}
+                isLast
+              />
+            </InspectorCard>
+          </InspectorSection>
+        );
+      }}
+      renderDomainTab={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const clientMatters = safeMatters.filter(
+          (m) => m.clientName?.trim().toLowerCase() === nameLower
+        );
+        const clientDeeds = safeDeeds.filter(
+          (d) =>
+            d.clientName?.trim().toLowerCase() === nameLower ||
+            d.sellerName?.trim().toLowerCase() === nameLower ||
+            d.buyerName?.trim().toLowerCase() === nameLower
+        );
+        const clientEscrows = safeEscrows.filter(
+          (e) => e.clientName?.trim().toLowerCase() === nameLower
+        );
+        const escrowDzd =
+          clientEscrows.reduce((sum, e) => sum + Number(e.balanceDzd || 0), 0) ||
+          Math.round(centimesToDzd(client.balanceCentimes || 0));
+
+        return (
+          <>
+            <InspectorSection index={0} title="Compte Séquestre / CARPA">
+              <InspectorBigStat
+                value={formatMoney(escrowDzd)}
+                tone={escrowDzd > 0 ? 'ok' : 'default'}
+                caption={`${clientEscrows.length} compte(s) séquestre dédié(s)`}
+              />
+            </InspectorSection>
+
+            <InspectorSection index={1} title={`Affaires & Contentieux (${clientMatters.length})`}>
+              {clientMatters.length > 0 ? (
+                <InspectorCard>
+                  {clientMatters.map((m, idx) => (
+                    <InspectorListItem
+                      key={m.id}
+                      title={`${m.matterNumber} · ${m.title}`}
+                      subtitle={`${m.courtName || m.jurisdiction || '—'}`}
+                      badge={{ label: m.status, tone: m.status === 'Closed' ? 'ok' : 'accent' }}
+                      isLast={idx === clientMatters.length - 1}
+                    />
+                  ))}
+                </InspectorCard>
+              ) : (
+                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                  <Gavel className="w-4 h-4" />
+                  Aucune affaire contentieuse liée pour ce mandant.
+                </div>
+              )}
+            </InspectorSection>
+
+            {clientDeeds.length > 0 && (
+              <InspectorSection index={2} title={`Actes Notariés (${clientDeeds.length})`}>
+                <InspectorCard>
+                  {clientDeeds.map((d, idx) => (
+                    <InspectorListItem
+                      key={d.id}
+                      title={`${d.deedNumber || d.id} · ${d.deedType}`}
+                      subtitle={d.deedDate || '—'}
+                      metaRight={d.principalAmountDzd ? formatMoney(d.principalAmountDzd) : undefined}
+                      badge={{ label: d.status || 'Acte', tone: 'neutral' }}
+                      isLast={idx === clientDeeds.length - 1}
+                    />
+                  ))}
+                </InspectorCard>
+              </InspectorSection>
+            )}
+          </>
+        );
+      }}
+      externalSeedRecords={
+        Array.isArray(entities) && entities.length > 0
+          ? entities.map(
+              (ent: any): VerticalClientRecord => ({
+                id: ent.id,
+                accountId: ent.accountId || 'acc_default',
+                businessId: ent.businessId || 'biz_legal',
+                branchId: ent.branchId || 'branch_legal_main',
+                fullName: ent.nameFr,
+                clientRole: ent.clientType === 'personne_morale' ? 'Corporate' : 'Individual',
+                phone: ent.phone,
+                email: ent.email,
+                nif: ent.ninOrNif,
+                rc: ent.commercialRegistryNumber,
+                address: ent.addressFr,
+                wilayaCode: '16',
+                balanceCentimes: Math.round(Number(ent.outstandingBalanceDzd || 0) * 100),
+                loyaltyPoints: 0,
+                lifecycleStage: 'customer',
+                rfmTier: 'loyal',
+                tags: ent.clientType === 'personne_morale' ? ['Société'] : ['Particulier'],
+                meta: { conflict_check_status: 'clear' },
+                version: 1,
+                createdAt: ent.createdAt || new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              })
+            )
+          : undefined
+      }
+    />
+  );
+};

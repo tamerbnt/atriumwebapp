@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Boxes,
   Plus,
@@ -34,6 +34,7 @@ import {
 } from '../../../types/index';
 import { classifyProductExpiry } from '../../../utils/posDepth';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -150,6 +151,44 @@ export const PosInventoryView: React.FC<any> = () => {
   const [inspectorTab, setInspectorTab] = useState<string>('overview');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (products.length === 0) return;
+    registerScanLookupEntries(
+      products.map((p) => ({
+        keys: [p.barcode, p.sku, p.pluCode, p.id],
+        hit: {
+          kind: 'product',
+          id: p.id,
+          vertical: 'pos_inventory',
+          label: p.name,
+          subtitle: `${p.sku || ''} · ${p.stockQuantity} ${p.unit || 'u'}`,
+          tokenValue: p.barcode || p.sku,
+        },
+      }))
+    );
+  }, [products]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      if (event.lookupHit?.kind === 'product' || event.parsed.tokenType === 'product') {
+        const clean = event.raw.trim().toLowerCase();
+        const found = products.find(
+          (p) =>
+            (event.lookupHit?.id && p.id === event.lookupHit.id) ||
+            (p.barcode && p.barcode.toLowerCase() === clean) ||
+            p.sku.toLowerCase() === clean ||
+            (p.pluCode && p.pluCode.toLowerCase() === clean)
+        );
+        if (found) {
+          setInspectingProduct(found);
+          setInspectorTab('overview');
+          return true;
+        }
+      }
+      return false;
+    });
+  }, [products]);
 
   const [isProductFormModalOpen, setIsProductFormModalOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);

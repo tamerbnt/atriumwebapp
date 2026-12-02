@@ -70,6 +70,7 @@ import { SkeletonSettingsView } from '../ui/skeleton/StructuralSkeletons';
 import { SettingsBusinessFiscalTab } from './settings/SettingsBusinessFiscalTab';
 import { SettingsFormulesTab } from './settings/SettingsFormulesTab';
 import { SettingsReferenceRatesTab } from './settings/SettingsReferenceRatesTab';
+import { AutoIdPeripheralsPod } from './settings/AutoIdPeripheralsPod';
 import { ReminderEngineWorkspace } from '../common/reminders/ReminderEngineWorkspace';
 import { DataImportWorkspace } from '../common/import/DataImportWorkspace';
 import { SecurityRbacWorkspace } from '../common/security/SecurityRbacWorkspace';
@@ -1618,35 +1619,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </button>
           </div>
 
-          {/* Hardware integration notice banner */}
-          <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-[#FBF8F5] dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <Printer size={20} strokeWidth={1.5} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <span className="t-label font-semibold text-[var(--text-1)]">
-                  {language === 'ar'
-                    ? 'ربط العتاد والمزامنة المحلية عبر تطبيق سطح المكتب'
-                    : language === 'fr'
-                    ? 'Le matériel et la synchronisation locale nécessitent Atrium Desktop'
-                    : 'Hardware & offline sync require Atrium Desktop'}
-                </span>
-                <p className="text-[var(--text-2)] t-cap">
-                  {language === 'ar'
-                    ? 'طابعات الإيصالات، أدراج النقد، وقارئات الباركود.'
-                    : language === 'fr'
-                    ? 'Imprimantes thermiques, tiroirs-caisses et lecteurs.'
-                    : 'Receipt printers, cash drawers, and barcode scanners.'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => openDesktopUpgradeModal('general')}
-              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] t-small font-semibold hover:bg-[#E7E0D7] dark:hover:bg-[#332F2B] transition-colors shrink-0 cursor-pointer self-start sm:self-auto"
-            >
-              {language === 'ar' ? 'المزيد' : language === 'fr' ? 'En savoir plus' : 'Learn More'}
-            </button>
-          </div>
+          {/* Interactive Auto-ID Hardware Peripherals & Messaging Gateway Status */}
+          <AutoIdPeripheralsPod language={language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr'} />
 
           <div className="flex flex-col gap-[var(--row-gap,8px)]">
             {devices.map((dev) => (

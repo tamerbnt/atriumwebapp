@@ -12,7 +12,10 @@ import {
   MapPin,
   Eye,
   Pin,
+  QrCode,
 } from 'lucide-react';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import {
   showToast,
   useAtriumSelector,
@@ -147,6 +150,7 @@ export const LogisticsScannerView: React.FC = () => {
   const [selectedShipment, setSelectedShipment] = useState<LogisticsShipment | null>(null);
   const [labelShipment, setLabelShipment] = useState<LogisticsShipment | null>(null);
   const [trackingShipment, setTrackingShipment] = useState<LogisticsShipment | null>(null);
+  const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [inspectorTab, setInspectorTab] = useState<string>('colis');
   const [scanHistory, setScanHistory] = useState<
@@ -261,6 +265,33 @@ export const LogisticsScannerView: React.FC = () => {
     e.preventDefault();
     handleScanCode(scannedCode);
   };
+
+  useEffect(() => {
+    if (shipments.length === 0) return;
+    registerScanLookupEntries(
+      shipments.map((s) => ({
+        keys: [s.trackingCode, s.id],
+        hit: {
+          kind: 'parcel',
+          id: s.id,
+          vertical: 'logistics_delivery',
+          label: `${s.trackingCode} · ${s.recipientName}`,
+          subtitle: s.destinationWilaya,
+          tokenValue: s.trackingCode,
+        },
+      }))
+    );
+  }, [shipments]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      if (event.lookupHit?.kind === 'client' || event.parsed.tokenType === 'client') {
+        return false;
+      }
+      handleScanCode(event.raw);
+      return true;
+    });
+  }, [handleScanCode]);
 
   const handleSealActiveBag = (e: React.FormEvent) => {
     e.preventDefault();
@@ -812,13 +843,22 @@ export const LogisticsScannerView: React.FC = () => {
                       ? 'امسح باركود الشحنة بواسطة قارئ الباركود (Ex: ATR-EXP-88912)...'
                       : 'Scannez le code-barres AWB (Lecteur HID ou caméra, ex: ATR-EXP-88912)...'
                   }
-                  className="lbi-field w-full bg-transparent border-0 pl-12 pr-28 py-4 t-label tabular-nums font-semibold text-black dark:text-white outline-hidden"
+                  className="lbi-field w-full bg-transparent border-0 pl-12 pr-44 py-4 t-label tabular-nums font-semibold text-black dark:text-white outline-hidden"
                 />
               </div>
               <div className="absolute left-4 top-1/2 -translate-y-1/2 text-black/55 dark:text-white/55 pointer-events-none">
                 <Barcode size={22} />
               </div>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                <AtriumButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  icon={<QrCode size={14} />}
+                  onClick={() => setIsCameraScannerOpen(true)}
+                >
+                  {isAr ? 'كاميرا' : 'Cam'}
+                </AtriumButton>
                 <AtriumButton variant="primary" size="sm" type="submit">
                   {isAr ? 'تأكيد المسح' : 'Valider'}
                 </AtriumButton>
@@ -1259,6 +1299,15 @@ export const LogisticsScannerView: React.FC = () => {
           });
         }}
       />
+
+      {isCameraScannerOpen && (
+        <UniversalCameraScannerModal
+          isOpen={isCameraScannerOpen}
+          onClose={() => setIsCameraScannerOpen(false)}
+          continuous
+          title={isAr ? 'ماسح الفرز · AWB / QR / RFID' : isEn ? 'Hub Dock Auto-ID Scanner' : 'Scanner Quai Tri · AWB & Sacs'}
+        />
+      )}
     </div>
   );
 };

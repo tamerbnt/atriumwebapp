@@ -1,0 +1,197 @@
+import React from 'react';
+import { Banknote, Package, Store, Truck } from 'lucide-react';
+import { showToast } from '../../../services/store';
+import { useLogisticsData } from './logisticsData';
+import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
+import { formatMoney } from '../../../utils/rules';
+import { centimesToDzd } from '../../../utils/money';
+import { Button } from '@/atrium/core';
+
+export const LogisticsClientsView: React.FC = () => {
+  const { shipments, remittances } = useLogisticsData() as any;
+
+  const safeShipments: any[] = Array.isArray(shipments) ? shipments : [];
+  const safeRemittances: any[] = Array.isArray(remittances) ? remittances : [];
+
+  return (
+    <VerticalClientsWorkspace
+      tableName="logistics_clients"
+      sourceVertical="logistics_delivery"
+      entityType="member"
+      headerIcon={<Store size={22} />}
+      title="E-Commerçants, Expéditeurs & Destinataires"
+      subtitle="Boutiques COD, tarifs retour/commissions, RIB/CCP de reversement & pass guichet QR"
+      singularLabel="Expéditeur / Client"
+      pluralLabel="Clients Logistique"
+      columns={[
+        'Expéditeur / Destinataire',
+        'Rôle Réseau',
+        'Santé RFM',
+        'COD Retenu / En-cours',
+        'Hub / Stop-Desk',
+      ]}
+      roleTabs={[
+        { value: 'Merchant', label: 'E-Commerçants', partyKind: 'company' },
+        { value: 'Recipient', label: 'Destinataires', partyKind: 'person' },
+        { value: 'EnterpriseShipper', label: 'Entreprises', partyKind: 'company' },
+      ]}
+      primaryKpiLabel="Expéditeurs actifs"
+      secondaryKpiLabel="Reversements COD en attente"
+      darkKpiLabel="Total COD Retenu à Reverser"
+      balanceLabel="COD à reverser / En-cours (DZD)"
+      domainTabLabel="Colis & COD"
+      extraFields={[
+        {
+          key: 'commune',
+          label: 'Commune / Hub Stop-Desk',
+          placeholder: 'Bab Ezzouar / Hydra',
+        },
+        {
+          key: 'store_url',
+          label: 'Boutique / Site Web',
+          placeholder: 'https://boutique.dz',
+          visibleForRoles: ['Merchant', 'EnterpriseShipper'],
+        },
+        {
+          key: 'cod_fee_percent',
+          label: 'Commission COD (%)',
+          type: 'number',
+          defaultValue: '1.5',
+          visibleForRoles: ['Merchant', 'EnterpriseShipper'],
+        },
+        {
+          key: 'return_fee_dzd',
+          label: 'Frais Retour (DZD)',
+          type: 'number',
+          defaultValue: '200',
+          visibleForRoles: ['Merchant', 'EnterpriseShipper'],
+        },
+        {
+          key: 'ccp_account',
+          label: 'Compte CCP / BaridiMob',
+          placeholder: '0023456789 clé 42',
+        },
+        {
+          key: 'settlement_rib',
+          label: 'RIB Bancaire (20 chiffres)',
+          placeholder: '00400112233445566778',
+        },
+      ]}
+      domainQuickAction={{
+        id: 'cod_audit',
+        label: 'Synthèse COD',
+        icon: <Banknote className="w-[18px] h-[18px] text-[#096b40]" />,
+        onTrigger: (client, upsertClient) => {
+          const nameLower = client.fullName.trim().toLowerCase();
+          const delivered = safeShipments.filter(
+            (s) =>
+              s.status === 'Delivered' &&
+              (nameLower && (s.senderName?.trim().toLowerCase() === nameLower || s.merchantName?.trim().toLowerCase() === nameLower))
+          );
+          const totalCod = delivered.reduce((sum, s) => sum + Number(s.codAmountDzd || 0), 0);
+          if (totalCod > 0 && (client.balanceCentimes || 0) === 0) {
+            void upsertClient({ ...client, balanceCentimes: Math.round(totalCod * 100) });
+          }
+          showToast({
+            type: 'info',
+            title: 'Synthèse COD Expéditeur',
+            message: `${client.fullName}: ${delivered.length} colis livré(s) (${formatMoney(totalCod)})`,
+          });
+        },
+      }}
+      formatRowOverrides={(client) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const parcelCount = safeShipments.filter(
+          (s) =>
+            nameLower &&
+            (s.senderName?.trim().toLowerCase() === nameLower ||
+              s.recipientName?.trim().toLowerCase() === nameLower)
+        ).length;
+        return {
+          metricSecondary: `${parcelCount} colis · Fee ${client.meta?.cod_fee_percent || 1.5}%`,
+        };
+      }}
+      renderOverviewExtras={(client) => (
+        <InspectorSection index={1} title="Paramètres COD & Reversement">
+          <InspectorCard>
+            <InspectorKeyValue label="Commission COD" value={`${client.meta?.cod_fee_percent ?? 1.5} %`} />
+            <InspectorKeyValue label="Frais Retour" value={`${client.meta?.return_fee_dzd ?? 200} DZD`} />
+            <InspectorKeyValue label="Compte CCP" value={String(client.meta?.ccp_account || '—')} copyText={String(client.meta?.ccp_account || '') || undefined} />
+            <InspectorKeyValue label="RIB Reversement" value={String(client.meta?.settlement_rib || '—')} copyText={String(client.meta?.settlement_rib || '') || undefined} isLast />
+          </InspectorCard>
+        </InspectorSection>
+      )}
+      renderDomainTab={(client, upsertClient) => {
+        const nameLower = client.fullName.trim().toLowerCase();
+        const linkedParcels = safeShipments.filter(
+          (s) =>
+            nameLower &&
+            (s.senderName?.trim().toLowerCase() === nameLower ||
+              s.merchantName?.trim().toLowerCase() === nameLower ||
+              s.recipientName?.trim().toLowerCase() === nameLower)
+        );
+        const codHeldDzd =
+          linkedParcels
+            .filter((s) => s.status === 'Delivered' && !s.remitted)
+            .reduce((sum, s) => sum + Number(s.codAmountDzd || 0), 0) ||
+          Math.round(centimesToDzd(client.balanceCentimes || 0));
+
+        return (
+          <>
+            <InspectorSection index={0} title="Balance COD & Reversement">
+              <InspectorBigStat
+                value={formatMoney(codHeldDzd)}
+                tone={codHeldDzd > 0 ? 'accent' : 'ok'}
+                caption={`${linkedParcels.length} colis suivis · ${safeRemittances.length} bordereau(x) hub`}
+              />
+              {codHeldDzd > 0 && (
+                <Button
+                  type="button"
+                  tone="accent"
+                  size={36}
+                  className="w-full mt-2"
+                  onClick={() => {
+                    void upsertClient({ ...client, balanceCentimes: 0 });
+                    showToast({
+                      type: 'success',
+                      title: 'Reversement COD soldé',
+                      message: `${client.fullName}: ${formatMoney(codHeldDzd)} validé`,
+                    });
+                  }}
+                >
+                  Valider reversement COD ({formatMoney(codHeldDzd)})
+                </Button>
+              )}
+            </InspectorSection>
+
+            <InspectorSection index={1} title={`Colis Expédiés / Reçus (${linkedParcels.length})`}>
+              {linkedParcels.length > 0 ? (
+                <InspectorCard>
+                  {linkedParcels.slice(0, 8).map((p, idx) => (
+                    <InspectorListItem
+                      key={p.id}
+                      title={`${p.trackingCode || p.id} · ${p.recipientName || ''}`}
+                      subtitle={`${p.destinationWilaya || ''} · ${p.createdAt?.split('T')[0] || ''}`}
+                      metaRight={formatMoney(p.codAmountDzd || 0)}
+                      badge={{
+                        label: p.status,
+                        tone: p.status === 'Delivered' ? 'ok' : p.status === 'Returned' ? 'danger' : 'warn',
+                      }}
+                      isLast={idx === Math.min(7, linkedParcels.length - 1)}
+                    />
+                  ))}
+                </InspectorCard>
+              ) : (
+                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                  <Package className="w-4 h-4" />
+                  Aucun colis rattaché à ce client.
+                </div>
+              )}
+            </InspectorSection>
+          </>
+        );
+      }}
+    />
+  );
+};

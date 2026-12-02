@@ -11,7 +11,10 @@ import {
   CreditCard,
   Banknote,
   Building2,
+  QrCode,
 } from 'lucide-react';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -120,6 +123,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const [isOverrideReasonOpen, setIsOverrideReasonOpen] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
   const [isCreatingWalkIn, setIsCreatingWalkIn] = useState(false);
+  const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -301,6 +305,52 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     },
     [scanInput, members, searchResults, handleValidateCheckIn, playChime, isRtl]
   );
+
+  useEffect(() => {
+    if (members.length === 0) return;
+    registerScanLookupEntries(
+      members.map((m) => ({
+        keys: [m.cardId, m.id, m.phoneNumber, `ATRIUM:MEM:${m.id}`],
+        hit: {
+          kind: 'client',
+          id: m.id,
+          vertical: 'membership_session',
+          label: m.fullName,
+          subtitle: m.membershipPlanName || m.phoneNumber || m.status,
+          tokenValue: m.cardId || m.id,
+        },
+      }))
+    );
+  }, [members]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const trimmed = event.raw.trim();
+      const parsedQr = parseMemberQrPayload(trimmed);
+      const exactMatch = members.find(
+        (m) =>
+          (event.lookupHit?.kind === 'client' && m.id === event.lookupHit.id) ||
+          (event.parsed.entityId && m.id.toLowerCase() === event.parsed.entityId.toLowerCase()) ||
+          (parsedQr.isAtriumQr &&
+            ((parsedQr.memberId && m.id.toLowerCase() === parsedQr.memberId.toLowerCase()) ||
+              (parsedQr.cardTag && m.cardId?.toLowerCase() === parsedQr.cardTag.toLowerCase()))) ||
+          (m.cardId && m.cardId.toLowerCase() === trimmed.toLowerCase()) ||
+          m.id.toLowerCase() === trimmed.toLowerCase() ||
+          (m.phoneNumber && m.phoneNumber.trim() === trimmed)
+      );
+      if (exactMatch) {
+        handleValidateCheckIn(exactMatch);
+        return true;
+      }
+      playChime('error');
+      showToast?.({
+        type: 'warning',
+        title: isRtl ? 'بطاقة غير معروفة' : 'Badge non reconnu',
+        message: trimmed,
+      });
+      return true;
+    });
+  }, [members, handleValidateCheckIn, playChime, isRtl]);
 
   const handleCreateWalkIn = useCallback(
     async (e: React.FormEvent) => {
@@ -552,6 +602,18 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   className="flex-1 min-w-0 h-full bg-transparent border-0 t-card font-medium text-black dark:text-white placeholder:text-black/50 dark:placeholder:text-white/50 focus:outline-none"
                   dir="ltr"
                 />
+                <button
+                  type="button"
+                  onClick={() => setIsScannerModalOpen(true)}
+                  data-no-liquid="true"
+                  data-sq="ctl"
+                  data-sq-border="solid"
+                  className="shrink-0 h-10 px-3 bg-white dark:bg-[#1F1D1B] text-black dark:text-white t-small font-semibold hover:opacity-90 transition-opacity cursor-pointer flex items-center gap-1.5"
+                  title={isRtl ? 'مسح بالكاميرا / NFC / RFID' : 'Scanner Caméra / NFC / RFID'}
+                  aria-label="Open front desk camera and NFC scanner"
+                >
+                  <QrCode size={16} />
+                </button>
                 <button
                   type="submit"
                   data-no-liquid="true"
@@ -1268,6 +1330,15 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           </form>
         </div>
       </KineticModalShell>
+
+      {isScannerModalOpen && (
+        <UniversalCameraScannerModal
+          isOpen={isScannerModalOpen}
+          onClose={() => setIsScannerModalOpen(false)}
+          continuous
+          title={isRtl ? 'بوابة الدخول · QR / NFC / RFID' : 'Portique Accueil · Badge QR / NFC / RFID'}
+        />
+      )}
     </div>
   );
 });

@@ -7017,6 +7017,16 @@ export interface ScfPostingFailure {
 
 export type CrmPartyKind = 'person' | 'company';
 
+export type CrmLifecycleStage =
+  | 'lead'
+  | 'qualified'
+  | 'customer'
+  | 'vip'
+  | 'at_risk'
+  | 'churned';
+
+export type CrmRfmTier = 'champion' | 'loyal' | 'promising' | 'at_risk' | 'dormant' | 'new';
+
 export type CrmChannel = 'sms' | 'whatsapp' | 'email';
 
 export type CrmTaskChannel = 'in_app' | 'sms' | 'whatsapp' | 'email' | 'call';
@@ -7024,6 +7034,19 @@ export type CrmTaskChannel = 'in_app' | 'sms' | 'whatsapp' | 'email' | 'call';
 export type CrmTaskStatus = 'open' | 'done' | 'snoozed' | 'cancelled';
 
 export type CrmCommunicationStatus = 'queued' | 'sent' | 'failed' | 'blocked_opt_out';
+
+export type CrmCredentialType = 'qr' | 'barcode_128' | 'barcode_ean13' | 'rfid_uid' | 'nfc_uid';
+
+export type CrmCredentialStatus = 'active' | 'revoked' | 'lost' | 'expired';
+
+export type CrmRelationshipKind =
+  | 'company_contact'
+  | 'family_head'
+  | 'dependent'
+  | 'fleet_driver'
+  | 'landlord_agent'
+  | 'guarantor'
+  | 'partner';
 
 export type CrmLinkEntityType =
   | 'member'
@@ -7035,9 +7058,17 @@ export type CrmLinkEntityType =
   | 'student'
   | 'freelance_client'
   | 'appointment_client'
+  | 'pos_customer'
+  | 'pm_client'
+  | 'legal_client'
+  | 're_client'
   | 'owner'
   | 'merchant'
-  | 'garage_client';
+  | 'garage_client'
+  | 'logistics_client'
+  | 'mfg_client'
+  | 'contractor_client'
+  | 'agri_client';
 
 export interface CrmParty {
   id: string;
@@ -7059,6 +7090,13 @@ export interface CrmParty {
   address?: string;
   wilayaCode?: string;
   preferredLanguage: 'en' | 'fr' | 'ar';
+  lifecycleStage?: CrmLifecycleStage;
+  acquisitionSource?: string;
+  lostReason?: string;
+  walletBalanceCentimes?: number;
+  loyaltyPoints?: number;
+  rfmTier?: CrmRfmTier;
+  cardToken?: string;
   consentSms: boolean;
   consentWhatsapp: boolean;
   consentEmail: boolean;
@@ -7070,6 +7108,116 @@ export interface CrmParty {
   mergedByStaffId?: string;
   notes?: string;
   tags?: string[];
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface CrmCredential {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  partyId?: string;
+  sourceVertical: string;
+  entityId: string;
+  credentialType: CrmCredentialType;
+  credentialValue: string;
+  label?: string;
+  status: CrmCredentialStatus;
+  issuedAt: string;
+  revokedAt?: string;
+  revokeReason?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface CrmPartyRelationship {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  parentPartyId: string;
+  childPartyId: string;
+  relationshipKind: CrmRelationshipKind;
+  roleTitle?: string;
+  notes?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface CrmWalletEntry {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  partyId: string;
+  entryType: 'credit_add' | 'credit_spend' | 'points_earn' | 'points_redeem' | 'refund_avoir';
+  amountCentimes: number;
+  pointsDelta: number;
+  balanceAfterCentimes: number;
+  pointsAfter: number;
+  referenceDocId?: string;
+  note?: string;
+  createdByStaffId?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface ScanAuditEvent {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  scanChannel: 'hid_wedge' | 'camera' | 'web_nfc' | 'web_serial' | 'manual';
+  symbology: string;
+  rawCode: string;
+  resolvedEntityType?: string;
+  resolvedEntityId?: string;
+  resolvedLabel?: string;
+  actionTaken?: string;
+  scannedByStaffId?: string;
+  deviceId?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface VerticalClientRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  fullName: string;
+  clientRole: string;
+  phone?: string;
+  email?: string;
+  wilayaCode?: string;
+  address?: string;
+  nif?: string;
+  rc?: string;
+  nis?: string;
+  ai?: string;
+  balanceCentimes: number;
+  creditLimitCentimes?: number;
+  loyaltyPoints?: number;
+  lifecycleStage: CrmLifecycleStage;
+  rfmTier: CrmRfmTier;
+  crmPartyId?: string;
+  cardToken?: string;
+  barcodeValue?: string;
+  rfidUid?: string;
+  nfcUid?: string;
+  tags: string[];
+  notes?: string;
+  meta: Record<string, string | number | boolean | undefined>;
   version?: number;
   createdAt: string;
   updatedAt: string;

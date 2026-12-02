@@ -143,6 +143,16 @@ export const PHASE2_5_TABLES: ReadonlySet<string> = new Set([
   'agri_trade_batches',
   // Phase 5 rate-limit tracking table
   'voucher_redemption_attempts',
+  // Phase 6 Enterprise CRM 360, Auto-ID & Vertical Clients
+  'crm_credentials',
+  'crm_party_relationships',
+  'crm_wallets',
+  'scan_audit_events',
+  'garage_clients',
+  'logistics_clients',
+  'mfg_clients',
+  'contractor_clients',
+  'agri_clients',
 ]);
 
 export const PHASE2_5_RPCS: ReadonlySet<string> = new Set([

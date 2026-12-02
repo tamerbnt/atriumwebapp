@@ -67,7 +67,9 @@ import {
   Globe,
   Layout,
   Shield,
+  QrCode,
 } from 'lucide-react';
+import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -274,6 +276,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
+  const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -557,6 +560,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         registrations: { roleKey: 'crea', role: t('pm_role_crea_name'), screen: t('pm_screen_crea_kanban'), icon: Layers },
         analytics: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_missions'), icon: Radio },
         members: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_talents'), icon: Users },
+        clients: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: l3('العملاء', 'Clients', 'Clients'), icon: Users },
         finance: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         shop: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_stock'), icon: Boxes },
         history: { roleKey: 'direction', role: t('pm_role_direction_name'), screen: t('nav_history', language), icon: History },
@@ -693,6 +697,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
           if (activeGarageRole === 'caisse') return { label: l3('للدفع', 'À Régler', 'To Pay'), icon: CheckCircle2 };
           return { label: l3('الإصلاحات', 'Réparations', 'Repairs'), icon: Wrench };
         }
+        if (activeScreen === 'clients') {
+          return { label: l3('العملاء', 'Clients', 'Clients'), icon: Users };
+        }
         if (activeScreen === 'members') {
           if (activeGarageRole === 'mecanicien') return { label: l3('الفحص', 'Diagnostic', 'Diagnostics'), icon: Car };
           if (activeGarageRole === 'caisse') return { label: l3('الأساطيل', 'Flottes', 'Fleets'), icon: Building2 };
@@ -711,6 +718,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       }
       if (cat === 'real_estate') {
         switch (activeScreen) {
+          case 'clients': return { label: l3('العملاء', 'Clients', 'Clients'), icon: Users };
           case 'members': return { label: l3('العقارات', 'Biens', 'Properties'), icon: Building2 };
           case 'scheduler': return { label: l3('العقود', 'Contrats', 'Leases'), icon: Key };
           case 'registrations':
@@ -744,6 +752,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
             icon: Layers,
           };
         }
+        if (activeScreen === 'clients') {
+          return { label: l3('العملاء', 'Clients B2B', 'B2B Clients'), icon: Users };
+        }
         if (activeScreen === 'members') {
           return {
             label:
@@ -761,6 +772,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
         if (activeScreen === 'history') return { label: t('nav_history', language), icon: History };
       }
       if (cat === 'legal_accounting') {
+        if (activeScreen === 'clients') {
+          if (activeLegalRole === 'notaire_titulaire') return { label: l3('الأطراف والعملاء', 'Parties & Clients', 'Clients & Parties'), icon: Users };
+          if (activeLegalRole === 'expert_comptable') return { label: l3('العملاء', 'Clients', 'Clients'), icon: Users };
+          return { label: l3('الموكلون', 'Mandants', 'Clients'), icon: Users };
+        }
         if (activeScreen === 'history') return { label: t('nav_history', language), icon: History };
         if (activeLegalRole === 'notaire_titulaire') {
           switch (activeScreen) {
@@ -793,6 +809,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         }
       }
       if (cat === 'logistics_delivery') {
+        if (activeScreen === 'clients') return { label: l3('التجار والمستلمون', 'Expéditeurs', 'Clients'), icon: Users };
         if (activeScreen === 'history') return { label: t('nav_history', language), icon: History };
         if (activeScreen === 'members') {
           return {
@@ -832,6 +849,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         }
       }
       if (cat === 'construction_contractor') {
+        if (activeScreen === 'clients') return { label: l3('أصحاب المشاريع', 'Clients BTP', 'Clients'), icon: Users };
         if (activeScreen === 'history') return { label: t('nav_history', language), icon: History };
         if (activeContractorRole === 'gerant') {
           switch (activeScreen) {
@@ -870,6 +888,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       }
       if (cat === 'agriculture_farming') {
         switch (activeScreen) {
+          case 'clients': return { label: l3('الزبائن والتعاونيات', 'Acheteurs & Coop.', 'Clients'), icon: Users };
           case 'members': return { label: l3('القطع', 'Parcelles', 'Parcels'), icon: Sprout };
           case 'scheduler': return { label: l3('المحاصيل', 'Cultures', 'Crops'), icon: Calendar };
           case 'shop':
@@ -888,6 +907,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       }
       if (isPOS) {
         switch (activeScreen) {
+          case 'clients': return { label: l3('العملاء', 'Clients', 'Clients'), icon: Users };
           case 'shop': return { label: l3('الصندوق', 'Caisse', 'Register'), icon: ShoppingBag };
           case 'scheduler': return { label: l3('المخزون', 'Stock', 'Inventory'), icon: Boxes };
           case 'registrations': return { label: l3('الطلبات', 'Commandes', 'Orders'), icon: ClipboardList };
@@ -936,6 +956,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       switch (activeScreen) {
         case 'analytics': return { label: t('nav_analytics', language), icon: BarChart2 };
         case 'members': return { label: terminology.members, icon: Users };
+        case 'clients': return { label: l3('العملاء', 'Clients', 'Clients'), icon: Users };
         case 'registrations': return { label: terminology.registration, icon: ClipboardList };
         case 'shop': return { label: terminology.shop, icon: ShoppingBag };
         case 'scheduler': return { label: terminology.scheduler, icon: Calendar };
@@ -975,6 +996,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   };
 
   return (
+    <>
     <header
       className="w-full h-full flex items-center justify-between gap-[var(--top-gap,8px)] shrink-0 select-none"
     >
@@ -1046,6 +1068,22 @@ const TopBarInner: React.FC<TopBarProps> = ({
           className="hidden sm:inline-flex !w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-full"
           title={language === 'ar' ? 'طي الشريط' : language === 'fr' ? 'Réduire' : 'Collapse'}
           aria-label="Collapse header"
+        />
+
+        {/* Universal Auto-ID Camera / NFC / RFID Scanner */}
+        <LiveIconButton
+          icon={<QrCode size={18} strokeWidth={1.5} />}
+          tone="ghost"
+          onClick={() => setIsUniversalScannerOpen(true)}
+          className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-full"
+          title={
+            language === 'ar'
+              ? 'الماسح الشامل (QR / باركود / NFC / RFID)'
+              : language === 'fr'
+              ? 'Scanner Universel (QR / Code-barres / NFC / RFID)'
+              : 'Universal Scanner (QR / Barcode / NFC / RFID)'
+          }
+          aria-label="Open universal Auto-ID scanner"
         />
 
         {/* Sync / Refresh Button */}
@@ -1235,6 +1273,13 @@ const TopBarInner: React.FC<TopBarProps> = ({
       </div>
 
     </header>
+    {isUniversalScannerOpen && (
+      <UniversalCameraScannerModal
+        isOpen={isUniversalScannerOpen}
+        onClose={() => setIsUniversalScannerOpen(false)}
+      />
+    )}
+    </>
   );
 };
 
