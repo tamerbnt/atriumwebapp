@@ -15,6 +15,8 @@ import {
   Wrench,
   Check,
   Plus,
+  QrCode,
+  Printer,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -39,6 +41,8 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { ContractorProjectModal } from './ContractorProjectModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -149,6 +153,9 @@ export const ContractorSitesView: React.FC = () => {
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('dossier');
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
+  const [siteBadgeSubject, setSiteBadgeSubject] = useState<ClientSmartPassSubject | null>(null);
+  const [siteBadgeBatch, setSiteBadgeBatch] = useState<ClientSmartPassSubject[] | undefined>(undefined);
+  const [equipmentLabelTargets, setEquipmentLabelTargets] = useState<BarcodeLabelTarget[] | null>(null);
 
   // Quick sub-forms for BTP Depth entities
   const [newTenderTitle, setNewTenderTitle] = useState('');
@@ -640,6 +647,82 @@ export const ContractorSitesView: React.FC = () => {
     [setSelectedProjectId]
   );
 
+  const openProjectSiteBadges = useCallback(
+    (p: ContractorProject) => {
+      const workerSubjects: ClientSmartPassSubject[] = dailyWorkerPayrolls
+        .filter((w) => w.projectId === p.id)
+        .map((w) => ({
+          id: w.id,
+          vertical: 'construction_contractor',
+          businessId: p.businessId,
+          branchName: p.siteLocation,
+          fullName: w.workerName,
+          roleLabel: w.tradeRole || (isAr ? 'عامل ورشة' : 'Ouvrier Chantier'),
+          subtitle: `${p.projectCode} · ${p.projectName}`,
+          codeNumber: `${p.projectCode}-${w.id.slice(-4).toUpperCase()}`,
+          qrToken: `ATRIUM:STF:${w.id}:${p.projectCode}`,
+          statusLabel: p.status,
+        }));
+      const equipSubjects: ClientSmartPassSubject[] = equipmentLogs
+        .filter((e) => e.projectId === p.id)
+        .map((e) => ({
+          id: e.id,
+          vertical: 'construction_contractor',
+          businessId: p.businessId,
+          branchName: p.siteLocation,
+          fullName: e.equipmentName || e.equipmentCategory || p.projectName,
+          roleLabel: isAr ? 'عتاد / آلية' : isEn ? 'Site Equipment' : 'Engin / Équipement BTP',
+          subtitle: `${p.projectCode} · ${e.operatorName || p.supervisorName || 'Parc'}`,
+          codeNumber: e.matriculeNumber || e.id.toUpperCase(),
+          qrToken: `ATRIUM:ASSET:${e.matriculeNumber || e.id}:${p.projectCode}`,
+          statusLabel: 'Actif',
+        }));
+      const leadSubject: ClientSmartPassSubject = {
+        id: p.id,
+        vertical: 'construction_contractor',
+        businessId: p.businessId,
+        branchName: p.siteLocation,
+        fullName: p.supervisorName || p.projectName,
+        roleLabel: isAr ? 'بطاقة ورشة / مسؤول' : isEn ? 'Site Supervisor Badge' : 'Badge Chantier / Conducteur',
+        subtitle: `${p.projectCode} · ${p.projectName}`,
+        codeNumber: p.projectCode,
+        qrToken: `ATRIUM:ASSET:${p.projectCode}:${p.id}`,
+        statusLabel: p.status,
+      };
+      setSiteBadgeSubject(leadSubject);
+      setSiteBadgeBatch([leadSubject, ...workerSubjects, ...equipSubjects]);
+    },
+    [dailyWorkerPayrolls, equipmentLogs, isAr, isEn]
+  );
+
+  const openProjectEquipmentLabels = useCallback(
+    (p: ContractorProject) => {
+      const siteEquips = equipmentLogs.filter((e) => e.projectId === p.id);
+      const targets: BarcodeLabelTarget[] =
+        siteEquips.length > 0
+          ? siteEquips.map((e) => ({
+              code: e.matriculeNumber || e.id.slice(0, 10).toUpperCase(),
+              productName: e.equipmentName || e.equipmentCategory || 'Engin Chantier',
+              sku: p.projectCode,
+              subtitle: `${p.projectCode} · ${e.operatorName || p.siteLocation}`,
+              tokenType: 'asset',
+              verifyToken: `ATRIUM:ASSET:${e.matriculeNumber || e.id}:${p.projectCode}`,
+            }))
+          : [
+              {
+                code: p.projectCode,
+                productName: p.projectName,
+                sku: p.projectCode,
+                subtitle: `${p.siteLocation} · ${p.supervisorName}`,
+                tokenType: 'asset',
+                verifyToken: `ATRIUM:ASSET:${p.projectCode}:${p.id}`,
+              },
+            ];
+      setEquipmentLabelTargets(targets);
+    },
+    [equipmentLogs]
+  );
+
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (filterStatus !== 'All') count += 1;
@@ -956,6 +1039,28 @@ export const ContractorSitesView: React.FC = () => {
       <ScreenHeaderBar
         icon={<HardHat size={22} />}
         title={isAr ? 'الورشات' : isEn ? 'Sites' : 'Chantiers'}
+        secondaryActions={
+          projects.length > 0 ? (
+            <div className="flex items-center gap-2">
+              <Button
+                size={36}
+                tone="soft"
+                leading={<QrCode size={14} />}
+                onClick={() => openProjectSiteBadges(activeProject || projects[0])}
+              >
+                {isAr ? 'شارات NFC للورشة' : isEn ? 'NFC Site Badges' : 'Badges NFC'}
+              </Button>
+              <Button
+                size={36}
+                tone="soft"
+                leading={<Printer size={14} />}
+                onClick={() => openProjectEquipmentLabels(activeProject || projects[0])}
+              >
+                {isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Engins'}
+              </Button>
+            </div>
+          ) : undefined
+        }
         primaryAction={{
           label: isAr ? 'ورشة جديدة' : isEn ? 'New Site' : 'Nouveau Chantier',
           onClick: handleOpenAdd,
@@ -1378,6 +1483,18 @@ export const ContractorSitesView: React.FC = () => {
               icon: <TrendingUp size={14} />,
               onClick: () => handleQuickProgress(p),
             },
+            {
+              id: 'nfc_badges',
+              label: isAr ? 'شارة NFC للورشة' : isEn ? 'Site NFC Badge' : 'Badge NFC Chantier',
+              icon: <QrCode size={14} />,
+              onClick: () => openProjectSiteBadges(p),
+            },
+            {
+              id: 'equip_tags',
+              label: isAr ? 'ملصقات العتاد' : isEn ? 'Equipment Tags' : 'Tags Équipements',
+              icon: <Printer size={14} />,
+              onClick: () => openProjectEquipmentLabels(p),
+            },
           ]}
         />
       </ScreenPod>
@@ -1600,6 +1717,18 @@ export const ContractorSitesView: React.FC = () => {
                       onClick: () => handleEdit(p),
                     },
                     {
+                      id: 'nfc_badge',
+                      label: isAr ? 'شارة NFC' : 'Badge NFC',
+                      icon: <QrCode className="w-[18px] h-[18px]" />,
+                      onClick: () => openProjectSiteBadges(p),
+                    },
+                    {
+                      id: 'equip_labels',
+                      label: isAr ? 'ملصقات العتاد' : 'Tags Engins',
+                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      onClick: () => openProjectEquipmentLabels(p),
+                    },
+                    {
                       id: 'pin',
                       label: pinnedIds.has(p.id) ? 'Désépingler' : 'Épingler',
                       icon: <Pin className="w-[18px] h-[18px]" />,
@@ -1666,6 +1795,28 @@ export const ContractorSitesView: React.FC = () => {
           setProjectToEdit(null);
         }}
         initialData={projectToEdit}
+      />
+
+      {siteBadgeSubject && (
+        <ClientSmartPassModal
+          isOpen={Boolean(siteBadgeSubject)}
+          onClose={() => {
+            setSiteBadgeSubject(null);
+            setSiteBadgeBatch(undefined);
+          }}
+          subject={siteBadgeSubject}
+          subjects={siteBadgeBatch}
+          locale={language}
+          showToast={(msg) => showToast(msg, 'info')}
+        />
+      )}
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(equipmentLabelTargets)}
+        onClose={() => setEquipmentLabelTargets(null)}
+        targets={equipmentLabelTargets || []}
+        defaultFormat="50x30"
+        language={language}
       />
     </div>
   );

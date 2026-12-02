@@ -36,6 +36,7 @@ interface WmsBarcodePrintModalProps {
   target?: BarcodeLabelTarget | null;
   targets?: BarcodeLabelTarget[];
   defaultFormat?: '40x25' | '50x30' | '80mm' | '100x150' | 'a4_grid';
+  language?: string;
 }
 
 function resolveDefaultLabelFormat(

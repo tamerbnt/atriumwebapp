@@ -41,12 +41,13 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
   language,
 }) => {
   const slip = useRetainedModalValue(isOpen ? rawSlip : null);
-  const { storeBusinessName, storeAddress, storeFiscalProfile } = useAtriumSelector(
+  const { storeBusinessId, storeBusinessName, storeAddress, storeFiscalProfile } = useAtriumSelector(
     (s) => {
       const biz = selectCurrentBusinessFromState(s);
       const branch = selectCurrentBranchFromState(s);
       const cfg = selectCurrentBusinessConfigFromState(s);
       return {
+        storeBusinessId: biz?.id || 'default',
         storeBusinessName: biz?.name || '',
         storeAddress: branch?.address || biz?.address || '',
         storeFiscalProfile: cfg?.fiscalProfile,
@@ -73,7 +74,7 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
     let active = true;
     void signAutoIdWithServer({
       tokenType: 'staff',
-      businessId: slip.businessId || 'default',
+      businessId: storeBusinessId,
       entityId: slip.receiptNumber || slip.id,
       subjectId: slip.staffId,
       issuerName: resolvedBusinessName,

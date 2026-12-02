@@ -870,7 +870,7 @@ export default function App() {
       }
 
       if (routedScreen && activeScreenRef.current !== routedScreen) {
-        setScreenAction(routedScreen);
+        setScreenAction(routedScreen as Parameters<typeof setScreenAction>[0]);
       }
       if (targetId) {
         const dispatchEntityFocus = () => {
@@ -2018,7 +2018,7 @@ export default function App() {
               const tok = verifyParamToken;
               clearVerifyParam();
               window.setTimeout(() => {
-                emitScanEvent(tok, 'qr_camera');
+                emitScanEvent(tok, 'camera');
               }, 120);
             }}
           />

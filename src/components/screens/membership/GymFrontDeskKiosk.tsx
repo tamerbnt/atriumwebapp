@@ -1201,20 +1201,21 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       <KineticModalShell
         isOpen={Boolean(lastPrintedTicket)}
         onClose={() => setLastPrintedTicket(null)}
-        maxWidthClass="max-w-sm"
+        isPrintModal={true}
+        maxWidthClass="max-w-sm print:max-w-none"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-[#1F1D1B]/45 print:bg-white print:p-0 print:static print:z-auto"
       >
         {retainedLastPrintedTicket && (
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center max-h-[92vh] overflow-y-auto"
+            className="printable-document print-format-80mm bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible"
           >
             <div
               data-sq="tile-lg"
               data-sq-border="none"
-              className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 mx-auto flex items-center justify-center mb-3"
+              className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 mx-auto flex items-center justify-center mb-3 print:hidden"
             >
               <CheckCircle2 size={24} />
             </div>
@@ -1254,7 +1255,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                 </span>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 print:hidden">
               <button
                 type="button"
                 data-no-liquid="true"

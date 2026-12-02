@@ -2564,7 +2564,7 @@ export const PosInventoryView: React.FC<any> = () => {
           setBarcodePrintTargets(null);
         }}
         target={barcodePrintTarget}
-        targets={barcodePrintTargets}
+        targets={barcodePrintTargets || undefined}
       />
     </div>
   );

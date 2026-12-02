@@ -1726,7 +1726,7 @@ export const PosOrdersView: React.FC = () => {
                       barcodeValue: receiptCode,
                       barcodeFormat: 'code128',
                     });
-                    downloadBlobFile(`ticket_${receiptCode}.png`, blob);
+                    downloadBlobFile(blob, `ticket_${receiptCode}.png`);
                   }}
                 >
                   PNG
@@ -1745,7 +1745,7 @@ export const PosOrdersView: React.FC = () => {
                       barcodeValue: receiptCode,
                       barcodeFormat: 'code128',
                     });
-                    downloadBlobFile(`ticket_${receiptCode}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `ticket_${receiptCode}.svg`);
                   }}
                 >
                   SVG

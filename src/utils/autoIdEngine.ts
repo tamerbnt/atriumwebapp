@@ -530,13 +530,13 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
 export function buildClientQrPassPayload(params: {
   vertical: string;
   clientId: string;
-  businessId: string;
+  businessId?: string;
   existingToken?: string;
 }): string {
   if (params.existingToken && params.existingToken.trim().length > 0) {
     return params.existingToken.trim();
   }
-  return `ATRIUM:CLI:${params.vertical}:${params.clientId}:${params.businessId.slice(0, 8)}`;
+  return `ATRIUM:CLI:${params.vertical}:${params.clientId}:${(params.businessId || 'default').slice(0, 8)}`;
 }
 
 export async function signAutoIdWithServer(params: {
@@ -627,6 +627,7 @@ export function exportCompositeCardSvgMarkup(params: {
   title: string;
   subtitle?: string;
   badgeText?: string;
+  codeLabel?: string;
   metaLines?: string[];
   qrValue?: string;
   barcodeValue?: string;
@@ -684,7 +685,8 @@ export function exportCompositeCardSvgMarkup(params: {
     )
     .join('\n');
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">\n<rect width="${w}" height="${h}" rx="18" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="2"/>\n<text x="32" y="42" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#BF431F">${escapeXml((params.subtitle || 'ATRIUM AUTO-ID').slice(0, 64))}</text>\n<text x="32" y="74" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#1C1917">${escapeXml(params.title.slice(0, 44))}</text>\n${params.badgeText ? `<text x="${w - 32}" y="42" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#096B40">${escapeXml(params.badgeText)}</text>` : ''}\n<line x1="32" y1="88" x2="${w - 32}" y2="88" stroke="#E7E5E4" stroke-width="1"/>\n${metaXml}\n${qrRects.join('\n')}\n${barcodeSvgNodes.join('\n')}\n${params.footerText ? `<text x="32" y="${h - 16}" font-family="ui-monospace, monospace" font-size="11" fill="#78716C">${escapeXml(params.footerText.slice(0, 86))}</text>` : ''}\n</svg>`;
+  const effectiveBadge = params.badgeText || params.codeLabel;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">\n<rect width="${w}" height="${h}" rx="18" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="2"/>\n<text x="32" y="42" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#BF431F">${escapeXml((params.subtitle || 'ATRIUM AUTO-ID').slice(0, 64))}</text>\n<text x="32" y="74" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#1C1917">${escapeXml(params.title.slice(0, 44))}</text>\n${effectiveBadge ? `<text x="${w - 32}" y="42" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#096B40">${escapeXml(effectiveBadge)}</text>` : ''}\n<line x1="32" y1="88" x2="${w - 32}" y2="88" stroke="#E7E5E4" stroke-width="1"/>\n${metaXml}\n${qrRects.join('\n')}\n${barcodeSvgNodes.join('\n')}\n${params.footerText ? `<text x="32" y="${h - 16}" font-family="ui-monospace, monospace" font-size="11" fill="#78716C">${escapeXml(params.footerText.slice(0, 86))}</text>` : ''}\n</svg>`;
 }
 
 export async function renderSvgMarkupToPngBlob(svgMarkup: string, width = 1024, height = 640): Promise<Blob> {
@@ -725,6 +727,7 @@ export async function renderCardOrLabelPngBlob(params: {
   title: string;
   subtitle?: string;
   badgeText?: string;
+  codeLabel?: string;
   metaLines?: string[];
   qrValue?: string;
   barcodeValue?: string;
@@ -753,11 +756,12 @@ export async function renderCardOrLabelPngBlob(params: {
   ctx.font = '700 20px system-ui, -apple-system, sans-serif';
   ctx.fillText((params.subtitle || 'ATRIUM AUTO-ID').slice(0, 62), 44, 58);
 
-  if (params.badgeText) {
+  const effectiveBadge = params.badgeText || params.codeLabel;
+  if (effectiveBadge) {
     ctx.fillStyle = '#096B40';
     ctx.font = '700 18px ui-monospace, monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(params.badgeText.slice(0, 24), w - 44, 58);
+    ctx.fillText(effectiveBadge.slice(0, 24), w - 44, 58);
     ctx.textAlign = 'left';
   }
 

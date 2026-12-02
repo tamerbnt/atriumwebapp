@@ -1555,7 +1555,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                     icon={<Share2 size={13} />}
                     onClick={() => setShareBookingOpen(true)}
                   >
-                    {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                    {isAr ? 'مشاركة' : language === 'en' ? 'Share' : 'Partager'}
                   </AtriumButton>
                 </div>
                 <button

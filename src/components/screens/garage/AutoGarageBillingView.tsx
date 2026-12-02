@@ -2065,7 +2065,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       barcodeValue: retainedPrintInvoice.invoiceNumber,
                       barcodeFormat: 'code128',
                     });
-                    downloadBlobFile(`${retainedPrintInvoice.invoiceNumber}.png`, blob);
+                    downloadBlobFile(blob, `${retainedPrintInvoice.invoiceNumber}.png`);
                   }}
                 >
                   PNG
@@ -2081,7 +2081,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       barcodeValue: retainedPrintInvoice.invoiceNumber,
                       barcodeFormat: 'code128',
                     });
-                    downloadBlobFile(`${retainedPrintInvoice.invoiceNumber}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `${retainedPrintInvoice.invoiceNumber}.svg`);
                   }}
                 >
                   SVG

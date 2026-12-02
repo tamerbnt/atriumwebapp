@@ -49,7 +49,8 @@ const TOKEN_TYPE_LABELS: Record<
 function maskEntityReference(raw?: string): string {
   if (!raw) return '—';
   const clean = raw.trim();
-  if (clean.length <= 12) return clean;
+  if (clean.length <= 4) return '••••';
+  if (clean.length <= 12) return `${clean.slice(0, 3)}···${clean.slice(-2)}`;
   return `${clean.slice(0, 6)}···${clean.slice(-4)}`;
 }
 
@@ -285,7 +286,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
 
             <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white p-2.5">
               <StandardBarcodeSvg
-                value={serverResult?.payload?.e || parsed.entityId || parsed.raw.slice(0, 24)}
+                value={maskEntityReference(serverResult?.payload?.e || parsed.entityId || parsed.raw.slice(0, 24))}
                 height={34}
               />
             </div>
@@ -300,7 +301,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
           </div>
 
           <div className="flex flex-col items-center gap-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-white p-3">
-            <IsoQrSvg value={verifyUrl} className="w-40 h-40" />
+            <IsoQrSvg value={verifyUrl} ariaLabel={typeLabel} className="w-40 h-40" />
             <span className="text-[10px] font-mono text-stone-500 text-center break-all line-clamp-2">
               {maskEntityReference(parsed.raw)}
             </span>

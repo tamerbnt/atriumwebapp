@@ -1545,7 +1545,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       barcodeValue: retainedOrderForFiche.orderNumber,
                       barcodeFormat: 'code128',
                     });
-                    downloadBlobFile(`${retainedOrderForFiche.orderNumber}-fiche.png`, blob);
+                    downloadBlobFile(blob, `${retainedOrderForFiche.orderNumber}-fiche.png`);
                   }}
                 >
                   PNG
@@ -1563,7 +1563,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                       barcodeValue: retainedOrderForFiche.orderNumber,
                       barcodeFormat: 'code128',
                     });
-                    downloadBlobFile(`${retainedOrderForFiche.orderNumber}-fiche.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `${retainedOrderForFiche.orderNumber}-fiche.svg`);
                   }}
                 >
                   SVG

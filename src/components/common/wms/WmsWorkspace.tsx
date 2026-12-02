@@ -1312,7 +1312,7 @@ export const WmsWorkspace: React.FC = () => {
           setBatchPrintTargets(null);
         }}
         target={printTarget}
-        targets={batchPrintTargets}
+        targets={batchPrintTargets || undefined}
       />
     </div>
   );

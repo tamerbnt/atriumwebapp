@@ -500,5 +500,93 @@ describe('Phase 6 — Enterprise 16-Category CRM & End-to-End Auto-ID', () => {
     expect(html).toContain('Open in workspace');
     expect(html).not.toContain('ord_8812345');
   });
+
+  it('renders QuittanceModal, MedicalOrdonnancePersonalizerModal, ContractorSitesView, AgricultureHarvestView, and ProjectComptaView with Auto-ID & print isolation', async () => {
+    setLanguageAction('fr');
+    const [
+      { QuittanceModal },
+      { MedicalOrdonnancePersonalizerModal },
+      { ContractorSitesView },
+      { AgricultureHarvestView },
+      { ProjectComptaView },
+    ] = await Promise.all([
+      import('../../components/screens/realestate/QuittanceModal'),
+      import('../../components/screens/medical/MedicalOrdonnancePersonalizerModal'),
+      import('../../components/screens/contractor/ContractorSitesView'),
+      import('../../components/screens/agriculture/AgricultureHarvestView'),
+      import('../../components/screens/project/ProjectComptaView'),
+    ]);
+
+    const lease = {
+      id: 'lease_auto_1',
+      accountId: 'acc_1',
+      businessId: 'biz_1',
+      branchId: 'br_1',
+      staffId: 'st_1',
+      propertyId: 'prop_1',
+      propertyTitle: 'Appartement F4 Hydra',
+      tenantName: 'SARL Atlas Conseil',
+      tenantPhone: '0550778899',
+      monthlyRentDzd: 120000,
+      securityDepositDzd: 240000,
+      startDate: '2026-01-01',
+      endDate: '2027-01-01',
+      status: 'Active' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    const quittanceHtml = renderToStaticMarkup(
+      <QuittanceModal
+        isOpen={true}
+        onClose={() => {}}
+        onSave={() => {}}
+        leases={[lease]}
+        selectedLease={lease}
+      />
+    );
+    expect(quittanceHtml).toContain('data-print-modal="true"');
+    expect(quittanceHtml).toContain('printable-document');
+    expect(quittanceHtml).toContain('verify=ATRIUM%3AINV%3AQTC%3Alease_auto_1');
+    expect(quittanceHtml).toContain('[CODE128]');
+    expect(quittanceHtml).toContain('PNG');
+    expect(quittanceHtml).toContain('SVG');
+    expect(quittanceHtml).toContain('Partager');
+
+    const ordonnanceHtml = renderToStaticMarkup(
+      <MedicalOrdonnancePersonalizerModal
+        isOpen={true}
+        onClose={() => {}}
+        practitioners={[
+          {
+            id: 'doc_1',
+            fullName: 'Dr. Amel Bensaid',
+            specialty: 'Cardiologie',
+            department: 'Cardiologie',
+            licenseNumber: '16/1234',
+            phone: '0550112233',
+            commissionRatePercent: 0,
+            isAvailable: true,
+            roomNumber: 'Cab 2',
+            color: '#0D9488',
+          },
+        ]}
+        doctorConfigs={{}}
+        onSaveConfig={() => {}}
+      />
+    );
+    expect(ordonnanceHtml).toContain('data-print-modal="true"');
+    expect(ordonnanceHtml).toContain('printable-document');
+    expect(ordonnanceHtml).toContain('Imprimer');
+
+    const sitesHtml = renderToStaticMarkup(<ContractorSitesView />);
+    expect(sitesHtml).toContain('Chantiers');
+
+    const harvestHtml = renderToStaticMarkup(<AgricultureHarvestView />);
+    expect(harvestHtml).toContain('Récoltes');
+
+    const comptaHtml = renderToStaticMarkup(<ProjectComptaView />);
+    expect(comptaHtml.length).toBeGreaterThan(200);
+  });
 });
+
 

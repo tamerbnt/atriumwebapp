@@ -9,7 +9,7 @@ import {
 export type ScanChannel = 'hid_wedge' | 'camera' | 'web_nfc' | 'web_serial' | 'manual';
 
 export interface ScanLookupHit {
-  kind: 'client' | 'product' | 'lot' | 'parcel' | 'vehicle' | 'asset' | 'document';
+  kind: 'client' | 'product' | 'lot' | 'parcel' | 'vehicle' | 'asset' | 'document' | 'staff';
   id: string;
   vertical?: string;
   entityType?: string;
@@ -159,7 +159,8 @@ function normalizeLookupKind(raw?: string): ScanLookupHit['kind'] {
     raw === 'parcel' ||
     raw === 'vehicle' ||
     raw === 'asset' ||
-    raw === 'document'
+    raw === 'document' ||
+    raw === 'staff'
   ) {
     return raw;
   }

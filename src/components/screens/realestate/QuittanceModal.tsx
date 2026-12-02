@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Receipt, Printer, Stamp } from 'lucide-react';
+import { X, Receipt, Printer, Stamp, Download, FileCode2, Share2 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -15,6 +15,15 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { KineticModalShell } from '../../ui/kinetic';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface QuittanceModalProps {
   isOpen: boolean;
@@ -46,6 +55,8 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const [paidOverrideDzd, setPaidOverrideDzd] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Cheque' | 'Virement' | 'BaridiMob'>('Cash');
   const [notes, setNotes] = useState('');
+  const [signedToken, setSignedToken] = useState<string>('');
+  const [shareOpen, setShareOpen] = useState(false);
 
   const {
     account,
@@ -69,6 +80,12 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const isEn = language === 'en';
   const cashierStaffName = currentUser?.fullName || 'Agent Gestion';
 
+  const previewQuittanceCode = formatRealEstateSequentialCode(
+    'QTC',
+    existingQuittances.map((q) => q.quittanceNumber),
+    Number(periodYear) || new Date().getFullYear()
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     const nextLeaseId = selectedLease?.id || activeLeases[0]?.id || '';
@@ -82,7 +99,28 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
     setPaidOverrideDzd('');
     setPaymentMethod('Cash');
     setNotes('');
+    setSignedToken('');
   }, [isOpen, selectedLease]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const bizId = activeLease?.businessId || currentBusiness?.id || 'default';
+    void signAutoIdWithServer({
+      tokenType: 'inv',
+      businessId: bizId,
+      entityId: previewQuittanceCode,
+      subjectId: activeLease?.id || 'lease',
+      issuerName: currentBusiness?.name || 'ATRIUM IMMOBILIER',
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedToken(res.token);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeLease?.id, activeLease?.businessId, currentBusiness?.id, currentBusiness?.name, previewQuittanceCode]);
 
   const handleLeaseChange = (newLeaseId: string) => {
     setLeaseId(newLeaseId);
@@ -188,15 +226,37 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
     'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
   ];
 
+  const quittanceToken =
+    signedToken || `ATRIUM:INV:QTC:${activeLease?.id || 'lease'}:${previewQuittanceCode}`;
+  const quittanceVerifyUrl = buildVerificationUrl(quittanceToken);
+
+  const buildQuittanceCardParams = () => ({
+    title: `Quittance ${previewQuittanceCode}`,
+    subtitle: currentBusiness?.name || 'ATRIUM IMMOBILIER',
+    badgeText: `${partialCalc.totalCollectedWithTimbreDzd.toLocaleString()} DZD`,
+    metaLines: [
+      `Bien: ${activeLease?.propertyTitle || 'Appartement en Gestion'}`,
+      `Locataire: ${activeLease?.tenantName || 'Locataire'} · Période: ${monthNames[Math.max(0, periodMonth - 1)] || periodMonth} ${periodYear}`,
+      `Mode: ${paymentMethod} · Timbre: ${partialCalc.timbreFiscalDzd.toLocaleString()} DZD`,
+      `Net Bailleur: ${netDisbursedToOwnerDzd.toLocaleString()} DZD`,
+    ],
+    qrValue: quittanceVerifyUrl,
+    barcodeValue: previewQuittanceCode,
+    barcodeFormat: 'code128' as const,
+    footerText: quittanceVerifyUrl,
+  });
+
   return (
+    <>
     <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
+      isPrintModal={true}
       maxWidthClass="max-w-2xl"
       scrimClassName="bg-black/60"
       ariaLabel="Encaissement & Quittance de Loyer"
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
+      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold">
@@ -204,18 +264,57 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             </div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'تحصيل وإصدار وصل الإيجار' : isEn ? 'Rent Collection & Receipt' : 'Encaissement & Quittance de Loyer'}</h2>
+              <p className="t-cap text-black/60 dark:text-white/60 tabular-nums">{previewQuittanceCode}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fermer"
-            data-sq="ctl-sm"
-            data-sq-border="none"
-            className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 print:hidden">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<Download size={13} />}
+              onClick={() => void renderCardOrLabelPngBlob(buildQuittanceCardParams()).then((b) => downloadBlobFile(b, `${previewQuittanceCode.toLowerCase()}.png`))}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<FileCode2 size={13} />}
+              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildQuittanceCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${previewQuittanceCode.toLowerCase()}.svg`)}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<Share2 size={13} />}
+              onClick={() => setShareOpen(true)}
+            >
+              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<Printer size={13} />}
+              onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
+            >
+              {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
+            </AtriumButton>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer"
+              data-sq="ctl-sm"
+              data-sq-border="none"
+              className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -286,9 +385,9 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             />
           </div>
 
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+          <div data-sq="card" data-sq-border="none" className="printable-document p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
             <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75">
-              <span>Décompte Légal de la Quittance</span>
+              <span>Décompte Légal de la Quittance · {previewQuittanceCode}</span>
               <span className="flex items-center gap-1 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
                 <Stamp className="w-3.5 h-3.5" />
                 <span>Code du Timbre Art. 317</span>
@@ -327,25 +426,60 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               <span>Commission Agence ({managementRate}% + TVA {configuredTvaRate}%): <strong className="text-black dark:text-white">{(agencyCommissionFeeDzd + agencyCommissionTvaDzd).toLocaleString()} DZD</strong></span>
               <span>Reversé au Propriétaire: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{netDisbursedToOwnerDzd.toLocaleString()} DZD</strong></span>
             </div>
+
+            <div className="flex items-center justify-between gap-4 pt-2 border-t border-[var(--atr-divider)]">
+              <div className="min-w-0 flex-1 bg-white p-2 rounded-lg border border-black/10">
+                <StandardBarcodeSvg
+                  value={previewQuittanceCode}
+                  format="code128"
+                  height={28}
+                  className="w-full h-7"
+                />
+              </div>
+              <div className="p-1 rounded-lg bg-white border border-black/10 shrink-0">
+                <IsoQrSvg
+                  value={quittanceVerifyUrl}
+                  sizePx={56}
+                  className="w-14 h-14"
+                />
+              </div>
+            </div>
           </div>
 
-          <LabelInput
-            label="Notes de Paiement & Référence Reçu"
-            value={notes}
-            onChange={setNotes}
-            placeholder="Ex: Paiement reçu en agence le 02 du mois, aucun arriéré restant..."
-          />
+          <div className="print:hidden space-y-4">
+            <LabelInput
+              label="Notes de Paiement & Référence Reçu"
+              value={notes}
+              onChange={setNotes}
+              placeholder="Ex: Paiement reçu en agence le 02 du mois, aucun arriéré restant..."
+            />
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--atr-divider)]">
-            <AtriumButton variant="secondary" onClick={onClose} type="button">
-              Annuler
-            </AtriumButton>
-            <AtriumButton variant="primary" icon={<Printer size={14} />} type="submit">
-              {partialCalc.isPartial ? 'Encaisser Paiement Partiel' : 'Encaisser & Émettre Quittance'}
-            </AtriumButton>
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--atr-divider)]">
+              <AtriumButton variant="secondary" onClick={onClose} type="button">
+                Annuler
+              </AtriumButton>
+              <AtriumButton variant="primary" icon={<Printer size={14} />} type="submit">
+                {partialCalc.isPartial ? 'Encaisser Paiement Partiel' : 'Encaisser & Émettre Quittance'}
+              </AtriumButton>
+            </div>
           </div>
         </form>
       </div>
     </KineticModalShell>
+    <ShareArtifactModal
+      isOpen={shareOpen}
+      onClose={() => setShareOpen(false)}
+      language={language}
+      title={`Quittance ${previewQuittanceCode} · ${activeLease?.tenantName || 'Locataire'}`}
+      subtitle={`${activeLease?.propertyTitle || ''} · ${monthNames[Math.max(0, periodMonth - 1)] || periodMonth} ${periodYear}`}
+      shareText={`Atrium Immobilier — Quittance de Loyer ${previewQuittanceCode}\nBien: ${activeLease?.propertyTitle || ''}\nLocataire: ${activeLease?.tenantName || ''}\nMontant encaissé: ${partialCalc.totalCollectedWithTimbreDzd.toLocaleString()} DZD (${paymentMethod})`}
+      verifyUrl={quittanceVerifyUrl}
+      qrValue={quittanceVerifyUrl}
+      pngBlobFactory={() => renderCardOrLabelPngBlob(buildQuittanceCardParams())}
+      svgMarkup={exportCompositeCardSvgMarkup(buildQuittanceCardParams())}
+      filenameBase={previewQuittanceCode.toLowerCase()}
+      recipientPhone={activeLease?.tenantPhone}
+    />
+    </>
   );
 };

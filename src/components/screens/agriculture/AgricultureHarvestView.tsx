@@ -16,6 +16,8 @@ import {
   Package,
   AlertTriangle,
   Trash2,
+  QrCode,
+  Nfc,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -43,6 +45,8 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -120,6 +124,8 @@ export const AgricultureHarvestView: React.FC = () => {
 
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [ticketForPrint, setTicketForPrint] = useState<AgriHarvestTicket | null>(null);
+  const [crateLabelTargets, setCrateLabelTargets] = useState<BarcodeLabelTarget[] | null>(null);
+  const [nfcBadgeSubject, setNfcBadgeSubject] = useState<ClientSmartPassSubject | null>(null);
 
   const playTallyBeep = useCallback(() => {
     try {
@@ -1020,6 +1026,44 @@ export const AgricultureHarvestView: React.FC = () => {
             ? 'Attendance'
             : 'Pointage'
         }
+        secondaryActions={
+          sortedTickets.length > 0 || stockItems.length > 0 ? (
+            <AtriumButton
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<QrCode size={14} />}
+              onClick={() => {
+                if (activeMode === 'stock' && stockItems.length > 0) {
+                  setCrateLabelTargets(
+                    stockItems.map((item) => ({
+                      code: item.id.slice(0, 12).toUpperCase(),
+                      productName: item.name,
+                      sku: item.category,
+                      subtitle: `${item.stockQuantity} ${item.unit}`,
+                      tokenType: 'lot',
+                      verifyToken: `ATRIUM:LOT:${item.id}:${item.category}`,
+                    }))
+                  );
+                } else {
+                  const list = sortedTickets.length > 0 ? sortedTickets : harvestTickets;
+                  setCrateLabelTargets(
+                    list.map((t) => ({
+                      code: t.ticketNumber,
+                      productName: t.cropDesignation,
+                      lotNumber: t.ticketNumber,
+                      subtitle: `${t.netWeightKg.toLocaleString()} Kg · ${t.cratesCount ?? t.crateCount ?? 0} caisses · ${t.destinationWholesaleMarket}`,
+                      tokenType: 'lot',
+                      verifyToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
+                    }))
+                  );
+                }
+              }}
+            >
+              {isAr ? 'ملصقات الصناديق' : isEn ? 'Crate Labels' : 'Étiquettes Caisses'}
+            </AtriumButton>
+          ) : undefined
+        }
         primaryAction={{
           label:
             activeMode === 'tickets'
@@ -1288,6 +1332,38 @@ export const AgricultureHarvestView: React.FC = () => {
                 icon: <Printer size={14} />,
                 onClick: () => handlePrintTicket(t),
               },
+              {
+                id: 'crate_labels',
+                label: isAr ? 'ملصقات الصناديق' : isEn ? 'Crate Labels (40×25/A4)' : 'Étiquettes Caisses',
+                icon: <QrCode size={14} />,
+                onClick: () =>
+                  setCrateLabelTargets([
+                    {
+                      code: t.ticketNumber,
+                      productName: t.cropDesignation,
+                      lotNumber: t.ticketNumber,
+                      subtitle: `${t.netWeightKg.toLocaleString()} Kg · ${t.cratesCount ?? t.crateCount ?? 0} caisses · ${t.destinationWholesaleMarket}`,
+                      tokenType: 'lot',
+                      verifyToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
+                    },
+                  ]),
+              },
+              {
+                id: 'nfc_tag',
+                label: isAr ? 'بطاقة NFC للصندوق' : isEn ? 'NFC Crate Tag' : 'Tag NFC Caisse',
+                icon: <Nfc size={14} />,
+                onClick: () =>
+                  setNfcBadgeSubject({
+                    id: t.id,
+                    vertical: 'agriculture_farming',
+                    businessId: t.businessId || currentBusiness?.id,
+                    fullName: `${t.cropDesignation} · ${t.ticketNumber}`,
+                    roleLabel: isAr ? 'وسم صندوق الحصاد' : 'Tag NFC Lot / Caisse',
+                    subtitle: `${t.destinationWholesaleMarket} · ${t.netWeightKg.toLocaleString()} Kg`,
+                    codeNumber: t.ticketNumber,
+                    qrToken: `ATRIUM:LOT:${t.ticketNumber}:${t.id}`,
+                  }),
+              },
             ]}
           />
         ) : (
@@ -1402,7 +1478,7 @@ export const AgricultureHarvestView: React.FC = () => {
                       </span>
                     </div>
                   </div>
-                  <div className="pt-2">
+                  <div className="pt-2 space-y-2">
                     {p.isPaid ? (
                       <div
                         data-sq="ctl"
@@ -1426,6 +1502,26 @@ export const AgricultureHarvestView: React.FC = () => {
                           : `Régler ${formatMoney(p.netDueDzd, language)}`}
                       </AtriumButton>
                     )}
+                    <AtriumButton
+                      variant="outline"
+                      size="xs"
+                      className="w-full justify-center"
+                      icon={<Nfc size={12} />}
+                      onClick={() =>
+                        setNfcBadgeSubject({
+                          id: p.workerId,
+                          vertical: 'agriculture_farming',
+                          businessId: p.businessId || currentBusiness?.id,
+                          fullName: p.workerName,
+                          roleLabel: isAr ? 'شارة عامل جني NFC' : 'Badge Tâcheron NFC',
+                          subtitle: p.parcelName,
+                          codeNumber: worker?.ninOrIdCard || p.workerId,
+                          qrToken: `ATRIUM:STF:${p.workerId}:${p.parcelId || 'domaine'}`,
+                        })
+                      }
+                    >
+                      {isAr ? 'شارة NFC / QR للعامل' : isEn ? 'Worker NFC / QR Pass' : 'Badge NFC / QR Tâcheron'}
+                    </AtriumButton>
                   </div>
                 </div>
               );
@@ -1780,6 +1876,38 @@ export const AgricultureHarvestView: React.FC = () => {
                       icon: <Printer className="w-[18px] h-[18px]" />,
                       primary: true,
                       onClick: () => handlePrintTicket(ticket),
+                    },
+                    {
+                      id: 'labels',
+                      label: isAr ? 'ملصقات' : isEn ? 'Labels' : 'Étiquettes',
+                      icon: <QrCode className="w-[18px] h-[18px]" />,
+                      onClick: () =>
+                        setCrateLabelTargets([
+                          {
+                            code: ticket.ticketNumber,
+                            productName: ticket.cropDesignation,
+                            lotNumber: ticket.ticketNumber,
+                            subtitle: `${ticket.netWeightKg.toLocaleString()} Kg · ${ticket.cratesCount ?? ticket.crateCount ?? 0} caisses · ${ticket.destinationWholesaleMarket}`,
+                            tokenType: 'lot',
+                            verifyToken: `ATRIUM:LOT:${ticket.ticketNumber}:${ticket.id}`,
+                          },
+                        ]),
+                    },
+                    {
+                      id: 'nfc',
+                      label: 'Tag NFC',
+                      icon: <Nfc className="w-[18px] h-[18px]" />,
+                      onClick: () =>
+                        setNfcBadgeSubject({
+                          id: ticket.id,
+                          vertical: 'agriculture_farming',
+                          businessId: ticket.businessId || currentBusiness?.id,
+                          fullName: `${ticket.cropDesignation} · ${ticket.ticketNumber}`,
+                          roleLabel: isAr ? 'وسم صندوق الحصاد' : 'Tag NFC Lot / Caisse',
+                          subtitle: `${ticket.destinationWholesaleMarket} · ${ticket.netWeightKg.toLocaleString()} Kg`,
+                          codeNumber: ticket.ticketNumber,
+                          qrToken: `ATRIUM:LOT:${ticket.ticketNumber}:${ticket.id}`,
+                        }),
                     },
                     {
                       id: 'edit',
@@ -2229,6 +2357,24 @@ export const AgricultureHarvestView: React.FC = () => {
         onClose={() => setIsPrintModalOpen(false)}
         ticket={ticketForPrint}
       />
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(crateLabelTargets)}
+        onClose={() => setCrateLabelTargets(null)}
+        targets={crateLabelTargets || []}
+        defaultFormat="40x25"
+        language={language}
+      />
+
+      {nfcBadgeSubject && (
+        <ClientSmartPassModal
+          isOpen={Boolean(nfcBadgeSubject)}
+          onClose={() => setNfcBadgeSubject(null)}
+          subject={nfcBadgeSubject}
+          locale={language}
+          showToast={(msg) => showToast(msg, 'info')}
+        />
+      )}
     </div>
   );
 };

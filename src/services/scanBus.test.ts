@@ -101,7 +101,7 @@ test('lookupScanCode and emitScanEvent unwrap ?verify= verification URLs seamles
     receivedEntityId = ev.parsed.entityId || '';
     return true;
   });
-  const ev = emitScanEvent(verifyUrl, 'qr_camera');
+  const ev = emitScanEvent(verifyUrl, 'camera');
   unsub();
 
   assert.equal(receivedEntityId, 'cli_garage_1');

@@ -1555,7 +1555,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                             barcodeValue: order.orderNumber,
                             barcodeFormat: 'code128',
                           });
-                          downloadBlobFile(`${order.orderNumber}-job-card.png`, blob);
+                          downloadBlobFile(blob, `${order.orderNumber}-job-card.png`);
                         }}
                       >
                         PNG
@@ -1575,7 +1575,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                             barcodeValue: order.orderNumber,
                             barcodeFormat: 'code128',
                           });
-                          downloadBlobFile(`${order.orderNumber}-job-card.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                          downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `${order.orderNumber}-job-card.svg`);
                         }}
                       >
                         SVG

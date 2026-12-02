@@ -175,25 +175,20 @@ export const MedicalCertificatesView: React.FC<any> = () => {
     let cancelled = false;
     signAutoIdWithServer({
       tokenType: 'cert',
+      businessId: currentBranch?.businessId || 'biz_medical',
       entityId: certId,
-      vertical: 'medical',
-      code: targetSignCert.qrHash || certId,
-      label: targetSignCert.qrHash || 'Certificat Médical',
-      issuer: targetSignCert.doctorName,
-      status: targetSignCert.isSigned ? 'Signed' : 'Draft',
-      meta: {
-        documentType: targetSignCert.certificateType,
-        date: targetSignCert.issueDate,
-      },
-    }).then((token) => {
-      if (!cancelled && token) {
-        setSignedCertTokens((prev) => ({ ...prev, [certId]: token }));
+      subjectId: targetSignCert.qrHash || certId,
+      issuerName: targetSignCert.doctorName,
+    }).then((res) => {
+      if (!cancelled && res.token) {
+        const tok = res.token;
+        setSignedCertTokens((prev) => ({ ...prev, [certId]: tok }));
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [targetSignCert, signedCertTokens]);
+  }, [targetSignCert, signedCertTokens, currentBranch?.businessId]);
 
   const getCertVerifyUrl = useCallback(
     (cert: MedicalCertificateRecord) => {
@@ -1256,7 +1251,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                     barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
                     barcodeFormat: 'code128',
                   });
-                  downloadBlobFile(`certificat_${retainedActivePrintCert.qrHash}.png`, blob);
+                  downloadBlobFile(blob, `certificat_${retainedActivePrintCert.qrHash}.png`);
                 }}
               >
                 PNG
@@ -1275,7 +1270,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                     barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
                     barcodeFormat: 'code128',
                   });
-                  downloadBlobFile(`certificat_${retainedActivePrintCert.qrHash}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                  downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `certificat_${retainedActivePrintCert.qrHash}.svg`);
                 }}
               >
                 SVG

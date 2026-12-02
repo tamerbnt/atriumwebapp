@@ -1063,20 +1063,21 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       <KineticModalShell
         isOpen={Boolean(lastReceipt)}
         onClose={() => setLastReceipt(null)}
-        maxWidthClass="max-w-sm"
+        isPrintModal={true}
+        maxWidthClass="max-w-sm print:max-w-none"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-[#1F1D1B]/45 print:bg-white print:p-0 print:static print:z-auto"
       >
         {retainedReceipt && (
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center"
+            className="printable-document print-format-80mm bg-white dark:bg-[#262422] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center"
           >
             <div
               data-sq="tile-lg"
               data-sq-border="none"
-              className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 mx-auto flex items-center justify-center mb-3"
+              className="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 mx-auto flex items-center justify-center mb-3 print:hidden"
             >
               <CheckCircle2 size={24} />
             </div>
@@ -1104,7 +1105,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 </span>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
               <Button
                 type="button"
                 tone="soft"

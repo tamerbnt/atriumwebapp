@@ -9,6 +9,7 @@ import {
   Eye,
   QrCode,
   Share2,
+  Printer,
 } from 'lucide-react';
 import {
   showToast,
@@ -31,6 +32,7 @@ import { RealEstateTradeModesPanel } from './RealEstateTradeModesPanel';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import {
   buildVerificationUrl,
   downloadBlobFile,
@@ -144,6 +146,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [shareProperty, setShareProperty] = useState<RealEstateProperty | null>(null);
+  const [flyerPrintPage, setFlyerPrintPage] = useState<PrintSheetPage | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -1091,6 +1094,37 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                         >
                           {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
                         </AtriumButton>
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          icon={<Printer size={13} />}
+                          onClick={() => {
+                            const token = `ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`;
+                            setFlyerPrintPage({
+                              id: prop.id,
+                              title: prop.title,
+                              subtitle: `${prop.cityWilaya} · ${prop.surfaceM2} m² · ${prop.roomsCount}P`,
+                              badgeText: formatMoney(prop.priceDzd, language),
+                              sections: [
+                                {
+                                  rows: [
+                                    { label: isAr ? 'النوع' : 'Type', value: prop.propertyType },
+                                    { label: isAr ? 'العرض' : 'Transaction', value: prop.listingType },
+                                    { label: isAr ? 'العنوان' : 'Adresse', value: prop.address },
+                                    { label: 'Livret / Ref', value: prop.livretFoncierNumber || prop.id.toUpperCase() },
+                                  ],
+                                },
+                              ],
+                              qrValue: token,
+                              verifyUrl: buildVerificationUrl(token),
+                              barcodeValue: prop.livretFoncierNumber || prop.id.toUpperCase(),
+                              barcodeFormat: 'code128',
+                              footerNote: isAr ? 'بطاقة عرض ومفاتيح العقار' : 'Fiche vitrine & porte-clés agence',
+                            });
+                          }}
+                        >
+                          {isAr ? 'طباعة / ملصق' : isEn ? 'Print Flyer' : 'Imprimer Affiche'}
+                        </AtriumButton>
                       </div>
                     </InspectorCard>
                   </InspectorSection>
@@ -1270,6 +1304,16 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           }
         />
       )}
+
+      <PrintSheetModal
+        isOpen={Boolean(flyerPrintPage)}
+        onClose={() => setFlyerPrintPage(null)}
+        language={language}
+        format="a4"
+        title={flyerPrintPage?.title || 'Fiche Vitrine & QR Bien'}
+        subtitle={flyerPrintPage?.subtitle}
+        pages={flyerPrintPage ? [flyerPrintPage] : []}
+      />
     </div>
   );
 };

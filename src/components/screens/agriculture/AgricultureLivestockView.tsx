@@ -295,7 +295,8 @@ export const AgricultureLivestockView: React.FC = () => {
     })
       .then((res) => {
         if (!cancelled && res.token) {
-          setSignedAnimalTokens((prev) => ({ ...prev, [activeAnimal.id]: res.token }));
+          const tok = res.token;
+          setSignedAnimalTokens((prev) => ({ ...prev, [activeAnimal.id]: tok }));
         }
       })
       .catch(() => {
@@ -2473,7 +2474,7 @@ export const AgricultureLivestockView: React.FC = () => {
                             barcodeValue: animal.earTagNumber,
                             barcodeFormat: 'code128',
                           });
-                          downloadBlobFile(`${animal.earTagNumber}.png`, blob);
+                          downloadBlobFile(blob, `${animal.earTagNumber}.png`);
                         }}
                       >
                         PNG
@@ -2491,7 +2492,7 @@ export const AgricultureLivestockView: React.FC = () => {
                             barcodeValue: animal.earTagNumber,
                             barcodeFormat: 'code128',
                           });
-                          downloadBlobFile(`${animal.earTagNumber}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                          downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `${animal.earTagNumber}.svg`);
                         }}
                       >
                         SVG

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildClientQrPassPayload,
+  buildVerificationUrl,
   computeEan13CheckDigit,
   encodeAutoBarcode,
   encodeCode128,
   encodeEan13,
+  extractAutoIdTokenFromInput,
   generateAlgerianEan13,
   generateIsoQrMatrix,
   isValidEan13,

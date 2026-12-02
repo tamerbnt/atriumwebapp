@@ -149,24 +149,16 @@ export const MedicalBillingView: React.FC<any> = () => {
     let cancelled = false;
     signAutoIdWithServer({
       tokenType: 'inv',
+      businessId: currentBranch?.businessId || 'biz_medical',
       entityId: receiptToPrint.id,
-      vertical: 'medical',
-      code: receiptToPrint.ticketNumber || receiptToPrint.id,
-      label: receiptToPrint.ticketNumber || receiptToPrint.id,
-      status: receiptToPrint.isPaid ? 'Encaissé' : 'En attente',
-      meta: {
-        documentType: 'Quittance Médicale',
-        date: receiptToPrint.consultationDate.split('T')[0],
-        ngapCode: receiptToPrint.ngapCode || 'C',
-        totalDzd: receiptToPrint.consultationFeeDzd,
-      },
-    }).then((token) => {
-      if (!cancelled) setSignedReceiptToken(token);
+      subjectId: receiptToPrint.ticketNumber || receiptToPrint.id,
+    }).then((res) => {
+      if (!cancelled && res.token) setSignedReceiptToken(res.token);
     });
     return () => {
       cancelled = true;
     };
-  }, [receiptToPrint]);
+  }, [receiptToPrint, currentBranch?.businessId]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 

@@ -167,15 +167,16 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
     <KineticModalShell
       isOpen={isOpen && Boolean(rawManifest)}
       onClose={onClose}
-      maxWidthClass="max-w-2xl"
-      scrimClassName="bg-black/50"
+      isPrintModal={true}
+      maxWidthClass="max-w-2xl print:max-w-none"
+      scrimClassName="bg-black/50 print:bg-white print:p-0 print:static print:z-auto"
       ariaLabel={isAr ? 'تبرئة ذمة السائق ومطابقة الصندوق' : 'Clôture Tournée & Billet de Décharge'}
     >
       {manifest && (
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] flex flex-col"
+        className="printable-document print-format-a4 bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] print:max-h-none flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
@@ -200,7 +201,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             type="button"
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="print:hidden w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -313,7 +314,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-[var(--atr-divider)] shrink-0">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--atr-divider)] shrink-0 print:hidden">
             <AtriumButton
               variant="outline"
               size="sm"

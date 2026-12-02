@@ -12,6 +12,7 @@ import {
   TrendingUp,
   Wallet,
   X,
+  Printer,
 } from 'lucide-react';
 import {
   showToast,
@@ -34,6 +35,8 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -106,6 +109,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
   const [isLeaseModalOpen, setIsLeaseModalOpen] = useState(false);
   const [isQuittanceModalOpen, setIsQuittanceModalOpen] = useState(false);
   const [leaseForQuittance, setLeaseForQuittance] = useState<RealEstateLease | null>(null);
+  const [quittancePrintPage, setQuittancePrintPage] = useState<PrintSheetPage | null>(null);
   const [leaseForIndexation, setLeaseForIndexation] = useState<RealEstateLease | null>(null);
   const [indexRatePct, setIndexRatePct] = useState('5');
   const [indexDate, setIndexDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -929,15 +933,50 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                                 label: q.paymentStatus === 'Partial' ? `Partiel · ${q.paymentMethod}` : q.paymentMethod,
                                 tone: q.paymentStatus === 'Partial' ? 'warn' : 'ok',
                               }}
-                              isLast={idx === leaseReceipts.length - 1 && q.paymentStatus !== 'Partial'}
+                              isLast={false}
                             />
-                            {q.paymentStatus === 'Partial' && (q.remainingDueDzd || 0) > 0 && (
-                              <div className="px-3 pb-2 flex justify-end">
+                            <div className="px-3 pb-2 flex flex-wrap justify-end gap-1.5">
+                              <AtriumButton
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                icon={<Printer size={12} />}
+                                onClick={() => {
+                                  const token = `ATRIUM:INV:QTC:${q.leaseId || lease.id}:${q.quittanceNumber}`;
+                                  setQuittancePrintPage({
+                                    id: q.id,
+                                    title: isAr ? 'وصل إيجار موثق' : isEn ? 'Certified Rent Receipt' : 'Quittance de Loyer Certifiée',
+                                    subtitle: `${q.quittanceNumber} · ${q.propertyTitle}`,
+                                    badgeText: formatMoney(q.totalCollectedDzd, language),
+                                    sections: [
+                                      {
+                                        rows: [
+                                          { label: isAr ? 'المستأجر' : 'Locataire', value: q.tenantName },
+                                          { label: isAr ? 'المالك' : 'Propriétaire', value: q.ownerName },
+                                          { label: isAr ? 'الفترة' : 'Période', value: `${q.periodMonth}/${q.periodYear}` },
+                                          { label: isAr ? 'الإيجار + الأعباء' : 'Loyer + Charges', value: formatMoney(q.amountDueDzd ?? (q.rentAmountDzd + q.chargesDzd), language) },
+                                          { label: isAr ? 'الطابع الجبائي' : 'Timbre Fiscal', value: formatMoney(q.timbreFiscalDzd, language) },
+                                          { label: isAr ? 'الصافي المحصل' : 'Total Encaissé', value: formatMoney(q.totalCollectedDzd, language) },
+                                        ],
+                                      },
+                                    ],
+                                    qrValue: token,
+                                    verifyUrl: buildVerificationUrl(token),
+                                    barcodeValue: q.quittanceNumber,
+                                    barcodeFormat: 'code128',
+                                    signatureLeft: isAr ? 'توقيع المستأجر' : 'Signature Locataire',
+                                    signatureRight: isAr ? 'ختم الوكالة' : 'Cachet Agence',
+                                  });
+                                }}
+                              >
+                                {isAr ? 'طباعة / QR' : isEn ? 'Print / QR' : 'Imprimer / QR'}
+                              </AtriumButton>
+                              {q.paymentStatus === 'Partial' && (q.remainingDueDzd || 0) > 0 && (
                                 <AtriumButton
                                   type="button"
                                   variant="secondary"
-                                  size="sm"
-                                  icon={<Wallet size={13} />}
+                                  size="xs"
+                                  icon={<Wallet size={12} />}
                                   onClick={() => {
                                     setQuittanceForPartial(q);
                                     setPartialAmountDzd(String(q.remainingDueDzd || 0));
@@ -946,8 +985,8 @@ export const RealEstateLeasesView: React.FC<any> = () => {
                                 >
                                   {isAr ? 'تحصيل الباقي' : isEn ? 'Collect Balance' : 'Encaisser Reliquat'}
                                 </AtriumButton>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
                         ))}
                       </InspectorCard>
@@ -1106,6 +1145,16 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           )}
         </div>
       </KineticModalShell>
+
+      <PrintSheetModal
+        isOpen={Boolean(quittancePrintPage)}
+        onClose={() => setQuittancePrintPage(null)}
+        language={language}
+        format="a4"
+        title={quittancePrintPage?.title || 'Quittance de Loyer'}
+        subtitle={quittancePrintPage?.subtitle}
+        pages={quittancePrintPage ? [quittancePrintPage] : []}
+      />
     </div>
   );
 };

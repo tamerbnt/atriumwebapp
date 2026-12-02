@@ -5,6 +5,7 @@ import {
   setCachedVerticalClients,
   verticalClientsService,
 } from './verticalClientsService';
+import { resetTabSyncBridgeForTests } from '../tabLeader';
 import type { VerticalClientRecord } from '../../../types/index';
 
 function createMemoryStorage() {
@@ -86,6 +87,7 @@ test('verticalClientsService caches, filters soft-deletes, and fetches per table
     assert.equal(fetched[0].id, c1.id);
     assert.equal(fetched[0].tags.includes('VIP'), true);
   } finally {
+    resetTabSyncBridgeForTests();
     if (prevWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;
     } else {
@@ -129,6 +131,7 @@ test('verticalClientsService upserts and deletes records cleanly in local-first 
     const cachedAfterDelete = getCachedVerticalClients('pos_customers', 'biz_pos_01');
     assert.equal(cachedAfterDelete.length, 0);
   } finally {
+    resetTabSyncBridgeForTests();
     if (prevWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;
     } else {

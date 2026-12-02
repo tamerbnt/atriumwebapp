@@ -77,9 +77,9 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 		showToast(isAr ? "تم تجهيز مذكرة مراجعة الأسعار التعاقدية" : "Note de calcul de révision des prix prête pour visa", "success");
 	};
 	return (
-<KineticModalShell isOpen={isOpen && Boolean(rawProject)} onClose={onClose} maxWidthClass="max-w-2xl" zIndexClass="z-[9990]">
+<KineticModalShell isOpen={isOpen && Boolean(rawProject)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto">
 {project && (
-<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto">
+<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible">
 <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
 <div className="flex items-center gap-2">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} /></div>
@@ -89,7 +89,7 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 </h2>
 </div>
 </div>
-<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
+<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
 </div>
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-neutral-50 dark:bg-[#22201E] space-y-1">
 <div className="flex items-center gap-2 t-small font-semibold text-black dark:text-white">
@@ -184,7 +184,7 @@ Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du
 </div>
 </div>
 </div>
-<div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+<div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
 <Button tone="soft" size={40} onClick={onClose}>{isAr ? "إغلاق" : "Fermer"}</Button>
 <Button tone="accent" size={40} onClick={handlePrintNote} leading={<Printer size={14} />}>{isAr ? "طباعة مذكرة المراجعة" : "Imprimer Note CCAG"}</Button>
 </div>

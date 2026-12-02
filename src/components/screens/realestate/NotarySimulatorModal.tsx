@@ -24,11 +24,12 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 		<KineticModalShell
 			isOpen={isOpen}
 			onClose={onClose}
-			maxWidthClass="max-w-2xl"
-			scrimClassName="bg-black/60"
+			isPrintModal={true}
+			maxWidthClass="max-w-2xl print:max-w-none"
+			scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto"
 			ariaLabel="Simulateur de Frais de Notaire & Enregistrement"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
+			<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
 <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><Landmark className="w-5 h-5" /></div>
@@ -36,7 +37,7 @@ export const NotarySimulatorModal: React.FC<NotarySimulatorModalProps> = ({ isOp
 <h2 className="t-dialog font-semibold">Simulateur de Frais de Notaire & Enregistrement</h2>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="print:hidden p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
 </div>
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
 <LabelInput type="number" label="Prix Déclaré du Bien (DZD)" value={priceDzd} onChange={(v) => setPriceDzd(Number(v))} required />
@@ -143,7 +144,7 @@ Taux Moyen: ~
 <span className="t-cap text-black/70 dark:text-white/75">
 * Calcul indicatif soumis à la vérification finale de l'étude notariale instrumentante.
 </span>
-<div className="flex items-center gap-2">
+<div className="flex items-center gap-2 print:hidden">
 <AtriumButton variant="secondary" onClick={onClose} type="button">Fermer</AtriumButton>
 <AtriumButton variant="primary" icon={<Printer size={14} />} onClick={() => {
 								if (typeof window !== "undefined") window.print();

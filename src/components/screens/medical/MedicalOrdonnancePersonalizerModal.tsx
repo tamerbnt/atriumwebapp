@@ -113,10 +113,11 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 			onClose={onClose}
 			maxWidthClass="max-w-6xl"
 			scrimClassName="bg-black/60"
+			isPrintModal={true}
 			ariaLabel="Studio de Personnalisation d'Ordonnance"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full max-h-[92vh] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden">
-<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[#F3EDE7] dark:bg-[#22201E]">
+			<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full max-h-[92vh] print:max-h-none [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden print:overflow-visible print:border-0">
+<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[#F3EDE7] dark:bg-[#22201E] print:hidden">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><Sliders size={20} /></div>
 <div>
@@ -134,7 +135,7 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 <button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
 </div>
 </div>
-<div className="px-6 py-2 bg-neutral-100/70 dark:bg-[#191716] border-b border-[var(--atr-divider)] flex items-center gap-2 overflow-x-auto shrink-0">
+<div className="px-6 py-2 bg-neutral-100/70 dark:bg-[#191716] border-b border-[var(--atr-divider)] flex items-center gap-2 overflow-x-auto shrink-0 print:hidden">
 <span className="t-small font-semibold text-black/55 dark:text-white/75 shrink-0 mr-1">Médecin:</span>
 {practitioners.map((p: any) => {
 						const isSelected = p.id === selectedDoctorId;
@@ -149,8 +150,8 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 </button>;
 					})}
 </div>
-<div className="flex-1 grid grid-cols-12 gap-0 overflow-hidden">
-<div className="col-span-12 lg:col-span-6 p-6 overflow-y-auto space-y-5 border-r border-[var(--atr-divider)]">
+<div className="flex-1 grid grid-cols-12 gap-0 overflow-hidden print:block print:overflow-visible">
+<div className="col-span-12 lg:col-span-6 p-6 overflow-y-auto space-y-5 border-r border-[var(--atr-divider)] print:hidden">
 <div data-sq="card" data-sq-border="solid" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
 <span className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center gap-2">
 <Printer size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
@@ -267,8 +268,8 @@ Palette de Style & Sécurité
 									})} />
 </div>
 </div>
-<div className="col-span-12 lg:col-span-6 bg-[#F3EDE7] dark:bg-[#191716] p-6 flex flex-col items-center justify-center overflow-y-auto">
-<div className="w-full max-w-[430px] flex items-center justify-between mb-3 t-cap text-black/55 dark:text-white/75">
+<div className="col-span-12 lg:col-span-6 bg-[#F3EDE7] dark:bg-[#191716] p-6 print:p-0 print:bg-white flex flex-col items-center justify-center overflow-y-auto print:overflow-visible">
+<div className="w-full max-w-[430px] flex items-center justify-between mb-3 t-cap text-black/55 dark:text-white/75 print:hidden">
 <span className="font-semibold flex items-center gap-2">
 <Eye size={14} className="text-[#0D9488]" />
 Aperçu Réel Ordonnance (
@@ -279,7 +280,7 @@ Aperçu Réel Ordonnance (
 {formData.printMode === "preprinted_paper" ? "Mode Papier Pré-imprimé" : "Mode Numérique Complet"}
 </span>
 </div>
-<div className={`printable-document w-full max-w-[430px] bg-white text-black rounded-[var(--r-card,16px)] shadow-xl border border-black/[0.14] dark:border-white/[0.14] p-6 flex flex-col justify-between relative overflow-hidden select-none transition-all ${formData.paperFormat === "A4" ? "min-h-[580px]" : "min-h-[460px]"}`}>
+<div className={`printable-document print-format-a4 w-full max-w-[430px] bg-white text-black rounded-[var(--r-card,16px)] shadow-xl border border-black/[0.14] dark:border-white/[0.14] p-6 flex flex-col justify-between relative overflow-hidden select-none transition-all ${formData.paperFormat === "A4" ? "min-h-[580px]" : "min-h-[460px]"}`}>
 {formData.showWatermark && /* @__PURE__ */ <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none" style={{ color: currentAccentHex }}><FileText size={220} /></div>}
 {formData.printMode === "full_digital" ? /* @__PURE__ */ <div className="border-b-2 pb-3" style={{ borderColor: currentAccentHex }}>
 <div className="flex justify-between items-start">
@@ -343,8 +344,9 @@ Aperçu Réel Ordonnance (
 </div>
 </div>
 </div>
-<div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2 shrink-0 bg-[#F3EDE7] dark:bg-[#22201E]">
+<div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2 shrink-0 bg-[#F3EDE7] dark:bg-[#22201E] print:hidden">
 <Button tone="soft" size={40} type="button" onClick={onClose}>Annuler</Button>
+<Button tone="soft" size={40} type="button" onClick={() => window.print()} leading={<Printer size={16} />}>Imprimer</Button>
 <Button tone="accent" size={40} onClick={handleSave} leading={<Check size={16} />}>Enregistrer le Modèle d'Ordonnance</Button>
 </div>
 			</div>

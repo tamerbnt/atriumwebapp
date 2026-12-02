@@ -239,7 +239,8 @@ export const LegalVaultView: React.FC<any> = () => {
     })
       .then((res) => {
         if (!cancelled && res.token) {
-          setSignedVaultTokens((prev) => ({ ...prev, [activeItem.id]: res.token }));
+          const tok = res.token;
+          setSignedVaultTokens((prev) => ({ ...prev, [activeItem.id]: tok }));
         }
       })
       .catch(() => {

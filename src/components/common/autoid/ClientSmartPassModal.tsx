@@ -608,7 +608,7 @@ export const ClientSmartPassModal: React.FC<ClientSmartPassModalProps> = ({
                       <div className="space-y-0.5 font-mono text-[11px] text-stone-600 dark:text-stone-300">
                         {inspectedNdef.records.map((rec, i) => (
                           <div key={i} className="truncate">
-                            [{rec.recordType.toUpperCase()}] {rec.value}
+                            [{rec.recordType.toUpperCase()}] {rec.data}
                           </div>
                         ))}
                       </div>

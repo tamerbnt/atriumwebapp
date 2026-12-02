@@ -51,7 +51,20 @@ import {
   PackageCheck,
   AlertTriangle,
   FileText,
+  QrCode,
+  FileCode2,
+  Share2,
 } from 'lucide-react';
+import { AtriumButton } from '../../ui/AtriumButton';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { formatMoney } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -221,6 +234,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   const [overrideReason, setOverrideReason] = useState('');
   const [printDoc, setPrintDoc] = useState<UnifiedDocument | null>(null);
   const [paymentDoc, setPaymentDoc] = useState<UnifiedDocument | null>(null);
+  const [equipmentLabels, setEquipmentLabels] = useState<BarcodeLabelTarget[] | null>(null);
+  const [shareEquipment, setShareEquipment] = useState<PMEquipmentStock | null>(null);
 
   // CCP state
   const [ccpSearch, setCcpSearch] = useState('');
@@ -910,6 +925,28 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               <Download className="w-3.5 h-3.5" />
               <span>Export CSV</span>
             </button>
+          ) : activeTab === 'stock' && filteredStock.length > 0 ? (
+            <button
+              type="button"
+              onClick={() =>
+                setEquipmentLabels(
+                  filteredStock.map((eq) => ({
+                    code: eq.qrLabelCode || eq.assetCode,
+                    productName: eq.title,
+                    sku: eq.assetCode,
+                    subtitle: `${eq.category} · ${eq.currentCustodianName || 'Agence'}`,
+                    tokenType: 'asset',
+                    verifyToken: `ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`,
+                  }))
+                )
+              }
+              data-sq="ctl"
+              data-sq-border="none"
+              className="h-10 px-4 t-small font-semibold text-black/75 dark:text-white/80 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>{isAr ? 'ملصقات العتاد (50×30 / A4)' : isEn ? 'Asset Tags (50×30 / A4)' : 'Tags Actifs (50×30 / A4)'}</span>
+            </button>
           ) : undefined
         }
         primaryAction={
@@ -1549,6 +1586,22 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     icon: <Wrench size={14} />,
                     onClick: () => updatePmEquipmentStatus(eq.id, 'in_maintenance'),
                   },
+                  {
+                    id: 'asset_tag',
+                    label: isAr ? 'ملصق الأصل QR' : isEn ? 'Print Asset Tag' : 'Étiquette 50×30 / A4',
+                    icon: <QrCode size={14} />,
+                    onClick: () =>
+                      setEquipmentLabels([
+                        {
+                          code: eq.qrLabelCode || eq.assetCode,
+                          productName: eq.title,
+                          sku: eq.assetCode,
+                          subtitle: `${eq.category} · ${eq.currentCustodianName || 'Agence'}`,
+                          tokenType: 'asset',
+                          verifyToken: `ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`,
+                        },
+                      ]),
+                  },
                 ]}
                 renderCard={(eq) => (
                   <div className="flex flex-col justify-between h-full space-y-3">
@@ -2004,8 +2057,103 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 <InspectorKeyValue label="État Physique" value={eq.conditionReport} mono={false} isLast />
               </InspectorCard>
             </InspectorSection>
+            <InspectorSection index={3} title={isAr ? 'بطاقة تعريف الأصل' : isEn ? 'Asset Auto-ID Tag' : 'Étiquette Actif QR & Code-Barres'}>
+              <InspectorCard>
+                <div className="flex items-center gap-3 p-1">
+                  <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                    <IsoQrSvg
+                      value={buildVerificationUrl(`ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`)}
+                      sizePx={72}
+                      className="w-[72px] h-[72px]"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <StandardBarcodeSvg
+                      value={eq.qrLabelCode || eq.assetCode}
+                      format="code128"
+                      height={30}
+                      className="w-full h-7"
+                    />
+                    <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                      {eq.assetCode} · {eq.qrLabelCode}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-black/5 dark:border-white/10">
+                  <AtriumButton
+                    variant="outline"
+                    size="xs"
+                    icon={<Download size={12} />}
+                    onClick={async () => {
+                      const url = buildVerificationUrl(`ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`);
+                      const blob = await renderCardOrLabelPngBlob({
+                        title: eq.title,
+                        subtitle: `${eq.assetCode} · ${eq.category}`,
+                        badgeText: eq.conditionReport,
+                        metaLines: [`Détenteur: ${eq.currentCustodianName || 'Agence'}`, formatMoney(eq.acquisitionCostDzd, 'DZD')],
+                        qrValue: url,
+                        barcodeValue: eq.qrLabelCode || eq.assetCode,
+                        barcodeFormat: 'code128',
+                        footerText: url,
+                      });
+                      downloadBlobFile(blob, `actif-${eq.assetCode.toLowerCase()}.png`);
+                    }}
+                  >
+                    PNG
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="outline"
+                    size="xs"
+                    icon={<FileCode2 size={12} />}
+                    onClick={() => {
+                      const url = buildVerificationUrl(`ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`);
+                      const svg = exportCompositeCardSvgMarkup({
+                        title: eq.title,
+                        subtitle: `${eq.assetCode} · ${eq.category}`,
+                        badgeText: eq.conditionReport,
+                        metaLines: [`Détenteur: ${eq.currentCustodianName || 'Agence'}`, formatMoney(eq.acquisitionCostDzd, 'DZD')],
+                        qrValue: url,
+                        barcodeValue: eq.qrLabelCode || eq.assetCode,
+                        barcodeFormat: 'code128',
+                        footerText: url,
+                      });
+                      downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `actif-${eq.assetCode.toLowerCase()}.svg`);
+                    }}
+                  >
+                    SVG
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="outline"
+                    size="xs"
+                    icon={<Share2 size={12} />}
+                    onClick={() => setShareEquipment(eq)}
+                  >
+                    {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="primary"
+                    size="xs"
+                    icon={<Printer size={12} />}
+                    onClick={() =>
+                      setEquipmentLabels([
+                        {
+                          code: eq.qrLabelCode || eq.assetCode,
+                          productName: eq.title,
+                          sku: eq.assetCode,
+                          subtitle: `${eq.category} · ${eq.currentCustodianName || 'Agence'}`,
+                          tokenType: 'asset',
+                          verifyToken: `ATRIUM:ASSET:${eq.assetCode}:${eq.qrLabelCode || eq.id}`,
+                        },
+                      ])
+                    }
+                  >
+                    {isAr ? 'طباعة 50×30 / A4' : isEn ? 'Print 50×30 / A4' : 'Imprimer 50×30 / A4'}
+                  </AtriumButton>
+                </div>
+              </InspectorCard>
+            </InspectorSection>
             {eq.history && eq.history.length > 0 && (
-              <InspectorSection index={3} title="Historique Mouvements">
+              <InspectorSection index={4} title="Historique Mouvements">
                 <InspectorCard>
                   {eq.history.map((h, idx) => (
                     <InspectorListItem
@@ -2174,6 +2322,50 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                     normalizeFxRateToDzd(paymentDoc.currency, paymentDoc.fxRate)
                 )
               : 0
+          }
+        />
+      )}
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(equipmentLabels)}
+        onClose={() => setEquipmentLabels(null)}
+        targets={equipmentLabels || []}
+        defaultFormat="50x30"
+        language={language}
+      />
+
+      {shareEquipment && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareEquipment)}
+          onClose={() => setShareEquipment(null)}
+          language={language}
+          title={`${shareEquipment.assetCode} · ${shareEquipment.title}`}
+          subtitle={`${shareEquipment.category} · ${shareEquipment.currentCustodianName || 'Agence'}`}
+          shareText={`${shareEquipment.assetCode} — ${shareEquipment.title}\nÉtat: ${shareEquipment.conditionReport}`}
+          verifyUrl={buildVerificationUrl(`ATRIUM:ASSET:${shareEquipment.assetCode}:${shareEquipment.qrLabelCode || shareEquipment.id}`)}
+          qrValue={buildVerificationUrl(`ATRIUM:ASSET:${shareEquipment.assetCode}:${shareEquipment.qrLabelCode || shareEquipment.id}`)}
+          filenameBase={`actif-${shareEquipment.assetCode.toLowerCase()}`}
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: shareEquipment.title,
+            subtitle: `${shareEquipment.assetCode} · ${shareEquipment.category}`,
+            badgeText: shareEquipment.conditionReport,
+            metaLines: [`Détenteur: ${shareEquipment.currentCustodianName || 'Agence'}`],
+            qrValue: buildVerificationUrl(`ATRIUM:ASSET:${shareEquipment.assetCode}:${shareEquipment.qrLabelCode || shareEquipment.id}`),
+            barcodeValue: shareEquipment.qrLabelCode || shareEquipment.assetCode,
+            barcodeFormat: 'code128',
+            footerText: shareEquipment.assetCode,
+          })}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: shareEquipment.title,
+              subtitle: `${shareEquipment.assetCode} · ${shareEquipment.category}`,
+              badgeText: shareEquipment.conditionReport,
+              metaLines: [`Détenteur: ${shareEquipment.currentCustodianName || 'Agence'}`],
+              qrValue: buildVerificationUrl(`ATRIUM:ASSET:${shareEquipment.assetCode}:${shareEquipment.qrLabelCode || shareEquipment.id}`),
+              barcodeValue: shareEquipment.qrLabelCode || shareEquipment.assetCode,
+              barcodeFormat: 'code128',
+              footerText: shareEquipment.assetCode,
+            })
           }
         />
       )}

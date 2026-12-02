@@ -1290,6 +1290,7 @@ export const PosFinanceView: React.FC = () => {
       <Modal
         isOpen={isZReportOpen}
         onClose={() => setIsZReportOpen(false)}
+        isPrintModal={true}
         title={isAr ? 'تقرير Z اليومي - إغلاق الصندوق' : isEn ? 'Z-Report · Daily Cash Closure' : 'Rapport Z · Clôture Journalière'}
       >
         <div className="space-y-4 tabular-nums t-cap leading-relaxed" dir="ltr">
@@ -1326,7 +1327,7 @@ export const PosFinanceView: React.FC = () => {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-white text-black [--sq-stroke:rgba(23,19,15,0.12)] space-y-2"
+                  className="printable-document print-format-80mm p-4 bg-white text-black [--sq-stroke:rgba(23,19,15,0.12)] space-y-2"
                 >
                   <div className="text-center font-semibold pb-2 border-b border-dashed border-black/[0.22]">
                     <div className="t-label font-semibold">
@@ -1400,7 +1401,7 @@ export const PosFinanceView: React.FC = () => {
                       : 'SIGNATURE ET VISA DU RESPONSABLE DU POINT DE VENTE'}
                   </div>
                 </div>
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)] print:hidden">
                   <Button type="button" tone="soft" size={40} onClick={() => setIsZReportOpen(false)}>
                     {isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                   </Button>

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, MapPin, CheckCircle, RotateCcw, Shield, Download, FileCode2, Share2 } from 'lucide-react';
+import { X, MapPin, CheckCircle, RotateCcw, Shield, Download, FileCode2, Share2, Printer } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -14,13 +14,14 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { formatVisitGpsLabel, normalizeVisitGpsState } from '../../../utils/realEstateDepth';
-import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import {
   buildVerificationUrl,
   downloadBlobFile,
   exportCompositeCardSvgMarkup,
   renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
 } from '../../../utils/autoIdEngine';
 
 interface BonDeVisiteModalProps {
@@ -63,6 +64,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [signedVisitToken, setSignedVisitToken] = useState('');
 
   const handleCaptureGps = () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -105,8 +107,25 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
       setCounterOfferDzd(activeProp ? Math.round(activeProp.priceDzd * 0.95) : 0);
       setNegotiatorName(currentUser?.fullName || '');
       handleCaptureGps();
+      let cancelled = false;
+      void signAutoIdWithServer({
+        tokenType: 'cert',
+        businessId: activeProp?.businessId || currentBusiness?.id || 'default',
+        entityId: activeProp?.id || 'prop',
+        subjectId: clientNationalId.trim() || 'visit',
+        issuerName: currentBusiness?.name || 'ATRIUM IMMOBILIER',
+      }).then((res) => {
+        if (!cancelled && res.ok && res.token) {
+          setSignedVisitToken(res.token);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    } else {
+      setSignedVisitToken('');
     }
-  }, [isOpen, activeProp?.id, currentUser?.fullName]);
+  }, [isOpen, activeProp?.id, activeProp?.businessId, currentBusiness?.id, currentBusiness?.name, currentUser?.fullName]);
 
   const getCanvasPoint = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -219,7 +238,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
   };
 
   const gpsText = formatVisitGpsLabel({ gpsStatus, gpsLatitude, gpsLongitude }, language);
-  const visitToken = `ATRIUM:CERT:VISITE:${activeProp?.id || 'prop'}:${clientNationalId.trim() || 'guest'}`;
+  const visitToken = signedVisitToken || `ATRIUM:CERT:VISITE:${activeProp?.id || 'prop'}:${clientNationalId.trim() || 'guest'}`;
   const visitVerifyUrl = buildVerificationUrl(visitToken);
   const buildVisitCardParams = () => ({
     title: activeProp?.title || 'Bon de Visite Certifié',
@@ -242,11 +261,12 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
     <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
+      isPrintModal={true}
       maxWidthClass="max-w-2xl"
       scrimClassName="bg-black/60"
       ariaLabel="Bon de Visite Numérique Certifié"
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
+      <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
           <div className="flex items-center gap-3">
             <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><Shield className="w-5 h-5" /></div>
@@ -254,7 +274,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               <h2 className="t-dialog font-semibold">{isAr ? 'وصل زيارة رقمي موثق' : isEn ? 'Certified Digital Viewing Slip' : 'Bon de Visite Numérique Certifié'}</h2>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 print:hidden">
             <AtriumButton
               type="button"
               variant="secondary"
@@ -282,31 +302,50 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             >
               {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
             </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<Printer size={13} />}
+              onClick={() => { if (typeof window !== 'undefined' && typeof window.print === 'function') window.print(); }}
+            >
+              {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
+            </AtriumButton>
             <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
           </div>
         </div>
-        <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] mb-5 flex items-center justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="t-small text-black/70 dark:text-white/75 font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
-            <div className="t-label font-semibold text-black dark:text-white truncate max-w-md">{activeProp?.title}</div>
-            <div className="t-cap text-black/70 dark:text-white/75">
-              {activeProp?.address} ({activeProp?.cityWilaya})
-            </div>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="text-right">
-              <div className="t-cap text-black/70 dark:text-white/75">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
-              <div className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
-                {(activeProp?.priceDzd || 0).toLocaleString()} DZD
+        <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] mb-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="t-small text-black/70 dark:text-white/75 font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
+              <div className="t-label font-semibold text-black dark:text-white truncate max-w-md">{activeProp?.title}</div>
+              <div className="t-cap text-black/70 dark:text-white/75">
+                {activeProp?.address} ({activeProp?.cityWilaya})
               </div>
             </div>
-            <div className="p-1 rounded-lg bg-white border border-black/10">
-              <IsoQrSvg
-                value={visitVerifyUrl}
-                sizePx={56}
-                className="w-14 h-14"
-              />
+            <div className="flex items-center gap-3 shrink-0">
+              <div className="text-right">
+                <div className="t-cap text-black/70 dark:text-white/75">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
+                <div className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  {(activeProp?.priceDzd || 0).toLocaleString()} DZD
+                </div>
+              </div>
+              <div className="p-1 rounded-lg bg-white border border-black/10">
+                <IsoQrSvg
+                  value={visitVerifyUrl}
+                  sizePx={56}
+                  className="w-14 h-14"
+                />
+              </div>
             </div>
+          </div>
+          <div className="bg-white px-2.5 py-1.5 rounded-lg border border-black/10">
+            <StandardBarcodeSvg
+              value={activeProp?.id || 'VISITE-IMMOB'}
+              format="code128"
+              height={24}
+              className="w-full h-6"
+            />
           </div>
         </div>
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -386,7 +425,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             <LabelInput type="number" label={isAr ? 'العرض المالي المقترح (د.ج)' : isEn ? 'Client Counter-Offer (DZD)' : 'Proposition de Prix Client (DZD)'} value={counterOfferDzd} onChange={(v) => setCounterOfferDzd(Number(v))} />
           </div>
           <LabelInput label={isAr ? 'ملاحظات الزيارة' : isEn ? 'Visit Notes' : 'Notes de Visite & Remarques du Négociateur'} value={feedbackNotes} onChange={setFeedbackNotes} placeholder="Ex: Travaux peinture à prévoir, visite seconde fois..." />
-          <div className="flex items-center justify-between pt-4 border-t border-[var(--atr-divider)]">
+          <div className="flex items-center justify-between pt-4 border-t border-[var(--atr-divider)] print:hidden">
             <div className="flex items-center gap-2 t-small text-emerald-600 font-semibold">
               <CheckCircle className="w-4 h-4" />
               <span>{isAr ? 'نسخة واتساب جاهزة' : isEn ? 'WhatsApp slip ready' : 'Copie WhatsApp générée automatiquement'}</span>

@@ -183,26 +183,20 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     let cancelled = false;
     signAutoIdWithServer({
       tokenType: 'rx',
+      businessId: currentBranch?.businessId || 'biz_medical',
       entityId: rxId,
-      vertical: 'medical',
-      code: targetSignRx.qrCodeHash || rxId,
-      label: targetSignRx.qrCodeHash || 'Ordonnance Chifa',
-      issuer: targetSignRx.prescribingDoctorName || targetSignRx.doctorName || 'Polyclinique',
-      status: targetSignRx.isSigned ? 'Signed' : 'Issued',
-      meta: {
-        documentType: 'Ordonnance Médicale',
-        date: targetSignRx.prescriptionDate,
-        itemsCount: targetSignRx.items.length,
-      },
-    }).then((token) => {
-      if (!cancelled && token) {
-        setSignedRxTokens((prev) => ({ ...prev, [rxId]: token }));
+      subjectId: targetSignRx.qrCodeHash || rxId,
+      issuerName: targetSignRx.prescribingDoctorName || targetSignRx.doctorName || 'Polyclinique',
+    }).then((res) => {
+      if (!cancelled && res.token) {
+        const tok = res.token;
+        setSignedRxTokens((prev) => ({ ...prev, [rxId]: tok }));
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [targetSignRx, signedRxTokens]);
+  }, [targetSignRx, signedRxTokens, currentBranch?.businessId]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -1874,7 +1868,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     barcodeFormat: 'code128',
                     footerText: `${printRx.items.length} spécialité(s) · Chifa`,
                   });
-                  downloadBlobFile(`ordonnance_${printRx.qrCodeHash}.png`, blob);
+                  downloadBlobFile(blob, `ordonnance_${printRx.qrCodeHash}.png`);
                 }}
               >
                 PNG
@@ -1894,7 +1888,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     barcodeFormat: 'code128',
                     footerText: `${printRx.items.length} spécialité(s) · Chifa`,
                   });
-                  downloadBlobFile(`ordonnance_${printRx.qrCodeHash}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                  downloadBlobFile(new Blob([svg], { type: 'image/svg+xml' }), `ordonnance_${printRx.qrCodeHash}.svg`);
                 }}
               >
                 SVG

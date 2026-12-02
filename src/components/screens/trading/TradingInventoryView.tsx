@@ -1350,7 +1350,7 @@ export const TradingInventoryView: React.FC = () => {
           setBarcodePrintTargets(null);
         }}
         target={barcodePrintTarget}
-        targets={barcodePrintTargets}
+        targets={barcodePrintTargets || undefined}
       />
     </div>
   );

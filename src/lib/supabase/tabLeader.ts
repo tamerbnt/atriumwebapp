@@ -88,6 +88,7 @@ function ensureBridgeAttached(): void {
           detail: data.detail && typeof data.detail === 'object' ? data.detail : undefined,
         });
       };
+      (ch as unknown as { unref?: () => void }).unref?.();
       activeChannel = ch;
     } catch (err) {
       console.warn('[tabLeader] BroadcastChannel initialization failed:', err);
