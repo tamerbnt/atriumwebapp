@@ -1,7 +1,11 @@
 import { validateAlgerianPhone } from './logisticsRules';
 import type {
+  AgriWeighbridgeTicket,
   Appointment,
+  ChifaClaimRecord,
   CommercialDocument,
+  ContractorDgp,
+  ContractorProject,
   CrmChannel,
   CrmCommunicationLog,
   CrmCommunicationStatus,
@@ -10,10 +14,23 @@ import type {
   CrmParty,
   CrmPartyLink,
   CrmPartyNote,
+  EduEnrollment,
+  FreelanceInvoice,
+  LegalMatter,
+  LogisticsShipment,
+  ManufacturingOrder,
+  MedicalPrescription,
   MemberCheckInLog,
+  NotaryDeed,
+  PMPrintOrder,
+  PMProject,
+  PosCustomerCreditEntry,
+  RealEstateLease,
+  RentalBooking,
   Sale,
   UnifiedDocument,
   UnifiedPayment,
+  VerticalClientRecord,
 } from '../types/index';
 
 export interface NormalizedCrmPhone {
@@ -456,9 +473,40 @@ export type Party360TimelineItemKind =
   | 'pos_sale'
   | 'appointment'
   | 'checkin'
+  | 'rental_booking'
+  | 'edu_enrollment'
+  | 'pm_project'
+  | 'pm_print_order'
+  | 'freelance_invoice'
+  | 'garage_order'
+  | 're_lease'
+  | 'medical_rx'
+  | 'medical_chifa'
+  | 'contractor_dgp'
+  | 'logistics_shipment'
+  | 'agri_weighbridge'
+  | 'mfg_order'
+  | 'legal_matter'
+  | 'legal_deed'
   | 'note'
   | 'task'
   | 'communication';
+
+export interface GarageOrderTimelineLike {
+  id: string;
+  branchId?: string;
+  orderNumber: string;
+  vehiclePlate: string;
+  vehicleModel?: string;
+  clientName: string;
+  clientPhone?: string;
+  intakeDate?: string;
+  createdAt?: string;
+  status: string;
+  estimatedCostDzd?: number;
+  finalCostDzd?: number;
+  isPaid?: boolean;
+}
 
 export interface Party360TimelineItem {
   id: string;
@@ -483,6 +531,55 @@ export interface Party360Summary {
   timeline: Party360TimelineItem[];
 }
 
+export interface GroupBTimelineCacheData {
+  garageOrders: GarageOrderTimelineLike[];
+  reLeases: RealEstateLease[];
+  medicalPrescriptions: MedicalPrescription[];
+  chifaClaims: ChifaClaimRecord[];
+  contractorProjects: ContractorProject[];
+  contractorDgps: ContractorDgp[];
+  logisticsShipments: LogisticsShipment[];
+  agriTickets: AgriWeighbridgeTicket[];
+  mfgOrders: ManufacturingOrder[];
+  legalMatters: LegalMatter[];
+  notaryDeeds: NotaryDeed[];
+}
+
+function readLocalArray<T extends object>(key: string, branchId?: string): T[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const rows = parsed as T[];
+    if (!branchId) return rows;
+    return rows.filter((r) => {
+      const b = (r as { branchId?: string }).branchId;
+      return !b || b === branchId;
+    });
+  } catch (err) {
+    void err;
+    return [];
+  }
+}
+
+export function readGroupBTimelineCache(branchId?: string): GroupBTimelineCacheData {
+  return {
+    garageOrders: readLocalArray<GarageOrderTimelineLike>('atrium_garage_orders_v2', branchId),
+    reLeases: readLocalArray<RealEstateLease>('atrium_realestate_leases_v2', branchId),
+    medicalPrescriptions: readLocalArray<MedicalPrescription>('atrium_medical_prescriptions_v2', branchId),
+    chifaClaims: readLocalArray<ChifaClaimRecord>('atrium_medical_chifa_v2', branchId),
+    contractorProjects: readLocalArray<ContractorProject>('atrium_contractor_projects', branchId),
+    contractorDgps: readLocalArray<ContractorDgp>('atrium_contractor_dgps', branchId),
+    logisticsShipments: readLocalArray<LogisticsShipment>('atrium_logistics_shipments_v2', branchId),
+    agriTickets: readLocalArray<AgriWeighbridgeTicket>('atrium_agri_weighbridge_v2', branchId),
+    mfgOrders: readLocalArray<ManufacturingOrder>('atrium_mfg_orders', branchId),
+    legalMatters: readLocalArray<LegalMatter>('atrium_legal_matters', branchId),
+    notaryDeeds: readLocalArray<NotaryDeed>('atrium_legal_notary_deeds', branchId),
+  };
+}
+
 export function buildParty360Summary(params: {
   party: CrmParty;
   links: CrmPartyLink[];
@@ -492,6 +589,22 @@ export function buildParty360Summary(params: {
   sales?: Sale[];
   appointments?: Appointment[];
   checkIns?: MemberCheckInLog[];
+  rentalBookings?: RentalBooking[];
+  eduEnrollments?: EduEnrollment[];
+  pmProjects?: PMProject[];
+  pmPrintOrders?: PMPrintOrder[];
+  freelanceInvoices?: FreelanceInvoice[];
+  garageOrders?: GarageOrderTimelineLike[];
+  reLeases?: RealEstateLease[];
+  medicalPrescriptions?: MedicalPrescription[];
+  chifaClaims?: ChifaClaimRecord[];
+  contractorProjects?: ContractorProject[];
+  contractorDgps?: ContractorDgp[];
+  logisticsShipments?: LogisticsShipment[];
+  agriTickets?: AgriWeighbridgeTicket[];
+  mfgOrders?: ManufacturingOrder[];
+  legalMatters?: LegalMatter[];
+  notaryDeeds?: NotaryDeed[];
   notes?: CrmPartyNote[];
   tasks?: CrmFollowUpTask[];
   communications?: CrmCommunicationLog[];
@@ -609,6 +722,229 @@ export function buildParty360Summary(params: {
     });
   }
 
+  for (const bk of params.rentalBookings || []) {
+    if (!matchesEntity(bk.renterId, bk.renterName)) continue;
+    timeline.push({
+      id: `rbk_${bk.id}`,
+      kind: 'rental_booking',
+      date: bk.startDateTime || bk.createdAt,
+      vertical: 'venue_rental',
+      title: `${bk.unitName} · ${bk.purpose || 'Réservation'}`,
+      subtitle: `${bk.renterName} · Caution ${Math.round(bk.depositAmount || 0).toLocaleString('en-US')} DA`,
+      amountDzd: bk.totalAmount || 0,
+      status: bk.status,
+    });
+  }
+
+  for (const enr of params.eduEnrollments || []) {
+    if (!matchesEntity(enr.studentId, enr.studentName)) continue;
+    timeline.push({
+      id: `enr_${enr.id}`,
+      kind: 'edu_enrollment',
+      date: enr.enrolledAt,
+      vertical: 'education_training',
+      title: `${enr.cohortName} · ${enr.contractNumber || 'Inscription'}`,
+      subtitle: enr.studentName,
+      amountDzd: enr.agreedTuition || 0,
+      status: enr.paymentStatus || enr.status,
+    });
+  }
+
+  const matchedPmProjectIds = new Set<string>();
+  for (const proj of params.pmProjects || []) {
+    if (!matchesEntity(proj.clientId, proj.clientName)) continue;
+    matchedPmProjectIds.add(proj.id);
+    timeline.push({
+      id: `pm_${proj.id}`,
+      kind: 'pm_project',
+      date: proj.startDate || proj.endDate || '',
+      vertical: 'project_production',
+      title: proj.title,
+      subtitle: proj.clientName,
+      amountDzd: proj.budgetCapDzd || 0,
+      status: proj.status,
+    });
+  }
+
+  for (const po of params.pmPrintOrders || []) {
+    if (!matchedPmProjectIds.has(po.projectId)) continue;
+    const totalPrint = (po.items || []).reduce((s, it) => s + (it.quantity || 0) * (it.unitPriceDzd || 0), 0);
+    timeline.push({
+      id: `pmpo_${po.id}`,
+      kind: 'pm_print_order',
+      date: po.createdAt || '',
+      vertical: 'project_production',
+      title: `${po.orderNumber || po.id} · ${po.projectTitle}`,
+      subtitle: `${(po.items || []).length} article(s)`,
+      amountDzd: totalPrint,
+      status: po.status,
+    });
+  }
+
+  for (const finv of params.freelanceInvoices || []) {
+    if (!matchesEntity(finv.clientId, finv.clientName)) continue;
+    timeline.push({
+      id: `finv_${finv.id}`,
+      kind: 'freelance_invoice',
+      date: finv.issueDate || finv.createdAt,
+      vertical: 'freelance_solo',
+      title: `${finv.invoiceNumber} · ${finv.clientName}`,
+      subtitle: finv.clientCompany || finv.currency,
+      amountDzd: finv.totalAmount || 0,
+      status: finv.status,
+    });
+  }
+
+  for (const or of params.garageOrders || []) {
+    if (!matchesEntity(null, or.clientName)) continue;
+    timeline.push({
+      id: `gor_${or.id}`,
+      kind: 'garage_order',
+      date: or.intakeDate || or.createdAt || '',
+      vertical: 'auto_garage',
+      title: `${or.orderNumber} · ${or.vehiclePlate}`,
+      subtitle: or.vehicleModel || or.clientName,
+      amountDzd: or.finalCostDzd || or.estimatedCostDzd || 0,
+      status: or.status,
+    });
+  }
+
+  for (const lease of params.reLeases || []) {
+    if (!matchesEntity(null, lease.tenantName, lease.crmPartyId) && !matchesEntity(null, lease.ownerName, lease.crmPartyId)) continue;
+    timeline.push({
+      id: `lease_${lease.id}`,
+      kind: 're_lease',
+      date: lease.startDate || lease.createdAt || '',
+      vertical: 'real_estate',
+      title: `${lease.leaseNumber || 'Bail'} · ${lease.propertyTitle}`,
+      subtitle: `${lease.startDate} → ${lease.endDate}`,
+      amountDzd: lease.monthlyRentDzd || 0,
+      status: lease.status,
+    });
+  }
+
+  for (const rx of params.medicalPrescriptions || []) {
+    if (!matchesEntity(rx.patientId, rx.patientName)) continue;
+    timeline.push({
+      id: `rx_${rx.id}`,
+      kind: 'medical_rx',
+      date: rx.prescriptionDate,
+      vertical: 'medical_clinic',
+      title: `Ordonnance · ${rx.doctorName || 'Médecin'}`,
+      subtitle: `${(rx.items || []).length} médicament(s)`,
+      status: 'Prescrit',
+    });
+  }
+
+  for (const ch of params.chifaClaims || []) {
+    if (!matchesEntity(ch.patientId, ch.patientName)) continue;
+    timeline.push({
+      id: `chifa_${ch.id}`,
+      kind: 'medical_chifa',
+      date: ch.monthPeriod || '',
+      vertical: 'medical_clinic',
+      title: `CHIFA ${ch.ngapCode} · ${ch.claimNumber || ch.chifaNumber}`,
+      subtitle: ch.patientName,
+      amountDzd: ch.totalAmountDzd || 0,
+      status: ch.bordereauNumber ? 'Télétransmis' : 'En attente',
+    });
+  }
+
+  const matchedContractorProjIds = new Set<string>();
+  for (const cp of params.contractorProjects || []) {
+    if (matchesEntity(null, cp.clientName)) {
+      matchedContractorProjIds.add(cp.id);
+    }
+  }
+  for (const dgp of params.contractorDgps || []) {
+    if (!matchedContractorProjIds.has(dgp.projectId)) continue;
+    timeline.push({
+      id: `dgp_${dgp.id}`,
+      kind: 'contractor_dgp',
+      date: dgp.issuedDate || dgp.createdAt,
+      vertical: 'construction_contractor',
+      title: `${dgp.dgpNumber} · ${dgp.periodLabel}`,
+      subtitle: dgp.tresorMandatReference || 'Situation BTP',
+      amountDzd: dgp.netPayableDzd || dgp.periodGrossDzd || 0,
+      status: dgp.status,
+    });
+  }
+
+  for (const ship of params.logisticsShipments || []) {
+    if (!matchesEntity(null, ship.merchantName) && !matchesEntity(null, ship.recipientName)) continue;
+    timeline.push({
+      id: `ship_${ship.id}`,
+      kind: 'logistics_shipment',
+      date: ship.createdAt,
+      vertical: 'logistics_delivery',
+      title: `${ship.trackingCode} · ${ship.destinationWilaya}`,
+      subtitle: `${ship.merchantName} → ${ship.recipientName}`,
+      amountDzd: ship.codAmountDzd || 0,
+      status: ship.status,
+    });
+  }
+
+  for (const tk of params.agriTickets || []) {
+    if (!matchesEntity(null, tk.buyerName)) continue;
+    timeline.push({
+      id: `agri_${tk.id}`,
+      kind: 'agri_weighbridge',
+      date: tk.date || tk.createdAt,
+      vertical: 'agriculture_farming',
+      title: `${tk.ticketNumber} · ${tk.cropDesignation}`,
+      subtitle: `${tk.netWeightKg.toLocaleString('en-US')} kg · ${tk.truckPlate || ''}`.trim(),
+      amountDzd: tk.totalAmountDzd || tk.subtotalProduceDzd || 0,
+      status: tk.remainingDueDzd > 0 ? 'Crédit' : 'Payé',
+    });
+  }
+
+  for (const ofOrder of params.mfgOrders || []) {
+    if (!matchesEntity(null, ofOrder.clientName)) continue;
+    timeline.push({
+      id: `mfg_${ofOrder.id}`,
+      kind: 'mfg_order',
+      date: ofOrder.startDate || ofOrder.createdAt,
+      vertical: 'manufacturing_production',
+      title: `${ofOrder.orderNumber} · ${ofOrder.productName}`,
+      subtitle: `Lot ${ofOrder.batchLotNumber} · ${ofOrder.targetQuantity} u.`,
+      amountDzd: ofOrder.totalCostDzd || 0,
+      status: ofOrder.status,
+    });
+  }
+
+  for (const mat of params.legalMatters || []) {
+    if (!matchesEntity(null, mat.clientName)) continue;
+    timeline.push({
+      id: `leg_${mat.id}`,
+      kind: 'legal_matter',
+      date: mat.nextHearingDate || '',
+      vertical: 'legal_accounting',
+      title: `${mat.matterNumber} · ${mat.title}`,
+      subtitle: mat.courtJurisdiction || mat.category,
+      amountDzd: mat.retainerAmountDzd || 0,
+      status: mat.status,
+    });
+  }
+
+  for (const deed of params.notaryDeeds || []) {
+    if (
+      !matchesEntity(null, deed.parties?.vendorName) &&
+      !matchesEntity(null, deed.parties?.purchaserName)
+    ) {
+      continue;
+    }
+    timeline.push({
+      id: `deed_${deed.id}`,
+      kind: 'legal_deed',
+      date: deed.signedAt || deed.createdAt,
+      vertical: 'legal_accounting',
+      title: `${deed.repertoireNumber} · ${deed.title}`,
+      subtitle: `${deed.parties?.vendorName} / ${deed.parties?.purchaserName}`,
+      amountDzd: deed.transactionValueDzd || 0,
+      status: deed.status,
+    });
+  }
+
   for (const note of params.notes || []) {
     if (note.partyId !== party.id || note.deletedAt) continue;
     timeline.push({
@@ -647,10 +983,15 @@ export function buildParty360Summary(params: {
 
   timeline.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
+  const discoveredVerticals = new Set<string>(partyLinks.map((l) => l.sourceVertical));
+  for (const item of timeline) {
+    if (item.vertical) discoveredVerticals.add(item.vertical);
+  }
+
   return {
     party,
     links: partyLinks,
-    linkedVerticals: Array.from(new Set(partyLinks.map((l) => l.sourceVertical))),
+    linkedVerticals: Array.from(discoveredVerticals),
     totalBilledDzd: Math.round(totalBilledCentimes / 100),
     totalPaidDzd: Math.round(totalPaidCentimes / 100),
     openBalanceDzd: Math.round(openBalanceCentimes / 100),
@@ -706,5 +1047,190 @@ export function computePartyRfmScore(params: {
   else if (rPts === 2) tier = 'at_risk';
 
   return { tier, score, recencyDays, frequencyCount, monetaryDzd };
+}
+
+export interface LegacyPlainTextClientCandidate {
+  sourceVertical: string;
+  fullName: string;
+  phone?: string;
+  clientRole: string;
+  balanceCentimes: number;
+  wilayaCode?: string;
+  meta?: Record<string, string | number | boolean | null>;
+}
+
+function slugifyBackfillKey(input: string): string {
+  return input
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+}
+
+/**
+ * Idempotently extracts & deduplicates legacy plain-text customer strings
+ * (Garage ORs, Manufacturing OFs, Construction Projects, POS Carnet entries,
+ * Agriculture Weighbridge tickets, Logistics shipments, Legal matters, RE leases)
+ * against existing vertical client rows so historical entries appear in CRM directories.
+ */
+export function buildLegacyClientBackfillRecords(params: {
+  sourceVertical: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  existingClients: VerticalClientRecord[];
+  garageOrders?: GarageOrderTimelineLike[];
+  mfgOrders?: ManufacturingOrder[];
+  contractorProjects?: ContractorProject[];
+  posCarnetEntries?: PosCustomerCreditEntry[];
+  agriTickets?: AgriWeighbridgeTicket[];
+  logisticsShipments?: LogisticsShipment[];
+  legalMatters?: LegalMatter[];
+  reLeases?: RealEstateLease[];
+}): VerticalClientRecord[] {
+  const candidates: LegacyPlainTextClientCandidate[] = [];
+
+  if (params.sourceVertical === 'auto_garage') {
+    for (const or of params.garageOrders || []) {
+      const name = or.clientName?.trim();
+      if (!name) continue;
+      candidates.push({
+        sourceVertical: 'auto_garage',
+        fullName: name,
+        phone: or.clientPhone,
+        clientRole: 'Individual',
+        balanceCentimes: or.isPaid ? 0 : Math.round((or.finalCostDzd || or.estimatedCostDzd || 0) * 100),
+      });
+    }
+  } else if (params.sourceVertical === 'manufacturing_production') {
+    for (const ofOrder of params.mfgOrders || []) {
+      const name = ofOrder.clientName?.trim();
+      if (!name) continue;
+      candidates.push({
+        sourceVertical: 'manufacturing_production',
+        fullName: name,
+        clientRole: 'Distributor',
+        balanceCentimes: 0,
+      });
+    }
+  } else if (params.sourceVertical === 'construction_contractor') {
+    for (const proj of params.contractorProjects || []) {
+      const name = proj.clientName?.trim();
+      if (!name) continue;
+      candidates.push({
+        sourceVertical: 'construction_contractor',
+        fullName: name,
+        clientRole: 'PromoteurPrive',
+        balanceCentimes: 0,
+        wilayaCode: proj.wilayaNumber ? String(proj.wilayaNumber).padStart(2, '0') : undefined,
+      });
+    }
+  } else if (params.sourceVertical === 'pos_inventory') {
+    for (const entry of params.posCarnetEntries || []) {
+      const name = entry.customerName?.trim();
+      if (!name) continue;
+      const sign = entry.entryType === 'repayment' ? -1 : 1;
+      candidates.push({
+        sourceVertical: 'pos_inventory',
+        fullName: name,
+        phone: entry.customerPhone,
+        clientRole: 'Carnet',
+        balanceCentimes: Math.max(0, sign * Math.round(entry.amountCentimes || 0)),
+      });
+    }
+  } else if (params.sourceVertical === 'agriculture_farming') {
+    for (const tk of params.agriTickets || []) {
+      const name = tk.buyerName?.trim();
+      if (!name) continue;
+      candidates.push({
+        sourceVertical: 'agriculture_farming',
+        fullName: name,
+        clientRole: 'Grossiste',
+        balanceCentimes: Math.round((tk.remainingDueDzd || 0) * 100),
+      });
+    }
+  } else if (params.sourceVertical === 'logistics_delivery') {
+    for (const ship of params.logisticsShipments || []) {
+      const merchant = ship.merchantName?.trim();
+      if (merchant) {
+        candidates.push({
+          sourceVertical: 'logistics_delivery',
+          fullName: merchant,
+          clientRole: 'Merchant',
+          balanceCentimes: ship.status === 'Delivered' && !ship.isSettled ? Math.round((ship.codAmountDzd || 0) * 100) : 0,
+        });
+      }
+    }
+  } else if (params.sourceVertical === 'legal_accounting') {
+    for (const mat of params.legalMatters || []) {
+      const name = mat.clientName?.trim();
+      if (!name) continue;
+      candidates.push({
+        sourceVertical: 'legal_accounting',
+        fullName: name,
+        phone: mat.clientPhone,
+        clientRole: 'Individual',
+        balanceCentimes: Math.round((mat.trustEscrowBalanceDzd || 0) * 100),
+      });
+    }
+  } else if (params.sourceVertical === 'real_estate') {
+    for (const lease of params.reLeases || []) {
+      const tenant = lease.tenantName?.trim();
+      if (!tenant) continue;
+      candidates.push({
+        sourceVertical: 'real_estate',
+        fullName: tenant,
+        phone: lease.tenantPhone,
+        clientRole: 'Tenant',
+        balanceCentimes: Math.round((lease.arrearsDzd || 0) * 100),
+      });
+    }
+  }
+
+  const existingByName = new Set(
+    params.existingClients.map((c) => c.fullName.trim().toLowerCase())
+  );
+  const existingByPhone = new Set(
+    params.existingClients
+      .map((c) => normalizeAlgerianPhoneForCrm(c.phone).e164)
+      .filter((p): p is string => Boolean(p))
+  );
+
+  const deduped = new Map<string, VerticalClientRecord>();
+  const nowIso = new Date().toISOString();
+
+  for (const cand of candidates) {
+    const cleanName = cand.fullName.trim();
+    const nameKey = cleanName.toLowerCase();
+    const normPhone = normalizeAlgerianPhoneForCrm(cand.phone);
+    if (existingByName.has(nameKey)) continue;
+    if (normPhone.e164 && existingByPhone.has(normPhone.e164)) continue;
+    if (deduped.has(nameKey)) continue;
+
+    const slug = slugifyBackfillKey(cleanName) || 'client';
+    deduped.set(nameKey, {
+      id: `backfill_${params.sourceVertical}_${slug}`,
+      accountId: params.accountId,
+      businessId: params.businessId,
+      branchId: params.branchId,
+      fullName: cleanName,
+      clientRole: cand.clientRole,
+      phone: cand.phone?.trim() || undefined,
+      wilayaCode: cand.wilayaCode || '16',
+      balanceCentimes: cand.balanceCentimes,
+      loyaltyPoints: 0,
+      lifecycleStage: 'customer',
+      rfmTier: 'promising',
+      tags: ['Backfill'],
+      meta: { ...(cand.meta || {}), backfilled_from_legacy_text: true },
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  }
+
+  return Array.from(deduped.values());
 }
 

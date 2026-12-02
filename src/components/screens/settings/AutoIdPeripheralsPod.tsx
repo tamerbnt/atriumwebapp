@@ -15,9 +15,9 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import {
   connectSerialRfidReader,
+  getAutoIdHardwareProfile,
   isWebNfcSupported,
   isWebSerialSupported,
-  loadAutoIdHardwareProfile,
   saveAutoIdHardwareProfile,
   startWebNfcSession,
   type AutoIdHardwareProfile,
@@ -33,7 +33,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const [profile, setProfile] = useState<AutoIdHardwareProfile>(() => loadAutoIdHardwareProfile());
+  const [profile, setProfile] = useState<AutoIdHardwareProfile>(() => getAutoIdHardwareProfile());
   const [lastTestRead, setLastTestRead] = useState<string>('');
   const [nfcActive, setNfcActive] = useState(false);
   const [serialActive, setSerialActive] = useState(false);
@@ -72,10 +72,10 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
   const handleTestNfc = async () => {
     setNfcActive(true);
     const stop = await startWebNfcSession({
-      onTagRead: ({ uid, textRecords }) => {
+      onTagRead: ({ uid, ndefText }) => {
         setNfcActive(false);
         stop();
-        const summary = `${uid}${textRecords.length ? ` (${textRecords[0]})` : ''}`;
+        const summary = `${uid}${ndefText ? ` (${ndefText})` : ''}`;
         setLastTestRead(`NFC: ${summary}`);
         showToast({
           type: 'success',
@@ -92,23 +92,21 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
 
   const handleConnectSerialRfid = async () => {
     setSerialActive(true);
-    const stop = await connectSerialRfidReader(
-      {
-        onRead: (uid) => {
-          setLastTestRead(`RFID Serial: ${uid}`);
-          showToast({
-            type: 'success',
-            title: L('RFID reader data', 'Lecture RFID série', 'قراءة RFID'),
-            message: uid,
-          });
-        },
-        onError: (msg) => {
-          setSerialActive(false);
-          setLastTestRead(msg);
-        },
+    const stop = await connectSerialRfidReader({
+      baudRate: profile.webSerialBaudRate,
+      onUidRead: (uid) => {
+        setLastTestRead(`RFID Serial: ${uid}`);
+        showToast({
+          type: 'success',
+          title: L('RFID reader data', 'Lecture RFID série', 'قراءة RFID'),
+          message: uid,
+        });
       },
-      profile.serialBaudRate
-    );
+      onError: (msg) => {
+        setSerialActive(false);
+        setLastTestRead(msg);
+      },
+    });
     void stop;
   };
 
@@ -171,8 +169,8 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
               {L('Scan Beep Tone', 'Bip sonore scan', 'صوت عند المسح')}
             </span>
             <LiveSwitch
-              checked={profile.beepOnScan}
-              onCheckedChange={(v) => updateProfile({ beepOnScan: v })}
+              checked={profile.audioFeedbackEnabled}
+              onCheckedChange={(v) => updateProfile({ audioFeedbackEnabled: v })}
             />
           </div>
           <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-[#2B2825]">
@@ -189,21 +187,21 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
             field="hidMaxMs"
             type="number"
             label={L('HID Max Keystroke (ms)', 'Délai touche HID (ms)', 'زمن المفتاح (مللي ثانية)')}
-            value={String(profile.hidMaxInterKeyMs)}
-            onChange={(v) => updateProfile({ hidMaxInterKeyMs: Math.max(15, Math.min(120, Number(v) || 45)) })}
+            value={String(profile.maxInterKeyMs)}
+            onChange={(v) => updateProfile({ maxInterKeyMs: Math.max(15, Math.min(120, Number(v) || 45)) })}
           />
           <LabelInput
             field="hidPrefixStrip"
             label={L('Prefix Strip', 'Préfixe à ignorer', 'إزالة البادئة')}
-            value={profile.hidPrefixStrip}
-            onChange={(v) => updateProfile({ hidPrefixStrip: v })}
+            value={profile.stripPrefix}
+            onChange={(v) => updateProfile({ stripPrefix: v })}
             placeholder="e.g. ]C1"
           />
           <LabelSelect
             field="serialBaudRate"
             label={L('Serial RFID Baud', 'Vitesse RFID Série', 'سرعة قارئ RFID')}
-            value={String(profile.serialBaudRate)}
-            onChange={(v) => updateProfile({ serialBaudRate: Number(v) || 9600 })}
+            value={String(profile.webSerialBaudRate)}
+            onChange={(v) => updateProfile({ webSerialBaudRate: Number(v) || 9600 })}
             options={[
               { value: '9600', label: '9600 bps (LF/HF)' },
               { value: '38400', label: '38400 bps' },
@@ -213,9 +211,9 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
           <LabelSelect
             field="defaultLabelFormat"
             label={L('Default Print Format', 'Format impression', 'مقاس الطباعة الافتراضي')}
-            value={profile.defaultLabelFormat}
+            value={profile.defaultLabelSize}
             onChange={(v) =>
-              updateProfile({ defaultLabelFormat: v as AutoIdHardwareProfile['defaultLabelFormat'] })
+              updateProfile({ defaultLabelSize: v as AutoIdHardwareProfile['defaultLabelSize'] })
             }
             options={[
               { value: '50x30', label: 'Thermal 50 × 30 mm' },

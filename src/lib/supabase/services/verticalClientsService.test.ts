@@ -42,7 +42,7 @@ const sampleRecord = (overrides: Partial<VerticalClientRecord> = {}): VerticalCl
   creditLimitCentimes: 20000000,
   loyaltyPoints: 120,
   lifecycleStage: 'vip',
-  rfmTier: 'champions',
+  rfmTier: 'champion',
   cardToken: 'ATRIUM:CLI:auto_garage:00000000-0000-4000-8000-000000000101:biz_gara',
   barcodeValue: '6130000001015',
   rfidUid: '04AABBCCDD',

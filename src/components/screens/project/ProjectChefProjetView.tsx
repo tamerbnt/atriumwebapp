@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -55,7 +55,11 @@ import {
   Ban,
   Calendar,
   Clock,
+  QrCode,
 } from 'lucide-react';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { FilterSelect } from '../../ui/FilterSelect';
@@ -374,8 +378,83 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   const [purchaseReceiptPreview, setPurchaseReceiptPreview] = useState('');
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
   const [purchaseSuccessMessage, setPurchaseSuccessMessage] = useState<string | null>(null);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const selectedProject: PMProject | undefined = currentSelectedProject;
+
+  useEffect(() => {
+    if (pmPrintOrders.length === 0 && pmBatDeliverables.length === 0 && pmCollateralCatalog.length === 0) return;
+    registerScanLookupEntries([
+      ...pmPrintOrders.map((o) => ({
+        keys: [o.orderNumber, o.id],
+        hit: {
+          kind: 'document' as const,
+          entityType: 'pm_print_order',
+          id: o.id,
+          vertical: 'project_management',
+          label: `${o.orderNumber} · ${o.projectTitle}`,
+          subtitle: `${o.items.length} réf. · ${o.status}`,
+          tokenValue: `ATRIUM:PMO:${o.orderNumber}`,
+        },
+      })),
+      ...pmBatDeliverables.map((b) => ({
+        keys: [b.id, b.versionCode, b.title],
+        hit: {
+          kind: 'document' as const,
+          entityType: 'pm_bat',
+          id: b.id,
+          vertical: 'project_management',
+          label: `${b.title} (${b.versionCode})`,
+          subtitle: `${b.projectTitle} · ${b.approvalStatus}`,
+          tokenValue: `ATRIUM:BAT:${b.id}`,
+        },
+      })),
+      ...pmCollateralCatalog.map((c) => ({
+        keys: [c.sku, c.id],
+        hit: {
+          kind: 'product' as const,
+          entityType: 'pm_collateral',
+          id: c.id,
+          vertical: 'project_management',
+          label: c.title,
+          subtitle: `${c.sku} · ${c.dimensions}`,
+          tokenValue: c.sku,
+        },
+      })),
+    ]);
+  }, [pmPrintOrders, pmBatDeliverables, pmCollateralCatalog]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const orderNo = event.raw.startsWith('ATRIUM:PMO:') ? event.raw.slice(11).toLowerCase() : null;
+      const foundOrder = pmPrintOrders.find(
+        (o) =>
+          (event.lookupHit?.entityType === 'pm_print_order' && o.id === event.lookupHit.id) ||
+          (orderNo && o.orderNumber.toLowerCase() === orderNo) ||
+          o.orderNumber.toLowerCase() === clean ||
+          o.id.toLowerCase() === clean
+      );
+      if (foundOrder) {
+        setActiveTab('orders');
+        setInspectedOrder(foundOrder);
+        return true;
+      }
+      const batId = event.raw.startsWith('ATRIUM:BAT:') ? event.raw.slice(11).toLowerCase() : null;
+      const foundBat = pmBatDeliverables.find(
+        (b) =>
+          (event.lookupHit?.entityType === 'pm_bat' && b.id === event.lookupHit.id) ||
+          (batId && b.id.toLowerCase() === batId) ||
+          b.id.toLowerCase() === clean
+      );
+      if (foundBat) {
+        setActiveTab('bat');
+        setInspectedBat(foundBat);
+        return true;
+      }
+      return false;
+    });
+  }, [pmPrintOrders, pmBatDeliverables, setActiveTab]);
 
   const selectedProjectProfitability = useMemo(() => {
     if (!selectedProject) return null;
@@ -1301,6 +1380,16 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             : isEn
             ? 'Purchases'
             : 'Achats'
+        }
+        secondaryActions={
+          <AtriumButton
+            variant="outline"
+            size="sm"
+            onClick={() => setIsScannerOpen(true)}
+            icon={<QrCode size={14} />}
+          >
+            {isAr ? 'مسح أمر طباعة / BAT' : isEn ? 'Scan Order / BAT' : 'Scanner Bon / BAT'}
+          </AtriumButton>
         }
         primaryAction={
           !isNonPrintMode
@@ -2595,6 +2684,30 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 ))}
               </InspectorCard>
             </InspectorSection>
+            <InspectorSection index={3} title={isAr ? 'بطاقة تتبع أمر الطباعة' : isEn ? 'Print Order Auto-ID' : 'Étiquette Suivi Commande Print'}>
+              <InspectorCard>
+                <div className="flex items-center gap-3 p-1">
+                  <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                    <IsoQrSvg
+                      value={`ATRIUM:PMO:${order.orderNumber}`}
+                      sizePx={72}
+                      className="w-[72px] h-[72px]"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <StandardBarcodeSvg
+                      value={order.orderNumber}
+                      format="code128"
+                      height={30}
+                      className="w-full h-7"
+                    />
+                    <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                      {order.projectTitle}
+                    </div>
+                  </div>
+                </div>
+              </InspectorCard>
+            </InspectorSection>
           </>
         )}
       />
@@ -2965,6 +3078,46 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           </div>
         )}
       </KineticModalShell>
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح أمر الطباعة أو BAT' : isEn ? 'Scan Print Order or BAT Proof' : 'Scanner Bon Print / BAT'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const orderNo = event.raw.startsWith('ATRIUM:PMO:') ? event.raw.slice(11).toLowerCase() : null;
+          const foundOrder = pmPrintOrders.find(
+            (o) =>
+              (event.lookupHit?.entityType === 'pm_print_order' && o.id === event.lookupHit.id) ||
+              (orderNo && o.orderNumber.toLowerCase() === orderNo) ||
+              o.orderNumber.toLowerCase() === clean ||
+              o.id.toLowerCase() === clean
+          );
+          if (foundOrder) {
+            setActiveTab('orders');
+            setInspectedOrder(foundOrder);
+            setIsScannerOpen(false);
+            showToast({
+              type: 'success',
+              title: foundOrder.orderNumber,
+              message: foundOrder.projectTitle,
+            });
+            return;
+          }
+          const batId = event.raw.startsWith('ATRIUM:BAT:') ? event.raw.slice(11).toLowerCase() : null;
+          const foundBat = pmBatDeliverables.find(
+            (b) =>
+              (event.lookupHit?.entityType === 'pm_bat' && b.id === event.lookupHit.id) ||
+              (batId && b.id.toLowerCase() === batId) ||
+              b.id.toLowerCase() === clean
+          );
+          if (foundBat) {
+            setActiveTab('bat');
+            setInspectedBat(foundBat);
+            setIsScannerOpen(false);
+          }
+        }}
+      />
     </div>
   );
 };

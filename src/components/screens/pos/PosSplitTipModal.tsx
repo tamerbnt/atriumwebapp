@@ -39,6 +39,7 @@ interface PosSplitTipModalProps {
   initialDeliveryCourier?: string;
   initialDeliveryFeeDzd?: number;
   hasCustomerSelected: boolean;
+  walletBalanceDzd?: number;
   hasOpenCashSession: boolean;
   onQuickOpenCashDrawer: (openingFloatDzd?: number) => void;
   staff: StaffMember[];
@@ -73,6 +74,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
   initialDeliveryCourier = '',
   initialDeliveryFeeDzd = 0,
   hasCustomerSelected,
+  walletBalanceDzd = 0,
   hasOpenCashSession,
   onQuickOpenCashDrawer,
   staff,
@@ -337,6 +339,9 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 { value: 'Cash', label: t('pos_tender_cash'), icon: <Banknote size={13} /> },
                 { value: 'Card', label: t('pos_tender_card'), icon: <CreditCard size={13} /> },
                 { value: 'BankTransfer', label: 'BaridiMob', icon: <Coins size={13} /> },
+                ...(walletBalanceDzd > 0
+                  ? [{ value: 'MemberBalance', label: `Avoir (${walletBalanceDzd.toLocaleString('en-US')} DA)`, icon: <User size={13} /> }]
+                  : []),
                 { value: 'Credit', label: L('Carnet / Credit', 'Carnet crédit', 'كريدت الديون'), icon: <User size={13} /> },
               ]}
               fullWidth
@@ -462,6 +467,9 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                       <option value="Cash">{t('pos_tender_cash')}</option>
                       <option value="Card">{t('pos_tender_card')}</option>
                       <option value="BankTransfer">BaridiMob</option>
+                      {walletBalanceDzd > 0 && (
+                        <option value="MemberBalance">Avoir ({walletBalanceDzd} DA)</option>
+                      )}
                       <option value="Credit">{L('Carnet', 'Carnet', 'كريدت')}</option>
                     </select>
                   </div>

@@ -157,14 +157,14 @@ Format de Papier & Mode d'Impression
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <div>
 <label className="t-small font-semibold text-black/70 dark:text-white/75 block mb-1.5">Taille du Papier</label>
-<LiveSegmentedControl size="md" fullWidth value={formData.paperFormat} onChange={(v) => setFormData({ ...formData, paperFormat: v as any })} options={[
+<LiveSegmentedControl size="md" fullWidth value={formData.paperFormat} onChange={(v) => setFormData({ ...formData, paperFormat: v === 'A4' ? 'A4' : 'A5' })} options={[
 													{ value: "A5", label: "A5 (148×210)" },
 													{ value: "A4", label: "A4 (210×297)" }
 												]} />
 </div>
 <div>
 <label className="t-small font-semibold text-black/70 dark:text-white/75 block mb-1.5">Support Papier</label>
-<LiveSegmentedControl size="md" fullWidth value={formData.printMode} onChange={(v) => setFormData({ ...formData, printMode: v as any })} options={[
+<LiveSegmentedControl size="md" fullWidth value={formData.printMode} onChange={(v) => setFormData({ ...formData, printMode: v === 'preprinted_paper' ? 'preprinted_paper' : 'full_digital' })} options={[
 													{ value: "full_digital", label: "En-tête Numérique" },
 													{ value: "preprinted_paper", label: "Papier Pré-imprimé" }
 												]} />

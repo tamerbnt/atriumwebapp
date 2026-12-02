@@ -166,6 +166,10 @@ export interface Member {
   freezeFeeCentimes?: number;
   freezeReason?: string;
   qrToken?: string;
+  cardNumber?: string;
+  rfidUid?: string;
+  subscriptionStatus?: string;
+  crmPartyId?: string;
   clientType?: 'regular' | 'vip' | 'walkin';
   version?: number;
   createdAt: string;
@@ -2125,6 +2129,11 @@ export interface PMClient {
   phone: string;
   wilaya: string;
   address?: string;
+  nif?: string;
+  rcNumber?: string;
+  nis?: string;
+  aiNumber?: string;
+  retainerMonthlyDzd?: number;
   isActive: boolean;
   version?: number;
   createdAt: string;

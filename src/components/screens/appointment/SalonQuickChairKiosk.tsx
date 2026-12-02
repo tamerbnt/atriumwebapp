@@ -24,6 +24,7 @@ import {
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentCrmPartiesFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
 import { SalonChairStation } from '../../../types/index';
@@ -66,6 +67,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     branches,
     currentBranch,
     currentBusiness,
+    crmParties,
     salonChairStations,
     language,
     isSyncing,
@@ -80,6 +82,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      crmParties: selectCurrentCrmPartiesFromState(s),
       salonChairStations: selectCurrentSalonChairStationsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
@@ -90,7 +93,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     shallowEqualObjects
   );
 
-  const { updateSalonChairStation, retryCloudSync } = useAtriumActions();
+  const { updateSalonChairStation, recordCrmWalletEntry, retryCloudSync } = useAtriumActions();
   const isRtl = language === 'ar';
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
@@ -309,6 +312,21 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       }
 
       const priceDzd = getStationPriceDzd(current);
+      const clientNameLower = (current.clientName || '').trim().toLowerCase();
+      const matchedParty = clientNameLower
+        ? crmParties.find((p) => !p.deletedAt && p.displayName.trim().toLowerCase() === clientNameLower)
+        : undefined;
+      const partyWalletDzd = Math.round((matchedParty?.walletBalanceCentimes || 0) / 100);
+
+      if (paymentMethod === 'wallet' && (!matchedParty || partyWalletDzd < priceDzd)) {
+        showToast({
+          type: 'warning',
+          title: isRtl ? 'رصيد Avoir غير كافٍ' : 'Solde Avoir insuffisant',
+          message: `${partyWalletDzd.toLocaleString('en-US')} DZD`,
+        });
+        return;
+      }
+
       const timbre = paymentMethod === 'cash' ? calculateArt317Timbre(priceDzd) : 0;
       const nextReceipt = {
         clientName: current.clientName,
@@ -318,6 +336,16 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         paymentMethod,
         receiptNumber: seqRes.data.formattedNumber,
       };
+
+      if (paymentMethod === 'wallet' && matchedParty) {
+        recordCrmWalletEntry({
+          partyId: matchedParty.id,
+          entryType: 'credit_spend',
+          amountDzd: priceDzd,
+          referenceDocId: seqRes.data.formattedNumber,
+          note: `Salon Express Checkout · ${current.serviceName || ''}`,
+        });
+      }
 
       updateSalonChairStation({
         workstationId: current.workstationId || checkoutModalStationKey,
@@ -350,6 +378,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     language,
     getStationPriceDzd,
     paymentMethod,
+    crmParties,
+    recordCrmWalletEntry,
     updateSalonChairStation,
   ]);
 
@@ -852,17 +882,37 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 </span>
               </div>
             </div>
-            <LiveSegmentedControl
-              size="md"
-              fullWidth
-              value={paymentMethod}
-              onChange={setPaymentMethod}
-              options={[
-                { value: 'cash', label: 'Espèces' },
-                { value: 'baridimob', label: 'BaridiMob' },
-                { value: 'cib', label: 'CIB' },
-              ]}
-            />
+            {(() => {
+              const clientLower = (retainedCheckoutStation.clientName || '').trim().toLowerCase();
+              const matchedParty = clientLower
+                ? crmParties.find((p) => !p.deletedAt && p.displayName.trim().toLowerCase() === clientLower)
+                : undefined;
+              const walletDzd = Math.round((matchedParty?.walletBalanceCentimes || 0) / 100);
+              return (
+                <>
+                  {matchedParty && walletDzd > 0 && (
+                    <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold tabular-nums">
+                      <span>{isRtl ? 'رصيد Avoir متاح' : 'Solde Avoir disponible'}</span>
+                      <span>{walletDzd.toLocaleString('en-US')} DZD</span>
+                    </div>
+                  )}
+                  <LiveSegmentedControl
+                    size="md"
+                    fullWidth
+                    value={paymentMethod}
+                    onChange={setPaymentMethod}
+                    options={[
+                      { value: 'cash', label: 'Espèces' },
+                      { value: 'baridimob', label: 'BaridiMob' },
+                      { value: 'cib', label: 'CIB' },
+                      ...(matchedParty && walletDzd > 0
+                        ? [{ value: 'wallet', label: isRtl ? 'رصيد Avoir' : 'Avoir' }]
+                        : []),
+                    ]}
+                  />
+                </>
+              );
+            })()}
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
               <Button
                 type="button"

@@ -431,6 +431,133 @@ async function createApp() {
     }
   });
 
+  app.get('/api/crm/webhook', (req, res) => {
+    const mode = typeof req.query['hub.mode'] === 'string' ? req.query['hub.mode'] : '';
+    const verifyToken =
+      typeof req.query['hub.verify_token'] === 'string' ? req.query['hub.verify_token'] : '';
+    const challenge =
+      typeof req.query['hub.challenge'] === 'string' ? req.query['hub.challenge'] : '';
+    const expectedToken = process.env.CRM_WEBHOOK_VERIFY_TOKEN?.trim();
+
+    if (mode === 'subscribe' && challenge) {
+      if (expectedToken && verifyToken !== expectedToken) {
+        res.status(403).json({ ok: false, error: 'Webhook verification token mismatch' });
+        return;
+      }
+      res.status(200).type('text/plain').send(challenge);
+      return;
+    }
+
+    res.json({ ok: true, status: 'crm_webhook_ready' });
+  });
+
+  app.post('/api/crm/webhook', (req, res) => {
+    const sharedSecret = process.env.CRM_WEBHOOK_SECRET?.trim();
+    if (sharedSecret) {
+      const incomingSecret =
+        (req.headers['x-crm-webhook-secret'] as string | undefined)?.trim() || '';
+      const hubSig = (req.headers['x-hub-signature-256'] as string | undefined)?.trim() || '';
+      let authorized = false;
+
+      if (incomingSecret && incomingSecret.length === sharedSecret.length) {
+        authorized = crypto.timingSafeEqual(
+          Buffer.from(incomingSecret, 'utf8'),
+          Buffer.from(sharedSecret, 'utf8')
+        );
+      } else if (hubSig.startsWith('sha256=')) {
+        const expected =
+          'sha256=' +
+          crypto
+            .createHmac('sha256', sharedSecret)
+            .update(JSON.stringify(req.body || {}))
+            .digest('hex');
+        if (hubSig.length === expected.length) {
+          authorized = crypto.timingSafeEqual(
+            Buffer.from(hubSig, 'utf8'),
+            Buffer.from(expected, 'utf8')
+          );
+        }
+      }
+
+      if (!authorized) {
+        res.status(401).json({ ok: false, error: 'Invalid webhook signature' });
+        return;
+      }
+    }
+
+    const payload = (req.body || {}) as Record<string, unknown>;
+    const normalizedEvents: Array<{
+      provider: string;
+      messageId?: string;
+      status: 'delivered' | 'read' | 'failed' | 'sent';
+      recipient?: string;
+      timestamp: string;
+    }> = [];
+
+    // Meta WhatsApp Cloud webhook shape
+    const entry = Array.isArray(payload.entry) ? payload.entry : [];
+    for (const item of entry) {
+      const changes = Array.isArray((item as Record<string, unknown>)?.changes)
+        ? ((item as Record<string, unknown>).changes as Array<Record<string, unknown>>)
+        : [];
+      for (const ch of changes) {
+        const value = (ch.value || {}) as Record<string, unknown>;
+        const statuses = Array.isArray(value.statuses)
+          ? (value.statuses as Array<Record<string, unknown>>)
+          : [];
+        for (const st of statuses) {
+          const rawStatus = String(st.status || 'sent').toLowerCase();
+          normalizedEvents.push({
+            provider: 'meta_whatsapp_cloud',
+            messageId: typeof st.id === 'string' ? st.id : undefined,
+            status:
+              rawStatus === 'delivered' || rawStatus === 'read' || rawStatus === 'failed'
+                ? rawStatus
+                : 'sent',
+            recipient: typeof st.recipient_id === 'string' ? st.recipient_id : undefined,
+            timestamp: new Date().toISOString(),
+          });
+        }
+      }
+    }
+
+    // Resend / generic SMS HTTP webhook shape
+    if (normalizedEvents.length === 0 && typeof payload.type === 'string') {
+      const dataObj = (payload.data || {}) as Record<string, unknown>;
+      const rawType = payload.type.toLowerCase();
+      normalizedEvents.push({
+        provider: rawType.startsWith('email.') ? 'resend_api' : 'http_sms_gateway',
+        messageId:
+          typeof dataObj.email_id === 'string'
+            ? dataObj.email_id
+            : typeof dataObj.messageId === 'string'
+            ? dataObj.messageId
+            : undefined,
+        status: rawType.includes('delivered')
+          ? 'delivered'
+          : rawType.includes('bounced') || rawType.includes('failed')
+          ? 'failed'
+          : 'sent',
+        timestamp: new Date().toISOString(),
+      });
+    } else if (normalizedEvents.length === 0 && typeof payload.messageId === 'string') {
+      const st = String(payload.status || 'delivered').toLowerCase();
+      normalizedEvents.push({
+        provider: typeof payload.provider === 'string' ? payload.provider : 'http_sms_gateway',
+        messageId: payload.messageId,
+        status: st === 'failed' || st === 'read' || st === 'sent' ? st : 'delivered',
+        recipient: typeof payload.recipient === 'string' ? payload.recipient : undefined,
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    res.json({
+      ok: true,
+      received: normalizedEvents.length,
+      events: normalizedEvents,
+    });
+  });
+
   app.post('/api/autoid/sign', requireValidUserIfConfigured, (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const allowedTypes = new Set([

@@ -3,16 +3,17 @@ import { Banknote, Package, Store, Truck } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useLogisticsData } from './logisticsData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import type { LogisticsShipment, MerchantRemittanceBatch } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 import { centimesToDzd } from '../../../utils/money';
 import { Button } from '@/atrium/core';
 
 export const LogisticsClientsView: React.FC = () => {
-  const { shipments, remittances } = useLogisticsData() as any;
+  const { shipments, remittances } = useLogisticsData();
 
-  const safeShipments: any[] = Array.isArray(shipments) ? shipments : [];
-  const safeRemittances: any[] = Array.isArray(remittances) ? remittances : [];
+  const safeShipments: LogisticsShipment[] = Array.isArray(shipments) ? shipments : [];
+  const safeRemittances: MerchantRemittanceBatch[] = Array.isArray(remittances) ? remittances : [];
 
   return (
     <VerticalClientsWorkspace
@@ -87,7 +88,8 @@ export const LogisticsClientsView: React.FC = () => {
           const delivered = safeShipments.filter(
             (s) =>
               s.status === 'Delivered' &&
-              (nameLower && (s.senderName?.trim().toLowerCase() === nameLower || s.merchantName?.trim().toLowerCase() === nameLower))
+              nameLower &&
+              s.merchantName?.trim().toLowerCase() === nameLower
           );
           const totalCod = delivered.reduce((sum, s) => sum + Number(s.codAmountDzd || 0), 0);
           if (totalCod > 0 && (client.balanceCentimes || 0) === 0) {
@@ -105,7 +107,7 @@ export const LogisticsClientsView: React.FC = () => {
         const parcelCount = safeShipments.filter(
           (s) =>
             nameLower &&
-            (s.senderName?.trim().toLowerCase() === nameLower ||
+            (s.merchantName?.trim().toLowerCase() === nameLower ||
               s.recipientName?.trim().toLowerCase() === nameLower)
         ).length;
         return {
@@ -127,13 +129,12 @@ export const LogisticsClientsView: React.FC = () => {
         const linkedParcels = safeShipments.filter(
           (s) =>
             nameLower &&
-            (s.senderName?.trim().toLowerCase() === nameLower ||
-              s.merchantName?.trim().toLowerCase() === nameLower ||
+            (s.merchantName?.trim().toLowerCase() === nameLower ||
               s.recipientName?.trim().toLowerCase() === nameLower)
         );
         const codHeldDzd =
           linkedParcels
-            .filter((s) => s.status === 'Delivered' && !s.remitted)
+            .filter((s) => s.status === 'Delivered' && !s.isSettled)
             .reduce((sum, s) => sum + Number(s.codAmountDzd || 0), 0) ||
           Math.round(centimesToDzd(client.balanceCentimes || 0));
 

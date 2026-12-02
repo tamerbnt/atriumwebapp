@@ -283,6 +283,7 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_autoid_lookup_index_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Offline O(1) Auto-ID barcode/QR/RFID/NFC lookup cache' },
   { key: 'atrium_scan_audit_local_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Recent Auto-ID scan audit log buffer synced to scan_audit_events' },
   { key: 'atrium_vertical_clients_v1', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Unified offline cache for vertical client CRM directories synced to *_clients tables' },
+  { key: 'atrium_vertical_crm_smart_views_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Saved Smart View filter presets per vertical client CRM directory' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));

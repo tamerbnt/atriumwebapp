@@ -35,6 +35,8 @@ import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCamera
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentCrmPartiesFromState,
+  selectCurrentCrmPartyLinksFromState,
   selectCurrentMembersFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCashSessionsFromState,
@@ -169,6 +171,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
     transferPosOrderTable,
     voidPosKitchenOrder,
     settlePosKitchenOrder,
+    recordCrmWalletEntry,
   } = useAtriumActions();
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
@@ -176,6 +179,8 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
     account,
     products,
     members,
+    crmParties,
+    crmPartyLinks,
     staff,
     currentBranch,
     currentBusinessConfig,
@@ -194,6 +199,8 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
       account: s.account,
       products: selectCurrentProductsFromState(s),
       members: selectCurrentMembersFromState(s),
+      crmParties: selectCurrentCrmPartiesFromState(s),
+      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
       staff: selectCurrentStaffFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
@@ -255,6 +262,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   const [selectedCashierName, setSelectedCashierName] = useState(staff[0]?.fullName || 'Cashier Desk');
   const [checkoutCustomerPhone, setCheckoutCustomerPhone] = useState('');
   const [checkoutNotes, setCheckoutNotes] = useState('');
+  const [creditChangeToWallet, setCreditChangeToWallet] = useState(false);
   const [splitPayments, setSplitPayments] = useState([
     { method: 'Cash', amount: 0 },
     { method: 'Card', amount: 0 },
@@ -456,6 +464,32 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
     [splitPayments]
   );
   const splitRemaining = useMemo(() => cartTotal - splitTotal, [cartTotal, splitTotal]);
+
+  const selectedCustomerParty = useMemo(() => {
+    if (!selectedCustomerId) return null;
+    const link = crmPartyLinks.find(
+      (l) => !l.deletedAt && l.entityId === selectedCustomerId
+    );
+    if (link) {
+      const byLink = crmParties.find((p) => p.id === link.partyId && !p.deletedAt);
+      if (byLink) return byLink;
+    }
+    const member = members.find((m) => m.id === selectedCustomerId);
+    const nameLower = member?.fullName?.trim().toLowerCase();
+    return (
+      crmParties.find(
+        (p) =>
+          !p.deletedAt &&
+          (p.id === selectedCustomerId ||
+            (nameLower && p.displayName.trim().toLowerCase() === nameLower))
+      ) || null
+    );
+  }, [selectedCustomerId, crmPartyLinks, crmParties, members]);
+
+  const selectedCustomerWalletDzd = useMemo(
+    () => Math.round((selectedCustomerParty?.walletBalanceCentimes || 0) / 100),
+    [selectedCustomerParty]
+  );
 
   const addToCart = useCallback(
     (
@@ -962,6 +996,30 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         customerName: customer?.fullName || t('shop_receipt_walkin'),
       }
     );
+    if (selectedCustomerParty) {
+      if (payload.paymentMethod === 'MemberBalance') {
+        recordCrmWalletEntry({
+          partyId: selectedCustomerParty.id,
+          entryType: 'credit_spend',
+          amountDzd: Math.min(selectedCustomerWalletDzd, sale?.totalAmount || cartTotal),
+          referenceDocId: sale?.id,
+          note: 'Règlement POS par Avoir client',
+        });
+      } else if (payload.paymentMethod === 'Split' && payload.payments) {
+        const walletPart = payload.payments
+          .filter((p) => p.method === 'MemberBalance' && p.amount > 0)
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        if (walletPart > 0) {
+          recordCrmWalletEntry({
+            partyId: selectedCustomerParty.id,
+            entryType: 'credit_spend',
+            amountDzd: Math.min(selectedCustomerWalletDzd, walletPart),
+            referenceDocId: sale?.id,
+            note: 'Règlement mixte POS (part Avoir)',
+          });
+        }
+      }
+    }
     if (soundEnabled) playBeep(1200, 0.15);
     setCompletedSale(sale);
     setCart([]);
@@ -981,12 +1039,28 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
     if (cart.length === 0) return;
     if (usesCashInCheckout && !openCashSession) return;
     if (checkoutMode === 'split' && splitRemaining !== 0) return;
+    if (
+      checkoutMode === 'single' &&
+      singlePaymentMethod === 'MemberBalance' &&
+      selectedCustomerParty &&
+      selectedCustomerWalletDzd < cartTotal
+    ) {
+      showToast({
+        type: 'warning',
+        title: isAr ? 'رصيد Avoir غير كافٍ' : isEn ? 'Insufficient Avoir Credit' : 'Solde Avoir insuffisant',
+        message: `${selectedCustomerWalletDzd.toLocaleString('en-US')} DZD`,
+      });
+      return;
+    }
     const customer = members.find((m) => m.id === selectedCustomerId);
+    const depositChangeToWallet = Boolean(
+      creditChangeToWallet && changeDue > 0 && selectedCustomerParty && checkoutMode === 'single' && singlePaymentMethod === 'Cash'
+    );
     const sale = processSale(
       cart,
       (checkoutMode === 'split' ? 'Split' : singlePaymentMethod) as any,
       selectedCustomerId || undefined,
-      checkoutNotes.trim() || undefined,
+      [checkoutNotes.trim(), depositChangeToWallet ? `Avoir +${changeDue} DA` : ''].filter(Boolean).join(' · ') || undefined,
       {
         subtotal: cartSubtotal,
         discount: discountAmount,
@@ -994,18 +1068,54 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         taxAmount,
         payments: (checkoutMode === 'split' ? splitPayments.filter((p) => p.amount > 0) : undefined) as any,
         amountTendered: singlePaymentMethod === 'Cash' ? numericAmountTendered : cartTotal,
-        changeGiven: changeDue,
+        changeGiven: depositChangeToWallet ? 0 : changeDue,
         cashierName: selectedCashierName,
         customerPhone: checkoutCustomerPhone || customer?.phoneNumber,
         customerName: customer?.fullName || t('shop_receipt_walkin'),
       }
     );
+
+    if (selectedCustomerParty) {
+      if (checkoutMode === 'single' && singlePaymentMethod === 'MemberBalance') {
+        recordCrmWalletEntry({
+          partyId: selectedCustomerParty.id,
+          entryType: 'credit_spend',
+          amountDzd: Math.min(selectedCustomerWalletDzd, cartTotal),
+          referenceDocId: sale?.id,
+          note: 'Règlement POS par Avoir client',
+        });
+      } else if (checkoutMode === 'split') {
+        const walletSplitTotal = splitPayments
+          .filter((sp) => sp.method === 'MemberBalance' && sp.amount > 0)
+          .reduce((s, sp) => s + sp.amount, 0);
+        if (walletSplitTotal > 0) {
+          recordCrmWalletEntry({
+            partyId: selectedCustomerParty.id,
+            entryType: 'credit_spend',
+            amountDzd: Math.min(selectedCustomerWalletDzd, walletSplitTotal),
+            referenceDocId: sale?.id,
+            note: 'Règlement mixte POS (part Avoir)',
+          });
+        }
+      }
+      if (depositChangeToWallet) {
+        recordCrmWalletEntry({
+          partyId: selectedCustomerParty.id,
+          entryType: 'credit_add',
+          amountDzd: changeDue,
+          referenceDocId: sale?.id,
+          note: 'Monnaie POS créditée en Avoir',
+        });
+      }
+    }
+
     if (soundEnabled) playBeep(1200, 0.15);
     setCompletedSale(sale);
     setCart([]);
     setOrderDiscountValue(0);
     setSelectedCustomerId('');
     setCheckoutNotes('');
+    setCreditChangeToWallet(false);
     setIsCheckoutModalOpen(false);
   };
 
@@ -3163,6 +3273,47 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                       {formatMoney(changeDue)}
                     </span>
                   </div>
+                  {changeDue > 0 && selectedCustomerParty && (
+                    <label className="mt-2 flex items-center gap-2 pt-2 border-t border-black/10 dark:border-white/10 text-xs font-medium text-black/80 dark:text-white/80 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={creditChangeToWallet}
+                        onChange={(e) => setCreditChangeToWallet(e.target.checked)}
+                        className="rounded border-black/25 accent-[#d4522f]"
+                      />
+                      <span>
+                        {isAr
+                          ? `إيداع الباقي (${formatMoney(changeDue)}) في رصيد Avoir`
+                          : isEn
+                          ? `Credit change (${formatMoney(changeDue)}) to customer Avoir wallet`
+                          : `Créditer la monnaie (${formatMoney(changeDue)}) en Avoir client`}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+              {singlePaymentMethod === 'MemberBalance' && (
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between text-xs"
+                >
+                  <span className="font-semibold text-black/70 dark:text-white/75">
+                    {isAr ? 'رصيد Avoir المتاح' : isEn ? 'Available Avoir / Wallet' : 'Solde Avoir disponible'}
+                  </span>
+                  <span
+                    className={`font-bold tabular-nums ${
+                      selectedCustomerParty && selectedCustomerWalletDzd >= cartTotal
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    {selectedCustomerParty
+                      ? `${selectedCustomerWalletDzd.toLocaleString('en-US')} DZD`
+                      : !isAr && !isEn
+                      ? 'Sélectionnez un client CRM'
+                      : 'Select CRM client'}
+                  </span>
                 </div>
               )}
             </div>
@@ -3197,6 +3348,14 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                           { value: 'Cash', label: t('pos_tender_cash') },
                           { value: 'Card', label: t('pos_tender_card') },
                           { value: 'BankTransfer', label: t('pos_tender_baridimob') },
+                          ...(selectedCustomerParty
+                            ? [
+                                {
+                                  value: 'MemberBalance',
+                                  label: `Avoir (${selectedCustomerWalletDzd.toLocaleString('en-US')} DA)`,
+                                },
+                              ]
+                            : []),
                           { value: 'Credit', label: t('shop_split_credit') },
                         ]}
                         height={40}
@@ -3658,6 +3817,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         initialDeliveryCourier={settlingKitchenOrder?.deliveryCourier}
         initialDeliveryFeeDzd={settlingKitchenOrder ? settlingKitchenOrder.deliveryFeeCentimes / 100 : 0}
         hasCustomerSelected={Boolean(selectedCustomerId || settlingKitchenOrder?.customerId)}
+        walletBalanceDzd={selectedCustomerWalletDzd}
         hasOpenCashSession={Boolean(openCashSession)}
         onQuickOpenCashDrawer={handleQuickOpenCashDrawer}
         staff={staff}

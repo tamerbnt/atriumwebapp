@@ -438,6 +438,7 @@ import {
 
 import {
   isSupabaseConfigured,
+  getSupabaseClient,
   authService,
   tenantService,
   licenseService,
@@ -7513,6 +7514,8 @@ export function showToast(
     ensureToastDispatcherRunning();
   }
 }
+
+export const showToastAction = showToast;
 
 configureUndoToastBridge({
   emitToast: (opts) => showToast(opts),
@@ -20580,10 +20583,11 @@ function createAtriumActions() {
     }
 
     try {
-      const token =
-        typeof window !== 'undefined'
-          ? window.localStorage.getItem('supabase.auth.token') || undefined
-          : undefined;
+      const supabaseClient = getSupabaseClient();
+      const sessionRes = supabaseClient ? await supabaseClient.auth.getSession() : null;
+      const token = sessionRes?.data?.session?.access_token;
+      const resolvedBusinessId =
+        party.businessId || globalState.currentBusinessId || 'default';
       const resp = await fetch('/api/crm/dispatch', {
         method: 'POST',
         headers: {
@@ -20591,8 +20595,10 @@ function createAtriumActions() {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
+          businessId: resolvedBusinessId,
+          partyId: party.id,
           channel: input.channel,
-          recipient,
+          recipientAddress: recipient,
           subject: rendered.subject || undefined,
           body: rendered.body,
           language: input.language,
@@ -34299,6 +34305,7 @@ function createAtriumActions() {
     postRealEstateCommissionsToPayroll,
     recordMfgPieceRateEntry,
     postMfgPieceRateToPayroll,
+    showToast,
   };
 }
 

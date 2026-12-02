@@ -3,16 +3,17 @@ import { Building2, Home, Key, UserCheck } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useRealEstateData } from './realEstateData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import type { BuyerDemandProfile, RealEstateLease, RealEstateProperty } from '../../../types/index';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 import { ALGERIA_58_WILAYAS } from '../../../utils/algerianWilayas';
 
 export const RealEstateClientsView: React.FC = () => {
-  const { properties, leases, buyers } = useRealEstateData() as any;
+  const { properties, leases, buyers } = useRealEstateData();
 
-  const safeProps: any[] = Array.isArray(properties) ? properties : [];
-  const safeLeases: any[] = Array.isArray(leases) ? leases : [];
-  const safeBuyers: any[] = Array.isArray(buyers) ? buyers : [];
+  const safeProps: RealEstateProperty[] = Array.isArray(properties) ? properties : [];
+  const safeLeases: RealEstateLease[] = Array.isArray(leases) ? leases : [];
+  const safeBuyers: BuyerDemandProfile[] = Array.isArray(buyers) ? buyers : [];
 
   return (
     <VerticalClientsWorkspace
@@ -118,7 +119,7 @@ export const RealEstateClientsView: React.FC = () => {
           (p) => p.status === 'Available' && (!budget || Number(p.priceDzd || 0) <= budget)
         );
         const buyerDemand = safeBuyers.find(
-          (b) => nameLower && b.buyerName?.trim().toLowerCase() === nameLower
+          (b) => nameLower && b.clientFullName?.trim().toLowerCase() === nameLower
         );
 
         return (
@@ -126,8 +127,8 @@ export const RealEstateClientsView: React.FC = () => {
             {buyerDemand && (
               <InspectorSection index={0} title="Fiche Recherche Acquéreur">
                 <InspectorCard>
-                  <InspectorKeyValue label="Typologie" value={buyerDemand.desiredType || 'Appartement'} />
-                  <InspectorKeyValue label="Secteur" value={buyerDemand.preferredZone || 'Alger'} isLast />
+                  <InspectorKeyValue label="Typologie" value={buyerDemand.propertyType || 'Apartment'} />
+                  <InspectorKeyValue label="Secteur" value={buyerDemand.targetCommune || buyerDemand.targetWilaya || 'Alger'} isLast />
                 </InspectorCard>
               </InspectorSection>
             )}

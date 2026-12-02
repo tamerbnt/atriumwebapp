@@ -33,6 +33,7 @@ import {
   computePartyRfmScore,
   detectPartyDuplicates,
   normalizeAlgerianPhoneForCrm,
+  readGroupBTimelineCache,
   renderCrmTemplate,
 } from '../../../utils/crmPartyEngine';
 import type {
@@ -66,6 +67,11 @@ import {
   selectCurrentSalesFromState,
   selectCurrentAppointmentsFromState,
   selectCurrentMemberCheckInsFromState,
+  selectCurrentRentalBookingsFromState,
+  selectCurrentEduEnrollmentsFromState,
+  selectCurrentPmProjectsFromState,
+  selectCurrentPmPrintOrdersFromState,
+  selectCurrentFreelanceInvoicesFromState,
   selectCurrentBusinessFromState,
 } from '../../../services/store';
 import { CrmPartyMergeModal } from './CrmPartyMergeModal';
@@ -85,6 +91,7 @@ export interface Customer360PanelProps {
   ai?: string;
   address?: string;
   wilayaCode?: string;
+  notes?: string;
 }
 
 type CrmSubView = 'timeline' | 'tasks' | 'comms' | 'vault';
@@ -112,6 +119,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
 }) => {
   const {
     language,
+    currentBranchId,
     currentBusiness,
     parties,
     links,
@@ -130,9 +138,15 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     sales,
     appointments,
     checkIns,
+    rentalBookings,
+    eduEnrollments,
+    pmProjects,
+    pmPrintOrders,
+    freelanceInvoices,
   } = useAtriumSelector(
     (s) => ({
       language: s.language,
+      currentBranchId: s.currentBranchId,
       currentBusiness: selectCurrentBusinessFromState(s),
       parties: selectCurrentCrmPartiesFromState(s),
       links: selectCurrentCrmPartyLinksFromState(s),
@@ -151,6 +165,11 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       sales: selectCurrentSalesFromState(s),
       appointments: selectCurrentAppointmentsFromState(s),
       checkIns: selectCurrentMemberCheckInsFromState(s),
+      rentalBookings: selectCurrentRentalBookingsFromState(s),
+      eduEnrollments: selectCurrentEduEnrollmentsFromState(s),
+      pmProjects: selectCurrentPmProjectsFromState(s),
+      pmPrintOrders: selectCurrentPmPrintOrdersFromState(s),
+      freelanceInvoices: selectCurrentFreelanceInvoicesFromState(s),
     }),
     shallowEqualObjects
   );
@@ -344,6 +363,11 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     );
   }, [activeParty, parties]);
 
+  const groupBCache = useMemo(
+    () => readGroupBTimelineCache(currentBranchId),
+    [currentBranchId, activeParty?.id]
+  );
+
   const summary = useMemo(() => {
     if (!activeParty) return null;
     return buildParty360Summary({
@@ -355,6 +379,22 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       sales,
       appointments,
       checkIns,
+      rentalBookings,
+      eduEnrollments,
+      pmProjects,
+      pmPrintOrders,
+      freelanceInvoices,
+      garageOrders: groupBCache.garageOrders,
+      reLeases: groupBCache.reLeases,
+      medicalPrescriptions: groupBCache.medicalPrescriptions,
+      chifaClaims: groupBCache.chifaClaims,
+      contractorProjects: groupBCache.contractorProjects,
+      contractorDgps: groupBCache.contractorDgps,
+      logisticsShipments: groupBCache.logisticsShipments,
+      agriTickets: groupBCache.agriTickets,
+      mfgOrders: groupBCache.mfgOrders,
+      legalMatters: groupBCache.legalMatters,
+      notaryDeeds: groupBCache.notaryDeeds,
       notes,
       tasks,
       communications: comms,
@@ -368,6 +408,12 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     sales,
     appointments,
     checkIns,
+    rentalBookings,
+    eduEnrollments,
+    pmProjects,
+    pmPrintOrders,
+    freelanceInvoices,
+    groupBCache,
     notes,
     tasks,
     comms,
@@ -496,6 +542,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       sizeBytes: file.size || 1024,
       customMetadata: { category: vaultDocType, vertical: sourceVertical },
     });
+    setVaultFileName('');
     showToast({
       type: 'success',
       title: L('Document vaulted', 'Document archivé', 'تم حفظ المستند'),

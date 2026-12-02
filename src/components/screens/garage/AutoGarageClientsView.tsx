@@ -1,21 +1,27 @@
 import React from 'react';
 import { Car, Key, ShieldCheck, Wrench } from 'lucide-react';
-import { showToast } from '../../../services/store';
-import { useGarageData } from './garageData';
+import { showToast, useAtriumSelector } from '../../../services/store';
+import {
+  useGarageData,
+  type CorporateFleetAccount,
+  type RepairOrder,
+  type VehicleAsset,
+} from './garageData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 
 export const AutoGarageClientsView: React.FC = () => {
-  const { language, vehicles, orders, fleets } = useGarageData() as any;
+  const language = useAtriumSelector((s) => s.language || 'fr');
+  const { vehicles, orders, fleets } = useGarageData();
   const locale: 'en' | 'fr' | 'ar' =
     language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
   const L = (en: string, fr: string, ar: string) =>
     locale === 'ar' ? ar : locale === 'en' ? en : fr;
 
-  const safeVehicles: any[] = Array.isArray(vehicles) ? vehicles : [];
-  const safeOrders: any[] = Array.isArray(orders) ? orders : [];
-  const safeFleets: any[] = Array.isArray(fleets) ? fleets : [];
+  const safeVehicles: VehicleAsset[] = Array.isArray(vehicles) ? vehicles : [];
+  const safeOrders: RepairOrder[] = Array.isArray(orders) ? orders : [];
+  const safeFleets: CorporateFleetAccount[] = Array.isArray(fleets) ? fleets : [];
 
   return (
     <VerticalClientsWorkspace
@@ -144,7 +150,7 @@ export const AutoGarageClientsView: React.FC = () => {
                   <InspectorKeyValue label={L('Company', 'Société', 'الشركة')} value={matchedFleet.companyName} />
                   <InspectorKeyValue
                     label={L('Discount', 'Remise Flotte', 'التخفيض')}
-                    value={`${matchedFleet.discountPercent || 0}%`}
+                    value={`${matchedFleet.partsDiscountPercent || 0}%`}
                     tone="ok"
                     isLast
                   />

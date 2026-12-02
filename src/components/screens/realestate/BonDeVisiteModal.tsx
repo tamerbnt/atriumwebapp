@@ -14,6 +14,7 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { formatVisitGpsLabel, normalizeVisitGpsState } from '../../../utils/realEstateDepth';
+import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
 
 interface BonDeVisiteModalProps {
   isOpen: boolean;
@@ -229,18 +230,27 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
         </div>
-        <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] mb-5 flex items-center justify-between">
-          <div>
+        <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] mb-5 flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <div className="t-small text-black/70 dark:text-white/75 font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
             <div className="t-label font-semibold text-black dark:text-white truncate max-w-md">{activeProp?.title}</div>
             <div className="t-cap text-black/70 dark:text-white/75">
               {activeProp?.address} ({activeProp?.cityWilaya})
             </div>
           </div>
-          <div className="text-right">
-            <div className="t-cap text-black/70 dark:text-white/75">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
-            <div className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
-              {(activeProp?.priceDzd || 0).toLocaleString()} DZD
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
+              <div className="t-cap text-black/70 dark:text-white/75">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
+              <div className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                {(activeProp?.priceDzd || 0).toLocaleString()} DZD
+              </div>
+            </div>
+            <div className="p-1 rounded-lg bg-white border border-black/10">
+              <IsoQrSvg
+                value={`ATRIUM:VISITE:${activeProp?.id || 'prop'}:${clientNationalId.trim() || 'guest'}`}
+                sizePx={56}
+                className="w-14 h-14"
+              />
             </div>
           </div>
         </div>

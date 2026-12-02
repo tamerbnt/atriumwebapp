@@ -285,7 +285,9 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                 corner={12}
                 label={language === 'ar' ? 'فصيلة الدم' : 'Groupe Sanguin'}
                 value={bloodGroup}
-                onChange={(val) => setBloodGroup(val as any)}
+                onChange={(val) =>
+                  setBloodGroup(val as 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-')
+                }
                 options={bloodOptions}
               />
             </div>
@@ -298,7 +300,9 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                 fullWidth
                 size="md"
                 value={gender}
-                onChange={(val) => setGender(val as any)}
+                onChange={(val) =>
+                  setGender(val === 'Female' || val === 'Other' ? val : 'Male')
+                }
                 options={genderOptions}
                 aria-label={language === 'ar' ? 'الجنس' : 'Sexe'}
               />

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Wrench,
   Plus,
@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Package,
   Boxes,
+  QrCode,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -25,6 +26,9 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AutoOrderModal } from './AutoOrderModal';
 import { AutoGarageOrderDepthPanels } from './AutoGarageOrderDepthPanels';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -137,8 +141,60 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   const [inspectedOrder, setInspectedOrder] = useState<RepairOrder | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('ordre');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    if (orders.length === 0 && parts.length === 0) return;
+    registerScanLookupEntries([
+      ...orders.map((o) => ({
+        keys: [o.orderNumber, o.vehiclePlate, o.id],
+        hit: {
+          kind: 'vehicle' as const,
+          entityType: 'repair_order',
+          id: o.id,
+          vertical: 'auto_garage',
+          label: `${o.orderNumber} · ${o.vehiclePlate}`,
+          subtitle: `${o.vehicleModel} · ${o.clientName}`,
+          tokenValue: `ATRIUM:RO:${o.id}:${o.orderNumber}`,
+        },
+      })),
+      ...parts.map((p) => ({
+        keys: [p.sku, p.oemReference, p.id],
+        hit: {
+          kind: 'product' as const,
+          entityType: 'part',
+          id: p.id,
+          vertical: 'auto_garage',
+          label: p.name,
+          subtitle: `${p.sku} · Stock ${p.stockQuantity}`,
+          tokenValue: p.oemReference || p.sku,
+        },
+      })),
+    ]);
+  }, [orders, parts]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const roTokenParts = event.raw.startsWith('ATRIUM:RO:') ? event.raw.split(':') : null;
+      const targetId = roTokenParts?.[2]?.toLowerCase();
+      const matchedOrder = orders.find(
+        (o) =>
+          (event.lookupHit?.entityType === 'repair_order' && o.id === event.lookupHit.id) ||
+          (targetId && o.id.toLowerCase() === targetId) ||
+          o.orderNumber.toLowerCase() === clean ||
+          o.vehiclePlate.toLowerCase() === clean
+      );
+      if (matchedOrder) {
+        setInspectedOrder(matchedOrder);
+        setActiveTab('ordre');
+        return true;
+      }
+      return false;
+    });
+  }, [orders]);
 
   const activeOrder = useMemo(() => {
     if (!inspectedOrder) return null;
@@ -659,25 +715,36 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             : 'Réparations'
         }
         secondaryActions={
-          <LiveSegmentedControl
-            size="sm"
-            value={displayMode}
-            onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
-            options={[
-              {
-                value: 'kanban',
-                label: isAr ? 'جسور' : language === 'fr' ? 'Ponts' : 'Lifts',
-                tooltip: isAr ? 'لوحة الجسور (كانبان)' : language === 'fr' ? 'Vue Ponts (Kanban)' : 'Lifts Kanban board',
-                count: orders.length,
-              },
-              {
-                value: 'collection',
-                label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
-                tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
-              },
-            ]}
-            aria-label="Garage View Mode"
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              type="button"
+              tone="soft"
+              size={32}
+              leading={<QrCode size={14} />}
+              onClick={() => setIsScannerOpen(true)}
+            >
+              {isAr ? 'مسح OR / قطعة' : isEn ? 'Scan RO / Part' : 'Scanner OR'}
+            </Button>
+            <LiveSegmentedControl
+              size="sm"
+              value={displayMode}
+              onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
+              options={[
+                {
+                  value: 'kanban',
+                  label: isAr ? 'جسور' : language === 'fr' ? 'Ponts' : 'Lifts',
+                  tooltip: isAr ? 'لوحة الجسور (كانبان)' : language === 'fr' ? 'Vue Ponts (Kanban)' : 'Lifts Kanban board',
+                  count: orders.length,
+                },
+                {
+                  value: 'collection',
+                  label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
+                  tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
+                },
+              ]}
+              aria-label="Garage View Mode"
+            />
+          </div>
         }
         primaryAction={{
           label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
@@ -1311,6 +1378,31 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                   </InspectorCard>
                 )}
               </InspectorSection>
+
+              <InspectorSection index={4} title={isAr ? 'رمز تتبع أمر الإصلاح' : isEn ? 'Job Card Auto-ID' : 'Étiquette & QR Atelier'}>
+                <InspectorCard>
+                  <div className="flex items-center gap-3 p-1">
+                    <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                      <IsoQrSvg
+                        value={`ATRIUM:RO:${order.id}:${order.orderNumber}`}
+                        sizePx={72}
+                        className="w-[72px] h-[72px]"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <StandardBarcodeSvg
+                        value={order.orderNumber}
+                        format="code128"
+                        height={30}
+                        className="w-full h-7"
+                      />
+                      <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                        {order.vehiclePlate} · {order.bayName || 'Atelier'}
+                      </div>
+                    </div>
+                  </div>
+                </InspectorCard>
+              </InspectorSection>
             </>
           );
         }}
@@ -1395,6 +1487,53 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
           </form>
         </div>
       </KineticModalShell>
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح أمر تصليح أو قطعة غيار' : isEn ? 'Scan Repair Order or Part' : 'Scanner OR / Matricule / Pièce'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const roTokenParts = event.raw.startsWith('ATRIUM:RO:') ? event.raw.split(':') : null;
+          const targetId = roTokenParts?.[2]?.toLowerCase();
+          const matchedOrder = orders.find(
+            (o) =>
+              (event.lookupHit?.entityType === 'repair_order' && o.id === event.lookupHit.id) ||
+              (targetId && o.id.toLowerCase() === targetId) ||
+              o.orderNumber.toLowerCase() === clean ||
+              o.vehiclePlate.toLowerCase() === clean
+          );
+          if (matchedOrder) {
+            setInspectedOrder(matchedOrder);
+            setIsScannerOpen(false);
+            showToast({
+              type: 'success',
+              title: matchedOrder.orderNumber,
+              message: `${matchedOrder.vehiclePlate} · ${matchedOrder.clientName}`,
+            });
+            return;
+          }
+          const matchedPart = parts.find(
+            (p) =>
+              (event.lookupHit?.kind === 'product' && p.id === event.lookupHit.id) ||
+              p.sku.toLowerCase() === clean ||
+              (p.oemReference && p.oemReference.toLowerCase() === clean)
+          );
+          if (matchedPart) {
+            setSelectedPartId(matchedPart.id);
+            setIsScannerOpen(false);
+            if (activeOrder) {
+              setIsRequisitionModalOpen(true);
+            } else {
+              showToast({
+                type: 'info',
+                title: matchedPart.name,
+                message: `${matchedPart.sku} · Stock: ${matchedPart.stockQuantity}`,
+              });
+            }
+          }
+        }}
+      />
     </div>
   );
 };

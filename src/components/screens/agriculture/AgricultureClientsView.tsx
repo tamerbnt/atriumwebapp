@@ -3,14 +3,15 @@ import { Scale, Sprout, ThermometerSnowflake } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useAgricultureData } from './agricultureData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import type { AgriTradeBatch, AgriWeighbridgeTicket } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 
 export const AgricultureClientsView: React.FC = () => {
-  const { weighbridgeTickets, tradeBatches } = useAgricultureData() as any;
+  const { weighbridgeTickets, tradeBatches } = useAgricultureData();
 
-  const safeTickets: any[] = Array.isArray(weighbridgeTickets) ? weighbridgeTickets : [];
-  const safeBatches: any[] = Array.isArray(tradeBatches) ? tradeBatches : [];
+  const safeTickets: AgriWeighbridgeTicket[] = Array.isArray(weighbridgeTickets) ? weighbridgeTickets : [];
+  const safeBatches: AgriTradeBatch[] = Array.isArray(tradeBatches) ? tradeBatches : [];
 
   return (
     <VerticalClientsWorkspace
@@ -130,10 +131,10 @@ export const AgricultureClientsView: React.FC = () => {
                   {clientTickets.slice(0, 8).map((tk, idx) => (
                     <InspectorListItem
                       key={tk.id}
-                      title={`${tk.ticketNumber || tk.id} · ${tk.cropName || tk.productName || 'Récolte'}`}
-                      subtitle={`${tk.date || tk.createdAt?.split('T')[0] || ''} · ${tk.vehiclePlate || ''}`}
+                      title={`${tk.ticketNumber || tk.id} · ${tk.cropDesignation || 'Récolte'}`}
+                      subtitle={`${tk.date || tk.createdAt?.split('T')[0] || ''} · ${tk.truckPlate || tk.vehiclePlate || ''}`}
                       metaRight={`${Number(tk.netWeightKg || 0).toLocaleString('en-US')} kg`}
-                      badge={{ label: tk.status || 'Validé', tone: 'ok' }}
+                      badge={{ label: tk.remainingDueDzd > 0 ? 'Crédit' : 'Validé', tone: tk.remainingDueDzd > 0 ? 'warn' : 'ok' }}
                       isLast={idx === Math.min(7, clientTickets.length - 1)}
                     />
                   ))}

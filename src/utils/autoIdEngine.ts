@@ -322,10 +322,10 @@ export function isRfidOrNfcHexUid(raw: string): boolean {
 
 export function normalizeUid(raw: string): string {
   const trimmed = raw.trim();
-  if (trimmed.includes(':')) return trimmed;
   if (/^[0-9a-fA-F:\-\s]{8,32}$/.test(trimmed) && /[a-fA-F]/.test(trimmed)) {
     return trimmed.replace(/[:\-\s]/g, '').toUpperCase();
   }
+  if (trimmed.includes(':')) return trimmed;
   return trimmed;
 }
 

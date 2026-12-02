@@ -32,7 +32,7 @@ import type { CrmCredential, CrmCredentialType } from '../../../types/index';
 export interface ClientSmartPassSubject {
   id: string;
   vertical: string;
-  businessId: string;
+  businessId?: string;
   branchName?: string;
   fullName: string;
   roleLabel: string;
@@ -92,7 +92,7 @@ export const ClientSmartPassModal: React.FC<ClientSmartPassModalProps> = ({
       buildClientQrPassPayload({
         vertical: subject.vertical,
         clientId: subject.id,
-        businessId: subject.businessId,
+        businessId: subject.businessId || 'default',
         existingToken: subject.qrToken,
       }),
     [subject]
@@ -129,7 +129,7 @@ export const ClientSmartPassModal: React.FC<ClientSmartPassModalProps> = ({
     let cancelled = false;
     void signAutoIdWithServer({
       tokenType: 'client',
-      businessId: subject.businessId,
+      businessId: subject.businessId || 'default',
       entityId: subject.id,
       subjectId: subject.vertical,
     }).then((res) => {
@@ -157,11 +157,13 @@ export const ClientSmartPassModal: React.FC<ClientSmartPassModalProps> = ({
     e.preventDefault();
     const clean = rfidInput.trim().toUpperCase();
     if (!clean) return;
-    await onBindCredential?.({
-      type: 'rfid_uid',
-      value: clean,
-      label: `${subject.fullName} RFID`,
-    });
+    if (onBindCredential) {
+      await onBindCredential({
+        type: 'rfid_uid',
+        value: clean,
+        label: `${subject.fullName} RFID`,
+      });
+    }
     showToast(`${L('RFID UID bound', 'UID RFID lié', 'تم ربط بطاقة RFID')}: ${clean}`);
   };
 

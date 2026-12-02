@@ -6,6 +6,7 @@ import { formatMoney } from '../../../utils/rules';
 import { numberToAlgerianWords } from '../../../utils/algerianPtt';
 import { Button } from '@/atrium/core';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 
 interface ContractorDecomptePrintModalProps {
   isOpen: boolean;
@@ -51,8 +52,8 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 </div>
 <p className="t-cap text-black/55 font-sans">DIRECTION DU LOGEMENT ET DES ÉQUIPEMENTS PUBLICS (DLEP)</p>
 </div>
-<div className="flex items-center justify-between bg-neutral-50 p-3 rounded-[var(--r-ctl,12px)] border border-black/[0.09] font-sans">
-<div>
+<div className="flex items-center justify-between gap-3 bg-neutral-50 p-3 rounded-[var(--r-ctl,12px)] border border-black/[0.09] font-sans">
+<div className="min-w-0 flex-1">
 <span className="t-small font-semibold text-black/55">Document Légal</span>
 <h2 className="t-card font-semibold text-black">
 {"SITUATION DE TRAVAUX N° "}
@@ -64,13 +65,25 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 {" · Établie le "}
 {dgp.issuedDate || (/* @__PURE__ */ new Date()).toISOString().split("T")[0]}
 </p>
+<div className="w-44 mt-1.5">
+<StandardBarcodeSvg value={dgp.dgpNumber} format="code128" height={24} className="w-full h-6" />
 </div>
+</div>
+<div className="flex items-center gap-3 shrink-0">
 <div className="text-right">
 <span className="inline-flex items-center gap-1 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] px-2.5 py-1 rounded-full t-small font-semibold">
 <ShieldCheck size={13} />
 Décret Présidentiel 15-247
 </span>
 <p className="t-cap text-black/55 mt-1">CCAG Travaux (Art. 93-100)</p>
+</div>
+<div className="p-1 rounded bg-white border border-black/15">
+<IsoQrSvg
+value={`ATRIUM:DGP:${dgp.dgpNumber}:${project?.projectCode || dgp.projectId}`}
+sizePx={62}
+className="w-[62px] h-[62px]"
+/>
+</div>
 </div>
 </div>
 <div className="grid grid-cols-2 gap-4 font-sans t-cap">

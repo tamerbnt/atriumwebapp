@@ -3,16 +3,17 @@ import { Briefcase, Gavel, ShieldCheck } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useLegalData } from './legalData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import type { EscrowAccount, LegalClientEntity, LegalMatter, NotaryDeed, VerticalClientRecord } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 
 export const LegalClientsView: React.FC = () => {
-  const { matters, notaryDeeds, escrowAccounts, entities } = useLegalData() as any;
+  const { matters, notaryDeeds, escrowAccounts, entities } = useLegalData();
 
-  const safeMatters: any[] = Array.isArray(matters) ? matters : [];
-  const safeDeeds: any[] = Array.isArray(notaryDeeds) ? notaryDeeds : [];
-  const safeEscrows: any[] = Array.isArray(escrowAccounts) ? escrowAccounts : [];
+  const safeMatters: LegalMatter[] = Array.isArray(matters) ? matters : [];
+  const safeDeeds: NotaryDeed[] = Array.isArray(notaryDeeds) ? notaryDeeds : [];
+  const safeEscrows: EscrowAccount[] = Array.isArray(escrowAccounts) ? escrowAccounts : [];
 
   return (
     <VerticalClientsWorkspace
@@ -80,7 +81,11 @@ export const LegalClientsView: React.FC = () => {
         const nameLower = client.fullName.trim().toLowerCase();
         const linkedCount =
           safeMatters.filter((m) => m.clientName?.trim().toLowerCase() === nameLower).length +
-          safeDeeds.filter((d) => d.clientName?.trim().toLowerCase() === nameLower).length;
+          safeDeeds.filter(
+            (d) =>
+              d.parties?.vendorName?.trim().toLowerCase() === nameLower ||
+              d.parties?.purchaserName?.trim().toLowerCase() === nameLower
+          ).length;
         const conflict = String(client.meta?.conflict_check_status || 'clear');
         return {
           statusLabel: conflict === 'flagged' ? 'Conflit signalé' : conflict === 'pending' ? 'À vérifier' : 'Conflit OK',
@@ -120,15 +125,14 @@ export const LegalClientsView: React.FC = () => {
         );
         const clientDeeds = safeDeeds.filter(
           (d) =>
-            d.clientName?.trim().toLowerCase() === nameLower ||
-            d.sellerName?.trim().toLowerCase() === nameLower ||
-            d.buyerName?.trim().toLowerCase() === nameLower
+            d.parties?.vendorName?.trim().toLowerCase() === nameLower ||
+            d.parties?.purchaserName?.trim().toLowerCase() === nameLower
         );
         const clientEscrows = safeEscrows.filter(
           (e) => e.clientName?.trim().toLowerCase() === nameLower
         );
         const escrowDzd =
-          clientEscrows.reduce((sum, e) => sum + Number(e.balanceDzd || 0), 0) ||
+          clientEscrows.reduce((sum, e) => sum + Number(e.currentBalanceDzd || 0), 0) ||
           Math.round(centimesToDzd(client.balanceCentimes || 0));
 
         return (
@@ -148,7 +152,7 @@ export const LegalClientsView: React.FC = () => {
                     <InspectorListItem
                       key={m.id}
                       title={`${m.matterNumber} · ${m.title}`}
-                      subtitle={`${m.courtName || m.jurisdiction || '—'}`}
+                      subtitle={`${m.courtJurisdiction || m.chamber || '—'}`}
                       badge={{ label: m.status, tone: m.status === 'Closed' ? 'ok' : 'accent' }}
                       isLast={idx === clientMatters.length - 1}
                     />
@@ -168,9 +172,9 @@ export const LegalClientsView: React.FC = () => {
                   {clientDeeds.map((d, idx) => (
                     <InspectorListItem
                       key={d.id}
-                      title={`${d.deedNumber || d.id} · ${d.deedType}`}
-                      subtitle={d.deedDate || '—'}
-                      metaRight={d.principalAmountDzd ? formatMoney(d.principalAmountDzd) : undefined}
+                      title={`${d.repertoireNumber || d.id} · ${d.title || d.actType}`}
+                      subtitle={d.signedAt?.slice(0, 10) || d.createdAt?.slice(0, 10) || '—'}
+                      metaRight={d.transactionValueDzd ? formatMoney(d.transactionValueDzd) : undefined}
                       badge={{ label: d.status || 'Acte', tone: 'neutral' }}
                       isLast={idx === clientDeeds.length - 1}
                     />
@@ -184,7 +188,7 @@ export const LegalClientsView: React.FC = () => {
       externalSeedRecords={
         Array.isArray(entities) && entities.length > 0
           ? entities.map(
-              (ent: any): VerticalClientRecord => ({
+              (ent: LegalClientEntity): VerticalClientRecord => ({
                 id: ent.id,
                 accountId: ent.accountId || 'acc_default',
                 businessId: ent.businessId || 'biz_legal',

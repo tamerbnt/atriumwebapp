@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Lock,
   Printer,
@@ -12,6 +12,7 @@ import {
   Eye,
   Trash2,
   FileSignature,
+  QrCode,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -28,6 +29,9 @@ import { legalService } from '../../../lib/supabase';
 import { useLegalData } from './legalData';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { LegalTemplatesAndSignModal } from './LegalTemplatesAndSignModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import type { LegalConfidentialityLevel, LegalSignedDocument } from '../../../types';
 import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -160,6 +164,7 @@ export const LegalVaultView: React.FC<any> = () => {
   const [isStudioModalOpen, setIsStudioModalOpen] = useState(false);
   const [isBordereauPrintOpen, setIsBordereauPrintOpen] = useState(false);
   const [sealPrintItem, setSealPrintItem] = useState<VaultItem | null>(null);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -198,6 +203,45 @@ export const LegalVaultView: React.FC<any> = () => {
     if (!selectedItem) return null;
     return roleScopedItems.find((i) => i.id === selectedItem.id) || selectedItem;
   }, [selectedItem, roleScopedItems]);
+
+  useEffect(() => {
+    if (roleScopedItems.length === 0) return;
+    registerScanLookupEntries(
+      roleScopedItems.map((it) => ({
+        keys: [it.code, it.matterReference, it.officialSealNumber, it.id],
+        hit: {
+          kind: 'document',
+          entityType: 'vault_exhibit',
+          id: it.id,
+          vertical: 'legal_accounting',
+          label: `${it.code} · ${it.title}`,
+          subtitle: `${it.matterReference} · ${it.depositDate}`,
+          tokenValue: `ATRIUM:VAULT:${it.code}:${it.sha256Hash?.slice(0, 12) || it.id}`,
+        },
+      }))
+    );
+  }, [roleScopedItems]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const parts = event.raw.startsWith('ATRIUM:VAULT:') ? event.raw.split(':') : null;
+      const targetCode = parts?.[2]?.toLowerCase();
+      const found = roleScopedItems.find(
+        (it) =>
+          (event.lookupHit?.entityType === 'vault_exhibit' && it.id === event.lookupHit.id) ||
+          (targetCode && it.code.toLowerCase() === targetCode) ||
+          it.code.toLowerCase() === clean ||
+          it.matterReference.toLowerCase() === clean
+      );
+      if (found) {
+        setSelectedItem(found);
+        setActiveTab('sceau');
+        return true;
+      }
+      return false;
+    });
+  }, [roleScopedItems]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -887,6 +931,15 @@ export const LegalVaultView: React.FC<any> = () => {
         title={roleMetadata.title}
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsScannerOpen(true)}
+              icon={<QrCode size={14} />}
+              className="whitespace-nowrap shrink-0"
+            >
+              {isAr ? 'مسح وثيقة' : isEn ? 'Scan Exhibit' : 'Scanner Pièce'}
+            </AtriumButton>
             {!isFilingOnly && (
               <AtriumButton
                 variant="outline"
@@ -1177,7 +1230,32 @@ export const LegalVaultView: React.FC<any> = () => {
                   </InspectorCard>
                 </InspectorSection>
 
-                <InspectorSection index={1}>
+                <InspectorSection index={1} title={isAr ? 'رمز التتبع القانوني (QR & Code-128)' : isEn ? 'Chain-of-Custody Tag' : 'Étiquette de Traçabilité & Cote'}>
+                  <InspectorCard>
+                    <div className="flex items-center gap-3 p-1">
+                      <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                        <IsoQrSvg
+                          value={`ATRIUM:VAULT:${item.code}:${item.sha256Hash?.slice(0, 12) || item.id}`}
+                          sizePx={72}
+                          className="w-[72px] h-[72px]"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <StandardBarcodeSvg
+                          value={item.code}
+                          format="code128"
+                          height={30}
+                          className="w-full h-7"
+                        />
+                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                          {item.matterReference} · {item.officialSealNumber || 'SHA-256'}
+                        </div>
+                      </div>
+                    </div>
+                  </InspectorCard>
+                </InspectorSection>
+
+                <InspectorSection index={2}>
                   <InspectorWideButton
                     label={isAr ? 'طباعة نسخة مع الختم الرسمي' : 'Imprimer avec Cachet Légal'}
                     icon={<Printer size={14} />}
@@ -1528,6 +1606,33 @@ export const LegalVaultView: React.FC<any> = () => {
               ]
             : []
         }
+      />
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح رمز الوثيقة أو المحضر' : isEn ? 'Scan Legal Exhibit / Minute' : 'Scanner Cote Pièce / Minute'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const parts = event.raw.startsWith('ATRIUM:VAULT:') ? event.raw.split(':') : null;
+          const targetCode = parts?.[2]?.toLowerCase();
+          const found = roleScopedItems.find(
+            (it) =>
+              (event.lookupHit?.entityType === 'vault_exhibit' && it.id === event.lookupHit.id) ||
+              (targetCode && it.code.toLowerCase() === targetCode) ||
+              it.code.toLowerCase() === clean ||
+              it.matterReference.toLowerCase() === clean
+          );
+          if (found) {
+            setSelectedItem(found);
+            setActiveTab('sceau');
+            setIsScannerOpen(false);
+            showToast(
+              `${found.code} · ${found.title}`,
+              'success'
+            );
+          }
+        }}
       />
     </div>
   );

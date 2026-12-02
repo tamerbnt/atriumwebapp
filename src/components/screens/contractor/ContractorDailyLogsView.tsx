@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Calendar,
   Plus,
@@ -21,6 +21,7 @@ import {
   Eye,
   PackageCheck,
   HardHat,
+  QrCode,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -41,6 +42,9 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { ContractorDailyLog } from '../../../types';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import {
   validateConcreteStrength,
   calculateFuelConsumptionAnomaly,
@@ -156,6 +160,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [inspectorTab, setInspectorTab] = useState<string>('fiche');
   const [pvLogToPrint, setPvLogToPrint] = useState<ContractorDailyLog | null>(null);
   const [fuelAuditLog, setFuelAuditLog] = useState<(typeof equipmentLogs)[number] | null>(null);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [weather, setWeather] = useState('Ensoleillé');
@@ -240,6 +245,81 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
     () => dailyWorkerPayrolls.filter((w) => w.projectId === (selectedProject?.id || selectedProjectId)),
     [dailyWorkerPayrolls, selectedProject?.id, selectedProjectId]
   );
+
+  useEffect(() => {
+    if (projectSiteMaterials.length === 0 && projectEquipmentLogs.length === 0 && projectRequisitions.length === 0) return;
+    registerScanLookupEntries([
+      ...projectSiteMaterials.map((m) => ({
+        keys: [m.id, m.name],
+        hit: {
+          kind: 'product' as const,
+          entityType: 'site_material',
+          id: m.id,
+          vertical: 'contractor_construction',
+          label: m.name,
+          subtitle: `${m.stockQuantity} ${m.unit}`,
+          tokenValue: `ATRIUM:MAT:${m.id}`,
+        },
+      })),
+      ...projectEquipmentLogs.map((eq) => ({
+        keys: [eq.matriculeNumber, eq.id, eq.equipmentName],
+        hit: {
+          kind: 'vehicle' as const,
+          entityType: 'site_equipment',
+          id: eq.id,
+          vertical: 'contractor_construction',
+          label: `${eq.equipmentName} (${eq.matriculeNumber || eq.id})`,
+          subtitle: `${eq.operatingHours}h · ${eq.fuelAddedLiters}L`,
+          tokenValue: eq.matriculeNumber || eq.id,
+        },
+      })),
+      ...projectRequisitions.map((r) => ({
+        keys: [r.reqNumber, r.id],
+        hit: {
+          kind: 'document' as const,
+          entityType: 'material_req',
+          id: r.id,
+          vertical: 'contractor_construction',
+          label: `${r.reqNumber} · ${r.materialName}`,
+          subtitle: `${r.qtyRequested} ${r.unit} · ${r.status}`,
+          tokenValue: r.reqNumber,
+        },
+      })),
+    ]);
+  }, [projectSiteMaterials, projectEquipmentLogs, projectRequisitions]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const matMatch = projectSiteMaterials.find(
+        (m) =>
+          (event.lookupHit?.entityType === 'site_material' && m.id === event.lookupHit.id) ||
+          m.id.toLowerCase() === clean ||
+          event.raw === `ATRIUM:MAT:${m.id}`
+      );
+      if (matMatch) {
+        setActiveSection('materials');
+        showToast({
+          type: 'success',
+          title: matMatch.name,
+          message: `${matMatch.stockQuantity} ${matMatch.unit}`,
+        });
+        return true;
+      }
+      const eqMatch = projectEquipmentLogs.find(
+        (eq) =>
+          (event.lookupHit?.entityType === 'site_equipment' && eq.id === event.lookupHit.id) ||
+          (eq.matriculeNumber && eq.matriculeNumber.toLowerCase() === clean) ||
+          eq.id.toLowerCase() === clean
+      );
+      if (eqMatch) {
+        setActiveSection('equipment');
+        setFuelAuditLog(eqMatch);
+        return true;
+      }
+      return false;
+    });
+  }, [projectSiteMaterials, projectEquipmentLogs]);
 
   const avgHeadcount =
     projectLogs.length > 0
@@ -1022,12 +1102,23 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           dataAction: 'add-daily-log-entry',
         }}
         secondaryActions={
-          <div className="w-52">
-            <FilterSelect
-              value={selectedProject?.id || selectedProjectId}
-              onChange={setSelectedProjectId}
-              options={projectOptions}
-            />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              type="button"
+              tone="soft"
+              size={36}
+              leading={<QrCode size={14} />}
+              onClick={() => setIsScannerOpen(true)}
+            >
+              {isAr ? 'مسح مادة / آلية' : isEn ? 'Scan Material / Eq' : 'Scanner Matériel / BSM'}
+            </Button>
+            <div className="w-52">
+              <FilterSelect
+                value={selectedProject?.id || selectedProjectId}
+                onChange={setSelectedProjectId}
+                options={projectOptions}
+              />
+            </div>
           </div>
         }
       />
@@ -1522,16 +1613,21 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 {projectSiteMaterials.map((mat) => {
                   const st = computeMaterialSiteStock({ openingQty: mat.stockQuantity, deliveredQty: 0, consumedQty: 0 });
                   return (
-                    <div key={mat.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-semibold t-small text-black dark:text-white">{mat.name}</div>
-                        <div className="t-cap text-black/60 dark:text-white/60">
-                          {st.currentStockQty} {mat.unit} {st.isLowStock ? '· Stock bas' : ''}
+                    <div key={mat.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-semibold t-small text-black dark:text-white">{mat.name}</div>
+                          <div className="t-cap text-black/60 dark:text-white/60">
+                            {st.currentStockQty} {mat.unit} {st.isLowStock ? '· Stock bas' : ''}
+                          </div>
                         </div>
+                        <Button size={32} tone="soft" onClick={() => adjustSiteMaterialStock(mat.id, -1)}>
+                          -1 {mat.unit}
+                        </Button>
                       </div>
-                      <Button size={32} tone="soft" onClick={() => adjustSiteMaterialStock(mat.id, -1)}>
-                        -1 {mat.unit}
-                      </Button>
+                      <div className="w-40 pt-1">
+                        <StandardBarcodeSvg value={mat.id.toUpperCase()} format="code128" height={20} className="w-full h-5" />
+                      </div>
                     </div>
                   );
                 })}
@@ -2654,6 +2750,42 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           </form>
         </div>
       </KineticModalShell>
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح رمز المادة أو الآلية بالورشة' : isEn ? 'Scan Site Material / Equipment' : 'Scanner Matériau / Engin / BSM'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const matMatch = projectSiteMaterials.find(
+            (m) =>
+              (event.lookupHit?.entityType === 'site_material' && m.id === event.lookupHit.id) ||
+              m.id.toLowerCase() === clean ||
+              event.raw === `ATRIUM:MAT:${m.id}`
+          );
+          if (matMatch) {
+            setActiveSection('materials');
+            setIsScannerOpen(false);
+            showToast({
+              type: 'success',
+              title: matMatch.name,
+              message: `${matMatch.stockQuantity} ${matMatch.unit}`,
+            });
+            return;
+          }
+          const eqMatch = projectEquipmentLogs.find(
+            (eq) =>
+              (event.lookupHit?.entityType === 'site_equipment' && eq.id === event.lookupHit.id) ||
+              (eq.matriculeNumber && eq.matriculeNumber.toLowerCase() === clean) ||
+              eq.id.toLowerCase() === clean
+          );
+          if (eqMatch) {
+            setActiveSection('equipment');
+            setFuelAuditLog(eqMatch);
+            setIsScannerOpen(false);
+          }
+        }}
+      />
     </div>
   );
 };

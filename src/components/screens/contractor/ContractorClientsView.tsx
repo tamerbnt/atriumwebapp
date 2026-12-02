@@ -3,15 +3,16 @@ import { Building, FileCheck, HardHat } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useContractorData } from './contractorData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import type { ContractorDgp, ContractorProject, SubcontractorAgreement } from '../../../types/index';
 import { InspectorBigStat, InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 import { formatMoney } from '../../../utils/rules';
 
 export const ContractorClientsView: React.FC = () => {
-  const { projects, dgps, subcontractors } = useContractorData() as any;
+  const { projects, dgps, subcontractors } = useContractorData();
 
-  const safeProjects: any[] = Array.isArray(projects) ? projects : [];
-  const safeDgps: any[] = Array.isArray(dgps) ? dgps : [];
-  const safeSubs: any[] = Array.isArray(subcontractors) ? subcontractors : [];
+  const safeProjects: ContractorProject[] = Array.isArray(projects) ? projects : [];
+  const safeDgps: ContractorDgp[] = Array.isArray(dgps) ? dgps : [];
+  const safeSubs: SubcontractorAgreement[] = Array.isArray(subcontractors) ? subcontractors : [];
 
   return (
     <VerticalClientsWorkspace
@@ -31,7 +32,7 @@ export const ContractorClientsView: React.FC = () => {
         'Direction',
       ]}
       roleTabs={[
-        { value: 'MaitreOuvragePublic', label: 'Maître d’Ouvrage Public', partyKind: 'government' },
+        { value: 'MaitreOuvragePublic', label: 'Maître d’Ouvrage Public', partyKind: 'company' },
         { value: 'PromoteurPrive', label: 'Promoteurs Privés', partyKind: 'company' },
         { value: 'SousTraitant', label: 'Sous-traitants', partyKind: 'company' },
         { value: 'BureauEtudes', label: 'BET / Contrôle', partyKind: 'company' },
@@ -100,7 +101,7 @@ export const ContractorClientsView: React.FC = () => {
         );
         const siteIds = new Set(linkedSites.map((s) => s.id));
         const linkedDgps = safeDgps.filter((d) => siteIds.has(d.projectId));
-        const subMatch = safeSubs.find((s) => nameLower && s.companyName?.trim().toLowerCase() === nameLower);
+        const subMatch = safeSubs.find((s) => nameLower && s.subcontractorName?.trim().toLowerCase() === nameLower);
 
         return (
           <>
@@ -115,8 +116,8 @@ export const ContractorClientsView: React.FC = () => {
             {subMatch && (
               <InspectorSection index={0} title="Fiche Sous-traitant">
                 <InspectorCard>
-                  <InspectorKeyValue label="Corps d'état" value={subMatch.specialty || 'Gros Œuvre'} />
-                  <InspectorKeyValue label="Contrat" value={formatMoney(subMatch.contractValueDzd || 0)} isLast />
+                  <InspectorKeyValue label="Corps d'état" value={subMatch.tradeType || 'Gros Œuvre'} />
+                  <InspectorKeyValue label="Contrat" value={formatMoney(subMatch.contractAmountDzd || 0)} isLast />
                 </InspectorCard>
               </InspectorSection>
             )}
@@ -127,10 +128,10 @@ export const ContractorClientsView: React.FC = () => {
                   {linkedSites.map((site, idx) => (
                     <InspectorListItem
                       key={site.id}
-                      title={`${site.projectCode || ''} · ${site.title}`}
-                      subtitle={`${site.wilaya || ''} · ${site.progressPercent || 0}% avancement`}
+                      title={`${site.projectCode || ''} · ${site.projectName}`}
+                      subtitle={`${site.siteLocation || (site.wilayaNumber ? `Wilaya ${site.wilayaNumber}` : '')} · ${site.progressPercent || 0}% avancement`}
                       metaRight={formatMoney(site.contractAmountDzd || 0)}
-                      badge={{ label: site.status, tone: site.status === 'Completed' ? 'ok' : 'accent' }}
+                      badge={{ label: site.status, tone: site.status === 'DefinitiveHandover' ? 'ok' : 'accent' }}
                       isLast={idx === linkedSites.length - 1}
                     />
                   ))}

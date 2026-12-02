@@ -876,8 +876,8 @@ export const TradingDirectoryView: React.FC = () => {
                   s.nif || '',
                   s.contactName || '',
                   s.phone || '',
-                  (s as any).category || 'Import/Gros',
-                  (s as any).leadTimeDays || 0,
+                  s.sector || 'Import/Gros',
+                  'leadTimeDays' in s && typeof s.leadTimeDays === 'number' ? s.leadTimeDays : 0,
                 ]);
                 downloadCsvSafe(`atrium-b2b-fournisseurs-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
                 showToast({
@@ -1075,7 +1075,7 @@ export const TradingDirectoryView: React.FC = () => {
                 partyKind="company"
                 displayName={'companyName' in ent ? ent.companyName : ent.supplierName}
                 phone={ent.phone}
-                email={(ent as any).email}
+                email={ent.email}
                 nif={ent.nif}
                 rc={ent.rc}
                 ai={ent.ai}
@@ -1262,7 +1262,7 @@ export const TradingDirectoryView: React.FC = () => {
           credentials={crmCredentials.filter((c) => c.entityId === smartPassEntity.id && c.status === 'active')}
           onBindCredential={async ({ type, value, label }) => {
             upsertCrmCredential({
-              partyId: (smartPassEntity as any).crmPartyId,
+              partyId: 'crmPartyId' in smartPassEntity ? smartPassEntity.crmPartyId : undefined,
               sourceVertical: 'trading_commercial',
               entityId: smartPassEntity.id,
               credentialType: type,

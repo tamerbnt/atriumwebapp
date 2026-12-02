@@ -8,7 +8,9 @@ import {
   Mail,
   Phone,
   Plus,
+  Printer,
   QrCode,
+  Send,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -20,7 +22,9 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
   selectCurrentCrmCredentialsFromState,
+  selectCurrentCrmMessageTemplatesFromState,
   selectCurrentCrmPartiesFromState,
+  selectCurrentPosCreditEntriesFromState,
   selectCurrentSalesFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentUnifiedPaymentsFromState,
@@ -30,11 +34,13 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import type {
+  CrmChannel,
   CrmCredential,
   CrmCredentialType,
   CrmLifecycleStage,
   CrmLinkEntityType,
   CrmPartyKind,
+  UndoVerticalKey,
   UnifiedDocument,
   VerticalClientRecord,
 } from '../../../types/index';
@@ -43,8 +49,15 @@ import {
   type VerticalClientTableName,
 } from '../../../lib/supabase/services/verticalClientsService';
 import { registerScanLookupEntries, type ScanLookupEntry } from '../../../services/scanBus';
-import { generateAlgerianEan13 } from '../../../utils/autoIdEngine';
-import { computePartyRfmScore } from '../../../utils/crmPartyEngine';
+import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
+import {
+  buildLegacyClientBackfillRecords,
+  computePartyRfmScore,
+  readGroupBTimelineCache,
+  renderCrmTemplate,
+  type Party360TimelineItem,
+} from '../../../utils/crmPartyEngine';
+import { IsoQrSvg, StandardBarcodeSvg } from '../autoid/AutoIdSvg';
 import { ALGERIA_58_WILAYAS } from '../../../utils/algerianWilayas';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
@@ -236,13 +249,25 @@ const RFM_BADGE_MAP: Record<string, { labelFr: string; labelEn: string; labelAr:
     labelAr: 'يحتاج متابعة',
     cls: 'bg-[#FCEFD2] text-[#8A5A06] dark:bg-[#3A2E14] dark:text-[#FFD166]',
   },
-  hibernating: {
+  dormant: {
     labelFr: 'Dormant',
     labelEn: 'Dormant',
     labelAr: 'خامل',
     cls: 'bg-[#FDE4DF] text-[#B8321C] dark:bg-[#3D1E1A] dark:text-[#FF8D7A]',
   },
 };
+
+type SmartFilterPresetKey = 'none' | 'dormant_45' | 'over_credit' | 'missing_tax';
+
+interface SavedSmartView {
+  id: string;
+  tableName: string;
+  label: string;
+  roleFilter: string;
+  statusFilter: string;
+  rfmFilter: string;
+  smartPreset: SmartFilterPresetKey;
+}
 
 export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> = ({
   tableName,
@@ -286,6 +311,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     language,
     crmParties,
     crmCredentials,
+    crmMessageTemplates,
+    posCarnetEntries,
     unifiedDocuments,
     unifiedPayments,
     sales,
@@ -301,6 +328,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       language: s.language || 'fr',
       crmParties: selectCurrentCrmPartiesFromState(s),
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      crmMessageTemplates: selectCurrentCrmMessageTemplatesFromState(s),
+      posCarnetEntries: selectCurrentPosCreditEntriesFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       unifiedPayments: selectCurrentUnifiedPaymentsFromState(s),
       sales: selectCurrentSalesFromState(s),
@@ -312,6 +341,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     ensurePartyForEntity,
     upsertCrmCredential,
     revokeCrmCredential,
+    dispatchCrmCommunicationViaServer,
   } = useAtriumActions();
 
   const locale: 'en' | 'fr' | 'ar' =
@@ -331,6 +361,31 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [wilayaFilter, setWilayaFilter] = useState<string>('All');
   const [rfmFilter, setRfmFilter] = useState<string>('All');
+  const [smartPreset, setSmartPreset] = useState<SmartFilterPresetKey>('none');
+  const [savedViews, setSavedViews] = useState<SavedSmartView[]>(() => {
+    try {
+      const raw = localStorage.getItem('atrium_vertical_crm_smart_views_v1');
+      const parsed = raw ? (JSON.parse(raw) as SavedSmartView[]) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      void err;
+      return [];
+    }
+  });
+  const [saveViewName, setSaveViewName] = useState('');
+  const [isSaveViewOpen, setIsSaveViewOpen] = useState(false);
+
+  const [bulkCampaignOpen, setBulkCampaignOpen] = useState(false);
+  const [campaignChannel, setCampaignChannel] = useState<CrmChannel>('whatsapp');
+  const [campaignLanguage, setCampaignLanguage] = useState<'en' | 'fr' | 'ar'>(locale);
+  const [campaignTemplateId, setCampaignTemplateId] = useState('');
+  const [campaignSubject, setCampaignSubject] = useState('');
+  const [campaignBody, setCampaignBody] = useState('');
+  const [isCampaignSending, setIsCampaignSending] = useState(false);
+
+  const [badgeSheetOpen, setBadgeSheetOpen] = useState(false);
+  const [badgeSheetClients, setBadgeSheetClients] = useState<VerticalClientRecord[]>([]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [sortBy, setSortBy] = useState<string>('name');
@@ -343,6 +398,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const backfillDoneRef = useRef<string>('');
 
   const [inspectedClient, setInspectedClient] = useState<VerticalClientRecord | null>(null);
   const [inspectorTab, setInspectorTab] = useState<'overview' | 'records' | 'billing' | 'crm360'>('overview');
@@ -378,7 +434,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
-  // Initial fetch & hydration
+  // Initial fetch, hydration & idempotent legacy text backfill
   useEffect(() => {
     let active = true;
     setIsLoading(true);
@@ -397,6 +453,46 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             }
           }
         }
+
+        const backfillScopeKey = `${tableName}|${businessId}|${branchId}`;
+        if (backfillDoneRef.current !== backfillScopeKey) {
+          backfillDoneRef.current = backfillScopeKey;
+          const groupB = readGroupBTimelineCache(branchId);
+          const backfilled = buildLegacyClientBackfillRecords({
+            sourceVertical,
+            accountId,
+            businessId,
+            branchId,
+            existingClients: Array.from(mergedMap.values()),
+            garageOrders: groupB.garageOrders,
+            mfgOrders: groupB.mfgOrders,
+            contractorProjects: groupB.contractorProjects,
+            posCarnetEntries,
+            agriTickets: groupB.agriTickets,
+            logisticsShipments: groupB.logisticsShipments,
+            legalMatters: groupB.legalMatters,
+            reLeases: groupB.reLeases,
+          });
+          for (const bf of backfilled) {
+            if (!mergedMap.has(bf.id)) {
+              mergedMap.set(bf.id, bf);
+              void verticalClientsService.upsertClient(tableName, bf, currentUser?.id);
+              ensurePartyForEntity({
+                businessId: bf.businessId,
+                branchId: bf.branchId,
+                sourceVertical,
+                entityType,
+                entityId: bf.id,
+                partyKind: 'person',
+                displayName: bf.fullName,
+                phone: bf.phone,
+                wilayaCode: bf.wilayaCode,
+                preferredLanguage: locale,
+              });
+            }
+          }
+        }
+
         setClients(Array.from(mergedMap.values()));
       })
       .catch((err) => {
@@ -408,7 +504,19 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     return () => {
       active = false;
     };
-  }, [tableName, businessId, branchId, externalSeedRecords]);
+  }, [
+    tableName,
+    businessId,
+    branchId,
+    accountId,
+    sourceVertical,
+    entityType,
+    locale,
+    currentUser?.id,
+    externalSeedRecords,
+    posCarnetEntries,
+    ensurePartyForEntity,
+  ]);
 
   // Keep inspected client fresh when list changes
   const activeInspectedClient = useMemo(() => {
@@ -425,7 +533,11 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       const found = clients.find((c) => c.id === targetId);
       if (found) {
         setInspectedClient(found);
-        setInspectorTab((detail?.tab as any) || 'overview');
+        const nextTab =
+          detail?.tab === 'records' || detail?.tab === 'billing' || detail?.tab === 'crm360'
+            ? detail.tab
+            : 'overview';
+        setInspectorTab(nextTab);
       }
     };
     window.addEventListener('atrium:focus-client-id', handleFocusClient);
@@ -497,11 +609,20 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         clientSales.reduce((sum, s) => sum + Number(s.totalAmount || 0), 0) +
         Number(client.meta?.total_spent || 0);
       const txCount = clientPayments.length + clientDocs.length + clientSales.length + Number(client.meta?.total_visits || 0);
-      const lastDate = party?.lastInteractionAt || client.updatedAt;
+      const lastDate = party?.updatedAt || client.updatedAt;
+      const syntheticCount = Math.max(txCount, client.lifecycleStage === 'vip' ? 6 : 1);
+      const syntheticTimeline: Party360TimelineItem[] = Array.from(
+        { length: syntheticCount },
+        (_, idx) => ({
+          id: `${client.id}_rfm_${idx}`,
+          kind: 'document',
+          date: lastDate,
+          title: client.fullName,
+        })
+      );
       const rfm = computePartyRfmScore({
-        lastInteractionIso: lastDate,
-        interactionCount90d: Math.max(txCount, client.lifecycleStage === 'vip' ? 6 : 1),
-        lifetimeSpendDzd: Math.max(totalSpendDzd, centimesToDzd(client.balanceCentimes || 0)),
+        timeline: syntheticTimeline,
+        totalBilledDzd: Math.max(totalSpendDzd, centimesToDzd(client.balanceCentimes || 0)),
       });
       map.set(client.id, rfm);
     }
@@ -766,7 +887,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       if (
         c.lifecycleStage === 'at_risk' ||
         rfm?.tier === 'at_risk' ||
-        rfm?.tier === 'hibernating' ||
+        rfm?.tier === 'dormant' ||
         (c.balanceCentimes || 0) > 0
       ) {
         att++;
@@ -793,7 +914,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         const needsAtt =
           c.lifecycleStage === 'at_risk' ||
           rfm?.tier === 'at_risk' ||
-          rfm?.tier === 'hibernating' ||
+          rfm?.tier === 'dormant' ||
           (c.balanceCentimes || 0) > 0;
         if (!needsAtt) return false;
       }
@@ -803,6 +924,20 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       if (rfmFilter !== 'All') {
         const tier = rfmByClientId.get(c.id)?.tier || c.rfmTier;
         if (tier !== rfmFilter) return false;
+      }
+      if (smartPreset === 'dormant_45') {
+        const rfm = rfmByClientId.get(c.id);
+        const isDormant =
+          rfm?.tier === 'dormant' ||
+          rfm?.tier === 'at_risk' ||
+          (rfm?.recencyDays !== null && rfm?.recencyDays !== undefined && rfm.recencyDays >= 45);
+        if (!isDormant) return false;
+      } else if (smartPreset === 'over_credit') {
+        const limit = c.creditLimitCentimes || 0;
+        const bal = c.balanceCentimes || 0;
+        if (!(limit > 0 && bal > limit)) return false;
+      } else if (smartPreset === 'missing_tax') {
+        if (c.nif?.trim() && c.rc?.trim()) return false;
       }
       if (q) {
         const hay = `${c.fullName} ${c.phone || ''} ${c.email || ''} ${c.nif || ''} ${c.rc || ''} ${c.barcodeValue || ''} ${c.rfidUid || ''} ${(c.tags || []).join(' ')}`.toLowerCase();
@@ -840,6 +975,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     branchFilter,
     wilayaFilter,
     rfmFilter,
+    smartPreset,
     searchQuery,
     pinnedIds,
     sortBy,
@@ -1093,7 +1229,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     if (ids.length === 0) return;
     runUndoBatch(
       {
-        vertical: sourceVertical,
+        vertical: sourceVertical as UndoVerticalKey,
         operationType: 'bulk',
         affectedCount: ids.length,
         toastType: 'success',
@@ -1118,7 +1254,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     if (ids.length === 0) return;
     runUndoBatch(
       {
-        vertical: sourceVertical,
+        vertical: sourceVertical as UndoVerticalKey,
         operationType: 'bulk',
         affectedCount: ids.length,
         toastType: 'info',
@@ -1138,6 +1274,183 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     setSelectedIds(new Set());
   }, [selectedIds, sourceVertical, language, clientsById, deleteClientRecord]);
 
+  const handleOpenBadgeSheet = useCallback(
+    (targets?: VerticalClientRecord[]) => {
+      const chosen =
+        targets && targets.length > 0
+          ? targets
+          : selectedIds.size > 0
+          ? Array.from(selectedIds)
+              .map((id) => clientsById.get(id))
+              .filter((c): c is VerticalClientRecord => Boolean(c))
+          : filteredClients.slice(0, 8);
+      setBadgeSheetClients(chosen);
+      setBadgeSheetOpen(true);
+    },
+    [selectedIds, clientsById, filteredClients]
+  );
+
+  const handleOpenBulkCampaign = useCallback(() => {
+    setCampaignLanguage(locale);
+    const defaultTpl = crmMessageTemplates[0];
+    if (defaultTpl) {
+      setCampaignTemplateId(defaultTpl.id);
+      const rendered = renderCrmTemplate(defaultTpl, locale, {
+        name: '{{name}}',
+        amount: '{{amount}}',
+        company: currentBusiness?.name || 'ATRIUM',
+      });
+      setCampaignSubject(rendered.subject || '');
+      setCampaignBody(rendered.body);
+    } else {
+      setCampaignTemplateId('');
+      setCampaignBody(
+        locale === 'ar'
+          ? 'مرحباً {{name}}، نود التواصل معكم بخصوص حسابكم لدى {{company}}.'
+          : locale === 'en'
+          ? 'Hello {{name}}, quick update regarding your account with {{company}}.'
+          : 'Bonjour {{name}}, un message de suivi concernant votre dossier chez {{company}}.'
+      );
+    }
+    setBulkCampaignOpen(true);
+  }, [locale, crmMessageTemplates, currentBusiness?.name]);
+
+  const bulkSelectedClients = useMemo(
+    () =>
+      Array.from(selectedIds)
+        .map((id) => clientsById.get(id))
+        .filter((c): c is VerticalClientRecord => Boolean(c)),
+    [selectedIds, clientsById]
+  );
+
+  const handleSendBulkCampaign = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (bulkSelectedClients.length === 0 || !campaignBody.trim()) return;
+      setIsCampaignSending(true);
+      let dispatched = 0;
+      let skipped = 0;
+      try {
+        for (const client of bulkSelectedClients) {
+          const hasContact =
+            campaignChannel === 'email'
+              ? Boolean(client.email?.trim())
+              : Boolean(client.phone?.trim());
+          if (!hasContact) {
+            skipped += 1;
+            continue;
+          }
+          const balStr = `${Math.round(centimesToDzd(client.balanceCentimes || 0)).toLocaleString('en-US')} DZD`;
+          const interpBody = campaignBody
+            .replace(/\{\{\s*name\s*\}\}/gi, client.fullName)
+            .replace(/\{\{\s*amount\s*\}\}/gi, balStr)
+            .replace(/\{\{\s*company\s*\}\}/gi, currentBusiness?.name || 'ATRIUM');
+          const interpSubject = campaignSubject
+            .replace(/\{\{\s*name\s*\}\}/gi, client.fullName)
+            .replace(/\{\{\s*amount\s*\}\}/gi, balStr)
+            .replace(/\{\{\s*company\s*\}\}/gi, currentBusiness?.name || 'ATRIUM');
+
+          const { party } = ensurePartyForEntity({
+            businessId: client.businessId || businessId,
+            branchId: client.branchId || branchId,
+            sourceVertical,
+            entityType,
+            entityId: client.id,
+            partyKind: client.nif || client.rc ? 'company' : 'person',
+            displayName: client.fullName,
+            phone: client.phone,
+            email: client.email,
+            preferredLanguage: campaignLanguage,
+          });
+          await dispatchCrmCommunicationViaServer({
+            partyId: party.id,
+            templateId: campaignTemplateId || undefined,
+            channel: campaignChannel,
+            language: campaignLanguage,
+            customSubject: interpSubject || undefined,
+            customBody: interpBody,
+            allowMissingVariables: true,
+          });
+          dispatched += 1;
+        }
+        setBulkCampaignOpen(false);
+        setSelectedIds(new Set());
+        showToast({
+          type: dispatched > 0 ? 'success' : 'warning',
+          title: L('Campaign processed', 'Campagne envoyée', 'تمت معالجة الحملة'),
+          message: L(
+            `${dispatched} sent/queued · ${skipped} skipped (missing contact)`,
+            `${dispatched} envoyé(s)/en file · ${skipped} ignoré(s) (contact manquant)`,
+            `تم إرسال ${dispatched} · تم تجاوز ${skipped}`
+          ),
+        });
+      } finally {
+        setIsCampaignSending(false);
+      }
+    },
+    [
+      bulkSelectedClients,
+      campaignBody,
+      campaignSubject,
+      campaignChannel,
+      campaignLanguage,
+      campaignTemplateId,
+      currentBusiness?.name,
+      ensurePartyForEntity,
+      businessId,
+      branchId,
+      sourceVertical,
+      entityType,
+      dispatchCrmCommunicationViaServer,
+      L,
+    ]
+  );
+
+  const handleSaveSmartView = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const label = saveViewName.trim();
+      if (!label) return;
+      const nextView: SavedSmartView = {
+        id: `sv_${Date.now()}`,
+        tableName,
+        label,
+        roleFilter,
+        statusFilter,
+        rfmFilter,
+        smartPreset,
+      };
+      const updated = [nextView, ...savedViews].slice(0, 24);
+      setSavedViews(updated);
+      try {
+        localStorage.setItem('atrium_vertical_crm_smart_views_v1', JSON.stringify(updated));
+      } catch (err) {
+        void err;
+      }
+      setSaveViewName('');
+      setIsSaveViewOpen(false);
+      showToast({
+        type: 'success',
+        title: L('Smart View saved', 'Vue enregistrée', 'تم حفظ العرض الذكي'),
+        message: label,
+      });
+    },
+    [saveViewName, tableName, roleFilter, statusFilter, rfmFilter, smartPreset, savedViews, L]
+  );
+
+  const handleDeleteSmartView = useCallback(
+    (viewId: string) => {
+      const updated = savedViews.filter((v) => v.id !== viewId);
+      setSavedViews(updated);
+      try {
+        localStorage.setItem('atrium_vertical_crm_smart_views_v1', JSON.stringify(updated));
+      } catch (err) {
+        void err;
+      }
+    },
+    [savedViews]
+  );
+
   const bulkActions = useMemo<KineticBulkAction[]>(
     () => [
       {
@@ -1146,8 +1459,20 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         icon: <Sparkles className="w-4 h-4" />,
         onClick: handleBulkVip,
       },
+      {
+        id: 'campaign',
+        label: L('Campaign', 'Campagne CRM', 'حملة تواصل'),
+        icon: <Send className="w-4 h-4" />,
+        onClick: handleOpenBulkCampaign,
+      },
+      {
+        id: 'badges',
+        label: L('CR80 Badges', 'Badges CR80', 'بطاقات CR80'),
+        icon: <Printer className="w-4 h-4" />,
+        onClick: () => handleOpenBadgeSheet(),
+      },
     ],
-    [L, handleBulkVip]
+    [L, handleBulkVip, handleOpenBulkCampaign, handleOpenBadgeSheet]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
@@ -1187,8 +1512,21 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         onRemove: () => setRfmFilter('All'),
       });
     }
+    if (smartPreset !== 'none') {
+      const presetLabel =
+        smartPreset === 'dormant_45'
+          ? L('Dormant 45d+', 'Dormants 45j+', 'خامل +45 يوم')
+          : smartPreset === 'over_credit'
+          ? L('Over Credit Limit', 'Plafond dépassé', 'تجاوز السقف')
+          : L('Missing NIF/RC', 'NIF/RC manquant', 'NIF/RC ناقص');
+      chips.push({
+        key: 'smartPreset',
+        label: presetLabel,
+        onRemove: () => setSmartPreset('none'),
+      });
+    }
     return chips;
-  }, [roleFilter, roleLabelByValue, statusFilter, branchFilter, branchesById, wilayaFilter, rfmFilter]);
+  }, [roleFilter, roleLabelByValue, statusFilter, branchFilter, branchesById, wilayaFilter, rfmFilter, smartPreset, L]);
 
   const resetAllFilters = useCallback(() => {
     setRoleFilter('All');
@@ -1196,6 +1534,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     setBranchFilter('All');
     setWilayaFilter('All');
     setRfmFilter('All');
+    setSmartPreset('none');
     setSearchQuery('');
   }, []);
 
@@ -1214,7 +1553,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           { value: 'loyal', label: L('Loyal', 'Fidèle', 'وفي') },
           { value: 'promising', label: L('Promising', 'Prometteur', 'واعد') },
           { value: 'at_risk', label: L('At Risk', 'À risque', 'معرض للخطر') },
-          { value: 'hibernating', label: L('Dormant', 'Dormant', 'خامل') },
+          { value: 'dormant', label: L('Dormant', 'Dormant', 'خامل') },
         ],
       },
       {
@@ -1268,7 +1607,12 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     return crmCredentials.filter((c) => c.entityId === targetId && !c.deletedAt);
   }, [passTarget, activeInspectedClient, crmCredentials]);
 
-  const filterKey = `${roleFilter}|${statusFilter}|${branchFilter}|${wilayaFilter}|${rfmFilter}|${searchQuery}`;
+  const directorySavedViews = useMemo(
+    () => savedViews.filter((v) => v.tableName === tableName),
+    [savedViews, tableName]
+  );
+
+  const filterKey = `${roleFilter}|${statusFilter}|${branchFilter}|${wilayaFilter}|${rfmFilter}|${smartPreset}|${searchQuery}`;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative">
@@ -1360,6 +1704,114 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
+
+        {/* Smart Presets & Saved Smart Views bar */}
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { key: 'dormant_45', label: L('Dormant 45d+', 'Dormants 45j+', 'خامل +45 يوم') },
+              { key: 'over_credit', label: L('Over Credit Limit', 'Dépassement plafond', 'تجاوز سقف الائتمان') },
+              ...(showFiscalFields
+                ? [{ key: 'missing_tax', label: L('Missing NIF / RC', 'NIF / RC manquant', 'NIF / RC ناقص') }]
+                : []),
+            ] as Array<{ key: SmartFilterPresetKey; label: string }>
+          ).map((preset) => {
+            const active = smartPreset === preset.key;
+            return (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => setSmartPreset((prev) => (prev === preset.key ? 'none' : preset.key))}
+                data-sq="ctl-sm"
+                data-sq-border="solid"
+                className={`px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#1D1A18] dark:bg-white text-white dark:text-[#1D1A18] [--sq-stroke:transparent]'
+                    : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825]'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+
+          {directorySavedViews.map((sv) => (
+            <span
+              key={sv.id}
+              data-sq="ctl-sm"
+              data-sq-border="solid"
+              className="inline-flex items-center gap-1 bg-[#FAF6F1] dark:bg-[#262422] px-2.5 py-1 text-[11px] font-semibold text-black/80 dark:text-white/85"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setRoleFilter(sv.roleFilter);
+                  setStatusFilter(sv.statusFilter);
+                  setRfmFilter(sv.rfmFilter);
+                  setSmartPreset(sv.smartPreset);
+                }}
+                className="cursor-pointer hover:underline"
+              >
+                {sv.label}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteSmartView(sv.id)}
+                aria-label={L('Remove view', 'Supprimer vue', 'حذف العرض')}
+                className="text-black/45 dark:text-white/45 hover:text-red-500 cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          ))}
+
+          {(activeChips.length > 0 || isSaveViewOpen) &&
+            (isSaveViewOpen ? (
+              <form onSubmit={handleSaveSmartView} className="inline-flex items-center gap-1">
+                <input
+                  type="text"
+                  value={saveViewName}
+                  onChange={(e) => setSaveViewName(e.target.value)}
+                  placeholder={L('View name...', 'Nom de vue...', 'اسم العرض...')}
+                  className="h-7 px-2 text-xs rounded-[var(--r-ctl-sm,10px)] border border-black/15 dark:border-white/15 bg-white dark:bg-[#191715] text-black dark:text-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-[var(--r-ctl-sm,10px)] bg-[var(--brand-fill,#C9461F)] text-white cursor-pointer"
+                >
+                  {L('Save', 'OK', 'حفظ')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSaveViewOpen(false)}
+                  className="h-7 px-1.5 text-xs text-black/55 dark:text-white/55 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsSaveViewOpen(true)}
+                className="px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+              >
+                + {L('Save View', 'Sauver Vue', 'حفظ العرض')}
+              </button>
+            ))}
+
+          {filteredClients.length > 0 && (
+            <button
+              type="button"
+              onClick={() => handleOpenBadgeSheet(filteredClients.slice(0, 8))}
+              data-sq="ctl-sm"
+              data-sq-border="solid"
+              className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-[#F5F1EC] dark:bg-[#22201E] text-black/75 dark:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+            >
+              <Printer className="w-3 h-3" />
+              {L('Print CR80 Sheet', 'Planche Badges CR80', 'طباعة بطاقات CR80')}
+            </button>
+          )}
+        </div>
 
         {isLoading && clients.length === 0 ? (
           <div className="py-12 text-center t-small text-black/60 dark:text-white/60">
@@ -1470,7 +1922,11 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           ...(isPhase2_5Enabled() ? [{ id: 'crm360', label: 'CRM 360°' }] : []),
         ]}
         activeTab={inspectorTab}
-        onTabChange={(t) => setInspectorTab(t as any)}
+        onTabChange={(t) => {
+          if (t === 'overview' || t === 'records' || t === 'billing' || t === 'crm360') {
+            setInspectorTab(t);
+          }
+        }}
         onClose={() => setInspectedClient(null)}
         onSelectItem={(c) => setInspectedClient(c)}
         onDelete={(c) => void deleteClientRecord(c)}
@@ -1983,8 +2439,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               label,
             });
             const patch: Partial<VerticalClientRecord> = {};
-            if (type === 'qr_token') patch.cardToken = value;
-            if (type === 'barcode_ean13' || type === 'barcode_code128') patch.barcodeValue = value;
+            if (type === 'qr') patch.cardToken = value;
+            if (type === 'barcode_ean13' || type === 'barcode_128') patch.barcodeValue = value;
             if (type === 'rfid_uid') patch.rfidUid = value;
             if (type === 'nfc_uid') patch.nfcUid = value;
             const nextRec = { ...passTarget, ...patch };
@@ -2003,7 +2459,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         <UnifiedPaymentModal
           isOpen={Boolean(paymentModalClient)}
           onClose={() => setPaymentModalClient(null)}
-          sourceVertical={sourceVertical as any}
+          sourceVertical={sourceVertical}
           partyId={paymentModalClient.id}
           partyName={paymentModalClient.fullName}
           defaultAmountDzd={Math.round(centimesToDzd(paymentModalClient.balanceCentimes || 0))}
@@ -2023,7 +2479,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           onClose={() => setInvoiceComposerClient(null)}
           prefill={{
             docType: 'facture',
-            sourceVertical: sourceVertical as any,
+            sourceVertical,
             partyId: invoiceComposerClient.id,
             partyName: invoiceComposerClient.fullName,
             partyPhone: invoiceComposerClient.phone || '',
@@ -2051,6 +2507,238 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         onClose={() => setPrintUnifiedDoc(null)}
         document={printUnifiedDoc}
       />
+
+      {/* Bulk Omnichannel Campaign Composer Modal */}
+      <KineticModalShell
+        isOpen={bulkCampaignOpen}
+        onClose={() => setBulkCampaignOpen(false)}
+        maxWidthClass="max-w-xl"
+        zIndexClass="z-[75]"
+      >
+        <form
+          onSubmit={handleSendBulkCampaign}
+          data-sq="panel"
+          data-sq-border="solid"
+          className="bg-white dark:bg-[#262422] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                data-sq="tile"
+                data-sq-border="none"
+                className="w-9 h-9 bg-[#d4522f]/12 text-[#ab391a] dark:text-[#FF8D7A] grid place-items-center"
+              >
+                <Send className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="t-card font-semibold text-black dark:text-white">
+                  {L('Bulk Omnichannel Campaign', 'Campagne Omnicanale Groupée', 'حملة تواصل جماعية')}
+                </h3>
+                <p className="t-cap text-black/60 dark:text-white/60">
+                  {bulkSelectedClients.length} {pluralLabel.toLowerCase()}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBulkCampaignOpen(false)}
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              aria-label={L('Close', 'Fermer', 'إغلاق')}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <LabelSelect
+              field="campaignChannel"
+              label={L('Channel', 'Canal', 'القناة')}
+              value={campaignChannel}
+              onChange={(v) => setCampaignChannel(v as CrmChannel)}
+              options={[
+                { value: 'whatsapp', label: 'WhatsApp Business' },
+                { value: 'sms', label: 'SMS' },
+                { value: 'email', label: 'Email' },
+              ]}
+            />
+            <LabelSelect
+              field="campaignLang"
+              label={L('Language', 'Langue', 'اللغة')}
+              value={campaignLanguage}
+              onChange={(v) => setCampaignLanguage(v as 'en' | 'fr' | 'ar')}
+              options={[
+                { value: 'fr', label: 'Français' },
+                { value: 'ar', label: 'العربية' },
+                { value: 'en', label: 'English' },
+              ]}
+            />
+          </div>
+
+          {crmMessageTemplates.length > 0 && (
+            <LabelSelect
+              field="campaignTemplate"
+              label={L('Template (Optional)', 'Modèle (Optionnel)', 'نموذج رسالة')}
+              value={campaignTemplateId}
+              onChange={(tplId) => {
+                setCampaignTemplateId(tplId);
+                const found = crmMessageTemplates.find((t) => t.id === tplId);
+                if (found) {
+                  const rendered = renderCrmTemplate(found, campaignLanguage, {
+                    name: '{{name}}',
+                    amount: '{{amount}}',
+                    company: currentBusiness?.name || 'ATRIUM',
+                  });
+                  setCampaignSubject(rendered.subject || '');
+                  setCampaignBody(rendered.body);
+                }
+              }}
+              options={[
+                { value: '', label: L('Custom message', 'Message libre', 'رسالة مخصصة') },
+                ...crmMessageTemplates.map((t) => ({ value: t.id, label: t.name })),
+              ]}
+            />
+          )}
+
+          {campaignChannel === 'email' && (
+            <LabelInput
+              field="campaignSubject"
+              label={L('Email Subject', 'Objet de l’email', 'موضوع البريد')}
+              value={campaignSubject}
+              onChange={setCampaignSubject}
+              placeholder={L('Follow-up from {{company}}', 'Suivi dossier {{company}}', 'متابعة من {{company}}')}
+            />
+          )}
+
+          <LabelTextarea
+            field="campaignBody"
+            label={L('Message ({{name}}, {{amount}}, {{company}})', 'Message ({{name}}, {{amount}}, {{company}})', 'نص الرسالة ({{name}}، {{amount}})')}
+            value={campaignBody}
+            onChange={setCampaignBody}
+            rows={4}
+            required
+          />
+
+          <div
+            data-sq="card"
+            data-sq-border="none"
+            className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="text-black/75 dark:text-white/80">
+              {L('Eligible contacts', 'Contacts joignables', 'جهات الاتصال المتوفرة')}:{' '}
+              <strong className="tabular-nums">
+                {
+                  bulkSelectedClients.filter((c) =>
+                    campaignChannel === 'email' ? Boolean(c.email?.trim()) : Boolean(c.phone?.trim())
+                  ).length
+                }{' '}
+                / {bulkSelectedClients.length}
+              </strong>
+            </span>
+            <span className="text-black/55 dark:text-white/55">
+              {L('Dispatched via CRM provider / queue', 'Routage via fournisseur CRM / file', 'إرسال عبر مزود CRM')}
+            </span>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <Button type="button" tone="soft" size={40} onClick={() => setBulkCampaignOpen(false)}>
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </Button>
+            <Button type="submit" tone="accent" size={40} disabled={isCampaignSending || !campaignBody.trim()}>
+              <Send className="w-4 h-4 mr-1.5" />
+              {isCampaignSending
+                ? L('Sending...', 'Envoi...', 'جاري الإرسال...')
+                : L('Send Campaign', 'Envoyer la campagne', 'إرسال الحملة')}
+            </Button>
+          </div>
+        </form>
+      </KineticModalShell>
+
+      {/* Printable A4 8-up CR80 Smart Badge Sheet Modal */}
+      {badgeSheetOpen && (
+        <div
+          data-print-modal="true"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 print:static print:inset-auto print:bg-white print:p-0 print:block"
+          role="dialog"
+          aria-modal="true"
+          aria-label={L('CR80 Smart Badge Sheet', 'Planche Badges CR80', 'صفحة بطاقات CR80')}
+        >
+          <div className="w-full max-w-[860px] max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#22201E] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10 print:hidden">
+              <div>
+                <h3 className="t-h3 text-black dark:text-white">
+                  {L('CR80 Smart Badge Sheet (A4 · 8-up)', 'Planche Badges CR80 (A4 · 8 cartes)', 'صفحة بطاقات CR80 (8 بطاقات A4)')}
+                </h3>
+                <p className="t-cap text-black/60 dark:text-white/60">
+                  {badgeSheetClients.length} {pluralLabel.toLowerCase()} · ISO QR + EAN-13
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  tone="accent"
+                  size={36}
+                  leading={<Printer className="w-4 h-4" />}
+                  onClick={() => window.print()}
+                >
+                  {L('Print Sheet', 'Imprimer Planche', 'طباعة الصفحة')}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setBadgeSheetOpen(false)}
+                  className="w-9 h-9 rounded-xl flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label={L('Close', 'Fermer', 'إغلاق')}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 bg-[#FAF7F4] dark:bg-[#191715] print:bg-white print:p-2 print:overflow-visible">
+              <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4">
+                {badgeSheetClients.map((client) => {
+                  const qrPayload = buildClientQrPassPayload({
+                    vertical: sourceVertical,
+                    clientId: client.id,
+                    businessId: client.businessId || businessId,
+                    existingToken: client.cardToken,
+                  });
+                  const ean =
+                    client.barcodeValue ||
+                    generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id);
+                  return (
+                    <div
+                      key={client.id}
+                      className="rounded-xl border border-black/15 bg-white text-[#1B1917] p-4 flex flex-col justify-between gap-3 break-inside-avoid"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#ab391a]">
+                            {currentBranch?.name || currentBusiness?.name || 'ATRIUM'} ·{' '}
+                            {roleLabelByValue.get(client.clientRole) || client.clientRole}
+                          </div>
+                          <div className="text-sm font-bold truncate mt-0.5">{client.fullName}</div>
+                          <div className="text-[11px] text-[#5E5852] mt-0.5 tabular-nums">
+                            {client.phone || client.nif || `ID-${client.id.slice(0, 8).toUpperCase()}`}
+                          </div>
+                          {client.rfidUid && (
+                            <div className="text-[10px] font-mono text-[#6F6861] mt-1">
+                              RFID: {client.rfidUid}
+                            </div>
+                          )}
+                        </div>
+                        <div className="shrink-0 p-1 rounded border border-black/10 bg-white">
+                          <IsoQrSvg value={qrPayload} sizePx={68} className="w-[68px] h-[68px]" />
+                        </div>
+                      </div>
+                      <StandardBarcodeSvg value={ean} format="ean13" height={28} className="w-full h-7" />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -159,7 +159,7 @@ export const ProjectClientsView: React.FC = () => {
           <>
             <InspectorSection index={0} title="Budget Projets Consolidé">
               <InspectorBigStat
-                value={formatMoney(clientProjects.reduce((s, p) => s + Number(p.budgetDzd || 0), 0))}
+                value={formatMoney(clientProjects.reduce((s, p) => s + Number(p.budgetCapDzd || 0), 0))}
                 tone="accent"
                 caption={`${clientProjects.length} projet(s) · ${clientBats.length} livrable(s) BAT`}
               />
@@ -172,8 +172,8 @@ export const ProjectClientsView: React.FC = () => {
                     <InspectorListItem
                       key={p.id}
                       title={p.title}
-                      subtitle={`${p.code || ''} · Échéance ${p.deadline || '—'}`}
-                      metaRight={formatMoney(p.budgetDzd || 0)}
+                      subtitle={`${p.id.slice(0, 8)} · Échéance ${p.endDate || p.kvDeadline || '—'}`}
+                      metaRight={formatMoney(p.budgetCapDzd || 0)}
                       badge={{ label: p.status, tone: p.status === 'completed' ? 'ok' : 'accent' }}
                       isLast={idx === clientProjects.length - 1}
                     />
@@ -192,8 +192,8 @@ export const ProjectClientsView: React.FC = () => {
                   {clientOrders.slice(0, 6).map((po, idx) => (
                     <InspectorListItem
                       key={po.id}
-                      title={po.title || po.id}
-                      subtitle={`${po.quantity} u.`}
+                      title={po.orderNumber || po.projectTitle || po.id}
+                      subtitle={`${(po.items || []).reduce((sum, it) => sum + Number(it.quantity || 0), 0)} u.`}
                       badge={{ label: po.status, tone: 'neutral' }}
                       isLast={idx === Math.min(5, clientOrders.length - 1)}
                     />

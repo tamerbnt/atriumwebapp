@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Factory,
   Plus,
@@ -17,6 +17,7 @@ import {
   PackageCheck,
   GitBranch,
   AlertTriangle,
+  QrCode,
 } from 'lucide-react';
 import {
   showToast,
@@ -41,6 +42,9 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { ManufacturingOrderModal } from './ManufacturingOrderModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
@@ -132,8 +136,60 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
   const [activeTab, setActiveTab] = useState<string>('details');
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    if (orders.length === 0 && materials.length === 0) return;
+    registerScanLookupEntries([
+      ...orders.map((o) => ({
+        keys: [o.orderNumber, o.batchLotNumber, o.id],
+        hit: {
+          kind: 'lot' as const,
+          entityType: 'work_order',
+          id: o.id,
+          vertical: 'manufacturing_industry',
+          label: `${o.orderNumber} · ${o.productName}`,
+          subtitle: `Lot ${o.batchLotNumber || 'STD'} · ${o.targetQuantity || 1} u`,
+          tokenValue: `ATRIUM:OF:${o.orderNumber}:${o.batchLotNumber || ''}`,
+        },
+      })),
+      ...materials.map((m) => ({
+        keys: [m.sku, m.supplierLotNumber, m.id],
+        hit: {
+          kind: 'lot' as const,
+          entityType: 'raw_material',
+          id: m.id,
+          vertical: 'manufacturing_industry',
+          label: m.name,
+          subtitle: `${m.sku} · Stock ${m.currentStock} ${m.unit}`,
+          tokenValue: m.supplierLotNumber || m.sku,
+        },
+      })),
+    ]);
+  }, [orders, materials]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const parts = event.raw.startsWith('ATRIUM:OF:') ? event.raw.split(':') : null;
+      const targetOrderNo = parts?.[2]?.toLowerCase();
+      const found = orders.find(
+        (o) =>
+          (event.lookupHit?.entityType === 'work_order' && o.id === event.lookupHit.id) ||
+          (targetOrderNo && o.orderNumber.toLowerCase() === targetOrderNo) ||
+          o.orderNumber.toLowerCase() === clean ||
+          (o.batchLotNumber && o.batchLotNumber.toLowerCase() === clean)
+      );
+      if (found) {
+        setSelectedOrder(found);
+        setActiveTab('details');
+        return true;
+      }
+      return false;
+    });
+  }, [orders]);
 
   const activeOrder = useMemo(() => {
     if (!selectedOrder) return null;
@@ -616,6 +672,16 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           isAr
             ? `${orders.length} أمر تصنيع · ${activeInProduction} قيد التشغيل`
             : `${orders.length} OF lancés · ${activeInProduction} en cours atelier`
+        }
+        secondaryActions={
+          <AtriumButton
+            variant="outline"
+            size="sm"
+            onClick={() => setIsScannerOpen(true)}
+            icon={<QrCode size={14} />}
+          >
+            {isAr ? 'مسح OF / دفعة' : isEn ? 'Scan WO / Lot' : 'Scanner OF / Lot'}
+          </AtriumButton>
         }
         primaryAction={{
           label: isAr ? 'أمر تصنيع جديد' : 'Nouvel OF',
@@ -1367,12 +1433,28 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     FICHE SUIVEUSE DE PRODUCTION • ORDRE DE FABRICATION
                   </div>
                 </div>
-                <div className="text-end">
-                  <div className="tabular-nums font-semibold t-dialog text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedOrderForFiche.orderNumber}</div>
-                  <div className="tabular-nums t-small font-semibold text-black/75 mt-0.5">
-                    {retainedOrderForFiche.batchLotNumber || 'LOT-202610-0089'}
+                <div className="flex items-start gap-3 text-end">
+                  <div>
+                    <div className="tabular-nums font-semibold t-dialog text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedOrderForFiche.orderNumber}</div>
+                    <div className="tabular-nums t-small font-semibold text-black/75 mt-0.5">
+                      {retainedOrderForFiche.batchLotNumber || 'LOT-202610-0089'}
+                    </div>
+                    <div className="w-40 mt-1.5">
+                      <StandardBarcodeSvg
+                        value={retainedOrderForFiche.orderNumber}
+                        format="code128"
+                        height={28}
+                        className="w-full h-7"
+                      />
+                    </div>
                   </div>
-                  <div className="tabular-nums t-cap text-black/55 mt-1">|||||||||||||||||||||||||||||||</div>
+                  <div className="p-1 rounded border border-black/15 bg-white shrink-0">
+                    <IsoQrSvg
+                      value={`ATRIUM:OF:${retainedOrderForFiche.orderNumber}:${retainedOrderForFiche.batchLotNumber || ''}`}
+                      sizePx={68}
+                      className="w-[68px] h-[68px]"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-neutral-50 p-4 rounded-[var(--r-ctl,12px)] t-cap border border-black/[0.12]">
@@ -1463,6 +1545,34 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           </div>
         )}
       </KineticModalShell>
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح أمر التصنيع أو رقم الدفعة' : isEn ? 'Scan Work Order or Batch Lot' : 'Scanner OF / Lot Production'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const parts = event.raw.startsWith('ATRIUM:OF:') ? event.raw.split(':') : null;
+          const targetOrderNo = parts?.[2]?.toLowerCase();
+          const found = orders.find(
+            (o) =>
+              (event.lookupHit?.entityType === 'work_order' && o.id === event.lookupHit.id) ||
+              (targetOrderNo && o.orderNumber.toLowerCase() === targetOrderNo) ||
+              o.orderNumber.toLowerCase() === clean ||
+              (o.batchLotNumber && o.batchLotNumber.toLowerCase() === clean)
+          );
+          if (found) {
+            setSelectedOrder(found);
+            setActiveTab('details');
+            setIsScannerOpen(false);
+            showToast({
+              type: 'success',
+              title: found.orderNumber,
+              message: `${found.productName} · Lot ${found.batchLotNumber || 'STD'}`,
+            });
+          }
+        }}
+      />
     </div>
   );
 };

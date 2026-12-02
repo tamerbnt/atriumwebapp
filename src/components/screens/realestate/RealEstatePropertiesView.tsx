@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Building2,
   Plus,
@@ -7,6 +7,7 @@ import {
   Pin,
   MapPin,
   Eye,
+  QrCode,
 } from 'lucide-react';
 import {
   showToast,
@@ -26,6 +27,10 @@ import { RealEstateBuyerMatchPanel } from './RealEstateBuyerMatchPanel';
 import { RealEstateSalesPipelinePanel } from './RealEstateSalesPipelinePanel';
 import { RealEstateMaintenancePanel } from './RealEstateMaintenancePanel';
 import { RealEstateTradeModesPanel } from './RealEstateTradeModesPanel';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -129,8 +134,49 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('fiche');
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    if (properties.length === 0) return;
+    registerScanLookupEntries(
+      properties.map((p) => ({
+        keys: [p.id, p.livretFoncierNumber, p.title],
+        hit: {
+          kind: 'asset',
+          entityType: 'property',
+          id: p.id,
+          vertical: 'real_estate',
+          label: p.title,
+          subtitle: `${p.cityWilaya} · ${p.surfaceM2} m²`,
+          tokenValue: `ATRIUM:PROP:${p.id}:${p.livretFoncierNumber || p.cityWilaya}`,
+        },
+      }))
+    );
+  }, [properties]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const propTokenParts = event.raw.startsWith('ATRIUM:PROP:') ? event.raw.split(':') : null;
+      const targetId = propTokenParts?.[2]?.toLowerCase();
+      const found = properties.find(
+        (p) =>
+          (event.lookupHit?.entityType === 'property' && p.id === event.lookupHit.id) ||
+          (targetId && p.id.toLowerCase() === targetId) ||
+          (p.livretFoncierNumber && p.livretFoncierNumber.toLowerCase() === clean) ||
+          p.id.toLowerCase() === clean
+      );
+      if (found) {
+        setSelectedProperty(found);
+        setActiveTab('fiche');
+        setWorkspaceMode('portfolio');
+        return true;
+      }
+      return false;
+    });
+  }, [properties]);
 
   const activeProperty = useMemo(() => {
     if (!selectedProperty) return null;
@@ -568,6 +614,16 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Building2 size={22} />}
         title={isAr ? 'العقارات' : isEn ? 'Properties' : 'Biens Immobiliers'}
+        secondaryActions={
+          <AtriumButton
+            variant="outline"
+            size="sm"
+            onClick={() => setIsScannerOpen(true)}
+            icon={<QrCode size={14} />}
+          >
+            {isAr ? 'مسح عقار / بطاقة' : isEn ? 'Scan Lot / QR' : 'Scanner Bien'}
+          </AtriumButton>
+        }
         primaryAction={{
           label: isAr ? 'إضافة عقار' : isEn ? 'New Property' : 'Nouveau Bien',
           onClick: handleOpenAdd,
@@ -933,6 +989,30 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                       )}
                     </InspectorCard>
                   </InspectorSection>
+                  <InspectorSection index={3} title={isAr ? 'بطاقة التعريف العقارية' : isEn ? 'Property Auto-ID Tag' : 'Étiquette Cadastre & QR Bien'}>
+                    <InspectorCard>
+                      <div className="flex items-center gap-3 p-1">
+                        <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                          <IsoQrSvg
+                            value={`ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`}
+                            sizePx={72}
+                            className="w-[72px] h-[72px]"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <StandardBarcodeSvg
+                            value={prop.livretFoncierNumber || prop.id.toUpperCase()}
+                            format="code128"
+                            height={30}
+                            className="w-full h-7"
+                          />
+                          <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                            {prop.title}
+                          </div>
+                        </div>
+                      </div>
+                    </InspectorCard>
+                  </InspectorSection>
                 </>
               )}
 
@@ -1042,6 +1122,35 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           if (selectedProperty?.id === leaseProperty.id) setSelectedProperty(updated);
           setIsLeaseModalOpen(false);
           setLeaseProperty(null);
+        }}
+      />
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح رمز العقار أو الدفتر العقاري' : isEn ? 'Scan Property / Deed Tag' : 'Scanner QR Bien / Livret Foncier'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const propTokenParts = event.raw.startsWith('ATRIUM:PROP:') ? event.raw.split(':') : null;
+          const targetId = propTokenParts?.[2]?.toLowerCase();
+          const found = properties.find(
+            (p) =>
+              (event.lookupHit?.entityType === 'property' && p.id === event.lookupHit.id) ||
+              (targetId && p.id.toLowerCase() === targetId) ||
+              (p.livretFoncierNumber && p.livretFoncierNumber.toLowerCase() === clean) ||
+              p.id.toLowerCase() === clean
+          );
+          if (found) {
+            setSelectedProperty(found);
+            setActiveTab('fiche');
+            setWorkspaceMode('portfolio');
+            setIsScannerOpen(false);
+            showToast({
+              type: 'success',
+              title: found.title,
+              message: `${found.cityWilaya} · ${formatMoney(found.priceDzd, language)}`,
+            });
+          }
         }}
       />
     </div>

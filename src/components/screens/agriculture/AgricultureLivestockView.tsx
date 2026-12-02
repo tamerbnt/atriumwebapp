@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Layers,
   Plus,
@@ -15,6 +15,7 @@ import {
   Wheat,
   CheckCircle2,
   Trash2,
+  QrCode,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -48,6 +49,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { OnilBordereauPrintModal } from './OnilBordereauPrintModal';
 import { AgriMilkingModal } from './AgriMilkingModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { formatMoney } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -192,8 +196,50 @@ export const AgricultureLivestockView: React.FC = () => {
   const [animalTab, setAnimalTab] = useState<string>('overview');
   const [milkingTab, setMilkingTab] = useState<string>('overview');
   const [animalNotesDraft, setAnimalNotesDraft] = useState<string>('');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    if (livestock.length === 0) return;
+    registerScanLookupEntries(
+      livestock.map((a) => ({
+        keys: [a.earTagNumber, a.id, a.nameOrNumber],
+        hit: {
+          kind: 'asset',
+          entityType: 'livestock',
+          id: a.id,
+          vertical: 'agriculture_farming',
+          label: `${a.earTagNumber} · ${a.nameOrNumber}`,
+          subtitle: `${a.species || 'Bovine'} · ${a.breed}`,
+          tokenValue: `ATRIUM:ANI:${a.earTagNumber}`,
+        },
+      }))
+    );
+  }, [livestock]);
+
+  useEffect(() => {
+    return subscribeScanBus((event) => {
+      const clean = event.raw.trim().toLowerCase();
+      const tag = event.raw.startsWith('ATRIUM:ANI:') ? event.raw.slice(11).toLowerCase() : null;
+      const found = livestock.find(
+        (a) =>
+          (event.lookupHit?.entityType === 'livestock' && a.id === event.lookupHit.id) ||
+          (tag && a.earTagNumber.toLowerCase() === tag) ||
+          a.earTagNumber.toLowerCase() === clean ||
+          a.id.toLowerCase() === clean
+      );
+      if (found) {
+        setActiveTabMode('cheptel');
+        setSelectedMilking(null);
+        setSelectedAnimal(found);
+        setAnimalNotesDraft(found.notes || '');
+        setAnimalTab('overview');
+        return true;
+      }
+      return false;
+    });
+  }, [livestock]);
 
   const activeAnimal = useMemo(() => {
     if (!selectedAnimal) return null;
@@ -1207,14 +1253,24 @@ export const AgricultureLivestockView: React.FC = () => {
         icon={<Layers size={22} />}
         title={isAr ? 'المواشي' : isEn ? 'Livestock' : 'Cheptel'}
         secondaryActions={
-          <AtriumButton
-            variant="outline"
-            size="sm"
-            onClick={() => setIsOnilModalOpen(true)}
-            icon={<Milk size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
-          >
-            {isAr ? 'جدول دعم ONIL' : 'Bordereau ONIL (12 DA/L)'}
-          </AtriumButton>
+          <div className="flex items-center gap-2 flex-wrap">
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsScannerOpen(true)}
+              icon={<QrCode size={14} />}
+            >
+              {isAr ? 'مسح حلقة الأذن / RFID' : isEn ? 'Scan Ear-Tag' : 'Scanner Boucle RFID'}
+            </AtriumButton>
+            <AtriumButton
+              variant="outline"
+              size="sm"
+              onClick={() => setIsOnilModalOpen(true)}
+              icon={<Milk size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+            >
+              {isAr ? 'جدول دعم ONIL' : 'Bordereau ONIL (12 DA/L)'}
+            </AtriumButton>
+          </div>
         }
         primaryAction={{
           label:
@@ -2258,6 +2314,31 @@ export const AgricultureLivestockView: React.FC = () => {
                   />
                 </InspectorCard>
               </InspectorSection>
+
+              <InspectorSection index={3} title={isAr ? 'وسم التتبع البيطري' : isEn ? 'Ear-Tag Auto-ID' : 'Identification Boucle & QR'}>
+                <InspectorCard>
+                  <div className="flex items-center gap-3 p-1">
+                    <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                      <IsoQrSvg
+                        value={`ATRIUM:ANI:${animal.earTagNumber}`}
+                        sizePx={72}
+                        className="w-[72px] h-[72px]"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <StandardBarcodeSvg
+                        value={animal.earTagNumber}
+                        format="code128"
+                        height={30}
+                        className="w-full h-7"
+                      />
+                      <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                        {animal.nameOrNumber} · {animal.breed}
+                      </div>
+                    </div>
+                  </div>
+                </InspectorCard>
+              </InspectorSection>
             </>
           );
         }}
@@ -2569,6 +2650,36 @@ export const AgricultureLivestockView: React.FC = () => {
         onClose={() => setIsOnilModalOpen(false)}
         milkingRecords={milkingRecords}
         dairyCows={livestock}
+      />
+
+      <UniversalCameraScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        title={isAr ? 'مسح حلقة الأذن للماشية' : isEn ? 'Scan Livestock Ear-Tag' : 'Scanner Boucle Cheptel / RFID'}
+        onScanCaptured={(event) => {
+          const clean = event.raw.trim().toLowerCase();
+          const tag = event.raw.startsWith('ATRIUM:ANI:') ? event.raw.slice(11).toLowerCase() : null;
+          const found = livestock.find(
+            (a) =>
+              (event.lookupHit?.entityType === 'livestock' && a.id === event.lookupHit.id) ||
+              (tag && a.earTagNumber.toLowerCase() === tag) ||
+              a.earTagNumber.toLowerCase() === clean ||
+              a.id.toLowerCase() === clean
+          );
+          if (found) {
+            setActiveTabMode('cheptel');
+            setSelectedMilking(null);
+            setSelectedAnimal(found);
+            setAnimalNotesDraft(found.notes || '');
+            setAnimalTab('overview');
+            setIsScannerOpen(false);
+            showToast({
+              type: 'success',
+              title: found.earTagNumber,
+              message: `${found.nameOrNumber} · ${found.breed}`,
+            });
+          }
+        }}
       />
     </div>
   );

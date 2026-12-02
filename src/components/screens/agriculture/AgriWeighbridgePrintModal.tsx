@@ -11,6 +11,7 @@ import { formatMoney } from '../../../utils/rules';
 import { AgriWeighbridgeTicket } from '../../../types';
 import { Button } from '@/atrium/core';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 
 interface AgriWeighbridgePrintModalProps {
   isOpen: boolean;
@@ -115,16 +116,28 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
                 </p>
               )}
             </div>
-            <div className="text-right space-y-0.5">
-              <span className="t-small font-semibold text-black/75 block rtl:normal-case">
-                N° Ticket Pesée
-              </span>
-              <span className="t-label tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
-                {ticket.ticketNumber}
-              </span>
-              <span className="t-cap text-black/75 block">
-                Date: {ticket.date}
-              </span>
+            <div className="flex items-start gap-3 text-right">
+              <div className="space-y-0.5">
+                <span className="t-small font-semibold text-black/75 block rtl:normal-case">
+                  N° Ticket Pesée
+                </span>
+                <span className="t-label tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  {ticket.ticketNumber}
+                </span>
+                <span className="t-cap text-black/75 block">
+                  Date: {ticket.date}
+                </span>
+                <div className="w-40 mt-1">
+                  <StandardBarcodeSvg value={ticket.ticketNumber} format="code128" height={24} className="w-full h-6" />
+                </div>
+              </div>
+              <div className="p-1 rounded border border-black/15 bg-white shrink-0">
+                <IsoQrSvg
+                  value={`ATRIUM:PES:${ticket.ticketNumber}:${ticket.truckPlate || ''}`}
+                  sizePx={62}
+                  className="w-[62px] h-[62px]"
+                />
+              </div>
             </div>
           </div>
 

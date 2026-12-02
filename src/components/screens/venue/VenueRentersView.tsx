@@ -9,6 +9,7 @@ import {
   Check,
   X,
   QrCode,
+  Printer,
 } from 'lucide-react';
 import {
   showToast,
@@ -16,7 +17,9 @@ import {
   shallowEqualObjects,
   selectCurrentRentalRentersFromState,
   selectCurrentRentalBookingsFromState,
+  selectCurrentSecurityDepositsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
   selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
@@ -25,6 +28,7 @@ import { RentalRenter } from '../../../types/index';
 import { formatCurrencyAmount } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
+import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
@@ -66,19 +70,37 @@ const STATUS_PILL_INFO =
 
 type DrawerTab = 'dossier' | 'bookings' | 'finances' | 'crm360';
 
-const extractStr = (val: any): string =>
-  typeof val === 'string' ? val : val?.target?.value ?? String(val ?? '');
+const extractStr = (val: unknown): string => {
+  if (typeof val === 'string') return val;
+  if (val && typeof val === 'object' && 'target' in val) {
+    const targetVal = (val as { target?: { value?: unknown } }).target?.value;
+    if (targetVal !== undefined && targetVal !== null) return String(targetVal);
+  }
+  return String(val ?? '');
+};
 
 export const VenueRentersView: React.FC = () => {
   const { t, language } = useTranslation();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
-  const { rentalRenters, rentalBookings, currentBranch, branches, crmCredentials, isSyncing, networkMode } = useAtriumSelector(
+  const {
+    rentalRenters,
+    rentalBookings,
+    securityDeposits,
+    currentBranch,
+    currentBusiness,
+    branches,
+    crmCredentials,
+    isSyncing,
+    networkMode,
+  } = useAtriumSelector(
     (s) => ({
       rentalRenters: selectCurrentRentalRentersFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
+      securityDeposits: selectCurrentSecurityDepositsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusiness: selectCurrentBusinessFromState(s),
       branches: s.branches,
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
       isSyncing: s.isSyncing,
@@ -113,6 +135,8 @@ export const VenueRentersView: React.FC = () => {
 
   const [selectedRenter, setSelectedRenter] = useState<RentalRenter | null>(null);
   const [smartPassRenter, setSmartPassRenter] = useState<RentalRenter | null>(null);
+  const [cautionPrintRenter, setCautionPrintRenter] = useState<RentalRenter | null>(null);
+  const [cautionPrintFormat, setCautionPrintFormat] = useState<'a4' | '80mm'>('a4');
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('dossier');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
 
@@ -890,6 +914,21 @@ export const VenueRentersView: React.FC = () => {
           if (tab === 'finances') {
             const avgBasket =
               renter.totalBookings > 0 ? Math.round(renter.totalSpent / renter.totalBookings) : 0;
+            const bookingIds = new Set(renterBookings.map((b) => b.id));
+            const renterNameLower = renter.fullName.trim().toLowerCase();
+            const renterDeposits = securityDeposits.filter(
+              (d) => bookingIds.has(d.bookingId) || d.renterName?.trim().toLowerCase() === renterNameLower
+            );
+            const heldTotal = renterDeposits
+              .filter((d) => d.status === 'Held')
+              .reduce((s, d) => s + Number(d.amount || 0), 0);
+            const releasedTotal = renterDeposits
+              .filter((d) => d.status === 'Released')
+              .reduce((s, d) => s + Number(d.amount || 0), 0);
+            const deductedTotal = renterDeposits.reduce(
+              (s, d) => s + Number(d.deductedAmount || 0),
+              0
+            );
             return (
               <div className="space-y-4">
                 <InspectorSection
@@ -923,6 +962,50 @@ export const VenueRentersView: React.FC = () => {
                     />
                   </InspectorCard>
                 </InspectorSection>
+
+                <InspectorSection
+                  index={1}
+                  title={isAr ? 'الكفالة والضمان المالي' : isFr ? 'Caution & Séquestre' : 'Caution Escrow'}
+                >
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={isAr ? 'كفالة محتجزة' : isFr ? 'Caution bloquée (Held)' : 'Held Escrow'}
+                      value={formatCurrencyAmount(heldTotal, renter.currency)}
+                      mono
+                      tone={heldTotal > 0 ? 'warn' : 'ok'}
+                    />
+                    <InspectorKeyValue
+                      label={isAr ? 'مفرج عنها' : isFr ? 'Libérée (Released)' : 'Released'}
+                      value={formatCurrencyAmount(releasedTotal, renter.currency)}
+                      mono
+                    />
+                    <InspectorKeyValue
+                      label={isAr ? 'اقتطاعات' : isFr ? 'Retenues' : 'Deducted'}
+                      value={formatCurrencyAmount(deductedTotal, renter.currency)}
+                      mono
+                      isLast
+                    />
+                  </InspectorCard>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <InspectorWideButton
+                      label={isAr ? 'طباعة وصل الكفالة' : isFr ? 'Imprimer Reçu Caution (A4)' : 'Print Caution Receipt (A4)'}
+                      icon={<Printer size={14} />}
+                      tone="accent"
+                      onClick={() => {
+                        setCautionPrintFormat('a4');
+                        setCautionPrintRenter(renter);
+                      }}
+                    />
+                    <InspectorWideButton
+                      label={isAr ? 'تذكرة حرارية 80mm' : isFr ? 'Ticket Caution 80mm' : '80mm Caution Ticket'}
+                      icon={<Printer size={14} />}
+                      onClick={() => {
+                        setCautionPrintFormat('80mm');
+                        setCautionPrintRenter(renter);
+                      }}
+                    />
+                  </div>
+                </InspectorSection>
               </div>
             );
           }
@@ -948,25 +1031,12 @@ export const VenueRentersView: React.FC = () => {
                     onClick: () => handleOpenEdit(renter),
                   },
                   {
-                    id: 'sync_crm',
-                    label: renter.crmPartyId ? t('venue_depth_crm_linked') : t('venue_depth_sync_crm_btn'),
-                    icon: <Check size={15} />,
+                    id: 'caution_print',
+                    label: isAr ? 'وصل الكفالة' : isFr ? 'Reçu Caution' : 'Caution Receipt',
+                    icon: <Printer size={15} />,
                     onClick: () => {
-                      const res = ensurePartyForEntity({
-                        sourceVertical: 'rental_booking',
-                        entityType: 'renter',
-                        entityId: renter.id,
-                        partyKind: renter.companyName ? 'company' : 'person',
-                        displayName: renter.fullName,
-                        phone: renter.phone,
-                        email: renter.email,
-                      });
-                      updateRentalRenter(renter.id, { crmPartyId: res.party.id });
-                      showToast({
-                        type: 'success',
-                        title: t('venue_depth_crm_linked'),
-                        message: `${renter.fullName} → ${res.party.id}`,
-                      });
+                      setCautionPrintFormat('a4');
+                      setCautionPrintRenter(renter);
                     },
                   },
                   {
@@ -1227,6 +1297,98 @@ export const VenueRentersView: React.FC = () => {
           }
         />
       )}
+      {cautionPrintRenter && (() => {
+        const renterBookingsForPrint = rentalBookings.filter((b) => b.renterId === cautionPrintRenter.id);
+        const bookingIdsForPrint = new Set(renterBookingsForPrint.map((b) => b.id));
+        const rNameLower = cautionPrintRenter.fullName.trim().toLowerCase();
+        const depositsForPrint = securityDeposits.filter(
+          (d) => bookingIdsForPrint.has(d.bookingId) || d.renterName?.trim().toLowerCase() === rNameLower
+        );
+        const heldSum = depositsForPrint
+          .filter((d) => d.status === 'Held')
+          .reduce((s, d) => s + Number(d.amount || 0), 0);
+        const releasedSum = depositsForPrint
+          .filter((d) => d.status === 'Released')
+          .reduce((s, d) => s + Number(d.amount || 0), 0);
+        const deductedSum = depositsForPrint.reduce((s, d) => s + Number(d.deductedAmount || 0), 0);
+
+        const pages: PrintSheetPage[] = [
+          {
+            id: `caution_${cautionPrintRenter.id}`,
+            title: isAr
+              ? `وصل كفالة الضمان — ${cautionPrintRenter.fullName}`
+              : isFr
+              ? `Reçu de Caution / Séquestre — ${cautionPrintRenter.fullName}`
+              : `Caution Escrow Receipt — ${cautionPrintRenter.fullName}`,
+            subtitle: `${currentBusiness?.name || currentBranch?.name || 'ATRIUM'} · ${new Date().toLocaleDateString()}`,
+            badgeText: heldSum > 0 ? (isFr ? 'CAUTION BLOQUÉE' : 'HELD ESCROW') : isFr ? 'SOLDÉ' : 'SETTLED',
+            sections: [
+              {
+                heading: isFr ? 'Identité Organisateur / Locataire' : 'Renter Identity',
+                rows: [
+                  { label: isFr ? 'Nom complet' : 'Full Name', value: cautionPrintRenter.fullName },
+                  { label: isFr ? 'Organisme' : 'Company', value: cautionPrintRenter.companyName || 'Particulier' },
+                  { label: isFr ? 'Téléphone' : 'Phone', value: cautionPrintRenter.phone || '—' },
+                  { label: isFr ? 'N° Pièce / NIF' : 'ID / NIF', value: cautionPrintRenter.idDocNumber || '—' },
+                ],
+              },
+              {
+                heading: isFr ? 'Synthèse Séquestre' : 'Escrow Summary',
+                rows: [
+                  {
+                    label: isFr ? 'Caution retenue (Active)' : 'Held Caution',
+                    value: formatCurrencyAmount(heldSum, cautionPrintRenter.currency),
+                  },
+                  {
+                    label: isFr ? 'Caution restituée' : 'Released Caution',
+                    value: formatCurrencyAmount(releasedSum, cautionPrintRenter.currency),
+                  },
+                  {
+                    label: isFr ? 'Retenues / Dommages' : 'Deductions',
+                    value: formatCurrencyAmount(deductedSum, cautionPrintRenter.currency),
+                  },
+                  {
+                    label: isFr ? 'Dossiers de caution' : 'Deposit Records',
+                    value: String(depositsForPrint.length),
+                  },
+                ],
+              },
+            ],
+            tableHeaders:
+              depositsForPrint.length > 0
+                ? ['N° Reçu', 'Unité / Salle', 'Méthode', 'Montant', 'Statut', 'Date']
+                : undefined,
+            tableRows:
+              depositsForPrint.length > 0
+                ? depositsForPrint.map((d) => [
+                    d.depositReceiptNumber || d.id.slice(0, 8).toUpperCase(),
+                    d.unitName || '—',
+                    d.paymentMethod,
+                    formatCurrencyAmount(d.amount, d.currency),
+                    d.status,
+                    d.collectedAt ? d.collectedAt.split('T')[0] : '—',
+                  ])
+                : undefined,
+            signatureLeft: isFr ? 'Signature Organisateur / Locataire' : 'Renter Signature',
+            signatureRight: isFr ? 'Cachet & Signature Établissement' : 'Facility Stamp & Signature',
+            footerNote: isFr
+              ? 'La caution est restituée après état des lieux de sortie contradictoire sans réserve.'
+              : 'Security deposit is released upon satisfactory post-event inspection.',
+          },
+        ];
+
+        return (
+          <PrintSheetModal
+            isOpen={Boolean(cautionPrintRenter)}
+            onClose={() => setCautionPrintRenter(null)}
+            language={language as 'en' | 'fr' | 'ar'}
+            format={cautionPrintFormat}
+            title={isFr ? 'Reçu Officiel de Caution' : 'Security Deposit Receipt'}
+            subtitle={cautionPrintRenter.fullName}
+            pages={pages}
+          />
+        );
+      })()}
     </div>
   );
 };

@@ -3,14 +3,15 @@ import { Factory, PackageCheck, ShieldCheck } from 'lucide-react';
 import { showToast } from '../../../services/store';
 import { useManufacturingData } from './manufacturingData';
 import { VerticalClientsWorkspace } from '../../common/clients/VerticalClientsWorkspace';
+import type { ManufacturingBom, ManufacturingOrder, MfgFinishedGoodsLot } from '../../../types/index';
 import { InspectorCard, InspectorKeyValue, InspectorListItem, InspectorSection } from '../../ui/kinetic';
 
 export const ManufacturingClientsView: React.FC = () => {
-  const { orders, boms, finishedGoods } = useManufacturingData() as any;
+  const { orders, boms, finishedGoods } = useManufacturingData();
 
-  const safeOrders: any[] = Array.isArray(orders) ? orders : [];
-  const safeBoms: any[] = Array.isArray(boms) ? boms : [];
-  const safeFinishedGoods: any[] = Array.isArray(finishedGoods) ? finishedGoods : [];
+  const safeOrders: ManufacturingOrder[] = Array.isArray(orders) ? orders : [];
+  const safeBoms: ManufacturingBom[] = Array.isArray(boms) ? boms : [];
+  const safeFinishedGoods: MfgFinishedGoodsLot[] = Array.isArray(finishedGoods) ? finishedGoods : [];
 
   return (
     <VerticalClientsWorkspace
@@ -70,7 +71,7 @@ export const ManufacturingClientsView: React.FC = () => {
         label: 'Lots Prêts',
         icon: <PackageCheck className="w-[18px] h-[18px] text-[#096b40]" />,
         onTrigger: (client) => {
-          const ready = safeFinishedGoods.filter((f) => f.status === 'Released').length;
+          const ready = safeFinishedGoods.filter((f) => f.releaseStatus === 'Released').length;
           showToast({
             type: 'info',
             title: 'Lots Produits Finis',
@@ -92,7 +93,7 @@ export const ManufacturingClientsView: React.FC = () => {
       renderDomainTab={(client) => {
         const nameLower = client.fullName.trim().toLowerCase();
         const clientOrders = safeOrders.filter(
-          (o) => nameLower && o.customerName?.trim().toLowerCase() === nameLower
+          (o) => nameLower && o.clientName?.trim().toLowerCase() === nameLower
         );
         return (
           <>
@@ -103,10 +104,10 @@ export const ManufacturingClientsView: React.FC = () => {
                     <InspectorListItem
                       key={of.id}
                       title={`${of.orderNumber || of.id} · ${of.productName}`}
-                      subtitle={`${of.targetQuantity || of.quantity} u. · Échéance ${of.dueDate || '—'}`}
+                      subtitle={`${of.targetQuantity || of.quantityOrdered || 0} u. · Échéance ${of.dueDate || '—'}`}
                       badge={{
                         label: of.status,
-                        tone: of.status === 'Completed' ? 'ok' : of.status === 'InProgress' ? 'accent' : 'neutral',
+                        tone: of.status === 'Completed' ? 'ok' : of.status === 'InProduction' ? 'accent' : 'neutral',
                       }}
                       isLast={idx === Math.min(7, clientOrders.length - 1)}
                     />
