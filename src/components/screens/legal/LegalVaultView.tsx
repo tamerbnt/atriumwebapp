@@ -13,6 +13,7 @@ import {
   Trash2,
   FileSignature,
   QrCode,
+  Share2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -28,10 +29,18 @@ import { computeSha256Hex } from '../../../utils/legalDepth';
 import { legalService } from '../../../lib/supabase';
 import { useLegalData } from './legalData';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { LegalTemplatesAndSignModal } from './LegalTemplatesAndSignModal';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 import type { LegalConfidentialityLevel, LegalSignedDocument } from '../../../types';
 import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -165,6 +174,8 @@ export const LegalVaultView: React.FC<any> = () => {
   const [isBordereauPrintOpen, setIsBordereauPrintOpen] = useState(false);
   const [sealPrintItem, setSealPrintItem] = useState<VaultItem | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [signedVaultTokens, setSignedVaultTokens] = useState<Record<string, string>>({});
+  const [shareVaultItem, setShareVaultItem] = useState<VaultItem | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -204,6 +215,41 @@ export const LegalVaultView: React.FC<any> = () => {
     return roleScopedItems.find((i) => i.id === selectedItem.id) || selectedItem;
   }, [selectedItem, roleScopedItems]);
 
+  const getVaultToken = useCallback(
+    (item: VaultItem) =>
+      signedVaultTokens[item.id] ||
+      `ATRIUM:VAULT:${item.code}:${item.sha256Hash?.slice(0, 12) || item.id}`,
+    [signedVaultTokens]
+  );
+
+  const getVaultVerifyUrl = useCallback(
+    (item: VaultItem) => buildVerificationUrl(getVaultToken(item)),
+    [getVaultToken]
+  );
+
+  useEffect(() => {
+    if (!activeItem || signedVaultTokens[activeItem.id]) return;
+    let cancelled = false;
+    signAutoIdWithServer({
+      tokenType: 'cert',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'biz_legal',
+      entityId: activeItem.id,
+      subjectId: activeItem.code,
+      issuerName: currentBusiness?.name || 'Cabinet / Étude',
+    })
+      .then((res) => {
+        if (!cancelled && res.token) {
+          setSignedVaultTokens((prev) => ({ ...prev, [activeItem.id]: res.token }));
+        }
+      })
+      .catch(() => {
+        /* fallback to ATRIUM:VAULT token */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeItem, signedVaultTokens, currentBusiness?.id, currentBusiness?.name, currentBranch?.businessId]);
+
   useEffect(() => {
     if (roleScopedItems.length === 0) return;
     registerScanLookupEntries(
@@ -220,6 +266,26 @@ export const LegalVaultView: React.FC<any> = () => {
         },
       }))
     );
+  }, [roleScopedItems]);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ entityId?: string }>).detail;
+      const targetId = detail?.entityId?.trim().toLowerCase();
+      if (!targetId) return;
+      const found = roleScopedItems.find(
+        (it) =>
+          it.id.toLowerCase() === targetId ||
+          it.code.toLowerCase() === targetId ||
+          it.matterReference.toLowerCase() === targetId
+      );
+      if (found) {
+        setSelectedItem(found);
+        setActiveTab('sceau');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
   }, [roleScopedItems]);
 
   useEffect(() => {
@@ -1055,7 +1121,7 @@ export const LegalVaultView: React.FC<any> = () => {
           onExport={() => {
             downloadCsvSafe(
               `atrium-legal-vault-${targetScope}.csv`,
-              ['Code Pièce', 'Intitulé', 'Réf Dossier', 'Catégorie', 'Statut', 'Date', 'Branche'],
+              ['Code Pièce', 'Intitulé', 'Réf Dossier', 'Catégorie', 'Statut', 'Date', 'Branche', 'Verification Link'],
               filteredItems.map((i) => [
                 i.code,
                 i.title,
@@ -1064,6 +1130,7 @@ export const LegalVaultView: React.FC<any> = () => {
                 i.status,
                 i.depositDate,
                 resolveRecordBranch(i, branchesById, currentBranch, language).name,
+                getVaultVerifyUrl(i),
               ])
             );
             showToast(isAr ? 'تم تصدير قائمة الخزينة' : 'Export coffre-fort généré', 'success');
@@ -1235,7 +1302,7 @@ export const LegalVaultView: React.FC<any> = () => {
                     <div className="flex items-center gap-3 p-1">
                       <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
                         <IsoQrSvg
-                          value={`ATRIUM:VAULT:${item.code}:${item.sha256Hash?.slice(0, 12) || item.id}`}
+                          value={getVaultVerifyUrl(item)}
                           sizePx={72}
                           className="w-[72px] h-[72px]"
                         />
@@ -1251,6 +1318,57 @@ export const LegalVaultView: React.FC<any> = () => {
                           {item.matterReference} · {item.officialSealNumber || 'SHA-256'}
                         </div>
                       </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-black/5 dark:border-white/10">
+                      <AtriumButton
+                        variant="outline"
+                        size="sm"
+                        onClick={async () => {
+                          const blob = await renderCardOrLabelPngBlob({
+                            title: item.code,
+                            subtitle: `${item.title} · ${item.matterReference}`,
+                            badgeText: item.officialSealNumber || 'SHA-256',
+                            metaLines: [item.depositDate],
+                            qrValue: getVaultVerifyUrl(item),
+                            barcodeValue: item.code,
+                            barcodeFormat: 'code128',
+                            footerText: currentBusiness?.name || 'Coffre Légal Atrium',
+                          });
+                          downloadBlobFile(blob, `cote-${item.code.replace(/[^a-zA-Z0-9_-]/g, '_')}.png`);
+                        }}
+                      >
+                        PNG
+                      </AtriumButton>
+                      <AtriumButton
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const svg = exportCompositeCardSvgMarkup({
+                            title: item.code,
+                            subtitle: `${item.title} · ${item.matterReference}`,
+                            badgeText: item.officialSealNumber || 'SHA-256',
+                            metaLines: [item.depositDate],
+                            qrValue: getVaultVerifyUrl(item),
+                            barcodeValue: item.code,
+                            barcodeFormat: 'code128',
+                            footerText: currentBusiness?.name || 'Coffre Légal Atrium',
+                          });
+                          downloadBlobFile(
+                            new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+                            `cote-${item.code.replace(/[^a-zA-Z0-9_-]/g, '_')}.svg`
+                          );
+                        }}
+                      >
+                        SVG
+                      </AtriumButton>
+                      <AtriumButton
+                        variant="outline"
+                        size="sm"
+                        icon={<Share2 size={13} />}
+                        onClick={() => setShareVaultItem(item)}
+                      >
+                        {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                      </AtriumButton>
                     </div>
                   </InspectorCard>
                 </InspectorSection>
@@ -1545,6 +1663,10 @@ export const LegalVaultView: React.FC<any> = () => {
             title: isAr ? 'جدول تبليغ وإيداع الوثائق' : 'BORDEREAU DE COMMUNICATION CONTRADICTOIRE',
             subtitle: `${roleMetadata.badge} · ${new Date().toISOString().split('T')[0]}`,
             badgeText: `${filteredItems.length} pièces`,
+            qrValue: buildVerificationUrl(`ATRIUM:BORDEREAU:${targetScope.toUpperCase()}:${new Date().toISOString().slice(0, 10)}`),
+            verifyUrl: buildVerificationUrl(`ATRIUM:BORDEREAU:${targetScope.toUpperCase()}:${new Date().toISOString().slice(0, 10)}`),
+            barcodeValue: `BRD-${targetScope.toUpperCase()}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+            barcodeFormat: 'code128',
             sections: [
               {
                 heading: isAr ? 'قائمة الوثائق المشفرة' : 'Inventaire des Pièces Scellées',
@@ -1578,6 +1700,10 @@ export const LegalVaultView: React.FC<any> = () => {
                   title: isAr ? `شهادة إيداع — ${sealPrintItem.code}` : `ATTESTATION DE SCELLAGE — ${sealPrintItem.code}`,
                   subtitle: `${sealPrintItem.title} · Dossier ${sealPrintItem.matterReference}`,
                   badgeText: sealPrintItem.officialSealNumber || 'SHA-256',
+                  qrValue: getVaultVerifyUrl(sealPrintItem),
+                  verifyUrl: getVaultVerifyUrl(sealPrintItem),
+                  barcodeValue: sealPrintItem.code,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       heading: isAr ? 'بيانات الوثيقة والبصمة' : 'Identification & Empreinte Probatoire',
@@ -1634,6 +1760,46 @@ export const LegalVaultView: React.FC<any> = () => {
           }
         }}
       />
+
+      {shareVaultItem && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareVaultItem)}
+          onClose={() => setShareVaultItem(null)}
+          language={language}
+          title={`${shareVaultItem.code} · ${shareVaultItem.title}`}
+          subtitle={`Dossier ${shareVaultItem.matterReference}`}
+          shareText={`${shareVaultItem.code} — ${shareVaultItem.title} (${shareVaultItem.matterReference})`}
+          verifyUrl={getVaultVerifyUrl(shareVaultItem)}
+          qrValue={getVaultVerifyUrl(shareVaultItem)}
+          filenameBase={`cote-${shareVaultItem.code.replace(/[^a-zA-Z0-9_-]/g, '_')}`}
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: shareVaultItem.code,
+            subtitle: `${shareVaultItem.title} · ${shareVaultItem.matterReference}`,
+            badgeText: shareVaultItem.officialSealNumber || 'SHA-256',
+            metaLines: [shareVaultItem.depositDate],
+            qrValue: getVaultVerifyUrl(shareVaultItem),
+            barcodeValue: shareVaultItem.code,
+            barcodeFormat: 'code128',
+            footerText: currentBusiness?.name || 'Coffre Légal Atrium',
+          })}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: shareVaultItem.code,
+              subtitle: `${shareVaultItem.title} · ${shareVaultItem.matterReference}`,
+              badgeText: shareVaultItem.officialSealNumber || 'SHA-256',
+              metaLines: [shareVaultItem.depositDate],
+              qrValue: getVaultVerifyUrl(shareVaultItem),
+              barcodeValue: shareVaultItem.code,
+              barcodeFormat: 'code128',
+              footerText: currentBusiness?.name || 'Coffre Légal Atrium',
+            })
+          }
+          onOpenPrintPdf={() => {
+            setSealPrintItem(shareVaultItem);
+            setShareVaultItem(null);
+          }}
+        />
+      )}
     </div>
   );
 };

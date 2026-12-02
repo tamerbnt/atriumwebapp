@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   Trash2,
   QrCode,
+  Printer,
+  Share2,
+  Download,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -52,6 +55,15 @@ import { AgriMilkingModal } from './AgriMilkingModal';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 import { formatMoney } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -197,6 +209,9 @@ export const AgricultureLivestockView: React.FC = () => {
   const [milkingTab, setMilkingTab] = useState<string>('overview');
   const [animalNotesDraft, setAnimalNotesDraft] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [signedAnimalTokens, setSignedAnimalTokens] = useState<Record<string, string>>({});
+  const [earTagLabels, setEarTagLabels] = useState<BarcodeLabelTarget[] | null>(null);
+  const [shareAnimal, setShareAnimal] = useState<AgriLivestock | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -216,6 +231,28 @@ export const AgricultureLivestockView: React.FC = () => {
         },
       }))
     );
+  }, [livestock]);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ entityId?: string }>).detail;
+      const targetId = detail?.entityId?.trim().toLowerCase();
+      if (!targetId) return;
+      const found = livestock.find(
+        (a) =>
+          a.id.toLowerCase() === targetId ||
+          a.earTagNumber.toLowerCase() === targetId
+      );
+      if (found) {
+        setActiveTabMode('cheptel');
+        setSelectedMilking(null);
+        setSelectedAnimal(found);
+        setAnimalNotesDraft(found.notes || '');
+        setAnimalTab('overview');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
   }, [livestock]);
 
   useEffect(() => {
@@ -245,6 +282,29 @@ export const AgricultureLivestockView: React.FC = () => {
     if (!selectedAnimal) return null;
     return livestock.find((a) => a.id === selectedAnimal.id) || selectedAnimal;
   }, [selectedAnimal, livestock]);
+
+  useEffect(() => {
+    if (!activeAnimal || signedAnimalTokens[activeAnimal.id]) return;
+    let cancelled = false;
+    signAutoIdWithServer({
+      tokenType: 'asset',
+      businessId: currentBusiness?.id || activeAnimal.businessId || currentBranch?.businessId || 'biz_agri',
+      entityId: activeAnimal.id,
+      subjectId: activeAnimal.earTagNumber,
+      issuerName: currentBusiness?.name || 'Atrium Élevage',
+    })
+      .then((res) => {
+        if (!cancelled && res.token) {
+          setSignedAnimalTokens((prev) => ({ ...prev, [activeAnimal.id]: res.token }));
+        }
+      })
+      .catch(() => {
+        /* fallback to ATRIUM:ANI:<earTag> */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAnimal, signedAnimalTokens, currentBusiness?.id, currentBusiness?.name, currentBranch?.businessId]);
 
   const activeMilking = useMemo(() => {
     if (!selectedMilking) return null;
@@ -687,6 +747,28 @@ export const AgricultureLivestockView: React.FC = () => {
     addTradeBatch,
   ]);
 
+  const getAnimalToken = useCallback(
+    (a: AgriLivestock) => signedAnimalTokens[a.id] || `ATRIUM:ANI:${a.earTagNumber}`,
+    [signedAnimalTokens]
+  );
+
+  const getAnimalVerifyUrl = useCallback(
+    (a: AgriLivestock) => buildVerificationUrl(getAnimalToken(a)),
+    [getAnimalToken]
+  );
+
+  const animalToLabelTarget = useCallback(
+    (a: AgriLivestock): BarcodeLabelTarget => ({
+      code: a.earTagNumber,
+      productName: a.nameOrNumber || `${a.species || 'Bovine'} ${a.earTagNumber}`,
+      sku: a.earTagNumber,
+      subtitle: `${a.species || 'Bovine'} · ${a.breed} · ${a.healthStatus || 'Healthy'}`,
+      tokenType: 'asset',
+      verifyToken: getAnimalToken(a),
+    }),
+    [getAnimalToken]
+  );
+
   const handleExportCsv = useCallback(() => {
     if (activeTabMode === 'cheptel') {
       const headers = [
@@ -698,17 +780,24 @@ export const AgricultureLivestockView: React.FC = () => {
         'Statut Repro',
         'Statut Sanitaire',
         'Production L/j',
+        'Auto-ID Token',
+        'Verification Link',
       ];
-      const rows = sortedAnimals.map((a) => [
-        a.earTagNumber,
-        a.nameOrNumber || '',
-        a.species || 'Bovine',
-        String(a.breed),
-        resolveRecordBranch(a, branchesById, currentBranch, language).name,
-        a.reproStatus,
-        a.healthStatus || (a.isInWithholdingLockout ? 'InTreatment' : 'Healthy'),
-        a.dailyProductionLiters || a.dailyAvgLiters || 0,
-      ]);
+      const rows = sortedAnimals.map((a) => {
+        const token = getAnimalToken(a);
+        return [
+          a.earTagNumber,
+          a.nameOrNumber || '',
+          a.species || 'Bovine',
+          String(a.breed),
+          resolveRecordBranch(a, branchesById, currentBranch, language).name,
+          a.reproStatus,
+          a.healthStatus || (a.isInWithholdingLockout ? 'InTreatment' : 'Healthy'),
+          a.dailyProductionLiters || a.dailyAvgLiters || 0,
+          token,
+          buildVerificationUrl(token),
+        ];
+      });
       downloadCsvSafe(
         `cheptel_bovin_${new Date().toISOString().slice(0, 10)}.csv`,
         headers,
@@ -746,7 +835,7 @@ export const AgricultureLivestockView: React.FC = () => {
       );
     }
     showToast(isAr ? 'تم تصدير ملف CSV' : 'Export CSV généré', 'info');
-  }, [activeTabMode, sortedAnimals, sortedMilking, branchesById, currentBranch, language, isAr]);
+  }, [activeTabMode, sortedAnimals, sortedMilking, branchesById, currentBranch, language, isAr, getAnimalToken]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -1102,6 +1191,12 @@ export const AgricultureLivestockView: React.FC = () => {
         onClick: () => openEditModal(a),
       },
       {
+        id: 'label',
+        label: isAr ? 'بطاقة الحلقة' : isEn ? 'Ear-Tag' : 'Boucle / RFID',
+        icon: <Tag className="w-[15px] h-[15px]" />,
+        onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
+      },
+      {
         id: 'open',
         label: isAr ? 'تفاصيل' : isEn ? 'Details' : 'Détails',
         icon: <Tag className="w-[15px] h-[15px]" />,
@@ -1114,7 +1209,7 @@ export const AgricultureLivestockView: React.FC = () => {
         },
       },
     ],
-    [handleToggleHealth, openEditModal, isAr, isEn]
+    [handleToggleHealth, openEditModal, animalToLabelTarget, isAr, isEn]
   );
 
   const getAnimalDetailActions = useCallback(
@@ -1131,13 +1226,19 @@ export const AgricultureLivestockView: React.FC = () => {
         },
       },
       {
+        id: 'label',
+        label: isAr ? 'ملصق الحلقة / RFID' : isEn ? 'Ear-Tag Label' : 'Étiquette Boucle',
+        icon: <Printer className="w-3.5 h-3.5" />,
+        onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
+      },
+      {
         id: 'edit',
         label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
         icon: <Edit className="w-3.5 h-3.5" />,
         onClick: () => openEditModal(a),
       },
     ],
-    [openEditModal, isAr, isEn]
+    [openEditModal, animalToLabelTarget, isAr, isEn]
   );
 
   const getMilkingRowMeta = useCallback(
@@ -1491,6 +1592,17 @@ export const AgricultureLivestockView: React.FC = () => {
             defaultViewMode={viewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
+            bulkCustomActions={[
+              {
+                id: 'bulk-ear-tags',
+                label: isAr ? 'ملصقات الحلقات / RFID' : isEn ? 'Ear-Tag Labels' : 'Étiquettes Boucles',
+                icon: <Tag size={14} />,
+                onClick: (ids) => {
+                  const selected = sortedAnimals.filter((a) => ids.has(a.id));
+                  if (selected.length > 0) setEarTagLabels(selected.map(animalToLabelTarget));
+                },
+              },
+            ]}
             onBulkDelete={(ids) => {
               const count = ids.size;
               runUndoBatch(
@@ -1550,6 +1662,12 @@ export const AgricultureLivestockView: React.FC = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
             customActions={(a) => [
+              {
+                id: 'label',
+                label: isAr ? 'ملصق الحلقة' : isEn ? 'Ear-Tag' : 'Étiquette Boucle',
+                icon: <Tag size={14} />,
+                onClick: () => setEarTagLabels([animalToLabelTarget(a)]),
+              },
               {
                 id: 'toggleHealth',
                 label:
@@ -2317,24 +2435,70 @@ export const AgricultureLivestockView: React.FC = () => {
 
               <InspectorSection index={3} title={isAr ? 'وسم التتبع البيطري' : isEn ? 'Ear-Tag Auto-ID' : 'Identification Boucle & QR'}>
                 <InspectorCard>
-                  <div className="flex items-center gap-3 p-1">
-                    <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
-                      <IsoQrSvg
-                        value={`ATRIUM:ANI:${animal.earTagNumber}`}
-                        sizePx={72}
-                        className="w-[72px] h-[72px]"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <StandardBarcodeSvg
-                        value={animal.earTagNumber}
-                        format="code128"
-                        height={30}
-                        className="w-full h-7"
-                      />
-                      <div className="t-cap text-black/60 dark:text-white/60 truncate">
-                        {animal.nameOrNumber} · {animal.breed}
+                  <div className="space-y-3 p-1">
+                    <div className="flex items-center gap-3">
+                      <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                        <IsoQrSvg
+                          value={getAnimalVerifyUrl(animal)}
+                          sizePx={72}
+                          className="w-[72px] h-[72px]"
+                        />
                       </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <StandardBarcodeSvg
+                          value={animal.earTagNumber}
+                          format="code128"
+                          height={30}
+                          className="w-full h-7"
+                        />
+                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                          {animal.nameOrNumber} · {animal.breed}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                      <Button type="button" tone="soft" size={32} leading={<Printer size={13} />} onClick={() => setEarTagLabels([animalToLabelTarget(animal)])}>
+                        {isAr ? 'ملصق 50×30' : 'Boucle 50×30'}
+                      </Button>
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size={32}
+                        leading={<Download size={13} />}
+                        onClick={async () => {
+                          const blob = await renderCardOrLabelPngBlob({
+                            title: `${animal.earTagNumber} · ${animal.nameOrNumber || animal.species}`,
+                            subtitle: `${animal.breed} · ${animal.healthStatus || 'Healthy'}`,
+                            qrValue: getAnimalVerifyUrl(animal),
+                            barcodeValue: animal.earTagNumber,
+                            barcodeFormat: 'code128',
+                          });
+                          downloadBlobFile(`${animal.earTagNumber}.png`, blob);
+                        }}
+                      >
+                        PNG
+                      </Button>
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size={32}
+                        leading={<Download size={13} />}
+                        onClick={() => {
+                          const svg = exportCompositeCardSvgMarkup({
+                            title: `${animal.earTagNumber} · ${animal.nameOrNumber || animal.species}`,
+                            subtitle: `${animal.breed} · ${animal.healthStatus || 'Healthy'}`,
+                            qrValue: getAnimalVerifyUrl(animal),
+                            barcodeValue: animal.earTagNumber,
+                            barcodeFormat: 'code128',
+                          });
+                          downloadBlobFile(`${animal.earTagNumber}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                        }}
+                      >
+                        SVG
+                      </Button>
+                      <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setShareAnimal(animal)}>
+                        {isAr ? 'مشاركة' : 'Partager'}
+                      </Button>
                     </div>
                   </div>
                 </InspectorCard>
@@ -2681,6 +2845,54 @@ export const AgricultureLivestockView: React.FC = () => {
           }
         }}
       />
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(earTagLabels)}
+        onClose={() => setEarTagLabels(null)}
+        targets={earTagLabels || []}
+        defaultFormat="50x30"
+        language={language}
+      />
+
+      {shareAnimal && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareAnimal)}
+          onClose={() => setShareAnimal(null)}
+          language={language}
+          title={`${shareAnimal.earTagNumber} · ${shareAnimal.nameOrNumber || shareAnimal.breed}`}
+          subtitle={`${shareAnimal.species || 'Bovine'} · ${shareAnimal.breed}`}
+          shareText={`${shareAnimal.earTagNumber} — ${shareAnimal.nameOrNumber || ''} (${shareAnimal.species || 'Bovine'} · ${shareAnimal.breed})`}
+          verifyUrl={getAnimalVerifyUrl(shareAnimal)}
+          qrValue={getAnimalVerifyUrl(shareAnimal)}
+          filenameBase={`boucle-${shareAnimal.earTagNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}`}
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: shareAnimal.earTagNumber,
+            subtitle: `${shareAnimal.nameOrNumber || ''} · ${shareAnimal.breed}`,
+            badgeText: shareAnimal.healthStatus || 'Healthy',
+            metaLines: [`${shareAnimal.species || 'Bovine'} · ${shareAnimal.reproStatus}`],
+            qrValue: getAnimalVerifyUrl(shareAnimal),
+            barcodeValue: shareAnimal.earTagNumber,
+            barcodeFormat: 'code128',
+            footerText: currentBusiness?.name || 'Atrium Élevage',
+          })}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: shareAnimal.earTagNumber,
+              subtitle: `${shareAnimal.nameOrNumber || ''} · ${shareAnimal.breed}`,
+              badgeText: shareAnimal.healthStatus || 'Healthy',
+              metaLines: [`${shareAnimal.species || 'Bovine'} · ${shareAnimal.reproStatus}`],
+              qrValue: getAnimalVerifyUrl(shareAnimal),
+              barcodeValue: shareAnimal.earTagNumber,
+              barcodeFormat: 'code128',
+              footerText: currentBusiness?.name || 'Atrium Élevage',
+            })
+          }
+          onOpenPrintPdf={() => {
+            setEarTagLabels([animalToLabelTarget(shareAnimal)]);
+            setShareAnimal(null);
+          }}
+        />
+      )}
     </div>
   );
 };

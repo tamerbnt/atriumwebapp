@@ -1,5 +1,5 @@
-import React from 'react';
-import { Printer, X, Scale, Truck, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Printer, X, Scale, Download, FileCode2, Share2 } from 'lucide-react';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -12,6 +12,14 @@ import { AgriWeighbridgeTicket } from '../../../types';
 import { Button } from '@/atrium/core';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface AgriWeighbridgePrintModalProps {
   isOpen: boolean;
@@ -35,29 +43,87 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
   );
   const isAr = language === 'ar';
   const ticket = useRetainedModalValue(isOpen ? rawTicket : null);
+  const [signedToken, setSignedToken] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !ticket) {
+      setSignedToken('');
+      return;
+    }
+    const fallback = `ATRIUM:CERT:PES:${ticket.ticketNumber}:${ticket.truckPlate || ''}`;
+    setSignedToken(fallback);
+    void signAutoIdWithServer({
+      tokenType: 'cert',
+      businessId: currentBusiness?.id || 'atrium',
+      entityId: ticket.id,
+      subjectId: ticket.ticketNumber,
+      issuerName: currentBusiness?.name,
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedToken(res.token);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, ticket?.id, ticket?.ticketNumber, ticket?.truckPlate, currentBusiness?.id, currentBusiness?.name]);
 
   const handlePrint = () => {
     window.print();
   };
 
   const isCash = ticket ? (ticket.paymentMethod === 'cash' || (ticket.paymentMethod as any) === 'especes') : false;
+  const verifyUrl = ticket
+    ? buildVerificationUrl(signedToken || `ATRIUM:CERT:PES:${ticket.ticketNumber}:${ticket.truckPlate || ''}`)
+    : '';
+  const buildCardParams = () => ({
+    title: `Ticket Pesée ${ticket?.ticketNumber || ''}`,
+    subtitle: currentBusiness?.name || 'PONT-BASCULE AGRICOLE',
+    badgeText: ticket ? `${ticket.netWeightKg.toLocaleString()} kg` : undefined,
+    metaLines: ticket
+      ? [
+          `Produit: ${ticket.cropDesignation}`,
+          `Acheteur: ${ticket.buyerName}`,
+          `Véhicule: ${ticket.truckPlate} · ${ticket.date}`,
+          `Net à régler: ${formatMoney(ticket.totalAmountDzd)}`,
+        ]
+      : [],
+    qrValue: verifyUrl,
+    barcodeValue: ticket?.ticketNumber || 'PES',
+    barcodeFormat: 'code128' as const,
+    footerText: verifyUrl,
+  });
+  const handleDownloadPng = async () => {
+    if (!ticket) return;
+    const blob = await renderCardOrLabelPngBlob(buildCardParams());
+    downloadBlobFile(blob, `pesee-${ticket.ticketNumber}.png`);
+  };
+  const handleDownloadSvg = () => {
+    if (!ticket) return;
+    const svg = exportCompositeCardSvgMarkup(buildCardParams());
+    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `pesee-${ticket.ticketNumber}.svg`);
+  };
 
   return (
+    <>
     <KineticModalShell
       isOpen={isOpen && Boolean(rawTicket)}
       onClose={onClose}
-      maxWidthClass="max-w-2xl"
+      isPrintModal={true}
+      maxWidthClass="max-w-2xl print:max-w-none"
       zIndexClass="z-[9990]"
-      scrimClassName="bg-black/60"
+      scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
     >
       {ticket && (
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none"
+          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4"
         >
           {/* Modal Controls */}
-          <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
             <div className="flex items-center gap-3">
               <div
                 data-sq="tile"
@@ -70,7 +136,12 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               {isAr ? 'تذكرة ميزان الجسر ووصل التسليم' : 'Ticket Pont-Bascule & Bon de Livraison'}
             </h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={13} />}>PNG</Button>
+            <Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={13} />}>SVG</Button>
+            <Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={13} />}>
+              {isAr ? 'مشاركة' : 'Partager'}
+            </Button>
             <Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={15} />}>
               {isAr ? 'طباعة الوصل' : 'Imprimer Ticket'}
             </Button>
@@ -133,7 +204,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               </div>
               <div className="p-1 rounded border border-black/15 bg-white shrink-0">
                 <IsoQrSvg
-                  value={`ATRIUM:PES:${ticket.ticketNumber}:${ticket.truckPlate || ''}`}
+                  value={verifyUrl}
                   sizePx={62}
                   className="w-[62px] h-[62px]"
                 />
@@ -268,5 +339,22 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
         </div>
       )}
     </KineticModalShell>
+    {ticket && (
+      <ShareArtifactModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        language={language as 'fr' | 'en' | 'ar'}
+        title={`Ticket Pesée ${ticket.ticketNumber}`}
+        subtitle={`${ticket.cropDesignation} · ${ticket.netWeightKg.toLocaleString()} kg`}
+        shareText={`Ticket Pont-Bascule N° ${ticket.ticketNumber}\nProduit: ${ticket.cropDesignation}\nPoids Net: ${ticket.netWeightKg.toLocaleString()} kg\nAcheteur: ${ticket.buyerName}\nTotal: ${formatMoney(ticket.totalAmountDzd)}`}
+        verifyUrl={verifyUrl}
+        qrValue={verifyUrl}
+        pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+        svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+        filenameBase={`pesee-${ticket.ticketNumber}`}
+        onOpenPrintPdf={handlePrint}
+      />
+    )}
+    </>
   );
 };

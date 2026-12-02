@@ -25,6 +25,7 @@ import { useLegalData } from './legalData';
 import { LegalMatterModal } from './LegalMatterModal';
 import { NotaryDeedModal } from '../../modals/NotaryDeedModal';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -1636,6 +1637,10 @@ export const LegalMattersView: React.FC<any> = () => {
                     deedToPrint.status === 'publie_conservation'
                       ? 'Publié Conservation'
                       : 'En instance publication',
+                  qrValue: buildVerificationUrl(`ATRIUM:DEED:${deedToPrint.repertoireNumber}`),
+                  verifyUrl: buildVerificationUrl(`ATRIUM:DEED:${deedToPrint.repertoireNumber}`),
+                  barcodeValue: deedToPrint.repertoireNumber,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       heading: isAr ? 'أطراف العقد' : 'Parties Comparantes',

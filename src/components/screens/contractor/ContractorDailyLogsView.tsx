@@ -45,6 +45,7 @@ import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import {
   validateConcreteStrength,
   calculateFuelConsumptionAnomaly,
@@ -2559,6 +2560,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                     : `Procès-Verbal de Chantier — ${pvLogToPrint.date}`,
                   subtitle: `${selectedProject?.projectCode || 'BTP'} · ${selectedProject?.projectName || ''}`,
                   badgeText: pvLogToPrint.weather,
+                  qrValue: buildVerificationUrl(`ATRIUM:PV:${selectedProject?.projectCode || 'BTP'}:${pvLogToPrint.date}`),
+                  verifyUrl: buildVerificationUrl(`ATRIUM:PV:${selectedProject?.projectCode || 'BTP'}:${pvLogToPrint.date}`),
+                  barcodeValue: `PV-${selectedProject?.projectCode || 'BTP'}-${pvLogToPrint.date.replace(/-/g, '')}`,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       heading: isAr ? 'المعطيات العامة' : 'Informations Générales',

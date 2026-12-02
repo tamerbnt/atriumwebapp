@@ -28,6 +28,7 @@ import { MedicalWaitingRoomTvModal } from './MedicalWaitingRoomTvModal';
 import { MedicalAgendaView } from './MedicalAgendaView';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -1222,17 +1223,17 @@ export const MedicalQueueView: React.FC<any> = () => {
                   title: ticketConsultToPrint.ticketNumber || ticketConsultToPrint.id,
                   subtitle: ticketConsultToPrint.patientName,
                   badgeText: ticketConsultToPrint.urgencyLevel || 'Normal',
+                  qrValue: buildVerificationUrl(`ATRIUM:QUEUE:${ticketConsultToPrint.ticketNumber || ticketConsultToPrint.id}`),
+                  verifyUrl: buildVerificationUrl(`ATRIUM:QUEUE:${ticketConsultToPrint.ticketNumber || ticketConsultToPrint.id}`),
+                  barcodeValue: ticketConsultToPrint.ticketNumber || ticketConsultToPrint.id,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       heading: isAr ? 'بيانات الموعد والانتظار' : 'Accueil & Triage',
                       rows: [
                         { label: isAr ? 'المريض' : 'Patient', value: ticketConsultToPrint.patientName },
                         { label: isAr ? 'التاريخ' : 'Date', value: ticketConsultToPrint.consultationDate.split('T')[0] },
-                        { label: isAr ? 'سبب الزيارة' : 'Motif', value: ticketConsultToPrint.chiefComplaint },
-                        {
-                          label: isAr ? 'الأولوية' : 'Urgence',
-                          value: ticketConsultToPrint.urgencyLevel || 'Normal',
-                        },
+                        { label: isAr ? 'الأولوية' : 'Urgence', value: ticketConsultToPrint.urgencyLevel || 'Normal' },
                         {
                           label: isAr ? 'الدفع' : 'Encaissement',
                           value: ticketConsultToPrint.isPaid ? (isAr ? 'مسدد' : 'Réglé') : (isAr ? 'عند الاستقبال' : 'À régler'),

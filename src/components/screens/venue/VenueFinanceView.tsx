@@ -23,6 +23,7 @@ import { validateDepositDeduction } from '../../../utils/rentalDepth';
 import { t as i18nT } from '../../../utils/i18n';
 import { useTranslation } from '../../../utils/useTranslation';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -131,6 +132,10 @@ export const VenueFinanceView: React.FC = () => {
         subtitle: `${dep.unitName} · ${dep.renterName}`,
         badgeText: `${localizeStatus(dep.status, language)} · #${count}`,
         watermarkText: isDuplicate ? i18nT('step5_duplicata_watermark', language) : undefined,
+        qrValue: buildVerificationUrl(`ATRIUM:DEP:${receiptNumber}`),
+        verifyUrl: buildVerificationUrl(`ATRIUM:DEP:${receiptNumber}`),
+        barcodeValue: receiptNumber,
+        barcodeFormat: 'code128',
         sections: [
           {
             heading: isAr ? 'تفاصيل الضمان' : isFr ? 'Détails du séquestre' : 'Deposit Breakdown',

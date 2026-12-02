@@ -89,3 +89,23 @@ test('emitScanEvent enforces prefix stripping and preserves hardware profile def
   const updated = saveAutoIdHardwareProfile({ maxInterKeyMs: 55 });
   assert.equal(updated.maxInterKeyMs, 55);
 });
+
+test('lookupScanCode and emitScanEvent unwrap ?verify= verification URLs seamlessly', () => {
+  const verifyUrl = 'https://erp.atrium.dz/?verify=ATRIUM%3ACLI%3Aauto_garage%3Acli_garage_1%3Abiz1';
+  const hit = lookupScanCode(verifyUrl);
+  assert.equal(hit?.id, 'cli_garage_1');
+  assert.equal(hit?.kind, 'client');
+
+  let receivedEntityId = '';
+  const unsub = subscribeScanBus((ev) => {
+    receivedEntityId = ev.parsed.entityId || '';
+    return true;
+  });
+  const ev = emitScanEvent(verifyUrl, 'qr_camera');
+  unsub();
+
+  assert.equal(receivedEntityId, 'cli_garage_1');
+  assert.equal(ev?.parsed.format, 'atrium_client');
+  assert.equal(ev?.lookupHit?.id, 'cli_garage_1');
+});
+

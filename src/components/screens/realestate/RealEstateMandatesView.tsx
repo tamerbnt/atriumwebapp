@@ -13,6 +13,7 @@ import {
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { MandateModal } from './MandateModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { useRealEstateData } from './realEstateData';
 import { RealEstateMandate } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
@@ -627,6 +628,10 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                   title: `${isAr ? 'عقد الوكالة العقارية' : 'Mandat Immobilier'} — ${item.mandateNumber}`,
                   subtitle: `${item.propertyTitle} · ${item.ownerFullName}`,
                   badgeText: item.isExclusive ? 'Exclusif' : 'Simple',
+                  qrValue: buildVerificationUrl(`ATRIUM:MND:${item.mandateNumber}`),
+                  verifyUrl: buildVerificationUrl(`ATRIUM:MND:${item.mandateNumber}`),
+                  barcodeValue: item.mandateNumber,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       rows: [
@@ -670,6 +675,10 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                   title: `${isAr ? 'عقد الوكالة العقارية' : 'Mandat Immobilier'} — ${item.mandateNumber}`,
                   subtitle: `${item.propertyTitle} · ${item.ownerFullName}`,
                   badgeText: item.isExclusive ? 'Exclusif' : 'Simple',
+                  qrValue: buildVerificationUrl(`ATRIUM:MND:${item.mandateNumber}`),
+                  verifyUrl: buildVerificationUrl(`ATRIUM:MND:${item.mandateNumber}`),
+                  barcodeValue: item.mandateNumber,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       rows: [
@@ -762,6 +771,10 @@ export const RealEstateMandatesView: React.FC<any> = () => {
                         title: `${isAr ? 'عقد الوكالة العقارية' : 'Mandat Immobilier'} — ${m.mandateNumber}`,
                         subtitle: `${m.propertyTitle} · ${m.ownerFullName}`,
                         badgeText: m.isExclusive ? 'Exclusif' : 'Simple',
+                        qrValue: buildVerificationUrl(`ATRIUM:MND:${m.mandateNumber}`),
+                        verifyUrl: buildVerificationUrl(`ATRIUM:MND:${m.mandateNumber}`),
+                        barcodeValue: m.mandateNumber,
+                        barcodeFormat: 'code128',
                         sections: [
                           {
                             rows: [

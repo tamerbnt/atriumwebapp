@@ -29,6 +29,7 @@ import { buildRealEstateInspectionShareText } from '../../../utils/step5Actions'
 import { formatVisitGpsLabel } from '../../../utils/realEstateDepth';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { BonDeVisiteModal } from './BonDeVisiteModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -99,6 +100,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
     title: string;
     subtitle?: string;
     text: string;
+    verifyUrl?: string;
+    qrValue?: string;
     onPrintPdf?: () => void;
   } | null>(null);
 
@@ -213,11 +216,16 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
 
   const openInspectionPrint = useCallback(
     (insp: RealEstateInspection) => {
+      const verifyUrl = buildVerificationUrl(`ATRIUM:INSP:${insp.id}`);
       setPrintPage({
         id: insp.id,
         title: isAr ? `محضر معاينة — ${insp.propertyTitle}` : isEn ? `Property Inspection PV — ${insp.propertyTitle}` : `Procès-Verbal d'État des Lieux — ${insp.propertyTitle}`,
         subtitle: `${insp.inspectionDate} · ${insp.inspectorName || 'Expert Agence'}`,
         badgeText: insp.isLocked ? t('step5_re_inspection_locked_badge', language) : insp.generalCondition || 'Conforme',
+        qrValue: verifyUrl,
+        verifyUrl,
+        barcodeValue: `INSP-${insp.id.slice(0, 10).toUpperCase()}`,
+        barcodeFormat: 'code128',
         sections: [
           {
             heading: isAr ? 'بيانات المحضر والمفاتيح' : isEn ? 'Inspection & Keys' : 'Constat & Remise des clés',
@@ -243,11 +251,16 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
 
   const openVisitPrint = useCallback(
     (v: BonDeVisiteRecord) => {
+      const verifyUrl = buildVerificationUrl(`ATRIUM:VISIT:${v.id}`);
       setPrintPage({
         id: v.id,
         title: isAr ? `وصل زيارة عقارية — ${v.propertyTitle}` : isEn ? `Viewing Slip — ${v.propertyTitle}` : `Bon de Visite — ${v.propertyTitle}`,
         subtitle: `${v.clientFullName} · ${v.visitTimestamp.slice(0, 10)}`,
         badgeText: v.clientImpression || 'Interested',
+        qrValue: verifyUrl,
+        verifyUrl,
+        barcodeValue: `VIS-${v.id.slice(0, 10).toUpperCase()}`,
+        barcodeFormat: 'code128',
         sections: [
           {
             rows: [
@@ -269,10 +282,13 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
 
   const openInspectionShare = useCallback(
     (insp: RealEstateInspection) => {
+      const verifyUrl = buildVerificationUrl(`ATRIUM:INSP:${insp.id}`);
       setShareTarget({
         title: isAr ? `مشاركة محضر المعاينة — ${insp.propertyTitle}` : isEn ? `Share Inspection PV — ${insp.propertyTitle}` : `Partager PV — ${insp.propertyTitle}`,
         subtitle: `${insp.inspectionDate} · ${insp.inspectorName || 'Atrium'}`,
         text: buildRealEstateInspectionShareText(insp, language),
+        verifyUrl,
+        qrValue: verifyUrl,
         onPrintPdf: () => openInspectionPrint(insp),
       });
     },
@@ -282,6 +298,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
   const openVisitShare = useCallback(
     (v: BonDeVisiteRecord) => {
       const gps = formatVisitGpsLabel(v, language);
+      const verifyUrl = buildVerificationUrl(`ATRIUM:VISIT:${v.id}`);
       const text = [
         `${isAr ? 'وصل زيارة عقارية' : isEn ? 'Property Viewing Slip' : 'Bon de Visite Immobilier'} — ${v.propertyTitle}`,
         `${isAr ? 'الزائر' : 'Visiteur'}: ${v.clientFullName} (${v.clientPhone})`,
@@ -295,6 +312,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         title: isAr ? `مشاركة وصل الزيارة — ${v.clientFullName}` : `Partager Bon de Visite — ${v.clientFullName}`,
         subtitle: v.propertyTitle,
         text,
+        verifyUrl,
+        qrValue: verifyUrl,
         onPrintPdf: () => openVisitPrint(v),
       });
     },
@@ -1177,6 +1196,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         title={shareTarget?.title || 'Partager'}
         subtitle={shareTarget?.subtitle}
         shareText={shareTarget?.text || ''}
+        verifyUrl={shareTarget?.verifyUrl}
+        qrValue={shareTarget?.qrValue}
         onOpenPrintPdf={shareTarget?.onPrintPdf}
       />
     </div>

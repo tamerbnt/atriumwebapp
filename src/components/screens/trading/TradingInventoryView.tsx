@@ -27,6 +27,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -115,6 +116,7 @@ export const TradingInventoryView: React.FC = () => {
   const [voucherDrawerTab, setVoucherDrawerTab] = useState<VoucherDrawerTab>('bon');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [barcodePrintTarget, setBarcodePrintTarget] = useState<BarcodeLabelTarget | null>(null);
+  const [barcodePrintTargets, setBarcodePrintTargets] = useState<BarcodeLabelTarget[] | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -136,13 +138,15 @@ export const TradingInventoryView: React.FC = () => {
 
   useEffect(() => {
     return subscribeScanBus((event) => {
-      const clean = event.raw.trim().toLowerCase();
+      const clean = extractAutoIdTokenFromInput(event.raw).trim().toLowerCase();
+      const parsedId = parseAtriumToken(event.raw).entityId?.toLowerCase();
       const found = products.find(
         (p) =>
           (event.lookupHit?.kind === 'product' && p.id === event.lookupHit.id) ||
           (p.barcode && p.barcode.toLowerCase() === clean) ||
           (p.sku && p.sku.toLowerCase() === clean) ||
-          p.id.toLowerCase() === clean
+          p.id.toLowerCase() === clean ||
+          (parsedId ? p.id.toLowerCase() === parsedId : false)
       );
       if (found) {
         setInspectingProduct(found);
@@ -151,6 +155,21 @@ export const TradingInventoryView: React.FC = () => {
       }
       return false;
     });
+  }, [products]);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'product' || !detail?.id) return;
+      const found = products.find((p) => p.id === detail.id);
+      if (found) {
+        setSubTab('stock_state');
+        setInspectingProduct(found);
+        setProductDrawerTab('stock');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
   }, [products]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -303,9 +322,10 @@ export const TradingInventoryView: React.FC = () => {
 
   const handleExportCsv = useCallback(() => {
     if (subTab === 'stock_state') {
-      const headers = ['SKU', 'Désignation', 'Catégorie', 'Branche', 'Stock Réel', 'Coût PMP', 'Prix Vente HT'];
+      const headers = ['SKU', 'Barcode', 'Désignation', 'Catégorie', 'Branche', 'Stock Réel', 'Coût PMP', 'Prix Vente HT'];
       const rows = sortedProducts.map((p) => [
         p.sku || '',
+        p.barcode || '',
         p.name,
         p.category || '',
         resolveRecordBranch(p, branchesById, currentBranch, language).name,
@@ -829,6 +849,27 @@ export const TradingInventoryView: React.FC = () => {
             openItemId={inspectingProduct?.id ?? null}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
+            bulkCustomActions={[
+              {
+                id: 'batch_barcodes',
+                label: isAr ? 'طباعة الملصقات' : isEn ? 'Print Labels' : 'Étiquettes Code-Barres',
+                icon: <Barcode size={14} />,
+                onClick: (ids) => {
+                  const chosen = products.filter((p) => ids.has(p.id));
+                  if (chosen.length > 0) {
+                    setBarcodePrintTargets(
+                      chosen.map((p) => ({
+                        code: p.barcode || p.sku || p.id,
+                        productName: p.name,
+                        sku: p.sku,
+                        expiryDate: p.expiryDate,
+                        priceDzd: p.price?.amount,
+                      }))
+                    );
+                  }
+                },
+              },
+            ]}
             pinnedIds={pinnedIds}
             onPinToggle={(idOrItem) => {
               const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -1303,9 +1344,13 @@ export const TradingInventoryView: React.FC = () => {
         </div>
       </KineticModalShell>
       <WmsBarcodePrintModal
-        isOpen={Boolean(barcodePrintTarget)}
-        onClose={() => setBarcodePrintTarget(null)}
+        isOpen={Boolean(barcodePrintTarget || (barcodePrintTargets && barcodePrintTargets.length > 0))}
+        onClose={() => {
+          setBarcodePrintTarget(null);
+          setBarcodePrintTargets(null);
+        }}
         target={barcodePrintTarget}
+        targets={barcodePrintTargets}
       />
     </div>
   );

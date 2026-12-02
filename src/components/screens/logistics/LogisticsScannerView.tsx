@@ -34,7 +34,8 @@ import { LiveSelect } from '../../ui/live/LiveSelect';
 import { LabelInput } from '../../ui/LabelInput';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
-import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -149,6 +150,7 @@ export const LogisticsScannerView: React.FC = () => {
 
   const [selectedShipment, setSelectedShipment] = useState<LogisticsShipment | null>(null);
   const [labelShipment, setLabelShipment] = useState<LogisticsShipment | null>(null);
+  const [batchLabelShipments, setBatchLabelShipments] = useState<LogisticsShipment[] | null>(null);
   const [trackingShipment, setTrackingShipment] = useState<LogisticsShipment | null>(null);
   const [isCameraScannerOpen, setIsCameraScannerOpen] = useState(false);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -173,10 +175,21 @@ export const LogisticsScannerView: React.FC = () => {
 
   const handleScanCode = useCallback(
     (codeToScan: string) => {
-      const clean = codeToScan.trim().toUpperCase();
+      const unwrapped = extractAutoIdTokenFromInput(codeToScan);
+      const parsed = parseAtriumToken(unwrapped);
+      const candidate =
+        parsed.tokenType === 'parcel' && (parsed.subjectId || parsed.entityId)
+          ? String(parsed.subjectId || parsed.entityId)
+          : unwrapped;
+      const clean = candidate.trim().toUpperCase();
       if (!clean) return;
 
-      const found = shipments.find((s) => s.trackingCode.toUpperCase() === clean);
+      const found = shipments.find(
+        (s) =>
+          s.trackingCode.toUpperCase() === clean ||
+          s.id.toUpperCase() === clean ||
+          (parsed.entityId && s.id.toUpperCase() === String(parsed.entityId).toUpperCase())
+      );
       const now = new Date().toLocaleTimeString();
 
       if (found) {
@@ -983,6 +996,17 @@ export const LogisticsScannerView: React.FC = () => {
               }}
               selectedIds={selectedIds}
               onSelectionChange={setSelectedIds}
+              bulkCustomActions={[
+                {
+                  id: 'batch_awb',
+                  label: isAr ? 'ملصقات AWB 100×150' : isEn ? 'AWB Labels (100×150)' : 'Étiquettes AWB (100×150)',
+                  icon: <Printer size={14} />,
+                  onClick: (ids) => {
+                    const selected = sortedShipments.filter((s) => ids.has(s.id));
+                    if (selected.length > 0) setBatchLabelShipments(selected);
+                  },
+                },
+              ]}
               openItemId={activeShipment?.id || null}
               onItemClick={(s, el) => {
                 if (el) setDrawerOpenerEl(el);
@@ -1245,39 +1269,29 @@ export const LogisticsScannerView: React.FC = () => {
         )}
       </KineticModalShell>
 
-      <PrintSheetModal
-        isOpen={Boolean(labelShipment)}
-        onClose={() => setLabelShipment(null)}
-        language={language}
-        format="label"
-        title={isAr ? 'ملصق الشحن والباركود AWB' : 'Étiquette Thermique AWB'}
-        subtitle={labelShipment ? `${labelShipment.trackingCode} · ${labelShipment.destinationWilaya}` : undefined}
-        pages={
-          labelShipment
-            ? [
-                {
-                  id: labelShipment.id,
-                  title: labelShipment.trackingCode,
-                  subtitle: labelShipment.deliveryMode === 'StopDesk' ? 'STOP-DESK' : 'DOMICILE',
-                  badgeText: labelShipment.destinationWilaya,
-                  sections: [
-                    {
-                      heading: isAr ? 'بيانات الوجهة' : 'Destinataire & Expéditeur',
-                      rows: [
-                        { label: isAr ? 'المرسل' : 'Marchand', value: labelShipment.merchantName || 'Comptoir' },
-                        { label: isAr ? 'المستلم' : 'Destinataire', value: labelShipment.recipientName },
-                        { label: isAr ? 'الهاتف' : 'Téléphone', value: labelShipment.recipientPhone },
-                        { label: isAr ? 'العنوان' : 'Adresse', value: `${labelShipment.destinationAddress} (${labelShipment.destinationWilaya})` },
-                        { label: isAr ? 'الوزن' : 'Poids', value: `${labelShipment.weightKg} kg` },
-                        { label: 'COD', value: `${labelShipment.codAmountDzd.toLocaleString()} DZD` },
-                      ],
-                    },
-                  ],
-                  footerNote: localizeStatus(labelShipment.status, language),
-                },
-              ]
-            : []
-        }
+      <WmsBarcodePrintModal
+        isOpen={Boolean(labelShipment || (batchLabelShipments && batchLabelShipments.length > 0))}
+        onClose={() => {
+          setLabelShipment(null);
+          setBatchLabelShipments(null);
+        }}
+        defaultFormat="100x150"
+        targets={(() => {
+          const list = batchLabelShipments && batchLabelShipments.length > 0
+            ? batchLabelShipments
+            : labelShipment
+            ? [labelShipment]
+            : [];
+          return list.map((s): BarcodeLabelTarget => ({
+            code: s.trackingCode,
+            productName: `${s.recipientName} · ${s.destinationWilaya}`,
+            sku: s.deliveryMode === 'StopDesk' ? 'STOP-DESK' : 'DOMICILE',
+            subtitle: `${s.merchantName || 'Comptoir'} · ${s.recipientPhone} · ${s.weightKg} kg`,
+            priceDzd: s.codAmountDzd,
+            tokenType: 'parcel',
+            verifyToken: `ATRIUM:PKT:${s.trackingCode}`,
+          }));
+        })()}
       />
 
       <LogisticsTrackingDrawer

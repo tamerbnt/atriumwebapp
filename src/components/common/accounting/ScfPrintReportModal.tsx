@@ -1,5 +1,5 @@
-import React from 'react';
-import { AlertTriangle, Printer, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, Download, FileCode2, Printer, Share2, X } from 'lucide-react';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import {
@@ -12,6 +12,14 @@ import { useAtriumSelector, selectCurrentBusinessFromState, selectCurrentBusines
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { IsoQrSvg, StandardBarcodeSvg } from '../autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 
 export type ScfPrintReportKind = 'trial_balance' | 'general_ledger' | 'g50_aid';
 
@@ -49,6 +57,8 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
   const fp = config?.fiscalProfile;
   const disclaimer = g50Report?.disclaimer || getG50PreparationDisclaimer(language);
 
+  const [shareOpen, setShareOpen] = useState(false);
+
   const reportTitle =
     kind === 'trial_balance'
       ? isAr
@@ -68,10 +78,29 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
             ? 'TVA / G50 Preparation Aid'
             : 'État Préparatoire TVA / G50';
 
+  const reportCode = `SCF-${kind.toUpperCase()}-${periodLabel.replace(/[^a-zA-Z0-9-]/g, '') || 'PERIOD'}`;
+  const verifyUrl = buildVerificationUrl(`ATRIUM:CERT:SCF:${kind}:${periodLabel}:${business?.id || 'atrium'}`);
+  const buildCardParams = () => ({
+    title: reportTitle,
+    subtitle: fp?.companyLegalName || business?.displayName || business?.name || 'Atrium SCF',
+    badgeText: periodLabel,
+    metaLines: [
+      `Type: ${kind}`,
+      `NIF: ${fp?.nif || '—'} · RC: ${fp?.rc || '—'}`,
+      `Date: ${new Date().toISOString().slice(0, 10)}`,
+    ],
+    qrValue: verifyUrl,
+    barcodeValue: reportCode,
+    barcodeFormat: 'code128' as const,
+    footerText: verifyUrl,
+  });
+
   return (
+    <>
     <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
+      isPrintModal={true}
       maxWidthClass="max-w-4xl print:max-w-none"
       scrimClassName="bg-black/70 print:p-0 print:bg-white print:static print:z-auto"
       ariaLabel={reportTitle}
@@ -80,11 +109,35 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none"
+        className="w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none print-format-a4"
       >
-        <div className="flex items-center justify-between gap-2 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
           <span className="t-small font-semibold truncate">{reportTitle}</span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AtriumButton
+              variant="secondary"
+              size="xs"
+              icon={<Download size={13} />}
+              onClick={() => void renderCardOrLabelPngBlob(buildCardParams()).then((b) => downloadBlobFile(b, `${reportCode.toLowerCase()}.png`))}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="xs"
+              icon={<FileCode2 size={13} />}
+              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `${reportCode.toLowerCase()}.svg`)}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="xs"
+              icon={<Share2 size={13} />}
+              onClick={() => setShareOpen(true)}
+            >
+              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+            </AtriumButton>
             <AtriumButton
               variant="primary"
               size="xs"
@@ -116,12 +169,20 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
                 {fp?.rc && <span>RC: {fp.rc}</span>}
                 {fp?.ai && <span>AI: {fp.ai}</span>}
               </div>
+              <div className="w-48 mt-2 bg-white">
+                <StandardBarcodeSvg value={reportCode} format="code128" height={22} className="w-full h-5" />
+              </div>
             </div>
-            <div className="text-end">
-              <div className="text-base font-bold text-stone-900">{reportTitle}</div>
-              <div className="text-xs text-stone-600 tabular-nums mt-0.5">
-                {isAr ? 'الفترة:' : isEn ? 'Period:' : 'Période :'} {periodLabel} ·{' '}
-                {new Date().toISOString().slice(0, 10)}
+            <div className="flex items-start gap-3">
+              <div className="text-end">
+                <div className="text-base font-bold text-stone-900">{reportTitle}</div>
+                <div className="text-xs text-stone-600 tabular-nums mt-0.5">
+                  {isAr ? 'الفترة:' : isEn ? 'Period:' : 'Période :'} {periodLabel} ·{' '}
+                  {new Date().toISOString().slice(0, 10)}
+                </div>
+              </div>
+              <div className="p-1 rounded border border-stone-300 bg-white shrink-0">
+                <IsoQrSvg value={verifyUrl} sizePx={58} className="w-[58px] h-[58px]" />
               </div>
             </div>
           </div>
@@ -256,5 +317,20 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
         </div>
       </div>
     </KineticModalShell>
+    <ShareArtifactModal
+      isOpen={shareOpen}
+      onClose={() => setShareOpen(false)}
+      language={language as 'fr' | 'en' | 'ar'}
+      title={reportTitle}
+      subtitle={`${fp?.companyLegalName || business?.name || 'Atrium'} · ${periodLabel}`}
+      shareText={`${reportTitle}\n${fp?.companyLegalName || business?.name || 'Atrium'}\nPériode: ${periodLabel}`}
+      verifyUrl={verifyUrl}
+      qrValue={verifyUrl}
+      pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+      svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+      filenameBase={reportCode.toLowerCase()}
+      onOpenPrintPdf={() => window.print()}
+    />
+    </>
   );
 };

@@ -24,6 +24,7 @@ import {
 } from '../../../services/store';
 import { RollCallModal } from './RollCallModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import {
   buildStudentTermReportCard,
   computeWeightedAverageOnScale,
@@ -342,6 +343,10 @@ export const EducationAttendanceView: React.FC = () => {
             : `Bulletin Scolaire — ${student.fullName}`,
           subtitle: `${targetCohort.name} · ${isAr ? 'سلم' : 'Barème'} /${card.gradeScale}`,
           badgeText: `${card.weightedAverageOnScale} / ${card.gradeScale}`,
+          qrValue: buildVerificationUrl(`ATRIUM:BUL:${student.id}:${targetCohort.id}`),
+          verifyUrl: buildVerificationUrl(`ATRIUM:BUL:${student.id}:${targetCohort.id}`),
+          barcodeValue: `BUL-${student.id.slice(0, 10).toUpperCase()}`,
+          barcodeFormat: 'code128',
           sections: [
             {
               rows: [

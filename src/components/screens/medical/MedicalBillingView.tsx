@@ -29,6 +29,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl, signAutoIdWithServer } from '../../../utils/autoIdEngine';
 import { centimesToDzd } from '../../../utils/money';
 import {
   aggregatePractitionerTurnovers,
@@ -135,8 +136,37 @@ export const MedicalBillingView: React.FC<any> = () => {
   const [closureNotes, setClosureNotes] = useState('');
   const [cnasPrintPages, setCnasPrintPages] = useState<PrintSheetPage[] | null>(null);
   const [cnasPrintTitle, setCnasPrintTitle] = useState('Bordereau Chifa / CNAS');
+  const [receiptToPrint, setReceiptToPrint] = useState<MedicalConsultation | null>(null);
+  const [signedReceiptToken, setSignedReceiptToken] = useState('');
   const [restockLotById, setRestockLotById] = useState<Record<string, string>>({});
   const [restockExpiryById, setRestockExpiryById] = useState<Record<string, string>>({});
+
+  React.useEffect(() => {
+    if (!receiptToPrint) {
+      setSignedReceiptToken('');
+      return;
+    }
+    let cancelled = false;
+    signAutoIdWithServer({
+      tokenType: 'inv',
+      entityId: receiptToPrint.id,
+      vertical: 'medical',
+      code: receiptToPrint.ticketNumber || receiptToPrint.id,
+      label: receiptToPrint.ticketNumber || receiptToPrint.id,
+      status: receiptToPrint.isPaid ? 'Encaissé' : 'En attente',
+      meta: {
+        documentType: 'Quittance Médicale',
+        date: receiptToPrint.consultationDate.split('T')[0],
+        ngapCode: receiptToPrint.ngapCode || 'C',
+        totalDzd: receiptToPrint.consultationFeeDzd,
+      },
+    }).then((token) => {
+      if (!cancelled) setSignedReceiptToken(token);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [receiptToPrint]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -362,17 +392,9 @@ export const MedicalBillingView: React.FC<any> = () => {
     [markConsultationPaid, paymentMethod]
   );
 
-  const handlePrintReceipt = useCallback(
-    (_c: MedicalConsultation) => {
-      showToast({
-        type: 'info',
-        title: isAr ? 'الطباعة' : 'Impression Quittance',
-        message: isAr ? 'جاري طباعة إيصال الدفع...' : 'Génération de la quittance médicale...',
-      });
-      window.print();
-    },
-    [isAr]
-  );
+  const handlePrintReceipt = useCallback((c: MedicalConsultation) => {
+    setReceiptToPrint(c);
+  }, []);
 
   const handleTransmitBordereau = () => {
     transmitChifaBordereau();
@@ -916,6 +938,10 @@ export const MedicalBillingView: React.FC<any> = () => {
                         title: 'BORDEREAU DE TÉLÉTRANSMISSION CHIFA / CNAS',
                         subtitle: 'Centre de Paiement CNAS 1601 · BOR-2026-05-ALGER',
                         badgeText: `${totalClaimsCount} dossiers`,
+                        qrValue: buildVerificationUrl('ATRIUM:CERT:CNAS-BOR-2026-05-ALGER'),
+                        verifyUrl: buildVerificationUrl('ATRIUM:CERT:CNAS-BOR-2026-05-ALGER'),
+                        barcodeValue: 'BOR-2026-05-ALGER',
+                        barcodeFormat: 'code128',
                         tableHeaders: ['Dossier', 'Assuré(e)', 'Chifa', 'NGAP', 'Part CNAS', 'Ticket Mod.'],
                         tableRows: sortedChifaClaims.map((cl) => [
                           cl.id,
@@ -1231,6 +1257,10 @@ export const MedicalBillingView: React.FC<any> = () => {
                         title: `FICHE CHIFA / CNAS — ${claim.id}`,
                         subtitle: `${claim.patientName} · Carte Chifa ${claim.chifaNumber}`,
                         badgeText: `${claim.ngapCode} · ${rate}%`,
+                        qrValue: buildVerificationUrl(`ATRIUM:CERT:CHIFA-${claim.id}`),
+                        verifyUrl: buildVerificationUrl(`ATRIUM:CERT:CHIFA-${claim.id}`),
+                        barcodeValue: claim.id,
+                        barcodeFormat: 'code128',
                         sections: [
                           {
                             heading: 'Identification Assuré(e)',
@@ -1288,6 +1318,10 @@ export const MedicalBillingView: React.FC<any> = () => {
                         title: `FICHE CHIFA / CNAS — ${claim.id}`,
                         subtitle: `${claim.patientName} · Carte Chifa ${claim.chifaNumber}`,
                         badgeText: `${claim.ngapCode} · ${rate}%`,
+                        qrValue: buildVerificationUrl(`ATRIUM:CERT:CHIFA-${claim.id}`),
+                        verifyUrl: buildVerificationUrl(`ATRIUM:CERT:CHIFA-${claim.id}`),
+                        barcodeValue: claim.id,
+                        barcodeFormat: 'code128',
                         sections: [
                           {
                             heading: 'Identification Assuré(e)',
@@ -2018,6 +2052,44 @@ export const MedicalBillingView: React.FC<any> = () => {
         format="a4"
         title={cnasPrintTitle}
         pages={cnasPrintPages || []}
+      />
+
+      <PrintSheetModal
+        isOpen={Boolean(receiptToPrint)}
+        onClose={() => setReceiptToPrint(null)}
+        language={language}
+        format="80mm"
+        title={isAr ? 'إيصال الدفع الطبي' : 'Quittance d’Honoraires Médicaux'}
+        subtitle={receiptToPrint ? `${receiptToPrint.ticketNumber || receiptToPrint.id} · ${receiptToPrint.patientName}` : undefined}
+        pages={
+          receiptToPrint
+            ? [
+                {
+                  id: receiptToPrint.id,
+                  title: `QUITTANCE ${receiptToPrint.ticketNumber || receiptToPrint.id}`,
+                  subtitle: receiptToPrint.patientName,
+                  badgeText: receiptToPrint.isPaid ? (isAr ? 'مسدد' : 'Encaissé') : (isAr ? 'معلق' : 'En attente'),
+                  qrValue: buildVerificationUrl(signedReceiptToken || `ATRIUM:INV:${receiptToPrint.id}`),
+                  verifyUrl: buildVerificationUrl(signedReceiptToken || `ATRIUM:INV:${receiptToPrint.id}`),
+                  barcodeValue: receiptToPrint.ticketNumber || receiptToPrint.id,
+                  barcodeFormat: 'code128',
+                  sections: [
+                    {
+                      heading: isAr ? 'تفاصيل الأتعاب' : 'Ventilation Financière',
+                      rows: [
+                        { label: 'Acte NGAP', value: receiptToPrint.ngapCode || 'C' },
+                        { label: 'Date', value: receiptToPrint.consultationDate.split('T')[0] },
+                        { label: 'Honoraires Totaux', value: formatMoney(receiptToPrint.consultationFeeDzd, 'DZD') },
+                        { label: 'Ticket Modérateur', value: formatMoney(receiptToPrint.copayAmountDzd || 0, 'DZD') },
+                        { label: 'Tiers-Payant Chifa', value: formatMoney(receiptToPrint.insuranceShareDzd || 0, 'DZD') },
+                      ],
+                    },
+                  ],
+                  footerNote: isAr ? 'وثيقة محررة إلكترونياً وقابلة للتحقق عبر QR' : 'Quittance certifiée vérifiable par QR code.',
+                },
+              ]
+            : []
+        }
       />
     </div>
   );

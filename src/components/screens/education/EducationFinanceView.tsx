@@ -11,6 +11,7 @@ import {
   CreditCard,
   Percent,
   FileSignature,
+  Share2,
 } from 'lucide-react';
 import {
   showToast,
@@ -27,6 +28,14 @@ import { runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { EduDiscountType, EduEnrollment } from '../../../types';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import {
   computeTuitionWithDiscountsAndRefund,
   evaluateEnrollmentDunning,
@@ -138,6 +147,7 @@ export const EducationFinanceView: React.FC = () => {
   const [contractModalEnrollment, setContractModalEnrollment] = useState<EduEnrollment | null>(null);
   const [contractSignerName, setContractSignerName] = useState('');
   const [contractPrintPages, setContractPrintPages] = useState<PrintSheetPage[] | null>(null);
+  const [shareReceiptOpen, setShareReceiptOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -1255,77 +1265,161 @@ export const EducationFinanceView: React.FC = () => {
       <KineticModalShell
         isOpen={Boolean(receiptToPrint)}
         onClose={() => setReceiptToPrint(null)}
+        isPrintModal={true}
         maxWidthClass="max-w-sm"
         zIndexClass="z-50"
         scrimClassName="bg-black/50"
       >
-        {retainedReceipt && (
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
-                Official Tuition Receipt
-              </div>
-              <button
-                type="button"
-                onClick={() => setReceiptToPrint(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="text-center py-2 space-y-1">
-              <div className="font-semibold text-black dark:text-white t-label">
-                {currentBusiness?.displayName || 'Atlas Academy'}
-              </div>
-              <div className="t-cap text-black/55 dark:text-white/55">
-                Receipt #{retainedReceipt.receiptNumber} · {retainedReceipt.date}
-              </div>
-            </div>
+        {retainedReceipt && (() => {
+          const receiptVerifyUrl = buildVerificationUrl(`ATRIUM:RCPT:${retainedReceipt.receiptNumber}`);
+          return (
             <div
-              data-sq="card"
+              data-sq="panel"
               data-sq-border="solid"
-              className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-2 t-cap"
+              className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 print:p-0 print:shadow-none"
             >
-              <div className="flex justify-between">
-                <span className="text-black/55 dark:text-white/55">
-                  {isAr ? 'المترشح / المتدرب:' : isEn ? 'Learner:' : 'Apprenant :'}
-                </span>
-                <span className="font-semibold text-black dark:text-white">{retainedReceipt.studentName}</span>
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] print:hidden">
+                <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  Official Tuition Receipt
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReceiptToPrint(null)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
               </div>
-              <div className="flex justify-between">
-                <span className="text-black/55 dark:text-white/55">
-                  {isAr ? 'الفوج / الدورة التدريبية:' : isEn ? 'Cohort / Course:' : 'Promotion / Formation :'}
-                </span>
-                <span className="font-semibold text-black dark:text-white">{retainedReceipt.cohortName}</span>
+              <div className="printable-document print-format-80mm space-y-3 bg-white text-black p-3 rounded-xl border border-black/10">
+                <div className="text-center py-1 space-y-1">
+                  <div className="font-semibold text-black t-label">
+                    {currentBusiness?.displayName || 'Atlas Academy'}
+                  </div>
+                  <div className="t-cap text-black/60">
+                    Receipt #{retainedReceipt.receiptNumber} · {retainedReceipt.date}
+                  </div>
+                </div>
+                <div
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3 bg-[#F3EDE7] space-y-2 t-cap"
+                >
+                  <div className="flex justify-between">
+                    <span className="text-black/60">
+                      {isAr ? 'المترشح / المتدرب:' : isEn ? 'Learner:' : 'Apprenant :'}
+                    </span>
+                    <span className="font-semibold text-black">{retainedReceipt.studentName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-black/60">
+                      {isAr ? 'الفوج / الدورة التدريبية:' : isEn ? 'Cohort / Course:' : 'Promotion / Formation :'}
+                    </span>
+                    <span className="font-semibold text-black">{retainedReceipt.cohortName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-black/60">{t('edu_field_pay_method')}:</span>
+                    <span className="font-semibold">{retainedReceipt.method}</span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-black/10 font-semibold t-label">
+                    <span>{isAr ? 'المبلغ المسدد:' : isEn ? 'Amount Paid:' : 'Montant payé :'}</span>
+                    <span className="text-emerald-700">
+                      {formatMoney(retainedReceipt.amount)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-black/10">
+                  <div className="p-1 bg-white border border-black/10 rounded shrink-0">
+                    <IsoQrSvg value={receiptVerifyUrl} sizePx={54} className="w-[54px] h-[54px]" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <StandardBarcodeSvg
+                      value={retainedReceipt.receiptNumber}
+                      format="code128"
+                      height={22}
+                      className="w-full h-5"
+                    />
+                    <div className="t-cap text-black/55 truncate">#{retainedReceipt.receiptNumber}</div>
+                  </div>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-black/55 dark:text-white/55">{t('edu_field_pay_method')}:</span>
-                <span className="font-semibold">{retainedReceipt.method}</span>
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--atr-divider)] print:hidden">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    tone="soft"
+                    size={32}
+                    onClick={async () => {
+                      const blob = await renderCardOrLabelPngBlob({
+                        title: `Reçu #${retainedReceipt.receiptNumber}`,
+                        subtitle: `${retainedReceipt.studentName} · ${retainedReceipt.cohortName}`,
+                        badgeText: formatMoney(retainedReceipt.amount),
+                        metaLines: [`${retainedReceipt.date} · ${retainedReceipt.method}`],
+                        qrValue: receiptVerifyUrl,
+                        barcodeValue: retainedReceipt.receiptNumber,
+                        barcodeFormat: 'code128',
+                        footerText: currentBusiness?.displayName || 'Atlas Academy',
+                      });
+                      downloadBlobFile(blob, `recu-edu-${retainedReceipt.receiptNumber}.png`);
+                    }}
+                  >
+                    PNG
+                  </Button>
+                  <Button
+                    tone="soft"
+                    size={32}
+                    onClick={() => {
+                      const svg = exportCompositeCardSvgMarkup({
+                        title: `Reçu #${retainedReceipt.receiptNumber}`,
+                        subtitle: `${retainedReceipt.studentName} · ${retainedReceipt.cohortName}`,
+                        badgeText: formatMoney(retainedReceipt.amount),
+                        metaLines: [`${retainedReceipt.date} · ${retainedReceipt.method}`],
+                        qrValue: receiptVerifyUrl,
+                        barcodeValue: retainedReceipt.receiptNumber,
+                        barcodeFormat: 'code128',
+                        footerText: currentBusiness?.displayName || 'Atlas Academy',
+                      });
+                      downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `recu-edu-${retainedReceipt.receiptNumber}.svg`);
+                    }}
+                  >
+                    SVG
+                  </Button>
+                  <Button
+                    tone="soft"
+                    size={32}
+                    leading={<Share2 size={13} />}
+                    onClick={() => setShareReceiptOpen(true)}
+                  >
+                    {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                  </Button>
+                </div>
+                <Button
+                  tone="accent"
+                  size={36}
+                  leading={<Printer size={14} />}
+                  onClick={() => window.print()}
+                >
+                  {isAr ? 'طباعة 80mm' : isEn ? 'Print 80mm' : 'Imprimer 80mm'}
+                </Button>
               </div>
-              <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
-                <span>{isAr ? 'المبلغ المسدد:' : isEn ? 'Amount Paid:' : 'Montant payé :'}</span>
-                <span className="text-emerald-600 dark:text-emerald-400">
-                  {formatMoney(retainedReceipt.amount)}
-                </span>
-              </div>
+              {shareReceiptOpen && (
+                <ShareArtifactModal
+                  isOpen={shareReceiptOpen}
+                  onClose={() => setShareReceiptOpen(false)}
+                  language={language}
+                  title={`Reçu #${retainedReceipt.receiptNumber}`}
+                  subtitle={`${retainedReceipt.studentName} · ${retainedReceipt.cohortName}`}
+                  shareText={`Reçu #${retainedReceipt.receiptNumber} — ${retainedReceipt.studentName} (${formatMoney(retainedReceipt.amount)})`}
+                  verifyUrl={receiptVerifyUrl}
+                  qrValue={receiptVerifyUrl}
+                  filenameBase={`recu-edu-${retainedReceipt.receiptNumber}`}
+                  onOpenPrintPdf={() => {
+                    setShareReceiptOpen(false);
+                    window.print();
+                  }}
+                />
+              )}
             </div>
-            <div className="pt-3 flex justify-end gap-2.5 border-t border-[var(--atr-divider)]">
-              <Button
-                tone="accent"
-                size={40}
-                leading={<Printer size={15} />}
-                className="w-full justify-center"
-                onClick={() => window.print()}
-              >
-                Print Official Receipt
-              </Button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </KineticModalShell>
 
       <KineticModalShell
@@ -1546,6 +1640,10 @@ export const EducationFinanceView: React.FC = () => {
                           title: t('edu_btn_enrollment_contract'),
                           subtitle: `${contractModalEnrollment.studentName} · ${contractModalEnrollment.cohortName}`,
                           badgeText: contractModalEnrollment.contractNumber || 'CTR-EDU',
+                          qrValue: buildVerificationUrl(`ATRIUM:CTR:${contractModalEnrollment.contractNumber || contractModalEnrollment.id}`),
+                          verifyUrl: buildVerificationUrl(`ATRIUM:CTR:${contractModalEnrollment.contractNumber || contractModalEnrollment.id}`),
+                          barcodeValue: contractModalEnrollment.contractNumber || contractModalEnrollment.id.slice(0, 12).toUpperCase(),
+                          barcodeFormat: 'code128',
                           sections: [
                             {
                               rows: contractText.split('\n').map((line) => {

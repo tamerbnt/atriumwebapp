@@ -22,12 +22,14 @@ import {
   selectCurrentMembersFromState,
   selectCurrentMemberCheckInsFromState,
   selectCurrentWalkInTicketsFromState,
+  selectCurrentCrmCredentialsFromState,
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { evaluateDayPassTotals, parseMemberQrPayload } from '../../../utils/membershipDepth';
+import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { sequenceService, toValidUuid } from '../../../lib/supabase/index';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -67,6 +69,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     currentUser,
     memberCheckIns,
     walkInTickets,
+    crmCredentials,
     language,
     isSyncing,
     networkMode,
@@ -83,6 +86,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       currentUser: s.currentUser,
       memberCheckIns: selectCurrentMemberCheckInsFromState(s),
       walkInTickets: selectCurrentWalkInTicketsFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -281,14 +285,24 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     (e: React.FormEvent) => {
       e.preventDefault();
       if (!scanInput.trim()) return;
-      const trimmed = scanInput.trim();
+      const trimmed = extractAutoIdTokenFromInput(scanInput.trim());
       const parsedQr = parseMemberQrPayload(trimmed);
+      const parsedToken = parseAtriumToken(trimmed);
+      const credHit = crmCredentials.find(
+        (c) =>
+          c.status === 'active' &&
+          c.credentialValue.trim().toLowerCase() === trimmed.toLowerCase()
+      );
       const exactMatch = members.find(
         (m) =>
+          (credHit && m.id === credHit.entityId) ||
+          (parsedToken.entityId && m.id.toLowerCase() === parsedToken.entityId.toLowerCase()) ||
           (parsedQr.isAtriumQr &&
             ((parsedQr.memberId && m.id.toLowerCase() === parsedQr.memberId.toLowerCase()) ||
               (parsedQr.cardTag && m.cardId?.toLowerCase() === parsedQr.cardTag.toLowerCase()))) ||
           m.cardId?.toLowerCase() === trimmed.toLowerCase() ||
+          m.rfidUid?.toLowerCase() === trimmed.toLowerCase() ||
+          m.qrToken?.toLowerCase() === trimmed.toLowerCase() ||
           m.id.toLowerCase() === trimmed.toLowerCase() ||
           (m.phoneNumber && m.phoneNumber.trim() === trimmed)
       );
@@ -303,38 +317,60 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         });
       }
     },
-    [scanInput, members, searchResults, handleValidateCheckIn, playChime, isRtl]
+    [scanInput, members, crmCredentials, searchResults, handleValidateCheckIn, playChime, isRtl]
   );
 
   useEffect(() => {
     if (members.length === 0) return;
     registerScanLookupEntries(
-      members.map((m) => ({
-        keys: [m.cardId, m.id, m.phoneNumber, `ATRIUM:MEM:${m.id}`],
-        hit: {
-          kind: 'client',
-          id: m.id,
-          vertical: 'membership_session',
-          label: m.fullName,
-          subtitle: m.membershipPlanName || m.phoneNumber || m.status,
-          tokenValue: m.cardId || m.id,
-        },
-      }))
+      members.map((m) => {
+        const credKeys = crmCredentials
+          .filter((c) => c.entityId === m.id && c.status === 'active')
+          .map((c) => c.credentialValue);
+        return {
+          keys: [
+            m.cardId,
+            m.cardNumber,
+            m.rfidUid,
+            m.qrToken,
+            m.id,
+            m.phoneNumber,
+            `ATRIUM:MEM:${m.id}`,
+            ...credKeys,
+          ],
+          hit: {
+            kind: 'client',
+            id: m.id,
+            vertical: 'membership_session',
+            label: m.fullName,
+            subtitle: m.membershipPlanName || m.phoneNumber || m.status,
+            tokenValue: m.cardId || m.id,
+          },
+        };
+      })
     );
-  }, [members]);
+  }, [members, crmCredentials]);
 
   useEffect(() => {
     return subscribeScanBus((event) => {
-      const trimmed = event.raw.trim();
+      const trimmed = extractAutoIdTokenFromInput(event.raw.trim());
       const parsedQr = parseMemberQrPayload(trimmed);
+      const credHit = crmCredentials.find(
+        (c) =>
+          c.status === 'active' &&
+          c.credentialValue.trim().toLowerCase() === trimmed.toLowerCase()
+      );
       const exactMatch = members.find(
         (m) =>
+          (credHit && m.id === credHit.entityId) ||
           (event.lookupHit?.kind === 'client' && m.id === event.lookupHit.id) ||
           (event.parsed.entityId && m.id.toLowerCase() === event.parsed.entityId.toLowerCase()) ||
           (parsedQr.isAtriumQr &&
             ((parsedQr.memberId && m.id.toLowerCase() === parsedQr.memberId.toLowerCase()) ||
               (parsedQr.cardTag && m.cardId?.toLowerCase() === parsedQr.cardTag.toLowerCase()))) ||
           (m.cardId && m.cardId.toLowerCase() === trimmed.toLowerCase()) ||
+          m.rfidUid?.toLowerCase() === trimmed.toLowerCase() ||
+          m.qrToken?.toLowerCase() === trimmed.toLowerCase() ||
           m.id.toLowerCase() === trimmed.toLowerCase() ||
           (m.phoneNumber && m.phoneNumber.trim() === trimmed)
       );
@@ -350,7 +386,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       });
       return true;
     });
-  }, [members, handleValidateCheckIn, playChime, isRtl]);
+  }, [members, crmCredentials, handleValidateCheckIn, playChime, isRtl]);
 
   const handleCreateWalkIn = useCallback(
     async (e: React.FormEvent) => {

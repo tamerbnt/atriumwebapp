@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   UserCheck,
   UserPlus,
@@ -31,7 +31,8 @@ import { MedicalConsultationModal } from './MedicalConsultationModal';
 import { MedicalLabViewerModal } from './MedicalLabViewerModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
-import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { Button } from '../../../atrium/core';
@@ -124,6 +125,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
 
   const [inspectedPatient, setInspectedPatient] = useState<MedicalPatient | null>(null);
   const [smartPassPatient, setSmartPassPatient] = useState<MedicalPatient | null>(null);
+  const [bulkSmartPassPatients, setBulkSmartPassPatients] = useState<MedicalPatient[] | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('dossier');
 
@@ -142,6 +144,25 @@ export const MedicalPatientsView: React.FC<any> = () => {
     if (!inspectedPatient) return null;
     return patients.find((p) => p.id === inspectedPatient.id) || null;
   }, [inspectedPatient, patients]);
+
+  useEffect(() => {
+    const handleFocus = (e: Event) => {
+      const detail = (e as CustomEvent<{ clientId?: string; entityId?: string }>).detail;
+      const targetId = detail?.clientId || detail?.entityId;
+      if (!targetId) return;
+      const found = patients.find((p) => p.id === targetId);
+      if (found) {
+        setSearchQuery('');
+        setFilterCondition('All');
+        setBranchFilter('All');
+        setBloodFilter('All');
+        setInspectedPatient(found);
+        setActiveTab('dossier');
+      }
+    };
+    window.addEventListener('atrium:focus-client-id', handleFocus);
+    return () => window.removeEventListener('atrium:focus-client-id', handleFocus);
+  }, [patients]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -280,24 +301,39 @@ export const MedicalPatientsView: React.FC<any> = () => {
       'Blood Group',
       'Allergies',
       'Chronic Conditions',
+      'QR Token',
+      'Barcode EAN-13',
+      'RFID UID',
+      'NFC UID',
     ];
-    const rows = sortedPatients.map((p) => [
-      p.id,
-      p.fullName,
-      resolveRecordBranch(p, branchesById, currentBranch, language).name,
-      p.phone,
-      p.nationalId || p.chifaCardNumber || '',
-      p.bloodGroup || '',
-      (p.allergies || []).join('; '),
-      (p.chronicConditions || []).join('; '),
-    ]);
+    const rows = sortedPatients.map((p) => {
+      const activeCreds = crmCredentials.filter((c) => c.entityId === p.id && c.status === 'active');
+      const qr = activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'medical_clinic', clientId: p.id, businessId: p.businessId });
+      const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(p.id.replace(/\D/g, '').slice(-9) || p.id);
+      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
+      const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
+      return [
+        p.id,
+        p.fullName,
+        resolveRecordBranch(p, branchesById, currentBranch, language).name,
+        p.phone,
+        p.nationalId || p.chifaCardNumber || '',
+        p.bloodGroup || '',
+        (p.allergies || []).join('; '),
+        (p.chronicConditions || []).join('; '),
+        qr,
+        barcode,
+        rfid,
+        nfc,
+      ];
+    });
     downloadCsvSafe(`medical_patients_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast({
       type: 'info',
       title: isAr ? 'تم التصدير' : isFr ? 'Export terminé' : 'Export Complete',
       message: isAr ? 'تم تصدير سجل المرضى' : 'Export du registre patient terminé',
     });
-  }, [sortedPatients, branchesById, currentBranch, language, isAr, isFr]);
+  }, [sortedPatients, crmCredentials, branchesById, currentBranch, language, isAr, isFr]);
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
@@ -686,6 +722,17 @@ export const MedicalPatientsView: React.FC<any> = () => {
             icon: <Download size={14} />,
             onClick: handleExportCSV,
           }}
+          bulkCustomActions={[
+            {
+              id: 'cr80_badges',
+              label: isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges',
+              icon: <QrCode size={14} />,
+              onClick: (ids) => {
+                const chosen = patients.filter((p) => ids.has(p.id));
+                if (chosen.length > 0) setBulkSmartPassPatients(chosen);
+              },
+            },
+          ]}
           onBulkDelete={(ids) => {
             runUndoBatch(
               {
@@ -1569,46 +1616,61 @@ export const MedicalPatientsView: React.FC<any> = () => {
         }}
       />
 
-      {smartPassPatient && (
-        <ClientSmartPassModal
-          isOpen={Boolean(smartPassPatient)}
-          onClose={() => setSmartPassPatient(null)}
-          locale={language as 'en' | 'fr' | 'ar'}
-          subject={{
-            id: smartPassPatient.id,
+      {(smartPassPatient || (bulkSmartPassPatients && bulkSmartPassPatients.length > 0)) && (() => {
+        const toSubject = (p: MedicalPatient): ClientSmartPassSubject => {
+          const activeCreds = crmCredentials.filter((c) => c.entityId === p.id && c.status === 'active');
+          return {
+            id: p.id,
             vertical: 'medical_clinic',
-            businessId: smartPassPatient.businessId,
-            branchName: resolveRecordBranch(smartPassPatient, branchesById, currentBranch, language).name,
-            fullName: smartPassPatient.fullName,
-            roleLabel: smartPassPatient.bloodGroup ? `PATIENT · ${smartPassPatient.bloodGroup}` : 'PATIENT EHR',
-            subtitle: `Chifa: ${smartPassPatient.chifaCardNumber || smartPassPatient.nationalId || '—'}`,
-            phone: smartPassPatient.phone,
-            codeNumber: smartPassPatient.chifaCardNumber || smartPassPatient.nationalId || smartPassPatient.id.slice(0, 12).toUpperCase(),
-            statusLabel: smartPassPatient.hasChifa100PercentAld ? '100% ALD' : 'CNAS 80%',
-          }}
-          credentials={crmCredentials.filter((c) => c.entityId === smartPassPatient.id && c.status === 'active')}
-          onBindCredential={async ({ type, value, label }) => {
-            upsertCrmCredential({
-              partyId: smartPassPatient.crmPartyId,
-              sourceVertical: 'medical_clinic',
-              entityId: smartPassPatient.id,
-              credentialType: type,
-              credentialValue: value,
-              label,
-            });
-          }}
-          onRevokeCredential={async (credIdOrType) => {
-            revokeCrmCredential(credIdOrType, 'Revoked from Patient Smart Pass');
-          }}
-          showToast={(msg) =>
-            showToast({
-              type: 'info',
-              title: 'Patient Smart Pass',
-              message: msg,
-            })
-          }
-        />
-      )}
+            businessId: p.businessId,
+            branchName: resolveRecordBranch(p, branchesById, currentBranch, language).name,
+            fullName: p.fullName,
+            roleLabel: p.bloodGroup ? `PATIENT · ${p.bloodGroup}` : 'PATIENT EHR',
+            subtitle: `Chifa: ${p.chifaCardNumber || p.nationalId || '—'}`,
+            phone: p.phone,
+            codeNumber: p.chifaCardNumber || p.nationalId || p.id.slice(0, 12).toUpperCase(),
+            qrToken: activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue,
+            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
+            nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
+            statusLabel: p.hasChifa100PercentAld ? '100% ALD' : 'CNAS 80%',
+          };
+        };
+        const primaryPatient = smartPassPatient || bulkSmartPassPatients![0];
+        const batchSubjects = bulkSmartPassPatients ? bulkSmartPassPatients.map(toSubject) : undefined;
+        return (
+          <ClientSmartPassModal
+            isOpen={Boolean(smartPassPatient || bulkSmartPassPatients)}
+            onClose={() => {
+              setSmartPassPatient(null);
+              setBulkSmartPassPatients(null);
+            }}
+            locale={language as 'en' | 'fr' | 'ar'}
+            subject={toSubject(primaryPatient)}
+            subjects={batchSubjects}
+            credentials={crmCredentials.filter((c) => c.entityId === primaryPatient.id && c.status === 'active')}
+            onBindCredential={async ({ type, value, label }) => {
+              upsertCrmCredential({
+                partyId: primaryPatient.crmPartyId,
+                sourceVertical: 'medical_clinic',
+                entityId: primaryPatient.id,
+                credentialType: type,
+                credentialValue: value,
+                label,
+              });
+            }}
+            onRevokeCredential={async (credIdOrType) => {
+              revokeCrmCredential(credIdOrType, 'Revoked from Patient Smart Pass');
+            }}
+            showToast={(msg) =>
+              showToast({
+                type: 'info',
+                title: 'Patient Smart Pass',
+                message: msg,
+              })
+            }
+          />
+        );
+      })()}
     </div>
   );
 };

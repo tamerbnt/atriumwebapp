@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, Printer, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Printer, AlertTriangle, Download, FileCode2, Share2 } from 'lucide-react';
 import { FiscalProfile, StaffPayrollSlipRecord } from '../../../types/index';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { numberToAlgerianWords } from '../../../utils/algerianPayroll';
@@ -11,6 +11,15 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
+import { IsoQrSvg, StandardBarcodeSvg } from '../autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface PayslipPrintModalProps {
   isOpen: boolean;
@@ -56,8 +65,66 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
+  const [signedSlipToken, setSignedSlipToken] = useState<string>('');
+  const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !slip) return;
+    let active = true;
+    void signAutoIdWithServer({
+      tokenType: 'staff',
+      businessId: slip.businessId || 'default',
+      entityId: slip.receiptNumber || slip.id,
+      subjectId: slip.staffId,
+      issuerName: resolvedBusinessName,
+    }).then((res) => {
+      if (active && res.ok && res.token) {
+        setSignedSlipToken(res.token);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, slip, resolvedBusinessName]);
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const slipVerifyUrl = slip
+    ? buildVerificationUrl(
+        signedSlipToken || `ATRIUM:STF:${slip.receiptNumber || slip.id}:${slip.staffId}`
+      )
+    : '';
+
+  const buildSlipCardParams = () => ({
+    title: slip?.staffFullName || 'Payslip',
+    subtitle: `${resolvedBusinessName} · ${slip?.periodLabel || ''}`,
+    badgeText: slip?.receiptNumber || 'PAYSLIP',
+    metaLines: [
+      `Matricule: ${slip?.matricule || '—'}`,
+      `Net à Payer: ${(slip?.netAPayer || 0).toLocaleString()} DZD`,
+      `Mode: ${paymentMethodLabel}`,
+      `Date: ${slip?.paidDate || new Date().toISOString().slice(0, 10)}`,
+    ],
+    qrValue: slipVerifyUrl,
+    barcodeValue: slip?.receiptNumber || slip?.id || 'PAYSLIP',
+    footerText: slipVerifyUrl,
+  });
+
+  const handleExportPng = async () => {
+    if (!slip) return;
+    const blob = await renderCardOrLabelPngBlob(buildSlipCardParams());
+    downloadBlobFile(blob, `payslip-${slip.receiptNumber || slip.id}.png`);
+  };
+
+  const handleExportSvg = () => {
+    if (!slip) return;
+    const svg = exportCompositeCardSvgMarkup(buildSlipCardParams());
+    downloadBlobFile(
+      new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+      `payslip-${slip.receiptNumber || slip.id}.svg`
+    );
   };
 
   const amountInWords = slip ? numberToAlgerianWords(slip.netAPayer, language) : '';
@@ -95,6 +162,7 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
     <KineticModalShell
       isOpen={isOpen && Boolean(rawSlip)}
       onClose={onClose}
+      isPrintModal={true}
       maxWidthClass="max-w-3xl"
       zIndexClass="z-[9990]"
       scrimClassName="bg-black/60"
@@ -142,7 +210,16 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-[var(--s3,12px)]">
+            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+              <AtriumButton variant="secondary" size="sm" onClick={() => void handleExportPng()} icon={<Download className="w-3.5 h-3.5" />}>
+                PNG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" onClick={handleExportSvg} icon={<FileCode2 className="w-3.5 h-3.5" />}>
+                SVG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="sm" onClick={() => setShareOpen(true)} icon={<Share2 className="w-3.5 h-3.5" />}>
+                {L('Share', 'Partager', 'مشاركة')}
+              </AtriumButton>
               <AtriumButton onClick={handlePrint} icon={<Printer className="w-4 h-4" strokeWidth={1.5} />}>
                 <span>{L('Print Payslip', 'Imprimer le Bulletin', 'طباعة القسيمة')}</span>
               </AtriumButton>
@@ -393,8 +470,8 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
               </div>
             </div>
 
-            {/* Signatures */}
-            <div className="grid grid-cols-2 gap-[var(--s7,32px)] pt-[var(--s4,16px)] border-t border-black/[0.12] t-cap">
+            {/* Signatures + Cryptographic Auto-ID Verification Stamp */}
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-4 pt-[var(--s4,16px)] border-t border-black/[0.12] t-cap items-end">
               <div className="h-20 flex flex-col justify-between text-start">
                 <span className="font-semibold text-[#1B1917]">{L('Employer Stamp & Signature:', "Cachet & Signature de l'Employeur :", 'ختم وتوقيع رب العمل:')}</span>
                 <span className="italic text-[#5E5852]">{L('[Electronically validated by Management]', '[Document validé électroniquement par la Direction]', '[وثيقة مصادق عليها إلكترونياً من الإدارة]')}</span>
@@ -403,9 +480,32 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 <span className="font-semibold text-[#1B1917]">{L('Employee Signature:', 'Signature du Salarié :', 'توقيع الأجير:')}</span>
                 <span className="italic text-[#5E5852]">{L('For receipt and acceptance', 'Pour acquit et acceptation', 'للاستلام والموافقة')}</span>
               </div>
+              <div className="flex flex-col items-center gap-1 p-1.5 border border-black/15 rounded-lg bg-white shrink-0">
+                <IsoQrSvg value={slipVerifyUrl} className="w-16 h-16" />
+                <span className="text-[9px] font-mono text-[#5E5852]">{slip.receiptNumber}</span>
+              </div>
+            </div>
+            <div className="pt-2 border-t border-black/[0.08]">
+              <StandardBarcodeSvg value={slip.receiptNumber || slip.id} format="code128" height={28} />
             </div>
           </div>
         </div>
+      )}
+
+      {slip && (
+        <ShareArtifactModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          language={(isAr ? 'ar' : isEn ? 'en' : 'fr')}
+          title={`${L('Payslip', 'Bulletin de Paie', 'كشف الراتب')} · ${slip.staffFullName}`}
+          subtitle={`${resolvedBusinessName} · ${slip.periodLabel}`}
+          shareText={`${resolvedBusinessName}\n${L('Payslip', 'Bulletin de Paie', 'كشف الراتب')}: ${slip.receiptNumber}\n${slip.staffFullName} (${slip.matricule})\n${L('Net to Pay', 'Net à Payer', 'الصافي للدفع')}: ${slip.netAPayer.toLocaleString()} DZD`}
+          verifyUrl={slipVerifyUrl}
+          qrValue={slipVerifyUrl}
+          pngBlobFactory={() => renderCardOrLabelPngBlob(buildSlipCardParams())}
+          svgMarkup={exportCompositeCardSvgMarkup(buildSlipCardParams())}
+          filenameBase={`payslip-${slip.receiptNumber || slip.id}`}
+        />
       )}
     </KineticModalShell>
   );

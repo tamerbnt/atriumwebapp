@@ -392,7 +392,10 @@ describe('Phase 6 — Enterprise 16-Category CRM & End-to-End Auto-ID', () => {
         selectedProperty={prop}
       />
     );
-    expect(visitHtml).toContain('ATRIUM:VISITE:prop_test_1:guest');
+    expect(visitHtml).toContain('verify=ATRIUM%3ACERT%3AVISITE%3Aprop_test_1%3Aguest');
+    expect(visitHtml).toContain('PNG');
+    expect(visitHtml).toContain('SVG');
+    expect(visitHtml).toContain('Partager');
 
     const dgp: ContractorDgp = {
       id: 'dgp_p6',
@@ -440,7 +443,7 @@ describe('Phase 6 — Enterprise 16-Category CRM & End-to-End Auto-ID', () => {
     const dgpHtml = renderToStaticMarkup(
       <ContractorDecomptePrintModal isOpen={true} onClose={() => {}} dgp={dgp} project={proj} />
     );
-    expect(dgpHtml).toContain('ATRIUM:DGP:DGP-2026-04:CHANT-ALG-2026');
+    expect(dgpHtml).toContain('verify=ATRIUM%3AINV%3ADGP%3ADGP-2026-04%3ACHANT-ALG-2026');
     expect(dgpHtml).toContain('[CODE128]');
 
     const ticket: AgriWeighbridgeTicket = {
@@ -474,7 +477,28 @@ describe('Phase 6 — Enterprise 16-Category CRM & End-to-End Auto-ID', () => {
     const weighHtml = renderToStaticMarkup(
       <AgriWeighbridgePrintModal isOpen={true} onClose={() => {}} ticket={ticket} />
     );
-    expect(weighHtml).toContain('ATRIUM:PES:PES-2026-077:04521-120-09');
+    expect(weighHtml).toContain('verify=ATRIUM%3ACERT%3APES%3APES-2026-077%3A04521-120-09');
     expect(weighHtml).toContain('[CODE128]');
   });
+
+  it('renders PublicVerifyScreen with privacy-safe reference masking, export actions, and zero PHI/PII leakage', async () => {
+    const { PublicVerifyScreen } = await import('../../components/common/autoid/PublicVerifyScreen');
+    const html = renderToStaticMarkup(
+      <PublicVerifyScreen
+        rawToken="ATRIUM:RX:ord_8812345:pat_99"
+        language="en"
+        isAuthenticated={true}
+        onContinueToApp={() => {}}
+        onOpenInWorkspace={() => {}}
+      />
+    );
+    expect(html).toContain('ATRIUM AUTO-ID VERIFICATION');
+    expect(html).toContain('Medical Prescription');
+    expect(html).toContain('PNG');
+    expect(html).toContain('SVG');
+    expect(html).toContain('Copy link');
+    expect(html).toContain('Open in workspace');
+    expect(html).not.toContain('ord_8812345');
+  });
 });
+

@@ -25,6 +25,8 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
   selectCurrentCrmPartiesFromState,
+  selectCurrentCrmCredentialsFromState,
+  selectCurrentMembersFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
 import { SalonChairStation } from '../../../types/index';
@@ -68,6 +70,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     currentBranch,
     currentBusiness,
     crmParties,
+    crmCredentials,
+    members,
     salonChairStations,
     language,
     isSyncing,
@@ -83,6 +87,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       currentBranch: selectCurrentBranchFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       crmParties: selectCurrentCrmPartiesFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
+      members: selectCurrentMembersFromState(s),
       salonChairStations: selectCurrentSalonChairStationsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
@@ -213,21 +219,37 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   );
 
   useEffect(() => {
-    if (appointments.length === 0) return;
-    registerScanLookupEntries(
-      appointments.map((a) => ({
-        keys: [a.clientId, a.id, a.clientPhone],
+    const entries: Array<{ keys: (string | undefined)[]; hit: any }> = appointments.map((a) => ({
+      keys: [a.clientId, a.id, a.clientPhone],
+      hit: {
+        kind: 'client',
+        id: a.clientId || a.id,
+        vertical: 'appointment_service',
+        label: a.clientName,
+        subtitle: a.serviceName || a.clientPhone,
+        tokenValue: a.clientId || a.id,
+      },
+    }));
+    members.forEach((m) => {
+      const credKeys = crmCredentials
+        .filter((c) => c.entityId === m.id && c.status === 'active')
+        .map((c) => c.credentialValue);
+      entries.push({
+        keys: [m.id, m.cardId, m.cardNumber, m.qrToken, m.rfidUid, m.phoneNumber, ...credKeys],
         hit: {
           kind: 'client',
-          id: a.clientId || a.id,
+          id: m.id,
           vertical: 'appointment_service',
-          label: a.clientName,
-          subtitle: a.serviceName || a.clientPhone,
-          tokenValue: a.clientId || a.id,
+          label: m.fullName,
+          subtitle: m.phoneNumber || m.email,
+          tokenValue: m.id,
         },
-      }))
-    );
-  }, [appointments]);
+      });
+    });
+    if (entries.length > 0) {
+      registerScanLookupEntries(entries);
+    }
+  }, [appointments, members, crmCredentials]);
 
   useEffect(() => {
     return subscribeScanBus((event) => {

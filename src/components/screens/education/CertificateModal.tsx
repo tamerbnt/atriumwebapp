@@ -7,6 +7,7 @@ import {
   GraduationCap,
   RefreshCw,
   Ban,
+  Share2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -22,6 +23,15 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface CertificateModalProps {
   isOpen?: boolean;
@@ -78,6 +88,8 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   );
   const [isRevokeInputOpen, setIsRevokeInputOpen] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+  const [signedCertToken, setSignedCertToken] = useState<string | null>(null);
   const retainedExistingCert = useRetainedModalValue(isOpen ? existingCert ?? null : null);
 
   useEffect(() => {
@@ -117,6 +129,35 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
 
   const activeCert = previewCert || (isOpen ? existingCert : retainedExistingCert);
 
+  useEffect(() => {
+    setSignedCertToken(null);
+    if (!isOpen || !activeCert) return;
+    let cancelled = false;
+    signAutoIdWithServer({
+      tokenType: 'cert',
+      businessId: currentBusiness?.id || 'biz_edu',
+      entityId: activeCert.id,
+      subjectId: activeCert.certificateNumber,
+      issuerName: defaultOrgName,
+    })
+      .then((res) => {
+        if (!cancelled && res.token) setSignedCertToken(res.token);
+      })
+      .catch(() => {
+        /* fallback to deterministic verification token */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, activeCert?.id, activeCert?.certificateNumber, currentBusiness?.id, defaultOrgName]);
+
+  const certVerifyUrl = activeCert
+    ? buildVerificationUrl(
+        signedCertToken ||
+          `ATRIUM:CERT:${activeCert.certificateNumber}:${activeCert.verificationHash || activeCert.id}`
+      )
+    : '';
+
   const handleReissue = () => {
     if (!activeCert) return;
     const reissued = reissueEduCertificate(activeCert.id);
@@ -146,7 +187,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   const isRevoked = activeCert?.status === 'revoked';
 
   return (
-    <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-4xl" zIndexClass="z-[9990]">
+    <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-4xl" zIndexClass="z-[9990]">
       <div
         data-sq="panel"
         data-sq-border="solid"
@@ -193,14 +234,62 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               </>
             )}
             {activeCert && (
-              <Button
-                tone="soft"
-                size={36}
-                leading={<Printer size={14} />}
-                onClick={handlePrint}
-              >
-                {t('edu_cert_print')}
-              </Button>
+              <>
+                <Button
+                  tone="soft"
+                  size={32}
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: activeCert.studentName,
+                      subtitle: `${activeCert.courseTitle} · #${activeCert.certificateNumber}`,
+                      badgeText: isRevoked ? 'REVOKED' : `${activeCert.honors || 'Verified'}`,
+                      metaLines: [`${activeCert.issueDate} · ${activeCert.verificationHash}`],
+                      qrValue: certVerifyUrl,
+                      barcodeValue: activeCert.certificateNumber,
+                      barcodeFormat: 'code128',
+                      footerText: defaultOrgName,
+                    });
+                    downloadBlobFile(blob, `certificat-${activeCert.certificateNumber}.png`);
+                  }}
+                >
+                  PNG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={32}
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: activeCert.studentName,
+                      subtitle: `${activeCert.courseTitle} · #${activeCert.certificateNumber}`,
+                      badgeText: isRevoked ? 'REVOKED' : `${activeCert.honors || 'Verified'}`,
+                      metaLines: [`${activeCert.issueDate} · ${activeCert.verificationHash}`],
+                      qrValue: certVerifyUrl,
+                      barcodeValue: activeCert.certificateNumber,
+                      barcodeFormat: 'code128',
+                      footerText: defaultOrgName,
+                    });
+                    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `certificat-${activeCert.certificateNumber}.svg`);
+                  }}
+                >
+                  SVG
+                </Button>
+                <Button
+                  tone="soft"
+                  size={32}
+                  leading={<Share2 size={14} />}
+                  onClick={() => setShareOpen(true)}
+                >
+                  {L('Share', 'Partager', 'مشاركة')}
+                </Button>
+                <Button
+                  tone="soft"
+                  size={36}
+                  leading={<Printer size={14} />}
+                  onClick={handlePrint}
+                >
+                  {t('edu_cert_print')}
+                </Button>
+              </>
             )}
             <button
               type="button"
@@ -330,7 +419,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               </div>
             </form>
           ) : (
-            <div className="printable-document preserve-border max-w-2xl mx-auto p-8 rounded-[var(--r-card,16px)] border-4 border-double border-[#d4522f]/40 bg-gradient-to-br from-[#FDF4F0]/40 via-white to-[#FDF4F0]/20 shadow-xl relative overflow-hidden">
+            <div className="printable-document print-format-a4 preserve-border max-w-2xl mx-auto p-8 rounded-[var(--r-card,16px)] border-4 border-double border-[#d4522f]/40 bg-gradient-to-br from-[#FDF4F0]/40 via-white to-[#FDF4F0]/20 shadow-xl relative overflow-hidden">
               {isRevoked && (
                 <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-20 opacity-20">
                   <span className="text-5xl font-black uppercase tracking-[0.25em] -rotate-12 text-rose-700 border-4 border-rose-700 px-6 py-2 rounded-xl">
@@ -386,7 +475,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                   </div>
                 )}
 
-                <div className="pt-8 grid grid-cols-1 sm:grid-cols-2 gap-8 border-t border-[#d4522f]/20 mt-8 text-start">
+                <div className="pt-8 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end border-t border-[#d4522f]/20 mt-8 text-start">
                   <div>
                     <div className="t-small font-semibold text-black">
                       {activeCert.signatoryName}
@@ -396,6 +485,15 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                     </div>
                     <div className="t-cap text-black/55 mt-1">
                       {t('edu_cert_date_issued')} {activeCert.issueDate}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-1.5">
+                    <div className="p-1.5 rounded-lg bg-white border border-black/15">
+                      <IsoQrSvg value={certVerifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+                    </div>
+                    <div className="w-28">
+                      <StandardBarcodeSvg value={activeCert.certificateNumber} format="code128" height={20} className="w-full h-5" />
                     </div>
                   </div>
 
@@ -416,6 +514,24 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           )}
         </div>
       </div>
+
+      {activeCert && shareOpen && (
+        <ShareArtifactModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          language={language}
+          title={`${t('edu_cert_doc_title')} — ${activeCert.studentName}`}
+          subtitle={`${activeCert.courseTitle} · #${activeCert.certificateNumber}`}
+          shareText={`${defaultOrgName} — ${activeCert.studentName} (${activeCert.courseTitle}) · #${activeCert.certificateNumber}`}
+          verifyUrl={certVerifyUrl}
+          qrValue={certVerifyUrl}
+          filenameBase={`certificat-${activeCert.certificateNumber}`}
+          onOpenPrintPdf={() => {
+            setShareOpen(false);
+            handlePrint();
+          }}
+        />
+      )}
     </KineticModalShell>
   );
 };

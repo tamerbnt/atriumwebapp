@@ -1,5 +1,5 @@
-import React from 'react';
-import { Printer, X, Download, ShieldCheck, Milk, Building2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Printer, X, Download, ShieldCheck, Milk, FileCode2, Share2 } from 'lucide-react';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -11,6 +11,15 @@ import { formatMoney } from '../../../utils/rules';
 import { AgriMilkingRecord, AgriDairyCow } from '../../../types';
 import { Button } from '@/atrium/core';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface OnilBordereauPrintModalProps {
   isOpen: boolean;
@@ -32,37 +41,101 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	  shallowEqualObjects
 	);
 	const isAr = language === "ar";
+	const [signedToken, setSignedToken] = useState("");
+	const [shareOpen, setShareOpen] = useState(false);
 	const totalGrossLiters = milkingRecords.reduce((acc, m) => acc + m.totalTankLiters, 0);
 	const totalRejectedLiters = milkingRecords.reduce((acc, m) => acc + m.rejectedWithholdingLiters, 0);
 	const totalConformingLiters = milkingRecords.reduce((acc, m) => acc + m.conformingLiters, 0);
 	const totalSubsidyDzd = milkingRecords.reduce((acc, m) => acc + m.onilTotalSubsidyDzd, 0);
+	const bordereauRef = `ONIL-${currentBusiness?.id?.slice(0, 6).toUpperCase() || "AGRI"}-${milkingRecords[0]?.sessionDate?.slice(0, 7) || new Date().toISOString().slice(0, 7)}`;
+
+	useEffect(() => {
+		let cancelled = false;
+		if (!isOpen) {
+			setSignedToken("");
+			return;
+		}
+		const fallback = `ATRIUM:CERT:ONIL:${bordereauRef}:${totalConformingLiters}`;
+		setSignedToken(fallback);
+		void signAutoIdWithServer({
+			tokenType: "cert",
+			businessId: currentBusiness?.id || "atrium",
+			entityId: bordereauRef,
+			subjectId: `${totalConformingLiters}L`,
+			issuerName: currentBusiness?.name,
+		}).then((res) => {
+			if (!cancelled && res.ok && res.token) {
+				setSignedToken(res.token);
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [isOpen, bordereauRef, totalConformingLiters, currentBusiness?.id, currentBusiness?.name]);
+
 	const handlePrint = () => {
 		window.print();
 	};
+	const verifyUrl = buildVerificationUrl(signedToken || `ATRIUM:CERT:ONIL:${bordereauRef}:${totalConformingLiters}`);
+	const buildCardParams = () => ({
+		title: `Bordereau ONIL ${bordereauRef}`,
+		subtitle: currentBusiness?.name || "ÉLEVAGE LAITIER · ONIL",
+		badgeText: formatMoney(totalSubsidyDzd),
+		metaLines: [
+			`Sessions: ${milkingRecords.length} · Vaches: ${dairyCows.length}`,
+			`Volume conforme: ${totalConformingLiters} L`,
+			`Subvention ONIL: ${formatMoney(totalSubsidyDzd)}`,
+		],
+		qrValue: verifyUrl,
+		barcodeValue: bordereauRef,
+		barcodeFormat: "code128" as const,
+		footerText: verifyUrl,
+	});
+	const handleDownloadPng = async () => {
+		const blob = await renderCardOrLabelPngBlob(buildCardParams());
+		downloadBlobFile(blob, `${bordereauRef}.png`);
+	};
+	const handleDownloadSvg = () => {
+		const svg = exportCompositeCardSvgMarkup(buildCardParams());
+		downloadBlobFile(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), `${bordereauRef}.svg`);
+	};
+
 	return (
-<KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-3xl" zIndexClass="z-[9990]" scrimClassName="bg-black/60">
-<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none">
-<div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+<>
+<KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
+<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
+<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Milk size={22} /></div>
 <h2 className="t-card font-semibold text-black dark:text-white">
 {isAr ? "جدول تسليم الحليب الطازج - ملف الدعم الوطني ONIL" : "Bordereau Officiel de Livraison de Lait Cru (Subvention ONIL)"}
 </h2>
 </div>
-<div className="flex items-center gap-2">
+<div className="flex flex-wrap items-center gap-1.5">
+<Button tone="soft" size={32} onClick={() => void handleDownloadPng()} leading={<Download size={13} />}>PNG</Button>
+<Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={13} />}>SVG</Button>
+<Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={13} />}>{isAr ? "مشاركة" : "Partager"}</Button>
 <Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={15} />}>{isAr ? "طباعة الوثيقة الرسمية" : "Imprimer Bordereau"}</Button>
 <button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
 </div>
 </div>
 <div className="printable-document bg-white text-black p-8 rounded-[var(--r-card,16px)] border border-black/[0.14] shadow-xs space-y-6 font-sans t-cap print:m-0 print:p-0 print:border-none print:shadow-none">
-<div className="text-center space-y-1 pb-4 border-b border-black/[0.14]">
+<div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-black/[0.14]">
+<div className="space-y-1 flex-1 min-w-[260px]">
 <p className="font-semibold t-small tracking-wide">الجمهورية الجزائرية الديمقراطية الشعبية</p>
 <p className="t-cap text-black/75">RÉPUBLIQUE ALGÉRIENNE DÉMOCRATIQUE ET POPULAIRE</p>
 <p className="t-small text-black/75 font-semibold pt-1">
 وزارة الفلاحة والتنمية الريفية · الديوان الوطني المهني المشترك للحليب ومشتقاته (ONIL)
 </p>
 <h2 className="t-card font-semibold text-black pt-2 rtl:normal-case rtl:tracking-normal">BORDEREAU MENSUEL DE LIVRAISON DE LAIT CRU DE VACHE</h2>
-<p className="t-small font-semibold text-black/75">Dispositif de Soutien à la Production Nationale · Campagne 2026</p>
+<p className="t-small font-semibold text-black/75">Dispositif de Soutien à la Production Nationale · {bordereauRef}</p>
+<div className="w-48 pt-1 bg-white">
+<StandardBarcodeSvg value={bordereauRef} format="code128" height={24} className="w-full h-6" />
+</div>
+</div>
+<div className="p-1.5 rounded-lg border border-black/15 bg-white shrink-0">
+<IsoQrSvg value={verifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+</div>
 </div>
 <div className="grid grid-cols-2 gap-4 p-4 rounded-[var(--r-ctl,12px)] bg-neutral-50 border border-black/[0.09] t-cap">
 <div className="space-y-2">
@@ -185,5 +258,20 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 </div>
 </div>
 </KineticModalShell>
+<ShareArtifactModal
+isOpen={shareOpen}
+onClose={() => setShareOpen(false)}
+language={language as "fr" | "en" | "ar"}
+title={`Bordereau ONIL ${bordereauRef}`}
+subtitle={`${currentBusiness?.name || "Exploitation"} · ${totalConformingLiters} L`}
+shareText={`Bordereau ONIL ${bordereauRef}\nVolume conforme: ${totalConformingLiters} L\nPrime ONIL (12 DA/L): ${formatMoney(totalSubsidyDzd)}`}
+verifyUrl={verifyUrl}
+qrValue={verifyUrl}
+pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+filenameBase={bordereauRef.toLowerCase()}
+onOpenPrintPdf={handlePrint}
+/>
+</>
 	);
 };

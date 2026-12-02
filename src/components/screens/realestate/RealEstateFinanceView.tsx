@@ -27,6 +27,11 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { NotarySimulatorModal } from './NotarySimulatorModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import {
+  buildVerificationUrl,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -190,6 +195,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
       const fee = Math.round(lease.monthlyRentDzd * 0.1);
       const net = lease.monthlyRentDzd - fee;
       const isSettled = settledBailleurIds.includes(lease.id);
+      const token = `ATRIUM:INV:QTC:${lease.id}:${lease.leaseNumber || lease.id.slice(0, 8)}`;
       return {
         id: `qtc_${lease.id}`,
         title: `${isAr ? 'وصل إيجار وكشف حساب المالك' : 'Quittance de Loyer & Décompte Bailleur'}`,
@@ -209,6 +215,10 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         ],
         signatureLeft: isAr ? 'توقيع المستأجر / المالك' : 'Signature Client / Bailleur',
         signatureRight: isAr ? 'ختم الوكالة' : 'Cachet Agence',
+        qrValue: token,
+        verifyUrl: buildVerificationUrl(token),
+        barcodeValue: lease.leaseNumber || lease.id.slice(0, 12).toUpperCase(),
+        barcodeFormat: 'code128',
       };
     },
     [settledBailleurIds, isAr, language]
@@ -984,6 +994,36 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         title={sharePayload?.title || ''}
         subtitle={sharePayload?.subtitle}
         shareText={sharePayload?.text || ''}
+        verifyUrl={sharePayload?.printPage.verifyUrl}
+        qrValue={sharePayload?.printPage.verifyUrl}
+        pngBlobFactory={
+          sharePayload
+            ? () =>
+                renderCardOrLabelPngBlob({
+                  title: sharePayload.title,
+                  subtitle: sharePayload.subtitle,
+                  badgeText: sharePayload.printPage.badgeText,
+                  qrValue: sharePayload.printPage.verifyUrl,
+                  barcodeValue: sharePayload.printPage.barcodeValue,
+                  barcodeFormat: 'code128',
+                  footerText: sharePayload.printPage.verifyUrl,
+                })
+            : undefined
+        }
+        svgMarkup={
+          sharePayload
+            ? exportCompositeCardSvgMarkup({
+                title: sharePayload.title,
+                subtitle: sharePayload.subtitle,
+                badgeText: sharePayload.printPage.badgeText,
+                qrValue: sharePayload.printPage.verifyUrl,
+                barcodeValue: sharePayload.printPage.barcodeValue,
+                barcodeFormat: 'code128',
+                footerText: sharePayload.printPage.verifyUrl,
+              })
+            : undefined
+        }
+        filenameBase={sharePayload?.printPage.id || 'quittance'}
         onOpenPrintPdf={sharePayload ? () => setPrintPage(sharePayload.printPage) : undefined}
       />
 

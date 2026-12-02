@@ -9,6 +9,9 @@ import {
   X,
   Check,
   AlertTriangle,
+  Tag,
+  Printer,
+  Share2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -24,6 +27,14 @@ import { formatMoney } from '../../../utils/rules';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { useGarageData, SparePart } from './garageData';
 import { AutoGaragePurchasingPanel } from './AutoGaragePurchasingPanel';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
@@ -146,6 +157,21 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   const [inspectorNotes, setInspectorNotes] = useState('');
   const [bulkRestockParts, setBulkRestockParts] = useState<SparePart[] | null>(null);
   const [bulkRestockQty, setBulkRestockQty] = useState<string>('5');
+  const [labelTargets, setLabelTargets] = useState<BarcodeLabelTarget[] | null>(null);
+  const [sharePart, setSharePart] = useState<SparePart | null>(null);
+
+  const partToLabelTarget = useCallback((p: SparePart): BarcodeLabelTarget => {
+    const code = (p.oemReference || p.sku || p.id).trim();
+    return {
+      code,
+      productName: p.name,
+      sku: p.sku,
+      subtitle: `${p.category} · ${p.locationBin || 'Magasin'}`,
+      priceDzd: p.sellingPriceDzd,
+      tokenType: 'product',
+      verifyToken: `ATRIUM:PART:${p.sku}:${p.id}`,
+    };
+  }, []);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -378,9 +404,12 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       'Seuil Min',
       'Prix Achat DZD',
       'Prix Vente DZD',
+      'Auto-ID Code',
+      'Verification Link',
     ];
     const rows = sortedParts.map((p) => {
       const branchInfo = resolveRecordBranch(p, branchesById, currentBranch, language);
+      const token = `ATRIUM:PART:${p.sku}:${p.id}`;
       return [
         p.sku,
         p.name,
@@ -391,6 +420,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         String(p.minThreshold),
         String(p.buyingPriceDzd),
         String(p.sellingPriceDzd),
+        p.oemReference || p.sku,
+        buildVerificationUrl(token),
       ];
     });
     downloadCsvSafe(`magasin_pieces_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -457,13 +488,19 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         onClick: () => handleQuickAddStock(p),
       },
       {
+        id: 'label',
+        label: isAr ? 'ملصق' : 'Étiquette',
+        icon: <Tag size={14} />,
+        onClick: () => setLabelTargets([partToLabelTarget(p)]),
+      },
+      {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Éditer',
         icon: <Edit size={14} />,
         onClick: () => openEditModal(p),
       },
     ],
-    [handleQuickAddStock, openEditModal, isAr]
+    [handleQuickAddStock, openEditModal, partToLabelTarget, isAr]
   );
 
   const getDetailActions = useCallback(
@@ -475,13 +512,19 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         onClick: () => handleQuickAddStock(p),
       },
       {
+        id: 'label',
+        label: isAr ? 'طباعة ملصق' : 'Étiquette Code',
+        icon: <Tag size={14} />,
+        onClick: () => setLabelTargets([partToLabelTarget(p)]),
+      },
+      {
         id: 'edit',
         label: isAr ? 'تعديل' : 'Modifier',
         icon: <Edit size={14} />,
         onClick: () => openEditModal(p),
       },
     ],
-    [handleQuickAddStock, openEditModal, isAr]
+    [handleQuickAddStock, openEditModal, partToLabelTarget, isAr]
   );
 
   const columns: ColumnDefinition<SparePart>[] = useMemo(
@@ -851,6 +894,19 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               setBulkRestockQty('5');
             },
           }}
+          bulkCustomActions={[
+            {
+              id: 'bulk-labels',
+              label: isAr ? 'ملصقات باركود' : isEn ? 'Print Labels' : 'Étiquettes Code',
+              icon: <Tag size={14} />,
+              onClick: (ids) => {
+                const resolved = resolveBatchSelection(Array.from(ids), sortedParts, (p) => p.id, 200);
+                if (resolved.selectedItems.length > 0) {
+                  setLabelTargets(resolved.selectedItems.map(partToLabelTarget));
+                }
+              },
+            },
+          ]}
           onBulkDelete={(ids) => {
             const count = ids.size;
             runUndoBatch(
@@ -898,6 +954,12 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               label: isAr ? 'إضافة (+5)' : 'Réappro (+5)',
               icon: <Plus size={14} />,
               onClick: () => handleQuickAddStock(p),
+            },
+            {
+              id: 'label',
+              label: isAr ? 'ملصق' : 'Étiquette',
+              icon: <Tag size={14} />,
+              onClick: () => setLabelTargets([partToLabelTarget(p)]),
             },
           ]}
         />
@@ -1020,6 +1082,12 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                       onClick: () => handleQuickAddStock(part),
                     },
                     {
+                      id: 'label',
+                      label: isAr ? 'ملصق' : 'Étiquette',
+                      icon: <Tag className="w-[18px] h-[18px]" />,
+                      onClick: () => setLabelTargets([partToLabelTarget(part)]),
+                    },
+                    {
                       id: 'edit',
                       label: isAr ? 'تعديل' : 'Modifier',
                       icon: <Edit className="w-[18px] h-[18px]" />,
@@ -1055,6 +1123,41 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                       : 'Noter les détails de conditionnement, références équivalentes OE...'
                   }
                 />
+              </InspectorSection>
+
+              <InspectorSection index={3} title={isAr ? 'الباركود وملصق الرف' : isEn ? 'Part Auto-ID & Label' : 'Auto-ID & Étiquette Rayon'}>
+                <InspectorCard>
+                  <div className="space-y-3 p-1">
+                    <div className="flex items-center gap-3">
+                      <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                        <IsoQrSvg
+                          value={buildVerificationUrl(`ATRIUM:PART:${part.sku}:${part.id}`)}
+                          sizePx={68}
+                          className="w-[68px] h-[68px]"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <StandardBarcodeSvg
+                          value={part.oemReference || part.sku}
+                          format={/^\d{13}$/.test(part.oemReference || part.sku) ? 'ean13' : 'code128'}
+                          height={28}
+                          className="w-full h-7"
+                        />
+                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                          {part.sku} · {part.locationBin}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                      <Button type="button" tone="soft" size={32} leading={<Printer size={13} />} onClick={() => setLabelTargets([partToLabelTarget(part)])}>
+                        {isAr ? 'ملصق (40×25)' : 'Étiquette 40×25'}
+                      </Button>
+                      <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setSharePart(part)}>
+                        {isAr ? 'مشاركة' : 'Partager'}
+                      </Button>
+                    </div>
+                  </div>
+                </InspectorCard>
               </InspectorSection>
             </>
           );
@@ -1520,6 +1623,63 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           </div>
         )}
       </KineticModalShell>
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(labelTargets)}
+        onClose={() => setLabelTargets(null)}
+        targets={labelTargets || []}
+        defaultFormat="40x25"
+      />
+
+      <ShareArtifactModal
+        isOpen={Boolean(sharePart)}
+        onClose={() => setSharePart(null)}
+        language={language}
+        title={sharePart ? `${sharePart.sku} · ${sharePart.name}` : ''}
+        subtitle={sharePart ? `${sharePart.category} · ${sharePart.locationBin}` : undefined}
+        shareText={
+          sharePart
+            ? `Pièce ${sharePart.name} (SKU: ${sharePart.sku}) — Prix: ${formatMoney(sharePart.sellingPriceDzd, language)} · Rayon: ${sharePart.locationBin}`
+            : ''
+        }
+        verifyUrl={sharePart ? buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`) : undefined}
+        qrValue={sharePart ? buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`) : undefined}
+        filenameBase={sharePart ? `piece-${sharePart.sku}` : 'piece-atelier'}
+        svgMarkup={
+          sharePart
+            ? exportCompositeCardSvgMarkup({
+                title: sharePart.name,
+                subtitle: `${sharePart.sku} · ${sharePart.locationBin}`,
+                badgeText: formatMoney(sharePart.sellingPriceDzd, language),
+                qrValue: buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`),
+                barcodeValue: sharePart.oemReference || sharePart.sku,
+                barcodeFormat: /^\d{13}$/.test(sharePart.oemReference || sharePart.sku) ? 'ean13' : 'code128',
+              })
+            : undefined
+        }
+        pngBlobFactory={
+          sharePart
+            ? () =>
+                renderCardOrLabelPngBlob({
+                  title: sharePart.name,
+                  subtitle: `${sharePart.sku} · ${sharePart.locationBin}`,
+                  badgeText: formatMoney(sharePart.sellingPriceDzd, language),
+                  qrValue: buildVerificationUrl(`ATRIUM:PART:${sharePart.sku}:${sharePart.id}`),
+                  barcodeValue: sharePart.oemReference || sharePart.sku,
+                  barcodeFormat: /^\d{13}$/.test(sharePart.oemReference || sharePart.sku) ? 'ean13' : 'code128',
+                })
+            : undefined
+        }
+        onOpenPrintPdf={
+          sharePart
+            ? () => {
+                const target = partToLabelTarget(sharePart);
+                setSharePart(null);
+                setLabelTargets([target]);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 };

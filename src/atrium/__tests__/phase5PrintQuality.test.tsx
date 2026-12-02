@@ -281,7 +281,7 @@ describe('Phase 5 Section 10 & 11 — Security, Entitlements & Print Quality', (
     expect(html).toContain('Monthly &quot;BI&quot; &amp; &lt;Report&gt;');
   });
 
-  it('enforces multi-page table pagination rules in src/index.css @media print', () => {
+  it('enforces multi-page table pagination and physical Auto-ID label/card rules in src/index.css @media print', () => {
     const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
     expect(css).toContain('@media print');
     expect(css).toContain('display: table-header-group !important;');
@@ -289,6 +289,38 @@ describe('Phase 5 Section 10 & 11 — Security, Entitlements & Print Quality', (
     expect(css).toContain('break-inside: avoid !important;');
     expect(css).toContain('@page a4');
     expect(css).toContain('.print-format-80mm');
+    expect(css).toContain('.print-format-cr80');
+    expect(css).toContain('.print-format-40x25');
+    expect(css).toContain('.print-format-50x30');
+    expect(css).toContain('.print-format-100x150');
+  });
+
+  it('renders PrintSheetModal Auto-ID QR, Code-128 barcode, and PNG/SVG/Share toolbar when verification metadata is supplied', () => {
+    const html = renderToStaticMarkup(
+      <PrintSheetModal
+        isOpen={true}
+        onClose={() => {}}
+        language="fr"
+        format="a4"
+        title="Quittance Certifiée"
+        pages={[
+          {
+            id: 'page_autoid',
+            title: 'Quittance N° QT-2026-01',
+            qrValue: 'https://erp.atrium.dz/?verify=ATRIUM%3AINV%3AQT-2026-01',
+            verifyUrl: 'https://erp.atrium.dz/?verify=ATRIUM%3AINV%3AQT-2026-01',
+            barcodeValue: 'QT-2026-01',
+            barcodeFormat: 'code128',
+            sections: [{ rows: [{ label: 'Total', value: '25 000 DA' }] }],
+          },
+        ]}
+      />
+    );
+    expect(html).toContain('[CODE128]');
+    expect(html).toContain('QT-2026-01');
+    expect(html).toContain('PNG');
+    expect(html).toContain('SVG');
+    expect(html).toContain('Partager');
   });
 
   it('neutralizes CSV formula-injection payloads in downloadCsvSafe and enforces license limits cleanly', () => {

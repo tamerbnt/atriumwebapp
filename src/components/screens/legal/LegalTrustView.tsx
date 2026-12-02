@@ -47,6 +47,7 @@ import {
 } from '../../../utils/legalRules';
 import { CashClosureModal } from '../../modals/CashClosureModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -456,7 +457,7 @@ export const LegalTrustView: React.FC<any> = () => {
       businessId: currentBusiness?.id || currentBranch?.businessId || '',
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
-      receiptNumber: `RC-2026-${Math.floor(200 + Math.random() * 800)}`,
+      receiptNumber: `RC-${new Date().getFullYear()}-${String(cashReceipts.length + 1).padStart(4, '0')}`,
       clientName: receiptClientName.trim(),
       matterTitle: receiptMatterTitle.trim() || 'Provision sur honoraires et diligences',
       totalHtDzd: ht,
@@ -522,6 +523,10 @@ export const LegalTrustView: React.FC<any> = () => {
             title: isAr ? `وصل قبض رقم ${rc.receiptNumber}` : `QUITTANCE DE VERSEMENT N° ${rc.receiptNumber}`,
             subtitle: rc.matterTitle,
             badgeText: 'Art. 317 Encaissé',
+            qrValue: buildVerificationUrl(`ATRIUM:RCPT:${rc.receiptNumber}`),
+            verifyUrl: buildVerificationUrl(`ATRIUM:RCPT:${rc.receiptNumber}`),
+            barcodeValue: rc.receiptNumber,
+            barcodeFormat: 'code128',
             sections: [
               {
                 heading: isAr ? 'بيانات الموكل' : 'Identification du Payeur',
@@ -1194,6 +1199,10 @@ export const LegalTrustView: React.FC<any> = () => {
                       id: 'notary-escrow-register',
                       title: isAr ? 'سجل حسابات الحراسة العقارية' : 'REGISTRE DES SÉQUESTRES NOTARIAUX',
                       subtitle: new Date().toISOString().split('T')[0],
+                      qrValue: buildVerificationUrl(`ATRIUM:ESCROW:REG:${new Date().toISOString().slice(0, 10)}`),
+                      verifyUrl: buildVerificationUrl(`ATRIUM:ESCROW:REG:${new Date().toISOString().slice(0, 10)}`),
+                      barcodeValue: `ESC-REG-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+                      barcodeFormat: 'code128',
                       sections: [
                         {
                           heading: isAr ? 'أرصدة المودعين' : 'Mandats en Cours',
@@ -1465,6 +1474,10 @@ export const LegalTrustView: React.FC<any> = () => {
                               title: `ORDRE DE VIREMENT SÉQUESTRE — ${esc.matterReference}`,
                               subtitle: `Bénéficiaire : ${esc.beneficiaryName}`,
                               badgeText: esc.isLocked ? 'Verrouillé' : 'Libéré',
+                              qrValue: buildVerificationUrl(`ATRIUM:ESCROW:${esc.matterReference}`),
+                              verifyUrl: buildVerificationUrl(`ATRIUM:ESCROW:${esc.matterReference}`),
+                              barcodeValue: esc.matterReference,
+                              barcodeFormat: 'code128',
                               sections: [
                                 {
                                   heading: 'Détails du Virement Trésor',
@@ -2842,6 +2855,10 @@ export const LegalTrustView: React.FC<any> = () => {
                     id: 'carpa-portfolio',
                     title: isAr ? 'كشف حسابات الودائع CARPA' : 'RELEVÉ DE PORTEFEUILLE SÉQUESTRE CARPA',
                     subtitle: new Date().toISOString().split('T')[0],
+                    qrValue: buildVerificationUrl(`ATRIUM:CARPA:REG:${new Date().toISOString().slice(0, 10)}`),
+                    verifyUrl: buildVerificationUrl(`ATRIUM:CARPA:REG:${new Date().toISOString().slice(0, 10)}`),
+                    barcodeValue: `CARPA-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`,
+                    barcodeFormat: 'code128',
                     sections: [
                       {
                         heading: isAr ? 'وضعية الحسابات' : 'Situation des Comptes Mandants',
@@ -3151,6 +3168,10 @@ export const LegalTrustView: React.FC<any> = () => {
                     (carpaMatterToPrint.trustEscrowBalanceDzd || 0) > 0
                       ? 'Sous Séquestre'
                       : 'Soldé',
+                  qrValue: buildVerificationUrl(`ATRIUM:CARPA:${carpaMatterToPrint.matterNumber}`),
+                  verifyUrl: buildVerificationUrl(`ATRIUM:CARPA:${carpaMatterToPrint.matterNumber}`),
+                  barcodeValue: carpaMatterToPrint.matterNumber,
+                  barcodeFormat: 'code128',
                   sections: [
                     {
                       heading: isAr ? 'بيانات الموكل والملف' : 'Identification du Mandat',

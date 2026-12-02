@@ -123,6 +123,7 @@ export interface AutoIdPayload {
   b: string;
   e: string;
   s?: string;
+  n?: string;
   iat: number;
   exp?: number;
 }
@@ -152,16 +153,33 @@ function signAutoIdToken(payload: AutoIdPayload): { token: string; signature: st
   };
 }
 
+function unwrapAutoIdToken(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/?') || trimmed.startsWith('?')) {
+    try {
+      const parsedUrl = new URL(trimmed, 'https://atrium.local');
+      const qp = parsedUrl.searchParams.get('verify');
+      if (qp && qp.trim()) return qp.trim();
+    } catch {
+      // fall back to trimmed raw string
+    }
+  }
+  return trimmed;
+}
+
 function verifyAutoIdToken(token: string): {
   valid: boolean;
   expired: boolean;
   payload: AutoIdPayload | null;
   reason?: string;
+  persistentKeyConfigured?: boolean;
 } {
-  if (!token || typeof token !== 'string') {
+  const cleanToken = unwrapAutoIdToken(token);
+  if (!cleanToken) {
     return { valid: false, expired: false, payload: null, reason: 'EMPTY_TOKEN' };
   }
-  const parts = token.trim().split(':');
+  const parts = cleanToken.split(':');
   if (parts.length !== 4 || parts[0] !== 'ATR' || parts[1] !== 'V1') {
     return { valid: false, expired: false, payload: null, reason: 'MALFORMED_PREFIX' };
   }
@@ -575,6 +593,7 @@ async function createApp() {
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
     const entityId = typeof body.entityId === 'string' ? body.entityId.trim() : '';
     const subjectId = typeof body.subjectId === 'string' ? body.subjectId.trim() : undefined;
+    const issuerName = typeof body.issuerName === 'string' ? body.issuerName.trim() : undefined;
     const ttlSeconds =
       typeof body.ttlSeconds === 'number' && Number.isFinite(body.ttlSeconds) && body.ttlSeconds > 0
         ? Math.round(body.ttlSeconds)
@@ -592,17 +611,33 @@ async function createApp() {
       b: businessId.slice(0, 64),
       e: entityId.slice(0, 96),
       ...(subjectId ? { s: subjectId.slice(0, 64) } : {}),
+      ...(issuerName ? { n: issuerName.slice(0, 80) } : {}),
       iat,
       ...(ttlSeconds ? { exp: iat + ttlSeconds } : {}),
     };
     const { token, signature } = signAutoIdToken(payload);
-    res.json({ ok: true, token, signature, payload });
+    const persistentKeyConfigured = Boolean(
+      process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
+    );
+    res.json({ ok: true, token, signature, payload, persistentKeyConfigured });
   });
 
   app.post('/api/autoid/verify', (req, res) => {
     const { token } = (req.body || {}) as { token?: string };
-    const result = verifyAutoIdToken(token || '');
-    res.json({ ok: true, ...result });
+    const result = verifyAutoIdToken(typeof token === 'string' ? token : '');
+    const persistentKeyConfigured = Boolean(
+      process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
+    );
+    res.json({ ok: true, ...result, persistentKeyConfigured });
+  });
+
+  app.get('/api/autoid/verify', (req, res) => {
+    const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
+    const result = verifyAutoIdToken(rawToken);
+    const persistentKeyConfigured = Boolean(
+      process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
+    );
+    res.json({ ok: true, ...result, persistentKeyConfigured });
   });
 
   if (!IS_PROD) {

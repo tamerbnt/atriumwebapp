@@ -15,6 +15,7 @@ import {
   BellRing,
   RefreshCw,
   X,
+  QrCode,
 } from 'lucide-react';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import {
@@ -23,6 +24,8 @@ import {
   selectCurrentMembersFromState,
   selectCurrentPlansFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
+  selectCurrentCrmCredentialsFromState,
   selectTerminologyFromState,
   selectSelectedMemberFromState,
   shallowEqualObjects,
@@ -44,6 +47,10 @@ import { centimesToDzd } from '../../../utils/money';
 import { collectAutoRenewalCandidates } from '../../../utils/membershipDepth';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { MemberSlideOverInspector } from './MemberSlideOverInspector';
+import {
+  ClientSmartPassModal,
+  type ClientSmartPassSubject,
+} from '../../common/autoid/ClientSmartPassModal';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen, SkeletonTable, SkeletonCardGrid } from '../../ui/skeleton/StructuralSkeletons';
@@ -127,12 +134,14 @@ interface PreparedMemberEntry {
 }
 
 export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, onEditMember }) => {
-  const { members, plans, branches, currentBranch, terminology } = useAtriumSelector(
+  const { members, plans, branches, currentBranch, currentBusiness, crmCredentials, terminology } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
       plans: selectCurrentPlansFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusiness: selectCurrentBusinessFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       terminology: selectTerminologyFromState(s),
     }),
     shallowEqualObjects
@@ -163,7 +172,12 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     shallowEqualObjects
   );
 
-  const { runAutoRenewalsForEligibleMembers, runReminderEngineScan } = useAtriumActions();
+  const {
+    runAutoRenewalsForEligibleMembers,
+    runReminderEngineScan,
+    upsertCrmCredential,
+    revokeCrmCredential,
+  } = useAtriumActions();
   const selectMember = selectMemberAction;
   const closeDetail = closeDetailAction;
   const addMember = addMemberAction;
@@ -196,6 +210,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [memberSortDir, setMemberSortDir] = useState<'asc' | 'desc'>('asc');
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isAutoRenewModalOpen, setIsAutoRenewModalOpen] = useState(false);
+  const [smartPassMember, setSmartPassMember] = useState<Member | null>(null);
+  const [batchBadgeMembers, setBatchBadgeMembers] = useState<Member[] | null>(null);
   const [panelInitialTab, setPanelInitialTab] = useState<'overview' | 'access' | 'billing'>('overview');
   const [isFilterPopoverOpen, setIsFilterPopoverOpen] = useState(false);
 
@@ -840,9 +856,24 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       setBranchFilter('All');
       if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
     };
+    const handleFocusMember = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { clientId?: string; entityId?: string } | undefined;
+      const targetId = detail?.clientId || detail?.entityId;
+      if (!targetId) return;
+      const hit = membersByIdRef.current.get(targetId);
+      if (!hit) return;
+      setSearchQuery('');
+      setStatusFilter('All');
+      setBranchFilter('All');
+      selectMember(hit.id);
+    };
     window.addEventListener('atrium-member-created', handleCreated);
-    return () => window.removeEventListener('atrium-member-created', handleCreated);
-  }, [statusFilter]);
+    window.addEventListener('atrium:focus-client-id', handleFocusMember);
+    return () => {
+      window.removeEventListener('atrium-member-created', handleCreated);
+      window.removeEventListener('atrium:focus-client-id', handleFocusMember);
+    };
+  }, [statusFilter, selectMember]);
 
   const handleInspectorSelectMember = useCallback(
     (m: Member) => selectMember(m.id),
@@ -977,6 +1008,9 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     const headers = [
       language === 'ar' ? 'الاسم الكامل' : language === 'fr' ? 'Nom complet' : 'Full Name',
       language === 'ar' ? 'معرف البطاقة' : language === 'fr' ? 'Identifiant carte' : 'Card ID',
+      'QR Token',
+      'RFID UID',
+      'NFC UID',
       language === 'ar' ? 'الباقة' : language === 'fr' ? 'Formule' : 'Plan',
       language === 'ar' ? 'الحالة' : language === 'fr' ? 'Statut' : 'Status',
       language === 'ar' ? 'الفرع' : language === 'fr' ? 'Branche' : 'Branch',
@@ -986,9 +1020,16 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     ];
     const rows = list.map((m) => {
       const branch = resolveRecordBranch(m, branchesById, currentBranch, language).name;
+      const mCreds = crmCredentials.filter((c) => c.entityId === m.id && c.status === 'active');
+      const qrVal = mCreds.find((c) => c.credentialType === 'qr')?.credentialValue || m.qrToken || '';
+      const rfidVal = mCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || m.rfidUid || '';
+      const nfcVal = mCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
       return [
         m.fullName,
-        m.cardId || '',
+        m.cardId || m.cardNumber || '',
+        qrVal,
+        rfidVal,
+        nfcVal,
         m.membershipPlanName || (language === 'ar' ? 'القياسية' : language === 'fr' ? 'Standard' : 'Standard'),
         localizeStatus(m.status, language),
         branch,
@@ -1002,7 +1043,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
       headers,
       rows
     );
-  }, [language, branchesById, currentBranch]);
+  }, [language, branchesById, currentBranch, crmCredentials]);
 
   const handleToggleKpiStatusFilter = useCallback((targetStatus: 'Active' | 'Expiring') => {
     setStatusFilter((prev) => (prev === targetStatus ? 'All' : targetStatus));
@@ -1041,6 +1082,12 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const getFanActions = useCallback(
     (m: Member): KineticRowFanAction[] => [
       {
+        id: 'smart_pass',
+        label: language === 'ar' ? `بطاقة ${m.fullName}` : `Smart Pass ${m.fullName}`,
+        icon: <QrCode className="w-[15px] h-[15px]" />,
+        onClick: () => setSmartPassMember(m),
+      },
+      {
         id: 'edit',
         label: `Modifier ${m.fullName}`,
         icon: <Edit className="w-[15px] h-[15px]" />,
@@ -1060,7 +1107,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         onClick: () => handleDeleteRow(m.id),
       },
     ],
-    [handleEditRow, handleMessageRow, handleDeleteRow]
+    [handleEditRow, handleMessageRow, handleDeleteRow, language]
   );
 
   const getDetailActions = useCallback(
@@ -1073,6 +1120,12 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           label: 'Ouvrir fiche',
           icon: <Eye className="w-3.5 h-3.5" />,
           onClick: () => handleOpenRowDetails(m.id),
+        },
+        {
+          id: 'smart_pass',
+          label: 'Smart Pass QR/NFC',
+          icon: <QrCode className="w-3.5 h-3.5" />,
+          onClick: () => setSmartPassMember(m),
         },
         {
           id: 'edit',
@@ -1277,6 +1330,16 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     language,
   ]);
 
+  const handleBulkBadges = useCallback(() => {
+    const ids = selectedMemberIdsRef.current;
+    const picked = Array.from(ids)
+      .map((id) => membersByIdRef.current.get(id))
+      .filter((m): m is Member => Boolean(m));
+    if (picked.length > 0) {
+      setBatchBadgeMembers(picked);
+    }
+  }, []);
+
   const bulkActions = useMemo<KineticBulkAction[]>(
     () => [
       {
@@ -1286,13 +1349,19 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         onClick: handleBulkRenew,
       },
       {
+        id: 'badges',
+        label: language === 'ar' ? 'بطاقات CR80' : language === 'fr' ? 'Badges CR80' : 'CR80 Badges',
+        icon: <QrCode className="w-4 h-4" />,
+        onClick: handleBulkBadges,
+      },
+      {
         id: 'archive',
         label: language === 'ar' ? 'أرشفة' : language === 'fr' ? 'Archiver' : 'Archive',
         icon: <Lock className="w-4 h-4" />,
         onClick: handleBulkArchive,
       },
     ],
-    [language, handleBulkRenew, handleBulkArchive]
+    [language, handleBulkRenew, handleBulkBadges, handleBulkArchive]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -1926,6 +1995,58 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           </div>
         </div>
       </KineticModalShell>
+
+      {(smartPassMember || (batchBadgeMembers && batchBadgeMembers.length > 0)) && (() => {
+        const toSubject = (m: Member): ClientSmartPassSubject => ({
+          id: m.id,
+          vertical: 'membership_session',
+          businessId: m.businessId || currentBusiness?.id,
+          branchName: resolveRecordBranch(m, branchesById, currentBranch, language).name,
+          fullName: m.fullName,
+          roleLabel: m.membershipPlanName || 'MEMBER',
+          subtitle: m.subscriptionStatus ? String(m.subscriptionStatus).toUpperCase() : undefined,
+          phone: m.phoneNumber,
+          email: m.email,
+          codeNumber: m.cardNumber || m.cardId || m.id.slice(0, 12),
+          qrToken: m.qrToken,
+          rfidUid: m.rfidUid,
+          validUntil: m.expirationDate ? String(m.expirationDate).slice(0, 10) : undefined,
+          statusLabel: m.subscriptionStatus,
+        });
+        const primary = smartPassMember || batchBadgeMembers![0];
+        return (
+          <ClientSmartPassModal
+            isOpen={Boolean(smartPassMember || (batchBadgeMembers && batchBadgeMembers.length > 0))}
+            onClose={() => {
+              setSmartPassMember(null);
+              setBatchBadgeMembers(null);
+            }}
+            locale={language as 'en' | 'fr' | 'ar'}
+            subject={toSubject(primary)}
+            subjects={batchBadgeMembers && batchBadgeMembers.length > 1 ? batchBadgeMembers.map(toSubject) : undefined}
+            credentials={crmCredentials.filter((c) => c.entityId === primary.id && c.status === 'active')}
+            onBindCredential={async ({ type, value, label }) => {
+              upsertCrmCredential({
+                sourceVertical: 'membership_session',
+                entityId: primary.id,
+                credentialType: type,
+                credentialValue: value,
+                label,
+              });
+            }}
+            onRevokeCredential={async (credIdOrType) => {
+              revokeCrmCredential(credIdOrType, 'Revoked from Members Smart Pass');
+            }}
+            showToast={(msg) =>
+              showToast({
+                type: 'info',
+                title: 'Smart Pass',
+                message: msg,
+              })
+            }
+          />
+        );
+      })()}
     </div>
   );
 });

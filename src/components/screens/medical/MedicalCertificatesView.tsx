@@ -8,8 +8,18 @@ import {
   AlertTriangle,
   Download,
   Pin,
+  Share2,
+  FileCode2,
 } from 'lucide-react';
-import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 import {
   showToast,
   useAtriumSelector,
@@ -116,6 +126,8 @@ export const MedicalCertificatesView: React.FC<any> = () => {
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [activePrintCert, setActivePrintCert] = useState<MedicalCertificateRecord | null>(null);
+  const [shareCert, setShareCert] = useState<MedicalCertificateRecord | null>(null);
+  const [signedCertTokens, setSignedCertTokens] = useState<Record<string, string>>({});
 
   const [certType, setCertType] = useState<MedicalCertificateRecord['certificateType']>('ArretDeTravail');
   const [selectedPatientId, setSelectedPatientId] = useState(patients[0]?.id || '');
@@ -153,6 +165,43 @@ export const MedicalCertificatesView: React.FC<any> = () => {
     if (!inspectedCert) return null;
     return certificates.find((c) => c.id === inspectedCert.id) || null;
   }, [inspectedCert, certificates]);
+
+  const targetSignCert = activePrintCert || shareCert || activeCert;
+
+  React.useEffect(() => {
+    if (!targetSignCert) return;
+    const certId = targetSignCert.id;
+    if (signedCertTokens[certId]) return;
+    let cancelled = false;
+    signAutoIdWithServer({
+      tokenType: 'cert',
+      entityId: certId,
+      vertical: 'medical',
+      code: targetSignCert.qrHash || certId,
+      label: targetSignCert.qrHash || 'Certificat Médical',
+      issuer: targetSignCert.doctorName,
+      status: targetSignCert.isSigned ? 'Signed' : 'Draft',
+      meta: {
+        documentType: targetSignCert.certificateType,
+        date: targetSignCert.issueDate,
+      },
+    }).then((token) => {
+      if (!cancelled && token) {
+        setSignedCertTokens((prev) => ({ ...prev, [certId]: token }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetSignCert, signedCertTokens]);
+
+  const getCertVerifyUrl = useCallback(
+    (cert: MedicalCertificateRecord) => {
+      const token = signedCertTokens[cert.id] || cert.qrHash || `ATRIUM:CERT:${cert.id}`;
+      return buildVerificationUrl(token);
+    },
+    [signedCertTokens]
+  );
 
   const arretCount = useMemo(
     () => certificates.filter((c) => c.certificateType === 'ArretDeTravail').length,
@@ -287,6 +336,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       'Specialty',
       'Duration / ITT / Purpose',
       'QR Hash',
+      'Verification Link',
     ];
     const rows = sortedCertificates.map((c) => [
       c.id,
@@ -302,6 +352,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         ? `${c.ittDays}j ITT`
         : c.purpose || '',
       c.qrHash,
+      getCertVerifyUrl(c),
     ]);
     downloadCsvSafe(`medical_certificates_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast({
@@ -309,7 +360,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       title: isAr ? 'تم التصدير' : isFr ? 'Export terminé' : 'Export Complete',
       message: isAr ? 'تم تصدير سجل الشهادات' : 'Registre des certificats exporté en CSV',
     });
-  }, [sortedCertificates, getCertTypeLabel, getCertBranchName, isAr, isFr]);
+  }, [sortedCertificates, getCertTypeLabel, getCertBranchName, getCertVerifyUrl, isAr, isFr]);
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
@@ -1070,12 +1121,13 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       <KineticModalShell
         isOpen={Boolean(activePrintCert)}
         onClose={() => setActivePrintCert(null)}
-        maxWidthClass="max-w-xl"
-        zIndexClass="z-50"
-        scrimClassName="bg-black/60"
+        isPrintModal={true}
+        maxWidthClass="max-w-xl print:max-w-none"
+        zIndexClass="z-[9990]"
+        scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
       >
         {retainedActivePrintCert && (
-          <div className="printable-document bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl p-8 flex flex-col justify-between max-h-[90vh] overflow-y-auto">
+          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl p-8 print:p-0 print:border-0 print:shadow-none flex flex-col justify-between max-h-[90vh] print:max-h-none overflow-y-auto print:overflow-visible">
             <div className="border-b-2 border-[#d4522f] pb-4 flex justify-between items-start">
               <div>
                 <h2 className="t-pod font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
@@ -1157,12 +1209,20 @@ export const MedicalCertificatesView: React.FC<any> = () => {
             <div className="mt-8 pt-4 border-t border-black/[0.12] flex justify-between items-end">
               <div className="flex items-center gap-3">
                 <IsoQrSvg
-                  value={retainedActivePrintCert.qrHash || `MED-CERT:${retainedActivePrintCert.id}`}
-                  className="w-14 h-14 shrink-0"
+                  value={getCertVerifyUrl(retainedActivePrintCert)}
+                  className="w-16 h-16 shrink-0"
                 />
-                <div className="t-cap tabular-nums text-black/55">
-                  <p className="font-semibold text-black/75">AUTHENTICITÉ VÉRIFIÉE</p>
-                  <p>{retainedActivePrintCert.qrHash}</p>
+                <div className="space-y-1">
+                  <StandardBarcodeSvg
+                    value={retainedActivePrintCert.qrHash || retainedActivePrintCert.id}
+                    format="code128"
+                    height={20}
+                    className="w-36 h-5"
+                  />
+                  <div className="t-cap tabular-nums text-black/55">
+                    <p className="font-semibold text-black/75">AUTHENTICITÉ VÉRIFIÉE</p>
+                    <p>{retainedActivePrintCert.qrHash}</p>
+                  </div>
                 </div>
               </div>
               <div className="text-center w-36">
@@ -1178,9 +1238,56 @@ export const MedicalCertificatesView: React.FC<any> = () => {
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+            <div className="mt-6 flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
               <Button tone="soft" size={40} type="button" onClick={() => setActivePrintCert(null)}>
                 Fermer
+              </Button>
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                leading={<Download size={14} />}
+                onClick={async () => {
+                  const blob = await renderCardOrLabelPngBlob({
+                    title: getCertTypeLabel(retainedActivePrintCert.certificateType),
+                    subtitle: `${retainedActivePrintCert.doctorName} · ${retainedActivePrintCert.issueDate}`,
+                    codeLabel: retainedActivePrintCert.qrHash,
+                    qrValue: getCertVerifyUrl(retainedActivePrintCert),
+                    barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
+                    barcodeFormat: 'code128',
+                  });
+                  downloadBlobFile(`certificat_${retainedActivePrintCert.qrHash}.png`, blob);
+                }}
+              >
+                PNG
+              </Button>
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                leading={<FileCode2 size={14} />}
+                onClick={() => {
+                  const svg = exportCompositeCardSvgMarkup({
+                    title: getCertTypeLabel(retainedActivePrintCert.certificateType),
+                    subtitle: `${retainedActivePrintCert.doctorName} · ${retainedActivePrintCert.issueDate}`,
+                    codeLabel: retainedActivePrintCert.qrHash,
+                    qrValue: getCertVerifyUrl(retainedActivePrintCert),
+                    barcodeValue: retainedActivePrintCert.qrHash || retainedActivePrintCert.id,
+                    barcodeFormat: 'code128',
+                  });
+                  downloadBlobFile(`certificat_${retainedActivePrintCert.qrHash}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                }}
+              >
+                SVG
+              </Button>
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                leading={<Share2 size={14} />}
+                onClick={() => setShareCert(retainedActivePrintCert)}
+              >
+                {isAr ? 'مشاركة' : 'Partager'}
               </Button>
               <Button
                 tone="accent"
@@ -1194,6 +1301,42 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           </div>
         )}
       </KineticModalShell>
+
+      {shareCert && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareCert)}
+          onClose={() => setShareCert(null)}
+          language={language}
+          title={`${getCertTypeLabel(shareCert.certificateType)} · ${shareCert.qrHash}`}
+          subtitle={`${shareCert.doctorName} · ${shareCert.issueDate}`}
+          shareText={`Certificat médical officiel (${shareCert.qrHash}) délivré le ${shareCert.issueDate}.`}
+          verifyUrl={getCertVerifyUrl(shareCert)}
+          qrValue={getCertVerifyUrl(shareCert)}
+          filenameBase={`certificat_${shareCert.qrHash}`}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: getCertTypeLabel(shareCert.certificateType),
+              subtitle: `${shareCert.doctorName} · ${shareCert.issueDate}`,
+              codeLabel: shareCert.qrHash,
+              qrValue: getCertVerifyUrl(shareCert),
+              barcodeValue: shareCert.qrHash || shareCert.id,
+              barcodeFormat: 'code128',
+            })
+          }
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: getCertTypeLabel(shareCert.certificateType),
+            subtitle: `${shareCert.doctorName} · ${shareCert.issueDate}`,
+            codeLabel: shareCert.qrHash,
+            qrValue: getCertVerifyUrl(shareCert),
+            barcodeValue: shareCert.qrHash || shareCert.id,
+            barcodeFormat: 'code128',
+          })}
+          onOpenPrintPdf={() => {
+            setShareCert(null);
+            setActivePrintCert(shareCert);
+          }}
+        />
+      )}
     </div>
   );
 };

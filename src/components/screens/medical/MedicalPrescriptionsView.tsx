@@ -14,6 +14,8 @@ import {
   ShieldAlert,
   Stethoscope,
   Trash2,
+  Share2,
+  FileCode2,
 } from 'lucide-react';
 import {
   showToast,
@@ -25,7 +27,15 @@ import {
 import { MedicalPrescription, DoctorOrdonnanceConfig } from '../../../types';
 import { useMedicalData, NGAP_ACTS } from './medicalData';
 import { evaluatePrescriptionAllergySafety } from '../../../utils/medicalDepth';
-import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -63,6 +73,17 @@ const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   return (name || 'RX').slice(0, 2).toUpperCase();
+};
+
+const createPrescriptionHash = (): string => {
+  const arr = new Uint32Array(1);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(arr);
+  } else {
+    arr[0] = Date.now() % 900000;
+  }
+  const code = 100000 + (arr[0] % 900000);
+  return `ALG-ORD-${code}`;
 };
 
 const MEMBER_PILL_OK =
@@ -110,6 +131,9 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const [inspectedRx, setInspectedRx] = useState<MedicalPrescription | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('posologie');
+  const [printRx, setPrintRx] = useState<MedicalPrescription | null>(null);
+  const [signedRxTokens, setSignedRxTokens] = useState<Record<string, string>>({});
+  const [shareRx, setShareRx] = useState<MedicalPrescription | null>(null);
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -149,6 +173,36 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     if (!inspectedRx) return null;
     return prescriptions.find((rx) => rx.id === inspectedRx.id) || null;
   }, [inspectedRx, prescriptions]);
+
+  const targetSignRx = printRx || shareRx || activeRx;
+
+  React.useEffect(() => {
+    if (!targetSignRx) return;
+    const rxId = targetSignRx.id;
+    if (signedRxTokens[rxId]) return;
+    let cancelled = false;
+    signAutoIdWithServer({
+      tokenType: 'rx',
+      entityId: rxId,
+      vertical: 'medical',
+      code: targetSignRx.qrCodeHash || rxId,
+      label: targetSignRx.qrCodeHash || 'Ordonnance Chifa',
+      issuer: targetSignRx.prescribingDoctorName || targetSignRx.doctorName || 'Polyclinique',
+      status: targetSignRx.isSigned ? 'Signed' : 'Issued',
+      meta: {
+        documentType: 'Ordonnance Médicale',
+        date: targetSignRx.prescriptionDate,
+        itemsCount: targetSignRx.items.length,
+      },
+    }).then((token) => {
+      if (!cancelled && token) {
+        setSignedRxTokens((prev) => ({ ...prev, [rxId]: token }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [targetSignRx, signedRxTokens]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -311,19 +365,17 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
     setActiveTab('posologie');
   }, []);
 
-  const handlePrint = useCallback(
-    (_rx: MedicalPrescription) => {
-      showToast({
-        type: 'info',
-        title: isAr ? 'الطباعة' : 'Impression Ordonnance',
-        message: isAr
-          ? 'جاري تجهيز الوصفة الطبية للطباعة...'
-          : 'Génération du document ordonnancier sécurisé...',
-      });
-      window.print();
+  const getRxVerifyUrl = useCallback(
+    (rx: MedicalPrescription) => {
+      const token = signedRxTokens[rx.id] || rx.qrCodeHash || `ATRIUM:RX:${rx.id}`;
+      return buildVerificationUrl(token);
     },
-    [isAr]
+    [signedRxTokens]
   );
+
+  const handlePrint = useCallback((rx: MedicalPrescription) => {
+    setPrintRx(rx);
+  }, []);
 
   const handleSaveComposer = () => {
     if (!selectedPatientForComp) {
@@ -360,7 +412,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       prescriptionDate: new Date().toISOString().slice(0, 10),
       items: compItems,
       notes: compNotes || undefined,
-      qrCodeHash: `ALG-ORD-${Math.floor(1e5 + Math.random() * 9e5)}`,
+      qrCodeHash: createPrescriptionHash(),
       isSigned: true,
       allergyOverrideConfirmed: allergyAlerts.length > 0 ? overrideConfirmed : false,
       allergyOverrideReason:
@@ -383,6 +435,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       'Doctor',
       'Branch',
       'QR Hash',
+      'Verification Link',
       'Medications Count',
       'Drugs',
     ];
@@ -393,6 +446,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       rx.prescribingDoctorName || rx.doctorName || 'Dr. Polyclinique',
       resolveRecordBranch(rx, branchesById, currentBranch, language).name,
       rx.qrCodeHash,
+      getRxVerifyUrl(rx),
       rx.items.length,
       rx.items.map((it) => `${it.drugName} (${it.dosage})`).join(' | '),
     ]);
@@ -402,7 +456,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       title: isAr ? 'تم التصدير' : isFr ? 'Export terminé' : 'Export Complete',
       message: isAr ? 'تم تصدير سجل الوصفات' : 'Export des ordonnances CSV terminé',
     });
-  }, [sortedPrescriptions, branchesById, currentBranch, language, isAr, isFr]);
+  }, [sortedPrescriptions, branchesById, currentBranch, language, isAr, isFr, getRxVerifyUrl]);
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
@@ -1259,7 +1313,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                       </div>
                       <div className="flex justify-between items-end pt-4 border-t border-black/[0.10] mt-6">
                         <div className="flex items-center gap-2">
-                          <IsoQrSvg value={rx.qrCodeHash || `ORD-CHIFA:${rx.id}`} className="w-12 h-12 shrink-0" />
+                          <IsoQrSvg value={getRxVerifyUrl(rx)} className="w-12 h-12 shrink-0" />
                           <div className="t-cap tabular-nums text-black/55 leading-tight">
                             ORD-CHIFA
                             <br />
@@ -1296,7 +1350,15 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                         className="p-5 bg-white dark:bg-[#22201E] [--sq-stroke:rgba(212,82,47,0.4)] flex flex-col items-center justify-center space-y-2 text-center mb-3"
                       >
                         <div className="p-2 rounded-lg bg-white border border-black/10">
-                          <IsoQrSvg value={rx.qrCodeHash || `ORD-CHIFA:${rx.id}`} className="w-24 h-24" />
+                          <IsoQrSvg value={getRxVerifyUrl(rx)} className="w-24 h-24" />
+                        </div>
+                        <div className="p-1.5 rounded bg-white border border-black/10">
+                          <StandardBarcodeSvg
+                            value={rx.qrCodeHash || rx.id}
+                            format="code128"
+                            height={26}
+                            className="w-40 h-7"
+                          />
                         </div>
                         <div>
                           <div className="tabular-nums font-semibold t-small text-black dark:text-white">
@@ -1326,10 +1388,15 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     >
                       <div className="space-y-2">
                         <InspectorWideButton
-                          label="Imprimer ordonnance PDF"
+                          label="Aperçu & Impression Ordonnance"
                           icon={<Printer size={15} />}
                           tone="accent"
                           onClick={() => handlePrint(rx)}
+                        />
+                        <InspectorWideButton
+                          label={isAr ? 'مشاركة (WhatsApp / QR)' : 'Partager (WhatsApp / QR)'}
+                          icon={<Share2 size={15} />}
+                          onClick={() => setShareRx(rx)}
                         />
                         <InspectorWideButton
                           label={pinnedIds.has(rx.id) ? 'Détacher' : 'Épingler au dossier'}
@@ -1345,7 +1412,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                               id: `rx_${Date.now()}`,
                               prescriptionDate: new Date().toISOString().slice(0, 10),
                               items: rx.items.map((it) => ({ ...it })),
-                              qrCodeHash: `ALG-ORD-${Math.floor(1e5 + Math.random() * 9e5)}`,
+                              qrCodeHash: createPrescriptionHash(),
                             };
                             addPrescription(renewed);
                             setInspectedRx(renewed);
@@ -1689,6 +1756,206 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             </div>
         </div>
       </KineticModalShell>
+
+      <KineticModalShell
+        isOpen={Boolean(printRx)}
+        onClose={() => setPrintRx(null)}
+        isPrintModal={true}
+        maxWidthClass="max-w-2xl print:max-w-none"
+        zIndexClass="z-[9990]"
+        scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
+      >
+        {printRx && (
+          <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl p-8 print:p-0 print:border-0 print:shadow-none flex flex-col justify-between max-h-[92vh] print:max-h-none overflow-y-auto print:overflow-visible">
+            {currentDoctorConfig.usePreprintedStationery ? (
+              <div className="h-14 border-b border-dashed border-black/20 flex items-center justify-center t-cap text-black/50 print:border-transparent">
+                <span className="print:hidden">[Espace réservé à votre papier pré-imprimé]</span>
+              </div>
+            ) : (
+              <div
+                className="border-b-2 pb-4 flex justify-between items-start gap-4"
+                style={{ borderColor: currentDoctorConfig.accentColor || '#1e3a8a' }}
+              >
+                <div>
+                  <h2
+                    className="t-pod font-semibold"
+                    style={{ color: currentDoctorConfig.accentColor || '#1e3a8a' }}
+                  >
+                    {currentDoctorConfig.doctorName}
+                  </h2>
+                  <p className="t-small font-semibold text-black">
+                    {currentDoctorConfig.specialtyTitle}
+                  </p>
+                  <p className="t-cap text-black/55">
+                    {currentDoctorConfig.qualifications || currentDoctorConfig.academicCredentials} · N° Ordre:{' '}
+                    {currentDoctorConfig.councilOrderNumber || currentDoctorConfig.licenseNumber}
+                  </p>
+                </div>
+                <div className="text-right t-cap tabular-nums text-black/55">
+                  <p className="font-semibold text-black">{currentDoctorConfig.footerLegalNotice || 'Polyclinique El-Chifa'}</p>
+                  <p>{currentDoctorConfig.clinicAddress}</p>
+                  <p>{currentDoctorConfig.cabinetPhone}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="my-5 flex justify-between items-center p-3 rounded-[var(--r-ctl,12px)] bg-neutral-50 border border-black/[0.12] t-small">
+              <div>
+                Patient(e) : <strong>{printRx.patientName}</strong>
+              </div>
+              <div className="tabular-nums text-black/70">
+                Date : <strong>{printRx.prescriptionDate}</strong>
+              </div>
+            </div>
+
+            <div className="space-y-3 my-4 flex-1">
+              <div className="t-label font-semibold underline tracking-wide">ORDONNANCE MÉDICALE</div>
+              {printRx.items.map((it, idx) => (
+                <div key={idx} className="pl-3 border-l-2 border-black/20 space-y-0.5">
+                  <div className="font-semibold t-small text-black">
+                    {idx + 1}. {it.drugName} ({it.dosage})
+                  </div>
+                  <div className="t-cap text-black/70 tabular-nums">
+                    {it.frequency} · Pendant {it.durationDays} jour(s)
+                    {it.instructions ? ` — ${it.instructions}` : ''}
+                  </div>
+                </div>
+              ))}
+              {printRx.notes && (
+                <div className="mt-4 p-3 rounded-[var(--r-ctl-sm,10px)] bg-neutral-50 border border-black/10 t-cap italic">
+                  {printRx.notes}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-black/[0.12] flex justify-between items-end gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-1.5 bg-white border border-black/10 rounded">
+                  <IsoQrSvg value={getRxVerifyUrl(printRx)} className="w-16 h-16 shrink-0" />
+                </div>
+                <div className="space-y-1">
+                  <StandardBarcodeSvg
+                    value={printRx.qrCodeHash || printRx.id}
+                    format="code128"
+                    height={22}
+                    className="w-36 h-6"
+                  />
+                  <div className="t-cap tabular-nums text-black/60">
+                    <span className="font-semibold text-black/80 block">ORDONNANCE SÉCURISÉE CHIFA</span>
+                    <span>{printRx.qrCodeHash}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="border border-rose-600 rounded-[var(--r-ctl-sm,10px)] p-2.5 text-center text-rose-700 rotate-[-3deg] opacity-90 t-cap tabular-nums leading-tight">
+                <div className="font-semibold t-small">
+                  {currentDoctorConfig.digitalStampUrl || currentDoctorConfig.digitalStampText || 'CACHET OFFICIEL'}
+                </div>
+                <div>{printRx.prescribingDoctorName || currentDoctorConfig.doctorName}</div>
+                <div>{currentDoctorConfig.councilOrderNumber || currentDoctorConfig.licenseNumber}</div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+              <Button tone="soft" size={40} type="button" onClick={() => setPrintRx(null)}>
+                {isAr ? 'إغلاق' : 'Fermer'}
+              </Button>
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                leading={<Download size={14} />}
+                onClick={async () => {
+                  const blob = await renderCardOrLabelPngBlob({
+                    title: 'Ordonnance Médicale',
+                    subtitle: `${printRx.prescribingDoctorName || printRx.doctorName} · ${printRx.prescriptionDate}`,
+                    codeLabel: printRx.qrCodeHash,
+                    qrValue: getRxVerifyUrl(printRx),
+                    barcodeValue: printRx.qrCodeHash || printRx.id,
+                    barcodeFormat: 'code128',
+                    footerText: `${printRx.items.length} spécialité(s) · Chifa`,
+                  });
+                  downloadBlobFile(`ordonnance_${printRx.qrCodeHash}.png`, blob);
+                }}
+              >
+                PNG
+              </Button>
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                leading={<FileCode2 size={14} />}
+                onClick={() => {
+                  const svg = exportCompositeCardSvgMarkup({
+                    title: 'Ordonnance Médicale',
+                    subtitle: `${printRx.prescribingDoctorName || printRx.doctorName} · ${printRx.prescriptionDate}`,
+                    codeLabel: printRx.qrCodeHash,
+                    qrValue: getRxVerifyUrl(printRx),
+                    barcodeValue: printRx.qrCodeHash || printRx.id,
+                    barcodeFormat: 'code128',
+                    footerText: `${printRx.items.length} spécialité(s) · Chifa`,
+                  });
+                  downloadBlobFile(`ordonnance_${printRx.qrCodeHash}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                }}
+              >
+                SVG
+              </Button>
+              <Button
+                tone="soft"
+                size={40}
+                type="button"
+                leading={<Share2 size={14} />}
+                onClick={() => setShareRx(printRx)}
+              >
+                {isAr ? 'مشاركة' : 'Partager'}
+              </Button>
+              <Button
+                tone="accent"
+                size={40}
+                onClick={() => window.print()}
+                leading={<Printer size={15} />}
+              >
+                {isAr ? 'طباعة' : "Lancer l'Impression"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </KineticModalShell>
+
+      {shareRx && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareRx)}
+          onClose={() => setShareRx(null)}
+          language={language}
+          title={isAr ? `وصفة طبية ${shareRx.qrCodeHash}` : `Ordonnance ${shareRx.qrCodeHash}`}
+          subtitle={`${shareRx.prescribingDoctorName || shareRx.doctorName} · ${shareRx.prescriptionDate}`}
+          shareText={`Ordonnance médicale vérifiable (${shareRx.qrCodeHash}) émise le ${shareRx.prescriptionDate}.`}
+          verifyUrl={getRxVerifyUrl(shareRx)}
+          qrValue={getRxVerifyUrl(shareRx)}
+          filenameBase={`ordonnance_${shareRx.qrCodeHash}`}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: 'Ordonnance Médicale',
+              subtitle: `${shareRx.prescribingDoctorName || shareRx.doctorName} · ${shareRx.prescriptionDate}`,
+              codeLabel: shareRx.qrCodeHash,
+              qrValue: getRxVerifyUrl(shareRx),
+              barcodeValue: shareRx.qrCodeHash || shareRx.id,
+              barcodeFormat: 'code128',
+            })
+          }
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: 'Ordonnance Médicale',
+            subtitle: `${shareRx.prescribingDoctorName || shareRx.doctorName} · ${shareRx.prescriptionDate}`,
+            codeLabel: shareRx.qrCodeHash,
+            qrValue: getRxVerifyUrl(shareRx),
+            barcodeValue: shareRx.qrCodeHash || shareRx.id,
+            barcodeFormat: 'code128',
+          })}
+          onOpenPrintPdf={() => {
+            setShareRx(null);
+            setPrintRx(shareRx);
+          }}
+        />
+      )}
     </div>
   );
 };

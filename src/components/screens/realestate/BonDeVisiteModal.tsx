@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, MapPin, CheckCircle, RotateCcw, Shield } from 'lucide-react';
+import { X, MapPin, CheckCircle, RotateCcw, Shield, Download, FileCode2, Share2 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -15,6 +15,13 @@ import {
 import { t } from '../../../utils/i18n';
 import { formatVisitGpsLabel, normalizeVisitGpsState } from '../../../utils/realEstateDepth';
 import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 
 interface BonDeVisiteModalProps {
   isOpen: boolean;
@@ -55,6 +62,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const handleCaptureGps = () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -211,8 +219,26 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
   };
 
   const gpsText = formatVisitGpsLabel({ gpsStatus, gpsLatitude, gpsLongitude }, language);
+  const visitToken = `ATRIUM:CERT:VISITE:${activeProp?.id || 'prop'}:${clientNationalId.trim() || 'guest'}`;
+  const visitVerifyUrl = buildVerificationUrl(visitToken);
+  const buildVisitCardParams = () => ({
+    title: activeProp?.title || 'Bon de Visite Certifié',
+    subtitle: currentBusiness?.name || 'ATRIUM IMMOBILIER',
+    badgeText: `${(activeProp?.priceDzd || 0).toLocaleString()} DZD`,
+    metaLines: [
+      `Bien: ${activeProp?.address || '—'} (${activeProp?.cityWilaya || '—'})`,
+      `Acquéreur: ${clientFullName.trim() || 'Candidat Visiteur'}`,
+      `Négociateur: ${negotiatorName || 'Agent'}`,
+      `GPS: ${gpsText}`,
+    ],
+    qrValue: visitVerifyUrl,
+    barcodeValue: activeProp?.id || 'VISITE-IMMOB',
+    barcodeFormat: 'code128' as const,
+    footerText: visitVerifyUrl,
+  });
 
   return (
+    <>
     <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
@@ -228,7 +254,36 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
               <h2 className="t-dialog font-semibold">{isAr ? 'وصل زيارة رقمي موثق' : isEn ? 'Certified Digital Viewing Slip' : 'Bon de Visite Numérique Certifié'}</h2>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+          <div className="flex items-center gap-1.5">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<Download size={13} />}
+              onClick={() => void renderCardOrLabelPngBlob(buildVisitCardParams()).then((b) => downloadBlobFile(b, `bon-visite-${activeProp?.id || 'prop'}.png`))}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<FileCode2 size={13} />}
+              onClick={() => downloadBlobFile(new Blob([exportCompositeCardSvgMarkup(buildVisitCardParams())], { type: 'image/svg+xml;charset=utf-8' }), `bon-visite-${activeProp?.id || 'prop'}.svg`)}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="xs"
+              icon={<Share2 size={13} />}
+              onClick={() => setShareOpen(true)}
+            >
+              {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+            </AtriumButton>
+            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+          </div>
         </div>
         <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] mb-5 flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -247,7 +302,7 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             </div>
             <div className="p-1 rounded-lg bg-white border border-black/10">
               <IsoQrSvg
-                value={`ATRIUM:VISITE:${activeProp?.id || 'prop'}:${clientNationalId.trim() || 'guest'}`}
+                value={visitVerifyUrl}
                 sizePx={56}
                 className="w-14 h-14"
               />
@@ -344,5 +399,20 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
         </form>
       </div>
     </KineticModalShell>
+    <ShareArtifactModal
+      isOpen={shareOpen}
+      onClose={() => setShareOpen(false)}
+      language={language as 'fr' | 'en' | 'ar'}
+      title={`Bon de Visite · ${activeProp?.title || 'Bien Immobilier'}`}
+      subtitle={`${clientFullName || 'Acquéreur'} · ${activeProp?.cityWilaya || ''}`}
+      shareText={`Atrium Immobilier — Bon de Visite Certifié\nBien: ${activeProp?.title || ''}\nAdresse: ${activeProp?.address || ''} (${activeProp?.cityWilaya || ''})\nAcquéreur: ${clientFullName || '—'}\nGPS: ${gpsText}`}
+      verifyUrl={visitVerifyUrl}
+      qrValue={visitVerifyUrl}
+      pngBlobFactory={() => renderCardOrLabelPngBlob(buildVisitCardParams())}
+      svgMarkup={exportCompositeCardSvgMarkup(buildVisitCardParams())}
+      filenameBase={`bon-visite-${activeProp?.id || 'prop'}`}
+      recipientPhone={clientPhone}
+    />
+    </>
   );
 };

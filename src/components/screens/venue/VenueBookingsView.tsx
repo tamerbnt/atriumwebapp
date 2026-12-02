@@ -14,6 +14,7 @@ import {
   CreditCard,
   PenTool,
   AlertTriangle,
+  Share2,
 } from 'lucide-react';
 import {
   showToast,
@@ -37,6 +38,14 @@ import {
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { VenueCloudSyncModal, useCanAccessVenueCloudDiagnostics } from './VenueCloudSyncModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -154,6 +163,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
   const canAccessCloudDiagnostics = useCanAccessVenueCloudDiagnostics();
   const [bookingToEdit, setBookingToEdit] = useState<RentalBooking | null>(null);
   const [printedBooking, setPrintedBooking] = useState<RentalBooking | null>(null);
+  const [shareBookingOpen, setShareBookingOpen] = useState(false);
 
   // 7.5 Return Inspection & Late Fee modal state
   const [checkoutTarget, setCheckoutTarget] = useState<RentalBooking | null>(null);
@@ -1360,136 +1370,225 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
       <KineticModalShell
         isOpen={Boolean(printedBooking)}
         onClose={() => setPrintedBooking(null)}
+        isPrintModal={true}
         maxWidthClass="max-w-xl"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        {retainedPrintedBooking && (
-          <div
-            data-sq="panel"
-            data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto"
-          >
-            <div className="flex justify-between items-center border-b border-[var(--atr-divider)] pb-4">
-              <div>
-                <h3 className="t-pod font-semibold text-black dark:text-white">
-                  {t('venue_voucher_title')}
-                </h3>
-                <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
-                  {t('venue_voucher_ref', language, { id: retainedPrintedBooking.id })}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPrintedBooking(null)}
-                data-sq="ctl-sm"
-                data-sq-border="none"
-                className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="space-y-4 t-cap">
-              <div
-                data-sq="card"
-                data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
-              >
-                <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
-                    {t('venue_voucher_renter_name')}
-                  </span>
-                  <span className="font-semibold text-black dark:text-white">
-                    {retainedPrintedBooking.renterName}
+        {retainedPrintedBooking && (() => {
+          const bookingVerifyUrl = buildVerificationUrl(`ATRIUM:BOOK:${retainedPrintedBooking.id}`);
+          return (
+            <div
+              data-sq="panel"
+              data-sq-border="solid"
+              className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto print:p-0 print:max-h-none print:shadow-none"
+            >
+              <div className="flex justify-between items-center border-b border-[var(--atr-divider)] pb-4 print:hidden">
+                <div>
+                  <h3 className="t-pod font-semibold text-black dark:text-white">
+                    {t('venue_voucher_title')}
+                  </h3>
+                  <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+                    {t('venue_voucher_ref', language, { id: retainedPrintedBooking.id })}
                   </span>
                 </div>
-                {retainedPrintedBooking.renterCompany && (
+                <button
+                  type="button"
+                  onClick={() => setPrintedBooking(null)}
+                  data-sq="ctl-sm"
+                  data-sq-border="none"
+                  className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="printable-document print-format-a4 space-y-4 t-cap bg-white text-black p-4 rounded-xl border border-black/10">
+                <div className="flex items-start justify-between gap-3 border-b border-black/10 pb-3">
+                  <div>
+                    <h4 className="t-pod font-semibold text-black">{t('venue_voucher_title')}</h4>
+                    <div className="t-cap tabular-nums text-black/60">
+                      {t('venue_voucher_ref', language, { id: retainedPrintedBooking.id })}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="p-1 bg-white border border-black/10 rounded">
+                      <IsoQrSvg value={bookingVerifyUrl} sizePx={56} className="w-14 h-14" />
+                    </div>
+                  </div>
+                </div>
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="p-4 bg-[#F5F1EC] space-y-2"
+                >
                   <div className="flex justify-between">
-                    <span className="text-black/55 dark:text-white/55">
-                      {t('venue_voucher_company')}
+                    <span className="text-black/60">
+                      {t('venue_voucher_renter_name')}
                     </span>
-                    <span className="font-medium text-black dark:text-white">
-                      {retainedPrintedBooking.renterCompany}
+                    <span className="font-semibold text-black">
+                      {retainedPrintedBooking.renterName}
                     </span>
                   </div>
-                )}
-                <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
-                    {t('venue_voucher_phone')}
-                  </span>
-                  <span className="tabular-nums text-black dark:text-white">
-                    {retainedPrintedBooking.renterPhone}
-                  </span>
+                  {retainedPrintedBooking.renterCompany && (
+                    <div className="flex justify-between">
+                      <span className="text-black/60">
+                        {t('venue_voucher_company')}
+                      </span>
+                      <span className="font-medium text-black">
+                        {retainedPrintedBooking.renterCompany}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-black/60">
+                      {t('venue_voucher_phone')}
+                    </span>
+                    <span className="tabular-nums text-black">
+                      {retainedPrintedBooking.renterPhone}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-black/60">
+                      {t('venue_voucher_space')}
+                    </span>
+                    <span className="font-semibold text-black">
+                      {retainedPrintedBooking.unitName}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-black/60">
+                      {t('venue_voucher_window')}
+                    </span>
+                    <span className="tabular-nums text-black">
+                      {retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)} -{' '}
+                      {retainedPrintedBooking.endDateTime.split('T')[1]?.slice(0, 5)}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
-                    {t('venue_voucher_space')}
-                  </span>
-                  <span className="font-semibold text-black dark:text-white">
-                    {retainedPrintedBooking.unitName}
-                  </span>
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="p-4 bg-[#F5F1EC] space-y-2"
+                >
+                  <div className="flex justify-between font-semibold text-black">
+                    <span>{t('venue_voucher_total_hire')}</span>
+                    <span className="tabular-nums">
+                      {formatCurrencyAmount(retainedPrintedBooking.totalAmount, retainedPrintedBooking.currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-black/75">
+                    <span>{t('venue_voucher_caution_held')}</span>
+                    <span className="font-medium text-emerald-700 tabular-nums">
+                      {formatCurrencyAmount(retainedPrintedBooking.depositAmount, retainedPrintedBooking.currency)} (
+                      {retainedPrintedBooking.depositStatus === 'Held'
+                        ? t('venue_held_status')
+                        : retainedPrintedBooking.depositStatus === 'Refunded'
+                        ? t('venue_refunded_status')
+                        : t('venue_deducted_status')}
+                      )
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-black/75">
+                    <span>{t('venue_voucher_balance_due')}</span>
+                    <span className="font-medium tabular-nums">
+                      {formatCurrencyAmount(retainedPrintedBooking.balanceDue, retainedPrintedBooking.currency)}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
-                    {t('venue_voucher_window')}
-                  </span>
-                  <span className="tabular-nums text-black dark:text-white">
-                    {retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)} -{' '}
-                    {retainedPrintedBooking.endDateTime.split('T')[1]?.slice(0, 5)}
-                  </span>
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/10">
+                  <div className="flex-1 t-cap text-black/60 leading-relaxed">
+                    {t('venue_voucher_disclaimer')}
+                  </div>
+                  <div className="w-36 shrink-0">
+                    <StandardBarcodeSvg
+                      value={retainedPrintedBooking.id.toUpperCase()}
+                      format="code128"
+                      height={22}
+                      className="w-full h-5"
+                    />
+                  </div>
                 </div>
               </div>
-              <div
-                data-sq="card"
-                data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
-              >
-                <div className="flex justify-between font-semibold text-black dark:text-white">
-                  <span>{t('venue_voucher_total_hire')}</span>
-                  <span className="tabular-nums">
-                    {formatCurrencyAmount(retainedPrintedBooking.totalAmount, retainedPrintedBooking.currency)}
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)] print:hidden">
+                <div className="flex items-center gap-1.5">
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      const blob = await renderCardOrLabelPngBlob({
+                        title: retainedPrintedBooking.unitName,
+                        subtitle: `${retainedPrintedBooking.renterName} · #${retainedPrintedBooking.id}`,
+                        badgeText: formatCurrencyAmount(retainedPrintedBooking.totalAmount, retainedPrintedBooking.currency),
+                        metaLines: [retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)],
+                        qrValue: bookingVerifyUrl,
+                        barcodeValue: retainedPrintedBooking.id.toUpperCase(),
+                        barcodeFormat: 'code128',
+                        footerText: t('venue_voucher_title'),
+                      });
+                      downloadBlobFile(blob, `bon-reservation-${retainedPrintedBooking.id}.png`);
+                    }}
+                  >
+                    PNG
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const svg = exportCompositeCardSvgMarkup({
+                        title: retainedPrintedBooking.unitName,
+                        subtitle: `${retainedPrintedBooking.renterName} · #${retainedPrintedBooking.id}`,
+                        badgeText: formatCurrencyAmount(retainedPrintedBooking.totalAmount, retainedPrintedBooking.currency),
+                        metaLines: [retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)],
+                        qrValue: bookingVerifyUrl,
+                        barcodeValue: retainedPrintedBooking.id.toUpperCase(),
+                        barcodeFormat: 'code128',
+                        footerText: t('venue_voucher_title'),
+                      });
+                      downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `bon-reservation-${retainedPrintedBooking.id}.svg`);
+                    }}
+                  >
+                    SVG
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    icon={<Share2 size={13} />}
+                    onClick={() => setShareBookingOpen(true)}
+                  >
+                    {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                  </AtriumButton>
                 </div>
-                <div className="flex justify-between text-black/70 dark:text-white/75">
-                  <span>{t('venue_voucher_caution_held')}</span>
-                  <span className="font-medium text-emerald-600 tabular-nums">
-                    {formatCurrencyAmount(retainedPrintedBooking.depositAmount, retainedPrintedBooking.currency)} (
-                    {retainedPrintedBooking.depositStatus === 'Held'
-                      ? t('venue_held_status')
-                      : retainedPrintedBooking.depositStatus === 'Refunded'
-                      ? t('venue_refunded_status')
-                      : t('venue_deducted_status')}
-                    )
-                  </span>
-                </div>
-                <div className="flex justify-between text-black/70 dark:text-white/75">
-                  <span>{t('venue_voucher_balance_due')}</span>
-                  <span className="font-medium tabular-nums">
-                    {formatCurrencyAmount(retainedPrintedBooking.balanceDue, retainedPrintedBooking.currency)}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  data-sq="ctl"
+                  data-sq-border="none"
+                  className="px-5 py-2 bg-[var(--brand-fill,#C9461F)] hover:bg-[#b03b1b] text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+                >
+                  <Printer size={14} /> {t('venue_btn_print_agreement')}
+                </button>
               </div>
-              <div
-                data-sq="ctl"
-                data-sq-border="none"
-                className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap text-black/55 dark:text-white/75 leading-relaxed"
-              >
-                {t('venue_voucher_disclaimer')}
-              </div>
+              {shareBookingOpen && (
+                <ShareArtifactModal
+                  isOpen={shareBookingOpen}
+                  onClose={() => setShareBookingOpen(false)}
+                  language={language}
+                  title={`${t('venue_voucher_title')} — ${retainedPrintedBooking.unitName}`}
+                  subtitle={`${retainedPrintedBooking.renterName} · #${retainedPrintedBooking.id}`}
+                  shareText={`${retainedPrintedBooking.unitName} — ${retainedPrintedBooking.renterName} (${retainedPrintedBooking.startDateTime.replace('T', ' ').slice(0, 16)})`}
+                  verifyUrl={bookingVerifyUrl}
+                  qrValue={bookingVerifyUrl}
+                  filenameBase={`bon-reservation-${retainedPrintedBooking.id}`}
+                  recipientPhone={retainedPrintedBooking.renterPhone}
+                  onOpenPrintPdf={() => {
+                    setShareBookingOpen(false);
+                    window.print();
+                  }}
+                />
+              )}
             </div>
-            <div className="flex justify-end rtl:justify-start gap-2 pt-2 border-t border-[var(--atr-divider)]">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                data-sq="ctl"
-                data-sq-border="none"
-                className="px-5 py-2 bg-[var(--brand-fill,#C9461F)] hover:bg-[#b03b1b] text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
-              >
-                <Printer size={14} /> {t('venue_btn_print_agreement')}
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </KineticModalShell>
 
       <BookingModal

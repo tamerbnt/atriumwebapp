@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   User,
   Scissors,
@@ -46,7 +46,8 @@ import { centimesToDzd } from '../../../utils/money';
 import { buildWhatsappBookingUrl, normalizeSalonMemberRecord } from '../../../utils/appointmentDepth';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
-import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -126,6 +127,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     const [isNewBookingModalOpen, setIsNewBookingModalOpen] = useState(false);
     const [bookingClientId, setBookingClientId] = useState<string | undefined>(undefined);
     const [smartPassClient, setSmartPassClient] = useState<Member | null>(null);
+    const [bulkSmartPassClients, setBulkSmartPassClients] = useState<Member[] | null>(null);
     const [segmentFilter, setSegmentFilter] = useState<ClientSegmentFilter>('all');
     const [selectedStylistFilter, setSelectedStylistFilter] = useState('All');
     const [selectedHairFilter, setSelectedHairFilter] = useState('All');
@@ -148,6 +150,25 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
     const salonClients = useMemo(() => members.map(normalizeSalonMemberRecord), [members]);
+
+    useEffect(() => {
+      const handleFocus = (e: Event) => {
+        const detail = (e as CustomEvent<{ clientId?: string; entityId?: string }>).detail;
+        const targetId = detail?.clientId || detail?.entityId;
+        if (!targetId) return;
+        const found = salonClients.find((c) => c.id === targetId);
+        if (found) {
+          setSearchQuery('');
+          setSegmentFilter('all');
+          setSelectedStylistFilter('All');
+          setSelectedHairFilter('All');
+          setBranchFilter('All');
+          setInspectingClient(found);
+        }
+      };
+      window.addEventListener('atrium:focus-client-id', handleFocus);
+      return () => window.removeEventListener('atrium:focus-client-id', handleFocus);
+    }, [salonClients]);
 
     const salonStylists = useMemo(
       () =>
@@ -405,19 +426,34 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         isAr ? 'الزيارات' : 'Visites',
         isAr ? 'الإجمالي' : 'Total Dépensé (DZD)',
         isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
+        'QR Token',
+        'Barcode EAN-13',
+        'RFID UID',
+        'NFC UID',
       ];
-      const rows = sortedClients.map((c) => [
-        c.fullName,
-        c.phoneNumber || '',
-        c.email || '',
-        c.segmentData?.hairType || 'Ondulé',
-        c.segmentData?.preferredStylistName || 'Sarah Louati',
-        c.segmentData?.totalVisits || 1,
-        c.segmentData?.lifetimeSpent || 0,
-        resolveRecordBranch(c, branchesById, currentBranch, language).name,
-      ]);
+      const rows = sortedClients.map((c) => {
+        const activeCreds = crmCredentials.filter((cr) => cr.entityId === c.id && cr.status === 'active');
+        const qr = c.qrToken || activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'appointment_service', clientId: c.id, businessId: c.businessId });
+        const barcode = c.cardNumber || activeCreds.find((cr) => cr.credentialType === 'barcode_ean13' || cr.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(c.id.replace(/\D/g, '').slice(-9) || c.id);
+        const rfid = c.rfidUid || activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue || '';
+        const nfc = activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue || '';
+        return [
+          c.fullName,
+          c.phoneNumber || '',
+          c.email || '',
+          c.segmentData?.hairType || 'Ondulé',
+          c.segmentData?.preferredStylistName || 'Sarah Louati',
+          c.segmentData?.totalVisits || 1,
+          c.segmentData?.lifetimeSpent || 0,
+          resolveRecordBranch(c, branchesById, currentBranch, language).name,
+          qr,
+          barcode,
+          rfid,
+          nfc,
+        ];
+      });
       downloadCsvSafe(`atrium-salon-clients-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-    }, [sortedClients, isAr, isEn, branchesById, currentBranch, language]);
+    }, [sortedClients, crmCredentials, isAr, isEn, branchesById, currentBranch, language]);
 
     const statusOptions = useMemo(
       () => [
@@ -858,6 +894,17 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
               onClick: handleBatchSetVIP,
               variant: 'warning',
             }}
+            bulkCustomActions={[
+              {
+                id: 'cr80_badges',
+                label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
+                icon: <QrCode size={13} />,
+                onClick: (ids) => {
+                  const chosen = salonClients.filter((c) => ids.has(c.id));
+                  if (chosen.length > 0) setBulkSmartPassClients(chosen);
+                },
+              },
+            ]}
             onBulkDelete={handleBatchDelete}
             emptyTitle={isAr ? 'لا توجد زبونات' : 'Aucun dossier cliente trouvé'}
             emptyDescription={isAr ? 'جرب تعديل الفلاتر' : 'Ajustez vos critères de recherche ou filtres.'}
@@ -1241,48 +1288,61 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           initialClientId={bookingClientId}
         />
 
-        {smartPassClient && (
-          <ClientSmartPassModal
-            isOpen={Boolean(smartPassClient)}
-            onClose={() => setSmartPassClient(null)}
-            locale={language as 'en' | 'fr' | 'ar'}
-            subject={{
-              id: smartPassClient.id,
+        {(smartPassClient || (bulkSmartPassClients && bulkSmartPassClients.length > 0)) && (() => {
+          const toSubject = (c: Member): ClientSmartPassSubject => {
+            const activeCreds = crmCredentials.filter((cr) => cr.entityId === c.id && cr.status === 'active');
+            return {
+              id: c.id,
               vertical: 'appointment_service',
-              businessId: smartPassClient.businessId,
-              branchName: resolveRecordBranch(smartPassClient, branchesById, currentBranch, language).name,
-              fullName: smartPassClient.fullName,
-              roleLabel: smartPassClient.segmentData?.isVip ? 'VIP LOUNGE' : 'CLIENT SALON',
-              subtitle: `${smartPassClient.segmentData?.preferredStylistName || 'Salon'} · ${Number(smartPassClient.segmentData?.loyaltyPoints || 0)} pts`,
-              phone: smartPassClient.phoneNumber,
-              codeNumber: smartPassClient.cardNumber || smartPassClient.id.slice(0, 12).toUpperCase(),
-              qrToken: smartPassClient.qrToken,
-              rfidUid: smartPassClient.rfidUid,
-              statusLabel: smartPassClient.segmentData?.isVip ? 'VIP' : 'Standard',
-            }}
-            credentials={crmCredentials.filter((c) => c.entityId === smartPassClient.id && c.status === 'active')}
-            onBindCredential={async ({ type, value, label }) => {
-              upsertCrmCredential({
-                partyId: smartPassClient.crmPartyId,
-                sourceVertical: 'appointment_service',
-                entityId: smartPassClient.id,
-                credentialType: type,
-                credentialValue: value,
-                label,
-              });
-            }}
-            onRevokeCredential={async (credIdOrType) => {
-              revokeCrmCredential(credIdOrType, 'Revoked from Salon Smart Pass');
-            }}
-            showToast={(msg) =>
-              showToast?.({
-                type: 'info',
-                title: 'Smart Pass',
-                message: msg,
-              })
-            }
-          />
-        )}
+              businessId: c.businessId,
+              branchName: resolveRecordBranch(c, branchesById, currentBranch, language).name,
+              fullName: c.fullName,
+              roleLabel: c.segmentData?.isVip ? 'VIP LOUNGE' : 'CLIENT SALON',
+              subtitle: `${c.segmentData?.preferredStylistName || 'Salon'} · ${Number(c.segmentData?.loyaltyPoints || 0)} pts`,
+              phone: c.phoneNumber,
+              codeNumber: c.cardNumber || c.id.slice(0, 12).toUpperCase(),
+              qrToken: c.qrToken || activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue,
+              rfidUid: c.rfidUid || activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue,
+              nfcUid: activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue,
+              statusLabel: c.segmentData?.isVip ? 'VIP' : 'Standard',
+            };
+          };
+          const primaryClient = smartPassClient || bulkSmartPassClients![0];
+          const batchSubjects = bulkSmartPassClients ? bulkSmartPassClients.map(toSubject) : undefined;
+          return (
+            <ClientSmartPassModal
+              isOpen={Boolean(smartPassClient || bulkSmartPassClients)}
+              onClose={() => {
+                setSmartPassClient(null);
+                setBulkSmartPassClients(null);
+              }}
+              locale={language as 'en' | 'fr' | 'ar'}
+              subject={toSubject(primaryClient)}
+              subjects={batchSubjects}
+              credentials={crmCredentials.filter((c) => c.entityId === primaryClient.id && c.status === 'active')}
+              onBindCredential={async ({ type, value, label }) => {
+                upsertCrmCredential({
+                  partyId: primaryClient.crmPartyId,
+                  sourceVertical: 'appointment_service',
+                  entityId: primaryClient.id,
+                  credentialType: type,
+                  credentialValue: value,
+                  label,
+                });
+              }}
+              onRevokeCredential={async (credIdOrType) => {
+                revokeCrmCredential(credIdOrType, 'Revoked from Salon Smart Pass');
+              }}
+              showToast={(msg) =>
+                showToast?.({
+                  type: 'info',
+                  title: 'Smart Pass',
+                  message: msg,
+                })
+              }
+            />
+          );
+        })()}
       </div>
     );
   }

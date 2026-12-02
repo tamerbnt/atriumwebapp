@@ -14,6 +14,7 @@ interface ModalProps {
   skeletonFieldsCount?: number;
   triggerRef?: React.RefObject<HTMLElement | null>;
   originElement?: HTMLElement | null;
+  isPrintModal?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -27,6 +28,7 @@ export const Modal: React.FC<ModalProps> = ({
   skeletonFieldsCount = 4,
   triggerRef,
   originElement,
+  isPrintModal = false,
 }) => {
   const widthClasses: Record<NonNullable<ModalProps['maxWidth']>, string> = {
     sm: 'max-w-md',
@@ -45,16 +47,18 @@ export const Modal: React.FC<ModalProps> = ({
       onClose={onClose}
       triggerRef={triggerRef}
       originElement={originElement}
-      maxWidthClass={widthClasses[maxWidth]}
+      isPrintModal={isPrintModal}
+      maxWidthClass={isPrintModal ? `${widthClasses[maxWidth]} print:max-w-none` : widthClasses[maxWidth]}
       zIndexClass="z-[9990]"
+      scrimClassName={isPrintModal ? 'print:p-0 print:bg-white print:static print:z-auto' : undefined}
     >
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full max-h-[90vh] flex flex-col overflow-hidden bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)]"
+        className={`relative w-full max-h-[90vh] flex flex-col overflow-hidden bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] ${isPrintModal ? 'print:max-h-none print:overflow-visible print:border-0 print:shadow-none' : ''}`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-[var(--s4,16px)] p-[var(--modal-pad,24px)] pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0">
+        <div className={`flex items-center justify-between gap-[var(--s4,16px)] p-[var(--modal-pad,24px)] pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0 ${isPrintModal ? 'print:hidden' : ''}`}>
           <h2 className="t-dialog text-[var(--text-1)] dark:text-white truncate min-w-0">
             {title}
           </h2>

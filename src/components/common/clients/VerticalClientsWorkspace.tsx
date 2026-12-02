@@ -49,7 +49,7 @@ import {
   type VerticalClientTableName,
 } from '../../../lib/supabase/services/verticalClientsService';
 import { registerScanLookupEntries, type ScanLookupEntry } from '../../../services/scanBus';
-import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
+import { buildClientQrPassPayload, buildVerificationUrl, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import {
   buildLegacyClientBackfillRecords,
   computePartyRfmScore,
@@ -1200,8 +1200,10 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       L('Lifecycle', 'Statut CRM', 'المرحلة'),
       L('RFM Tier', 'Segment RFM', 'RFM'),
       L('Balance (DZD)', 'Solde (DZD)', 'الرصيد (دج)'),
+      'QR Token',
       'Barcode EAN-13',
       'RFID UID',
+      'NFC UID',
     ];
     const rows = filteredClients.map((c) => [
       c.fullName,
@@ -1214,15 +1216,17 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       LIFECYCLE_LABELS[c.lifecycleStage || 'customer'][locale],
       rfmByClientId.get(c.id)?.tier || c.rfmTier,
       String(Math.round(centimesToDzd(c.balanceCentimes || 0))),
+      c.cardToken || buildClientQrPassPayload({ vertical: sourceVertical, clientId: c.id, businessId: c.businessId || businessId }),
       c.barcodeValue || '',
       c.rfidUid || '',
+      c.nfcUid || '',
     ]);
     downloadCsvSafe(
       `atrium-${tableName}-${new Date().toISOString().split('T')[0]}.csv`,
       headers,
       rows
     );
-  }, [filteredClients, L, roleLabelByValue, locale, rfmByClientId, tableName]);
+  }, [filteredClients, L, roleLabelByValue, locale, rfmByClientId, tableName, sourceVertical, businessId]);
 
   const handleBulkVip = useCallback(() => {
     const ids = Array.from(selectedIds);
@@ -2653,91 +2657,46 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         </form>
       </KineticModalShell>
 
-      {/* Printable A4 8-up CR80 Smart Badge Sheet Modal */}
-      {badgeSheetOpen && (
-        <div
-          data-print-modal="true"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 print:static print:inset-auto print:bg-white print:p-0 print:block"
-          role="dialog"
-          aria-modal="true"
-          aria-label={L('CR80 Smart Badge Sheet', 'Planche Badges CR80', 'صفحة بطاقات CR80')}
-        >
-          <div className="w-full max-w-[860px] max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#22201E] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-black/10 dark:border-white/10 print:hidden">
-              <div>
-                <h3 className="t-h3 text-black dark:text-white">
-                  {L('CR80 Smart Badge Sheet (A4 · 8-up)', 'Planche Badges CR80 (A4 · 8 cartes)', 'صفحة بطاقات CR80 (8 بطاقات A4)')}
-                </h3>
-                <p className="t-cap text-black/60 dark:text-white/60">
-                  {badgeSheetClients.length} {pluralLabel.toLowerCase()} · ISO QR + EAN-13
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  tone="accent"
-                  size={36}
-                  leading={<Printer className="w-4 h-4" />}
-                  onClick={() => window.print()}
-                >
-                  {L('Print Sheet', 'Imprimer Planche', 'طباعة الصفحة')}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => setBadgeSheetOpen(false)}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                  aria-label={L('Close', 'Fermer', 'إغلاق')}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5 bg-[#FAF7F4] dark:bg-[#191715] print:bg-white print:p-2 print:overflow-visible">
-              <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4">
-                {badgeSheetClients.map((client) => {
-                  const qrPayload = buildClientQrPassPayload({
-                    vertical: sourceVertical,
-                    clientId: client.id,
-                    businessId: client.businessId || businessId,
-                    existingToken: client.cardToken,
-                  });
-                  const ean =
-                    client.barcodeValue ||
-                    generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id);
-                  return (
-                    <div
-                      key={client.id}
-                      className="rounded-xl border border-black/15 bg-white text-[#1B1917] p-4 flex flex-col justify-between gap-3 break-inside-avoid"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#ab391a]">
-                            {currentBranch?.name || currentBusiness?.name || 'ATRIUM'} ·{' '}
-                            {roleLabelByValue.get(client.clientRole) || client.clientRole}
-                          </div>
-                          <div className="text-sm font-bold truncate mt-0.5">{client.fullName}</div>
-                          <div className="text-[11px] text-[#5E5852] mt-0.5 tabular-nums">
-                            {client.phone || client.nif || `ID-${client.id.slice(0, 8).toUpperCase()}`}
-                          </div>
-                          {client.rfidUid && (
-                            <div className="text-[10px] font-mono text-[#6F6861] mt-1">
-                              RFID: {client.rfidUid}
-                            </div>
-                          )}
-                        </div>
-                        <div className="shrink-0 p-1 rounded border border-black/10 bg-white">
-                          <IsoQrSvg value={qrPayload} sizePx={68} className="w-[68px] h-[68px]" />
-                        </div>
-                      </div>
-                      <StandardBarcodeSvg value={ean} format="ean13" height={28} className="w-full h-7" />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Printable A4 8-up CR80 Smart Badge Sheet Modal (batch ClientSmartPassModal with PNG/SVG/Print/Share) */}
+      {badgeSheetOpen && badgeSheetClients.length > 0 && (
+        <ClientSmartPassModal
+          isOpen={badgeSheetOpen}
+          onClose={() => setBadgeSheetOpen(false)}
+          locale={locale}
+          subject={{
+            id: badgeSheetClients[0].id,
+            vertical: sourceVertical,
+            businessId: badgeSheetClients[0].businessId || businessId,
+            branchName: currentBranch?.name || currentBusiness?.name || 'ATRIUM',
+            fullName: badgeSheetClients[0].fullName,
+            roleLabel: roleLabelByValue.get(badgeSheetClients[0].clientRole) || badgeSheetClients[0].clientRole,
+            subtitle: badgeSheetClients[0].nif ? `NIF: ${badgeSheetClients[0].nif}` : badgeSheetClients[0].wilayaCode ? `Wilaya ${badgeSheetClients[0].wilayaCode}` : undefined,
+            phone: badgeSheetClients[0].phone,
+            codeNumber: badgeSheetClients[0].barcodeValue,
+            qrToken: badgeSheetClients[0].cardToken,
+            barcodeValue: badgeSheetClients[0].barcodeValue,
+            rfidUid: badgeSheetClients[0].rfidUid,
+            nfcUid: badgeSheetClients[0].nfcUid,
+            statusLabel: LIFECYCLE_LABELS[badgeSheetClients[0].lifecycleStage || 'customer'][locale],
+          }}
+          subjects={badgeSheetClients.map((client) => ({
+            id: client.id,
+            vertical: sourceVertical,
+            businessId: client.businessId || businessId,
+            branchName: currentBranch?.name || currentBusiness?.name || 'ATRIUM',
+            fullName: client.fullName,
+            roleLabel: roleLabelByValue.get(client.clientRole) || client.clientRole,
+            subtitle: client.nif ? `NIF: ${client.nif}` : client.wilayaCode ? `Wilaya ${client.wilayaCode}` : undefined,
+            phone: client.phone,
+            codeNumber: client.barcodeValue || generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id),
+            qrToken: client.cardToken || buildClientQrPassPayload({ vertical: sourceVertical, clientId: client.id, businessId: client.businessId || businessId }),
+            barcodeValue: client.barcodeValue || generateAlgerianEan13(client.id.replace(/\D/g, '').slice(-9) || client.id),
+            rfidUid: client.rfidUid,
+            nfcUid: client.nfcUid,
+            statusLabel: LIFECYCLE_LABELS[client.lifecycleStage || 'customer'][locale],
+          }))}
+          showToast={(msg) => showToast({ type: 'info', title: 'Smart Pass', message: msg })}
+        />
       )}
     </div>
   );

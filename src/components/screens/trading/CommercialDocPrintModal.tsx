@@ -1,12 +1,10 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Printer,
   Download,
-  Building2,
-  FileText,
-  CheckCircle,
-  ExternalLink,
+  FileCode2,
+  Share2,
 } from 'lucide-react';
 import { CommercialDocument } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
@@ -21,6 +19,15 @@ import {
 import { buildUnifiedFiscalHeader } from '../../../utils/invoicingEngine';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface CommercialDocPrintModalProps {
   isOpen: boolean;
@@ -30,8 +37,9 @@ interface CommercialDocPrintModalProps {
 
 export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = ({ isOpen, onClose, document: rawDoc }) => {
 	const printRef = React.useRef<any>(null);
-	const { currentBusiness, currentBranch, currentBusinessConfig } = useAtriumSelector(
+	const { language, currentBusiness, currentBranch, currentBusinessConfig } = useAtriumSelector(
 	  (s) => ({
+	    language: s.language,
 	    currentBusiness: selectCurrentBusinessFromState(s),
 	    currentBranch: selectCurrentBranchFromState(s),
 	    currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
@@ -43,6 +51,33 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 	  [currentBusiness, currentBranch, currentBusinessConfig]
 	);
 	const doc = useRetainedModalValue(isOpen ? rawDoc : null);
+	const [signedToken, setSignedToken] = useState<string>('');
+	const [shareOpen, setShareOpen] = useState(false);
+
+	useEffect(() => {
+		let cancelled = false;
+		if (!isOpen || !doc) {
+			setSignedToken('');
+			return;
+		}
+		const fallback = `ATRIUM:INV:${doc.type}:${doc.docNumber}:${doc.id}`;
+		setSignedToken(fallback);
+		void signAutoIdWithServer({
+			tokenType: 'inv',
+			businessId: currentBusiness?.id || 'atrium',
+			entityId: doc.id,
+			subjectId: doc.docNumber,
+			issuerName: fiscalHeader.companyName,
+		}).then((res) => {
+			if (!cancelled && res.ok && res.token) {
+				setSignedToken(res.token);
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [isOpen, doc?.id, doc?.type, doc?.docNumber, currentBusiness?.id, fiscalHeader.companyName]);
+
 	const handlePrint = () => {
 		window.print();
 	};
@@ -51,22 +86,56 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 	const amountInWordsAr = doc ? numberToWordsArabic(roundedNetToPay) : "";
 	const docTitleFr = !doc ? "" : doc.type === "facture" ? "FACTURE" : doc.type === "bl" ? "BON DE LIVRAISON" : doc.type === "devis" ? "DEVIS / FACTURE PROFORMA" : doc.type === "commande" ? "BON DE COMMANDE" : "FACTURE D'AVOIR";
 	const docTitleAr = !doc ? "" : doc.type === "facture" ? "فاتورة تجارية" : doc.type === "bl" ? "وصل تسليم بضاعة" : doc.type === "devis" ? "عرض سعر / فاتورة شكلية" : doc.type === "commande" ? "طلبية شراء" : "فاتورة إشعار دائن";
+	const verifyUrl = doc ? buildVerificationUrl(signedToken || `ATRIUM:INV:${doc.type}:${doc.docNumber}:${doc.id}`) : '';
+	const buildCardParams = () => ({
+		title: `${docTitleFr} N° ${doc?.docNumber || ''}`,
+		subtitle: fiscalHeader.companyName || 'ATRIUM COMMERCIAL',
+		badgeText: doc ? formatMoney(doc.netToPay) : undefined,
+		metaLines: doc
+			? [
+				`Client: ${doc.clientName}`,
+				`Date: ${doc.date}`,
+				`Mode: ${doc.paymentMethod}`,
+				`Total TTC: ${formatMoney(doc.totalTtc)}`,
+			]
+			: [],
+		qrValue: verifyUrl,
+		barcodeValue: doc?.docNumber || 'ATRIUM-DOC',
+		barcodeFormat: 'code128' as const,
+		footerText: verifyUrl,
+	});
+	const handleDownloadPng = async () => {
+		if (!doc) return;
+		const blob = await renderCardOrLabelPngBlob(buildCardParams());
+		downloadBlobFile(blob, `${doc.docNumber}.png`);
+	};
+	const handleDownloadSvg = () => {
+		if (!doc) return;
+		const svg = exportCompositeCardSvgMarkup(buildCardParams());
+		downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${doc.docNumber}.svg`);
+	};
+
 	return (
+		<>
 		<KineticModalShell
 			isOpen={isOpen && Boolean(rawDoc)}
 			onClose={onClose}
+			isPrintModal={true}
 			maxWidthClass="max-w-4xl print:max-w-none"
 			scrimClassName="bg-black/70 print:p-0 print:bg-white print:static print:z-auto"
 			ariaLabel={docTitleFr || "Document Commercial"}
 		>
 			{doc && (
-				<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[95vh] overflow-hidden print:max-h-none print:border-none print:rounded-none print:shadow-none">
-<div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.10] bg-stone-900 text-white shrink-0 print:hidden">
+				<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[95vh] overflow-hidden print:max-h-none print:border-none print:rounded-none print:shadow-none print-format-a4">
+<div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-white/[0.10] bg-stone-900 text-white shrink-0 print:hidden">
 <div className="flex items-center gap-2">
 <span className="tabular-nums t-cap px-2 py-1 rounded-[var(--r-check,6px)] bg-white/10 text-white">{doc.docNumber}</span>
 <span className="t-small text-white/75 font-medium">Aperçu officiel & Format A4 conforme</span>
 </div>
-<div className="flex items-center gap-2">
+<div className="flex flex-wrap items-center gap-1.5">
+<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={13} />}>PNG</AtriumButton>
+<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={13} />}>SVG</AtriumButton>
+<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={13} />}>Partager</AtriumButton>
 <AtriumButton variant="primary" size="xs" onClick={handlePrint} icon={<Printer size={14} />}>Imprimer (Ctrl+P)</AtriumButton>
 <button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-white/75 hover:text-white transition-colors"><X size={18} /></button>
 </div>
@@ -273,12 +342,43 @@ Retenue Garantie (
 {doc.includeStampSignature && /* @__PURE__ */ <div data-sq="ctl-sm" data-sq-border="dashed" data-sq-stroke-w="2" className="w-24 h-12 [--sq-stroke:rgba(212,82,47,0.6)] flex items-center justify-center t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold rotate-[-3deg] ml-auto">Cachet & Signé</div>}
 </div>
 </div>
-{doc.notesBottom ? /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-6 italic">{doc.notesBottom}</p> : /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-6 italic">
+<div className="flex flex-wrap items-center justify-between gap-4 mt-6 pt-4 border-t border-black/[0.14] bg-white">
+<div className="w-56">
+<StandardBarcodeSvg value={doc.docNumber} format="code128" height={26} className="w-full h-6" />
+</div>
+<div className="flex items-center gap-3">
+<div className="text-right text-[11px] text-black/65">
+<div className="font-semibold text-black">QR de Vérification Officiel</div>
+<div className="font-mono">{doc.docNumber}</div>
+</div>
+<div className="p-1 rounded-lg border border-black/15 bg-white">
+<IsoQrSvg value={verifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+</div>
+</div>
+</div>
+{doc.notesBottom ? /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-4 italic">{doc.notesBottom}</p> : /* @__PURE__ */ <p className="t-cap text-black/55 text-center mt-4 italic">
 En cas de contestation, seul le Tribunal de Commerce compétent du ressort du siège de notre société est habilité.
 </p>}
 </div>
 				</div>
 			)}
 		</KineticModalShell>
+		{doc && (
+			<ShareArtifactModal
+				isOpen={shareOpen}
+				onClose={() => setShareOpen(false)}
+				language={language as 'fr' | 'en' | 'ar'}
+				title={`${docTitleFr} N° ${doc.docNumber}`}
+				subtitle={`${doc.clientName} · ${formatMoney(doc.netToPay)}`}
+				shareText={`${fiscalHeader.companyName} — ${docTitleFr} N° ${doc.docNumber}\nClient: ${doc.clientName}\nDate: ${doc.date}\nNet à payer: ${formatMoney(doc.netToPay)}`}
+				verifyUrl={verifyUrl}
+				qrValue={verifyUrl}
+				pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+				svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+				filenameBase={`commercial-${doc.docNumber}`}
+				onOpenPrintPdf={handlePrint}
+			/>
+		)}
+		</>
 	);
 };

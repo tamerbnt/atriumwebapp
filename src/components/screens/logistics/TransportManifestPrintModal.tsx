@@ -1,5 +1,5 @@
-import React from 'react';
-import { Printer, X, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, FileCode2, Printer, Share2, ShieldCheck, X } from 'lucide-react';
 import {
   useAtriumSelector,
   shallowEqualObjects,
@@ -12,6 +12,15 @@ import { formatMoney } from '../../../utils/rules';
 import { buildUnifiedFiscalHeader } from '../../../utils/invoicingEngine';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface TransportManifestPrintModalProps {
   isOpen: boolean;
@@ -36,28 +45,91 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 	const isAr = language === 'ar';
 	const isEn = language === 'en';
 	const manifest = useRetainedModalValue(isOpen ? rawManifest : null);
+	const [signedToken, setSignedToken] = useState('');
+	const [shareOpen, setShareOpen] = useState(false);
+
+	useEffect(() => {
+		let cancelled = false;
+		if (!isOpen || !manifest) {
+			setSignedToken('');
+			return;
+		}
+		const fallback = `ATRIUM:CERT:LVR05468:${manifest.manifestNumber}:${manifest.vehiclePlate}`;
+		setSignedToken(fallback);
+		void signAutoIdWithServer({
+			tokenType: 'cert',
+			businessId: currentBusiness?.id || 'atrium',
+			entityId: manifest.id,
+			subjectId: manifest.manifestNumber,
+			issuerName: currentBusiness?.name,
+		}).then((res) => {
+			if (!cancelled && res.ok && res.token) {
+				setSignedToken(res.token);
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [isOpen, manifest?.id, manifest?.manifestNumber, manifest?.vehiclePlate, currentBusiness?.id, currentBusiness?.name]);
+
 	const handlePrint = () => {
 		window.print();
 	};
 	const offlineHash = manifest ? `ALG-LVR-SEC-${manifest.manifestNumber}-${manifest.vehiclePlate}-${manifest.totalShipmentsCount}` : '';
+	const verifyUrl = manifest
+		? buildVerificationUrl(signedToken || `ATRIUM:CERT:LVR05468:${manifest.manifestNumber}:${manifest.vehiclePlate}`)
+		: '';
+	const buildCardParams = () => ({
+		title: `Lettre de Voiture ${manifest?.manifestNumber || ''}`,
+		subtitle: currentBusiness?.name || 'ATRIUM LOGISTICS · DÉCRET 05-468',
+		badgeText: manifest?.vehiclePlate,
+		metaLines: manifest
+			? [
+				`Chauffeur: ${manifest.driverName || '—'}`,
+				`Destination: ${manifest.zoneWilaya || '—'} (${manifest.destinationHub || '—'})`,
+				`Colis: ${manifest.totalShipmentsCount} · Poids: ${manifest.totalGrossWeightKg ?? 0} kg`,
+				`Date: ${manifest.dispatchDate}`,
+			]
+			: [],
+		qrValue: verifyUrl,
+		barcodeValue: manifest?.manifestNumber || 'ATRIUM-LVR',
+		barcodeFormat: 'code128' as const,
+		footerText: offlineHash,
+	});
+	const handleDownloadPng = async () => {
+		if (!manifest) return;
+		const blob = await renderCardOrLabelPngBlob(buildCardParams());
+		downloadBlobFile(blob, `manifest-${manifest.manifestNumber}.png`);
+	};
+	const handleDownloadSvg = () => {
+		if (!manifest) return;
+		const svg = exportCompositeCardSvgMarkup(buildCardParams());
+		downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `manifest-${manifest.manifestNumber}.svg`);
+	};
+
 	return (
+		<>
 		<KineticModalShell
 			isOpen={isOpen && Boolean(rawManifest)}
 			onClose={onClose}
-			maxWidthClass="max-w-3xl"
-			scrimClassName="bg-black/60"
+			isPrintModal={true}
+			maxWidthClass="max-w-3xl print:max-w-none"
+			scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
 			ariaLabel={isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 		>
 			{manifest && (
-				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[95vh] flex flex-col print:p-0 print:shadow-none print:max-h-none">
-					<div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0 print:hidden">
+				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[95vh] flex flex-col print:p-0 print:shadow-none print:max-h-none print-format-a4">
+					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 shrink-0 print:hidden">
 						<div className="flex items-center gap-2">
 							<ShieldCheck size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
 							<h3 className="font-semibold t-label text-black dark:text-white">
 								{isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 							</h3>
 						</div>
-						<div className="flex items-center gap-2">
+						<div className="flex flex-wrap items-center gap-1.5">
+							<AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download size={13} />}>PNG</AtriumButton>
+							<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={13} />}>SVG</AtriumButton>
+							<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={13} />}>{isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}</AtriumButton>
 							<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={14} />}>{isAr ? 'طباعة الوثيقة' : isEn ? 'Print A4' : 'Imprimer'}</AtriumButton>
 							<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={18} /></button>
 						</div>
@@ -71,6 +143,9 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 							</div>
 							<div className="t-small text-black/75 font-medium">
 								{isAr ? 'مطابق لأحكام المرسوم التنفيذي رقم 05-468 المؤرخ في 10 ديسمبر 2005' : isEn ? 'Compliant with Executive Decree N° 05-468 of December 10, 2005' : 'Conforme aux dispositions du Décret Exécutif N° 05-468 du 10 Décembre 2005'}
+							</div>
+							<div className="mx-auto w-56 pt-1 bg-white">
+								<StandardBarcodeSvg value={manifest.manifestNumber} format="code128" height={24} className="w-full h-6" />
 							</div>
 						</div>
 						<div className="grid grid-cols-2 gap-4 border p-3 rounded-[var(--r-ctl,12px)] border-black/[0.14]">
@@ -175,9 +250,11 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 								<span className="font-semibold t-small text-black/75">{isAr ? 'إمضاء السائق الناقل' : isEn ? 'Driver Signature' : 'Signature Chauffeur Transporteur'}</span>
 								<div className="t-cap text-black/55 italic">{isAr ? 'إقرار باستلام الحمولة' : isEn ? 'Cargo custody acknowledgement' : 'Reconnaissance de prise en charge'}</div>
 							</div>
-							<div className="border p-2 rounded-[var(--r-ctl,12px)] border-black/[0.14] h-28 flex flex-col items-center justify-center text-center bg-neutral-50">
-								<div className="w-14 h-14 bg-black/10 rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center tabular-nums t-cap text-black/75 p-1">[QR 05-468]</div>
-								<span className="tabular-nums t-cap text-black/55 mt-1 truncate max-w-full">{offlineHash}</span>
+							<div className="border p-2 rounded-[var(--r-ctl,12px)] border-black/[0.14] min-h-[112px] flex flex-col items-center justify-center text-center bg-white">
+								<div className="p-1 rounded border border-black/15 bg-white">
+									<IsoQrSvg value={verifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+								</div>
+								<span className="tabular-nums t-cap text-black/55 mt-1 truncate max-w-full font-mono">{offlineHash}</span>
 								<span className="t-small font-semibold text-emerald-700">{isAr ? 'تحقق قانوني ساري' : isEn ? 'Road Control Valid' : 'Contrôle Routier Validé'}</span>
 							</div>
 						</div>
@@ -192,5 +269,23 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 				</div>
 			)}
 		</KineticModalShell>
+		{manifest && (
+			<ShareArtifactModal
+				isOpen={shareOpen}
+				onClose={() => setShareOpen(false)}
+				language={language as 'fr' | 'en' | 'ar'}
+				title={`Lettre de Voiture ${manifest.manifestNumber}`}
+				subtitle={`${manifest.driverName} · ${manifest.vehiclePlate}`}
+				shareText={`${currentBusiness?.name || 'Atrium Logistics'} — Lettre de Voiture N° ${manifest.manifestNumber}\nChauffeur: ${manifest.driverName} (${manifest.vehiclePlate})\nDestination: ${manifest.zoneWilaya} → ${manifest.destinationHub}\nColis: ${manifest.totalShipmentsCount} (${manifest.totalGrossWeightKg ?? 0} kg)`}
+				verifyUrl={verifyUrl}
+				qrValue={verifyUrl}
+				pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+				svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+				filenameBase={`manifest-${manifest.manifestNumber}`}
+				recipientPhone={manifest.driverPhone}
+				onOpenPrintPdf={handlePrint}
+			/>
+		)}
+		</>
 	);
 };

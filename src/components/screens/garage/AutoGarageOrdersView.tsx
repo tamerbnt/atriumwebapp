@@ -8,6 +8,9 @@ import {
   Package,
   Boxes,
   QrCode,
+  Printer,
+  Share2,
+  Download,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -29,6 +32,15 @@ import { AutoGarageOrderDepthPanels } from './AutoGarageOrderDepthPanels';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -142,6 +154,9 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('ordre');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [signedRoTokens, setSignedRoTokens] = useState<Record<string, string>>({});
+  const [printJobCardPage, setPrintJobCardPage] = useState<PrintSheetPage | null>(null);
+  const [shareRoOrder, setShareRoOrder] = useState<RepairOrder | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -176,6 +191,26 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   }, [orders, parts]);
 
   useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ entityId?: string }>).detail;
+      const targetId = detail?.entityId?.trim().toLowerCase();
+      if (!targetId) return;
+      const matched = orders.find(
+        (o) =>
+          o.id.toLowerCase() === targetId ||
+          o.orderNumber.toLowerCase() === targetId ||
+          o.vehiclePlate.toLowerCase() === targetId
+      );
+      if (matched) {
+        setInspectedOrder(matched);
+        setActiveTab('ordre');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
+  }, [orders]);
+
+  useEffect(() => {
     return subscribeScanBus((event) => {
       const clean = event.raw.trim().toLowerCase();
       const roTokenParts = event.raw.startsWith('ATRIUM:RO:') ? event.raw.split(':') : null;
@@ -200,6 +235,35 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
     if (!inspectedOrder) return null;
     return orders.find((o) => o.id === inspectedOrder.id) || inspectedOrder;
   }, [inspectedOrder, orders]);
+
+  useEffect(() => {
+    if (!activeOrder || signedRoTokens[activeOrder.id]) return;
+    let cancelled = false;
+    void signAutoIdWithServer({
+      tokenType: 'asset',
+      businessId: currentBranch?.businessId || 'default',
+      entityId: activeOrder.id,
+      subjectId: activeOrder.orderNumber,
+      issuerName: currentBranch?.name || 'Atelier',
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedRoTokens((prev) => ({ ...prev, [activeOrder.id]: res.token! }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeOrder, signedRoTokens, currentBranch]);
+
+  const getRoToken = useCallback(
+    (order: RepairOrder) => signedRoTokens[order.id] || `ATRIUM:RO:${order.id}:${order.orderNumber}`,
+    [signedRoTokens]
+  );
+
+  const getRoVerifyUrl = useCallback(
+    (order: RepairOrder) => buildVerificationUrl(getRoToken(order)),
+    [getRoToken]
+  );
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -380,12 +444,63 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
     }
   };
 
+  const openPrintJobCard = useCallback(
+    (order: RepairOrder) => {
+      const token = getRoToken(order);
+      const verifyUrl = getRoVerifyUrl(order);
+      setPrintJobCardPage({
+        id: order.id,
+        title: `${isAr ? 'بطاقة ورشة أمر الإصلاح' : isEn ? 'Workshop Job Card' : "Fiche Atelier — Ordre de Réparation"} · ${order.orderNumber}`,
+        subtitle: `${order.vehiclePlate} · ${order.vehicleModel}`,
+        badgeText: getStatusLabel(order.status),
+        qrValue: token,
+        verifyUrl,
+        barcodeValue: order.orderNumber,
+        barcodeFormat: 'code128',
+        sections: [
+          {
+            heading: isAr ? 'المركبة والورشة' : isEn ? 'Vehicle & Workshop' : 'Véhicule & Atelier',
+            rows: [
+              { label: isAr ? 'العميل' : 'Client', value: order.clientName },
+              { label: isAr ? 'اللوحة' : 'Matricule', value: order.vehiclePlate },
+              { label: isAr ? 'الطراز' : 'Modèle', value: order.vehicleModel },
+              { label: isAr ? 'الجسر والتقني' : 'Pont & Technicien', value: `${order.bayName || 'Cour'} · ${order.technicianName}` },
+              { label: isAr ? 'العداد' : 'Kilométrage', value: `${order.inOdometerKm?.toLocaleString() || '—'} km` },
+            ],
+          },
+          {
+            heading: isAr ? 'التشخيص الأولي' : isEn ? 'Diagnostic Notes' : 'Diagnostic & Constats',
+            rows: [
+              { label: isAr ? 'الملاحظات' : 'Constats', value: order.diagnosticNotes || 'Contrôle général atelier' },
+            ],
+          },
+        ],
+        tableHeaders: isMechanicRole
+          ? ['SKU', 'Pièce', 'Qté']
+          : ['SKU', 'Pièce', 'Qté', 'Montant'],
+        tableRows:
+          order.partsUsed.length > 0
+            ? order.partsUsed.map((p) =>
+                isMechanicRole
+                  ? [p.sku, p.name, `x${p.quantity}`]
+                  : [p.sku, p.name, `x${p.quantity}`, formatMoney(p.totalPriceDzd, language)]
+              )
+            : [isMechanicRole ? ['—', 'Aucune pièce sortie', '0'] : ['—', 'Aucune pièce sortie', '0', '0 DA']],
+        signatureLeft: isAr ? 'توقيع التقني' : 'Visa Technicien',
+        signatureRight: isAr ? 'موافقة الزبون' : 'Accord Client / Réception',
+        footerNote: `${isAr ? 'امسح الرمز للتحقق:' : 'Scan QR suivi atelier :'} ${order.orderNumber}`,
+      });
+    },
+    [getRoToken, getRoVerifyUrl, getStatusLabel, isAr, isEn, isMechanicRole, language]
+  );
+
   const handleExportCsv = useCallback(() => {
     const headers = isMechanicRole
-      ? ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status']
-      : ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status', 'TotalDZD'];
+      ? ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status', 'Auto-ID Token', 'Verification Link']
+      : ['OrderNumber', 'Plate', 'Vehicle', 'Client', 'Branch', 'Bay', 'Technician', 'Status', 'TotalDZD', 'Auto-ID Token', 'Verification Link'];
     const rows = sortedOrders.map((o) => {
       const branchInfo = resolveRecordBranch(o, branchesById, currentBranch, language);
+      const token = getRoToken(o);
       const base = [
         o.orderNumber,
         o.vehiclePlate,
@@ -397,6 +512,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         o.status,
       ];
       if (!isMechanicRole) base.push(String(o.finalCostDzd || o.estimatedCostDzd));
+      base.push(token, buildVerificationUrl(token));
       return base;
     });
     downloadCsvSafe(`ordres_reparation_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -405,7 +521,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       title: isAr ? 'تصدير CSV' : 'Export CSV',
       message: isAr ? 'تم تصدير سجل أوامر التصليح' : 'Registre des OR exporté',
     });
-  }, [sortedOrders, isMechanicRole, branchesById, currentBranch, language, isAr]);
+  }, [sortedOrders, isMechanicRole, branchesById, currentBranch, language, isAr, getRoToken]);
 
   const getRowMeta = useCallback(
     (o: RepairOrder): Partial<KineticRowData> => {
@@ -482,6 +598,12 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         onClick: () => handleNextStatus(o),
       },
       {
+        id: 'print',
+        label: isAr ? 'طباعة OR' : isEn ? 'Job Card' : 'Fiche Atelier',
+        icon: <Printer size={14} />,
+        onClick: () => openPrintJobCard(o),
+      },
+      {
         id: 'req',
         label: isAr ? 'صرف قطع' : 'Sortir Pièce',
         icon: <Package size={14} />,
@@ -491,7 +613,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         },
       },
     ],
-    [handleNextStatus, isAr]
+    [handleNextStatus, openPrintJobCard, isAr, isEn]
   );
 
   const columns: ColumnDefinition<RepairOrder>[] = useMemo(
@@ -1084,6 +1206,12 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                 onClick: () => handleNextStatus(order),
               },
               {
+                id: 'print',
+                label: isAr ? 'بطاقة OR' : isEn ? 'Job Card' : 'Fiche OR',
+                icon: <Printer size={13} />,
+                onClick: () => openPrintJobCard(order),
+              },
+              {
                 id: 'req',
                 label: isAr ? 'صرف قطع' : 'Pièces',
                 icon: <Package size={13} />,
@@ -1289,6 +1417,12 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                       icon: <Package className="w-[18px] h-[18px]" />,
                       onClick: () => setIsRequisitionModalOpen(true),
                     },
+                    {
+                      id: 'print_ro',
+                      label: isAr ? 'طباعة' : isEn ? 'Job Card' : 'Fiche OR',
+                      icon: <Printer className="w-[18px] h-[18px]" />,
+                      onClick: () => openPrintJobCard(order),
+                    },
                   ]}
                 />
               </InspectorSection>
@@ -1381,24 +1515,74 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
 
               <InspectorSection index={4} title={isAr ? 'رمز تتبع أمر الإصلاح' : isEn ? 'Job Card Auto-ID' : 'Étiquette & QR Atelier'}>
                 <InspectorCard>
-                  <div className="flex items-center gap-3 p-1">
-                    <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
-                      <IsoQrSvg
-                        value={`ATRIUM:RO:${order.id}:${order.orderNumber}`}
-                        sizePx={72}
-                        className="w-[72px] h-[72px]"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <StandardBarcodeSvg
-                        value={order.orderNumber}
-                        format="code128"
-                        height={30}
-                        className="w-full h-7"
-                      />
-                      <div className="t-cap text-black/60 dark:text-white/60 truncate">
-                        {order.vehiclePlate} · {order.bayName || 'Atelier'}
+                  <div className="space-y-3 p-1">
+                    <div className="flex items-center gap-3">
+                      <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                        <IsoQrSvg
+                          value={getRoVerifyUrl(order)}
+                          sizePx={72}
+                          className="w-[72px] h-[72px]"
+                        />
                       </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <StandardBarcodeSvg
+                          value={order.orderNumber}
+                          format="code128"
+                          height={30}
+                          className="w-full h-7"
+                        />
+                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                          {order.vehiclePlate} · {order.bayName || 'Atelier'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[var(--atr-divider)]">
+                      <Button type="button" tone="soft" size={32} leading={<Printer size={13} />} onClick={() => openPrintJobCard(order)}>
+                        {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer OR'}
+                      </Button>
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size={32}
+                        leading={<Download size={13} />}
+                        onClick={async () => {
+                          const blob = await renderCardOrLabelPngBlob({
+                            title: `${order.orderNumber} · ${order.vehiclePlate}`,
+                            subtitle: `${order.vehicleModel} · ${order.clientName}`,
+                            badgeText: getStatusLabel(order.status),
+                            metaLines: [order.bayName || 'Atelier', order.technicianName],
+                            qrValue: getRoVerifyUrl(order),
+                            barcodeValue: order.orderNumber,
+                            barcodeFormat: 'code128',
+                          });
+                          downloadBlobFile(`${order.orderNumber}-job-card.png`, blob);
+                        }}
+                      >
+                        PNG
+                      </Button>
+                      <Button
+                        type="button"
+                        tone="soft"
+                        size={32}
+                        leading={<Download size={13} />}
+                        onClick={() => {
+                          const svg = exportCompositeCardSvgMarkup({
+                            title: `${order.orderNumber} · ${order.vehiclePlate}`,
+                            subtitle: `${order.vehicleModel} · ${order.clientName}`,
+                            badgeText: getStatusLabel(order.status),
+                            metaLines: [order.bayName || 'Atelier', order.technicianName],
+                            qrValue: getRoVerifyUrl(order),
+                            barcodeValue: order.orderNumber,
+                            barcodeFormat: 'code128',
+                          });
+                          downloadBlobFile(`${order.orderNumber}-job-card.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                        }}
+                      >
+                        SVG
+                      </Button>
+                      <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setShareRoOrder(order)}>
+                        {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                      </Button>
                     </div>
                   </div>
                 </InspectorCard>
@@ -1533,6 +1717,67 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             }
           }
         }}
+      />
+
+      <PrintSheetModal
+        isOpen={Boolean(printJobCardPage)}
+        onClose={() => setPrintJobCardPage(null)}
+        language={language}
+        format="a4"
+        title={printJobCardPage?.title || 'Ordre de Réparation'}
+        subtitle={printJobCardPage?.subtitle}
+        pages={printJobCardPage ? [printJobCardPage] : []}
+      />
+
+      <ShareArtifactModal
+        isOpen={Boolean(shareRoOrder)}
+        onClose={() => setShareRoOrder(null)}
+        language={language}
+        title={shareRoOrder ? `${shareRoOrder.orderNumber} · ${shareRoOrder.vehiclePlate}` : ''}
+        subtitle={shareRoOrder ? `${shareRoOrder.vehicleModel} · ${getStatusLabel(shareRoOrder.status)}` : undefined}
+        shareText={
+          shareRoOrder
+            ? `Ordre de Réparation ${shareRoOrder.orderNumber} (${shareRoOrder.vehiclePlate} · ${shareRoOrder.vehicleModel}) — Statut: ${getStatusLabel(shareRoOrder.status)}`
+            : ''
+        }
+        verifyUrl={shareRoOrder ? getRoVerifyUrl(shareRoOrder) : undefined}
+        qrValue={shareRoOrder ? getRoVerifyUrl(shareRoOrder) : undefined}
+        recipientPhone={shareRoOrder?.clientPhone}
+        filenameBase={shareRoOrder ? `or-${shareRoOrder.orderNumber}` : 'or-atelier'}
+        svgMarkup={
+          shareRoOrder
+            ? exportCompositeCardSvgMarkup({
+                title: `${shareRoOrder.orderNumber} · ${shareRoOrder.vehiclePlate}`,
+                subtitle: `${shareRoOrder.vehicleModel} · ${shareRoOrder.clientName}`,
+                badgeText: getStatusLabel(shareRoOrder.status),
+                qrValue: getRoVerifyUrl(shareRoOrder),
+                barcodeValue: shareRoOrder.orderNumber,
+                barcodeFormat: 'code128',
+              })
+            : undefined
+        }
+        pngBlobFactory={
+          shareRoOrder
+            ? () =>
+                renderCardOrLabelPngBlob({
+                  title: `${shareRoOrder.orderNumber} · ${shareRoOrder.vehiclePlate}`,
+                  subtitle: `${shareRoOrder.vehicleModel} · ${shareRoOrder.clientName}`,
+                  badgeText: getStatusLabel(shareRoOrder.status),
+                  qrValue: getRoVerifyUrl(shareRoOrder),
+                  barcodeValue: shareRoOrder.orderNumber,
+                  barcodeFormat: 'code128',
+                })
+            : undefined
+        }
+        onOpenPrintPdf={
+          shareRoOrder
+            ? () => {
+                const target = shareRoOrder;
+                setShareRoOrder(null);
+                openPrintJobCard(target);
+              }
+            : undefined
+        }
       />
     </div>
   );

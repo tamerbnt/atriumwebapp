@@ -8,6 +8,7 @@ import {
   MapPin,
   Eye,
   Pin,
+  Share2,
 } from 'lucide-react';
 import {
   showToast,
@@ -23,6 +24,14 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { ManufacturingOrder } from '../../../types';
+import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import {
+  buildVerificationUrl,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -84,6 +93,8 @@ export const ManufacturingQcView: React.FC<any> = () => {
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [sortBy, setSortBy] = useState<string>('orderNumber');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [qcReportPage, setQcReportPage] = useState<PrintSheetPage | null>(null);
+  const [shareCertOrder, setShareCertOrder] = useState<ManufacturingOrder | null>(null);
 
   const handleTogglePin = useCallback(
     (id: string) => {
@@ -289,7 +300,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
   }, []);
 
   const handleExportCsv = useCallback(() => {
-    const headers = ['N° OF', 'Article Fabriqué', 'Lot', 'Branche', 'Quantité', 'Coût Unitaire (DZD)', 'Décision CQ'];
+    const headers = ['N° OF', 'Article Fabriqué', 'Lot', 'Branche', 'Quantité', 'Coût Unitaire (DZD)', 'Décision CQ', 'Verification Link'];
     const rows = sortedOrders.map((o) => {
       const qty = o.actualQuantityProduced || o.targetQuantity || 1;
       const b = resolveRecordBranch(o, branchesById, currentBranch, language);
@@ -301,6 +312,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         qty,
         Math.round(o.totalCostDzd / qty),
         o.status === 'Completed' ? 'Libéré Conforme' : 'En Contrôle',
+        buildVerificationUrl(`ATRIUM:CERT:${o.orderNumber}:${o.batchLotNumber || ''}`),
       ];
     });
     downloadCsvSafe(`manufacturing_qc_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -491,8 +503,27 @@ export const ManufacturingQcView: React.FC<any> = () => {
             type="button"
             variant="outline"
             onClick={() => {
-              showToast(isAr ? 'طباعة تقرير مراقبة الجودة' : 'Impression du rapport qualité', 'info');
-              window.print();
+              const refCode = `QC-${new Date().toISOString().slice(0, 10)}`;
+              setQcReportPage({
+                id: refCode,
+                title: isAr ? 'تقرير مراقبة الجودة (ISO 9001)' : 'Rapport Global Contrôle Qualité (ISO 9001)',
+                subtitle: `${sortedOrders.length} lots · ${releasedCount} libérés · ${pendingCount} en contrôle`,
+                badgeText: 'AQL 1.5 · 98.8%',
+                qrValue: `ATRIUM:QC:${refCode}`,
+                verifyUrl: buildVerificationUrl(`ATRIUM:QC:${refCode}`),
+                barcodeValue: refCode,
+                barcodeFormat: 'code128',
+                tableHeaders: ['N° OF', 'Produit', 'Lot', 'Qté', 'Statut CQ'],
+                tableRows: sortedOrders.slice(0, 25).map((o) => [
+                  o.orderNumber,
+                  o.productName,
+                  o.batchLotNumber || 'LOT-STD',
+                  `${o.actualQuantityProduced || o.targetQuantity} u`,
+                  o.status === 'Completed' ? 'Libéré Conforme' : 'En Contrôle',
+                ]),
+                signatureLeft: 'Ingénieur Métrologie & CQ',
+                signatureRight: 'Direction Qualité',
+              });
             }}
             icon={<Printer size={14} />}
           >
@@ -912,13 +943,14 @@ export const ManufacturingQcView: React.FC<any> = () => {
       <KineticModalShell
         isOpen={Boolean(orderForCertificate)}
         onClose={() => setOrderForCertificate(null)}
+        isPrintModal={true}
         maxWidthClass="max-w-xl"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
         {retainedOrderForCertificate && (
           <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold shrink-0">
                   <ShieldCheck size={22} />
@@ -928,6 +960,15 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 </h3>
               </div>
               <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={36}
+                  leading={<Share2 size={14} />}
+                  onClick={() => setShareCertOrder(retainedOrderForCertificate)}
+                >
+                  {isAr ? 'مشاركة' : 'Partager'}
+                </Button>
                 <Button
                   type="button"
                   tone="success"
@@ -947,7 +988,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 </button>
               </div>
             </div>
-            <div className="printable-document p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-emerald-600/40 text-black space-y-5 font-sans shadow-xs">
+            <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-emerald-600/40 text-black space-y-5 font-sans shadow-xs">
               <div className="flex justify-between items-start border-b pb-4">
                 <div>
                   <div className="font-semibold t-label text-black">ATRIUM MANUFACTURE & CONTRÔLE QUALITÉ</div>
@@ -958,11 +999,28 @@ export const ManufacturingQcView: React.FC<any> = () => {
                     BULLETIN D'ANALYSE & CERTIFICAT DE CONFORMITÉ PRODUIT FINI
                   </div>
                 </div>
-                <div className="text-end">
-                  <div className="tabular-nums font-semibold t-small text-emerald-700">
-                    CERT-2026-{retainedOrderForCertificate.orderNumber.replace(/[^0-9]/g, '')}
+                <div className="flex items-start gap-2.5 text-end">
+                  <div>
+                    <div className="tabular-nums font-semibold t-small text-emerald-700">
+                      CERT-2026-{retainedOrderForCertificate.orderNumber.replace(/[^0-9]/g, '')}
+                    </div>
+                    <div className="t-cap text-black/55 mt-0.5">Date : {new Date().toISOString().split('T')[0]}</div>
+                    <div className="w-28 mt-1">
+                      <StandardBarcodeSvg
+                        value={retainedOrderForCertificate.batchLotNumber || retainedOrderForCertificate.orderNumber}
+                        format="code128"
+                        height={22}
+                        className="w-full h-5"
+                      />
+                    </div>
                   </div>
-                  <div className="t-cap text-black/55 mt-0.5">Date : {new Date().toISOString().split('T')[0]}</div>
+                  <div className="p-1 rounded border border-emerald-600/25 bg-white shrink-0">
+                    <IsoQrSvg
+                      value={buildVerificationUrl(`ATRIUM:CERT:${retainedOrderForCertificate.orderNumber}:${retainedOrderForCertificate.batchLotNumber || ''}`)}
+                      sizePx={56}
+                      className="w-14 h-14"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="bg-neutral-50 p-4 rounded-[var(--r-ctl,12px)] border border-black/[0.12] t-cap space-y-2">
@@ -1122,6 +1180,65 @@ export const ManufacturingQcView: React.FC<any> = () => {
           </div>
         )}
       </KineticModalShell>
+
+      <PrintSheetModal
+        isOpen={Boolean(qcReportPage)}
+        onClose={() => setQcReportPage(null)}
+        language={language}
+        format="a4"
+        title={qcReportPage?.title || 'Rapport Qualité'}
+        subtitle={qcReportPage?.subtitle}
+        pages={qcReportPage ? [qcReportPage] : []}
+      />
+
+      <ShareArtifactModal
+        isOpen={Boolean(shareCertOrder)}
+        onClose={() => setShareCertOrder(null)}
+        language={language}
+        title={shareCertOrder ? `Certificat ISO · ${shareCertOrder.orderNumber}` : ''}
+        subtitle={shareCertOrder ? `${shareCertOrder.productName} · Lot ${shareCertOrder.batchLotNumber || 'STD'}` : undefined}
+        shareText={
+          shareCertOrder
+            ? `Certificat de Conformité ISO 9001 — ${shareCertOrder.productName} (${shareCertOrder.orderNumber}, Lot ${shareCertOrder.batchLotNumber || 'STD'})`
+            : ''
+        }
+        verifyUrl={
+          shareCertOrder
+            ? buildVerificationUrl(`ATRIUM:CERT:${shareCertOrder.orderNumber}:${shareCertOrder.batchLotNumber || ''}`)
+            : undefined
+        }
+        qrValue={
+          shareCertOrder
+            ? buildVerificationUrl(`ATRIUM:CERT:${shareCertOrder.orderNumber}:${shareCertOrder.batchLotNumber || ''}`)
+            : undefined
+        }
+        filenameBase={shareCertOrder ? `certificat-${shareCertOrder.orderNumber}` : 'certificat-iso'}
+        svgMarkup={
+          shareCertOrder
+            ? exportCompositeCardSvgMarkup({
+                title: `Certificat ISO · ${shareCertOrder.orderNumber}`,
+                subtitle: `${shareCertOrder.productName} · Lot ${shareCertOrder.batchLotNumber || 'STD'}`,
+                badgeText: 'Conforme 98.8%',
+                qrValue: buildVerificationUrl(`ATRIUM:CERT:${shareCertOrder.orderNumber}:${shareCertOrder.batchLotNumber || ''}`),
+                barcodeValue: shareCertOrder.batchLotNumber || shareCertOrder.orderNumber,
+                barcodeFormat: 'code128',
+              })
+            : undefined
+        }
+        pngBlobFactory={
+          shareCertOrder
+            ? () =>
+                renderCardOrLabelPngBlob({
+                  title: `Certificat ISO · ${shareCertOrder.orderNumber}`,
+                  subtitle: `${shareCertOrder.productName} · Lot ${shareCertOrder.batchLotNumber || 'STD'}`,
+                  badgeText: 'Conforme 98.8%',
+                  qrValue: buildVerificationUrl(`ATRIUM:CERT:${shareCertOrder.orderNumber}:${shareCertOrder.batchLotNumber || ''}`),
+                  barcodeValue: shareCertOrder.batchLotNumber || shareCertOrder.orderNumber,
+                  barcodeFormat: 'code128',
+                })
+            : undefined
+        }
+      />
     </div>
   );
 };

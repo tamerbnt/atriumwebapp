@@ -13,6 +13,8 @@ import {
   Eye,
   RotateCcw,
 } from 'lucide-react';
+import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { DoctorOrdonnanceConfig, MedicalPractitioner } from '../../../types';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -322,7 +324,7 @@ Aperçu Réel Ordonnance (
 </div>
 <div className="mt-4 pt-3 border-t border-black/[0.12] flex justify-between items-end">
 <div className="flex items-center gap-2">
-<div className="w-10 h-10 border border-black/[0.18] rounded-[var(--r-check,6px)] p-1 flex items-center justify-center bg-white"><QrCode size={34} className="text-black" /></div>
+<div className="w-11 h-11 border border-black/[0.18] rounded-[var(--r-check,6px)] p-1 flex items-center justify-center bg-white"><IsoQrSvg value={buildVerificationUrl('ATRIUM:RX:CHIFA-9921-DZ')} className="w-9 h-9" /></div>
 <div className="t-cap tabular-nums text-black/55">
 <span className="block font-semibold text-black/75">VÉRIFICATION CNAS</span>
 <span>SHA: CF-9921-DZ</span>

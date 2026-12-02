@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Printer, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, FileCode2, Printer, Share2, X } from 'lucide-react';
 import type { UnifiedDocument } from '../../../types/index';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
@@ -7,6 +7,15 @@ import { useAtriumActions } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { IsoQrSvg, StandardBarcodeSvg } from '../autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface UnifiedInvoicePrintModalProps {
   isOpen: boolean;
@@ -35,18 +44,44 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
   const { language, isRtl } = useTranslation();
   const { incrementUnifiedPrintCount } = useAtriumActions();
   const [formatMode, setFormatMode] = useState<'a4' | '80mm'>(defaultFormat);
+  const [signedToken, setSignedToken] = useState<string>('');
+  const [shareOpen, setShareOpen] = useState(false);
   const doc = useRetainedModalValue(isOpen ? rawDoc : null);
   const isAr = language === 'ar';
   const isEn = language === 'en';
+
+  const titleMeta = doc ? DOC_LABELS[doc.docType] || DOC_LABELS.facture : DOC_LABELS.facture;
+  const hdr = doc?.fiscalHeaderSnapshot;
+  const displayNumber = doc?.docNumber || doc?.draftNumber || '—';
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !doc) {
+      setSignedToken('');
+      return;
+    }
+    const fallback = `ATRIUM:INV:${doc.docType}:${displayNumber}:${doc.id}`;
+    setSignedToken(fallback);
+    void signAutoIdWithServer({
+      tokenType: 'inv',
+      businessId: doc.businessId || 'atrium',
+      entityId: doc.id,
+      subjectId: displayNumber,
+      issuerName: hdr?.companyName,
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedToken(res.token);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, doc?.id, doc?.businessId, doc?.docType, displayNumber, hdr?.companyName]);
 
   const handlePrint = () => {
     if (doc) incrementUnifiedPrintCount(doc.id);
     window.print();
   };
-
-  const titleMeta = doc ? DOC_LABELS[doc.docType] || DOC_LABELS.facture : DOC_LABELS.facture;
-  const hdr = doc?.fiscalHeaderSnapshot;
-  const displayNumber = doc?.docNumber || doc?.draftNumber || '—';
 
   const formatDocAmount = (amountCentimes: number) => {
     const val = centimesToDzd(amountCentimes);
@@ -57,10 +92,46 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
   const dzdCounterValueCentimes =
     doc && doc.currency !== 'DZD' ? Math.round(doc.netToPayCentimes * (doc.fxRate || 1)) : doc?.netToPayCentimes || 0;
 
+  const verifyUrl = doc
+    ? buildVerificationUrl(signedToken || `ATRIUM:INV:${doc.docType}:${displayNumber}:${doc.id}`)
+    : '';
+
+  const buildCardParams = () => ({
+    title: `${titleMeta.fr} ${displayNumber}`,
+    subtitle: hdr?.companyName || 'ATRIUM FACTURATION',
+    badgeText: doc ? formatDocAmount(doc.netToPayCentimes) : undefined,
+    metaLines: doc
+      ? [
+          `${isAr ? 'العميل' : 'Client'}: ${doc.partyName}`,
+          `${isAr ? 'التاريخ' : 'Date'}: ${doc.docDate}`,
+          `${isAr ? 'الحالة' : 'Statut'}: ${doc.status}`,
+          `${isAr ? 'العملة' : 'Devise'}: ${doc.currency}`,
+        ]
+      : [],
+    qrValue: verifyUrl,
+    barcodeValue: displayNumber !== '—' ? displayNumber : doc?.id || 'ATRIUM-INV',
+    barcodeFormat: 'code128' as const,
+    footerText: verifyUrl,
+  });
+
+  const handleDownloadPng = async () => {
+    if (!doc) return;
+    const blob = await renderCardOrLabelPngBlob(buildCardParams());
+    downloadBlobFile(blob, `${displayNumber}.png`);
+  };
+
+  const handleDownloadSvg = () => {
+    if (!doc) return;
+    const svg = exportCompositeCardSvgMarkup(buildCardParams());
+    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `${displayNumber}.svg`);
+  };
+
   return (
+    <>
     <KineticModalShell
       isOpen={isOpen && Boolean(rawDoc)}
       onClose={onClose}
+      isPrintModal={true}
       maxWidthClass={formatMode === '80mm' ? 'max-w-md print:max-w-none' : 'max-w-4xl print:max-w-none'}
       scrimClassName="bg-black/70 print:p-0 print:bg-white print:static print:z-auto"
       ariaLabel={titleMeta.fr}
@@ -70,7 +141,9 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
           dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className="w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none"
+          className={`w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none ${
+            formatMode === '80mm' ? 'print-format-80mm' : 'print-format-a4'
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
             <div className="flex items-center gap-2">
@@ -83,7 +156,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   : isAr ? 'نسخة رسمية' : isEn ? 'Official Document' : 'Pièce officielle'}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setFormatMode('a4')}
@@ -102,6 +175,15 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
               >
                 80mm
               </button>
+              <AtriumButton variant="secondary" size="xs" icon={<Download size={13} />} onClick={() => void handleDownloadPng()}>
+                PNG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="xs" icon={<FileCode2 size={13} />} onClick={handleDownloadSvg}>
+                SVG
+              </AtriumButton>
+              <AtriumButton variant="secondary" size="xs" icon={<Share2 size={13} />} onClick={() => setShareOpen(true)}>
+                {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+              </AtriumButton>
               <AtriumButton variant="primary" size="xs" icon={<Printer size={14} />} onClick={handlePrint}>
                 {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
               </AtriumButton>
@@ -175,6 +257,17 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                     {hdr.footerNote}
                   </div>
                 )}
+                <div className="pt-2 border-t border-dashed border-black/30 flex flex-col items-center gap-2 bg-white">
+                  {displayNumber !== '—' && (
+                    <StandardBarcodeSvg value={displayNumber} format="code128" height={28} className="w-full h-7" />
+                  )}
+                  <div className="p-1 rounded border border-black/15 bg-white">
+                    <IsoQrSvg value={verifyUrl} sizePx={76} className="w-[76px] h-[76px]" />
+                  </div>
+                  <span className="text-[10px] font-mono text-black/60 text-center">
+                    {isAr ? 'امسح للتحقق من الفاتورة' : isEn ? 'Scan to verify' : 'Scanner pour vérifier'}
+                  </span>
+                </div>
               </div>
             ) : (
               <div className="space-y-6 t-cap">
@@ -339,6 +432,23 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   </div>
                 )}
 
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-black/15 bg-white">
+                  <div className="w-56">
+                    {displayNumber !== '—' && (
+                      <StandardBarcodeSvg value={displayNumber} format="code128" height={26} className="w-full h-6" />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="text-end text-[11px] text-black/65">
+                      <div className="font-semibold text-black">{isAr ? 'رمز التحقق الرسمي' : isEn ? 'Verification QR' : 'QR de Vérification'}</div>
+                      <div className="font-mono">{displayNumber}</div>
+                    </div>
+                    <div className="p-1 rounded-lg border border-black/15 bg-white">
+                      <IsoQrSvg value={verifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+                    </div>
+                  </div>
+                </div>
+
                 {hdr?.footerNote && (
                   <p className="text-center text-black/60 pt-2 border-t border-black/10">{hdr.footerNote}</p>
                 )}
@@ -348,5 +458,23 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
         </div>
       )}
     </KineticModalShell>
+    {doc && (
+      <ShareArtifactModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        language={language as 'fr' | 'en' | 'ar'}
+        title={`${titleMeta.fr} ${displayNumber}`}
+        subtitle={`${doc.partyName} · ${formatDocAmount(doc.netToPayCentimes)}`}
+        shareText={`${hdr?.companyName || 'Atrium'} — ${titleMeta.fr} ${displayNumber}\n${isAr ? 'العميل' : 'Client'}: ${doc.partyName}\n${isAr ? 'التاريخ' : 'Date'}: ${doc.docDate}\nNet à payer: ${formatDocAmount(doc.netToPayCentimes)}`}
+        verifyUrl={verifyUrl}
+        qrValue={verifyUrl}
+        pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+        svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+        filenameBase={`doc-${displayNumber}`}
+        recipientPhone={doc.partyPhone}
+        onOpenPrintPdf={handlePrint}
+      />
+    )}
+    </>
   );
 };

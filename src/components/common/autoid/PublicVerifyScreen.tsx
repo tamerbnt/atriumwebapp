@@ -1,0 +1,378 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ShieldCheck,
+  ShieldAlert,
+  Clock,
+  Copy,
+  Check,
+  Download,
+  Printer,
+  ArrowRight,
+  FileCode2,
+  QrCode,
+} from 'lucide-react';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportQrSvgMarkup,
+  parseAtriumToken,
+  renderCardOrLabelPngBlob,
+  verifyAutoIdWithServer,
+  type ParsedAutoIdToken,
+} from '../../../utils/autoIdEngine';
+import { IsoQrSvg, StandardBarcodeSvg } from './AutoIdSvg';
+import { AtriumButton } from '../../ui/AtriumButton';
+
+export interface PublicVerifyScreenProps {
+  rawToken: string;
+  language?: 'fr' | 'en' | 'ar';
+  isAuthenticated?: boolean;
+  onContinueToApp: () => void;
+  onOpenInWorkspace?: (parsed: ParsedAutoIdToken) => void;
+}
+
+const TOKEN_TYPE_LABELS: Record<
+  string,
+  { fr: string; en: string; ar: string }
+> = {
+  client: { fr: 'Badge Client / Adhérent', en: 'Client / Member Pass', ar: 'بطاقة عميل / عضو' },
+  product: { fr: 'Référence Stock / Produit', en: 'Product / SKU Reference', ar: 'مرجع منتج / مخزون' },
+  lot: { fr: 'Lot / Numéro de série', en: 'Batch / Serial Lot', ar: 'دفعة / رقم تسلسلي' },
+  parcel: { fr: 'Bordereau Colis / AWB', en: 'Parcel / AWB Waybill', ar: 'بوليصة شحن / طرد' },
+  rx: { fr: 'Ordonnance Médicale', en: 'Medical Prescription', ar: 'وصفة طبية' },
+  cert: { fr: 'Certificat / Attestation', en: 'Official Certificate', ar: 'شهادة رسمية' },
+  inv: { fr: 'Facture / Pièce Comptable', en: 'Invoice / Fiscal Document', ar: 'فاتورة / مستند مالي' },
+  asset: { fr: 'Actif / Bien / Dossier', en: 'Asset / Property / Matter', ar: 'أصل / عقار / ملف' },
+  staff: { fr: 'Badge Personnel / Staff', en: 'Staff Credential Badge', ar: 'بطاقة موظف' },
+};
+
+function maskEntityReference(raw?: string): string {
+  if (!raw) return '—';
+  const clean = raw.trim();
+  if (clean.length <= 12) return clean;
+  return `${clean.slice(0, 6)}···${clean.slice(-4)}`;
+}
+
+export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
+  rawToken,
+  language = 'fr',
+  isAuthenticated = false,
+  onContinueToApp,
+  onOpenInWorkspace,
+}) => {
+  const [serverResult, setServerResult] = useState<Awaited<
+    ReturnType<typeof verifyAutoIdWithServer>
+  > | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  const parsed = useMemo(() => parseAtriumToken(rawToken), [rawToken]);
+  const verifyUrl = useMemo(() => buildVerificationUrl(parsed.raw), [parsed.raw]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    verifyAutoIdWithServer(parsed.raw)
+      .then((res) => {
+        if (active) setServerResult(res);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [parsed.raw]);
+
+  const tokenType = serverResult?.payload?.t || parsed.tokenType || 'client';
+  const typeMeta = TOKEN_TYPE_LABELS[tokenType] || TOKEN_TYPE_LABELS.client;
+  const typeLabel =
+    language === 'ar' ? typeMeta.ar : language === 'en' ? typeMeta.en : typeMeta.fr;
+
+  const issuerName =
+    serverResult?.payload?.n ||
+    parsed.issuerName ||
+    (language === 'ar' ? 'مؤسسة موثقة عبر Atrium' : language === 'en' ? 'Atrium Verified Issuer' : 'Établissement certifié Atrium');
+
+  const isSignedValid = Boolean(serverResult?.ok && serverResult?.valid && !serverResult?.expired);
+  const isExpired = Boolean(serverResult?.expired);
+  const isLegacyUnsigned = parsed.format !== 'atrium_v1_signed';
+
+  const issuedDate = (serverResult?.payload?.iat || parsed.issuedAt)
+    ? new Date((serverResult?.payload?.iat || parsed.issuedAt)! * 1000).toLocaleString(
+        language === 'ar' ? 'ar-DZ' : language === 'en' ? 'en-US' : 'fr-FR'
+      )
+    : null;
+  const expiresDate = (serverResult?.payload?.exp || parsed.expiresAt)
+    ? new Date((serverResult?.payload?.exp || parsed.expiresAt)! * 1000).toLocaleString(
+        language === 'ar' ? 'ar-DZ' : language === 'en' ? 'en-US' : 'fr-FR'
+      )
+    : null;
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard?.writeText(verifyUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard denial
+    }
+  };
+
+  const handleDownloadPng = async () => {
+    const blob = await renderCardOrLabelPngBlob({
+      title: typeLabel,
+      subtitle: issuerName,
+      badgeText: isSignedValid ? 'VERIFIED' : isExpired ? 'EXPIRED' : parsed.format.toUpperCase(),
+      metaLines: [
+        `Ref: ${maskEntityReference(serverResult?.payload?.e || parsed.entityId)}`,
+        issuedDate ? `Issued: ${issuedDate}` : `Format: ${parsed.format}`,
+        expiresDate ? `Expires: ${expiresDate}` : '',
+      ].filter(Boolean),
+      qrValue: verifyUrl,
+      barcodeValue: serverResult?.payload?.e || parsed.entityId || parsed.raw.slice(0, 24),
+      footerText: 'ATRIUM CRYPTOGRAPHIC AUTO-ID VERIFICATION',
+    });
+    downloadBlobFile(blob, `atrium-verify-${tokenType}-${Date.now()}.png`);
+  };
+
+  const handleDownloadSvg = () => {
+    const svg = exportQrSvgMarkup(verifyUrl, 'M', 360);
+    downloadBlobFile(
+      new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+      `atrium-verify-qr-${tokenType}.svg`
+    );
+  };
+
+  const handlePrint = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
+  const isRtl = language === 'ar';
+
+  return (
+    <div
+      data-print-modal="true"
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className="min-h-screen w-screen bg-[#FAF7F4] dark:bg-[#141210] text-[#17130F] dark:text-stone-100 flex items-center justify-center p-4 sm:p-8 print:bg-white print:p-0"
+    >
+      <div className="w-full max-w-[680px] rounded-2xl bg-white dark:bg-[#1F1D1B] border border-stone-200 dark:border-stone-800 shadow-[0_20px_60px_rgba(23,19,15,0.12)] overflow-hidden print:shadow-none print:border-stone-300">
+        {/* Top verification status strip */}
+        <div
+          className={`px-6 py-4 border-b flex items-center justify-between gap-4 ${
+            loading
+              ? 'bg-stone-50 dark:bg-stone-900 border-stone-200 dark:border-stone-800'
+              : isSignedValid
+              ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50'
+              : isExpired
+              ? 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/50'
+              : isLegacyUnsigned
+              ? 'bg-stone-50 dark:bg-stone-900 border-stone-200 dark:border-stone-800'
+              : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {loading ? (
+              <QrCode className="w-6 h-6 text-stone-500 animate-pulse shrink-0" />
+            ) : isSignedValid ? (
+              <ShieldCheck className="w-6 h-6 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            ) : isExpired ? (
+              <Clock className="w-6 h-6 text-amber-700 dark:text-amber-400 shrink-0" />
+            ) : (
+              <ShieldAlert className="w-6 h-6 text-rose-700 dark:text-rose-400 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
+                ATRIUM AUTO-ID VERIFICATION
+              </div>
+              <h1 className="text-lg font-bold tracking-tight truncate">
+                {loading
+                  ? language === 'ar'
+                    ? 'جارٍ التحقق من التوقيع الرقمي...'
+                    : language === 'en'
+                    ? 'Verifying cryptographic signature...'
+                    : 'Vérification cryptographique en cours...'
+                  : isSignedValid
+                  ? language === 'ar'
+                    ? 'وثيقة / بطاقة موثقة وصالحة'
+                    : language === 'en'
+                    ? 'Authentic & Valid Signature'
+                    : 'Signature authentique et valide'
+                  : isExpired
+                  ? language === 'ar'
+                    ? 'انتهت صلاحية الرمز'
+                    : language === 'en'
+                    ? 'Token Expired'
+                    : 'Jeton expiré'
+                  : isLegacyUnsigned
+                  ? language === 'ar'
+                    ? 'معرف قياسي (غير موقع HMAC)'
+                    : language === 'en'
+                    ? 'Standard Identifier (Unsigned)'
+                    : 'Identifiant standard (non signé HMAC)'
+                  : language === 'ar'
+                  ? 'توقيع غير صالح أو معدل'
+                  : language === 'en'
+                  ? 'Invalid or Tampered Signature'
+                  : 'Signature invalide ou altérée'}
+              </h1>
+            </div>
+          </div>
+
+          <span className="shrink-0 text-[11px] font-mono uppercase px-2.5 py-1 rounded-md border border-black/10 dark:border-white/10 bg-white/80 dark:bg-black/20">
+            {parsed.format === 'atrium_v1_signed' ? 'HMAC-SHA256' : parsed.format.toUpperCase()}
+          </span>
+        </div>
+
+        {/* Main verification body — privacy safe, zero PHI/PII exposed */}
+        <div className="p-6 grid grid-cols-1 sm:grid-cols-[1fr_196px] gap-6 items-start">
+          <div className="space-y-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-stone-500 font-semibold">
+                {language === 'ar' ? 'نوع المستند / البطاقة' : language === 'en' ? 'Credential Type' : 'Type de document / pass'}
+              </div>
+              <div className="text-xl font-bold text-[#17130F] dark:text-white mt-0.5">
+                {typeLabel}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="rounded-xl border border-stone-200 dark:border-stone-800 p-3 bg-stone-50/60 dark:bg-stone-900/40">
+                <div className="text-[10px] uppercase tracking-wider text-stone-500">
+                  {language === 'ar' ? 'الجهة المصدرة' : language === 'en' ? 'Issuer' : 'Émetteur'}
+                </div>
+                <div className="text-sm font-semibold mt-0.5 truncate">{issuerName}</div>
+              </div>
+
+              <div className="rounded-xl border border-stone-200 dark:border-stone-800 p-3 bg-stone-50/60 dark:bg-stone-900/40">
+                <div className="text-[10px] uppercase tracking-wider text-stone-500">
+                  {language === 'ar' ? 'المرجع المختصر' : language === 'en' ? 'Reference' : 'Référence'}
+                </div>
+                <div className="text-sm font-mono font-semibold mt-0.5 tabular-nums truncate">
+                  {maskEntityReference(serverResult?.payload?.e || parsed.entityId)}
+                </div>
+              </div>
+
+              {issuedDate && (
+                <div className="rounded-xl border border-stone-200 dark:border-stone-800 p-3 bg-stone-50/60 dark:bg-stone-900/40">
+                  <div className="text-[10px] uppercase tracking-wider text-stone-500">
+                    {language === 'ar' ? 'تاريخ الإصدار' : language === 'en' ? 'Issued At' : 'Émis le'}
+                  </div>
+                  <div className="text-xs font-medium mt-0.5 tabular-nums">{issuedDate}</div>
+                </div>
+              )}
+
+              {expiresDate && (
+                <div className="rounded-xl border border-stone-200 dark:border-stone-800 p-3 bg-stone-50/60 dark:bg-stone-900/40">
+                  <div className="text-[10px] uppercase tracking-wider text-stone-500">
+                    {language === 'ar' ? 'تاريخ الانتهاء' : language === 'en' ? 'Expires At' : 'Expire le'}
+                  </div>
+                  <div className="text-xs font-medium mt-0.5 tabular-nums">{expiresDate}</div>
+                </div>
+              )}
+            </div>
+
+            {parsed.scaleData && (
+              <div className="rounded-xl border border-stone-200 dark:border-stone-800 p-3 text-xs font-mono">
+                PLU #{parsed.scaleData.pluCode} ·{' '}
+                {parsed.scaleData.mode === 'weight_kg'
+                  ? `${parsed.scaleData.weightKg?.toFixed(3)} kg`
+                  : `${((parsed.scaleData.priceCentimes || 0) / 100).toFixed(2)} DA`}
+              </div>
+            )}
+
+            <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white p-2.5">
+              <StandardBarcodeSvg
+                value={serverResult?.payload?.e || parsed.entityId || parsed.raw.slice(0, 24)}
+                height={34}
+              />
+            </div>
+
+            <p className="text-[11px] text-stone-500 dark:text-stone-400 leading-relaxed">
+              {language === 'ar'
+                ? 'لأسباب تتعلق بالخصوصية، لا تعرض صفحة التحقق العامة البيانات الطبية أو الشخصية الحساسة.'
+                : language === 'en'
+                ? 'For privacy protection, public verification displays cryptographic status without exposing private personal or clinical records.'
+                : 'Par confidentialité, la vérification publique affiche l’authenticité sans exposer de données personnelles ou médicales privées.'}
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-white p-3">
+            <IsoQrSvg value={verifyUrl} className="w-40 h-40" />
+            <span className="text-[10px] font-mono text-stone-500 text-center break-all line-clamp-2">
+              {maskEntityReference(parsed.raw)}
+            </span>
+          </div>
+        </div>
+
+        {/* Action footer */}
+        <div className="px-6 py-4 bg-stone-50/80 dark:bg-stone-900/60 border-t border-stone-200 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={handleCopyUrl}
+              icon={copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            >
+              {copied
+                ? language === 'ar' ? 'تم النسخ' : language === 'fr' ? 'Lien copié' : 'Link copied'
+                : language === 'ar' ? 'نسخ الرابط' : language === 'fr' ? 'Copier le lien' : 'Copy link'}
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={handleDownloadPng}
+              icon={<Download className="w-3.5 h-3.5" />}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={handleDownloadSvg}
+              icon={<FileCode2 className="w-3.5 h-3.5" />}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={handlePrint}
+              icon={<Printer className="w-3.5 h-3.5" />}
+            >
+              {language === 'ar' ? 'طباعة' : language === 'fr' ? 'Imprimer' : 'Print'}
+            </AtriumButton>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isAuthenticated && onOpenInWorkspace && (
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenInWorkspace(parsed)}
+                icon={<ArrowRight className="w-3.5 h-3.5" />}
+              >
+                {language === 'ar' ? 'فتح في مساحة العمل' : language === 'fr' ? 'Ouvrir dans l’espace' : 'Open in workspace'}
+              </AtriumButton>
+            )}
+            <AtriumButton variant="primary" size="sm" onClick={onContinueToApp}>
+              {isAuthenticated
+                ? language === 'ar'
+                  ? 'العودة إلى التطبيق'
+                  : language === 'fr'
+                  ? 'Retour à Atrium'
+                  : 'Back to Atrium'
+                : language === 'ar'
+                ? 'الدخول إلى Atrium'
+                : language === 'fr'
+                ? 'Accéder à Atrium'
+                : 'Open Atrium'}
+            </AtriumButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

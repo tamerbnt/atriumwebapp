@@ -1,10 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, CheckCircle2, MessageSquare, Share2, X, MapPin, Clock } from 'lucide-react';
+import { Copy, CheckCircle2, MessageSquare, Share2, X, MapPin, Clock, Download, FileCode2 } from 'lucide-react';
 import { LogisticsParcelEvent, LogisticsShipment } from '../../../types';
 import { buildPublicTrackingTimeline } from '../../../utils/logisticsDepth';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { showToast } from '../../../services/store';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface LogisticsTrackingDrawerProps {
   isOpen: boolean;
@@ -34,6 +43,31 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
   const [channel, setChannel] = useState<'sms' | 'whatsapp'>('sms');
   const [customMessage, setCustomMessage] = useState('');
   const [copied, setCopied] = useState(false);
+  const [signedToken, setSignedToken] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !shipment) {
+      setSignedToken('');
+      return;
+    }
+    const fallback = `ATRIUM:PKT:${shipment.trackingCode}`;
+    setSignedToken(fallback);
+    void signAutoIdWithServer({
+      tokenType: 'parcel',
+      businessId: shipment.businessId || 'atrium',
+      entityId: shipment.id,
+      subjectId: shipment.trackingCode,
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedToken(res.token);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, shipment?.id, shipment?.trackingCode, shipment?.businessId]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -63,6 +97,30 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
   );
 
   const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?track=${encodeURIComponent(shareCode)}`;
+  const verifyUrl = buildVerificationUrl(signedToken || `ATRIUM:PKT:${shipment.trackingCode}`);
+  const buildCardParams = () => ({
+    title: `${shipment.trackingCode} · ${shipment.recipientName}`,
+    subtitle: `${shipment.destinationWilaya} (${shipment.deliveryMode})`,
+    badgeText: shipment.status,
+    metaLines: [
+      `Share Code: ${shareCode}`,
+      `Destinataire: ${shipment.recipientName}`,
+      `COD: ${shipment.codAmountDzd.toLocaleString('fr-DZ')} DA`,
+      `Tracking: ${shareUrl}`,
+    ],
+    qrValue: verifyUrl,
+    barcodeValue: shipment.trackingCode,
+    barcodeFormat: 'code128' as const,
+    footerText: verifyUrl,
+  });
+  const handleDownloadPng = async () => {
+    const blob = await renderCardOrLabelPngBlob(buildCardParams());
+    downloadBlobFile(blob, `awb-${shipment.trackingCode}.png`);
+  };
+  const handleDownloadSvg = () => {
+    const svg = exportCompositeCardSvgMarkup(buildCardParams());
+    downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `awb-${shipment.trackingCode}.svg`);
+  };
   const defaultMsg = isAr
     ? `تتبع طردك ${shipment.trackingCode} (${shareCode}): ${shipment.status} — ${shipment.destinationWilaya}`
     : isEn
@@ -147,19 +205,38 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           <div
             data-sq="card"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#171513] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2"
+            className="p-4 bg-[#F5F1EC] dark:bg-[#171513] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="t-cap font-semibold text-black/75 dark:text-white/75">
-                {isAr ? 'رابط التتبع العام للمستلم' : isEn ? 'Public Recipient Tracking Link' : 'Lien Tracking Public Destinataire'}
+                {isAr ? 'رابط التتبع وبطاقة AWB' : isEn ? 'Tracking Link & Auto-ID' : 'Lien Tracking & Passe AWB'}
               </span>
-              <AtriumButton variant="secondary" size="sm" onClick={handleCopyShareLink}>
-                {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? (isAr ? 'تم النسخ' : 'Copié') : isAr ? 'نسخ الرابط' : isEn ? 'Copy Link' : 'Copier le lien'}</span>
-              </AtriumButton>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <AtriumButton variant="secondary" size="xs" onClick={handleCopyShareLink}>
+                  {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? (isAr ? 'تم النسخ' : 'Copié') : isAr ? 'نسخ' : isEn ? 'Copy' : 'Copier'}</span>
+                </AtriumButton>
+                <AtriumButton variant="secondary" size="xs" onClick={() => void handleDownloadPng()} icon={<Download className="w-3.5 h-3.5" />}>
+                  PNG
+                </AtriumButton>
+                <AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 className="w-3.5 h-3.5" />}>
+                  SVG
+                </AtriumButton>
+                <AtriumButton variant="primary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 className="w-3.5 h-3.5" />}>
+                  {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                </AtriumButton>
+              </div>
             </div>
-            <div className="text-xs font-mono break-all text-black/70 dark:text-white/70 bg-white dark:bg-[#22201E] px-3 py-2 rounded-[var(--rad-ctl)]">
-              {shareUrl}
+            <div className="flex items-center gap-3 bg-white dark:bg-[#22201E] p-3 rounded-[var(--rad-ctl)] border border-black/10">
+              <div className="p-1 rounded bg-white border border-black/10 shrink-0">
+                <IsoQrSvg value={verifyUrl} sizePx={78} className="w-[78px] h-[78px]" />
+              </div>
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <StandardBarcodeSvg value={shipment.trackingCode} format="code128" height={30} className="w-full h-8" />
+                <div className="text-[11px] font-mono break-all text-black/70 dark:text-white/70">
+                  {shareUrl}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -253,5 +330,23 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
     </div>
   );
 
-  return typeof document !== 'undefined' ? createPortal(drawerContent, document.body) : drawerContent;
+  return (
+    <>
+      {typeof document !== 'undefined' ? createPortal(drawerContent, document.body) : drawerContent}
+      <ShareArtifactModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        language={language as 'fr' | 'en' | 'ar'}
+        title={`${shipment.trackingCode} · ${shipment.recipientName}`}
+        subtitle={`${shipment.destinationWilaya} · ${shipment.status}`}
+        shareText={`${defaultMsg}\n${shareUrl}`}
+        verifyUrl={verifyUrl}
+        qrValue={verifyUrl}
+        pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+        svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+        filenameBase={`awb-${shipment.trackingCode}`}
+        recipientPhone={shipment.recipientPhone}
+      />
+    </>
+  );
 };

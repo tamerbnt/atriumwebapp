@@ -8,6 +8,7 @@ import {
   MapPin,
   Eye,
   QrCode,
+  Share2,
 } from 'lucide-react';
 import {
   showToast,
@@ -29,6 +30,13 @@ import { RealEstateMaintenancePanel } from './RealEstateMaintenancePanel';
 import { RealEstateTradeModesPanel } from './RealEstateTradeModesPanel';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -135,6 +143,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   const [activeTab, setActiveTab] = useState<string>('fiche');
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [shareProperty, setShareProperty] = useState<RealEstateProperty | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -154,6 +163,26 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         },
       }))
     );
+  }, [properties]);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ entityId?: string }>).detail;
+      const targetId = detail?.entityId?.trim().toLowerCase();
+      if (!targetId) return;
+      const found = properties.find(
+        (p) =>
+          p.id.toLowerCase() === targetId ||
+          (p.livretFoncierNumber && p.livretFoncierNumber.toLowerCase() === targetId)
+      );
+      if (found) {
+        setSelectedProperty(found);
+        setActiveTab('fiche');
+        setWorkspaceMode('portfolio');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
   }, [properties]);
 
   useEffect(() => {
@@ -353,6 +382,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
       'Statut',
       'Bailleur',
       'Téléphone',
+      'Verification Link',
     ];
     const rows = sortedProperties.map((p) => {
       const b = resolveRecordBranch(p, branchesById, currentBranch, language);
@@ -370,6 +400,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         p.status,
         p.ownerName,
         p.ownerPhone,
+        buildVerificationUrl(`ATRIUM:PROP:${p.id}:${p.livretFoncierNumber || p.cityWilaya}`),
       ];
     });
     downloadCsvSafe(`realestate_properties_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -994,7 +1025,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                       <div className="flex items-center gap-3 p-1">
                         <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
                           <IsoQrSvg
-                            value={`ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`}
+                            value={buildVerificationUrl(`ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`)}
                             sizePx={72}
                             className="w-[72px] h-[72px]"
                           />
@@ -1010,6 +1041,56 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                             {prop.title}
                           </div>
                         </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-black/5 dark:border-white/10">
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          onClick={async () => {
+                            const url = buildVerificationUrl(`ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`);
+                            const blob = await renderCardOrLabelPngBlob({
+                              title: prop.title,
+                              subtitle: `${prop.cityWilaya} · ${prop.surfaceM2} m²`,
+                              badgeText: prop.livretFoncierNumber || prop.listingType,
+                              metaLines: [formatMoney(prop.priceDzd, language)],
+                              qrValue: url,
+                              barcodeValue: prop.livretFoncierNumber || prop.id.toUpperCase(),
+                              barcodeFormat: 'code128',
+                              footerText: prop.address,
+                            });
+                            downloadBlobFile(blob, `bien-${prop.id}.png`);
+                          }}
+                        >
+                          PNG
+                        </AtriumButton>
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            const url = buildVerificationUrl(`ATRIUM:PROP:${prop.id}:${prop.livretFoncierNumber || prop.cityWilaya}`);
+                            const svg = exportCompositeCardSvgMarkup({
+                              title: prop.title,
+                              subtitle: `${prop.cityWilaya} · ${prop.surfaceM2} m²`,
+                              badgeText: prop.livretFoncierNumber || prop.listingType,
+                              metaLines: [formatMoney(prop.priceDzd, language)],
+                              qrValue: url,
+                              barcodeValue: prop.livretFoncierNumber || prop.id.toUpperCase(),
+                              barcodeFormat: 'code128',
+                              footerText: prop.address,
+                            });
+                            downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `bien-${prop.id}.svg`);
+                          }}
+                        >
+                          SVG
+                        </AtriumButton>
+                        <AtriumButton
+                          variant="outline"
+                          size="sm"
+                          icon={<Share2 size={13} />}
+                          onClick={() => setShareProperty(prop)}
+                        >
+                          {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                        </AtriumButton>
                       </div>
                     </InspectorCard>
                   </InspectorSection>
@@ -1153,6 +1234,42 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           }
         }}
       />
+
+      {shareProperty && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareProperty)}
+          onClose={() => setShareProperty(null)}
+          language={language}
+          title={shareProperty.title}
+          subtitle={`${shareProperty.cityWilaya} · ${shareProperty.surfaceM2} m²`}
+          shareText={`${shareProperty.title} — ${shareProperty.cityWilaya} (${formatMoney(shareProperty.priceDzd, language)})`}
+          verifyUrl={buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`)}
+          qrValue={buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`)}
+          filenameBase={`bien-${shareProperty.id}`}
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: shareProperty.title,
+            subtitle: `${shareProperty.cityWilaya} · ${shareProperty.surfaceM2} m²`,
+            badgeText: shareProperty.livretFoncierNumber || shareProperty.listingType,
+            metaLines: [formatMoney(shareProperty.priceDzd, language)],
+            qrValue: buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`),
+            barcodeValue: shareProperty.livretFoncierNumber || shareProperty.id.toUpperCase(),
+            barcodeFormat: 'code128',
+            footerText: shareProperty.address,
+          })}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: shareProperty.title,
+              subtitle: `${shareProperty.cityWilaya} · ${shareProperty.surfaceM2} m²`,
+              badgeText: shareProperty.livretFoncierNumber || shareProperty.listingType,
+              metaLines: [formatMoney(shareProperty.priceDzd, language)],
+              qrValue: buildVerificationUrl(`ATRIUM:PROP:${shareProperty.id}:${shareProperty.livretFoncierNumber || shareProperty.cityWilaya}`),
+              barcodeValue: shareProperty.livretFoncierNumber || shareProperty.id.toUpperCase(),
+              barcodeFormat: 'code128',
+              footerText: shareProperty.address,
+            })
+          }
+        />
+      )}
     </div>
   );
 };

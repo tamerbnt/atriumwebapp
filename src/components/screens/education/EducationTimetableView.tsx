@@ -32,6 +32,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { EduDrivingLogKind, EduSession } from '../../../types';
@@ -161,6 +162,10 @@ export const EducationTimetableView: React.FC = () => {
           title: isAr ? `ورقة الحضور — ${s.cohortName || cohort?.name || 'الفوج'}` : isEn ? `Attendance Sheet — ${s.cohortName || cohort?.name || 'Cohort'}` : `Feuille d'émargement — ${s.cohortName || cohort?.name || 'Cohorte'}`,
           subtitle: `${s.date} · ${s.startTime} - ${s.endTime} · ${s.classroomName || 'Salle'}`,
           badgeText: `${roster.length} ${isAr ? 'طالب' : isEn ? 'students' : 'apprenants'}`,
+          qrValue: buildVerificationUrl(`ATRIUM:EMARG:${s.id}:${s.date}`),
+          verifyUrl: buildVerificationUrl(`ATRIUM:EMARG:${s.id}:${s.date}`),
+          barcodeValue: `EMARG-${s.id.slice(0, 10).toUpperCase()}`,
+          barcodeFormat: 'code128',
           sections: [
             {
               rows: [

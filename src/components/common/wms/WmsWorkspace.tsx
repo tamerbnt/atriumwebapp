@@ -122,6 +122,7 @@ export const WmsWorkspace: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<WmsTabId>('lots');
   const [printTarget, setPrintTarget] = useState<BarcodeLabelTarget | null>(null);
+  const [batchPrintTargets, setBatchPrintTargets] = useState<BarcodeLabelTarget[] | null>(null);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const defaultProductId = products[0]?.id || '';
@@ -630,13 +631,36 @@ export const WmsWorkspace: React.FC = () => {
 
           <div className="lg:col-span-7 space-y-4">
             <ScreenPod>
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--atr-divider)]">
                 <span className="t-small font-bold text-black dark:text-white">
                   {L('Active FEFO Pick Queue (Earliest Expiry First)', 'File FEFO Active (Date Proche en Premier)', 'قائمة السحب FEFO (الأقرب انتهاءً أولاً)')}
                 </span>
-                <span className="t-cap font-mono text-black/60 dark:text-white/60">
-                  {fefoSortedLots.length} {L('sellable lots', 'lots disponibles', 'دفعة متاحة')}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="t-cap font-mono text-black/60 dark:text-white/60">
+                    {fefoSortedLots.length} {L('sellable lots', 'lots disponibles', 'دفعة متاحة')}
+                  </span>
+                  {fefoSortedLots.length > 0 && (
+                    <AtriumButton
+                      size="xs"
+                      variant="secondary"
+                      icon={<Barcode size={12} />}
+                      onClick={() =>
+                        setBatchPrintTargets(
+                          fefoSortedLots.map((lot) => ({
+                            code: `${lot.sku || lot.productId.slice(0, 8)}-${lot.lotNumber}`,
+                            productName: lot.productName,
+                            sku: lot.sku,
+                            lotNumber: lot.lotNumber,
+                            expiryDate: lot.expiryDate,
+                            unitCostCentimes: lot.unitCostCentimes,
+                          }))
+                        )
+                      }
+                    >
+                      {L('Print All Labels', 'Tout Imprimer', 'طباعة الكل')}
+                    </AtriumButton>
+                  )}
+                </div>
               </div>
               {fefoSortedLots.length === 0 ? (
                 <div className="py-6 text-center t-small text-black/55 dark:text-white/55">
@@ -772,9 +796,25 @@ export const WmsWorkspace: React.FC = () => {
             </form>
             <div className="pt-3 divide-y divide-[var(--atr-divider)]">
               {bins.map((b) => (
-                <div key={b.id} className="py-2 flex items-center justify-between text-xs">
-                  <span className="font-mono font-semibold">{b.code} — {b.name}</span>
-                  <span className="text-black/60 dark:text-white/60">{b.zone || '-'}</span>
+                <div key={b.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-mono font-semibold">{b.code} — {b.name}</span>
+                    <span className="ml-2 text-black/60 dark:text-white/60">{b.zone || '-'}</span>
+                  </div>
+                  <AtriumButton
+                    size="xs"
+                    variant="secondary"
+                    icon={<Barcode size={12} />}
+                    onClick={() =>
+                      setPrintTarget({
+                        code: `BIN-${b.code}`,
+                        productName: `${b.name}${b.zone ? ` (${b.zone})` : ''}`,
+                        sku: b.code,
+                      })
+                    }
+                  >
+                    {L('Bin Label', 'Étiquette', 'ملصق')}
+                  </AtriumButton>
                 </div>
               ))}
               {bins.length === 0 && (
@@ -1266,9 +1306,13 @@ export const WmsWorkspace: React.FC = () => {
       )}
 
       <WmsBarcodePrintModal
-        isOpen={Boolean(printTarget)}
-        onClose={() => setPrintTarget(null)}
+        isOpen={Boolean(printTarget || (batchPrintTargets && batchPrintTargets.length > 0))}
+        onClose={() => {
+          setPrintTarget(null);
+          setBatchPrintTargets(null);
+        }}
         target={printTarget}
+        targets={batchPrintTargets}
       />
     </div>
   );

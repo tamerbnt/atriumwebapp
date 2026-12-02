@@ -37,6 +37,14 @@ import {
   GarageInvoice,
 } from './garageData';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { Button } from '@/atrium/core';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -193,6 +201,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
     page: PrintSheetPage;
     onExportCsv?: () => void;
   } | null>(null);
+  const [shareInvoiceTarget, setShareInvoiceTarget] = useState<GarageInvoice | null>(null);
 
   const resolveOrderAmounts = useCallback(
     (order: RepairOrder) => {
@@ -1362,6 +1371,10 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                             title: `${isAr ? 'الكشف الشهري للأسطول' : 'Relevé Mensuel Flotte'} — ${fleet.tradeName}`,
                             subtitle: `${fleet.companyName} · NIF: ${fleet.nif || '—'}`,
                             badgeText: `${fleetInvoices.length} ${isAr ? 'فواتير' : 'factures'}`,
+                            qrValue: `ATRIUM:FLEET:${fleet.id}`,
+                            verifyUrl: buildVerificationUrl(`ATRIUM:FLEET:${fleet.id}`),
+                            barcodeValue: fleet.nif || fleet.id,
+                            barcodeFormat: 'code128',
                             sections: [
                               {
                                 rows: [
@@ -1924,13 +1937,14 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       <KineticModalShell
         isOpen={isPrintModalOpen && Boolean(activePrintInvoice)}
         onClose={() => setIsPrintModalOpen(false)}
+        isPrintModal={true}
         maxWidthClass="max-w-2xl"
         zIndexClass="z-50"
         scrimClassName="bg-black/70"
         ariaLabel={retainedPrintInvoice?.invoiceNumber || 'Invoice Preview'}
       >
         {retainedPrintInvoice && (
-          <div className="printable-document bg-white rounded-[var(--r-panel,28px)] w-full p-8 shadow-2xl border border-black/[0.14] text-black space-y-6 max-h-[90vh] overflow-y-auto">
+          <div className="printable-document print-format-a4 bg-white rounded-[var(--r-panel,28px)] w-full p-8 shadow-2xl border border-black/[0.14] text-black space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between border-b pb-4 border-black/[0.14]">
               <div>
                 <h2 className="t-dialog font-semibold text-black">{liveBusinessName}</h2>
@@ -1947,13 +1961,25 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   <span>AI: {liveFiscalAi}</span>
                 </div>
               </div>
-              <div className="text-right">
-                <span className="tabular-nums t-card font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
-                  {retainedPrintInvoice.invoiceNumber}
-                </span>
-                <span className="t-cap text-black/55 block tabular-nums">
-                  {new Date(retainedPrintInvoice.issuedAt).toLocaleDateString()}
-                </span>
+              <div className="flex items-start gap-3 text-right">
+                <div>
+                  <span className="tabular-nums t-card font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                    {retainedPrintInvoice.invoiceNumber}
+                  </span>
+                  <span className="t-cap text-black/55 block tabular-nums">
+                    {new Date(retainedPrintInvoice.issuedAt).toLocaleDateString()}
+                  </span>
+                  <div className="w-32 mt-1">
+                    <StandardBarcodeSvg value={retainedPrintInvoice.invoiceNumber} format="code128" height={24} className="w-full h-6" />
+                  </div>
+                </div>
+                <div className="p-1 rounded border border-black/15 bg-white shrink-0">
+                  <IsoQrSvg
+                    value={buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`)}
+                    sizePx={64}
+                    className="w-16 h-16"
+                  />
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4 p-4 rounded-[var(--r-card,16px)] bg-neutral-50 t-cap tabular-nums">
@@ -2023,11 +2049,46 @@ export const AutoGarageBillingView: React.FC<any> = () => {
             <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] t-cap text-black/75 italic border border-black/[0.09]">
               Arrêté la présente facture à la somme de : {retainedPrintInvoice.netToPayDzd.toLocaleString()} Dinars Algériens.
             </div>
-            <div className="flex items-center justify-between pt-4 border-t border-black/[0.14]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-black/[0.14]">
               <div className="text-center w-40 border border-black/[0.16] rounded-[var(--r-ctl,12px)] p-2 h-20 t-cap text-black/55">
                 Cachet de l'Atelier
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <AtriumButton
+                  variant="secondary"
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: `${retainedPrintInvoice.invoiceNumber} · ${retainedPrintInvoice.clientName}`,
+                      subtitle: `${retainedPrintInvoice.vehiclePlate} · ${retainedPrintInvoice.vehicleModel}`,
+                      badgeText: `${retainedPrintInvoice.netToPayDzd.toLocaleString()} DA`,
+                      qrValue: buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`),
+                      barcodeValue: retainedPrintInvoice.invoiceNumber,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(`${retainedPrintInvoice.invoiceNumber}.png`, blob);
+                  }}
+                >
+                  PNG
+                </AtriumButton>
+                <AtriumButton
+                  variant="secondary"
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: `${retainedPrintInvoice.invoiceNumber} · ${retainedPrintInvoice.clientName}`,
+                      subtitle: `${retainedPrintInvoice.vehiclePlate} · ${retainedPrintInvoice.vehicleModel}`,
+                      badgeText: `${retainedPrintInvoice.netToPayDzd.toLocaleString()} DA`,
+                      qrValue: buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`),
+                      barcodeValue: retainedPrintInvoice.invoiceNumber,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(`${retainedPrintInvoice.invoiceNumber}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                  }}
+                >
+                  SVG
+                </AtriumButton>
+                <AtriumButton variant="secondary" onClick={() => setShareInvoiceTarget(retainedPrintInvoice)}>
+                  Partager
+                </AtriumButton>
                 <AtriumButton variant="secondary" onClick={() => setIsPrintModalOpen(false)}>
                   Fermer
                 </AtriumButton>
@@ -2116,6 +2177,10 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     title: `${isAr ? 'إغلاق الصندوق Z' : 'Clôture Z de Caisse'} — ${closure.zNumber}`,
                     subtitle: new Date(closure.closedAt).toLocaleString(),
                     badgeText: `${closure.invoiceCount} ${isAr ? 'فواتير' : 'tickets'}`,
+                    qrValue: `ATRIUM:Z:${closure.zNumber}`,
+                    verifyUrl: buildVerificationUrl(`ATRIUM:Z:${closure.zNumber}`),
+                    barcodeValue: closure.zNumber,
+                    barcodeFormat: 'code128',
                     sections: [
                       {
                         rows: [
@@ -2243,6 +2308,23 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         subtitle={billingPrintState?.page.subtitle}
         pages={billingPrintState ? [billingPrintState.page] : []}
         onExportCsv={billingPrintState?.onExportCsv}
+      />
+
+      <ShareArtifactModal
+        isOpen={Boolean(shareInvoiceTarget)}
+        onClose={() => setShareInvoiceTarget(null)}
+        language={language}
+        title={shareInvoiceTarget ? `${shareInvoiceTarget.invoiceNumber} · ${shareInvoiceTarget.clientName}` : ''}
+        subtitle={shareInvoiceTarget ? `${shareInvoiceTarget.vehiclePlate} · ${shareInvoiceTarget.netToPayDzd.toLocaleString()} DA` : undefined}
+        shareText={
+          shareInvoiceTarget
+            ? `Facture Atelier ${shareInvoiceTarget.invoiceNumber} (${shareInvoiceTarget.vehiclePlate}) — Net à payer: ${shareInvoiceTarget.netToPayDzd.toLocaleString()} DA`
+            : ''
+        }
+        verifyUrl={shareInvoiceTarget ? buildVerificationUrl(`ATRIUM:INV:${shareInvoiceTarget.invoiceNumber}`) : undefined}
+        qrValue={shareInvoiceTarget ? buildVerificationUrl(`ATRIUM:INV:${shareInvoiceTarget.invoiceNumber}`) : undefined}
+        recipientPhone={shareInvoiceTarget?.clientPhone}
+        filenameBase={shareInvoiceTarget ? `facture-${shareInvoiceTarget.invoiceNumber}` : 'facture-atelier'}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Users,
   Plus,
@@ -30,7 +30,8 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
-import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -135,6 +136,7 @@ export const VenueRentersView: React.FC = () => {
 
   const [selectedRenter, setSelectedRenter] = useState<RentalRenter | null>(null);
   const [smartPassRenter, setSmartPassRenter] = useState<RentalRenter | null>(null);
+  const [bulkSmartPassRenters, setBulkSmartPassRenters] = useState<RentalRenter[] | null>(null);
   const [cautionPrintRenter, setCautionPrintRenter] = useState<RentalRenter | null>(null);
   const [cautionPrintFormat, setCautionPrintFormat] = useState<'a4' | '80mm'>('a4');
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('dossier');
@@ -153,6 +155,24 @@ export const VenueRentersView: React.FC = () => {
   const [notes, setNotes] = useState('');
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    const handleFocus = (e: Event) => {
+      const detail = (e as CustomEvent<{ clientId?: string; entityId?: string }>).detail;
+      const targetId = detail?.clientId || detail?.entityId;
+      if (!targetId) return;
+      const found = rentalRenters.find((r) => r.id === targetId);
+      if (found) {
+        setSearchQuery('');
+        setFilterType('All');
+        setBranchFilter('All');
+        setSelectedRenter(found);
+        setDrawerTab('dossier');
+      }
+    };
+    window.addEventListener('atrium:focus-client-id', handleFocus);
+    return () => window.removeEventListener('atrium:focus-client-id', handleFocus);
+  }, [rentalRenters]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -407,19 +427,34 @@ export const VenueRentersView: React.FC = () => {
       isAr ? 'إجمالي المداخيل' : isFr ? 'Total Dépensé' : 'Total Spent',
       isAr ? 'العملة' : isFr ? 'Devise' : 'Currency',
       isAr ? 'ملاحظات' : isFr ? 'Remarques' : 'Notes',
+      'QR Token',
+      'Barcode EAN-13',
+      'RFID UID',
+      'NFC UID',
     ];
-    const rows = sortedRenters.map((r) => [
-      r.fullName,
-      resolveRecordBranch(r, branchesById, currentBranch, language).name,
-      r.companyName || '',
-      r.phone,
-      r.email,
-      r.idDocNumber || '',
-      r.totalBookings,
-      r.totalSpent,
-      r.currency || 'DZD',
-      r.notes || '',
-    ]);
+    const rows = sortedRenters.map((r) => {
+      const activeCreds = crmCredentials.filter((c) => c.entityId === r.id && c.status === 'active');
+      const qr = activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'rental_booking', clientId: r.id, businessId: r.businessId });
+      const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(r.id.replace(/\D/g, '').slice(-9) || r.id);
+      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
+      const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
+      return [
+        r.fullName,
+        resolveRecordBranch(r, branchesById, currentBranch, language).name,
+        r.companyName || '',
+        r.phone,
+        r.email,
+        r.idDocNumber || '',
+        r.totalBookings,
+        r.totalSpent,
+        r.currency || 'DZD',
+        r.notes || '',
+        qr,
+        barcode,
+        rfid,
+        nfc,
+      ];
+    });
     downloadCsvSafe(
       `atrium-venue-renters-${new Date().toISOString().split('T')[0]}.csv`,
       headers,
@@ -431,7 +466,7 @@ export const VenueRentersView: React.FC = () => {
       message: `${sortedRenters.length} ${isFr ? 'locataires exportés.' : 'renters exported.'}`,
       category: 'rental_booking',
     });
-  }, [sortedRenters, branchesById, currentBranch, language, isAr, isFr]);
+  }, [sortedRenters, crmCredentials, branchesById, currentBranch, language, isAr, isFr]);
 
   const renterColumns: ColumnDefinition<RentalRenter>[] = useMemo(
     () => [
@@ -694,6 +729,17 @@ export const VenueRentersView: React.FC = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
+          bulkCustomActions={[
+            {
+              id: 'cr80_badges',
+              label: isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges',
+              icon: <QrCode size={14} />,
+              onClick: (ids) => {
+                const chosen = rentalRenters.filter((r) => ids.has(r.id));
+                if (chosen.length > 0) setBulkSmartPassRenters(chosen);
+              },
+            },
+          ]}
           onBulkDelete={(ids) => {
             if (ids.size === 0) return;
             runUndoBatch(
@@ -1257,46 +1303,61 @@ export const VenueRentersView: React.FC = () => {
         initialRenterId={bookingRenterId}
       />
 
-      {smartPassRenter && (
-        <ClientSmartPassModal
-          isOpen={Boolean(smartPassRenter)}
-          onClose={() => setSmartPassRenter(null)}
-          locale={language as 'en' | 'fr' | 'ar'}
-          subject={{
-            id: smartPassRenter.id,
+      {(smartPassRenter || (bulkSmartPassRenters && bulkSmartPassRenters.length > 0)) && (() => {
+        const toSubject = (r: RentalRenter): ClientSmartPassSubject => {
+          const activeCreds = crmCredentials.filter((c) => c.entityId === r.id && c.status === 'active');
+          return {
+            id: r.id,
             vertical: 'rental_booking',
-            businessId: smartPassRenter.businessId,
-            branchName: resolveRecordBranch(smartPassRenter, branchesById, currentBranch, language).name,
-            fullName: smartPassRenter.fullName,
-            roleLabel: smartPassRenter.companyName ? 'CORPORATE RENTER' : 'LOCATAIRE PRIVÉ',
-            subtitle: smartPassRenter.companyName || smartPassRenter.idDocNumber || smartPassRenter.email,
-            phone: smartPassRenter.phone,
-            codeNumber: smartPassRenter.idDocNumber || smartPassRenter.id.slice(0, 12).toUpperCase(),
-            statusLabel: `${smartPassRenter.totalBookings} réservations`,
-          }}
-          credentials={crmCredentials.filter((c) => c.entityId === smartPassRenter.id && c.status === 'active')}
-          onBindCredential={async ({ type, value, label }) => {
-            upsertCrmCredential({
-              partyId: smartPassRenter.crmPartyId,
-              sourceVertical: 'rental_booking',
-              entityId: smartPassRenter.id,
-              credentialType: type,
-              credentialValue: value,
-              label,
-            });
-          }}
-          onRevokeCredential={async (credIdOrType) => {
-            revokeCrmCredential(credIdOrType, 'Revoked from Rental Smart Pass');
-          }}
-          showToast={(msg) =>
-            showToast({
-              type: 'info',
-              title: 'Rental Smart Pass',
-              message: msg,
-            })
-          }
-        />
-      )}
+            businessId: r.businessId,
+            branchName: resolveRecordBranch(r, branchesById, currentBranch, language).name,
+            fullName: r.fullName,
+            roleLabel: r.companyName ? 'CORPORATE RENTER' : 'LOCATAIRE PRIVÉ',
+            subtitle: r.companyName || r.idDocNumber || r.email,
+            phone: r.phone,
+            codeNumber: r.idDocNumber || r.id.slice(0, 12).toUpperCase(),
+            qrToken: activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue,
+            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
+            nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
+            statusLabel: `${r.totalBookings} réservations`,
+          };
+        };
+        const primaryRenter = smartPassRenter || bulkSmartPassRenters![0];
+        const batchSubjects = bulkSmartPassRenters ? bulkSmartPassRenters.map(toSubject) : undefined;
+        return (
+          <ClientSmartPassModal
+            isOpen={Boolean(smartPassRenter || bulkSmartPassRenters)}
+            onClose={() => {
+              setSmartPassRenter(null);
+              setBulkSmartPassRenters(null);
+            }}
+            locale={language as 'en' | 'fr' | 'ar'}
+            subject={toSubject(primaryRenter)}
+            subjects={batchSubjects}
+            credentials={crmCredentials.filter((c) => c.entityId === primaryRenter.id && c.status === 'active')}
+            onBindCredential={async ({ type, value, label }) => {
+              upsertCrmCredential({
+                partyId: primaryRenter.crmPartyId,
+                sourceVertical: 'rental_booking',
+                entityId: primaryRenter.id,
+                credentialType: type,
+                credentialValue: value,
+                label,
+              });
+            }}
+            onRevokeCredential={async (credIdOrType) => {
+              revokeCrmCredential(credIdOrType, 'Revoked from Rental Smart Pass');
+            }}
+            showToast={(msg) =>
+              showToast({
+                type: 'info',
+                title: 'Rental Smart Pass',
+                message: msg,
+              })
+            }
+          />
+        );
+      })()}
       {cautionPrintRenter && (() => {
         const renterBookingsForPrint = rentalBookings.filter((b) => b.renterId === cautionPrintRenter.id);
         const bookingIdsForPrint = new Set(renterBookingsForPrint.map((b) => b.id));
@@ -1371,6 +1432,9 @@ export const VenueRentersView: React.FC = () => {
                 : undefined,
             signatureLeft: isFr ? 'Signature Organisateur / Locataire' : 'Renter Signature',
             signatureRight: isFr ? 'Cachet & Signature Établissement' : 'Facility Stamp & Signature',
+            qrValue: `ATRIUM:CERT:CAUTION:${cautionPrintRenter.id}`,
+            barcodeValue: cautionPrintRenter.idDocNumber || cautionPrintRenter.id.slice(0, 12).toUpperCase(),
+            barcodeFormat: 'code128',
             footerNote: isFr
               ? 'La caution est restituée après état des lieux de sortie contradictoire sans réserve.'
               : 'Security deposit is released upon satisfactory post-event inspection.',

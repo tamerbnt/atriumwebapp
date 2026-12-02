@@ -16,6 +16,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   ShieldAlert,
+  Tag,
+  Share2,
 } from 'lucide-react';
 import {
   showToast,
@@ -54,6 +56,14 @@ import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
 } from '../../common/invoicing/UnifiedInvoiceComposerModal';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -157,6 +167,28 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
     lot: MfgFinishedGoodsLot;
     prefill: UnifiedInvoiceComposerPrefill;
   } | null>(null);
+  const [labelTargets, setLabelTargets] = useState<BarcodeLabelTarget[] | null>(null);
+  const [shareVoucher, setShareVoucher] = useState<MaterialTransferVoucher | null>(null);
+
+  const materialToLabelTarget = useCallback((m: RawMaterialStockItem): BarcodeLabelTarget => ({
+    code: m.sku,
+    productName: m.name,
+    sku: m.sku,
+    lotNumber: m.supplierLotNumber,
+    subtitle: `${m.category} · ${m.warehouseLocation || 'Magasin MP'}`,
+    tokenType: 'lot',
+    verifyToken: `ATRIUM:MAT:${m.sku}:${m.id}`,
+  }), []);
+
+  const fgLotToLabelTarget = useCallback((lot: MfgFinishedGoodsLot): BarcodeLabelTarget => ({
+    code: lot.lotNumber,
+    productName: lot.productName,
+    sku: lot.sku,
+    lotNumber: lot.lotNumber,
+    subtitle: `${lot.orderNumber} · ${lot.qtyProduced} ${lot.unit}`,
+    tokenType: 'lot',
+    verifyToken: `ATRIUM:LOT:${lot.lotNumber}:${lot.orderNumber}`,
+  }), []);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -649,7 +681,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
   const handleExportCSV = useCallback(() => {
     if (activeSubTab === 'inventory') {
-      const headers = ['SKU', 'Matière', 'Catégorie', 'Branche', 'Dispo', 'Total', 'Unité', 'PMP (DZD)', 'Valeur (DZD)', 'Emplacement'];
+      const headers = ['SKU', 'Matière', 'Catégorie', 'Branche', 'Dispo', 'Total', 'Unité', 'PMP (DZD)', 'Valeur (DZD)', 'Emplacement', 'Verification Link'];
       const rows = sortedMaterials.map((m) => {
         const b = resolveRecordBranch(m, branchesById, currentBranch, language);
         return [
@@ -663,11 +695,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           m.unitCostPmpDzd,
           m.currentStock * m.unitCostPmpDzd,
           m.warehouseLocation || '',
+          buildVerificationUrl(`ATRIUM:MAT:${m.sku}:${m.id}`),
         ];
       });
       downloadCsvSafe(`manufacturing_materials_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     } else {
-      const headers = ['N° Bon', 'Type', 'Branche', 'Matière', 'Quantité', 'Bénéficiaire', 'Date', 'Valeur (DZD)'];
+      const headers = ['N° Bon', 'Type', 'Branche', 'Matière', 'Quantité', 'Bénéficiaire', 'Date', 'Valeur (DZD)', 'Verification Link'];
       const rows = sortedVouchers.map((v) => {
         const b = resolveRecordBranch(v, branchesById, currentBranch, language);
         return [
@@ -679,6 +712,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           v.recipientStaffName,
           v.transferDate?.split('T')[0] || '',
           v.totalValueDzd,
+          buildVerificationUrl(`ATRIUM:BON:${v.voucherNumber}`),
         ];
       });
       downloadCsvSafe(`manufacturing_vouchers_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -1154,6 +1188,17 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             }}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
+            bulkCustomActions={[
+              {
+                id: 'bulk-mat-labels',
+                label: isAr ? 'ملصقات باركود' : isEn ? 'Print Labels' : 'Étiquettes (50×30)',
+                icon: <Tag size={14} />,
+                onClick: (ids) => {
+                  const selected = sortedMaterials.filter((m) => ids.has(m.id));
+                  if (selected.length > 0) setLabelTargets(selected.map(materialToLabelTarget));
+                },
+              },
+            ]}
             isPinned={(m) => pinnedIds.has(m.id)}
             onTogglePin={handleTogglePin}
             openItemId={activeMaterial?.id}
@@ -1248,8 +1293,21 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 icon: <Edit className="w-3.5 h-3.5" />,
                 onClick: () => handleOpenEdit(m),
               },
+              {
+                id: 'label',
+                label: isAr ? 'ملصق' : 'Étiquette',
+                icon: <Tag className="w-3.5 h-3.5" />,
+                onClick: () => setLabelTargets([materialToLabelTarget(m)]),
+              },
             ]}
             customActions={(m) => [
+              {
+                id: 'label',
+                label: isAr ? 'ملصق' : 'Étiquette',
+                icon: <Tag size={13} />,
+                variant: 'outline',
+                onClick: () => setLabelTargets([materialToLabelTarget(m)]),
+              },
               {
                 id: 'bsm',
                 label: 'Bon BSM',
@@ -1470,6 +1528,15 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            <AtriumButton
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              icon={<Tag size={13} />}
+                              onClick={() => setLabelTargets([fgLotToLabelTarget(lot)])}
+                            >
+                              {isAr ? 'ملصق' : 'Étiquette'}
+                            </AtriumButton>
                             {lot.releaseStatus === 'Quarantine' ? (
                               <AtriumButton
                                 type="button"
@@ -1793,6 +1860,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 >
                   {isAr ? 'إصدار سند BSM' : 'Émettre Bon BSM'}
                 </AtriumButton>
+                <AtriumButton type="button" variant="outline" size="sm" icon={<Tag size={13} />} onClick={() => setLabelTargets([materialToLabelTarget(mat)])}>
+                  {isAr ? 'طباعة ملصق' : 'Étiquette 50×30'}
+                </AtriumButton>
                 <AtriumButton type="button" variant="outline" size="sm" onClick={() => handleOpenEdit(mat)}>
                   {isAr ? 'تعديل البطاقة' : 'Modifier Fiche'}
                 </AtriumButton>
@@ -1830,6 +1900,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                     <span className="tabular-nums font-semibold text-black/70 dark:text-white/75">
                       {mat.reorderThreshold} {mat.unit}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-3 pt-3 mt-2 border-t border-[var(--atr-divider)]">
+                    <div className="p-1.5 rounded bg-white border border-black/10 shrink-0">
+                      <IsoQrSvg value={buildVerificationUrl(`ATRIUM:MAT:${mat.sku}:${mat.id}`)} sizePx={58} className="w-[58px] h-[58px]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <StandardBarcodeSvg value={mat.sku} format={/^\d{13}$/.test(mat.sku) ? 'ean13' : 'code128'} height={26} className="w-full h-6" />
+                    </div>
                   </div>
                 </div>
               )}
@@ -2208,13 +2286,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       <KineticModalShell
         isOpen={Boolean(printableVoucher)}
         onClose={() => setPrintableVoucher(null)}
+        isPrintModal={true}
         maxWidthClass="max-w-xl"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
         {retainedPrintableVoucher && (
           <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0">
                   <Printer size={20} />
@@ -2222,6 +2301,15 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 <h3 className="font-semibold t-card text-black dark:text-white">{retainedPrintableVoucher.voucherNumber}</h3>
               </div>
               <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={36}
+                  leading={<Share2 size={14} />}
+                  onClick={() => setShareVoucher(retainedPrintableVoucher)}
+                >
+                  {isAr ? 'مشاركة' : 'Partager'}
+                </Button>
                 <Button
                   type="button"
                   tone="accent"
@@ -2241,7 +2329,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 </button>
               </div>
             </div>
-            <div className="printable-document p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 font-sans">
+            <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 font-sans">
               <div className="flex justify-between items-start border-b border-black/[0.12] pb-4">
                 <div>
                   <div className="font-semibold t-label text-black">
@@ -2266,9 +2354,17 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                       : 'Bon de Transfert Interne (BT)'}
                   </div>
                 </div>
-                <div className="text-end">
-                  <div className="tabular-nums font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedPrintableVoucher.voucherNumber}</div>
-                  <div className="t-cap text-black/55 mt-0.5">Date : {retainedPrintableVoucher.transferDate?.split('T')[0]}</div>
+                <div className="flex items-start gap-2.5 text-end">
+                  <div>
+                    <div className="tabular-nums font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedPrintableVoucher.voucherNumber}</div>
+                    <div className="t-cap text-black/55 mt-0.5">Date : {retainedPrintableVoucher.transferDate?.split('T')[0]}</div>
+                    <div className="w-28 mt-1">
+                      <StandardBarcodeSvg value={retainedPrintableVoucher.voucherNumber} format="code128" height={22} className="w-full h-5" />
+                    </div>
+                  </div>
+                  <div className="p-1 rounded border border-black/15 bg-white shrink-0">
+                    <IsoQrSvg value={buildVerificationUrl(`ATRIUM:BON:${retainedPrintableVoucher.voucherNumber}`)} sizePx={56} className="w-14 h-14" />
+                  </div>
                 </div>
               </div>
               <div className="bg-neutral-50 p-3 rounded-[var(--r-ctl,12px)] border border-black/[0.12] t-cap space-y-1">
@@ -2334,6 +2430,54 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           }}
         />
       )}
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(labelTargets)}
+        onClose={() => setLabelTargets(null)}
+        targets={labelTargets || []}
+        defaultFormat="50x30"
+      />
+
+      <ShareArtifactModal
+        isOpen={Boolean(shareVoucher)}
+        onClose={() => setShareVoucher(null)}
+        language={language}
+        title={shareVoucher ? `${shareVoucher.voucherNumber} · ${shareVoucher.voucherType}` : ''}
+        subtitle={shareVoucher ? `${shareVoucher.recipientStaffName} · ${formatMoney(shareVoucher.totalValueDzd, language)}` : undefined}
+        shareText={
+          shareVoucher
+            ? `Bon Magasin ${shareVoucher.voucherNumber} (${shareVoucher.voucherType}) — Bénéficiaire: ${shareVoucher.recipientStaffName}`
+            : ''
+        }
+        verifyUrl={shareVoucher ? buildVerificationUrl(`ATRIUM:BON:${shareVoucher.voucherNumber}`) : undefined}
+        qrValue={shareVoucher ? buildVerificationUrl(`ATRIUM:BON:${shareVoucher.voucherNumber}`) : undefined}
+        filenameBase={shareVoucher ? `bon-${shareVoucher.voucherNumber}` : 'bon-magasin'}
+        svgMarkup={
+          shareVoucher
+            ? exportCompositeCardSvgMarkup({
+                title: shareVoucher.voucherNumber,
+                subtitle: `${shareVoucher.voucherType} · ${shareVoucher.recipientStaffName}`,
+                badgeText: formatMoney(shareVoucher.totalValueDzd, language),
+                qrValue: buildVerificationUrl(`ATRIUM:BON:${shareVoucher.voucherNumber}`),
+                barcodeValue: shareVoucher.voucherNumber,
+                barcodeFormat: 'code128',
+              })
+            : undefined
+        }
+        pngBlobFactory={
+          shareVoucher
+            ? () =>
+                renderCardOrLabelPngBlob({
+                  title: shareVoucher.voucherNumber,
+                  subtitle: `${shareVoucher.voucherType} · ${shareVoucher.recipientStaffName}`,
+                  badgeText: formatMoney(shareVoucher.totalValueDzd, language),
+                  qrValue: buildVerificationUrl(`ATRIUM:BON:${shareVoucher.voucherNumber}`),
+                  barcodeValue: shareVoucher.voucherNumber,
+                  barcodeFormat: 'code128',
+                })
+            : undefined
+        }
+      />
     </div>
   );
 };

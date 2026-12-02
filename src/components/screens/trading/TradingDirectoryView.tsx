@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Users,
   Plus,
@@ -27,7 +27,8 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { B2bEntityModal } from './B2bEntityModal';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
-import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -100,6 +101,7 @@ export const TradingDirectoryView: React.FC = () => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [selectedEntity, setSelectedEntity] = useState<B2bClient | B2bSupplier | null>(null);
   const [smartPassEntity, setSmartPassEntity] = useState<B2bClient | B2bSupplier | null>(null);
+  const [bulkSmartPassEntities, setBulkSmartPassEntities] = useState<Array<B2bClient | B2bSupplier> | null>(null);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('fiche');
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -109,6 +111,34 @@ export const TradingDirectoryView: React.FC = () => {
   const [composerOpen, setComposerOpen] = useState(false);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    const handleFocus = (e: Event) => {
+      const detail = (e as CustomEvent<{ clientId?: string; entityId?: string }>).detail;
+      const targetId = detail?.clientId || detail?.entityId;
+      if (!targetId) return;
+      const clientHit = b2bClients.find((c) => c.id === targetId);
+      if (clientHit) {
+        setMode('clients');
+        setSearchQuery('');
+        setBranchFilter('All');
+        setOverLimitOnly(false);
+        setSelectedEntity(clientHit);
+        setDrawerTab('fiche');
+        return;
+      }
+      const supplierHit = b2bSuppliers.find((s) => s.id === targetId);
+      if (supplierHit) {
+        setMode('suppliers');
+        setSearchQuery('');
+        setBranchFilter('All');
+        setSelectedEntity(supplierHit);
+        setDrawerTab('fiche');
+      }
+    };
+    window.addEventListener('atrium:focus-client-id', handleFocus);
+    return () => window.removeEventListener('atrium:focus-client-id', handleFocus);
+  }, [b2bClients, b2bSuppliers]);
 
   const metrics = useMemo(() => {
     const totalClientDebt = b2bClients.reduce((sum, c) => sum + (c.outstandingBalance || 0), 0);
@@ -197,35 +227,58 @@ export const TradingDirectoryView: React.FC = () => {
   }, [b2bSuppliers, branchFilter, searchQuery, pinnedIds, sortDir, branchesById, currentBranch, language]);
 
   const handleExportCsv = useCallback(() => {
+    const readCreds = (id: string, bId?: string) => {
+      const activeCreds = crmCredentials.filter((cr) => cr.entityId === id && cr.status === 'active');
+      return {
+        qr: activeCreds.find((cr) => cr.credentialType === 'qr')?.credentialValue || buildClientQrPassPayload({ vertical: 'trading_commercial', clientId: id, businessId: bId }),
+        barcode: activeCreds.find((cr) => cr.credentialType === 'barcode_ean13' || cr.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(id.replace(/\D/g, '').slice(-9) || id),
+        rfid: activeCreds.find((cr) => cr.credentialType === 'rfid_uid')?.credentialValue || '',
+        nfc: activeCreds.find((cr) => cr.credentialType === 'nfc_uid')?.credentialValue || '',
+      };
+    };
     if (mode === 'clients') {
-      const headers = ['Raison Sociale', 'NIF', 'RC', 'Interlocuteur', 'Téléphone', 'Wilaya', 'Branche', 'Encours', 'Plafond'];
-      const rows = filteredClients.map((c) => [
-        c.companyName,
-        c.nif || '',
-        c.rc || '',
-        c.contactName || '',
-        c.phone || c.contactPhone || '',
-        c.city || '',
-        resolveRecordBranch(c, branchesById, currentBranch, language).name,
-        c.outstandingBalance || 0,
-        c.creditLimit || 0,
-      ]);
+      const headers = ['Raison Sociale', 'NIF', 'RC', 'Interlocuteur', 'Téléphone', 'Wilaya', 'Branche', 'Encours', 'Plafond', 'QR Token', 'Barcode EAN-13', 'RFID UID', 'NFC UID'];
+      const rows = filteredClients.map((c) => {
+        const creds = readCreds(c.id, c.businessId);
+        return [
+          c.companyName,
+          c.nif || '',
+          c.rc || '',
+          c.contactName || '',
+          c.phone || c.contactPhone || '',
+          c.city || '',
+          resolveRecordBranch(c, branchesById, currentBranch, language).name,
+          c.outstandingBalance || 0,
+          c.creditLimit || 0,
+          creds.qr,
+          creds.barcode,
+          creds.rfid,
+          creds.nfc,
+        ];
+      });
       downloadCsvSafe(`atrium-b2b-clients-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
     } else {
-      const headers = ['Fournisseur', 'NIF', 'RC', 'Contact', 'Téléphone', 'Ville', 'Branche', 'Dette'];
-      const rows = filteredSuppliers.map((s) => [
-        s.supplierName,
-        s.nif || '',
-        s.rc || '',
-        s.contactName || '',
-        s.phone || '',
-        s.city || '',
-        resolveRecordBranch(s, branchesById, currentBranch, language).name,
-        s.outstandingPayable || 0,
-      ]);
+      const headers = ['Fournisseur', 'NIF', 'RC', 'Contact', 'Téléphone', 'Ville', 'Branche', 'Dette', 'QR Token', 'Barcode EAN-13', 'RFID UID', 'NFC UID'];
+      const rows = filteredSuppliers.map((s) => {
+        const creds = readCreds(s.id, s.businessId);
+        return [
+          s.supplierName,
+          s.nif || '',
+          s.rc || '',
+          s.contactName || '',
+          s.phone || '',
+          s.city || '',
+          resolveRecordBranch(s, branchesById, currentBranch, language).name,
+          s.outstandingPayable || 0,
+          creds.qr,
+          creds.barcode,
+          creds.rfid,
+          creds.nfc,
+        ];
+      });
       downloadCsvSafe(`atrium-b2b-suppliers-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
     }
-  }, [mode, filteredClients, filteredSuppliers, branchesById, currentBranch, language]);
+  }, [mode, filteredClients, filteredSuppliers, crmCredentials, branchesById, currentBranch, language]);
 
   const filterSections: KineticFilterSection[] = useMemo(() => {
     const branchOptions = [
@@ -718,6 +771,17 @@ export const TradingDirectoryView: React.FC = () => {
                 });
               },
             }}
+            bulkCustomActions={[
+              {
+                id: 'cr80_badges',
+                label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
+                icon: <QrCode size={14} />,
+                onClick: (ids) => {
+                  const chosen = filteredClients.filter((c) => ids.has(c.id));
+                  if (chosen.length > 0) setBulkSmartPassEntities(chosen);
+                },
+              },
+            ]}
             onBulkDelete={(ids) => {
               if (ids.size === 0) return;
               runUndoBatch(
@@ -887,6 +951,17 @@ export const TradingDirectoryView: React.FC = () => {
                 });
               },
             }}
+            bulkCustomActions={[
+              {
+                id: 'cr80_badges',
+                label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
+                icon: <QrCode size={14} />,
+                onClick: (ids) => {
+                  const chosen = filteredSuppliers.filter((s) => ids.has(s.id));
+                  if (chosen.length > 0) setBulkSmartPassEntities(chosen);
+                },
+              },
+            ]}
             onBulkDelete={(ids) => {
               if (ids.size === 0) return;
               runUndoBatch(
@@ -1242,46 +1317,61 @@ export const TradingDirectoryView: React.FC = () => {
         editingEntity={editingEntity as any}
       />
       <CommercialDocComposerModal isOpen={composerOpen} onClose={() => setComposerOpen(false)} />
-      {smartPassEntity && (
-        <ClientSmartPassModal
-          isOpen={Boolean(smartPassEntity)}
-          onClose={() => setSmartPassEntity(null)}
-          locale={language as 'en' | 'fr' | 'ar'}
-          subject={{
-            id: smartPassEntity.id,
+      {(smartPassEntity || (bulkSmartPassEntities && bulkSmartPassEntities.length > 0)) && (() => {
+        const toSubject = (ent: B2bClient | B2bSupplier): ClientSmartPassSubject => {
+          const activeCreds = crmCredentials.filter((c) => c.entityId === ent.id && c.status === 'active');
+          return {
+            id: ent.id,
             vertical: 'trading_commercial',
-            businessId: smartPassEntity.businessId,
-            branchName: resolveRecordBranch(smartPassEntity, branchesById, currentBranch, language).name,
-            fullName: 'companyName' in smartPassEntity ? smartPassEntity.companyName : smartPassEntity.supplierName,
-            roleLabel: 'outstandingBalance' in smartPassEntity ? 'CLIENT B2B' : 'FOURNISSEUR B2B',
-            subtitle: `${smartPassEntity.contactName || 'Standard'} · NIF ${smartPassEntity.nif || '—'}`,
-            phone: smartPassEntity.phone,
-            codeNumber: smartPassEntity.nif || smartPassEntity.rc || smartPassEntity.id.slice(0, 12).toUpperCase(),
-            statusLabel: smartPassEntity.city || undefined,
-          }}
-          credentials={crmCredentials.filter((c) => c.entityId === smartPassEntity.id && c.status === 'active')}
-          onBindCredential={async ({ type, value, label }) => {
-            upsertCrmCredential({
-              partyId: 'crmPartyId' in smartPassEntity ? smartPassEntity.crmPartyId : undefined,
-              sourceVertical: 'trading_commercial',
-              entityId: smartPassEntity.id,
-              credentialType: type,
-              credentialValue: value,
-              label,
-            });
-          }}
-          onRevokeCredential={async (credIdOrType) => {
-            revokeCrmCredential(credIdOrType, 'Revoked from Trading Smart Pass');
-          }}
-          showToast={(msg) =>
-            showToast({
-              type: 'info',
-              title: 'Smart Pass B2B',
-              message: msg,
-            })
-          }
-        />
-      )}
+            businessId: ent.businessId,
+            branchName: resolveRecordBranch(ent, branchesById, currentBranch, language).name,
+            fullName: 'companyName' in ent ? ent.companyName : ent.supplierName,
+            roleLabel: 'outstandingBalance' in ent ? 'CLIENT B2B' : 'FOURNISSEUR B2B',
+            subtitle: `${ent.contactName || 'Standard'} · NIF ${ent.nif || '—'}`,
+            phone: ent.phone,
+            codeNumber: ent.nif || ent.rc || ent.id.slice(0, 12).toUpperCase(),
+            qrToken: activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue,
+            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
+            nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
+            statusLabel: ent.city || undefined,
+          };
+        };
+        const primaryEntity = smartPassEntity || bulkSmartPassEntities![0];
+        const batchSubjects = bulkSmartPassEntities ? bulkSmartPassEntities.map(toSubject) : undefined;
+        return (
+          <ClientSmartPassModal
+            isOpen={Boolean(smartPassEntity || bulkSmartPassEntities)}
+            onClose={() => {
+              setSmartPassEntity(null);
+              setBulkSmartPassEntities(null);
+            }}
+            locale={language as 'en' | 'fr' | 'ar'}
+            subject={toSubject(primaryEntity)}
+            subjects={batchSubjects}
+            credentials={crmCredentials.filter((c) => c.entityId === primaryEntity.id && c.status === 'active')}
+            onBindCredential={async ({ type, value, label }) => {
+              upsertCrmCredential({
+                partyId: 'crmPartyId' in primaryEntity ? primaryEntity.crmPartyId : undefined,
+                sourceVertical: 'trading_commercial',
+                entityId: primaryEntity.id,
+                credentialType: type,
+                credentialValue: value,
+                label,
+              });
+            }}
+            onRevokeCredential={async (credIdOrType) => {
+              revokeCrmCredential(credIdOrType, 'Revoked from Trading Smart Pass');
+            }}
+            showToast={(msg) =>
+              showToast({
+                type: 'info',
+                title: 'Smart Pass B2B',
+                message: msg,
+              })
+            }
+          />
+        );
+      })()}
     </div>
   );
 };

@@ -85,3 +85,64 @@ test('Token parser identifies ATRIUM:CLI, RFID hex UIDs, and scale EAN-13', () =
   assert.equal(parsedRfid.format, 'rfid_hex');
   assert.equal(parsedRfid.entityId, '04A1B2C3D4');
 });
+
+test('extractAutoIdTokenFromInput & buildVerificationUrl unwrap full verification URLs and preserve signed tokens', () => {
+  const sampleSigned = 'ATR:V1:eyJ2IjoxLCJ0IjoiY2xpZW50IiwiYiI6ImJpel8xIiwiZSI6ImNsaV8xIiwiaWF0IjoxNzAwMDAwMDAwfQ:abcdef1234567890';
+  const url = buildVerificationUrl(sampleSigned, 'https://erp.atrium.dz');
+  assert.equal(url, `https://erp.atrium.dz/?verify=${encodeURIComponent(sampleSigned)}`);
+  assert.equal(extractAutoIdTokenFromInput(url), sampleSigned);
+  assert.equal(extractAutoIdTokenFromInput(`/?verify=${encodeURIComponent(sampleSigned)}`), sampleSigned);
+
+  const parsedSignedUrl = parseAtriumToken(url);
+  assert.equal(parsedSignedUrl.format, 'atrium_v1_signed');
+  assert.equal(parsedSignedUrl.tokenType, 'client');
+  assert.equal(parsedSignedUrl.entityId, 'cli_1');
+  assert.equal(parsedSignedUrl.businessId, 'biz_1');
+  assert.equal(parsedSignedUrl.sourceUrl, url);
+});
+
+test('Structured ATRIUM:* prefixes map accurately to tokenType and entityId', () => {
+  const rx = parseAtriumToken('https://erp.atrium.dz/?verify=ATRIUM%3ARX%3Aord_55%3Apat_12');
+  assert.equal(rx.tokenType, 'rx');
+  assert.equal(rx.entityId, 'ord_55');
+
+  const cert = parseAtriumToken('ATRIUM:CERT:PES:PES-2026-077:04521-120-09');
+  assert.equal(cert.tokenType, 'cert');
+  assert.equal(cert.entityId, 'PES-2026-077');
+
+  const stf = parseAtriumToken('ATRIUM:STF:emp_09:MAT-009');
+  assert.equal(stf.tokenType, 'staff');
+  assert.equal(stf.entityId, 'emp_09');
+
+  const pkt = parseAtriumToken('ATRIUM:PKT:TRK-9988');
+  assert.equal(pkt.tokenType, 'parcel');
+  assert.equal(pkt.entityId, 'TRK-9988');
+
+  const ani = parseAtriumToken('ATRIUM:ANI:DZ-16-0041');
+  assert.equal(ani.tokenType, 'asset');
+  assert.equal(ani.entityId, 'DZ-16-0041');
+});
+
+test('exportQrSvgMarkup and exportCompositeCardSvgMarkup generate clean ISO XML SVG with high-contrast #111111 on #FFFFFF', async () => {
+  const { exportQrSvgMarkup, exportCompositeCardSvgMarkup } = await import('./autoIdEngine');
+  const qrSvg = exportQrSvgMarkup('https://erp.atrium.dz/?verify=ATRIUM%3AINV%3AFAC-1', 'M', 320);
+  assert.ok(qrSvg.startsWith('<?xml version="1.0"'));
+  assert.ok(qrSvg.includes('<svg xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(qrSvg.includes('fill="#FFFFFF"'));
+  assert.ok(qrSvg.includes('fill="#111111"'));
+
+  const cardSvg = exportCompositeCardSvgMarkup({
+    title: 'Pass Adhérent',
+    subtitle: 'Atrium Club',
+    badgeText: 'ACTIF',
+    metaLines: ['ID: MEM-001'],
+    qrValue: 'https://erp.atrium.dz/?verify=ATRIUM%3ACLI%3Amembership%3Amem_1',
+    barcodeValue: 'MEM-001',
+    barcodeFormat: 'code128',
+    footerText: 'ATRIUM AUTO-ID',
+  });
+  assert.ok(cardSvg.includes('Pass Adhérent'));
+  assert.ok(cardSvg.includes('fill="#111111"'));
+  assert.ok(cardSvg.includes('MEM-001'));
+});
+

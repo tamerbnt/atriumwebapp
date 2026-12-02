@@ -56,9 +56,17 @@ import {
   Calendar,
   Clock,
   QrCode,
+  Share2,
 } from 'lucide-react';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -379,6 +387,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   const [isUploadingReceipt, setIsUploadingReceipt] = useState(false);
   const [purchaseSuccessMessage, setPurchaseSuccessMessage] = useState<string | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [sharePrintOrder, setSharePrintOrder] = useState<PMPrintOrder | null>(null);
 
   const selectedProject: PMProject | undefined = currentSelectedProject;
 
@@ -423,6 +432,29 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       })),
     ]);
   }, [pmPrintOrders, pmBatDeliverables, pmCollateralCatalog]);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ entityId?: string }>).detail;
+      const targetId = detail?.entityId?.trim().toLowerCase();
+      if (!targetId) return;
+      const foundOrder = pmPrintOrders.find(
+        (o) => o.id.toLowerCase() === targetId || o.orderNumber.toLowerCase() === targetId
+      );
+      if (foundOrder) {
+        setActiveTab('orders');
+        setInspectedOrder(foundOrder);
+        return;
+      }
+      const foundBat = pmBatDeliverables.find((b) => b.id.toLowerCase() === targetId);
+      if (foundBat) {
+        setActiveTab('bat');
+        setInspectedBat(foundBat);
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
+  }, [pmPrintOrders, pmBatDeliverables, setActiveTab]);
 
   useEffect(() => {
     return subscribeScanBus((event) => {
@@ -799,13 +831,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   }, []);
 
   const handleExportOrdersCsv = useCallback(() => {
-    const headers = ['N° Commande', 'Projet', 'Nombre Articles', 'Montant Total DZD', 'Statut'];
+    const headers = ['N° Commande', 'Projet', 'Nombre Articles', 'Montant Total DZD', 'Statut', 'Verification Link'];
     const rows = sortedOrders.map((o) => [
       o.orderNumber,
       o.projectTitle,
       o.items.reduce((acc, i) => acc + i.quantity, 0),
       o.totalCostDzd,
       o.status,
+      buildVerificationUrl(`ATRIUM:PMO:${o.orderNumber}`),
     ]);
     downloadCsvSafe(`commandes_print_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير طلبات الطباعة CSV' : 'Export CSV commandes généré', 'info');
@@ -2689,7 +2722,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <div className="flex items-center gap-3 p-1">
                   <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
                     <IsoQrSvg
-                      value={`ATRIUM:PMO:${order.orderNumber}`}
+                      value={buildVerificationUrl(`ATRIUM:PMO:${order.orderNumber}`)}
                       sizePx={72}
                       className="w-[72px] h-[72px]"
                     />
@@ -2705,6 +2738,56 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       {order.projectTitle}
                     </div>
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-black/5 dark:border-white/10">
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      const url = buildVerificationUrl(`ATRIUM:PMO:${order.orderNumber}`);
+                      const blob = await renderCardOrLabelPngBlob({
+                        title: order.orderNumber,
+                        subtitle: order.projectTitle,
+                        badgeText: order.status,
+                        metaLines: [`${order.items.length} réf. · ${formatMoney(order.totalCostDzd, 'DZD')}`],
+                        qrValue: url,
+                        barcodeValue: order.orderNumber,
+                        barcodeFormat: 'code128',
+                        footerText: 'Bon de Commande Print',
+                      });
+                      downloadBlobFile(blob, `bon-print-${order.orderNumber}.png`);
+                    }}
+                  >
+                    PNG
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const url = buildVerificationUrl(`ATRIUM:PMO:${order.orderNumber}`);
+                      const svg = exportCompositeCardSvgMarkup({
+                        title: order.orderNumber,
+                        subtitle: order.projectTitle,
+                        badgeText: order.status,
+                        metaLines: [`${order.items.length} réf. · ${formatMoney(order.totalCostDzd, 'DZD')}`],
+                        qrValue: url,
+                        barcodeValue: order.orderNumber,
+                        barcodeFormat: 'code128',
+                        footerText: 'Bon de Commande Print',
+                      });
+                      downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `bon-print-${order.orderNumber}.svg`);
+                    }}
+                  >
+                    SVG
+                  </AtriumButton>
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    icon={<Share2 size={13} />}
+                    onClick={() => setSharePrintOrder(order)}
+                  >
+                    {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                  </AtriumButton>
                 </div>
               </InspectorCard>
             </InspectorSection>
@@ -3118,6 +3201,42 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           }
         }}
       />
+
+      {sharePrintOrder && (
+        <ShareArtifactModal
+          isOpen={Boolean(sharePrintOrder)}
+          onClose={() => setSharePrintOrder(null)}
+          language={language}
+          title={`${sharePrintOrder.orderNumber} · ${sharePrintOrder.projectTitle}`}
+          subtitle={`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')}`}
+          shareText={`${sharePrintOrder.orderNumber} — ${sharePrintOrder.projectTitle} (${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')})`}
+          verifyUrl={buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`)}
+          qrValue={buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`)}
+          filenameBase={`bon-print-${sharePrintOrder.orderNumber}`}
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: sharePrintOrder.orderNumber,
+            subtitle: sharePrintOrder.projectTitle,
+            badgeText: sharePrintOrder.status,
+            metaLines: [`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')}`],
+            qrValue: buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`),
+            barcodeValue: sharePrintOrder.orderNumber,
+            barcodeFormat: 'code128',
+            footerText: 'Bon de Commande Print',
+          })}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: sharePrintOrder.orderNumber,
+              subtitle: sharePrintOrder.projectTitle,
+              badgeText: sharePrintOrder.status,
+              metaLines: [`${sharePrintOrder.items.length} réf. · ${formatMoney(sharePrintOrder.totalCostDzd, 'DZD')}`],
+              qrValue: buildVerificationUrl(`ATRIUM:PMO:${sharePrintOrder.orderNumber}`),
+              barcodeValue: sharePrintOrder.orderNumber,
+              barcodeFormat: 'code128',
+              footerText: 'Bon de Commande Print',
+            })
+          }
+        />
+      )}
     </div>
   );
 };

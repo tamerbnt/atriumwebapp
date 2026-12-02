@@ -1200,7 +1200,8 @@ div[tabindex],
 
   /* When a print modal (#payslip-document or PrintSheetModal) is open, prevent background views from overlapping */
   body:has([data-print-modal="true"]) main,
-  body:has([data-print-modal="true"]) [data-list-pod-root="true"] {
+  body:has([data-print-modal="true"]) [data-list-pod-root="true"],
+  body:has([data-print-modal="true"]) #root > div:not([data-print-modal="true"]) {
     display: none !important;
   }
 
@@ -1274,9 +1275,50 @@ div[tabindex],
   }
 
   .print-format-80mm {
+    page: roll80;
     max-width: 80mm !important;
     width: 80mm !important;
     margin-inline: auto !important;
+  }
+
+  .print-format-cr80 {
+    page: cr80;
+    width: 85.6mm !important;
+    max-width: 85.6mm !important;
+    min-height: 54mm !important;
+    margin: 0 auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-format-40x25 {
+    page: label40x25;
+    width: 40mm !important;
+    max-width: 40mm !important;
+    min-height: 25mm !important;
+    margin: 0 auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-format-50x30 {
+    page: label50x30;
+    width: 50mm !important;
+    max-width: 50mm !important;
+    min-height: 30mm !important;
+    margin: 0 auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-format-100x150 {
+    page: awb100x150;
+    width: 100mm !important;
+    max-width: 100mm !important;
+    min-height: 150mm !important;
+    margin: 0 auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   .printable-document:not(.preserve-border) {
@@ -1291,6 +1333,31 @@ div[tabindex],
   @page a4 {
     size: A4 portrait;
     margin: 12mm;
+  }
+
+  @page cr80 {
+    size: 85.6mm 54mm;
+    margin: 2mm;
+  }
+
+  @page label40x25 {
+    size: 40mm 25mm;
+    margin: 1.5mm;
+  }
+
+  @page label50x30 {
+    size: 50mm 30mm;
+    margin: 2mm;
+  }
+
+  @page roll80 {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+
+  @page awb100x150 {
+    size: 100mm 150mm;
+    margin: 3mm;
   }
 
   /* Isolate active list pod when triggered from ListAdvancedMenuButton */

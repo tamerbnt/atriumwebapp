@@ -1,9 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { PMCcpSlip } from '../../../types/index';
-import { Printer, X, CheckCircle, ShieldCheck } from 'lucide-react';
+import { Printer, X, CheckCircle, ShieldCheck, Share2 } from 'lucide-react';
 import { useTranslation } from '../../../utils/useTranslation';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 
 interface CcpSlipModalProps {
   isOpen: boolean;
@@ -20,6 +28,11 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
 }) => {
   const { t, language, isRtl } = useTranslation();
   const slip = useRetainedModalValue(isOpen ? rawSlip : null);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const slipVerifyUrl = slip
+    ? buildVerificationUrl(`ATRIUM:CCP:${slip.ccpNumber}:${slip.transactionReference}`)
+    : '';
 
   const handlePrint = () => {
     if (onMarkPrinted && slip) {
@@ -32,6 +45,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
     <KineticModalShell
       isOpen={isOpen && Boolean(rawSlip)}
       onClose={onClose}
+      isPrintModal={true}
       maxWidthClass="max-w-3xl"
       zIndexClass="z-[9990]"
       scrimClassName="bg-black/60"
@@ -43,7 +57,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none"
         >
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[#FBF8F5] dark:bg-[#22201E]">
+        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[#FBF8F5] dark:bg-[#22201E] print:hidden">
           <div className="flex items-center gap-3">
             <div data-sq="ctl-sm" className="w-8 h-8 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small">
               SFP01
@@ -54,7 +68,53 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
               </h3>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <AtriumButton
+              size="xs"
+              variant="outline"
+              onClick={async () => {
+                const blob = await renderCardOrLabelPngBlob({
+                  title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
+                  subtitle: `${slip.beneficiaryName} · ${slip.amountDzd.toLocaleString()} DA`,
+                  badgeText: 'SFP 01',
+                  metaLines: [slip.transactionReference],
+                  qrValue: slipVerifyUrl,
+                  barcodeValue: slip.transactionReference || slip.ccpNumber,
+                  barcodeFormat: 'code128',
+                  footerText: slip.wilayaName,
+                });
+                downloadBlobFile(blob, `ccp-${slip.ccpNumber}.png`);
+              }}
+            >
+              PNG
+            </AtriumButton>
+            <AtriumButton
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                const svg = exportCompositeCardSvgMarkup({
+                  title: `CCP ${slip.ccpNumber} / ${slip.ccpKey}`,
+                  subtitle: `${slip.beneficiaryName} · ${slip.amountDzd.toLocaleString()} DA`,
+                  badgeText: 'SFP 01',
+                  metaLines: [slip.transactionReference],
+                  qrValue: slipVerifyUrl,
+                  barcodeValue: slip.transactionReference || slip.ccpNumber,
+                  barcodeFormat: 'code128',
+                  footerText: slip.wilayaName,
+                });
+                downloadBlobFile(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `ccp-${slip.ccpNumber}.svg`);
+              }}
+            >
+              SVG
+            </AtriumButton>
+            <AtriumButton
+              size="xs"
+              variant="outline"
+              icon={<Share2 className="w-3.5 h-3.5" />}
+              onClick={() => setShareOpen(true)}
+            >
+              {language === 'ar' ? 'مشاركة' : 'Partager'}
+            </AtriumButton>
             <AtriumButton
               size="xs"
               variant="primary"
@@ -74,8 +134,8 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         </div>
 
         {/* Official Postal Slip Document Canvas */}
-        <div className="p-6 overflow-y-auto bg-[#F3EDE7]/70 dark:bg-[#131211] flex justify-center">
-          <div className="sq-elev-card w-full max-w-2xl print:shadow-none">
+        <div className="p-6 overflow-y-auto bg-[#F3EDE7]/70 dark:bg-[#131211] flex justify-center print:p-0 print:bg-white">
+          <div className="printable-document print-format-a4 sq-elev-card w-full max-w-2xl print:shadow-none">
             <div
               data-sq="card"
               data-sq-border="dashed"
@@ -208,9 +268,20 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
                 <div
                   data-sq="ctl-sm"
                   data-sq-border="solid"
-                  className="h-24 bg-white/70 [--sq-stroke:rgba(23,19,15,0.14)] flex items-center justify-center t-cap text-black/55 mt-1"
+                  className="h-24 bg-white/70 [--sq-stroke:rgba(23,19,15,0.14)] flex items-center justify-between gap-2 px-3 t-cap text-black/55 mt-1"
                 >
-                  {t('pm_ccp_post_stamp_box')}
+                  <div className="p-1 bg-white border border-black/15 rounded shrink-0">
+                    <IsoQrSvg value={slipVerifyUrl} sizePx={64} className="w-16 h-16" />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1 text-left">
+                    <StandardBarcodeSvg
+                      value={slip.transactionReference || slip.ccpNumber}
+                      format="code128"
+                      height={22}
+                      className="w-full h-5"
+                    />
+                    <div className="t-cap text-black/60 truncate">{t('pm_ccp_post_stamp_box')}</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -219,7 +290,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-black/55 dark:text-white/55 bg-[#FBF8F5] dark:bg-[#22201E]">
+        <div className="px-6 py-3 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-black/55 dark:text-white/55 bg-[#FBF8F5] dark:bg-[#22201E] print:hidden">
           <div className="flex items-center gap-2">
             <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
             <span>{t('pm_ccp_compliance_footer')}</span>
@@ -233,6 +304,23 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           </button>
         </div>
         </div>
+      )}
+      {slip && shareOpen && (
+        <ShareArtifactModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          language={language}
+          title={`Bordereau CCP SFP 01 — ${slip.ccpNumber}/${slip.ccpKey}`}
+          subtitle={`${slip.beneficiaryName} · ${slip.amountDzd.toLocaleString()} DA`}
+          shareText={`CCP ${slip.ccpNumber} Clé ${slip.ccpKey} — ${slip.beneficiaryName} : ${slip.amountDzd.toLocaleString()} DA (${slip.transactionReference})`}
+          verifyUrl={slipVerifyUrl}
+          qrValue={slipVerifyUrl}
+          filenameBase={`ccp-${slip.ccpNumber}`}
+          onOpenPrintPdf={() => {
+            setShareOpen(false);
+            handlePrint();
+          }}
+        />
       )}
     </KineticModalShell>
   );

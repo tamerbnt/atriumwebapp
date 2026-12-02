@@ -28,10 +28,12 @@ import {
   selectCurrentEduStudentsFromState,
   selectCurrentEduEnrollmentsFromState,
   selectCurrentEduAttendanceFromState,
+  selectCurrentCrmCredentialsFromState,
   useAtriumActions,
 } from '../../../services/store';
 import { AttendanceStatus, EduStudent } from '../../../types/index';
 import { dedupeEduAttendanceRecords } from '../../../utils/step6Persistence';
+import { extractAutoIdTokenFromInput } from '../../../utils/autoIdEngine';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { FilterSelect } from '../../ui/FilterSelect';
 import { Button } from '@/atrium/core';
@@ -54,13 +56,14 @@ type AttendanceMapState = Record<string, { status: QuickStatus }>;
 export const AcademyRollCallKiosk: React.FC = () => {
   const { language, isRtl } = useTranslation();
   const isEn = language === 'en';
-  const { eduSessions, eduCohorts, eduStudents, eduEnrollments, eduAttendance, currentUser, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const { eduSessions, eduCohorts, eduStudents, eduEnrollments, eduAttendance, crmCredentials, currentUser, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
     (s) => ({
       eduSessions: selectCurrentEduSessionsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
       eduStudents: selectCurrentEduStudentsFromState(s),
       eduEnrollments: selectCurrentEduEnrollmentsFromState(s),
       eduAttendance: selectCurrentEduAttendanceFromState(s),
+      crmCredentials: selectCurrentCrmCredentialsFromState(s),
       currentUser: s.currentUser,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -225,29 +228,47 @@ export const AcademyRollCallKiosk: React.FC = () => {
   useEffect(() => {
     if (enrolledStudents.length === 0) return;
     registerScanLookupEntries(
-      enrolledStudents.map((s) => ({
-        keys: [s.id, s.phone, s.guardianPhone, `ATRIUM:CLI:education_cohort:${s.id}`],
-        hit: {
-          kind: 'client',
-          id: s.id,
-          vertical: 'education_cohort',
-          label: s.fullName,
-          subtitle: activeCohort?.name || activeSession?.cohortName || s.phone,
-          tokenValue: s.id,
-        },
-      }))
+      enrolledStudents.map((s) => {
+        const credKeys = crmCredentials
+          .filter((c) => c.entityId === s.id && c.status === 'active')
+          .map((c) => c.credentialValue);
+        return {
+          keys: [
+            s.id,
+            s.phone,
+            s.guardianPhone,
+            s.studentCardQr,
+            `ATRIUM:CLI:education_cohort:${s.id}`,
+            ...credKeys,
+          ],
+          hit: {
+            kind: 'client',
+            id: s.id,
+            vertical: 'education_cohort',
+            label: s.fullName,
+            subtitle: activeCohort?.name || activeSession?.cohortName || s.phone,
+            tokenValue: s.id,
+          },
+        };
+      })
     );
-  }, [enrolledStudents, activeCohort?.name, activeSession?.cohortName]);
+  }, [enrolledStudents, crmCredentials, activeCohort?.name, activeSession?.cohortName]);
 
   useEffect(() => {
     return subscribeScanBus((event) => {
-      const clean = event.raw.trim().toLowerCase();
+      const unwrapped = extractAutoIdTokenFromInput(event.raw.trim());
+      const clean = unwrapped.toLowerCase();
       const targetId = (event.lookupHit?.id || event.parsed.entityId || '').toLowerCase();
+      const credHit = crmCredentials.find(
+        (c) => c.status === 'active' && c.credentialValue.trim().toLowerCase() === clean
+      );
       const student = enrolledStudents.find(
         (s) =>
+          (credHit && s.id === credHit.entityId) ||
           s.id.toLowerCase() === targetId ||
           s.id.toLowerCase() === clean ||
-          (s.phone && s.phone.trim() === event.raw.trim())
+          (s.studentCardQr && s.studentCardQr.trim().toLowerCase() === clean) ||
+          (s.phone && s.phone.trim() === unwrapped)
       );
       if (!student) return false;
       if (isSessionLocked) {
@@ -271,7 +292,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
       });
       return true;
     });
-  }, [enrolledStudents, isSessionLocked, isRtl, isEn]);
+  }, [enrolledStudents, crmCredentials, isSessionLocked, isRtl, isEn]);
 
   const handleSubmitRollCall = () => {
     if (!activeSession) return;

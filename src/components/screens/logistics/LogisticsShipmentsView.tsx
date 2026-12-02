@@ -1,10 +1,11 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Truck,
   Package,
   CheckCircle2,
   Edit,
   Pin,
+  Printer,
   Send,
   MapPin,
   Eye,
@@ -28,6 +29,7 @@ import { LogisticsDriverPodModal } from './LogisticsDriverPodModal';
 import { LogisticsTrackingDrawer } from './LogisticsTrackingDrawer';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { StopDeskHandoverModal } from './StopDeskHandoverModal';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
@@ -104,6 +106,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
   const [shipmentForHandover, setShipmentForHandover] = useState<LogisticsShipment | null>(null);
   const [podShipment, setPodShipment] = useState<LogisticsShipment | null>(null);
   const [trackingShipment, setTrackingShipment] = useState<LogisticsShipment | null>(null);
+  const [awbLabelShipments, setAwbLabelShipments] = useState<LogisticsShipment[] | null>(null);
 
   const [selectedShipment, setSelectedShipment] = useState<LogisticsShipment | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -111,6 +114,28 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
   const [inspectorNotes, setInspectorNotes] = useState('');
   const [isBulkStatusModalOpen, setIsBulkStatusModalOpen] = useState(false);
   const [bulkStatusTarget, setBulkStatusTarget] = useState<LogisticsShipment['status']>('OutForDelivery');
+
+  useEffect(() => {
+    const onFocusEntity = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ entityType?: string; id?: string; trackingCode?: string }>).detail;
+      if (detail?.entityType !== 'parcel') return;
+      const target = shipments.find(
+        (s) =>
+          (detail.id && s.id === detail.id) ||
+          (detail.trackingCode && s.trackingCode.toUpperCase() === detail.trackingCode.toUpperCase())
+      );
+      if (target) {
+        setSearchQuery('');
+        setFilterStatus('All');
+        setFilterMode('All');
+        setBranchFilter('All');
+        setSelectedShipment(target);
+        setActiveTab('fiche');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', onFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', onFocusEntity);
+  }, [shipments]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -364,6 +389,12 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         label: isAr ? 'توثيق التسليم POD' : 'Preuve POD / Signature',
         icon: <PenTool className="w-3.5 h-3.5" />,
         onClick: () => setPodShipment(s),
+      },
+      {
+        id: 'awb',
+        label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
+        icon: <Printer className="w-3.5 h-3.5" />,
+        onClick: () => setAwbLabelShipments([s]),
       },
       {
         id: 'track',
@@ -763,6 +794,17 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
+          bulkCustomActions={[
+            {
+              id: 'batch_awb',
+              label: isAr ? 'ملصقات AWB 100×150' : isEn ? 'AWB Labels (100×150)' : 'Étiquettes AWB (100×150)',
+              icon: <Printer size={14} />,
+              onClick: (ids) => {
+                const selected = sortedShipments.filter((s) => ids.has(s.id));
+                if (selected.length > 0) setAwbLabelShipments(selected);
+              },
+            },
+          ]}
           bulkSecondaryAction={{
             label: isAr ? 'تحديث مرحلة التوصيل' : 'Mise à jour statut',
             icon: <Truck size={14} />,
@@ -837,6 +879,13 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
               tooltip: isAr ? 'توقيع السائق أو رمز التأجيل' : 'Capture signature POD ou motif report/retour',
               icon: <PenTool size={13} />,
               onClick: () => setPodShipment(s),
+            },
+            {
+              id: 'awb',
+              label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
+              tooltip: isAr ? 'طباعة ملصق 100×150' : 'Imprimer étiquette 100×150 AWB',
+              icon: <Printer size={13} />,
+              onClick: () => setAwbLabelShipments([s]),
             },
             {
               id: 'tracking',
@@ -1030,6 +1079,12 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                       onClick: () => setPodShipment(s),
                     },
                     {
+                      id: 'awb',
+                      label: isAr ? 'ملصق AWB' : 'Étiquette AWB',
+                      icon: <Printer size={16} />,
+                      onClick: () => setAwbLabelShipments([s]),
+                    },
+                    {
                       id: 'tracking',
                       label: isAr ? 'تتبع وإشعار' : 'Suivi & SMS',
                       icon: <Share2 size={16} />,
@@ -1218,6 +1273,21 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             notificationStatus: 'Sent',
           });
         }}
+      />
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(awbLabelShipments && awbLabelShipments.length > 0)}
+        onClose={() => setAwbLabelShipments(null)}
+        defaultFormat="100x150"
+        targets={(awbLabelShipments || []).map((s): BarcodeLabelTarget => ({
+          code: s.trackingCode,
+          productName: `${s.recipientName} · ${s.destinationWilaya}`,
+          sku: s.deliveryMode === 'StopDesk' ? 'STOP-DESK' : 'DOMICILE',
+          subtitle: `${s.merchantName || 'Comptoir'} · ${s.recipientPhone} · ${s.weightKg} kg`,
+          priceDzd: s.codAmountDzd,
+          tokenType: 'parcel',
+          verifyToken: `ATRIUM:PKT:${s.trackingCode}`,
+        }))}
       />
     </div>
   );

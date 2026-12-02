@@ -83,6 +83,7 @@ export interface KineticModalShellProps {
   dataTheme?: string;
   restoreFocusOnClose?: boolean;
   keepMounted?: boolean;
+  isPrintModal?: boolean;
 }
 
 export const KineticModalShell: React.FC<KineticModalShellProps> = ({
@@ -106,6 +107,7 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
   dataTheme,
   restoreFocusOnClose = true,
   keepMounted = false,
+  isPrintModal = false,
 }) => {
   const [shouldRender, setShouldRender] = useState<boolean>(isOpen);
   if (isOpen && !shouldRender) {
@@ -414,9 +416,10 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     : 'items-center justify-center p-4';
 
   const node = (
-    <div
+      <div
       ref={scrimRef}
       data-kinetic-scrim="true"
+      data-print-modal={isPrintModal ? 'true' : undefined}
       data-theme={dataTheme}
       dir={dir}
       className={`kinetic-modal-scrim fixed inset-0 ${zIndexClass} flex ${alignClasses} ${scrimClassName} select-none print:static print:bg-white print:p-0 print:opacity-100 print:z-auto`}

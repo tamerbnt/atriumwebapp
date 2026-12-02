@@ -35,6 +35,7 @@ import {
 import { classifyProductExpiry } from '../../../utils/posDepth';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -133,6 +134,7 @@ export const PosInventoryView: React.FC<any> = () => {
 
   const isStaff = activePosRole === 'staff';
   const [barcodePrintTarget, setBarcodePrintTarget] = useState<BarcodeLabelTarget | null>(null);
+  const [barcodePrintTargets, setBarcodePrintTargets] = useState<BarcodeLabelTarget[] | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<'inventory' | 'purchases' | 'wms'>('inventory');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'low' | 'out'>('all');
@@ -172,13 +174,15 @@ export const PosInventoryView: React.FC<any> = () => {
   useEffect(() => {
     return subscribeScanBus((event) => {
       if (event.lookupHit?.kind === 'product' || event.parsed.tokenType === 'product') {
-        const clean = event.raw.trim().toLowerCase();
+        const clean = extractAutoIdTokenFromInput(event.raw).trim().toLowerCase();
+        const parsedId = parseAtriumToken(event.raw).entityId?.toLowerCase();
         const found = products.find(
           (p) =>
             (event.lookupHit?.id && p.id === event.lookupHit.id) ||
             (p.barcode && p.barcode.toLowerCase() === clean) ||
             p.sku.toLowerCase() === clean ||
-            (p.pluCode && p.pluCode.toLowerCase() === clean)
+            (p.pluCode && p.pluCode.toLowerCase() === clean) ||
+            (parsedId ? p.id.toLowerCase() === parsedId : false)
         );
         if (found) {
           setInspectingProduct(found);
@@ -188,6 +192,21 @@ export const PosInventoryView: React.FC<any> = () => {
       }
       return false;
     });
+  }, [products]);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ kind?: string; id?: string }>).detail;
+      if (detail?.kind !== 'product' || !detail?.id) return;
+      const found = products.find((p) => p.id === detail.id);
+      if (found) {
+        setActiveSubTab('inventory');
+        setInspectingProduct(found);
+        setInspectorTab('overview');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
   }, [products]);
 
   const [isProductFormModalOpen, setIsProductFormModalOpen] = useState(false);
@@ -1197,6 +1216,27 @@ export const PosInventoryView: React.FC<any> = () => {
                 onClick: () => setIsBatchRestockModalOpen(true),
                 variant: 'primary',
               }}
+              bulkCustomActions={[
+                {
+                  id: 'batch_barcodes',
+                  label: isAr ? 'طباعة الملصقات' : isEn ? 'Print Labels' : 'Étiquettes Code-Barres',
+                  icon: <Barcode size={13} />,
+                  onClick: (ids) => {
+                    const chosen = products.filter((p) => ids.has(p.id));
+                    if (chosen.length > 0) {
+                      setBarcodePrintTargets(
+                        chosen.map((p) => ({
+                          code: p.barcode || p.sku || p.id,
+                          productName: p.name,
+                          sku: p.sku,
+                          expiryDate: p.expiryDate,
+                          priceDzd: p.price?.amount,
+                        }))
+                      );
+                    }
+                  },
+                },
+              ]}
               onBulkDelete={handleBatchDelete}
               sortBy={invSortBy}
               sortDirection={invSortDir}
@@ -2518,9 +2558,13 @@ export const PosInventoryView: React.FC<any> = () => {
       />
 
       <WmsBarcodePrintModal
-        isOpen={Boolean(barcodePrintTarget)}
-        onClose={() => setBarcodePrintTarget(null)}
+        isOpen={Boolean(barcodePrintTarget || (barcodePrintTargets && barcodePrintTargets.length > 0))}
+        onClose={() => {
+          setBarcodePrintTarget(null);
+          setBarcodePrintTargets(null);
+        }}
         target={barcodePrintTarget}
+        targets={barcodePrintTargets}
       />
     </div>
   );

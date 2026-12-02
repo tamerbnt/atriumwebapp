@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Printer,
   Copy,
   Check,
-  Building,
-  Calendar,
   CreditCard,
-  FileText,
-  DollarSign,
+  Download,
+  FileCode2,
+  Share2,
 } from 'lucide-react';
 import { FreelanceInvoice } from '../../../types/index';
 import { formatCurrencyAmount } from '../../../utils/rules';
@@ -22,6 +21,15 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 
 interface InvoicePreviewModalProps {
   isOpen: boolean;
@@ -46,6 +54,8 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
     shallowEqualObjects
   );
   const [copied, setCopied] = useState(false);
+  const [signedToken, setSignedToken] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
   const invoice = useRetainedModalValue(isOpen ? rawInvoice : null);
 
   const businessName = currentBusiness?.name || (language === 'ar' ? 'أطلس ستوديو' : 'Atlas Studio');
@@ -56,6 +66,30 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
     currentUser?.fullName ||
     account?.fullName ||
     businessName;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen || !invoice) {
+      setSignedToken('');
+      return;
+    }
+    const fallback = `ATRIUM:INV:freelance:${invoice.invoiceNumber}:${invoice.id}`;
+    setSignedToken(fallback);
+    void signAutoIdWithServer({
+      tokenType: 'inv',
+      businessId: currentBusiness?.id || 'atrium',
+      entityId: invoice.id,
+      subjectId: invoice.invoiceNumber,
+      issuerName: businessName,
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedToken(res.token);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, invoice?.id, invoice?.invoiceNumber, currentBusiness?.id, businessName]);
 
   const handleCopyRib = () => {
     if (invoice?.paymentDetails?.ribOrIban) {
@@ -69,18 +103,56 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
     window.print();
   };
 
+  const verifyUrl = invoice
+    ? buildVerificationUrl(signedToken || `ATRIUM:INV:freelance:${invoice.invoiceNumber}:${invoice.id}`)
+    : '';
+
+  const buildCardParams = () => ({
+    title: `${t('free_inv_doc_invoice', language)} #${invoice?.invoiceNumber || ''}`,
+    subtitle: businessName,
+    badgeText: invoice ? formatCurrencyAmount(invoice.totalAmount, invoice.currency) : undefined,
+    metaLines: invoice
+      ? [
+          `${invoice.clientName}${invoice.clientCompany ? ` (${invoice.clientCompany})` : ''}`,
+          `${invoice.issueDate} → ${invoice.dueDate}`,
+          `Status: ${invoice.status}`,
+        ]
+      : [],
+    qrValue: verifyUrl,
+    barcodeValue: invoice?.invoiceNumber || 'FREELANCE-INV',
+    barcodeFormat: 'code128' as const,
+    footerText: verifyUrl,
+  });
+
+  const handleDownloadPng = async () => {
+    if (!invoice) return;
+    const blob = await renderCardOrLabelPngBlob(buildCardParams());
+    downloadBlobFile(blob, `invoice-${invoice.invoiceNumber}.png`);
+  };
+
+  const handleDownloadSvg = () => {
+    if (!invoice) return;
+    const svg = exportCompositeCardSvgMarkup(buildCardParams());
+    downloadBlobFile(
+      new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+      `invoice-${invoice.invoiceNumber}.svg`
+    );
+  };
+
   return (
+    <>
     <KineticModalShell
       isOpen={isOpen && Boolean(rawInvoice)}
       onClose={onClose}
-      maxWidthClass="max-w-2xl"
+      isPrintModal={true}
+      maxWidthClass="max-w-2xl print:max-w-none"
       zIndexClass="z-[9990]"
-      scrimClassName="bg-black/60"
+      scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
     >
       {invoice && (
-        <div className="bg-white dark:bg-[#262422] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:shadow-none">
+        <div className="bg-white dark:bg-[#262422] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:shadow-none print-format-a4">
         {/* Modal Top Bar */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] no-print">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] no-print print:hidden">
           <div className="flex items-center gap-2">
             <span className="t-label font-semibold text-black dark:text-white">
               {t('free_inv_doc_invoice', language)} #{invoice.invoiceNumber}
@@ -106,7 +178,16 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AtriumButton variant="outline" size="xs" icon={<Download size={13} />} onClick={() => void handleDownloadPng()}>
+              PNG
+            </AtriumButton>
+            <AtriumButton variant="outline" size="xs" icon={<FileCode2 size={13} />} onClick={handleDownloadSvg}>
+              SVG
+            </AtriumButton>
+            <AtriumButton variant="outline" size="xs" icon={<Share2 size={13} />} onClick={() => setShareOpen(true)}>
+              {language === 'ar' ? 'مشاركة' : language === 'fr' ? 'Partager' : 'Share'}
+            </AtriumButton>
             <AtriumButton
               variant="outline"
               size="sm"
@@ -321,6 +402,21 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             </p>
           )}
 
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-black/10 bg-white">
+            <div className="w-48">
+              <StandardBarcodeSvg value={invoice.invoiceNumber} format="code128" height={24} className="w-full h-6" />
+            </div>
+            <div className="flex items-center gap-2.5">
+              <div className="text-end text-[11px] text-black/60">
+                <div className="font-semibold text-black">QR Verify</div>
+                <div className="font-mono">{invoice.invoiceNumber}</div>
+              </div>
+              <div className="p-1 rounded-lg border border-black/15 bg-white">
+                <IsoQrSvg value={verifyUrl} sizePx={60} className="w-[60px] h-[60px]" />
+              </div>
+            </div>
+          </div>
+
           <div className="text-center pt-4 border-t border-dashed border-black/[0.14]">
             <p className="t-small font-semibold text-black/55">
               {t('free_inv_doc_thank_you', language)}
@@ -329,7 +425,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 bg-[#F5F1EC]/60 dark:bg-[#22201E] no-print">
+        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 bg-[#F5F1EC]/60 dark:bg-[#22201E] no-print print:hidden">
           <Button type="button" tone="soft" size={40} onClick={onClose}>
             {t('free_clients_cancel', language)}
           </Button>
@@ -351,5 +447,23 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
         </div>
       )}
     </KineticModalShell>
+    {invoice && (
+      <ShareArtifactModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        language={language as 'fr' | 'en' | 'ar'}
+        title={`${t('free_inv_doc_invoice', language)} #${invoice.invoiceNumber}`}
+        subtitle={`${invoice.clientName} · ${formatCurrencyAmount(invoice.totalAmount, invoice.currency)}`}
+        shareText={`${businessName} — ${t('free_inv_doc_invoice', language)} #${invoice.invoiceNumber}\n${invoice.clientName}\nTotal: ${formatCurrencyAmount(invoice.totalAmount, invoice.currency)}\nDue: ${invoice.dueDate}`}
+        verifyUrl={verifyUrl}
+        qrValue={verifyUrl}
+        pngBlobFactory={() => renderCardOrLabelPngBlob(buildCardParams())}
+        svgMarkup={exportCompositeCardSvgMarkup(buildCardParams())}
+        filenameBase={`invoice-${invoice.invoiceNumber}`}
+        recipientEmail={invoice.clientEmail}
+        onOpenPrintPdf={handlePrint}
+      />
+    )}
+    </>
   );
 };

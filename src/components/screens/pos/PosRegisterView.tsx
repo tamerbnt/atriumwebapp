@@ -29,9 +29,20 @@ import {
   ChefHat,
   Scale,
   QrCode,
+  Download,
+  FileCode2,
+  Share2,
 } from 'lucide-react';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+} from '../../../utils/autoIdEngine';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -268,6 +279,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
     { method: 'Card', amount: 0 },
   ]);
   const [completedSale, setCompletedSale] = useState<any>(null);
+  const [shareCompletedSale, setShareCompletedSale] = useState<any>(null);
   const retainedCompletedSale = useRetainedModalValue(completedSale);
 
   const [isHoldOrderModalOpen, setIsHoldOrderModalOpen] = useState(false);
@@ -1724,28 +1736,6 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #pos-thermal-receipt-container, #pos-thermal-receipt-container * {
-            visibility: visible !important;
-          }
-          #pos-thermal-receipt-container {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 80mm !important;
-            max-width: 80mm !important;
-            margin: 0 !important;
-            padding: 8px !important;
-            font-size: 12px !important;
-            background: white !important;
-            color: black !important;
-          }
-        }
-      `}</style>
 
       <ScreenHeaderBar
         icon={<ShoppingBag size={22} />}
@@ -2879,8 +2869,18 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                       </div>
                       <div className="pt-3 text-center space-y-2">
                         {receiptConfig.showBarcode && (
-                          <div className="w-40 h-8 mx-auto bg-neutral-900 text-white t-cap flex items-center justify-center tabular-nums">
-                            ||||| | |||| || ||| ||||
+                          <div className="flex flex-col items-center gap-1.5">
+                            <StandardBarcodeSvg
+                              value={previewReceiptNumber.replace(/[^A-Za-z0-9_-]/g, '') || 'POS-RECEIPT'}
+                              format="code128"
+                              height={24}
+                              className="w-40 h-6 mx-auto"
+                            />
+                            <IsoQrSvg
+                              value={buildVerificationUrl(`ATRIUM:INV:${previewReceiptNumber}`)}
+                              sizePx={48}
+                              className="w-12 h-12 mx-auto"
+                            />
                           </div>
                         )}
                         <div className="t-small font-semibold text-black">
@@ -3495,81 +3495,171 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         isOpen={Boolean(completedSale)}
         onClose={() => setCompletedSale(null)}
         title={t('shop_sale_success_title')}
+        isPrintModal={Boolean(completedSale)}
       >
-        {retainedCompletedSale && (
-          <div className="space-y-4" dir="ltr">
-            <div className="sq-elev-card mx-auto max-w-[340px]">
-              <div
-                id="pos-thermal-receipt-container"
-                data-sq="card"
-                data-sq-border="solid"
-                className="bg-white text-black p-4 [--sq-stroke:rgba(23,19,15,0.12)] tabular-nums t-cap leading-relaxed"
-              >
-              <div className="text-center space-y-0.5 pb-2 border-b border-dashed border-black/[0.22]">
-                <div className="t-label font-semibold">{receiptConfig.headerTitle}</div>
-                {receiptConfig.subHeader && <div className="t-cap text-black/75">{receiptConfig.subHeader}</div>}
-                {receiptConfig.address && <div className="t-cap text-black/55">{receiptConfig.address}</div>}
-                {receiptConfig.phone && <div className="t-cap text-black/55">Tel: {receiptConfig.phone}</div>}
-                {receiptConfig.taxId && <div className="t-small font-semibold text-black/75">{receiptConfig.taxId}</div>}
-              </div>
-              <div className="py-2 t-cap border-b border-dashed border-black/[0.22] space-y-0.5">
-                <div className="flex justify-between">
-                  <span>RECEIPT: #{retainedCompletedSale.id.slice(-8).toUpperCase()}</span>
-                  <span>{new Date(retainedCompletedSale.createdAt).toLocaleDateString()}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>CASHIER: {retainedCompletedSale.cashierName || 'Cashier'}</span>
-                  <span>{new Date(retainedCompletedSale.createdAt).toLocaleTimeString()}</span>
-                </div>
-              </div>
-              <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22] t-cap">
-                {retainedCompletedSale.items.map((it: any, idx: number) => (
-                  <div key={idx} className="flex justify-between">
-                    <span>
-                      {it.quantity}x {it.productName}
-                    </span>
-                    <span className="font-semibold">{formatMoney(it.totalPrice)}</span>
+        {retainedCompletedSale && (() => {
+          const receiptCode = retainedCompletedSale.id.slice(-8).toUpperCase();
+          const receiptQr = buildVerificationUrl(`ATRIUM:INV:${retainedCompletedSale.id}`);
+          return (
+            <div className="space-y-4" dir="ltr">
+              <div className="sq-elev-card mx-auto max-w-[340px] print:max-w-none print:shadow-none">
+                <div
+                  id="pos-thermal-receipt-container"
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="printable-document print-format-80mm bg-white text-black p-4 print:p-0 [--sq-stroke:rgba(23,19,15,0.12)] print:border-0 tabular-nums t-cap leading-relaxed"
+                >
+                  <div className="text-center space-y-0.5 pb-2 border-b border-dashed border-black/[0.22]">
+                    <div className="t-label font-semibold">{receiptConfig.headerTitle}</div>
+                    {receiptConfig.subHeader && <div className="t-cap text-black/75">{receiptConfig.subHeader}</div>}
+                    {receiptConfig.address && <div className="t-cap text-black/55">{receiptConfig.address}</div>}
+                    {receiptConfig.phone && <div className="t-cap text-black/55">Tel: {receiptConfig.phone}</div>}
+                    {receiptConfig.taxId && <div className="t-small font-semibold text-black/75">{receiptConfig.taxId}</div>}
                   </div>
-                ))}
-              </div>
-              <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22]">
-                <div className="flex justify-between t-label font-semibold pt-1">
-                  <span>TOTAL PAYÉ</span>
-                  <span>{formatMoney(retainedCompletedSale.totalAmount)}</span>
+                  <div className="py-2 t-cap border-b border-dashed border-black/[0.22] space-y-0.5">
+                    <div className="flex justify-between">
+                      <span>RECEIPT: #{receiptCode}</span>
+                      <span>{new Date(retainedCompletedSale.createdAt).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>CASHIER: {retainedCompletedSale.cashierName || 'Cashier'}</span>
+                      <span>{new Date(retainedCompletedSale.createdAt).toLocaleTimeString()}</span>
+                    </div>
+                  </div>
+                  <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22] t-cap">
+                    {retainedCompletedSale.items.map((it: any, idx: number) => (
+                      <div key={idx} className="flex justify-between">
+                        <span>
+                          {it.quantity}x {it.productName}
+                        </span>
+                        <span className="font-semibold">{formatMoney(it.totalPrice)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="py-2 space-y-1 border-b border-dashed border-black/[0.22]">
+                    <div className="flex justify-between t-label font-semibold pt-1">
+                      <span>TOTAL PAYÉ</span>
+                      <span>{formatMoney(retainedCompletedSale.totalAmount)}</span>
+                    </div>
+                  </div>
+                  <div className="pt-2 text-center space-y-2">
+                    {receiptConfig.showBarcode && (
+                      <div className="flex flex-col items-center gap-1.5">
+                        <StandardBarcodeSvg
+                          value={receiptCode}
+                          format="code128"
+                          height={24}
+                          className="w-40 h-6 mx-auto"
+                        />
+                        <IsoQrSvg value={receiptQr} sizePx={56} className="w-14 h-14 mx-auto" />
+                      </div>
+                    )}
+                    <div className="t-small font-semibold">{receiptConfig.footerMessage || t('shop_receipt_default_footer')}</div>
+                  </div>
                 </div>
               </div>
-              <div className="pt-2 text-center space-y-2">
-                {receiptConfig.showBarcode && (
-                  <div className="w-36 h-6 mx-auto bg-neutral-900 text-white t-cap flex items-center justify-center">
-                    |||| || ||||| || |||
-                  </div>
-                )}
-                <div className="t-small font-semibold">{receiptConfig.footerMessage || t('shop_receipt_default_footer')}</div>
-              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)] print:hidden">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={40}
+                  leading={<Download size={14} />}
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: `${receiptConfig.headerTitle} · #${receiptCode}`,
+                      subtitle: `Total ${formatMoney(retainedCompletedSale.totalAmount)}`,
+                      codeLabel: receiptCode,
+                      qrValue: receiptQr,
+                      barcodeValue: receiptCode,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(`ticket_${receiptCode}.png`, blob);
+                  }}
+                >
+                  PNG
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={40}
+                  leading={<FileCode2 size={14} />}
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: `${receiptConfig.headerTitle} · #${receiptCode}`,
+                      subtitle: `Total ${formatMoney(retainedCompletedSale.totalAmount)}`,
+                      codeLabel: receiptCode,
+                      qrValue: receiptQr,
+                      barcodeValue: receiptCode,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(`ticket_${receiptCode}.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                  }}
+                >
+                  SVG
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={40}
+                  leading={<Share2 size={14} />}
+                  onClick={() => setShareCompletedSale(retainedCompletedSale)}
+                >
+                  {isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={40}
+                  leading={<Printer size={14} />}
+                  onClick={() => window.print()}
+                >
+                  {t('shop_btn_print')}
+                </Button>
+                <Button
+                  type="button"
+                  tone="accent"
+                  size={40}
+                  onClick={() => setCompletedSale(null)}
+                >
+                  {t('shop_btn_new_order')}
+                </Button>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)]">
-              <Button
-                type="button"
-                tone="soft"
-                size={40}
-                leading={<Printer size={14} />}
-                onClick={() => window.print()}
-              >
-                {t('shop_btn_print')}
-              </Button>
-              <Button
-                type="button"
-                tone="accent"
-                size={40}
-                onClick={() => setCompletedSale(null)}
-              >
-                {t('shop_btn_new_order')}
-              </Button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
+
+      {shareCompletedSale && (
+        <ShareArtifactModal
+          isOpen={Boolean(shareCompletedSale)}
+          onClose={() => setShareCompletedSale(null)}
+          language={language}
+          title={`${receiptConfig.headerTitle} · #${shareCompletedSale.id.slice(-8).toUpperCase()}`}
+          subtitle={formatMoney(shareCompletedSale.totalAmount)}
+          shareText={`Ticket POS #${shareCompletedSale.id.slice(-8).toUpperCase()} — Total: ${formatMoney(shareCompletedSale.totalAmount)}`}
+          verifyUrl={buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`)}
+          qrValue={buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`)}
+          filenameBase={`ticket_${shareCompletedSale.id.slice(-8).toUpperCase()}`}
+          pngBlobFactory={() =>
+            renderCardOrLabelPngBlob({
+              title: `${receiptConfig.headerTitle} · #${shareCompletedSale.id.slice(-8).toUpperCase()}`,
+              subtitle: formatMoney(shareCompletedSale.totalAmount),
+              codeLabel: shareCompletedSale.id.slice(-8).toUpperCase(),
+              qrValue: buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`),
+              barcodeValue: shareCompletedSale.id.slice(-8).toUpperCase(),
+              barcodeFormat: 'code128',
+            })
+          }
+          svgMarkup={exportCompositeCardSvgMarkup({
+            title: `${receiptConfig.headerTitle} · #${shareCompletedSale.id.slice(-8).toUpperCase()}`,
+            subtitle: formatMoney(shareCompletedSale.totalAmount),
+            codeLabel: shareCompletedSale.id.slice(-8).toUpperCase(),
+            qrValue: buildVerificationUrl(`ATRIUM:INV:${shareCompletedSale.id}`),
+            barcodeValue: shareCompletedSale.id.slice(-8).toUpperCase(),
+            barcodeFormat: 'code128',
+          })}
+        />
+      )}
 
       <Modal
         isOpen={isCustomItemModalOpen}

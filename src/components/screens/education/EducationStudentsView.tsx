@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Users,
   Plus,
@@ -38,7 +38,7 @@ import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { CertificateModal } from './CertificateModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
-import { ClientSmartPassModal } from '../../common/autoid/ClientSmartPassModal';
+import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import {
   buildStudentCardQrPayload,
@@ -46,6 +46,7 @@ import {
   checkCohortCapacity,
   computeCohortTransferProration,
 } from '../../../utils/educationDepth';
+import { generateAlgerianEan13, buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
@@ -146,6 +147,7 @@ export const EducationStudentsView: React.FC = () => {
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [selectedCertForPreview, setSelectedCertForPreview] = useState<any>(null);
   const [qrCardStudent, setQrCardStudent] = useState<EduStudent | null>(null);
+  const [bulkQrCardStudents, setBulkQrCardStudents] = useState<EduStudent[] | null>(null);
   const [reportCardPages, setReportCardPages] = useState<PrintSheetPage[] | null>(null);
   const [transferSourceEnrollmentId, setTransferSourceEnrollmentId] = useState<string | null>(null);
   const [transferTargetCohortId, setTransferTargetCohortId] = useState<string>(eduCohorts[0]?.id || '');
@@ -176,6 +178,24 @@ export const EducationStudentsView: React.FC = () => {
   });
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  useEffect(() => {
+    const handleFocus = (e: Event) => {
+      const detail = (e as CustomEvent<{ clientId?: string; entityId?: string }>).detail;
+      const targetId = detail?.clientId || detail?.entityId;
+      if (!targetId) return;
+      const found = eduStudents.find((s) => s.id === targetId);
+      if (found) {
+        setSearchQuery('');
+        setFilterKey('all');
+        setBranchFilter('All');
+        setSelectedStudent(found);
+        setActiveDrawerTab('academic');
+      }
+    };
+    window.addEventListener('atrium:focus-client-id', handleFocus);
+    return () => window.removeEventListener('atrium:focus-client-id', handleFocus);
+  }, [eduStudents]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -374,6 +394,10 @@ export const EducationStudentsView: React.FC = () => {
             : `Bulletin Scolaire — ${st.fullName}`,
           subtitle: `${currentBusiness?.displayName || ''} · ${cohort.name} (/${card.gradeScale})`,
           badgeText: `${card.weightedAverageOnScale} / ${card.gradeScale}`,
+          qrValue: buildVerificationUrl(`ATRIUM:BUL:${st.id}:${cohort.id}`),
+          verifyUrl: buildVerificationUrl(`ATRIUM:BUL:${st.id}:${cohort.id}`),
+          barcodeValue: `BUL-${st.id.slice(0, 10).toUpperCase()}`,
+          barcodeFormat: 'code128',
           sections: [
             {
               rows: [
@@ -432,9 +456,18 @@ export const EducationStudentsView: React.FC = () => {
       isAr ? 'نسبة الحضور' : isEn ? 'Attendance Rate' : 'Taux de Présence',
       isAr ? 'حالة الحساب' : isEn ? 'Status' : 'Statut Étudiant',
       isAr ? 'الولي / الوصي' : isEn ? 'Guardian' : 'Tuteur / Parent',
+      'QR Token',
+      'Barcode EAN-13',
+      'RFID UID',
+      'NFC UID',
     ];
     const rows = sortedStudents.map((s) => {
       const enroll = eduEnrollments.find((e) => e.studentId === s.id && e.status === 'Active');
+      const activeCreds = crmCredentials.filter((c) => c.entityId === s.id && c.status === 'active');
+      const qr = s.studentCardQr || activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildStudentCardQrPayload(s);
+      const barcode = activeCreds.find((c) => c.credentialType === 'barcode_ean13' || c.credentialType === 'barcode_128')?.credentialValue || generateAlgerianEan13(s.id.replace(/\D/g, '').slice(-9) || s.id);
+      const rfid = activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue || '';
+      const nfc = activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue || '';
       return [
         s.fullName,
         s.phone,
@@ -445,10 +478,14 @@ export const EducationStudentsView: React.FC = () => {
         `${s.attendanceRatePercent ?? 100}%`,
         s.status,
         s.guardianName || 'Adult / Self',
+        qr,
+        barcode,
+        rfid,
+        nfc,
       ];
     });
     downloadCsvSafe(`students-roster-${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
-  }, [sortedStudents, eduEnrollments, branchesById, currentBranch, language, isAr, isEn]);
+  }, [sortedStudents, eduEnrollments, crmCredentials, branchesById, currentBranch, language, isAr, isEn]);
 
   const filterSections: KineticFilterSection[] = useMemo(() => {
     const branchOpts = [
@@ -949,6 +986,17 @@ export const EducationStudentsView: React.FC = () => {
             },
             variant: 'primary',
           }}
+          bulkCustomActions={[
+            {
+              id: 'cr80_badges',
+              label: isAr ? 'بطاقات CR80' : isEn ? 'CR80 Badges' : 'Badges CR80',
+              icon: <QrCode size={13} />,
+              onClick: (ids) => {
+                const chosen = eduStudents.filter((s) => ids.has(s.id));
+                if (chosen.length > 0) setBulkQrCardStudents(chosen);
+              },
+            },
+          ]}
           onBulkDelete={(ids) => {
             if (ids.size === 0) return;
             runUndoBatch(
@@ -1708,40 +1756,53 @@ export const EducationStudentsView: React.FC = () => {
         }}
       />
 
-      {qrCardStudent && (() => {
-        const qrCode = qrCardStudent.studentCardQr || buildStudentCardQrPayload(qrCardStudent);
+      {(qrCardStudent || (bulkQrCardStudents && bulkQrCardStudents.length > 0)) && (() => {
+        const toSubject = (st: EduStudent): ClientSmartPassSubject => {
+          const activeCreds = crmCredentials.filter((c) => c.entityId === st.id && c.status === 'active');
+          const qrCode = st.studentCardQr || activeCreds.find((c) => c.credentialType === 'qr')?.credentialValue || buildStudentCardQrPayload(st);
+          return {
+            id: st.id,
+            vertical: 'education_cohort',
+            businessId: st.businessId,
+            branchName: resolveRecordBranch(st, branchesById, currentBranch, language).name,
+            fullName: st.fullName,
+            roleLabel: st.schoolGrade || 'STUDENT BADGE',
+            subtitle: st.portalToken
+              ? `Portal: ${st.portalToken}`
+              : st.guardianName
+                ? `Tuteur: ${st.guardianName}`
+                : undefined,
+            phone: st.phone,
+            codeNumber: st.id.slice(0, 12).toUpperCase(),
+            qrToken: qrCode,
+            rfidUid: activeCreds.find((c) => c.credentialType === 'rfid_uid')?.credentialValue,
+            nfcUid: activeCreds.find((c) => c.credentialType === 'nfc_uid')?.credentialValue,
+            statusLabel: st.status,
+          };
+        };
+        const primaryStudent = qrCardStudent || bulkQrCardStudents![0];
+        const primarySubject = toSubject(primaryStudent);
+        const batchSubjects = bulkQrCardStudents ? bulkQrCardStudents.map(toSubject) : undefined;
         return (
           <div>
             <span className="sr-only" data-testid="student-qr-payload">
-              {qrCode}
+              {primarySubject.qrToken}
             </span>
             <ClientSmartPassModal
-              isOpen={Boolean(qrCardStudent)}
-              onClose={() => setQrCardStudent(null)}
-              locale={language as 'en' | 'fr' | 'ar'}
-              subject={{
-                id: qrCardStudent.id,
-                vertical: 'education_cohort',
-                businessId: qrCardStudent.businessId,
-                branchName: resolveRecordBranch(qrCardStudent, branchesById, currentBranch, language).name,
-                fullName: qrCardStudent.fullName,
-                roleLabel: qrCardStudent.schoolGrade || 'STUDENT BADGE',
-                subtitle: qrCardStudent.portalToken
-                  ? `Portal: ${qrCardStudent.portalToken}`
-                  : qrCardStudent.guardianName
-                    ? `Tuteur: ${qrCardStudent.guardianName}`
-                    : undefined,
-                phone: qrCardStudent.phone,
-                codeNumber: qrCardStudent.id.slice(0, 12).toUpperCase(),
-                qrToken: qrCode,
-                statusLabel: qrCardStudent.status,
+              isOpen={Boolean(qrCardStudent || bulkQrCardStudents)}
+              onClose={() => {
+                setQrCardStudent(null);
+                setBulkQrCardStudents(null);
               }}
-              credentials={crmCredentials.filter((c) => c.entityId === qrCardStudent.id && c.status === 'active')}
+              locale={language as 'en' | 'fr' | 'ar'}
+              subject={primarySubject}
+              subjects={batchSubjects}
+              credentials={crmCredentials.filter((c) => c.entityId === primaryStudent.id && c.status === 'active')}
               onBindCredential={async ({ type, value, label }) => {
                 upsertCrmCredential({
-                  partyId: qrCardStudent.crmPartyId,
+                  partyId: primaryStudent.crmPartyId,
                   sourceVertical: 'education_cohort',
-                  entityId: qrCardStudent.id,
+                  entityId: primaryStudent.id,
                   credentialType: type,
                   credentialValue: value,
                   label,

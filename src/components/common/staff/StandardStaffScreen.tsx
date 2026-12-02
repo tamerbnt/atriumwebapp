@@ -1,5 +1,5 @@
-import React, { useCallback } from 'react';
-import { Clock, Edit, Eye, Trash2, CheckCircle2, Pin } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Clock, Edit, Eye, Trash2, CheckCircle2, Pin, QrCode } from 'lucide-react';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
   ScreenPod,
@@ -21,6 +21,16 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { formatMoney } from '../../../utils/rules';
 import { AccessRestrictedView } from '../AccessRestrictedView';
+import {
+  ClientSmartPassModal,
+  type ClientSmartPassSubject,
+} from '../autoid/ClientSmartPassModal';
+import {
+  selectCurrentCrmCredentialsFromState,
+  showToast,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../../services/store';
 
 export interface StandardStaffScreenProps {
   foundation: ReturnType<typeof useStaffFoundation>;
@@ -42,6 +52,25 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
   newStaffButtonLabel,
 }) => {
   const { isAr, isEn, language } = foundation;
+  const crmCredentials = useAtriumSelector(selectCurrentCrmCredentialsFromState);
+  const { upsertCrmCredential, revokeCrmCredential } = useAtriumActions();
+  const [badgeStaff, setBadgeStaff] = useState<StaffMember | null>(null);
+  const [batchBadgeStaff, setBatchBadgeStaff] = useState<StaffMember[] | null>(null);
+
+  useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { entityId?: string; tokenType?: string } | undefined;
+      if (!detail?.entityId || (detail.tokenType && detail.tokenType !== 'staff')) return;
+      const hit = foundation.facilityStaff.find(
+        (s) => s.id === detail.entityId || s.cardId === detail.entityId || s.badgeToken === detail.entityId
+      );
+      if (hit) {
+        foundation.handleOpenDrawer(hit);
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
+  }, [foundation]);
 
   const { showSkeleton, isOffline, isTimedOut, retry } = useSkeletonLoading({
     isLoading: foundation.isSyncing || foundation.networkMode === 'force_skeleton',
@@ -153,6 +182,12 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
     (s: StaffMember): KineticRowFanAction[] => {
       const acts: KineticRowFanAction[] = [
         {
+          id: 'badge',
+          label: isAr ? 'بطاقة الموظف' : isEn ? 'Smart Badge' : 'Badge QR/NFC',
+          icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
+          onClick: () => setBadgeStaff(s),
+        },
+        {
           id: 'punch',
           label: isAr ? 'تسجيل الحضور' : isEn ? 'Clock In / Out' : 'Pointer entrée/sortie',
           icon: <Clock className="w-4 h-4" strokeWidth={1.5} />,
@@ -187,6 +222,12 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           label: isAr ? 'عرض الملف' : isEn ? 'Full Profile' : 'Fiche complète',
           icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
           onClick: () => foundation.handleOpenDrawer(s),
+        },
+        {
+          id: 'badge',
+          label: isAr ? 'بطاقة QR/NFC' : isEn ? 'Smart Badge' : 'Badge Smart Pass',
+          icon: <QrCode className="w-4 h-4" strokeWidth={1.5} />,
+          onClick: () => setBadgeStaff(s),
         },
         {
           id: 'punch',
@@ -357,6 +398,16 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
               onClick: foundation.handleBulkPointage,
             },
             {
+              id: 'staff_badges',
+              label: isAr ? 'بطاقات CR80' : isEn ? 'Smart Badges' : 'Badges CR80',
+              onClick: () => {
+                const picked = foundation.filteredStaff.filter((s) =>
+                  foundation.selectedStaffIds.has(s.id)
+                );
+                if (picked.length > 0) setBatchBadgeStaff(picked);
+              },
+            },
+            {
               id: 'on_leave',
               label: isAr ? 'تحويل لعطلة' : isEn ? 'Set On Leave' : 'Mettre en Congé',
               onClick: () => foundation.handleBulkStatusChange('on_leave'),
@@ -398,6 +449,56 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         onPunch={foundation.handlePunchPointage}
         language={language}
       />
+
+      {(badgeStaff || (batchBadgeStaff && batchBadgeStaff.length > 0)) && (() => {
+        const toSubject = (st: StaffMember): ClientSmartPassSubject => ({
+          id: st.id,
+          vertical: String(category),
+          businessId: st.businessId,
+          branchName: resolveRecordBranch(st, foundation.branchesById, foundation.currentBranch, language).name,
+          fullName: st.fullName,
+          roleLabel: st.role || 'STAFF',
+          subtitle: st.chairOrStudio || st.contractType || undefined,
+          phone: st.phoneNumber,
+          email: st.email,
+          codeNumber: st.cardId || st.badgeToken || st.id.slice(0, 12).toUpperCase(),
+          rfidUid: st.badgeToken,
+          statusLabel: st.status,
+        });
+        const primary = badgeStaff || batchBadgeStaff![0];
+        return (
+          <ClientSmartPassModal
+            isOpen={Boolean(badgeStaff || (batchBadgeStaff && batchBadgeStaff.length > 0))}
+            onClose={() => {
+              setBadgeStaff(null);
+              setBatchBadgeStaff(null);
+            }}
+            locale={language as 'en' | 'fr' | 'ar'}
+            subject={toSubject(primary)}
+            subjects={batchBadgeStaff && batchBadgeStaff.length > 1 ? batchBadgeStaff.map(toSubject) : undefined}
+            credentials={crmCredentials.filter((c) => c.entityId === primary.id && c.status === 'active')}
+            onBindCredential={async ({ type, value, label }) => {
+              upsertCrmCredential({
+                sourceVertical: String(category),
+                entityId: primary.id,
+                credentialType: type,
+                credentialValue: value,
+                label,
+              });
+            }}
+            onRevokeCredential={async (credIdOrType) => {
+              revokeCrmCredential(credIdOrType, 'Revoked from Staff Smart Badge');
+            }}
+            showToast={(msg) =>
+              showToast({
+                type: 'info',
+                title: 'Staff Smart Badge',
+                message: msg,
+              })
+            }
+          />
+        );
+      })()}
     </div>
   );
 });

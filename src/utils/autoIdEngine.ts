@@ -30,11 +30,43 @@ export interface ParsedAutoIdToken {
   businessId?: string;
   entityId?: string;
   subjectId?: string;
+  issuerName?: string;
   issuedAt?: number;
   expiresAt?: number;
   signature?: string;
   vertical?: string;
   scaleData?: ScaleBarcodeData;
+  sourceUrl?: string;
+}
+
+export function extractAutoIdTokenFromInput(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/?') || trimmed.startsWith('?')) {
+    try {
+      const parsedUrl = new URL(trimmed, 'https://atrium.local');
+      const qp = parsedUrl.searchParams.get('verify');
+      if (qp && qp.trim()) {
+        return qp.trim();
+      }
+    } catch {
+      // ignore invalid URL syntax
+    }
+  }
+  return trimmed;
+}
+
+export function buildVerificationUrl(token: string, origin?: string): string {
+  const cleanToken = extractAutoIdTokenFromInput(token);
+  let base = (origin || '').trim();
+  if (!base && typeof window !== 'undefined' && window.location?.origin) {
+    base = window.location.origin;
+  }
+  if (!base || !/^https?:\/\//i.test(base)) {
+    return `/?verify=${encodeURIComponent(cleanToken)}`;
+  }
+  const normalizedBase = base.replace(/\/+$/, '');
+  return `${normalizedBase}/?verify=${encodeURIComponent(cleanToken)}`;
 }
 
 // ============================================================================
@@ -70,6 +102,35 @@ export async function renderQrPngDataUrl(
     errorCorrectionLevel: 'M',
     color: { dark: '#111111', light: '#FFFFFF' },
   });
+}
+
+function escapeXml(raw: string): string {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function exportQrSvgMarkup(
+  payload: string,
+  errorCorrectionLevel: 'L' | 'M' | 'Q' | 'H' = 'M',
+  sizePx = 320
+): string {
+  const matrix = generateIsoQrMatrix(payload, errorCorrectionLevel);
+  const dim = matrix.length;
+  const quiet = 2;
+  const total = dim + quiet * 2;
+  const rects: string[] = [];
+  for (let r = 0; r < dim; r++) {
+    for (let c = 0; c < dim; c++) {
+      if (matrix[r][c]) {
+        rects.push(`<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1" fill="#111111"/>`);
+      }
+    }
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${sizePx}" height="${sizePx}" shape-rendering="crispEdges">\n<rect width="${total}" height="${total}" fill="#FFFFFF"/>\n${rects.join('\n')}\n</svg>`;
 }
 
 // ============================================================================
@@ -330,7 +391,9 @@ export function normalizeUid(raw: string): string {
 }
 
 export function parseAtriumToken(raw: string): ParsedAutoIdToken {
-  const trimmed = (raw || '').trim();
+  const originalTrimmed = (raw || '').trim();
+  const trimmed = extractAutoIdTokenFromInput(originalTrimmed);
+  const sourceUrl = originalTrimmed !== trimmed ? originalTrimmed : undefined;
   if (trimmed.startsWith('ATR:V1:')) {
     const parts = trimmed.split(':');
     const b64 = parts[2] || '';
@@ -351,12 +414,14 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
         businessId: parsed.b,
         entityId: parsed.e,
         subjectId: parsed.s,
+        issuerName: parsed.n,
         issuedAt: parsed.iat,
         expiresAt: parsed.exp,
         signature: sig,
+        sourceUrl,
       };
     } catch {
-      return { raw: trimmed, format: 'atrium_v1_signed', signature: sig };
+      return { raw: trimmed, format: 'atrium_v1_signed', signature: sig, sourceUrl };
     }
   }
 
@@ -381,6 +446,45 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
       vertical: parts[2] || undefined,
       entityId: parts[3] || undefined,
       businessId: parts[4] || undefined,
+      sourceUrl,
+    };
+  }
+
+  if (trimmed.startsWith('ATRIUM:')) {
+    const parts = trimmed.split(':');
+    const prefix = (parts[1] || '').toUpperCase();
+    const mappedType: ParsedAutoIdToken['tokenType'] | undefined =
+      prefix === 'STF' || prefix === 'STAFF'
+        ? 'staff'
+        : prefix === 'RX'
+        ? 'rx'
+        : ['CERT', 'VISITE', 'SEAL', 'DEED', 'PES', 'ONIL', 'SCF', 'EMARG', 'BUL', 'PV', 'ATT'].includes(prefix)
+        ? 'cert'
+        : ['OF', 'LOT', 'MFG'].includes(prefix)
+        ? 'lot'
+        : ['INV', 'DGP', 'RCPT', 'DEP', 'BOOK', 'CTR', 'PMO', 'ORD', 'FAC', 'REC'].includes(prefix)
+        ? 'inv'
+        : ['PKT', 'PARCEL', 'AWB'].includes(prefix)
+        ? 'parcel'
+        : ['PRD', 'PROD'].includes(prefix)
+        ? 'product'
+        : ['PROP', 'ANI', 'RO', 'MAT', 'BAT', 'VAULT', 'REP', 'ASSET'].includes(prefix)
+        ? 'asset'
+        : undefined;
+    const extractedEntity =
+      parts[2] && ['CERT', 'INV', 'PRD', 'PROP', 'VAULT'].includes(prefix) && parts[3]
+        ? parts[2] === 'DGP' || parts[2] === 'VISITE' || parts[2] === 'ONIL' || parts[2] === 'PES' || parts[2] === 'SCF' || parts[2] === 'CAUTION'
+          ? parts[3]
+          : parts[2]
+        : parts[2] || trimmed;
+
+    return {
+      raw: trimmed,
+      format: 'code128',
+      tokenType: mappedType,
+      entityId: extractedEntity,
+      subjectId: parts[3] || undefined,
+      sourceUrl,
     };
   }
 
@@ -392,6 +496,7 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
       tokenType: 'product',
       entityId: scale.pluCode,
       scaleData: scale,
+      sourceUrl,
     };
   }
 
@@ -401,6 +506,7 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
       format: 'ean13',
       tokenType: 'product',
       entityId: trimmed,
+      sourceUrl,
     };
   }
 
@@ -409,6 +515,7 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
       raw: normalizeUid(trimmed),
       format: 'rfid_hex',
       entityId: normalizeUid(trimmed),
+      sourceUrl,
     };
   }
 
@@ -416,6 +523,7 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
     raw: trimmed,
     format: 'code128',
     entityId: trimmed,
+    sourceUrl,
   };
 }
 
@@ -436,6 +544,7 @@ export async function signAutoIdWithServer(params: {
   businessId: string;
   entityId: string;
   subjectId?: string;
+  issuerName?: string;
   ttlSeconds?: number;
   accessToken?: string;
 }): Promise<{ ok: boolean; token?: string; signature?: string; error?: string }> {
@@ -450,6 +559,7 @@ export async function signAutoIdWithServer(params: {
         businessId: params.businessId,
         entityId: params.entityId,
         subjectId: params.subjectId,
+        issuerName: params.issuerName,
         ttlSeconds: params.ttlSeconds,
       }),
     });
@@ -465,15 +575,270 @@ export async function verifyAutoIdWithServer(token: string): Promise<{
   valid: boolean;
   expired: boolean;
   reason?: string;
+  persistentKeyConfigured?: boolean;
+  payload?: {
+    v: number;
+    t: NonNullable<ParsedAutoIdToken['tokenType']>;
+    b: string;
+    e: string;
+    s?: string;
+    n?: string;
+    iat: number;
+    exp?: number;
+  } | null;
 }> {
   try {
+    const clean = extractAutoIdTokenFromInput(token);
     const res = await fetch('/api/autoid/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token: clean }),
     });
     return await res.json();
   } catch {
-    return { ok: false, valid: false, expired: false, reason: 'NETWORK_ERROR' };
+    return { ok: false, valid: false, expired: false, reason: 'NETWORK_ERROR', payload: null };
   }
 }
+
+// ============================================================================
+// 5. Export & Rasterization Utilities (SVG, PNG, Download Helpers)
+// ============================================================================
+export function exportBarcodeSvgMarkup(
+  code: string,
+  preferredFormat: AutoBarcodeFormat = 'auto',
+  showText = true
+): string {
+  const encoded = encodeAutoBarcode(code, preferredFormat);
+  const barHeight = 68;
+  const textHeight = showText ? 22 : 0;
+  const totalHeight = barHeight + textHeight + 12;
+  const scaleX = 2;
+  const width = encoded.totalWidth * scaleX;
+  const rects = encoded.bars
+    .map((b) => `<rect x="${b.x * scaleX}" y="6" width="${b.w * scaleX}" height="${barHeight}" fill="#111111"/>`)
+    .join('\n');
+  const label = showText
+    ? `<text x="${width / 2}" y="${barHeight + 22}" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" letter-spacing="2" fill="#111111">${escapeXml(encoded.normalizedValue)}</text>`
+    : '';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${totalHeight}" width="${width}" height="${totalHeight}" shape-rendering="crispEdges">\n<rect width="${width}" height="${totalHeight}" fill="#FFFFFF"/>\n${rects}\n${label}\n</svg>`;
+}
+
+export function exportCompositeCardSvgMarkup(params: {
+  title: string;
+  subtitle?: string;
+  badgeText?: string;
+  metaLines?: string[];
+  qrValue?: string;
+  barcodeValue?: string;
+  barcodeFormat?: AutoBarcodeFormat;
+  footerText?: string;
+}): string {
+  const w = 680;
+  const h = 420;
+  const qrSize = 156;
+  const qrMatrix = params.qrValue ? generateIsoQrMatrix(params.qrValue, 'M') : null;
+  const qrRects: string[] = [];
+  if (qrMatrix) {
+    const dim = qrMatrix.length;
+    const quiet = 2;
+    const total = dim + quiet * 2;
+    const cell = qrSize / total;
+    const qrX = w - qrSize - 32;
+    const qrY = 96;
+    qrRects.push(`<rect x="${qrX}" y="${qrY}" width="${qrSize}" height="${qrSize}" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1" rx="8"/>`);
+    for (let r = 0; r < dim; r++) {
+      for (let c = 0; c < dim; c++) {
+        if (qrMatrix[r][c]) {
+          qrRects.push(
+            `<rect x="${(qrX + (c + quiet) * cell).toFixed(2)}" y="${(qrY + (r + quiet) * cell).toFixed(2)}" width="${Math.max(1, cell).toFixed(2)}" height="${Math.max(1, cell).toFixed(2)}" fill="#111111"/>`
+          );
+        }
+      }
+    }
+  }
+
+  const barcodeSvgNodes: string[] = [];
+  if (params.barcodeValue) {
+    const encoded = encodeAutoBarcode(params.barcodeValue, params.barcodeFormat || 'auto');
+    const bx = 32;
+    const by = 276;
+    const bw = w - 64;
+    const bh = 66;
+    const sx = bw / encoded.totalWidth;
+    barcodeSvgNodes.push(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh + 24}" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1" rx="8"/>`);
+    for (const bar of encoded.bars) {
+      barcodeSvgNodes.push(
+        `<rect x="${(bx + bar.x * sx).toFixed(2)}" y="${by + 8}" width="${Math.max(1, bar.w * sx).toFixed(2)}" height="${bh - 10}" fill="#111111"/>`
+      );
+    }
+    barcodeSvgNodes.push(
+      `<text x="${w / 2}" y="${by + bh + 15}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="600" letter-spacing="2" fill="#111111">${escapeXml(encoded.normalizedValue)}</text>`
+    );
+  }
+
+  const metaXml = (params.metaLines || [])
+    .slice(0, 4)
+    .map(
+      (line, idx) =>
+        `<text x="32" y="${124 + idx * 24}" font-family="system-ui, sans-serif" font-size="14" fill="#44403C">${escapeXml(line.slice(0, 56))}</text>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">\n<rect width="${w}" height="${h}" rx="18" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="2"/>\n<text x="32" y="42" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#BF431F">${escapeXml((params.subtitle || 'ATRIUM AUTO-ID').slice(0, 64))}</text>\n<text x="32" y="74" font-family="system-ui, sans-serif" font-size="24" font-weight="700" fill="#1C1917">${escapeXml(params.title.slice(0, 44))}</text>\n${params.badgeText ? `<text x="${w - 32}" y="42" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="#096B40">${escapeXml(params.badgeText)}</text>` : ''}\n<line x1="32" y1="88" x2="${w - 32}" y2="88" stroke="#E7E5E4" stroke-width="1"/>\n${metaXml}\n${qrRects.join('\n')}\n${barcodeSvgNodes.join('\n')}\n${params.footerText ? `<text x="32" y="${h - 16}" font-family="ui-monospace, monospace" font-size="11" fill="#78716C">${escapeXml(params.footerText.slice(0, 86))}</text>` : ''}\n</svg>`;
+}
+
+export async function renderSvgMarkupToPngBlob(svgMarkup: string, width = 1024, height = 640): Promise<Blob> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return new Blob([svgMarkup], { type: 'image/svg+xml' });
+  }
+  const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = (err) => reject(err);
+      image.src = url;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return svgBlob;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1.0));
+    return pngBlob || svgBlob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function renderQrPngBlob(payload: string, width = 512): Promise<Blob> {
+  const dataUrl = await renderQrPngDataUrl(payload, width);
+  const res = await fetch(dataUrl);
+  return await res.blob();
+}
+
+export async function renderCardOrLabelPngBlob(params: {
+  title: string;
+  subtitle?: string;
+  badgeText?: string;
+  metaLines?: string[];
+  qrValue?: string;
+  barcodeValue?: string;
+  barcodeFormat?: AutoBarcodeFormat;
+  footerText?: string;
+}): Promise<Blob> {
+  const svg = exportCompositeCardSvgMarkup(params);
+  if (typeof document === 'undefined') {
+    return new Blob([svg], { type: 'image/svg+xml' });
+  }
+  const canvas = document.createElement('canvas');
+  const w = 1020;
+  const h = 630;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return renderSvgMarkupToPngBlob(svg, w, h);
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#D6D3D1';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
+
+  ctx.fillStyle = '#BF431F';
+  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+  ctx.fillText((params.subtitle || 'ATRIUM AUTO-ID').slice(0, 62), 44, 58);
+
+  if (params.badgeText) {
+    ctx.fillStyle = '#096B40';
+    ctx.font = '700 18px ui-monospace, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(params.badgeText.slice(0, 24), w - 44, 58);
+    ctx.textAlign = 'left';
+  }
+
+  ctx.fillStyle = '#1C1917';
+  ctx.font = '700 34px system-ui, -apple-system, sans-serif';
+  ctx.fillText(params.title.slice(0, 42), 44, 106);
+
+  ctx.strokeStyle = '#E7E5E4';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(44, 126);
+  ctx.lineTo(w - 44, 126);
+  ctx.stroke();
+
+  ctx.fillStyle = '#44403C';
+  ctx.font = '500 22px system-ui, -apple-system, sans-serif';
+  (params.metaLines || []).slice(0, 4).forEach((line, idx) => {
+    ctx.fillText(line.slice(0, 52), 44, 174 + idx * 36);
+  });
+
+  if (params.qrValue) {
+    const qrDataUrl = await renderQrPngDataUrl(params.qrValue, 260);
+    const qrImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = qrDataUrl;
+    });
+    if (qrImg) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(w - 284, 146, 240, 240);
+      ctx.strokeStyle = '#E7E5E4';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(w - 284, 146, 240, 240);
+      ctx.drawImage(qrImg, w - 274, 156, 220, 220);
+    }
+  }
+
+  if (params.barcodeValue) {
+    const encoded = encodeAutoBarcode(params.barcodeValue, params.barcodeFormat || 'auto');
+    const bx = 44;
+    const by = 414;
+    const bw = w - 88;
+    const bh = 104;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(bx, by, bw, bh + 38);
+    ctx.strokeStyle = '#E7E5E4';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, bw, bh + 38);
+    const sx = bw / encoded.totalWidth;
+    ctx.fillStyle = '#111111';
+    for (const bar of encoded.bars) {
+      ctx.fillRect(bx + bar.x * sx, by + 12, Math.max(1, bar.w * sx), bh - 16);
+    }
+    ctx.font = '700 20px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(encoded.normalizedValue, w / 2, by + bh + 24);
+    ctx.textAlign = 'left';
+  }
+
+  if (params.footerText) {
+    ctx.fillStyle = '#78716C';
+    ctx.font = '500 16px ui-monospace, monospace';
+    ctx.fillText(params.footerText.slice(0, 84), 44, h - 24);
+  }
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/png', 1.0));
+  return blob || renderSvgMarkupToPngBlob(svg, w, h);
+}
+
+export function downloadBlobFile(blob: Blob, filename: string): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  const safeName = (filename || 'atrium-export').replace(/[^a-zA-Z0-9._-]+/g, '_');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = safeName;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+

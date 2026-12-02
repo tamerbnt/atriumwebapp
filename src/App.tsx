@@ -18,7 +18,7 @@ import {
   atriumActions,
   shallowEqualObjects,
 } from './services/store';
-import { attachGlobalHidScanner, subscribeScanBus } from './services/scanBus';
+import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
 import { Member } from './types/index';
 import { AppShell } from '@/atrium/core';
@@ -71,6 +71,11 @@ const DesktopUpgradeModal = React.lazy(() =>
 const ConcurrencyConflictModal = React.lazy(() =>
   import('./components/modals/ConcurrencyConflictModal').then((m) => ({
     default: m.ConcurrencyConflictModal,
+  }))
+);
+const PublicVerifyScreen = React.lazy(() =>
+  import('./components/common/autoid/PublicVerifyScreen').then((m) => ({
+    default: m.PublicVerifyScreen,
   }))
 );
 
@@ -393,6 +398,31 @@ export default function App() {
   const [memberPrefillName, setMemberPrefillName] = useState<string>('');
   const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [verifyParamToken, setVerifyParamToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const v = sp.get('verify');
+      return v && v.trim() ? v.trim() : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncVerifyFromUrl = () => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const v = sp.get('verify');
+        setVerifyParamToken(v && v.trim() ? v.trim() : null);
+      } catch {
+        setVerifyParamToken(null);
+      }
+    };
+    window.addEventListener('popstate', syncVerifyFromUrl);
+    return () => window.removeEventListener('popstate', syncVerifyFromUrl);
+  }, []);
 
   useEffect(() => {
     setActivatedModals((prev) => {
@@ -743,11 +773,12 @@ export default function App() {
         });
       }
 
+      const targetId = event.lookupHit?.id || event.parsed.entityId || '';
+      const cat = normalizeBusinessCategory(businessCategoryRef.current);
+
       const isClientScan =
         event.lookupHit?.kind === 'client' || event.parsed.tokenType === 'client';
       if (isClientScan) {
-        const targetId = event.lookupHit?.id || event.parsed.entityId || '';
-        const cat = normalizeBusinessCategory(businessCategoryRef.current);
         const targetScreen = verticalsWithSeparateClients.has(cat) ? 'clients' : 'members';
         if (activeScreenRef.current !== targetScreen) {
           setScreenAction(targetScreen);
@@ -774,25 +805,94 @@ export default function App() {
         return true;
       }
 
-      const isParcelScan =
-        event.lookupHit?.kind === 'parcel' || event.parsed.tokenType === 'parcel';
-      if (isParcelScan && normalizeBusinessCategory(businessCategoryRef.current) === 'logistics_delivery') {
-        if (activeScreenRef.current !== 'registrations') {
-          setScreenAction('registrations');
-        }
-        showToastAction({
-          type: 'info',
-          title: event.lookupHit?.label || 'AWB',
-          message: event.raw,
-        });
-        return true;
+      const tokenType = event.parsed.tokenType;
+      const hitKind = event.lookupHit?.kind;
+
+      let routedScreen: string | null = null;
+      if (hitKind === 'staff' || tokenType === 'staff') {
+        routedScreen = 'staff';
+      } else if (hitKind === 'parcel' || tokenType === 'parcel') {
+        routedScreen = cat === 'logistics_delivery' ? 'members' : 'orders';
+      } else if (tokenType === 'rx') {
+        routedScreen = cat === 'medical_clinic' ? 'shop' : null;
+      } else if (tokenType === 'cert') {
+        routedScreen =
+          cat === 'medical_clinic'
+            ? 'registrations'
+            : cat === 'legal_accounting'
+            ? 'registrations'
+            : cat === 'real_estate'
+            ? 'registrations'
+            : cat === 'education_cohort'
+            ? 'analytics'
+            : cat === 'agriculture_farming'
+            ? 'finance'
+            : cat === 'construction_contractor'
+            ? 'scheduler'
+            : cat === 'rental_booking'
+            ? 'registrations'
+            : null;
+      } else if (tokenType === 'lot') {
+        routedScreen =
+          cat === 'manufacturing_production'
+            ? 'scheduler'
+            : cat === 'agriculture_farming'
+            ? 'shop'
+            : 'shop';
+      } else if (tokenType === 'inv') {
+        routedScreen =
+          cat === 'pos_inventory'
+            ? 'orders'
+            : cat === 'trading_commercial'
+            ? 'registrations'
+            : cat === 'auto_garage'
+            ? 'scheduler'
+            : cat === 'project_milestone'
+            ? 'dashboard'
+            : cat === 'construction_contractor'
+            ? 'finance'
+            : 'finance';
+      } else if (tokenType === 'asset') {
+        routedScreen =
+          cat === 'legal_accounting'
+            ? 'registrations'
+            : cat === 'real_estate'
+            ? 'members'
+            : cat === 'agriculture_farming'
+            ? 'registrations'
+            : cat === 'auto_garage'
+            ? 'scheduler'
+            : cat === 'project_milestone'
+            ? 'dashboard'
+            : 'members';
+      } else if (hitKind === 'product' || tokenType === 'product') {
+        routedScreen = cat === 'pos_inventory' ? 'register' : 'shop';
       }
 
-      if (event.lookupHit) {
+      if (routedScreen && activeScreenRef.current !== routedScreen) {
+        setScreenAction(routedScreen);
+      }
+      if (targetId) {
+        const dispatchEntityFocus = () => {
+          window.dispatchEvent(
+            new CustomEvent('atrium:focus-entity', {
+              detail: {
+                entityId: targetId,
+                tokenType: tokenType || hitKind || 'entity',
+                raw: event.raw,
+              },
+            })
+          );
+        };
+        dispatchEntityFocus();
+        window.setTimeout(dispatchEntityFocus, 260);
+      }
+
+      if (event.lookupHit || routedScreen) {
         showToastAction({
           type: 'info',
-          title: event.lookupHit.label,
-          message: event.lookupHit.subtitle || event.raw,
+          title: event.lookupHit?.label || (tokenType ? tokenType.toUpperCase() : 'Auto-ID'),
+          message: event.lookupHit?.subtitle || event.raw,
         });
         return true;
       }
@@ -1891,6 +1991,42 @@ export default function App() {
     setShowPowerOnboarding(false);
     closeOnboarding();
   };
+
+  const clearVerifyParam = useCallback(() => {
+    setVerifyParamToken(null);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('verify');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      } catch {
+        // ignore URL mutation errors
+      }
+    }
+  }, []);
+
+  if (verifyParamToken) {
+    return (
+      <AppleOverscrollProvider>
+        <React.Suspense fallback={<ScreenSuspenseFallback />}>
+          <PublicVerifyScreen
+            rawToken={verifyParamToken}
+            language={language}
+            isAuthenticated={isAuthenticated}
+            onContinueToApp={clearVerifyParam}
+            onOpenInWorkspace={() => {
+              const tok = verifyParamToken;
+              clearVerifyParam();
+              window.setTimeout(() => {
+                emitScanEvent(tok, 'qr_camera');
+              }, 120);
+            }}
+          />
+        </React.Suspense>
+        <ToastStack />
+      </AppleOverscrollProvider>
+    );
+  }
 
   return (
     <AppleOverscrollProvider>

@@ -18,6 +18,9 @@ import {
   GitBranch,
   AlertTriangle,
   QrCode,
+  Tag,
+  Share2,
+  Download,
 } from 'lucide-react';
 import {
   showToast,
@@ -45,6 +48,15 @@ import { ManufacturingOrderModal } from './ManufacturingOrderModal';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import {
+  buildVerificationUrl,
+  downloadBlobFile,
+  exportCompositeCardSvgMarkup,
+  renderCardOrLabelPngBlob,
+  signAutoIdWithServer,
+} from '../../../utils/autoIdEngine';
 import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
@@ -137,6 +149,9 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
   const [inspectorNotes, setInspectorNotes] = useState<string>('');
   const [noteSaved, setNoteSaved] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [signedOfTokens, setSignedOfTokens] = useState<Record<string, string>>({});
+  const [lotLabelTargets, setLotLabelTargets] = useState<BarcodeLabelTarget[] | null>(null);
+  const [shareOrder, setShareOrder] = useState<ManufacturingOrder | null>(null);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -171,6 +186,26 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
   }, [orders, materials]);
 
   useEffect(() => {
+    const handleFocusEntity = (e: Event) => {
+      const detail = (e as CustomEvent<{ entityId?: string }>).detail;
+      const targetId = detail?.entityId?.trim().toLowerCase();
+      if (!targetId) return;
+      const found = orders.find(
+        (o) =>
+          o.id.toLowerCase() === targetId ||
+          o.orderNumber.toLowerCase() === targetId ||
+          (o.batchLotNumber && o.batchLotNumber.toLowerCase() === targetId)
+      );
+      if (found) {
+        setSelectedOrder(found);
+        setActiveTab('details');
+      }
+    };
+    window.addEventListener('atrium:focus-entity', handleFocusEntity);
+    return () => window.removeEventListener('atrium:focus-entity', handleFocusEntity);
+  }, [orders]);
+
+  useEffect(() => {
     return subscribeScanBus((event) => {
       const clean = event.raw.trim().toLowerCase();
       const parts = event.raw.startsWith('ATRIUM:OF:') ? event.raw.split(':') : null;
@@ -195,6 +230,50 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
     if (!selectedOrder) return null;
     return orders.find((o) => o.id === selectedOrder.id) || selectedOrder;
   }, [selectedOrder, orders]);
+
+  useEffect(() => {
+    const target = activeOrder || orderForFiche;
+    if (!target || signedOfTokens[target.id]) return;
+    let cancelled = false;
+    void signAutoIdWithServer({
+      tokenType: 'lot',
+      businessId: currentBusiness?.id || currentBranch?.businessId || 'default',
+      entityId: target.id,
+      subjectId: target.batchLotNumber || target.orderNumber,
+      issuerName: currentBusiness?.name || currentBranch?.name || 'Atelier',
+    }).then((res) => {
+      if (!cancelled && res.ok && res.token) {
+        setSignedOfTokens((prev) => ({ ...prev, [target.id]: res.token! }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeOrder, orderForFiche, signedOfTokens, currentBusiness, currentBranch]);
+
+  const getOfToken = useCallback(
+    (ord: ManufacturingOrder) =>
+      signedOfTokens[ord.id] || `ATRIUM:OF:${ord.orderNumber}:${ord.batchLotNumber || ''}`,
+    [signedOfTokens]
+  );
+
+  const getOfVerifyUrl = useCallback(
+    (ord: ManufacturingOrder) => buildVerificationUrl(getOfToken(ord)),
+    [getOfToken]
+  );
+
+  const orderToLotLabelTarget = useCallback(
+    (ord: ManufacturingOrder): BarcodeLabelTarget => ({
+      code: ord.batchLotNumber || ord.orderNumber,
+      productName: ord.productName,
+      sku: ord.orderNumber,
+      lotNumber: ord.batchLotNumber || ord.orderNumber,
+      subtitle: `${ord.orderNumber} · ${ord.targetQuantity || ord.quantityOrdered || 1} u`,
+      tokenType: 'lot',
+      verifyToken: getOfToken(ord),
+    }),
+    [getOfToken]
+  );
 
   const bomMap = useMemo(() => {
     const map = new Map<string, (typeof boms)[number]>();
@@ -444,9 +523,12 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
       'Status',
       'Due Date',
       'Total Cost (DZD)',
+      'Auto-ID Token',
+      'Verification Link',
     ];
     const rows = sortedOrders.map((o) => {
       const b = resolveRecordBranch(o, branchesById, currentBranch, language);
+      const token = getOfToken(o);
       return [
         o.orderNumber,
         o.productName,
@@ -458,11 +540,13 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
         o.status,
         o.dueDate || '',
         o.totalCostDzd,
+        token,
+        buildVerificationUrl(token),
       ];
     });
     downloadCsvSafe(`manufacturing_orders_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(isAr ? 'تم تصدير أوامر التصنيع' : 'Export des ordres de fabrication terminé', 'info');
-  }, [sortedOrders, branchesById, currentBranch, language, isAr]);
+  }, [sortedOrders, branchesById, currentBranch, language, isAr, getOfToken]);
 
   const activeFiltersCount = useMemo(() => {
     let c = 0;
@@ -765,6 +849,17 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
+          bulkCustomActions={[
+            {
+              id: 'bulk-lot-labels',
+              label: isAr ? 'ملصقات الدفعات' : isEn ? 'Lot Labels (50×30)' : 'Étiquettes Lots (50×30)',
+              icon: <Tag size={14} />,
+              onClick: (ids) => {
+                const selected = sortedOrders.filter((o) => ids.has(o.id));
+                if (selected.length > 0) setLotLabelTargets(selected.map(orderToLotLabelTarget));
+              },
+            },
+          ]}
           onBulkDelete={handleBulkDelete}
           isPinned={(o) => pinnedIds.has(o.id)}
           onTogglePin={handleTogglePin}
@@ -861,6 +956,12 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               onClick: () => setOrderForFiche(o),
             },
             {
+              id: 'lot-label',
+              label: isAr ? 'ملصق الدفعة' : 'Étiquette Lot',
+              icon: <Tag className="w-3.5 h-3.5" />,
+              onClick: () => setLotLabelTargets([orderToLotLabelTarget(o)]),
+            },
+            {
               id: 'edit',
               label: isAr ? 'تعديل' : isEn ? 'Edit' : 'Modifier',
               icon: <Edit className="w-3.5 h-3.5" />,
@@ -881,6 +982,13 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               icon: <Printer size={13} />,
               variant: 'outline',
               onClick: () => setOrderForFiche(o),
+            },
+            {
+              id: 'lot-label',
+              label: isAr ? 'ملصق' : 'Étiquette Lot',
+              icon: <Tag size={13} />,
+              variant: 'outline',
+              onClick: () => setLotLabelTargets([orderToLotLabelTarget(o)]),
             },
             {
               id: 'advance',
@@ -1060,6 +1168,15 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                 type="button"
                 variant="outline"
                 size="sm"
+                icon={<Tag size={13} />}
+                onClick={() => setLotLabelTargets([orderToLotLabelTarget(ord)])}
+              >
+                {isAr ? 'ملصق الدفعة' : 'Étiquette Lot'}
+              </AtriumButton>
+              <AtriumButton
+                type="button"
+                variant="outline"
+                size="sm"
                 icon={<Edit size={13} />}
                 onClick={() => handleOpenEdit(ord)}
               >
@@ -1128,6 +1245,27 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     </span>
                   </div>
                 )}
+                <div data-sq="card" data-sq-border="none" className="bg-[#F5F1EC] dark:bg-[#22201E] p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <div className="p-1.5 rounded-lg bg-white border border-black/10 shrink-0">
+                      <IsoQrSvg value={getOfVerifyUrl(ord)} sizePx={68} className="w-[68px] h-[68px]" />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <StandardBarcodeSvg value={ord.batchLotNumber || ord.orderNumber} format="code128" height={28} className="w-full h-7" />
+                      <div className="t-small text-black/60 dark:text-white/60 truncate">
+                        {ord.orderNumber} · {ord.batchLotNumber || 'LOT-STD'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button type="button" tone="soft" size={32} leading={<Tag size={13} />} onClick={() => setLotLabelTargets([orderToLotLabelTarget(ord)])}>
+                      {isAr ? 'ملصق 50×30' : 'Étiquette 50×30'}
+                    </Button>
+                    <Button type="button" tone="soft" size={32} leading={<Share2 size={13} />} onClick={() => setShareOrder(ord)}>
+                      {isAr ? 'مشاركة' : 'Partager'}
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1377,13 +1515,14 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
       <KineticModalShell
         isOpen={Boolean(orderForFiche)}
         onClose={() => setOrderForFiche(null)}
+        isPrintModal={true}
         maxWidthClass="max-w-2xl"
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
         {retainedOrderForFiche && (
           <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0">
                   <Printer size={20} />
@@ -1392,7 +1531,52 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   {isAr ? 'بطاقة التتبع المرافقة للورشة (Fiche Suiveuse)' : "Fiche Suiveuse d'Atelier & Ordre de Travail"}
                 </h3>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={36}
+                  leading={<Download size={14} />}
+                  onClick={async () => {
+                    const blob = await renderCardOrLabelPngBlob({
+                      title: `${retainedOrderForFiche.orderNumber} · ${retainedOrderForFiche.productName}`,
+                      subtitle: `Lot ${retainedOrderForFiche.batchLotNumber || 'STD'} · ${retainedOrderForFiche.targetQuantity} u`,
+                      qrValue: getOfVerifyUrl(retainedOrderForFiche),
+                      barcodeValue: retainedOrderForFiche.orderNumber,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(`${retainedOrderForFiche.orderNumber}-fiche.png`, blob);
+                  }}
+                >
+                  PNG
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={36}
+                  leading={<Download size={14} />}
+                  onClick={() => {
+                    const svg = exportCompositeCardSvgMarkup({
+                      title: `${retainedOrderForFiche.orderNumber} · ${retainedOrderForFiche.productName}`,
+                      subtitle: `Lot ${retainedOrderForFiche.batchLotNumber || 'STD'} · ${retainedOrderForFiche.targetQuantity} u`,
+                      qrValue: getOfVerifyUrl(retainedOrderForFiche),
+                      barcodeValue: retainedOrderForFiche.orderNumber,
+                      barcodeFormat: 'code128',
+                    });
+                    downloadBlobFile(`${retainedOrderForFiche.orderNumber}-fiche.svg`, new Blob([svg], { type: 'image/svg+xml' }));
+                  }}
+                >
+                  SVG
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size={36}
+                  leading={<Share2 size={14} />}
+                  onClick={() => setShareOrder(retainedOrderForFiche)}
+                >
+                  {isAr ? 'مشاركة' : 'Partager'}
+                </Button>
                 <Button
                   type="button"
                   tone="accent"
@@ -1412,7 +1596,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                 </button>
               </div>
             </div>
-            <div className="printable-document p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 shadow-xs font-sans">
+            <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 shadow-xs font-sans">
               <div className="flex justify-between items-start border-b border-black/[0.12] pb-4">
                 <div>
                   <div className="font-semibold t-pod text-black">
@@ -1450,7 +1634,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                   </div>
                   <div className="p-1 rounded border border-black/15 bg-white shrink-0">
                     <IsoQrSvg
-                      value={`ATRIUM:OF:${retainedOrderForFiche.orderNumber}:${retainedOrderForFiche.batchLotNumber || ''}`}
+                      value={getOfVerifyUrl(retainedOrderForFiche)}
                       sizePx={68}
                       className="w-[68px] h-[68px]"
                     />
@@ -1572,6 +1756,61 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
             });
           }
         }}
+      />
+
+      <WmsBarcodePrintModal
+        isOpen={Boolean(lotLabelTargets)}
+        onClose={() => setLotLabelTargets(null)}
+        targets={lotLabelTargets || []}
+        defaultFormat="50x30"
+      />
+
+      <ShareArtifactModal
+        isOpen={Boolean(shareOrder)}
+        onClose={() => setShareOrder(null)}
+        language={language}
+        title={shareOrder ? `${shareOrder.orderNumber} · ${shareOrder.productName}` : ''}
+        subtitle={shareOrder ? `Lot ${shareOrder.batchLotNumber || 'STD'} · ${shareOrder.targetQuantity} u` : undefined}
+        shareText={
+          shareOrder
+            ? `Ordre de Fabrication ${shareOrder.orderNumber} (${shareOrder.productName}) — Lot: ${shareOrder.batchLotNumber || 'STD'}`
+            : ''
+        }
+        verifyUrl={shareOrder ? getOfVerifyUrl(shareOrder) : undefined}
+        qrValue={shareOrder ? getOfVerifyUrl(shareOrder) : undefined}
+        filenameBase={shareOrder ? `of-${shareOrder.orderNumber}` : 'of-atelier'}
+        svgMarkup={
+          shareOrder
+            ? exportCompositeCardSvgMarkup({
+                title: `${shareOrder.orderNumber} · ${shareOrder.productName}`,
+                subtitle: `Lot ${shareOrder.batchLotNumber || 'STD'}`,
+                qrValue: getOfVerifyUrl(shareOrder),
+                barcodeValue: shareOrder.orderNumber,
+                barcodeFormat: 'code128',
+              })
+            : undefined
+        }
+        pngBlobFactory={
+          shareOrder
+            ? () =>
+                renderCardOrLabelPngBlob({
+                  title: `${shareOrder.orderNumber} · ${shareOrder.productName}`,
+                  subtitle: `Lot ${shareOrder.batchLotNumber || 'STD'}`,
+                  qrValue: getOfVerifyUrl(shareOrder),
+                  barcodeValue: shareOrder.orderNumber,
+                  barcodeFormat: 'code128',
+                })
+            : undefined
+        }
+        onOpenPrintPdf={
+          shareOrder
+            ? () => {
+                const target = shareOrder;
+                setShareOrder(null);
+                setOrderForFiche(target);
+              }
+            : undefined
+        }
       />
     </div>
   );

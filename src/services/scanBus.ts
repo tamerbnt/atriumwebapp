@@ -1,4 +1,6 @@
 import {
+  buildVerificationUrl,
+  extractAutoIdTokenFromInput,
   normalizeUid,
   parseAtriumToken,
   type ParsedAutoIdToken,
@@ -36,7 +38,7 @@ export interface AutoIdHardwareProfile {
   cameraContinuousDefault: boolean;
   webNfcEnabled: boolean;
   webSerialBaudRate: number;
-  defaultLabelSize: '50x30' | '80mm' | 'a4_24up' | 'cr80';
+  defaultLabelSize: '40x25' | '50x30' | '80mm' | '100x150' | 'a4_24up' | 'cr80';
   audioFeedbackEnabled: boolean;
 }
 
@@ -206,9 +208,14 @@ export function registerScanLookupEntries(entries: ScanLookupEntry[]): number {
 
 export function lookupScanCode(code: string): ScanLookupHit | undefined {
   const index = ensureLookupIndexHydrated();
-  const norm = normalizeUid(code).toLowerCase();
+  const unwrapped = extractAutoIdTokenFromInput(code);
+  const norm = normalizeUid(unwrapped).toLowerCase();
   if (index[norm]) return index[norm];
-  const parsed = parseAtriumToken(code);
+  const parsed = parseAtriumToken(unwrapped);
+  if (parsed.raw) {
+    const byRaw = index[normalizeUid(parsed.raw).toLowerCase()];
+    if (byRaw) return byRaw;
+  }
   if (parsed.entityId) {
     const byEntity = index[normalizeUid(parsed.entityId).toLowerCase()];
     if (byEntity) return byEntity;
@@ -315,15 +322,16 @@ export function emitScanEvent(rawCode: string, channel: ScanChannel): ScanEvent 
   }
   if (!cleaned) return null;
 
+  const unwrapped = extractAutoIdTokenFromInput(cleaned);
   const now = Date.now();
-  const dedupeKey = `${channel}:${cleaned}`;
+  const dedupeKey = `${channel}:${unwrapped}`;
   if (dedupeKey === lastEmitKey && now - lastEmitAt < 400) {
     return null;
   }
   lastEmitKey = dedupeKey;
   lastEmitAt = now;
 
-  const normalized = normalizeUid(cleaned);
+  const normalized = normalizeUid(unwrapped);
   const parsed = parseAtriumToken(cleaned);
   const lookupHit = lookupScanCode(cleaned);
 
@@ -470,8 +478,18 @@ export function isWebNfcSupported(): boolean {
   return getNdefCtor() !== null;
 }
 
+export interface ParsedNdefRecord {
+  recordType: string;
+  data: string;
+}
+
 export async function startWebNfcSession(params: {
-  onTagRead: (result: { uid: string; ndefText?: string }) => void;
+  onTagRead: (result: {
+    uid: string;
+    ndefText?: string;
+    ndefUrl?: string;
+    ndefRecords: ParsedNdefRecord[];
+  }) => void;
   onError?: (message: string) => void;
 }): Promise<() => void> {
   const NdefCtor = getNdefCtor();
@@ -483,24 +501,40 @@ export async function startWebNfcSession(params: {
   try {
     const reader = new NdefCtor();
     reader.addEventListener('reading', (evt) => {
+      const records = evt.message?.records || [];
+      const parsedRecords: ParsedNdefRecord[] = [];
       let ndefText = '';
-      const firstRec = evt.message?.records?.[0];
-      if (firstRec?.data) {
+      let ndefUrl = '';
+
+      for (const rec of records) {
+        if (!rec?.data) continue;
         try {
-          const decoder = new TextDecoder(firstRec.encoding || 'utf-8');
-          ndefText = decoder.decode(firstRec.data);
+          const decoder = new TextDecoder(rec.encoding || 'utf-8');
+          const decoded = decoder.decode(rec.data).trim();
+          if (!decoded) continue;
+          parsedRecords.push({ recordType: rec.recordType || 'unknown', data: decoded });
+          if (rec.recordType === 'url' && !ndefUrl) {
+            ndefUrl = decoded;
+          } else if (rec.recordType === 'text' && !ndefText) {
+            ndefText = decoded;
+          } else if (!ndefText) {
+            ndefText = decoded;
+          }
         } catch (err) {
           void err;
         }
       }
-      const uid = normalizeUid(evt.serialNumber || ndefText || '');
-      if (uid) {
-        params.onTagRead({ uid, ndefText: ndefText || undefined });
-        if (ndefText) {
-          emitScanEvent(ndefText, 'web_nfc');
-        } else {
-          emitScanEvent(uid, 'web_nfc');
-        }
+
+      const preferredToken = ndefText || ndefUrl || '';
+      const uid = normalizeUid(evt.serialNumber || preferredToken || '');
+      if (uid || preferredToken) {
+        params.onTagRead({
+          uid: uid || preferredToken,
+          ndefText: ndefText || undefined,
+          ndefUrl: ndefUrl || undefined,
+          ndefRecords: parsedRecords,
+        });
+        emitScanEvent(preferredToken || uid, 'web_nfc');
       }
     });
     await reader.scan({ signal: controller.signal });
@@ -511,7 +545,9 @@ export async function startWebNfcSession(params: {
   }
 }
 
-export async function writeWebNfcTag(payload: string): Promise<{ ok: boolean; error?: string }> {
+export async function writeWebNfcTag(
+  payload: string | { token: string; url?: string }
+): Promise<{ ok: boolean; recordsWritten?: number; error?: string }> {
   const NdefCtor = getNdefCtor();
   if (!NdefCtor) {
     return {
@@ -519,13 +555,27 @@ export async function writeWebNfcTag(payload: string): Promise<{ ok: boolean; er
       error: 'WebNFC requires Chrome/Edge on an NFC-enabled Android device.',
     };
   }
+  const rawToken = typeof payload === 'string' ? extractAutoIdTokenFromInput(payload) : extractAutoIdTokenFromInput(payload.token);
+  const explicitUrl = typeof payload === 'string'
+    ? (/^https?:\/\//i.test(payload.trim()) ? payload.trim() : buildVerificationUrl(rawToken))
+    : (payload.url || buildVerificationUrl(rawToken));
+
+  const records: Array<{ recordType: string; data: string }> = [];
+  if (explicitUrl && /^https?:\/\//i.test(explicitUrl)) {
+    records.push({ recordType: 'url', data: explicitUrl });
+  }
+  if (rawToken) {
+    records.push({ recordType: 'text', data: rawToken });
+  }
+  if (records.length === 0) {
+    return { ok: false, error: 'Empty NFC payload' };
+  }
+
   try {
     const writer = new NdefCtor();
-    await writer.write({
-      records: [{ recordType: 'text', data: payload }],
-    });
+    await writer.write({ records });
     playScanFeedbackTone('ok');
-    return { ok: true };
+    return { ok: true, recordsWritten: records.length };
   } catch (err) {
     playScanFeedbackTone('err');
     return {

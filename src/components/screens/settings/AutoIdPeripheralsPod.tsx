@@ -216,8 +216,10 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({ lang
               updateProfile({ defaultLabelSize: v as AutoIdHardwareProfile['defaultLabelSize'] })
             }
             options={[
+              { value: '40x25', label: 'Thermal 40 × 25 mm' },
               { value: '50x30', label: 'Thermal 50 × 30 mm' },
               { value: '80mm', label: 'Thermal Receipt 80 mm' },
+              { value: '100x150', label: 'AWB Parcel 100 × 150 mm' },
               { value: 'a4_24up', label: 'A4 Sheet (24-up)' },
               { value: 'cr80', label: 'PVC Card CR80' },
             ]}
