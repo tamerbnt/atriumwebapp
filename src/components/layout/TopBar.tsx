@@ -68,6 +68,7 @@ import {
   Layout,
   Shield,
   QrCode,
+  CheckSquare,
 } from 'lucide-react';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
 import {
@@ -86,6 +87,7 @@ import {
   syncWithSupabaseAction as syncWithSupabase,
   openFastSwitchAction as openFastSwitch,
   openOnboardingAction as openOnboarding,
+  openQuickTaskModalAction,
   logoutAction as logout,
   pauseTimerAction as pauseTimer,
   resumeTimerAction as resumeTimer,
@@ -100,7 +102,11 @@ import {
   useTimerState,
 } from '../../services/store';
 import { formatDuration } from '../../utils/rules';
-import { isPhase2_5Enabled } from '../../config/featureFlags';
+import {
+  isPhase2_5Enabled,
+  isTasksModuleEnabled,
+  isWebsitesModuleEnabled,
+} from '../../config/featureFlags';
 import { Seek } from '../ui/Seek';
 import { useTranslation } from '../../utils/useTranslation';
 import { NotificationDropdown } from './NotificationDropdown';
@@ -217,6 +223,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
     isTopBarAutoHide,
     density,
     rbacPermissions,
+    accountId,
+    actingStaffSession,
   } = useAtriumSelector(
     (s) => ({
       activeScreen: s.activeScreen,
@@ -244,6 +252,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       density: s.density || 'default',
       rbacPermissions: s.rbacPermissions,
+      accountId: s.account?.id || null,
+      actingStaffSession: s.actingStaffSession || null,
     }),
     shallowEqualObjects
   );
@@ -500,6 +510,22 @@ const TopBarInner: React.FC<TopBarProps> = ({
       return renderBreadcrumbTrail([
         homeNode,
         { id: 'staff', label: l3('الفريق', 'Équipe', 'Staff'), icon: Users },
+      ]);
+    }
+
+    // Tasks & Team Work
+    if (isTasksModuleEnabled(accountId) && activeScreen === 'tasks') {
+      return renderBreadcrumbTrail([
+        homeNode,
+        { id: 'tasks', label: t('nav_tasks', language), icon: CheckSquare },
+      ]);
+    }
+
+    // Public Website Studio
+    if (isWebsitesModuleEnabled(accountId) && activeScreen === 'website') {
+      return renderBreadcrumbTrail([
+        homeNode,
+        { id: 'website', label: t('nav_website', language), icon: Globe },
       ]);
     }
 
@@ -1060,6 +1086,22 @@ const TopBarInner: React.FC<TopBarProps> = ({
           </LiveButton>
         )}
 
+        {/* Quick Create Task trigger */}
+        {isTasksModuleEnabled(accountId) &&
+          canAccessRoute(topBarCategory, topBarPermState, 'tasks') && (
+            <LiveButton
+              shape="capsule"
+              tone="soft"
+              onClick={() => openQuickTaskModalAction()}
+              className="!rounded-full !px-[var(--btn-px,14px)] !h-[var(--top-ctl-h,40px)] t-btn cursor-pointer inline-flex items-center gap-[var(--s1,4px)]"
+              title={t('tasks_quick_add', language)}
+              aria-label="Quick create task"
+            >
+              <CheckSquare size={15} strokeWidth={1.75} />
+              <span className="hidden md:inline">{t('tasks_quick_add', language)}</span>
+            </LiveButton>
+          )}
+
         {/* Focus Mode / Collapse Header Button */}
         <LiveIconButton
           icon={<ChevronUp size={20} strokeWidth={1.5} />}
@@ -1254,11 +1296,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 aria-label={`Operator: ${currentUser.fullName} (${currentUser.role})`}
               >
                 <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--brand-fill)] text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0">
-                  {currentUser.fullName.charAt(0).toUpperCase()}
+                  {(actingStaffSession?.staffName || currentUser.fullName).charAt(0).toUpperCase()}
                 </div>
                 <div className="flex flex-col text-left rtl:text-right min-w-0">
                   <span className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate max-w-[120px]">
-                    {currentUser.fullName.split(' ')[0]}
+                    {(actingStaffSession?.staffName || currentUser.fullName).split(' ')[0]}
                   </span>
                 </div>
                 <ChevronDown

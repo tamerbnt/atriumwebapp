@@ -209,6 +209,7 @@ export interface RegistrationLead {
   email: string;
   phoneNumber: string;
   source: string;
+  siteSubmissionId?: string;
   status: 'Pending' | 'Approved' | 'Declined';
   notes?: string;
   preferredPlanId?: string;
@@ -488,6 +489,8 @@ export interface Sale {
   voidReason?: string;
   voidPinVerified?: boolean;
   voidedAt?: string;
+  source?: string;
+  siteSubmissionId?: string;
   version?: number;
   createdAt: string;
 }
@@ -702,6 +705,8 @@ export interface Appointment {
   giftCardCode?: string;
   loyaltyPointsUsed?: number;
   loyaltyPointsEarned?: number;
+  source?: string;
+  siteSubmissionId?: string;
   version?: number;
 }
 
@@ -6406,6 +6411,7 @@ export type SettingsTabId =
   | 'formules'
   | 'reference_rates'
   | 'reminders'
+  | 'notifications_pwa'
   | 'data_import'
   | 'security_rbac'
   | 'platform_governance'
@@ -7788,7 +7794,9 @@ export type RbacResource =
   | 'wms'
   | 'data_import'
   | 'rbac'
-  | 'data_protection';
+  | 'data_protection'
+  | 'tasks'
+  | 'website';
 
 export interface RbacPermissionRule {
   id: string;
@@ -8505,10 +8513,491 @@ export interface GarageTechCommission {
   updatedAt: string;
 }
 
+// ============================================================================
+// ATRIUM TASKS, ROUTINE CHECKLISTS, AUTOMATIONS, NOTIFICATIONS & PIN SESSION
+// ============================================================================
 
+export type TaskStatus =
+  | 'todo'
+  | 'in_progress'
+  | 'blocked'
+  | 'waiting_external'
+  | 'in_review'
+  | 'done'
+  | 'cancelled';
 
+export type TaskPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type TaskKind = 'follow_up' | 'routine_checklist';
+export type WorkweekMode = 'sat_thu' | 'sun_thu' | 'seven_days';
+export type ShiftAssignmentMode = 'direct' | 'on_shift_role' | 'team_pool';
 
+export type TaskLinkType =
+  | 'member'
+  | 'invoice'
+  | 'appointment'
+  | 'work_order'
+  | 'parcel'
+  | 'patient_appointment'
+  | 'decompte'
+  | 'legal_matter'
+  | 'harvest_batch'
+  | 'rental_booking'
+  | 'student_admission'
+  | 'commercial_doc'
+  | 're_mandate'
+  | 'mfg_order'
+  | 'project_deliverable'
+  | 'pos_order'
+  | 'site_submission';
 
+export interface TaskChecklistItem {
+  id: string;
+  taskId: string;
+  label: string;
+  done: boolean;
+  doneBy?: string | null;
+  doneAt?: string | null;
+  sortOrder: number;
+}
 
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  staffId?: string | null;
+  staffName?: string;
+  body: string;
+  mentions: string[];
+  attachments: string[];
+  createdAt: string;
+}
 
+export interface TaskActivityEntry {
+  id: string;
+  taskId: string;
+  actorStaffId?: string | null;
+  actorName?: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
 
+export interface TaskAssignee {
+  id: string;
+  taskId: string;
+  staffId: string;
+  role: 'owner' | 'helper' | 'watcher';
+  acceptedAt?: string | null;
+}
+
+export interface TeamRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  name: string;
+  description?: string;
+  category?: string;
+  memberStaffIds: string[];
+  leadStaffIds: string[];
+  createdAt: string;
+}
+
+export interface TaskTypePreset {
+  id: string;
+  businessId?: string | null;
+  context: BusinessCategory;
+  key: string;
+  kind: TaskKind;
+  labelEn: string;
+  labelFr: string;
+  labelAr: string;
+  defaultPriority: TaskPriority;
+  workweekMode: WorkweekMode;
+  defaultChecklist: Array<{ label: string }>;
+  defaultDueHours: number;
+  notifyLeadMinutes: number;
+  isSystem: boolean;
+}
+
+export interface TaskRecurrenceRule {
+  id: string;
+  businessId: string;
+  branchId?: string | null;
+  rrule: string;
+  tz: 'Africa/Algiers' | string;
+  workweekMode: WorkweekMode;
+  skipWeekends: boolean;
+  skipHolidays: boolean;
+  mode: 'fixed' | 'after_completion';
+  nextRunAt: string;
+  lastRunAt?: string | null;
+  isActive: boolean;
+}
+
+export interface AtriumTask {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  context: BusinessCategory;
+  taskTypeKey?: string;
+  recurrenceId?: string | null;
+  title: string;
+  description?: string;
+  kind: TaskKind;
+  status: TaskStatus;
+  blockedReason?: string;
+  priority: TaskPriority;
+  dueAt?: string | null;
+  startAt?: string | null;
+  remindAt?: string | null;
+  completedAt?: string | null;
+  archivedAt?: string | null;
+  estimatedMinutes?: number;
+  linkType?: TaskLinkType;
+  linkId?: string;
+  linkLabel?: string;
+  dedupeKey?: string;
+  resolutionSource?: string;
+  assignedTeamId?: string | null;
+  assignedRole?: string;
+  shiftAssignmentMode: ShiftAssignmentMode;
+  requiresApproval: boolean;
+  approvedByStaffId?: string | null;
+  approvedAt?: string | null;
+  reassignmentRequired?: boolean;
+  reassignmentReason?: string;
+  evidenceUrls: string[];
+  signatureData?: string;
+  createdByStaffId?: string | null;
+  actingStaffId?: string | null;
+  completedByStaffId?: string | null;
+  assignees: TaskAssignee[];
+  checklist: TaskChecklistItem[];
+  comments: TaskComment[];
+  activity: TaskActivityEntry[];
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface TaskSavedFilter {
+  id: string;
+  businessId: string;
+  staffId?: string | null;
+  name: string;
+  filterSpec: {
+    status?: TaskStatus[];
+    priority?: TaskPriority[];
+    kind?: TaskKind | 'all';
+    assigneeId?: string;
+    onlyOverdue?: boolean;
+    onlyMyDay?: boolean;
+  };
+  isShared: boolean;
+  createdAt: string;
+}
+
+export interface AutomationRule {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  context: BusinessCategory;
+  triggerEvent: string;
+  name: string;
+  isEnabled: boolean;
+  dryRun: boolean;
+  dailyCap: number;
+  runsToday: number;
+  lastResetDate: string;
+  killSwitched: boolean;
+  ruleConfig: {
+    taskTypeKey?: string;
+    priority: TaskPriority;
+    dueOffsetHours: number;
+    targetRole?: string;
+    shiftMode: ShiftAssignmentMode;
+  };
+  updatedAt: string;
+}
+
+export interface AutomationRunLog {
+  id: string;
+  ruleId: string;
+  mode: 'live' | 'dry_run' | 'blocked_cap' | 'blocked_killswitch';
+  matchedCount: number;
+  createdTaskCount: number;
+  previewItems: Array<{ title: string; dedupeKey: string; linkType?: TaskLinkType; linkId?: string }>;
+  createdAt: string;
+}
+
+export type NotificationKind =
+  | 'task_assigned'
+  | 'task_due_soon'
+  | 'task_overdue'
+  | 'task_comment_mention'
+  | 'task_blocked_or_escalated'
+  | 'routine_checklist_due'
+  | 'site_new_submission'
+  | 'site_new_order'
+  | 'delivery_dead_letter_alert';
+
+export type NotificationPreset = 'recommended' | 'minimal' | 'custom';
+export type NotificationChannel = 'in_app' | 'email' | 'web_push';
+
+export interface NotificationPreferenceItem {
+  id: string;
+  businessId: string;
+  staffId: string;
+  kind: NotificationKind;
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  webPushEnabled: boolean;
+  preset: NotificationPreset;
+}
+
+export interface NotificationDeliveryRecord {
+  id: string;
+  notificationId: string;
+  channel: NotificationChannel;
+  idempotencyKey: string;
+  status: 'pending' | 'processing' | 'sent' | 'failed' | 'dead_lettered' | 'skipped_quiet_hours';
+  attempts: number;
+  lastError?: string | null;
+  deadLetteredAt?: string | null;
+  sentAt?: string | null;
+}
+
+export interface ActingStaffSession {
+  token: string;
+  staffId: string;
+  staffName: string;
+  role: string;
+  roleRank: number;
+  businessId: string;
+  branchId?: string;
+  issuedAt: number;
+  expiresAt: number;
+  lastActivityAt: number;
+}
+
+// ============================================================================
+// CATEGORY-NATIVE BUSINESS WEBSITES & FATORA ORDERS INBOX
+// ============================================================================
+
+export type SiteLifecycleStatus = 'draft' | 'published' | 'disabled' | 'suspended';
+
+export type WebsiteSubmissionStatus =
+  | 'new'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready'
+  | 'dispatched'
+  | 'completed'
+  | 'cancelled'
+  | 'rejected'
+  | 'converted';
+
+export type WebsiteSubmissionKind =
+  | 'order'
+  | 'booking'
+  | 'inquiry'
+  | 'quote'
+  | 'membership_lead'
+  | 'callback';
+
+export type PosTradeVariant = 'retail_shop' | 'restaurant_menu';
+
+export interface SiteDraftContent {
+  heroTitleFr: string;
+  heroTitleAr: string;
+  heroSubtitleFr: string;
+  heroSubtitleAr: string;
+  aboutFr: string;
+  aboutAr: string;
+  ctaLabelFr: string;
+  ctaLabelAr: string;
+  accentHex: string;
+  logoUrl?: string;
+  coverUrl?: string;
+  fontPreset: 'editorial' | 'clean' | 'classic';
+  showPrices: boolean;
+  allowWhatsappDirect: boolean;
+  showHoursSection: boolean;
+  showShowcaseSection: boolean;
+  practitionerList?: Array<{ name: string; specialtyFr: string; specialtyAr: string }>;
+}
+
+export interface SiteCatalogItem {
+  id: string;
+  siteId: string;
+  businessId: string;
+  sourceTable: string;
+  sourceId: string;
+  itemKind:
+    | 'product'
+    | 'plan'
+    | 'service'
+    | 'room'
+    | 'course'
+    | 'property'
+    | 'vehicle_service'
+    | 'practice_area'
+    | 'pack'
+    | 'route';
+  titleFr: string;
+  titleAr: string;
+  descFr?: string;
+  descAr?: string;
+  priceCentimes: number;
+  priceOnRequest: boolean;
+  currency: string;
+  stockQty?: number | null;
+  available: boolean;
+  isVisible: boolean;
+  photoUrl?: string;
+  badgeFr?: string;
+  badgeAr?: string;
+  sortOrder: number;
+  updatedAt: string;
+}
+
+export interface SiteShowcaseItem {
+  id: string;
+  siteId: string;
+  businessId: string;
+  titleFr: string;
+  titleAr: string;
+  descFr?: string;
+  descAr?: string;
+  priceCentimes?: number | null;
+  photoUrl: string;
+  tag?: string;
+  isVisible: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface SiteSettingsRecord {
+  siteId: string;
+  businessId: string;
+  languages: Array<'fr' | 'ar' | 'en'>;
+  whatsapp?: string;
+  phone?: string;
+  email?: string;
+  addressFr?: string;
+  addressAr?: string;
+  wilayaCode?: number;
+  paymentOptions: {
+    cod: boolean;
+    pickupCash: boolean;
+    ccpBaridimobInfo: boolean;
+  };
+  shippingOptions: {
+    pickup: boolean;
+    localDelivery: boolean;
+    wilayaCourier: boolean;
+  };
+  wilayaDeliveryFees: Record<string, number>;
+  hours: Record<string, { open: string; close: string; closed?: boolean }>;
+  afterSubmitMessageFr: string;
+  afterSubmitMessageAr: string;
+  privacyNoticeFr?: string;
+  privacyNoticeAr?: string;
+}
+
+export interface SiteVersionSnapshot {
+  id: string;
+  siteId: string;
+  versionNumber: number;
+  snapshot: {
+    businessName: string;
+    category: BusinessCategory;
+    templateKey: string;
+    tradeVariant?: string;
+    defaultLang: 'fr' | 'ar' | 'en';
+    content: SiteDraftContent;
+    settings: SiteSettingsRecord;
+  };
+  publishedByStaffId?: string | null;
+  publishedAt: string;
+}
+
+export interface BusinessSiteRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  context: BusinessCategory;
+  slug: string;
+  slugHistory: string[];
+  status: SiteLifecycleStatus;
+  suspensionReason?: string | null;
+  suspendedAt?: string | null;
+  templateKey: string;
+  tradeVariant?: PosTradeVariant | string | null;
+  defaultLang: 'fr' | 'ar' | 'en';
+  publishedVersionId?: string | null;
+  publishedVersionNumber?: number;
+  draftContent: SiteDraftContent;
+  draftUpdatedAt: string;
+  publishedAt?: string | null;
+  settings: SiteSettingsRecord;
+  catalogItems: SiteCatalogItem[];
+  showcaseItems: SiteShowcaseItem[];
+  versions: SiteVersionSnapshot[];
+  analytics: {
+    views: number;
+    shares: number;
+    submissions: number;
+    whatsappClicks: number;
+    callClicks: number;
+    utmSources: Record<string, number>;
+  };
+  updatedAt: string;
+}
+
+export interface SiteSubmissionLineItem {
+  catalogItemId?: string;
+  sourceTable?: string;
+  sourceId?: string;
+  title: string;
+  quantity: number;
+  unitPriceCentimes: number;
+  lineTotalCentimes: number;
+}
+
+export interface SiteSubmissionRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  siteId: string;
+  referenceCode: string;
+  kind: WebsiteSubmissionKind;
+  status: WebsiteSubmissionStatus;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  wilayaCode?: number;
+  commune?: string;
+  deliveryMode: 'pickup' | 'local_delivery' | 'wilaya_courier' | 'none';
+  paymentMethod: 'cod' | 'pickup_cash' | 'ccp_baridimob_info' | 'quote_only';
+  items: SiteSubmissionLineItem[];
+  payload: Record<string, unknown>;
+  computedSubtotalCentimes: number;
+  deliveryFeeCentimes: number;
+  computedTotalCentimes: number;
+  priceRecheckedAt: string;
+  stockDeductedAt?: string | null;
+  convertedLinkType?: TaskLinkType;
+  convertedLinkId?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}

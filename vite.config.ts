@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -12,7 +13,55 @@ export default defineConfig(({ command, mode }) => {
       command === 'build' && mode === 'production'
         ? { 'process.env.NODE_ENV': JSON.stringify('production') }
         : undefined,
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: [
+          'icons/icon-192.png',
+          'icons/icon-512.png',
+          'icons/apple-touch-icon-180.png',
+          'sw-push.js',
+        ],
+        manifest: {
+          name: 'Atrium ERP & CRM',
+          short_name: 'Atrium',
+          description: 'Multi-category business management workspace for teams, tasks, and public storefronts.',
+          theme_color: '#E86C3D',
+          background_color: '#FBF8F5',
+          display: 'standalone',
+          start_url: '/',
+          scope: '/',
+          icons: [
+            {
+              src: '/icons/icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+            },
+            {
+              src: '/icons/icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+            },
+            {
+              src: '/icons/icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallbackDenylist: [/^\/api\//, /^\/s\//],
+          importScripts: ['/sw-push.js'],
+        },
+        devOptions: {
+          enabled: false,
+        },
+      }),
+    ],
     optimizeDeps: {
       include: ['lucide-react', 'react', 'react-dom'],
     },

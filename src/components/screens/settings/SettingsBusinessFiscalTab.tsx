@@ -7,6 +7,8 @@ import {
   AlertTriangle,
   Lock,
   Save,
+  ImagePlus,
+  Trash2,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -14,6 +16,7 @@ import {
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
+  showToast,
 } from '../../../services/store';
 import {
   CategorySpecificSettings,
@@ -28,6 +31,8 @@ import {
 } from '../../../utils/businessConfig';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES } from '../../../utils/step6Persistence';
+import { processImageForSiteUpload } from '../../../utils/imageProcessor';
+import { storageService } from '../../../lib/supabase/services/storageService';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -46,6 +51,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const {
     currentBusiness,
     currentBusinessConfig,
+    currentBranchId,
     currentUser,
     language,
     receiptConfig,
@@ -53,6 +59,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentBranchId: s.currentBranchId,
       currentUser: s.currentUser,
       language: s.language,
       receiptConfig: s.receiptConfig,
@@ -73,6 +80,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const [bizDisplayName, setBizDisplayName] = useState(currentBusiness.displayName || currentBusiness.name || '');
   const [bizAddress, setBizAddress] = useState(currentBusiness.address || '');
   const [bizPhone, setBizPhone] = useState(currentBusiness.phone || '');
+  const [bizLogoUrl, setBizLogoUrl] = useState(currentBusiness.logoUrl || '');
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   // Fiscal & TVA state
   const [currency, setCurrency] = useState<CurrencyCode>(currentBusinessConfig.currency || 'DZD');
@@ -105,6 +115,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setBizDisplayName(currentBusiness.displayName || currentBusiness.name || '');
     setBizAddress(currentBusiness.address || '');
     setBizPhone(currentBusiness.phone || '');
+    setBizLogoUrl(currentBusiness.logoUrl || '');
     setCurrency(currentBusinessConfig.currency || 'DZD');
     setDefaultTvaRate(currentBusinessConfig.defaultTvaRate ?? 19);
     setApplyTimbreFiscal(currentBusinessConfig.applyTimbreFiscal ?? true);
@@ -158,7 +169,45 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       displayName: (bizDisplayName.trim() || bizName.trim()),
       address: bizAddress.trim(),
       phone: bizPhone.trim(),
+      logoUrl: bizLogoUrl || undefined,
     });
+  };
+
+  const handleLogoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !canEdit) return;
+    setIsUploadingLogo(true);
+    try {
+      const processed = await processImageForSiteUpload(file, { maxWidth: 512, maxHeight: 512 });
+      if (!processed.ok) {
+        showToast({
+          type: 'error',
+          title: L('Invalid Logo Image', 'Logo invalide', 'صورة الشعار غير صالحة'),
+          message: processed.error,
+        });
+        return;
+      }
+      const uploaded = await storageService.uploadScopedFile({
+        bucket: 'site-assets',
+        file: processed.result.file,
+        accountId: currentBusiness.accountId,
+        businessId: currentBusiness.id,
+        branchId: currentBranchId,
+        prefix: 'logo',
+      });
+      const resolvedUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
+      setBizLogoUrl(resolvedUrl);
+      updateBusinessIdentity({
+        name: bizName.trim() || currentBusiness.name,
+        displayName: bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName,
+        address: bizAddress.trim(),
+        phone: bizPhone.trim(),
+        logoUrl: resolvedUrl,
+      });
+    } finally {
+      setIsUploadingLogo(false);
+    }
   };
 
   const handleSaveFiscalAndRules = (e: React.FormEvent) => {
@@ -292,6 +341,73 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
               onChange={setBizPhone}
               placeholder="+213 550 00 00 00"
             />
+
+            <div className="md:col-span-2 pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
+              <div className="flex items-center gap-[var(--s3,12px)]">
+                <div className="w-12 h-12 rounded-xl border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#191716] overflow-hidden flex items-center justify-center shrink-0">
+                  {bizLogoUrl ? (
+                    <img src={bizLogoUrl} alt={bizDisplayName || bizName} className="w-full h-full object-contain p-1" />
+                  ) : (
+                    <Building2 size={20} className="text-[var(--text-3)]" />
+                  )}
+                </div>
+                <div>
+                  <div className="t-small font-semibold text-[var(--text-1)]">
+                    {L('Business Logo (Invoices & Public Website)', 'Logo de l’entreprise (Factures & Site public)', 'شعار المنشأة (الفواتير والموقع)')}
+                  </div>
+                  <div className="t-cap text-[var(--text-2)]">
+                    {L(
+                      'Automatically resized to 512px WebP/PNG. Synced directly to your website header.',
+                      'Redimensionné automatiquement (512px). Synchronisé avec votre site public.',
+                      'يُضبط تلقائياً بمقاس 512 بكسل ويُزامن مع موقعك العام.'
+                    )}
+                  </div>
+                </div>
+              </div>
+              {canEdit && (
+                <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleLogoFileSelected}
+                    className="hidden"
+                  />
+                  <AtriumButton
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={isUploadingLogo}
+                    onClick={() => logoInputRef.current?.click()}
+                    icon={<ImagePlus size={15} strokeWidth={1.5} />}
+                  >
+                    {isUploadingLogo
+                      ? L('Processing…', 'Traitement…', 'جارٍ المعالجة…')
+                      : L('Upload Logo', 'Importer Logo', 'رفع الشعار')}
+                  </AtriumButton>
+                  {bizLogoUrl && (
+                    <AtriumButton
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setBizLogoUrl('');
+                        updateBusinessIdentity({
+                          name: bizName.trim() || currentBusiness.name,
+                          displayName: bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName,
+                          address: bizAddress.trim(),
+                          phone: bizPhone.trim(),
+                          logoUrl: '',
+                        });
+                      }}
+                      icon={<Trash2 size={14} strokeWidth={1.5} />}
+                    >
+                      {L('Remove', 'Retirer', 'إزالة')}
+                    </AtriumButton>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </form>

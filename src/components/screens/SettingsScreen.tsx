@@ -37,6 +37,7 @@ import {
   FileSpreadsheet,
   Lock,
   Sliders,
+  Smartphone,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -76,9 +77,10 @@ import { DataImportWorkspace } from '../common/import/DataImportWorkspace';
 import { SecurityRbacWorkspace } from '../common/security/SecurityRbacWorkspace';
 import { PlatformGovernanceWorkspace } from '../common/platform/PlatformGovernanceWorkspace';
 import { PayrollMigrationDryRunPanel } from '../common/staff/PayrollMigrationDryRunPanel';
+import { NotificationsPwaTab } from './settings/NotificationsPwaTab';
 import { getEffectivePermissionContext } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
-import { isPhase2_5Enabled } from '../../config/featureFlags';
+import { isPhase2_5Enabled, isTasksModuleEnabled } from '../../config/featureFlags';
 
 interface SettingsScreenProps {
   onOpenVoucherModal: () => void;
@@ -193,9 +195,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   );
   const phase2_5On = isPhase2_5Enabled();
+  const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
   const effectivePreferencesOnly = Boolean(preferencesOnly) || !permissionContext.isExecutive;
   const quarantinedTabs = new Set<SettingsTabId>([
     'reminders',
+    'notifications_pwa',
     'data_import',
     'security_rbac',
     'platform_governance',
@@ -514,6 +518,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             label: t('phase2_reminder_tab', language),
             icon: <Bell size={15} strokeWidth={1.5} />,
           },
+          ...(tasksAndNotifsOn
+            ? [
+                {
+                  id: 'notifications_pwa' as SettingsTabId,
+                  label: t('settings_tab_notifications_pwa', language),
+                  icon: <Smartphone size={15} strokeWidth={1.5} />,
+                },
+              ]
+            : []),
           {
             id: 'data_import',
             label: t('phase2_import_tab', language),
@@ -605,6 +618,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {effectiveTab === 'reference_rates' && <SettingsReferenceRatesTab />}
 
       {phase2_5On && effectiveTab === 'reminders' && <ReminderEngineWorkspace />}
+
+      {tasksAndNotifsOn && effectiveTab === 'notifications_pwa' && <NotificationsPwaTab />}
 
       {phase2_5On && effectiveTab === 'data_import' && <DataImportWorkspace />}
 

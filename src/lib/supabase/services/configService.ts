@@ -119,9 +119,10 @@ export const configService = {
     displayName?: string;
     address?: string;
     phone?: string;
+    logoUrl?: string;
     expectedVersion?: number;
   }) {
-    return syncCoordinator.rpcOrQueue(
+    const rpcRes = await syncCoordinator.rpcOrQueue(
       'update_business_identity',
       {
         p_business_id: toValidUuid(params.businessId),
@@ -139,6 +140,20 @@ export const configService = {
         localData: params,
       }
     );
+    if (params.logoUrl !== undefined && isUuid(params.businessId)) {
+      const client = getSupabaseClient();
+      if (client) {
+        try {
+          await (client as any)
+            .from('businesses')
+            .update({ logo_url: params.logoUrl || null, updated_at: new Date().toISOString() })
+            .eq('id', params.businessId);
+        } catch (err) {
+          console.warn('[configService] logo_url sync skipped:', err);
+        }
+      }
+    }
+    return rpcRes;
   },
 
   async fetchCategoryFormules(

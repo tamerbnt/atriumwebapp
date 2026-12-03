@@ -165,6 +165,8 @@ export const LogisticsHistoryView = lazyNamed<any>(() => import('./logistics/Log
 export const ContractorHistoryView = lazyNamed<any>(() => import('./contractor/ContractorHistoryView'), 'ContractorHistoryView');
 export const AgricultureHistoryView = lazyNamed<any>(() => import('./agriculture/AgricultureHistoryView'), 'AgricultureHistoryView');
 export const BiAnalyticsWorkspace = lazyNamed<any>(() => import('../common/bi/BiAnalyticsWorkspace'), 'BiAnalyticsWorkspace');
+export const TasksWorkspace = lazyNamed<any>(() => import('./tasks/TasksWorkspace'), 'TasksWorkspace');
+export const WebsiteStudioWorkspace = lazyNamed<any>(() => import('./website/WebsiteStudioWorkspace'), 'WebsiteStudioWorkspace');
 export const PosClientsView = lazyNamed<any>(() => import('./pos/PosClientsView'), 'PosClientsView');
 export const AutoGarageClientsView = lazyNamed<any>(() => import('./garage/AutoGarageClientsView'), 'AutoGarageClientsView');
 export const LegalClientsView = lazyNamed<any>(() => import('./legal/LegalClientsView'), 'LegalClientsView');
@@ -184,6 +186,8 @@ export function preloadCategoryScreens(category: string): void {
     CategoryHomeView.preload();
     SettingsScreen.preload();
     BiAnalyticsWorkspace.preload();
+    TasksWorkspace.preload();
+    WebsiteStudioWorkspace.preload();
 
     switch (category) {
       case 'membership_fitness':
@@ -360,6 +364,14 @@ export function preloadScreen(screenId: string, category = 'membership_session')
     }
     if (screenId === 'settings') {
       SettingsScreen.preload();
+      return;
+    }
+    if (screenId === 'tasks') {
+      TasksWorkspace.preload();
+      return;
+    }
+    if (screenId === 'website') {
+      WebsiteStudioWorkspace.preload();
       return;
     }
 

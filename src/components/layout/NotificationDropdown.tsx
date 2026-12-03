@@ -304,6 +304,22 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
               : 'Reminder Rules'}
           </span>
         </button>
+        <button
+          type="button"
+          data-no-liquid=""
+          data-testid="notif-manage-pwa-btn"
+          onClick={() => {
+            openSettingsTabAction('notifications_pwa');
+            onClose();
+          }}
+          className="t-small font-medium text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white hover:underline cursor-pointer"
+        >
+          {language === 'ar'
+            ? 'الإشعارات والتطبيق'
+            : language === 'fr'
+            ? 'Notifs & PWA'
+            : 'Alerts & PWA'}
+        </button>
       </div>
 
       </div>

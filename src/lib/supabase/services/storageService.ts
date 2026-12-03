@@ -1,7 +1,7 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { isDemoModeEnabled, requireTenantContext } from '../tenantContext';
 
-export type AtriumStorageBucket = 'expense-receipts' | 'bat-deliverables';
+export type AtriumStorageBucket = 'expense-receipts' | 'bat-deliverables' | 'site-assets';
 
 export interface StorageUploadOptions {
   bucket: AtriumStorageBucket;
@@ -16,6 +16,7 @@ export interface StorageUploadResult {
   success: boolean;
   storagePath?: string;
   signedUrl?: string;
+  publicUrl?: string;
   localPreviewUrl?: string;
   error?: string;
 }
@@ -41,6 +42,11 @@ const BUCKET_RULES: Record<
       'application/illustrator',
     ]),
     allowedExts: new Set(['pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'ai', 'eps', 'svg']),
+  },
+  'site-assets': {
+    maxBytes: 5 * 1024 * 1024,
+    allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']),
+    allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'svg']),
   },
 };
 
@@ -262,10 +268,16 @@ export const storageService = {
         .from(opts.bucket)
         .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
 
+      const { data: pubData } =
+        opts.bucket === 'site-assets'
+          ? client.storage.from(opts.bucket).getPublicUrl(storagePath)
+          : { data: null };
+
       return {
         success: true,
         storagePath,
-        signedUrl: signedData?.signedUrl || localPreviewUrl,
+        signedUrl: signedData?.signedUrl || pubData?.publicUrl || localPreviewUrl,
+        publicUrl: pubData?.publicUrl || localPreviewUrl,
         localPreviewUrl,
       };
     } catch (err: unknown) {

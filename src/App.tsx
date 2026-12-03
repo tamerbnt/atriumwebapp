@@ -222,7 +222,10 @@ import {
   ManufacturingClientsView,
   ContractorClientsView,
   AgricultureClientsView,
+  TasksWorkspace,
+  WebsiteStudioWorkspace,
 } from './components/screens/lazyScreens';
+import { QuickTaskModal } from './components/screens/tasks/QuickTaskModal';
 import { ToastStack } from './components/ui/ToastStack';
 import { ScrollJumpPill } from './components/ui/ScrollJumpPill';
 const AtriumIntroOverlay = React.lazy(() =>
@@ -236,6 +239,10 @@ import {
   redoLatestForBranch,
   undoLatestForBranch,
 } from './services/undoEngine';
+import {
+  isTasksModuleEnabled,
+  isWebsitesModuleEnabled,
+} from './config/featureFlags';
 
 export default function App() {
   useAtriumStoreLifecycle();
@@ -982,6 +989,14 @@ export default function App() {
 
     if (resolvedScreen === 'bi_reports') {
       return isPhase2_5Enabled() ? <BiAnalyticsWorkspace /> : renderRestrictedFallback();
+    }
+
+    if (resolvedScreen === 'tasks') {
+      return isTasksModuleEnabled(accountId) ? <TasksWorkspace /> : renderRestrictedFallback();
+    }
+
+    if (resolvedScreen === 'website') {
+      return isWebsitesModuleEnabled(accountId) ? <WebsiteStudioWorkspace /> : renderRestrictedFallback();
     }
 
     if (resolvedScreen === 'staff') {
@@ -2202,6 +2217,9 @@ export default function App() {
           <ConcurrencyConflictModal />
         </React.Suspense>
       )}
+
+      {/* Global Quick Task Modal */}
+      {isTasksModuleEnabled(accountId) && <QuickTaskModal />}
 
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />

@@ -388,6 +388,13 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(canAccessRoute('unknown_vertical', { currentUser: { role: 'Staff' } }, 'dashboard')).toBe(false);
     expect(canAccessRoute('unknown_vertical', { currentUser: null }, 'home')).toBe(true);
     expect(canAccessRoute('auto_garage', { currentUser: null }, 'settings')).toBe(false);
+    expect(canAccessRoute('auto_garage', { currentUser: null }, 'tasks')).toBe(false);
+    expect(canAccessRoute('auto_garage', { currentUser: null }, 'website')).toBe(false);
+
+    // Tasks accessible to both executives and operational staff; Website Studio restricted to executives
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'tasks')).toBe(true);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'website')).toBe(false);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'owner' }, 'website')).toBe(true);
   });
 
   it('records and dedupes access-denied security audit events (5.10)', async () => {
@@ -470,7 +477,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     const appHandledScreens = new Set(
       [...appSrc.matchAll(/case\s+'([a-z0-9_]+)'\s*:/g)].map((m) => m[1])
     );
-    for (const s of ['home', 'settings', 'preferences', 'staff', 'bi_reports']) {
+    for (const s of ['home', 'settings', 'preferences', 'staff', 'bi_reports', 'tasks', 'website']) {
       appHandledScreens.add(s);
     }
 

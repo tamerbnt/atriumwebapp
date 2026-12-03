@@ -5,6 +5,36 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
+import {
+  clearPinLockout,
+  getPinLockStatus,
+  issueActingStaffToken,
+  recordFailedPinAttempt,
+  verifyActingStaffToken,
+} from './src/server/actingStaffAuth';
+import {
+  enqueueNotificationForDispatch,
+  getDeadLetterAlerts,
+  getVapidConfig,
+  registerPushSubscription,
+  runReminderWorkerTick,
+} from './src/server/workerDispatch';
+import {
+  checkCgnatRateLimit,
+  createPublicSiteSubmission,
+  listAllPublicSites,
+  listSubmissionsForSite,
+  lookupCustomerTrackingStatus,
+  recordSiteBeaconEvent,
+  registerCustomDomainHost,
+  renderDisabledOrSuspendedSiteHtml,
+  renderPublishedPublicSiteHtml,
+  renderPublicTrackPageHtml,
+  resolveSiteBySlugOrHost,
+  syncPublicSiteSnapshotToServer,
+  updateSiteSubmissionStatus,
+} from './src/server/publicSiteEngine';
+import type { BusinessSiteRecord } from './src/types/index';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -219,9 +249,34 @@ async function createApp() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
-  app.use((_req, res, next) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    const configuredPublicOrigin = (process.env.PUBLIC_SITE_ORIGIN || '').trim();
+    if (configuredPublicOrigin) {
+      try {
+        const publicHost = new URL(configuredPublicOrigin).hostname.toLowerCase();
+        const reqHost = (req.get('host') || '').split(':')[0].trim().toLowerCase();
+        if (reqHost && reqHost === publicHost) {
+          const allowed =
+            req.path.startsWith('/s/') ||
+            req.path === '/s' ||
+            req.path.startsWith('/api/public/sites/') ||
+            req.path === '/api/health';
+          if (!allowed) {
+            const matched = resolveSiteBySlugOrHost(undefined, reqHost);
+            if (req.path === '/' && matched) {
+              res.redirect(302, `/s/${encodeURIComponent(matched.slug)}`);
+              return;
+            }
+            res.status(404).send('Not found on public storefront origin');
+            return;
+          }
+        }
+      } catch {
+        // Ignore malformed PUBLIC_SITE_ORIGIN env value
+      }
+    }
     next();
   });
 
@@ -638,6 +693,333 @@ async function createApp() {
       process.env.AUTOID_SIGNING_SECRET?.trim() && process.env.AUTOID_SIGNING_SECRET.trim().length >= 16
     );
     res.json({ ok: true, ...result, persistentKeyConfigured });
+  });
+
+  // =========================================================================
+  // ACTING STAFF SHORT-LIVED TOKEN & BRANCH TERMINAL PIN LOCKOUT
+  // =========================================================================
+  app.post('/api/staff/pin-unlock', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : undefined;
+    const terminalId = typeof body.terminalId === 'string' ? body.terminalId.trim() : 'terminal_default';
+    const staffId = typeof body.staffId === 'string' ? body.staffId.trim() : '';
+    const staffName = typeof body.staffName === 'string' ? body.staffName.trim() : '';
+    const role = typeof body.role === 'string' ? body.role.trim() : 'Staff';
+    const roleRank = typeof body.roleRank === 'number' ? body.roleRank : 1;
+    const verifiedPinMatch = Boolean(body.verifiedPinMatch);
+
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+
+    const lock = getPinLockStatus(businessId, terminalId);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: lock.retryAfterSeconds,
+        error: 'Terminal temporarily locked after repeated failed PIN attempts.',
+      });
+      return;
+    }
+
+    if (!verifiedPinMatch || !staffId) {
+      const nextLock = recordFailedPinAttempt(businessId, terminalId);
+      res.status(nextLock.locked ? 429 : 401).json({
+        ok: false,
+        locked: nextLock.locked,
+        remainingAttempts: nextLock.remainingAttempts,
+        retryAfterSeconds: nextLock.retryAfterSeconds,
+        error: nextLock.locked
+          ? 'Terminal locked after 5 failed PIN attempts.'
+          : 'Invalid PIN code.',
+      });
+      return;
+    }
+
+    clearPinLockout(businessId, terminalId);
+    const issued = issueActingStaffToken({
+      staffId,
+      staffName: staffName || staffId,
+      role,
+      roleRank,
+      businessId,
+      branchId,
+    });
+    res.json({
+      ok: true,
+      token: issued.token,
+      claims: issued.claims,
+    });
+  });
+
+  app.post('/api/staff/pin-verify', (req, res) => {
+    const { token } = (req.body || {}) as { token?: string };
+    const result = verifyActingStaffToken(typeof token === 'string' ? token : '');
+    if (!result.valid || !result.claims) {
+      res.status(401).json({ ok: false, expired: result.expired, reason: result.reason });
+      return;
+    }
+    const refreshed = issueActingStaffToken({
+      staffId: result.claims.staffId,
+      staffName: result.claims.staffName,
+      role: result.claims.role,
+      roleRank: result.claims.roleRank,
+      businessId: result.claims.businessId,
+      branchId: result.claims.branchId,
+    });
+    res.json({
+      ok: true,
+      token: refreshed.token,
+      claims: refreshed.claims,
+    });
+  });
+
+  // =========================================================================
+  // VAPID WEB PUSH + EXTERNAL ALWAYS-ON REMINDER DISPATCH WORKER
+  // =========================================================================
+  app.get('/api/notifications/vapid-public-key', (_req, res) => {
+    const cfg = getVapidConfig();
+    res.json({ ok: true, publicKey: cfg.publicKey, persistentConfigured: cfg.configured });
+  });
+
+  app.post('/api/notifications/push-subscribe', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const staffId = typeof body.staffId === 'string' ? body.staffId.trim() : '';
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const subscription = (body.subscription || {}) as {
+      endpoint?: string;
+      keys?: { p256dh?: string; auth?: string };
+    };
+    if (!staffId || !businessId || !subscription.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
+      res.status(400).json({ ok: false, error: 'Invalid push subscription payload' });
+      return;
+    }
+    const saved = registerPushSubscription({
+      staffId,
+      businessId,
+      endpoint: subscription.endpoint,
+      p256dh: subscription.keys.p256dh,
+      auth: subscription.keys.auth,
+      platform: typeof body.platform === 'string' ? body.platform : 'web',
+    });
+    res.json({ ok: true, endpoint: saved.endpoint });
+  });
+
+  app.post('/api/notifications/enqueue', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (!body.notificationId || !body.businessId || !body.staffId || !body.title || !body.body) {
+      res.status(400).json({ ok: false, error: 'Missing required notification fields' });
+      return;
+    }
+    const result = enqueueNotificationForDispatch({
+      notificationId: String(body.notificationId),
+      accountId: String(body.accountId || body.businessId),
+      businessId: String(body.businessId),
+      category: String(body.category || 'pos_inventory'),
+      staffId: String(body.staffId),
+      kind: (body.kind as any) || 'task_assigned',
+      title: String(body.title),
+      body: String(body.body),
+      linkUrl: typeof body.linkUrl === 'string' ? body.linkUrl : undefined,
+      recipientEmail: typeof body.recipientEmail === 'string' ? body.recipientEmail : undefined,
+      language: body.language === 'ar' || body.language === 'en' ? body.language : 'fr',
+      channels: Array.isArray(body.channels) && body.channels.length > 0 ? (body.channels as any) : ['in_app'],
+      pushSubscriptions: Array.isArray(body.pushSubscriptions) ? (body.pushSubscriptions as any) : [],
+      dueDispatchAt: typeof body.dueDispatchAt === 'string' ? body.dueDispatchAt : new Date().toISOString(),
+      quietHours:
+        body.quietHours && typeof body.quietHours === 'object' ? (body.quietHours as any) : undefined,
+    });
+    res.json({ ok: true, ...result });
+  });
+
+  app.get('/api/notifications/dead-letters', requireValidUserIfConfigured, (req, res) => {
+    const businessId = typeof req.query.businessId === 'string' ? req.query.businessId : undefined;
+    res.json({ ok: true, alerts: getDeadLetterAlerts(businessId) });
+  });
+
+  app.post('/api/workers/tick-reminders', async (req, res) => {
+    const configuredSecret = process.env.CRON_WORKER_SECRET?.trim();
+    const providedSecret = String(req.headers['x-worker-secret'] || '');
+    if (configuredSecret) {
+      const a = Buffer.from(providedSecret, 'utf8');
+      const b = Buffer.from(configuredSecret, 'utf8');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        res.status(401).json({ ok: false, error: 'Unauthorized worker call' });
+        return;
+      }
+    } else if (IS_PROD) {
+      res.status(503).json({ ok: false, error: 'CRON_WORKER_SECRET not configured' });
+      return;
+    }
+    const summary = await runReminderWorkerTick();
+    res.json({ ok: true, ...summary, ranAt: new Date().toISOString() });
+  });
+
+  // =========================================================================
+  // PUBLIC BUSINESS WEBSITES — ORIGIN-ISOLATED SSR + CATALOG/SUBMIT/TRACK APIS
+  // =========================================================================
+  app.post('/api/sites/sync-public', requireValidUserIfConfigured, (req, res) => {
+    const site = (req.body || {}) as { site?: BusinessSiteRecord; customDomain?: string };
+    if (!site?.site?.id || !site?.site?.slug) {
+      res.status(400).json({ ok: false, error: 'Invalid site payload' });
+      return;
+    }
+    const saved = syncPublicSiteSnapshotToServer(site.site);
+    if (site.customDomain) {
+      registerCustomDomainHost(site.customDomain, saved.id);
+    }
+    res.json({ ok: true, siteId: saved.id, slug: saved.slug, status: saved.status });
+  });
+
+  app.get('/api/sites/:siteId/submissions', requireValidUserIfConfigured, (req, res) => {
+    res.json({ ok: true, submissions: listSubmissionsForSite(String(req.params.siteId || '')) });
+  });
+
+  app.patch('/api/sites/:siteId/submissions/:submissionId', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as { status?: any; stockDeductedAt?: string | null; convertedLinkType?: any; convertedLinkId?: string };
+    const updated = updateSiteSubmissionStatus(
+      String(req.params.siteId || ''),
+      String(req.params.submissionId || ''),
+      body.status,
+      {
+        stockDeductedAt: body.stockDeductedAt,
+        convertedLinkType: body.convertedLinkType,
+        convertedLinkId: body.convertedLinkId,
+      }
+    );
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'Submission not found' });
+      return;
+    }
+    res.json({ ok: true, submission: updated });
+  });
+
+  app.post('/api/public/sites/:slug/beacon', express.text({ type: '*/*' }), (req, res) => {
+    const slug = String(req.params.slug || '');
+    let parsed: Record<string, unknown> = {};
+    if (typeof req.body === 'string' && req.body.trim()) {
+      try {
+        parsed = JSON.parse(req.body);
+      } catch {
+        parsed = {};
+      }
+    } else if (req.body && typeof req.body === 'object') {
+      parsed = req.body as Record<string, unknown>;
+    }
+    const event =
+      parsed.event === 'share' || parsed.event === 'whatsapp' || parsed.event === 'call'
+        ? parsed.event
+        : 'view';
+    const utmSource = typeof parsed.utmSource === 'string' ? parsed.utmSource : undefined;
+    recordSiteBeaconEvent(slug, event, utmSource);
+    res.status(204).end();
+  });
+
+  app.post('/api/public/sites/:slug/submit', (req, res) => {
+    const slug = String(req.params.slug || '');
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const userAgent = String(req.headers['user-agent'] || '');
+    const rl = checkCgnatRateLimit({ ip, userAgent, slug });
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests. Please wait a moment.' });
+      return;
+    }
+    const result = createPublicSiteSubmission(slug, (req.body || {}) as any);
+    if (!result.ok) {
+      const errResult = result as { ok: false; statusCode: number; error: string };
+      res.status(errResult.statusCode).json({ ok: false, error: errResult.error });
+      return;
+    }
+    res.status(result.deduplicated ? 200 : 201).json({
+      ok: true,
+      deduplicated: result.deduplicated,
+      submission: result.submission,
+    });
+  });
+
+  app.get('/api/public/sites/:slug/track', (req, res) => {
+    const slug = String(req.params.slug || '');
+    const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ ok: true, ...lookupCustomerTrackingStatus(slug, ref) });
+  });
+
+  app.get('/s/robots.txt', (_req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.send('User-agent: *\nAllow: /s/\nDisallow: /api/\nDisallow: /s/*/track\n');
+  });
+
+  app.get('/s/sitemap.xml', (req, res) => {
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const published = listAllPublicSites().filter((s) => s.status === 'published');
+    const urls = published
+      .map(
+        (s) =>
+          `<url><loc>${origin.replace(/\/$/, '')}/s/${encodeURIComponent(s.slug)}</loc><lastmod>${(
+            s.publishedAt || s.updatedAt
+          ).slice(0, 10)}</lastmod></url>`
+      )
+      .join('');
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
+  });
+
+  app.get('/s/:slug/track', (req, res) => {
+    const slug = String(req.params.slug || '');
+    const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+    if (!site || site.status === 'disabled' || site.status === 'suspended') {
+      const { statusCode, html } = renderDisabledOrSuspendedSiteHtml({
+        site,
+        lang: req.query.lang === 'ar' ? 'ar' : 'fr',
+      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.status(site ? statusCode : 404).type('html').send(html);
+      return;
+    }
+    const lang = req.query.lang === 'ar' ? 'ar' : site.defaultLang === 'ar' ? 'ar' : 'fr';
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.type('html').send(
+      renderPublicTrackPageHtml({
+        site,
+        lang,
+        queryRef: typeof req.query.ref === 'string' ? req.query.ref : undefined,
+      })
+    );
+  });
+
+  app.get('/s/:slug', (req, res) => {
+    const slug = String(req.params.slug || '');
+    const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+    const lang = req.query.lang === 'ar' ? 'ar' : site?.defaultLang === 'ar' ? 'ar' : 'fr';
+    if (!site) {
+      const { html } = renderDisabledOrSuspendedSiteHtml({ site: null, lang });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.status(404).type('html').send(html);
+      return;
+    }
+    if (site.status !== 'published') {
+      const { statusCode, html } = renderDisabledOrSuspendedSiteHtml({ site, lang });
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.status(statusCode).type('html').send(html);
+      return;
+    }
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' data: https:; frame-ancestors 'none';");
+    res.type('html').send(renderPublishedPublicSiteHtml({ site, lang, originUrl: origin }));
   });
 
   if (!IS_PROD) {

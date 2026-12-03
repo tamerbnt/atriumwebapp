@@ -59,6 +59,8 @@ const RESOURCE_LABEL_MAP: Record<RbacResource, { en: string; fr: string; ar: str
   data_import: { en: 'CSV / Excel Import', fr: 'Import CSV / Excel', ar: 'استيراد البيانات' },
   rbac: { en: 'RBAC & 2FA Governance', fr: 'Gouvernance RBAC & 2FA', ar: 'صلاحيات RBAC والأمان' },
   data_protection: { en: 'Law 18-07 Privacy Aid', fr: 'Aide Loi 18-07', ar: 'حماية المعطيات 18-07' },
+  tasks: { en: 'Tasks & Team Work', fr: 'Tâches & Équipe', ar: 'المهام والعمل الجماعي' },
+  website: { en: 'Public Website & Orders', fr: 'Site Public & Commandes', ar: 'الموقع العام والطلبات' },
 };
 
 const ACTION_LABEL_MAP: Record<RbacAction, { en: string; fr: string; ar: string }> = {

@@ -30,6 +30,8 @@ export const RBAC_RESOURCES: readonly RbacResource[] = [
   'data_import',
   'rbac',
   'data_protection',
+  'tasks',
+  'website',
 ] as const;
 
 export const RBAC_ACTIONS: readonly RbacAction[] = [
@@ -103,6 +105,8 @@ export function mapScreenToRbacResource(
   if (s === 'staff' || s === 'pm_rh_talents' || s === 'pm_rh_dossier' || s === 'pm_rh_portal' || s === 'pm_rh_walkin') {
     return 'staff';
   }
+  if (s === 'tasks') return 'tasks';
+  if (s === 'website') return 'website';
   if (s === 'settings') return 'settings';
   if (s === 'history') return 'history';
   if (

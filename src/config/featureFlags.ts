@@ -346,3 +346,63 @@ export const phase2_5Flags = {
   isPlatformGovernanceEnabled: isPhase2_5Enabled,
   isSpecialtyPresetsEnabled: isPhase2_5Enabled,
 } as const;
+
+export const TASKS_AND_WEBSITES_TABLES: ReadonlySet<string> = new Set([
+  'teams',
+  'team_members',
+  'task_types',
+  'task_recurrences',
+  'tasks',
+  'task_assignees',
+  'task_checklist_items',
+  'task_comments',
+  'task_activity',
+  'task_saved_filters',
+  'automation_rules',
+  'automation_run_logs',
+  'notifications',
+  'notification_deliveries',
+  'notification_prefs',
+  'push_subscriptions',
+  'staff_pin_lockouts',
+  'platform_admins',
+  'sites',
+  'site_versions',
+  'site_domains',
+  'site_assets',
+  'site_items',
+  'site_catalog_items',
+  'site_showcase',
+  'site_settings',
+  'site_submissions',
+  'site_events_daily',
+]);
+
+export function isCanaryTenantAllowed(accountId?: string | null): boolean {
+  const raw = readViteEnv('VITE_ATRIUM_CANARY_TENANT_IDS') || readViteEnv('CANARY_TENANT_IDS') || '';
+  if (!raw.trim()) return true;
+  if (!accountId) return false;
+  const allow = new Set(
+    raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  return allow.size === 0 || allow.has(accountId.trim());
+}
+
+export function isTasksModuleEnabled(accountId?: string | null): boolean {
+  if (readViteEnv('VITE_ATRIUM_ENABLE_TASKS') === 'false') return false;
+  return isPhase2_5Enabled() && isCanaryTenantAllowed(accountId);
+}
+
+export function isTaskAutomationsEnabled(accountId?: string | null): boolean {
+  if (readViteEnv('VITE_ATRIUM_ENABLE_TASK_AUTOMATIONS') === 'false') return false;
+  return isTasksModuleEnabled(accountId);
+}
+
+export function isWebsitesModuleEnabled(accountId?: string | null): boolean {
+  if (readViteEnv('VITE_ATRIUM_ENABLE_WEBSITES') === 'false') return false;
+  return isPhase2_5Enabled() && isCanaryTenantAllowed(accountId);
+}
+

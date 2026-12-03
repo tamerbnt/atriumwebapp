@@ -48,6 +48,8 @@ import {
   Building,
   LayoutDashboard,
   Activity,
+  CheckSquare,
+  Globe,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -68,7 +70,11 @@ import {
 import { canAccessRoute } from '../../utils/routePermissions';
 import { isNonPrintProjectPreset } from '../../utils/projectDepth';
 import { preloadCategoryScreens, preloadScreen } from '../screens/lazyScreens';
-import { isPhase2_5Enabled } from '../../config/featureFlags';
+import {
+  isPhase2_5Enabled,
+  isTasksModuleEnabled,
+  isWebsitesModuleEnabled,
+} from '../../config/featureFlags';
 
 interface SidebarProps {
   onOpenVoucherModal?: () => void;
@@ -105,6 +111,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeEducationRole,
     currentUser,
     currentBusinessId,
+    accountId,
     rbacPermissions,
     language,
   } = useAtriumSelector(
@@ -113,6 +120,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
       currentBusiness: selectCurrentBusinessFromState(s),
       businessConfig: selectCurrentBusinessConfigFromState(s),
       currentBusinessId: s.currentBusinessId,
+      accountId: s.account?.id || null,
       rbacPermissions: s.rbacPermissions,
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
@@ -2167,6 +2175,46 @@ const SidebarInner: React.FC<SidebarProps> = ({
     }
   }
 
+  // Unified Tasks & Team Work Injection Across All Categories
+  if (
+    isTasksModuleEnabled(accountId) &&
+    canAccessRoute(category, permState, 'tasks') &&
+    !items.some((item) => item.id === 'tasks')
+  ) {
+    const tasksNavItem = {
+      id: 'tasks' as ActiveScreen,
+      icon: <CheckSquare size={19} />,
+      title: t('nav_tasks', language),
+      label: t('nav_tasks', language),
+    };
+    const settingsIndex = items.findIndex((item) => item.id === 'settings');
+    if (settingsIndex >= 0) {
+      items.splice(settingsIndex, 0, tasksNavItem);
+    } else {
+      items.push(tasksNavItem);
+    }
+  }
+
+  // Unified Public Website Studio Injection Across All Categories
+  if (
+    isWebsitesModuleEnabled(accountId) &&
+    canAccessRoute(category, permState, 'website') &&
+    !items.some((item) => item.id === 'website')
+  ) {
+    const websiteNavItem = {
+      id: 'website' as ActiveScreen,
+      icon: <Globe size={19} />,
+      title: t('nav_website', language),
+      label: t('nav_website', language),
+    };
+    const settingsIndex = items.findIndex((item) => item.id === 'settings');
+    if (settingsIndex >= 0) {
+      items.splice(settingsIndex, 0, websiteNavItem);
+    } else {
+      items.push(websiteNavItem);
+    }
+  }
+
   // Unified BI & Cross-Vertical Reports Injection Across All Categories (Phase 2-5 gated)
   if (
     isPhase2_5Enabled() &&
@@ -2188,7 +2236,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   }
 
   return items.filter((item) => canAccessRoute(category, permState, item.id));
-  }, [category, currentBusinessId, rbacPermissions, activePmRole, activeGarageRole, activeRealEstateRole,
+  }, [category, currentBusinessId, accountId, rbacPermissions, activePmRole, activeGarageRole, activeRealEstateRole,
      activeManufacturingRole, activeLegalRole, activeLogisticsRole,
      activeContractorRole, activeAgriRole, activeMembershipRole,
      activeAppointmentRole, activePosRole, activeEducationRole,

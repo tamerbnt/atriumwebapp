@@ -575,6 +575,33 @@ export function canAccessRoute(
     return isPhase2_5Enabled() && ctx.isExecutive;
   }
 
+  if (targetScreen === 'tasks') {
+    if (state.currentUser === null) return false;
+    return (
+      isPhase2_5Enabled() &&
+      Boolean(
+        state.currentUser ||
+          ctx.rawRole ||
+          state.activePmRole ||
+          state.activeGarageRole ||
+          state.activeRealEstateRole ||
+          state.activeManufacturingRole ||
+          state.activeLegalRole ||
+          state.activeLogisticsRole ||
+          state.activeContractorRole ||
+          state.activeAgriRole ||
+          state.activeMembershipRole ||
+          state.activeAppointmentRole ||
+          state.activePosRole ||
+          state.activeEducationRole
+      )
+    );
+  }
+
+  if (targetScreen === 'website') {
+    return isPhase2_5Enabled() && ctx.isExecutive;
+  }
+
   if (ctx.category === 'project_milestone') {
     const allowedSet = PM_ROLE_ROUTES[ctx.normalizedRole];
     return Boolean(allowedSet?.has(targetScreen));

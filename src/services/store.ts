@@ -273,6 +273,8 @@ import {
   GarageTechCommission,
   RealEstateAgentCommission,
   MfgPieceRateEntry,
+  ActingStaffSession,
+  TaskLinkType,
 } from '../types/index';
 import type { VehicleAsset } from '../components/screens/garage/garageData';
 import {
@@ -858,6 +860,9 @@ export type ActiveScreen =
   | 'realestate_mandates'
   // Phase 2 Section 6.10 Unified BI & Cross-Vertical Reports
   | 'bi_reports'
+  // Atrium Tasks & Team Work + Category-Native Business Websites
+  | 'tasks'
+  | 'website'
   // Dev-only Phase 1 Component Catalog
   | 'chart_catalog';
 
@@ -1089,6 +1094,15 @@ interface AppState {
   toasts: ToastNotification[];
   notifications: AppNotification[];
   concurrencyConflicts: ConcurrencyConflictEvent[];
+  // Transient In-Memory Acting Staff PIN Session (20-min sliding expiry) & Quick Task Modal
+  actingStaffSession: ActingStaffSession | null;
+  quickTaskModal: {
+    isOpen: boolean;
+    linkType?: TaskLinkType;
+    linkId?: string;
+    linkLabel?: string;
+    presetTitle?: string;
+  };
 }
 
 export const INITIAL_NOTIFICATIONS: AppNotification[] = [];
@@ -1358,6 +1372,8 @@ const DEFAULT_STATE: AppState = {
   toasts: [],
   notifications: INITIAL_NOTIFICATIONS,
   concurrencyConflicts: [],
+  actingStaffSession: null,
+  quickTaskModal: { isOpen: false },
 };
 
 
@@ -1915,6 +1931,8 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'isFastSwitchOpen',
   'isDesktopUpgradeModalOpen',
   'desktopUpgradeReason',
+  'actingStaffSession',
+  'quickTaskModal',
 ]);
 
 function buildPersistableState(state: AppState): Partial<AppState> {
@@ -1929,6 +1947,8 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     isFastSwitchOpen: _isFastSwitchOpen,
     isDesktopUpgradeModalOpen: _isDesktopUpgradeModalOpen,
     desktopUpgradeReason: _desktopUpgradeReason,
+    actingStaffSession: _actingStaffSession,
+    quickTaskModal: _quickTaskModal,
     ...persistable
   } = state;
   return persistable;
@@ -3437,10 +3457,75 @@ export function logoutAction() {
     ...globalState,
     isAuthenticated: false,
     isFastSwitchOpen: false,
+    actingStaffSession: null,
     sessionLockState: {
       isLocked: false,
       lastActivityAtMs: Date.now(),
     },
+  };
+  notify();
+}
+
+export function setActingStaffSessionAction(session: ActingStaffSession | null) {
+  globalState = {
+    ...globalState,
+    actingStaffSession: session,
+  };
+  notify();
+}
+
+export function clearActingStaffSessionAction() {
+  globalState = {
+    ...globalState,
+    actingStaffSession: null,
+  };
+  notify();
+}
+
+export function extendActingStaffActivityAction() {
+  const current = globalState.actingStaffSession;
+  if (!current) return;
+  const now = Date.now();
+  if (now >= current.expiresAt) {
+    globalState = { ...globalState, actingStaffSession: null };
+    notify();
+    return;
+  }
+  const nextSession: ActingStaffSession = {
+    ...current,
+    lastActivityAt: now,
+    expiresAt: now + 20 * 60 * 1000,
+  };
+  globalState = {
+    ...globalState,
+    actingStaffSession: nextSession,
+  };
+  notify();
+}
+
+export function openQuickTaskModalAction(prefill?: {
+  linkType?: TaskLinkType;
+  linkId?: string;
+  linkLabel?: string;
+  presetTitle?: string;
+}) {
+  globalState = {
+    ...globalState,
+    quickTaskModal: {
+      isOpen: true,
+      linkType: prefill?.linkType,
+      linkId: prefill?.linkId,
+      linkLabel: prefill?.linkLabel,
+      presetTitle: prefill?.presetTitle,
+    },
+  };
+  notify();
+}
+
+export function closeQuickTaskModalAction() {
+  globalState = {
+    ...globalState,
+    quickTaskModal: { isOpen: false },
   };
   notify();
 }
@@ -3534,6 +3619,47 @@ function resolveSubRolesForUserGlobal(user: CurrentUser) {
   };
 }
 
+async function issueActingStaffTokenFromServer(params: {
+  businessId: string;
+  branchId?: string;
+  staffId: string;
+  staffName: string;
+  role: string;
+  roleRank: number;
+  verifiedPinMatch: boolean;
+}) {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  try {
+    const resp = await fetch('/api/staff/pin-unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      token?: string;
+      claims?: { issuedAt?: number; expiresAt?: number };
+    };
+    if (resp.ok && data.ok && data.token) {
+      const now = Date.now();
+      setActingStaffSessionAction({
+        token: data.token,
+        staffId: params.staffId,
+        staffName: params.staffName,
+        role: params.role,
+        roleRank: params.roleRank,
+        businessId: params.businessId,
+        branchId: params.branchId,
+        issuedAt: data.claims?.issuedAt ?? now,
+        expiresAt: data.claims?.expiresAt ?? now + 20 * 60 * 1000,
+        lastActivityAt: now,
+      });
+    }
+  } catch (err) {
+    console.warn('[store] /api/staff/pin-unlock skipped:', err);
+  }
+}
+
 export function loginWithPinAction(pin: string) {
   const cleanPin = pin.trim();
   const staffMatch = globalState.staff.find((s) => s.pinCode === cleanPin);
@@ -3571,6 +3697,15 @@ export function loginWithPinAction(pin: string) {
       ...resolveSubRolesForUserGlobal(user),
     };
     notify();
+    void issueActingStaffTokenFromServer({
+      businessId: globalState.currentBusinessId,
+      branchId: staffMatch.facilityId || globalState.currentBranchId,
+      staffId: staffMatch.id,
+      staffName: staffMatch.fullName,
+      role: staffMatch.role,
+      roleRank: staffMatch.roleRank,
+      verifiedPinMatch: true,
+    });
     return { success: true, user };
   }
 
@@ -3595,9 +3730,27 @@ export function loginWithPinAction(pin: string) {
       ...resolveSubRolesForUserGlobal(ownerUser),
     };
     notify();
+    void issueActingStaffTokenFromServer({
+      businessId: globalState.currentBusinessId,
+      branchId: globalState.currentBranchId,
+      staffId: ownerStaffId,
+      staffName: ownerUser.fullName,
+      role: ownerUser.role,
+      roleRank: ownerUser.roleRank,
+      verifiedPinMatch: true,
+    });
     return { success: true, user: ownerUser };
   }
 
+  void issueActingStaffTokenFromServer({
+    businessId: globalState.currentBusinessId,
+    branchId: globalState.currentBranchId,
+    staffId: '',
+    staffName: '',
+    role: 'Staff',
+    roleRank: 1,
+    verifiedPinMatch: false,
+  });
   return { success: false, message: 'Invalid 4-digit PIN code. (Try 1234 for Owner, 5566 for Manager, 9988 for Cashier)' };
 }
 
@@ -26602,6 +26755,7 @@ function createAtriumActions() {
     displayName?: string;
     address?: string;
     phone?: string;
+    logoUrl?: string;
   }) => {
     if (!ensureExecutiveGuard()) return false;
     const before = captureStoreSlices(['businesses', 'branches']);
@@ -26614,6 +26768,7 @@ function createAtriumActions() {
             displayName: updates.displayName !== undefined ? updates.displayName : b.displayName,
             address: updates.address !== undefined ? updates.address : b.address,
             phone: updates.phone !== undefined ? updates.phone : b.phone,
+            logoUrl: updates.logoUrl !== undefined ? (updates.logoUrl || undefined) : b.logoUrl,
           }
         : b
     );
@@ -26642,6 +26797,7 @@ function createAtriumActions() {
           displayName: targetBiz.displayName,
           address: targetBiz.address,
           phone: targetBiz.phone,
+          logoUrl: targetBiz.logoUrl,
         })
         .catch(() => {});
     }
@@ -26666,6 +26822,7 @@ function createAtriumActions() {
               displayName: biz.displayName,
               address: biz.address,
               phone: biz.phone,
+              logoUrl: biz.logoUrl,
             })
             .catch(() => {});
         }
@@ -26680,6 +26837,7 @@ function createAtriumActions() {
               displayName: targetBiz.displayName,
               address: targetBiz.address,
               phone: targetBiz.phone,
+              logoUrl: targetBiz.logoUrl,
             })
             .catch((err) => {
               console.warn('[store] Failed to sync business identity update:', err);
@@ -34305,6 +34463,11 @@ function createAtriumActions() {
     postRealEstateCommissionsToPayroll,
     recordMfgPieceRateEntry,
     postMfgPieceRateToPayroll,
+    setActingStaffSession: setActingStaffSessionAction,
+    clearActingStaffSession: clearActingStaffSessionAction,
+    extendActingStaffActivity: extendActingStaffActivityAction,
+    openQuickTaskModal: openQuickTaskModalAction,
+    closeQuickTaskModal: closeQuickTaskModalAction,
     showToast,
   };
 }

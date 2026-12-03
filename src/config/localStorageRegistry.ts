@@ -284,6 +284,34 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_scan_audit_local_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Recent Auto-ID scan audit log buffer synced to scan_audit_events' },
   { key: 'atrium_vertical_clients_v1', scope: 'vertical_cache', preserveOnCacheReset: false, notes: 'Unified offline cache for vertical client CRM directories synced to *_clients tables' },
   { key: 'atrium_vertical_crm_smart_views_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Saved Smart View filter presets per vertical client CRM directory' },
+  { key: 'atrium_tasks_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached tasks, checklists, comments, and automation safety rules' },
+  { key: 'atrium_task_filters_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Saved team task filters per business workspace' },
+  { key: 'atrium_notifications_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Unified notification inbox cache (in-app + delivery logs)' },
+  { key: 'atrium_notification_prefs_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Per-staff notification kind and channel preferences' },
+  { key: 'atrium_websites_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached business website studio draft, published snapshot, and catalog items' },
+  { key: 'atrium_site_submissions_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached Fatora-grade website orders, bookings, and inquiries inbox' },
+  { key: 'atrium_pwa_install_dismissed_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Dismissal timestamp for PWA install banner' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));
+
+export function getLocalStorageItem(key: string): string | null {
+  try {
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!ls || typeof ls.getItem !== 'function') return null;
+    return ls.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function setLocalStorageItem(key: string, value: string): void {
+  try {
+    if (!REGISTERED_LOCAL_STORAGE_KEYS.has(key)) return;
+    const ls = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!ls || typeof ls.setItem !== 'function') return;
+    ls.setItem(key, value);
+  } catch {
+    // Ignore storage quota or SSR absence
+  }
+}
