@@ -69,6 +69,23 @@
   transition: transform 200ms cubic-bezier(.24, 1.34, .38, 1),
               opacity 140ms ease;
 }
+[data-stage-mode="l"] .th-adherents > [data-col-slot="identity"] {
+  padding-inline-start: var(--th-id-fallback, 0px);
+}
+[data-stage-mode="l"]:has(.who .w-8) .th-adherents > [data-col-slot="identity"] {
+  padding-inline-start: 40px;
+}
+[data-stage-mode="l"]:has(.who .gap-3 .w-8) .th-adherents > [data-col-slot="identity"],
+[data-stage-mode="l"]:has(.who .w-9) .th-adherents > [data-col-slot="identity"] {
+  padding-inline-start: 44px;
+}
+[data-stage-mode="l"]:has(.who .gap-3 .w-9) .th-adherents > [data-col-slot="identity"] {
+  padding-inline-start: 48px;
+}
+[data-stage-mode="l"]:has(.who > .av) .th-adherents > [data-col-slot="identity"],
+[data-stage-mode="l"]:has(.who .w-10) .th-adherents > [data-col-slot="identity"] {
+  padding-inline-start: calc(var(--av-table, 40px) + var(--av-to-text, 12px));
+}
 .th-adherents[data-v="g"] {
   position: absolute;
   top: var(--s3, 12px);
@@ -171,7 +188,7 @@
 
 .rb {
   position: absolute;
-  top: var(--row-inset, 12px);
+  top: calc((var(--row-h, 64px) - var(--expand-btn, 40px)) / 2);
   right: var(--row-inset, 12px);
   z-index: 3;
   width: var(--expand-btn, 40px);
@@ -186,7 +203,7 @@
 }
 .act {
   position: absolute;
-  top: var(--s4, 16px);
+  top: calc((var(--row-h, 64px) - var(--btn-sm-h, 32px)) / 2);
   right: var(--s4, 16px);
   z-index: 2;
   width: var(--btn-sm-h, 32px);
@@ -640,6 +657,19 @@
 .t-btn { font: var(--t-btn); letter-spacing: var(--tr-13); }
 .t-small { font: var(--t-small); letter-spacing: var(--tr-12); }
 .t-cap { font: var(--t-cap); letter-spacing: var(--tr-12); }
+
+/* Strengthen row identity names across all kinetic & bridged list screens (overrides unlayered .t-label / .t-small weight 500) */
+.row .who .nm,
+.row .who .min-w-0 > .font-semibold:first-child,
+.row .who .min-w-0 > .font-bold:first-child,
+.row .who .min-w-0 > .font-medium:first-child,
+.row .who .min-w-0 > :first-child > .font-semibold:first-child,
+.row .who .min-w-0 > :first-child > .font-bold:first-child {
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 18px;
+  letter-spacing: -0.008em;
+}
 
 /* Dark cards use weight 500 instead of 600 */
 [data-surface="dark"] .t-dialog,
@@ -2412,6 +2442,10 @@ div[tabindex],
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+.a[data-sq]:not([data-sq="none"]) {
+  --sq-b-inset: -1px;
+  overflow: visible;
+}
 .t {
   position: absolute;
   inset: 0;
@@ -2432,6 +2466,13 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([d
   overflow: hidden;
   --q: var(--atr-hl);
   transition-property: color, background-color, border-color, opacity, box-shadow;
+}
+
+[data-atr-liquid][data-sq]:not([data-sq="none"]),
+[data-atr-btn][data-sq]:not([data-sq="none"]),
+button[data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([disabled]),
+[role="button"][data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([data-no-liquid]):not([disabled]) {
+  overflow: visible;
 }
 
 /* Contextual tone mapping */
@@ -3081,6 +3122,10 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   -webkit-user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+.es-motion-host .es-btn[data-sq]:not([data-sq="none"]) {
+  overflow: visible;
 }
 
 .es-motion-host .es-btn--primary {

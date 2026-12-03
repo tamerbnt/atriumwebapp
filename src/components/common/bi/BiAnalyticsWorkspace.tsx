@@ -389,8 +389,9 @@ export const BiAnalyticsWorkspace: React.FC = () => {
             <button
               type="button"
               data-sq="ctl"
+              data-sq-border="solid"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border border-black/10 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.11] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border-0 [--sq-stroke:rgba(23,19,15,0.10)] dark:[--sq-stroke:rgba(255,255,255,0.15)] bg-black/[0.03] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.11] transition-colors cursor-pointer"
             >
               <FileSpreadsheet size={15} />
               <span>{t('phase2_bi_export_csv', language)}</span>
@@ -398,8 +399,9 @@ export const BiAnalyticsWorkspace: React.FC = () => {
             <button
               type="button"
               data-sq="ctl"
+              data-sq-border="none"
               onClick={() => handleGenerateSnapshotAndA4()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--brand-accent,#D4522F)] text-white hover:opacity-95 transition-opacity shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[var(--brand-accent,#D4522F)] text-white hover:opacity-95 transition-opacity shadow-sm cursor-pointer"
             >
               <Printer size={15} />
               <span>{t('phase2_bi_generate_snapshot', language)}</span>

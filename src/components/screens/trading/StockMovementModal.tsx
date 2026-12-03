@@ -429,7 +429,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
               <div
                 data-sq="ctl-sm"
                 data-sq-border="solid"
-                className="mt-3 p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 t-cap tabular-nums"
+                className="mt-3 p-3 bg-rose-50 dark:bg-rose-950/30 border-0 [--sq-stroke:#FECDD3] dark:[--sq-stroke:rgba(136,19,55,0.6)] text-rose-700 dark:text-rose-300 t-cap tabular-nums"
               >
                 {depotAvailability.shortages.map((sh) => (
                   <div key={sh.productId}>

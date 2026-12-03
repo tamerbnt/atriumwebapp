@@ -237,7 +237,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
       {/* ================= MAIN ROW CARD ================= */}
       <div
         onClick={onRowClick}
-        className="relative z-10 w-full min-h-[var(--row-h,64px)] px-[var(--row-inset,12px)] py-[var(--s2,8px)] flex items-center gap-[var(--s2,8px)] cursor-pointer"
+        className="relative z-10 w-full min-h-[var(--row-h,64px)] px-[var(--row-inset,12px)] py-[var(--list-row-pad-y,12px)] flex items-center gap-[var(--s2,8px)] cursor-pointer"
       >
         <div
           aria-hidden="true"

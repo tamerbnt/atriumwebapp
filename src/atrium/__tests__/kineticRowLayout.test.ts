@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { Sp, TUNES } from '../../components/screens/membership/motion/adherentsMotion';
 import {
   ROW_H,
+  ROW_H_COMPACT,
+  ROW_H_DEFAULT,
+  ROW_H_COMFORTABLE,
+  getRowHeightForDensity,
   ROW_G,
   ROW_DH,
   ROW_B,
@@ -33,6 +37,34 @@ describe('useKineticRowLayout math & physics', () => {
     expect(targets.get('m2')?.y).toBe(72); // 64 + 8
     expect(targets.get('m3')?.y).toBe(302); // 72 + 72 + 158
     expect(totalHeight).toBe(374); // 302 + 72
+  });
+
+  it('recalculates row targets and expanded detail offset across compact (56px), default (64px), and comfortable (80px) densities', () => {
+    expect(ROW_H_COMPACT).toBe(56);
+    expect(ROW_H_DEFAULT).toBe(64);
+    expect(ROW_H_COMFORTABLE).toBe(80);
+    expect(getRowHeightForDensity('compact')).toBe(56);
+    expect(getRowHeightForDensity('default')).toBe(64);
+    expect(getRowHeightForDensity('comfortable')).toBe(80);
+
+    const expanded = new Set<string>(['m1']);
+    const compact = computeRowTargets(['m1', 'm2'], expanded, 1200, 'list', ROW_H_COMPACT);
+    expect(compact.targets.get('m1')?.h).toBe(56);
+    expect(compact.targets.get('m2')?.y).toBe(56 + ROW_G + ROW_DH + ROW_G);
+    expect(compact.totalHeight).toBe(2 * (56 + ROW_G) + (ROW_DH + ROW_G));
+
+    const comfortable = computeRowTargets(['m1', 'm2'], expanded, 1200, 'list', ROW_H_COMFORTABLE);
+    expect(comfortable.targets.get('m1')?.h).toBe(80);
+    expect(comfortable.targets.get('m2')?.y).toBe(80 + ROW_G + ROW_DH + ROW_G);
+    expect(comfortable.totalHeight).toBe(2 * (80 + ROW_G) + (ROW_DH + ROW_G));
+
+    const geomCompact = computeRowVisualGeometry(100, 100, 1200, ROW_H_COMPACT, 'list', ROW_H_COMPACT);
+    expect(geomCompact.detailTop).toBe(56 + ROW_G);
+    expect(geomCompact.islandTop).toBe(56 + ROW_G);
+
+    const geomComfortable = computeRowVisualGeometry(100, 100, 1200, ROW_H_COMFORTABLE, 'list', ROW_H_COMFORTABLE);
+    expect(geomComfortable.detailTop).toBe(80 + ROW_G);
+    expect(geomComfortable.islandTop).toBe(80 + ROW_G);
   });
 
   it('presence collapse brings qv to 0 and collapses slab height smoothly', () => {

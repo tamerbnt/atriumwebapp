@@ -359,3 +359,24 @@ describe('60% squircle DOM overlay engine (syncSquircleNow)', () => {
   });
 });
 
+import fs from 'node:fs';
+import path from 'node:path';
+
+describe('CSS-mask squircle border overflow regression guard', () => {
+  it('releases overflow:hidden on squircle Buttons and global liquid controls so outer ::after edges render', () => {
+    const buttonCss = fs.readFileSync(
+      path.resolve(__dirname, '../components/Button/Button.module.css'),
+      'utf8',
+    );
+    expect(buttonCss).toMatch(/\.root\[data-sq\]:not\(\[data-sq='none'\]\)\s*\{[^}]*--sq-b-inset:\s*-1px;[^}]*overflow:\s*visible;/s);
+
+    const indexCss = fs.readFileSync(
+      path.resolve(__dirname, '../../index.css'),
+      'utf8',
+    );
+    expect(indexCss).toMatch(/\[data-atr-liquid\]\[data-sq\]:not\(\[data-sq="none"\]\)[\s\S]*overflow:\s*visible;/);
+    expect(indexCss).toMatch(/\.a\[data-sq\]:not\(\[data-sq="none"\]\)\s*\{[^}]*overflow:\s*visible;/s);
+  });
+});
+
+

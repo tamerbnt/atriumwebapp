@@ -21,6 +21,7 @@ export interface KineticDetailAction {
 export interface KineticDetailIslandProps {
   eValue?: number;
   rowWidth?: number;
+  rowHeight?: number;
   column1?: KineticDetailColumn;
   column2?: KineticDetailColumn;
   column3?: KineticDetailColumn;
@@ -52,6 +53,7 @@ const DC_CONTROLLED_BASE_STYLE: React.CSSProperties = {
 export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.memo(({
   eValue = 0,
   rowWidth = 1200,
+  rowHeight = ROW_H,
   column1,
   column2,
   column3,
@@ -71,10 +73,18 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
   const isInteractive = opacity > 0.6;
 
   const islandLeft = (W - 12 - ROW_B) * (1 - e);
-  const islandTop = (ROW_H / 2 - ROW_B / 2) * (1 - e) + (ROW_H + ROW_G) * e;
+  const islandTop = (rowHeight / 2 - ROW_B / 2) * (1 - e) + (rowHeight + ROW_G) * e;
   const islandWidth = ROW_B + (W - ROW_B) * e;
   const islandHeight = ROW_B + (ROW_DH - ROW_B) * e;
   const islandRadius = 19 - 3 * e;
+
+  const controlledDcStyle = React.useMemo(
+    () =>
+      rowHeight === ROW_H
+        ? DC_CONTROLLED_BASE_STYLE
+        : { ...DC_CONTROLLED_BASE_STYLE, top: `${rowHeight + ROW_G}px` },
+    [rowHeight]
+  );
 
   return (
     <>
@@ -100,10 +110,10 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
         className={`dc absolute left-0 right-0 z-[2] select-text box-border ${className}`}
         style={
           dcRef
-            ? DC_CONTROLLED_BASE_STYLE
+            ? controlledDcStyle
             : {
                 display: isHidden ? 'none' : 'grid',
-                top: `${ROW_H + ROW_G}px`,
+                top: `${rowHeight + ROW_G}px`,
                 height: `${ROW_DH}px`,
                 opacity,
                 pointerEvents: isInteractive ? 'auto' : 'none',

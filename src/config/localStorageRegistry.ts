@@ -95,7 +95,7 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     key: 'atrium_density',
     scope: 'ui_preference',
     preserveOnCacheReset: true,
-    notes: 'UI layout density (default|compact)',
+    notes: 'UI layout density (compact|default|comfortable)',
   },
   {
     key: 'atrium_list_pod_expanded',

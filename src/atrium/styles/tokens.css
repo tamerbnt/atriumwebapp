@@ -154,6 +154,7 @@
   --head-h: 36px;
   --row-h: 64px;
   --row-h-compact: 56px;
+  --row-h-comfortable: 80px;
   --row-gap: var(--s2);
   --row-inset: 12px;
   --col-gap: 16px;
@@ -336,6 +337,17 @@
 
 [data-density='compact'] [data-atr-size='sm'] {
   --atr-h: 28px;
+}
+
+/* 13) Comfortable Mode Token Overrides */
+[data-density='comfortable'] {
+  --pod-pad: var(--s4);
+  --pod-gap: var(--s4);
+  --card-pad: var(--s6);
+  --card-gap: var(--s3);
+  --row-h: var(--row-h-comfortable);
+  --list-row-min-h: 76px;
+  --list-row-pad-y: var(--s4);
 }
 
 [data-atr-size='sm'] {

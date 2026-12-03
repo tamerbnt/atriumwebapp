@@ -59,7 +59,7 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
             <span
               data-sq="tile"
               data-sq-border="solid"
-              className="relative w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-gradient-to-br from-[#FB923C]/20 to-[#A78BFA]/20 border-0 [--sq-stroke:var(--sq-stroke-ctl)] text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center shrink-0"
+              className="relative w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-gradient-to-br from-[#FB923C]/20 to-[#A78BFA]/20 border-0 [--sq-stroke:var(--sq-css-ctl)] text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center shrink-0"
             >
               {config.icon}
             </span>

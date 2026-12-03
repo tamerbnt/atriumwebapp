@@ -1230,10 +1230,18 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 description:
                   density === 'compact'
                     ? (language === 'ar' ? 'مكثف' : language === 'fr' ? 'Compact' : 'Compact')
+                    : density === 'comfortable'
+                    ? (language === 'ar' ? 'مريح' : language === 'fr' ? 'Confortable' : 'Comfortable')
                     : (language === 'ar' ? 'قياسي' : language === 'fr' ? 'Standard' : 'Standard'),
                 icon: <Layout size={16} strokeWidth={1.5} />,
                 onSelect: () =>
-                  setDensity(density === 'compact' ? 'default' : 'compact'),
+                  setDensity(
+                    density === 'compact'
+                      ? 'default'
+                      : density === 'default'
+                      ? 'comfortable'
+                      : 'compact'
+                  ),
               },
               ...(canOpenSettings
                 ? [

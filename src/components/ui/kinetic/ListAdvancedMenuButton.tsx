@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import {
   Maximize2,
   Minimize2,
-  MoreHorizontal,
+  MoreVertical,
   Printer,
   RotateCcw,
 } from 'lucide-react';
@@ -151,7 +151,7 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
                     ? 'bg-[#d4522f]/12 dark:bg-[#d4522f]/18 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] [--sq-stroke:rgba(201,70,31,0.5)]'
                     : 'toolbar-white-btn bg-white dark:bg-[#22201E] hover:bg-[#FBF8F5] dark:hover:bg-[#2B2825]'
                 }
-                icon={<MoreHorizontal size={18} strokeWidth={1.75} />}
+                icon={<MoreVertical size={18} strokeWidth={1.75} />}
               />
             )}
           />

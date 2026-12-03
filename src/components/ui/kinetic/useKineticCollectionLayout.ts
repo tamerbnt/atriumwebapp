@@ -11,6 +11,10 @@ import {
   ROW_DH,
   ROW_B,
   CARD_H,
+  ROW_H_COMPACT,
+  ROW_H_DEFAULT,
+  ROW_H_COMFORTABLE,
+  getRowHeightForDensity,
   TUNES,
   WINDOW_OVERSCAN_PX,
   WINDOW_HYSTERESIS_PX,
@@ -20,7 +24,17 @@ import {
   doesRowOverlapWindow,
 } from './kineticMath';
 
-export { ROW_H, ROW_G, ROW_DH, ROW_B, CARD_H };
+export {
+  ROW_H,
+  ROW_G,
+  ROW_DH,
+  ROW_B,
+  CARD_H,
+  ROW_H_COMPACT,
+  ROW_H_DEFAULT,
+  ROW_H_COMFORTABLE,
+  getRowHeightForDensity,
+};
 
 export interface KineticRowDomRefs {
   rowEl: HTMLDivElement | null;
@@ -46,6 +60,7 @@ interface AppliedCache {
   p: number;
   e: number;
   mode: 'list' | 'grid';
+  rowHeight: number;
   moving: boolean;
   isMatching: boolean;
   zIndex: string;
@@ -81,6 +96,7 @@ export interface UseKineticCollectionLayoutOptions<T> {
   keyExtractor: (item: T) => string;
   expandedIds: ReadonlySet<string>;
   viewMode: 'list' | 'grid';
+  rowHeight?: number;
   filterKey: string;
   rowsElRef: React.RefObject<HTMLDivElement | null>;
   scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
@@ -105,10 +121,15 @@ function isRowAtRest<T>(r: ManagedRow<T>): boolean {
   );
 }
 
-function needsStyleApply<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid'): boolean {
+function needsStyleApply<T>(
+  r: ManagedRow<T>,
+  viewMode: 'list' | 'grid',
+  rowHeight: number
+): boolean {
   const prev = r.lastApplied;
   if (!prev) return true;
   if (prev.mode !== viewMode) return true;
+  if (prev.rowHeight !== rowHeight) return true;
   if (prev.isMatching !== r.isMatching) return true;
   if (!isRowAtRest(r) || prev.moving) return true;
   return (
@@ -121,7 +142,12 @@ function needsStyleApply<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid'): boolea
   );
 }
 
-function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: boolean): void {
+function applyRowStyles<T>(
+  r: ManagedRow<T>,
+  viewMode: 'list' | 'grid',
+  isRtl: boolean,
+  rowHeight: number
+): void {
   const { rowEl, slabEl, innEl, detEl, dcEl, rbEl } = r.refs;
   if (!rowEl) return;
 
@@ -148,6 +174,7 @@ function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: b
     prev.p === rp &&
     prev.e === re &&
     prev.mode === viewMode &&
+    prev.rowHeight === rowHeight &&
     prev.moving === isMoving &&
     prev.isMatching === r.isMatching &&
     prev.zIndex === nextZ &&
@@ -164,7 +191,8 @@ function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: b
     prev.e !== re ||
     prev.w !== rw ||
     prev.h !== rh ||
-    prev.mode !== viewMode;
+    prev.mode !== viewMode ||
+    prev.rowHeight !== rowHeight;
   const matchChanged = !prev || prev.isMatching !== r.isMatching;
   const zChanged = !prev || prev.zIndex !== nextZ;
 
@@ -176,6 +204,7 @@ function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: b
     p: rp,
     e: re,
     mode: viewMode,
+    rowHeight,
     moving: isMoving,
     isMatching: r.isMatching,
     zIndex: nextZ,
@@ -193,7 +222,7 @@ function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: b
     rowEl.style.contain = wantStrictRow ? 'strict' : '';
   }
 
-  const geom = computeRowVisualGeometry(rp, re, rw, rh, viewMode);
+  const geom = computeRowVisualGeometry(rp, re, rw, rh, viewMode, rowHeight);
 
   if (posChanged || !prev || prev.p !== rp || matchChanged || zChanged) {
     const st = rowEl.style;
@@ -281,7 +310,7 @@ function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: b
     rbEl.style.opacity = String(qHundredth(geom.innerOpacity));
   }
 
-  if (detEl && (geom.islandVisible || !prev || prev.e !== re || prev.mode !== viewMode)) {
+  if (detEl && (geom.islandVisible || !prev || prev.e !== re || prev.mode !== viewMode || prev.rowHeight !== rowHeight)) {
     const d = detEl.style;
     if (!geom.islandVisible) {
       if (d.display !== 'none') d.display = 'none';
@@ -297,8 +326,10 @@ function applyRowStyles<T>(r: ManagedRow<T>, viewMode: 'list' | 'grid', isRtl: b
     }
   }
 
-  if (dcEl && (!prev || prev.e !== re || prev.mode !== viewMode)) {
+  if (dcEl && (!prev || prev.e !== re || prev.mode !== viewMode || prev.rowHeight !== rowHeight)) {
     const dc = dcEl.style;
+    const nextDetailTop = `${geom.detailTop}px`;
+    if (dc.top !== nextDetailTop) dc.top = nextDetailTop;
     if (!geom.islandVisible) {
       if (dc.display !== 'none') {
         dc.display = 'none';
@@ -380,6 +411,7 @@ export function useKineticCollectionLayout<T>({
   keyExtractor,
   expandedIds,
   viewMode,
+  rowHeight = ROW_H,
   filterKey,
   rowsElRef,
   scrollContainerRef,
@@ -399,6 +431,9 @@ export function useKineticCollectionLayout<T>({
   const viewModeRef = useRef(viewMode);
   viewModeRef.current = viewMode;
 
+  const rowHeightRef = useRef(rowHeight);
+  rowHeightRef.current = rowHeight;
+
   const openItemIdRef = useRef(openItemId ?? null);
   openItemIdRef.current = openItemId ?? null;
 
@@ -409,6 +444,7 @@ export function useKineticCollectionLayout<T>({
   const isInitialPaintRef = useRef<boolean>(true);
   const prevFilterKeyRef = useRef<string>(filterKey);
   const prevViewModeRef = useRef<string>(viewMode);
+  const prevRowHeightRef = useRef<number>(rowHeight);
 
   const onPruneRef = useRef(onPruneSelection);
   onPruneRef.current = onPruneSelection;
@@ -460,13 +496,20 @@ export function useKineticCollectionLayout<T>({
     const moving = movingRowsRef.current;
     if (moving.size === 0) return;
     const mode = viewModeRef.current;
+    const rh = rowHeightRef.current;
     const isRtl = isRtlRef.current;
     const toRemove = drawRemoveScratchRef.current;
     toRemove.length = 0;
 
     moving.forEach((r) => {
-      applyRowStyles(r, mode, isRtl);
-      if (isRowAtRest(r) && r.lastApplied && !r.lastApplied.moving && r.lastApplied.mode === mode) {
+      applyRowStyles(r, mode, isRtl, rh);
+      if (
+        isRowAtRest(r) &&
+        r.lastApplied &&
+        !r.lastApplied.moving &&
+        r.lastApplied.mode === mode &&
+        r.lastApplied.rowHeight === rh
+      ) {
         toRemove.push(r);
       }
     });
@@ -590,7 +633,7 @@ export function useKineticCollectionLayout<T>({
       r.lastClipKey = '';
       r.lastDcTabIndex = null;
       r.lastApplied = null;
-      applyRowStyles(r, viewModeRef.current, isRtlRef.current);
+      applyRowStyles(r, viewModeRef.current, isRtlRef.current, rowHeightRef.current);
       if (!isRowAtRest(r)) {
         movingRowsRef.current.add(r);
       }
@@ -628,7 +671,7 @@ export function useKineticCollectionLayout<T>({
     const { minY, maxY, hasScroller } = getWindowBounds(0);
     if (!hasScroller) return;
 
-    const metaKey = `${itemsList.length}:${mode}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
+    const metaKey = `${itemsList.length}:${mode}:${rowHeightRef.current}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
     const visMinY = scrollTopRef.current;
     const visMaxY = visMinY + viewportHRef.current;
     const prevWin = mountedWindowRef.current;
@@ -842,7 +885,13 @@ export function useKineticCollectionLayout<T>({
       itemsByIdRef.current = byId;
       const matchingSet = new Set(matchingIds);
 
-      const { targets, totalHeight } = computeRowTargets(matchingIds, expanded, W, mode);
+      const { targets, totalHeight } = computeRowTargets(
+        matchingIds,
+        expanded,
+        W,
+        mode,
+        rowHeightRef.current
+      );
 
       if (rowsElRef.current) {
         rowsElRef.current.dataset.v = mode === 'grid' ? 'g' : 'l';
@@ -970,7 +1019,7 @@ export function useKineticCollectionLayout<T>({
             r.sh.snap();
           }
 
-          if (needsStyleApply(r, mode)) {
+          if (needsStyleApply(r, mode, rowHeightRef.current)) {
             movingRowsRef.current.add(r);
           }
 
@@ -1047,7 +1096,7 @@ export function useKineticCollectionLayout<T>({
         finalOrderedIds = mergedIds;
       }
 
-      const metaKey = `${itemsList.length}:${mode}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
+      const metaKey = `${itemsList.length}:${mode}:${rowHeightRef.current}:${openId ?? ''}:${focusedId ?? ''}:${expanded.size}`;
       mountedWindowRef.current = hasScroller
         ? {
             minY,
@@ -1186,6 +1235,8 @@ export function useKineticCollectionLayout<T>({
     prevFilterKeyRef.current = filterKey;
     const modeChanged = prevViewModeRef.current !== viewMode;
     prevViewModeRef.current = viewMode;
+    const rowHeightChanged = prevRowHeightRef.current !== rowHeight;
+    prevRowHeightRef.current = rowHeight;
 
     if (filterChanged) {
       onFilterChangeRef.current?.();
@@ -1194,8 +1245,8 @@ export function useKineticCollectionLayout<T>({
       }
     }
 
-    place(modeChanged);
-  }, [items, expandedIds, viewMode, filterKey, place, scrollContainerRef]);
+    place(modeChanged || rowHeightChanged);
+  }, [items, expandedIds, viewMode, rowHeight, filterKey, place, scrollContainerRef]);
 
   useEffect(() => {
     return () => {

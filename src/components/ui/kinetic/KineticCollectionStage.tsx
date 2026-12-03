@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from 'react';
+import React, { useRef, useCallback, useLayoutEffect } from 'react';
 import { Check } from 'lucide-react';
 import {
   EmptyState,
@@ -8,8 +8,9 @@ import {
 import { KineticRow, KineticRowData } from './KineticRow';
 import { KineticRowFanAction } from './KineticRowFan';
 import { KineticDetailAction } from './KineticDetailIsland';
-import { useKineticCollectionLayout } from './useKineticCollectionLayout';
+import { useKineticCollectionLayout, getRowHeightForDensity } from './useKineticCollectionLayout';
 import { KineticEmptyStateMotion } from './KineticEmptyStateMotion';
+import { useAtriumSelector } from '../../../services/store';
 
 const EMPTY_DETAIL_ACTIONS: KineticDetailAction[] = [];
 
@@ -89,6 +90,10 @@ function KineticCollectionStageInner<T>({
   const internalScrollRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = externalScrollRef || internalScrollRef;
   const rowsElRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const density = useAtriumSelector((s) => s.density || 'default');
+  const rowHeight = getRowHeightForDensity(density);
 
   const handleFilterScrollReset = useCallback(() => {
     const scr = scrollContainerRef.current;
@@ -100,6 +105,7 @@ function KineticCollectionStageInner<T>({
     keyExtractor,
     expandedIds,
     viewMode,
+    rowHeight,
     filterKey,
     rowsElRef,
     scrollContainerRef,
@@ -107,6 +113,24 @@ function KineticCollectionStageInner<T>({
     onPruneSelection,
     onFilterChange: handleFilterScrollReset,
   });
+
+  // Preserve identity header offset across transient empty states (e.g. search returning 0 rows)
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const rowsEl = rowsElRef.current;
+    if (!stage || !rowsEl || renderedRows.length === 0) return;
+    const whoEl = rowsEl.querySelector('.row .who');
+    if (!whoEl) return;
+    let offset = '0px';
+    if (whoEl.querySelector('.av') || whoEl.querySelector('.w-10')) {
+      offset = 'calc(var(--av-table, 40px) + var(--av-to-text, 12px))';
+    } else if (whoEl.querySelector('.w-9')) {
+      offset = whoEl.querySelector('.gap-2') ? '44px' : '48px';
+    } else if (whoEl.querySelector('.w-8')) {
+      offset = whoEl.querySelector('.gap-3') ? '44px' : '40px';
+    }
+    stage.style.setProperty('--th-id-fallback', offset);
+  }, [renderedRows.length]);
 
   const selectedCount = selectedIds.size;
   const totalCount = items.length;
@@ -165,7 +189,7 @@ function KineticCollectionStageInner<T>({
         />
       </button>
 
-      {columns.slice(0, 5).map((col) => {
+      {columns.slice(0, 5).map((col, idx) => {
         const isOn = sortBy === col.key;
         const isSortable = col.sortable !== false;
         return (
@@ -174,6 +198,7 @@ function KineticCollectionStageInner<T>({
             type="button"
             data-no-liquid="true"
             data-k={col.key}
+            data-col-slot={idx === 0 ? 'identity' : undefined}
             data-on={isOn ? 'true' : undefined}
             tabIndex={viewMode === 'grid' ? -1 : 0}
             disabled={!isSortable}
@@ -214,6 +239,7 @@ function KineticCollectionStageInner<T>({
     <div className="w-full">
       <div className="w-full members-x-wrap">
         <div
+          ref={stageRef}
           className={`w-full flex flex-col gap-[var(--row-gap,8px)] h-[560px] sm:h-[702px] relative ${
             viewMode === 'list' && showRowsStage ? 'min-w-[980px]' : 'min-w-0'
           }`}
@@ -244,6 +270,7 @@ function KineticCollectionStageInner<T>({
                     key={rowId}
                     row={rowData}
                     viewMode={viewMode}
+                    rowHeight={rowHeight}
                     isSelected={selectedIds.has(rowId)}
                     isOpen={openItemId === rowId}
                     isExpanded={expandedIds.has(rowId)}

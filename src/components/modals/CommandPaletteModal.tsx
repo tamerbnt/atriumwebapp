@@ -424,7 +424,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: actionCategoryLabel,
       icon: <Layout size={15} />,
       onSelect: () => {
-        setDensity(density === 'compact' ? 'default' : 'compact');
+        setDensity(
+          density === 'compact'
+            ? 'default'
+            : density === 'default'
+            ? 'comfortable'
+            : 'compact'
+        );
         onClose();
       },
     });

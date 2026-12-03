@@ -20,7 +20,7 @@ export type BusinessCategory =
 
 export type SupportedLanguage = 'en' | 'fr' | 'ar';
 export type AppTheme = 'light' | 'dark';
-export type AppDensity = 'default' | 'compact';
+export type AppDensity = 'compact' | 'default' | 'comfortable';
 
 export type MemberStatus =
   | 'Active'

@@ -1,10 +1,22 @@
 import React, { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react';
-import { SlidersHorizontal, ChevronDown, List, LayoutGrid, Calendar, X } from 'lucide-react';
+import {
+  SlidersHorizontal,
+  ChevronDown,
+  List,
+  LayoutGrid,
+  Calendar,
+  X,
+  Rows2,
+  Rows3,
+  Rows4,
+} from 'lucide-react';
 import { Seek } from '../Seek';
 import { LiveSegmentedControl, SegmentedOption } from '../live/LiveSegmentedControl';
 import { LiquidButton } from '@/atrium/core';
 import { ScreenPodBridgeContext } from './ScreenPod';
 import { ListAdvancedMenuButton } from './ListAdvancedMenuButton';
+import { setDensityAction, useAtriumSelector } from '../../../services/store';
+import type { AppDensity } from '../../../types/index';
 
 export interface ActiveFilterChip {
   key: string;
@@ -33,6 +45,7 @@ export interface ScreenCollectionToolbarProps {
   onViewModeChange: (mode: 'list' | 'grid' | 'calendar') => void;
   showViewToggle?: boolean;
   showCalendarToggle?: boolean;
+  showRowSizeToggle?: boolean;
   onExport?: () => void | Promise<void>;
   exportTooltip?: string;
   extraTrailingControls?: React.ReactNode;
@@ -66,12 +79,50 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
   onViewModeChange,
   showViewToggle = true,
   showCalendarToggle = false,
+  showRowSizeToggle = true,
   onExport,
   exportTooltip,
   extraTrailingControls,
   activeChips = [],
   onResetAllFilters,
 }) => {
+  const density = useAtriumSelector((s) => s.density || 'default');
+
+  const densityOptions = useMemo<SegmentedOption[]>(() => {
+    const compactLabel = language === 'ar' ? 'صفوف مكثفة' : language === 'fr' ? 'Lignes compactes' : 'Compact rows';
+    const defaultLabel = language === 'ar' ? 'صفوف قياسية' : language === 'fr' ? 'Lignes standard' : 'Default rows';
+    const comfortableLabel = language === 'ar' ? 'صفوف مريحة' : language === 'fr' ? 'Lignes confortables' : 'Comfortable rows';
+    return [
+      {
+        value: 'compact',
+        icon: <Rows4 className="w-4 h-4" strokeWidth={1.6} />,
+        tooltip: compactLabel,
+        'aria-label': compactLabel,
+      },
+      {
+        value: 'default',
+        icon: <Rows3 className="w-4 h-4" strokeWidth={1.6} />,
+        tooltip: defaultLabel,
+        'aria-label': defaultLabel,
+      },
+      {
+        value: 'comfortable',
+        icon: <Rows2 className="w-4 h-4" strokeWidth={1.6} />,
+        tooltip: comfortableLabel,
+        'aria-label': comfortableLabel,
+      },
+    ];
+  }, [language]);
+
+  const densityAriaLabel =
+    language === 'ar' ? 'حجم الصفوف' : language === 'fr' ? 'Taille des lignes' : 'Row size';
+
+  const handleDensityChange = useCallback((val: string) => {
+    if (val === 'compact' || val === 'default' || val === 'comfortable') {
+      setDensityAction(val as AppDensity);
+    }
+  }, []);
+
   const viewSwitcherOptions = useMemo(() => {
     const opts: SegmentedOption[] = [
       { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': 'List View' },
@@ -297,8 +348,18 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             </div>
           )}
 
-          {/* 4 & 5. View Switcher + Liquid Export Button */}
+          {/* 4 & 5. Row Size Switcher + View Switcher + Liquid Export Button */}
           <div className="flex items-center gap-2 shrink-0">
+            {showRowSizeToggle && viewMode === 'list' && (
+              <LiveSegmentedControl
+                size="md"
+                className="seg-surface-white"
+                options={densityOptions}
+                value={density}
+                onValueChange={handleDensityChange}
+                aria-label={densityAriaLabel}
+              />
+            )}
             {showViewToggle && (
               <LiveSegmentedControl
                 size="md"

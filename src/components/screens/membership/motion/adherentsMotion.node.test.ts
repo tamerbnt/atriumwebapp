@@ -7,6 +7,10 @@ import {
 import {
   clamp,
   ROW_H,
+  ROW_H_COMPACT,
+  ROW_H_DEFAULT,
+  ROW_H_COMFORTABLE,
+  getRowHeightForDensity,
   ROW_G,
   ROW_DH,
   ROW_B,
@@ -139,6 +143,20 @@ describe('Adherents Spring Engine & Geometry Math', () => {
     assert.deepEqual(gridLayout.targets.get('c'), { x: 816, y: 0, w: 400, h: CARD_H, eTarget: 0 });
     assert.deepEqual(gridLayout.targets.get('d'), { x: 0, y: CARD_H + ROW_G, w: 400, h: CARD_H, eTarget: 0 });
     assert.equal(gridLayout.totalHeight, 2 * (CARD_H + ROW_G));
+
+    assert.equal(ROW_H_COMPACT, 56);
+    assert.equal(ROW_H_DEFAULT, 64);
+    assert.equal(ROW_H_COMFORTABLE, 80);
+    assert.equal(getRowHeightForDensity('compact'), 56);
+    assert.equal(getRowHeightForDensity('comfortable'), 80);
+
+    const comfortableLayout = computeRowTargets(['a', 'b'], new Set(['a']), 1200, 'list', ROW_H_COMFORTABLE);
+    assert.equal(comfortableLayout.targets.get('a')?.h, 80);
+    assert.equal(comfortableLayout.targets.get('b')?.y, 80 + ROW_G + ROW_DH + ROW_G);
+    assert.equal(
+      computeRowVisualGeometry(100, 100, 1200, ROW_H_COMFORTABLE, 'list', ROW_H_COMFORTABLE).detailTop,
+      80 + ROW_G
+    );
   });
 
   it('computes exact detail island geometry matching Section E formulas', () => {

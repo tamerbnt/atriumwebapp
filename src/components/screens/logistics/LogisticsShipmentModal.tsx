@@ -400,7 +400,8 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
           {zoneResolution.isUnknownWilaya && (
             <div
               data-sq="ctl"
-              className="flex items-start gap-2.5 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 t-cap"
+              data-sq-border="solid"
+              className="flex items-start gap-2.5 p-3 bg-amber-50 dark:bg-amber-950/30 border-0 [--sq-stroke:#FDE68A] dark:[--sq-stroke:rgba(146,64,14,0.6)] text-amber-800 dark:text-amber-300 t-cap"
             >
               <AlertCircle size={16} className="shrink-0 mt-0.5" />
               <span>

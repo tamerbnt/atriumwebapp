@@ -216,7 +216,7 @@
   background: var(--pod);
   border: 0;
   border-radius: var(--r-tile-lg, 15px);
-  --sq-stroke: var(--sq-stroke-ctl, transparent);
+  --sq-stroke: var(--sq-css-ctl, var(--sq-stroke-ctl, transparent));
   pointer-events: none;
 }
 
@@ -341,7 +341,7 @@
 .es-btn--secondary {
   background: var(--pod);
   color: var(--ink);
-  --sq-stroke: var(--sq-stroke-ctl, transparent);
+  --sq-stroke: var(--sq-css-ctl, var(--sq-stroke-ctl, transparent));
 }
 
 :where([data-theme='dark'], [data-atrium-theme='dark'], .dark) .es-btn--secondary {

@@ -38,6 +38,9 @@ import {
   Lock,
   Sliders,
   Smartphone,
+  Rows2,
+  Rows3,
+  Rows4,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -64,6 +67,7 @@ import { AuditLogViewerModal } from '../modals/AuditLogViewerModal';
 import { validateVoucherCode } from '../../utils/rules';
 import { LabelInput } from '../ui/LabelInput';
 import { Button, LiquidButton, Toggle } from '@/atrium/core';
+import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { AtriumButton } from '../ui/AtriumButton';
 import { t, getSystemDefaultLanguage, SUPPORTED_LANGUAGES } from '../../utils/i18n';
 import { useSkeletonLoading } from '../../hooks/useSkeletonLoading';
@@ -973,6 +977,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <span className="px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center rounded-full t-small bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
                     {density === 'compact'
                       ? (language === 'ar' ? 'مكثف' : language === 'fr' ? 'Compact' : 'Compact')
+                      : density === 'comfortable'
+                      ? (language === 'ar' ? 'مريح' : language === 'fr' ? 'Confortable' : 'Comfortable')
                       : (language === 'ar' ? 'قياسي' : language === 'fr' ? 'Standard' : 'Standard')}
                   </span>
                 </div>
@@ -981,36 +987,54 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     ? 'التحكم في كثافة الجداول وسلوك الشريط العلوي عند التمرير'
                     : language === 'fr'
                     ? 'Densité des tableaux et masquage automatique de la barre lors du défilement'
-                    : 'Control compact workspace density and top bar scroll auto-hide behavior'}
+                    : 'Control workspace list density and top bar scroll auto-hide behavior'}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Compact Mode Toggle (Section 12) */}
+          {/* 3-Tier Row Density Selector */}
           <div className="sq-elev-card">
-            <div data-sq="card" className="flex items-center justify-between p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt">
+            <div data-sq="card" className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt">
               <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                 <div data-sq="ctl-sm" data-sq-border="none" className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center">
                   <Layout size={16} strokeWidth={1.5} />
                 </div>
                 <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
                   <div className="t-card text-[var(--text-1)] dark:text-white">
-                    {language === 'ar' ? 'الوضع المكثف (1280px)' : language === 'fr' ? 'Mode compact' : 'Compact Mode'}
+                    {language === 'ar' ? 'حجم وكثافة الصفوف' : language === 'fr' ? 'Densité des lignes' : 'Row Density'}
                   </div>
                   <div className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
                     {density === 'compact'
-                      ? (language === 'ar' ? 'صفوف 56px، بطاقات 16px، حاوية 8px' : language === 'fr' ? 'Lignes 56 px, cartes 16 px, groupe 8 px' : 'Rows 56px, cards 16px, pod 8px')
-                      : (language === 'ar' ? 'كثافة قياسية (صفوف 64px، بطاقات 20px)' : language === 'fr' ? 'Densité standard (lignes 64 px, cartes 20 px)' : 'Default spacing (rows 64px, cards 20px)')}
+                      ? (language === 'ar' ? 'مكثف: صفوف 56px، بطاقات 16px' : language === 'fr' ? 'Compact : lignes 56 px, cartes 16 px' : 'Compact: rows 56px, cards 16px')
+                      : density === 'comfortable'
+                      ? (language === 'ar' ? 'مريح: صفوف 80px، تباعد أوسع' : language === 'fr' ? 'Confortable : lignes 80 px, espacement large' : 'Comfortable: rows 80px, generous spacing')
+                      : (language === 'ar' ? 'قياسي: صفوف 64px، بطاقات 20px' : language === 'fr' ? 'Standard : lignes 64 px, cartes 20 px' : 'Default: rows 64px, cards 20px')}
                   </div>
                 </div>
               </div>
-              <Toggle
-                aria-label="Toggle Compact Mode"
-                checked={density === 'compact'}
-                onCheckedChange={(checked) => {
-                  setDensity(checked ? 'compact' : 'default');
-                }}
+              <LiveSegmentedControl
+                size="md"
+                aria-label={language === 'ar' ? 'حجم الصفوف' : language === 'fr' ? 'Taille des lignes' : 'Row size'}
+                value={density}
+                onValueChange={(val) => setDensity(val as 'compact' | 'default' | 'comfortable')}
+                options={[
+                  {
+                    value: 'compact',
+                    label: language === 'ar' ? 'مكثف' : 'Compact',
+                    icon: <Rows4 size={14} strokeWidth={1.75} />,
+                  },
+                  {
+                    value: 'default',
+                    label: language === 'ar' ? 'قياسي' : 'Standard',
+                    icon: <Rows3 size={14} strokeWidth={1.75} />,
+                  },
+                  {
+                    value: 'comfortable',
+                    label: language === 'ar' ? 'مريح' : language === 'fr' ? 'Confortable' : 'Comfortable',
+                    icon: <Rows2 size={14} strokeWidth={1.75} />,
+                  },
+                ]}
               />
             </div>
           </div>

@@ -31,6 +31,7 @@
 
 .root[data-sq]:not([data-sq='none']) {
   --sq-b-inset: -1px;
+  overflow: visible;
 }
 
 .root[data-atr-size='sm'] {

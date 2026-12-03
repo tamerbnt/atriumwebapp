@@ -6,7 +6,7 @@ import {
   KineticDetailAction,
   KineticDetailColumn,
 } from './KineticDetailIsland';
-import { KineticRowDomRefs } from './useKineticCollectionLayout';
+import { KineticRowDomRefs, ROW_H } from './useKineticCollectionLayout';
 
 export type KineticStatusVariant =
   | 'active'
@@ -49,6 +49,7 @@ export type KineticRowMeta = Partial<KineticRowData>;
 export interface KineticRowProps {
   row: KineticRowData;
   viewMode?: 'list' | 'grid';
+  rowHeight?: number;
   isSelected?: boolean;
   isOpen?: boolean;
   isExpanded?: boolean;
@@ -172,6 +173,7 @@ export function inferStatusVariant(statusText: string): KineticStatusVariant {
 const KineticRowInner: React.FC<KineticRowProps> = ({
   row,
   viewMode = 'list',
+  rowHeight = ROW_H,
   isSelected = false,
   isOpen = false,
   isExpanded = false,
@@ -267,6 +269,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
       <KineticDetailIsland
         detRef={detRef}
         dcRef={dcRef}
+        rowHeight={rowHeight}
         renderContent={shouldRenderDetail}
         column1={row.detailCol1}
         column2={row.detailCol2}
@@ -328,7 +331,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
                     e.stopPropagation();
                     onOpenDetails?.(rowIdStr, e.currentTarget);
                   }}
-                  className="nm border-0 bg-transparent p-0 text-left rtl:text-right t-label font-semibold text-[var(--text-1)] dark:text-white hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] truncate cursor-pointer"
+                  className="nm border-0 bg-transparent p-0 text-left rtl:text-right t-label font-bold text-[var(--text-1)] dark:text-white hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] truncate cursor-pointer"
                 >
                   {row.title}
                 </button>
@@ -441,6 +444,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
 
 export function areRowPropsEqual(prev: KineticRowProps, next: KineticRowProps): boolean {
   if (prev.viewMode !== next.viewMode) return false;
+  if (prev.rowHeight !== next.rowHeight) return false;
   if (prev.isSelected !== next.isSelected) return false;
   if (prev.isOpen !== next.isOpen) return false;
   if (prev.isExpanded !== next.isExpanded) return false;

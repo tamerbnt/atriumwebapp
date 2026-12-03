@@ -3,11 +3,23 @@
  * Zero DOM / React dependencies — directly unit-testable in Node (`node:test` / Vitest).
  */
 
-export const ROW_H = 64;
+import type { AppDensity } from '../../../types/index';
+
+export const ROW_H_COMPACT = 56;
+export const ROW_H_DEFAULT = 64;
+export const ROW_H_COMFORTABLE = 80;
+
+export const ROW_H = ROW_H_DEFAULT;
 export const ROW_G = 8;
 export const ROW_DH = 150;
 export const ROW_B = 40;
 export const CARD_H = 172;
+
+export function getRowHeightForDensity(density?: AppDensity | string | null): number {
+  if (density === 'compact') return ROW_H_COMPACT;
+  if (density === 'comfortable') return ROW_H_COMFORTABLE;
+  return ROW_H_DEFAULT;
+}
 
 export const TUNES = {
   rowPresence: 24,
@@ -46,7 +58,8 @@ export function computeRowTargets(
   ids: readonly string[],
   expandedSet: ReadonlySet<string>,
   containerWidth: number,
-  viewMode: 'list' | 'grid' | 'l' | 'g'
+  viewMode: 'list' | 'grid' | 'l' | 'g',
+  rowHeight = ROW_H
 ): { targets: Map<string, RowTargetPlacement>; totalHeight: number } {
   const W = Math.max(300, containerWidth || 1200);
   const cw = (W - 2 * ROW_G) / 3;
@@ -60,12 +73,12 @@ export function computeRowTargets(
     if (isList) {
       const exp = expandedSet.has(id);
       const yy = y;
-      y += ROW_H + ROW_G + (exp ? ROW_DH + ROW_G : 0);
+      y += rowHeight + ROW_G + (exp ? ROW_DH + ROW_G : 0);
       targets.set(id, {
         x: 0,
         y: yy,
         w: W,
-        h: ROW_H,
+        h: rowHeight,
         eTarget: exp ? 100 : 0,
       });
     } else {
@@ -110,9 +123,11 @@ export function computeRowVisualGeometry(
   eX: number,
   w: number,
   h: number,
-  viewMode: 'list' | 'grid' | 'l' | 'g'
+  viewMode: 'list' | 'grid' | 'l' | 'g',
+  rowHeight = ROW_H
 ): RowVisualGeometry {
   const isList = viewMode === 'l' || viewMode === 'list';
+  const baseRowH = isList ? rowHeight : ROW_H;
   const p = pX / 100;
   const qv = clamp(p, 0, 1.05);
   const e = clamp(eX / 100, 0, 1.1);
@@ -125,12 +140,12 @@ export function computeRowVisualGeometry(
 
   const islandVisible = isList && e >= 0.01;
   const islandLeft = (w - 14 - ROW_B) * (1 - e);
-  const islandTop = (ROW_H / 2 - ROW_B / 2) * (1 - e) + (ROW_H + ROW_G) * e;
+  const islandTop = (baseRowH / 2 - ROW_B / 2) * (1 - e) + (baseRowH + ROW_G) * e;
   const islandWidth = Math.max(0, ROW_B + (w - ROW_B) * e);
   const islandHeight = Math.max(0, ROW_B + (ROW_DH - ROW_B) * e);
   const islandRadius = 19 - 3 * e;
 
-  const detailTop = ROW_H + ROW_G;
+  const detailTop = baseRowH + ROW_G;
   const detailHeight = ROW_DH;
   const detailOpacity = clamp((e - 0.55) / 0.35, 0, 1);
   const detailInteractive = isList && detailOpacity > 0.6;
