@@ -1,6 +1,7 @@
 import { StaffMember, BusinessCategory } from '../types/index';
 import { validateCcpAccount } from './algerianPtt';
 import { calculateCcpKey } from './logisticsRules';
+import { getRoleDefinition, normalizeCategoryKey } from './roleCatalog';
 
 export interface StaffValidationResult {
   isValid: boolean;
@@ -14,6 +15,29 @@ export function normalizePhone(phone: string): string {
   return (phone || '').replace(/[\s\-\(\)\+]/g, '');
 }
 
+const PRIMARY_EXECUTIVE_KEYS = new Set([
+  'owner',
+  'gerant',
+  'directeur_general',
+  'admin',
+  'direction',
+  'agency_director',
+  'agencydirector',
+  'avocat_associe',
+  'notaire_titulaire',
+  'expert_comptable',
+  'managing_partner',
+  'medecin_chef',
+]);
+
+function isPrimaryExecutiveRoleString(role: string | undefined | null): boolean {
+  const r = (role || '').toString().toLowerCase().trim().replace(/[\s-]+/g, '_');
+  if (!r) return false;
+  if (PRIMARY_EXECUTIVE_KEYS.has(r)) return true;
+  const compact = r.replace(/[^a-z0-9]/g, '');
+  return compact === 'medecinchef' || compact === 'agencydirector' || compact === 'managingpartner';
+}
+
 /**
  * Checks if a staff member is the sole active Owner in the facility/business.
  */
@@ -21,15 +45,13 @@ export function isSoleActiveOwner(staffId: string, staffList: StaffMember[]): bo
   const target = staffList.find((s) => s.id === staffId);
   if (!target) return false;
 
-  const isOwner =
-    (target.role || '').toLowerCase() === 'owner' ||
-    target.roleRank === 8;
+  const isOwner = isPrimaryExecutiveRoleString(target.role) || target.roleRank === 8;
 
   if (!isOwner) return false;
 
   const otherActiveOwners = staffList.filter((s) => {
     if (s.id === staffId) return false;
-    const sIsOwner = (s.role || '').toLowerCase() === 'owner' || s.roleRank === 8;
+    const sIsOwner = isPrimaryExecutiveRoleString(s.role) || s.roleRank === 8;
     const sIsActive = s.isActive && s.status !== 'terminated';
     return sIsOwner && sIsActive;
   });
@@ -127,22 +149,7 @@ export function validateStaffCredentials(
 }
 
 export function normalizeBusinessCategory(category: BusinessCategory | string | undefined): string {
-  const c = (category || '').toString().trim();
-  switch (c) {
-    case 'legal_firm':
-    case 'legal_notary':
-      return 'legal_accounting';
-    case 'logistics_courier':
-      return 'logistics_delivery';
-    case 'contractor_construction':
-      return 'construction_contractor';
-    case 'pos_retail':
-      return 'pos_inventory';
-    case 'agriculture_livestock':
-      return 'agriculture_farming';
-    default:
-      return c || 'pos_inventory';
-  }
+  return normalizeCategoryKey(category);
 }
 
 export function normalizeOperationalRole(role: string | undefined): string {
@@ -229,99 +236,79 @@ export function hydrateCurrentUserSafe<
 
 /**
  * Strict RBAC Access Check for Staff & Workforce Screen.
- * 
- * - Dual-role categories (Gym, Salon, Retail POS, Education, Freelance):
- *   ONLY the Owner is allowed to see the screen and create/manage staff.
- * 
- * - Multi-role categories (BTP, Medical, Agency, Garage, Logistics, Manufacturing, Legal, Agriculture, Trading, Real Estate):
- *   Owner AND team-management operational roles are authorized to access and manage staff.
  */
 export function canAccessStaffScreen(category: BusinessCategory | string, userRole: string | undefined): boolean {
   if (!userRole) return false;
   const canonicalCategory = normalizeBusinessCategory(category);
   const role = normalizeOperationalRole(userRole).toLowerCase();
 
-  // Owners always have full access across every single category
-  if (role === 'owner' || role === 'gerant' || role === 'directeur_general' || role === 'admin') {
+  // Primary owners & executive leads always have full access across every single category
+  if (isPrimaryExecutiveRoleString(role)) {
     return true;
   }
 
-  // Simple Dual-Role Categories: ONLY the Owner can access! Regular staff/cashiers are locked out.
-  const dualRoleCategories = [
-    'membership_session',
-    'appointment_service',
-    'pos_inventory',
-    'education_cohort',
-    'freelance_solo',
-  ];
-
-  if (dualRoleCategories.includes(canonicalCategory)) {
-    return false;
+  // Consult unified size-aware role catalog first
+  const roleDef = getRoleDefinition(canonicalCategory, role);
+  if (roleDef) {
+    return Boolean(roleDef.isExecutive || roleDef.canAccessStaff);
   }
 
-  // Multi-Role Categories: Team management roles can also access
-  const authorizedManagementRolesByCategory: Record<string, string[]> = {
-    project_milestone: ['manager', 'agencydirector', 'projectmanager', 'directeur_agence', 'chef_projet', 'direction', 'rh'],
-    medical_clinic: ['manager', 'doctor', 'medecinchef', 'medecin_chef', 'cadre_sante', 'surveillant_general'],
-    auto_garage: ['manager', 'chefatelier', 'chef_atelier', 'responsable_service'],
-    real_estate: ['manager', 'director', 'directeur_agence', 'directeur_commercial', 'direction'],
-    manufacturing_production: ['manager', 'productionmanager', 'chefproduction', 'responsable_production', 'chef_atelier'],
-    legal_accounting: ['partner', 'associate', 'avocat_associe', 'notaire_titulaire', 'expert_comptable', 'premier_clerc'],
-    logistics_delivery: ['manager', 'fleetmanager', 'dispatcher', 'responsable_flotte', 'chef_quai'],
-    construction_contractor: ['manager', 'conducteurtravaux', 'chefchantier', 'conducteur_travaux', 'chef_chantier', 'conducteur'],
-    agriculture_farming: ['manager', 'chefexploitation', 'chefculture', 'chef_exploitation', 'chef_culture', 'regisseur'],
-    trading_commercial: ['manager', 'directeurcommercial', 'directeur_commercial', 'responsable_depot', 'chef_ventes'],
-    rental_booking: ['manager', 'regisseur_general', 'coordinateur_site'],
+  // Fallback for legacy unmapped titles
+  const legacyAllowedByCategory: Record<string, string[]> = {
+    membership_session: ['club_manager', 'branch_manager'],
+    appointment_service: ['salon_manager', 'branch_director'],
+    pos_inventory: ['shift_supervisor', 'branch_manager'],
+    education_cohort: ['pedagogical_coordinator', 'campus_director'],
+    project_milestone: ['manager', 'agencydirector', 'projectmanager', 'directeur_agence', 'chef_projet', 'direction', 'rh', 'account_director'],
+    medical_clinic: ['manager', 'doctor', 'medecinchef', 'medecin_chef', 'cadre_sante', 'surveillant_general', 'branch_medical_director'],
+    auto_garage: ['manager', 'chefatelier', 'chef_atelier', 'responsable_service', 'branch_manager'],
+    real_estate: ['manager', 'director', 'directeur_agence', 'directeur_commercial', 'commercial_director', 'branch_director', 'direction'],
+    manufacturing_production: ['manager', 'productionmanager', 'chefproduction', 'responsable_production', 'chef_atelier', 'plant_director'],
+    legal_accounting: ['partner', 'associate', 'avocat_associe', 'notaire_titulaire', 'expert_comptable', 'managing_partner', 'premier_clerc'],
+    logistics_delivery: ['manager', 'fleetmanager', 'dispatcher', 'dispatcher_desk', 'responsable_flotte', 'chef_quai', 'wilaya_hub_manager', 'fleet_manager'],
+    construction_contractor: ['manager', 'conducteurtravaux', 'chefchantier', 'conducteur_travaux', 'chef_chantier', 'conducteur', 'directeur_travaux'],
+    agriculture_farming: ['manager', 'chefexploitation', 'chefculture', 'chef_exploitation', 'chef_culture', 'regisseur', 'regisseur_domaine'],
+    trading_commercial: ['manager', 'directeurcommercial', 'directeur_commercial', 'responsable_depot', 'chef_ventes', 'branch_depot_manager'],
+    rental_booking: ['manager', 'booking_manager', 'regisseur_general', 'coordinateur_site', 'branch_manager'],
   };
 
-  const allowedRoles = authorizedManagementRolesByCategory[canonicalCategory] || ['manager'];
-  return allowedRoles.some((r) => role.includes(r));
+  const allowedRoles = legacyAllowedByCategory[canonicalCategory] || [];
+  return allowedRoles.some((r) => role === r || role.replace(/[^a-z0-9]/g, '') === r.replace(/[^a-z0-9]/g, ''));
 }
 
 /**
  * Checks if the current viewer is authorized to create or edit staff members.
- * Enforces owner-only authority in simple dual-role categories, and allows operational team leads in multi-role categories.
  */
 export function canCreateStaff(category: BusinessCategory | string, userRole: string | undefined): boolean {
   if (!userRole) return false;
   const canonicalCategory = normalizeBusinessCategory(category);
   const role = normalizeOperationalRole(userRole).toLowerCase();
 
-  // Owners, Gerants, and Admins always have creation authority
-  if (role === 'owner' || role === 'gerant' || role === 'directeur_general' || role === 'admin') {
+  if (isPrimaryExecutiveRoleString(role)) {
     return true;
   }
 
-  // Simple Dual-Role Categories: ONLY the Owner can create/edit staff
-  const dualRoleCategories = [
-    'membership_session',
-    'appointment_service',
-    'pos_inventory',
-    'education_cohort',
-    'freelance_solo',
-  ];
-
-  if (dualRoleCategories.includes(canonicalCategory)) {
-    return false;
+  const roleDef = getRoleDefinition(canonicalCategory, role);
+  if (roleDef) {
+    return Boolean(roleDef.isExecutive || roleDef.canCreateStaff);
   }
 
-  // Multi-Role Categories: Specific management roles authorized to create/edit staff
-  const authorizedCreationRolesByCategory: Record<string, string[]> = {
+  const legacyCreationRolesByCategory: Record<string, string[]> = {
     project_milestone: ['manager', 'agencydirector', 'projectmanager', 'directeur_agence', 'chef_projet', 'direction', 'rh'],
-    medical_clinic: ['manager', 'doctor', 'medecinchef', 'medecin_chef'],
-    auto_garage: ['manager', 'chefatelier', 'chef_atelier'],
-    real_estate: ['manager', 'director', 'directeur_agence', 'directeur_commercial', 'direction'],
-    manufacturing_production: ['manager', 'productionmanager', 'chefproduction', 'responsable_production', 'chef_atelier'],
-    legal_accounting: ['partner', 'associate', 'avocat_associe', 'notaire_titulaire', 'expert_comptable'],
-    logistics_delivery: ['manager', 'fleetmanager', 'dispatcher', 'responsable_flotte', 'chef_quai'],
-    construction_contractor: ['manager', 'conducteurtravaux', 'conducteur_travaux', 'conducteur'],
-    agriculture_farming: ['manager', 'chefexploitation', 'chefculture', 'chef_exploitation', 'chef_culture', 'regisseur'],
-    trading_commercial: ['manager', 'directeurcommercial', 'directeur_commercial'],
-    rental_booking: ['manager', 'regisseur_general'],
+    medical_clinic: ['manager', 'doctor', 'medecinchef', 'medecin_chef', 'branch_medical_director'],
+    auto_garage: ['manager', 'chefatelier', 'chef_atelier', 'branch_manager'],
+    real_estate: ['manager', 'director', 'directeur_agence', 'directeur_commercial', 'commercial_director', 'branch_director', 'direction'],
+    manufacturing_production: ['manager', 'productionmanager', 'chefproduction', 'responsable_production', 'chef_atelier', 'plant_director'],
+    legal_accounting: ['partner', 'associate', 'avocat_associe', 'notaire_titulaire', 'expert_comptable', 'managing_partner'],
+    logistics_delivery: ['manager', 'fleetmanager', 'dispatcher', 'dispatcher_desk', 'responsable_flotte', 'chef_quai', 'wilaya_hub_manager'],
+    construction_contractor: ['manager', 'conducteurtravaux', 'conducteur_travaux', 'conducteur', 'directeur_travaux'],
+    agriculture_farming: ['manager', 'chefexploitation', 'chefculture', 'chef_exploitation', 'chef_culture', 'regisseur', 'regisseur_domaine'],
+    trading_commercial: ['manager', 'directeurcommercial', 'directeur_commercial', 'branch_depot_manager'],
+    rental_booking: ['manager', 'booking_manager', 'regisseur_general', 'branch_manager'],
   };
 
-  const allowed = authorizedCreationRolesByCategory[canonicalCategory] || [];
-  return allowed.some((r) => role.includes(r));
+  const allowed = legacyCreationRolesByCategory[canonicalCategory] || [];
+  return allowed.some((r) => role === r || role.replace(/[^a-z0-9]/g, '') === r.replace(/[^a-z0-9]/g, ''));
 }
 
 /**
@@ -344,6 +331,10 @@ export function getEffectiveUserRole(
     activeAppointmentRole?: string;
     activePosRole?: string;
     activeEducationRole?: string;
+    activeTradingRole?: string;
+    activeMedicalRole?: string;
+    activeRentalRole?: string;
+    activeFreelanceRole?: string;
   }
 ): string {
   const canonicalCategory = normalizeBusinessCategory(category);
@@ -353,18 +344,22 @@ export function getEffectiveUserRole(
     case 'membership_session':
       if (state.activeMembershipRole === 'staff') return 'Staff';
       if (state.activeMembershipRole === 'owner') return userRole || 'Owner';
+      if (state.activeMembershipRole) return normalizeOperationalRole(state.activeMembershipRole);
       return userRole || 'Staff';
     case 'appointment_service':
       if (state.activeAppointmentRole === 'staff') return 'Staff';
       if (state.activeAppointmentRole === 'owner') return userRole || 'Owner';
+      if (state.activeAppointmentRole) return normalizeOperationalRole(state.activeAppointmentRole);
       return userRole || 'Staff';
     case 'pos_inventory':
       if (state.activePosRole === 'staff') return 'Staff';
       if (state.activePosRole === 'owner') return userRole || 'Owner';
+      if (state.activePosRole) return normalizeOperationalRole(state.activePosRole);
       return userRole || 'Staff';
     case 'education_cohort':
       if (state.activeEducationRole === 'staff') return 'Staff';
       if (state.activeEducationRole === 'owner') return userRole || 'Owner';
+      if (state.activeEducationRole) return normalizeOperationalRole(state.activeEducationRole);
       return userRole || 'Staff';
     case 'auto_garage':
       return normalizeOperationalRole(state.activeGarageRole) || userRole || 'Staff';
@@ -382,10 +377,14 @@ export function getEffectiveUserRole(
       return normalizeOperationalRole(state.activeRealEstateRole) || userRole || 'Staff';
     case 'project_milestone':
       return normalizeOperationalRole(state.activePmRole) || userRole || 'Staff';
-    case 'freelance_solo':
     case 'trading_commercial':
-    case 'rental_booking':
+      return normalizeOperationalRole(state.activeTradingRole) || userRole || 'Staff';
     case 'medical_clinic':
+      return normalizeOperationalRole(state.activeMedicalRole) || userRole || 'Staff';
+    case 'rental_booking':
+      return normalizeOperationalRole(state.activeRentalRole) || userRole || 'Staff';
+    case 'freelance_solo':
+      return normalizeOperationalRole(state.activeFreelanceRole) || userRole || 'Staff';
     default:
       return userRole || 'Staff';
   }
@@ -393,12 +392,11 @@ export function getEffectiveUserRole(
 
 /**
  * Checks if the current viewer is authorized to view confidential compensation and bank data (Salary, CCP).
- * Redacted for team managers/leads — visible only to Facility Owners.
+ * Redacted for team managers/leads — visible only to Primary Facility Owners & Executives.
  */
 export function canViewSensitivePayroll(userRole: string | undefined): boolean {
   if (!userRole) return false;
-  const role = userRole.toLowerCase().trim();
-  return role === 'owner' || role === 'gerant' || role === 'directeur_general' || role === 'admin';
+  return isPrimaryExecutiveRoleString(userRole);
 }
 
 /**

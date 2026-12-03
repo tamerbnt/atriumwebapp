@@ -8,7 +8,12 @@ import type {
   SecurityWorkspacePolicy,
 } from '../types/index';
 import {
+  CATALOG_ROLES_BY_CATEGORY as CATALOG_ROLE_KEYS,
+  getRoleDefinition,
+} from './roleCatalog';
+import {
   canAccessStaffScreen,
+  canCreateStaff,
   normalizeBusinessCategory,
   normalizeOperationalRole,
 } from './staffRules';
@@ -50,36 +55,15 @@ export const EXECUTIVE_RBAC_ROLES = new Set([
   'admin',
   'direction',
   'agency_director',
+  'agencydirector',
   'avocat_associe',
   'notaire_titulaire',
   'expert_comptable',
+  'managing_partner',
+  'medecin_chef',
 ]);
 
-export const CATALOG_ROLES_BY_CATEGORY: Record<string, string[]> = {
-  membership_session: ['owner', 'staff'],
-  appointment_service: ['owner', 'staff'],
-  pos_inventory: ['owner', 'staff'],
-  education_cohort: ['owner', 'staff'],
-  project_milestone: ['direction', 'chef_projet', 'crea', 'superviseur', 'rh', 'compta'],
-  freelance_solo: ['owner', 'staff'],
-  rental_booking: ['owner', 'staff'],
-  trading_commercial: ['owner', 'staff'],
-  medical_clinic: ['owner', 'doctor', 'infirmier'],
-  auto_garage: ['gerant', 'reception', 'mecanicien', 'magasinier', 'caisse'],
-  real_estate: ['direction', 'negociateur', 'gestionnaire_locatif', 'notaire_compta'],
-  manufacturing_production: ['gerant', 'chef_atelier', 'operateur', 'magasinier', 'qualite'],
-  legal_accounting: [
-    'avocat_associe',
-    'notaire_titulaire',
-    'expert_comptable',
-    'avocat_collaborateur',
-    'clerc_notaire',
-    'secretaire_caisse',
-  ],
-  logistics_delivery: ['gerant', 'dispatcher', 'hub_sorter', 'stop_desk_agent'],
-  construction_contractor: ['gerant', 'conducteur', 'chef_chantier', 'metreur', 'comptable'],
-  agriculture_farming: ['gerant', 'chef_culture', 'zootechnicien', 'magasinier', 'comptable_agricole'],
-};
+export const CATALOG_ROLES_BY_CATEGORY: Record<string, string[]> = CATALOG_ROLE_KEYS;
 
 export function normalizeRbacRole(role: string | undefined | null): string {
   const normalized = normalizeOperationalRole(role || '').toLowerCase().trim();
@@ -189,14 +173,6 @@ export interface RbacCheckContext {
   isExecutiveOverride?: boolean;
 }
 
-const DEFAULT_STAFF_VIEW_RESOURCES = new Set<RbacResource>([
-  'dashboard',
-  'members',
-  'registrations',
-  'shop',
-  'scheduler',
-]);
-
 function getDefaultPermission(
   category: string,
   roleKey: string,
@@ -206,52 +182,109 @@ function getDefaultPermission(
 ): boolean {
   const cat = normalizeBusinessCategory(category);
   const role = normalizeRbacRole(roleKey);
+  const roleDef = getRoleDefinition(cat, role);
   const isExec =
     EXECUTIVE_RBAC_ROLES.has(role) ||
-    (['freelance_solo', 'trading_commercial', 'rental_booking', 'medical_clinic'].includes(cat) &&
-      roleRank >= 8);
+    Boolean(roleDef?.isExecutive) ||
+    roleRank >= 8;
 
   if (isExec) return true;
 
-  // Restricted admin resources fail closed by default for non-executives
-  if (resource === 'rbac' || resource === 'data_protection' || resource === 'settings') {
+  // Fail-closed governance resources
+  if (resource === 'rbac') {
     return false;
   }
 
-  if (resource === 'staff') {
-    if (action === 'delete' || action === 'approve' || action === 'export') {
-      return canAccessStaffScreen(cat, role) && action === 'approve' ? false : canAccessStaffScreen(cat, role);
+  if (resource === 'data_protection') {
+    if (roleDef?.settingsScope === 'law_18_07') {
+      return action === 'view' || action === 'create' || action === 'edit' || action === 'export';
     }
-    return canAccessStaffScreen(cat, role);
+    return false;
   }
 
-  if (resource === 'history') {
-    if (cat === 'agriculture_farming' && (role === 'comptable_agricole' || role === 'comptable')) {
+  if (resource === 'settings') {
+    if (roleDef?.settingsScope === 'law_18_07' || roleDef?.settingsScope === 'preferences') {
       return action === 'view';
     }
-    return cat === 'legal_accounting' && (role === 'avocat_collaborateur' || role === 'clerc_notaire')
-      ? action === 'view'
-      : false;
+    return false;
   }
 
   if (resource === 'data_import') {
     return false;
   }
 
+  if (resource === 'staff') {
+    if (!canAccessStaffScreen(cat, role)) return false;
+    if (action === 'view') return true;
+    if (action === 'create' || action === 'edit') return canCreateStaff(cat, role);
+    return false;
+  }
+
+  const screens = roleDef?.allowedScreens || [];
+  const hasScreen = (candidate: string) => screens.includes(candidate);
+
+  if (resource === 'history') {
+    if (!hasScreen('history')) return false;
+    return roleDef?.isReadOnlyAuditor ? action === 'view' || action === 'export' : action === 'view';
+  }
+
+  if (resource === 'analytics') {
+    const hasAnalytics =
+      hasScreen('analytics') ||
+      hasScreen('bi_reports') ||
+      Boolean(roleDef?.biReportsDefault) ||
+      screens.some((s) => s.startsWith('pm_sup_') || s === 'pm_dir_reports');
+    if (!hasAnalytics) return false;
+    if (roleDef?.isReadOnlyAuditor || roleDef?.biReportsDefault) {
+      return action === 'view' || action === 'export';
+    }
+    if (cat === 'project_milestone' && role === 'superviseur') {
+      return action === 'view' || action === 'create' || action === 'edit';
+    }
+    if (cat === 'education_cohort' && (role === 'instructor' || role === 'staff')) {
+      return action === 'view' || action === 'create' || action === 'edit';
+    }
+    return action === 'view';
+  }
+
+  if (resource === 'tasks') {
+    if (!hasScreen('tasks')) return false;
+    if (action === 'delete' || action === 'approve' || action === 'export') {
+      return Boolean(roleDef?.tasksManageAutomations);
+    }
+    return true;
+  }
+
+  if (resource === 'website') {
+    if (roleDef?.websiteMode === 'inbox' || roleDef?.websiteMode === 'full' || hasScreen('website')) {
+      return action === 'view' || action === 'create' || action === 'edit';
+    }
+    return false;
+  }
+
   if (resource === 'medical_records') {
     if (cat !== 'medical_clinic') return false;
-    if (role === 'doctor' || role === 'medecin_chef' || role === 'cadre_sante') {
+    if (role === 'doctor' || role === 'medecin_chef' || role === 'branch_medical_director') {
       return action !== 'delete';
     }
     if (role === 'infirmier') {
       return action === 'view' || action === 'create' || action === 'edit';
+    }
+    if (role === 'secretaire_medicale' || role === 'caisse_facturation') {
+      return action === 'view' || action === 'create';
     }
     return false;
   }
 
   if (resource === 'legal_records') {
     if (cat !== 'legal_accounting') return false;
-    if (role === 'avocat_collaborateur' || role === 'clerc_notaire' || role === 'premier_clerc') {
+    if (
+      role === 'avocat_collaborateur' ||
+      role === 'clerc_notaire' ||
+      role === 'auditeur_comptable' ||
+      role === 'premier_clerc'
+    ) {
+      if (action === 'approve') return role === 'premier_clerc';
       return action !== 'delete';
     }
     if (role === 'secretaire_caisse') {
@@ -261,65 +294,54 @@ function getDefaultPermission(
   }
 
   if (resource === 'finance') {
-    const financeAllowedRoles = new Set([
-      'compta',
-      'reception',
-      'caisse',
-      'gestionnaire_locatif',
-      'notaire_compta',
-      'chef_atelier',
-      'qualite',
-      'magasinier',
-      'avocat_collaborateur',
-      'clerc_notaire',
-      'secretaire_caisse',
-      'stop_desk_agent',
-      'conducteur',
-      'chef_chantier',
-      'metreur',
-      'comptable',
-      'cashier',
-      'assistant',
-    ]);
-    if (cat === 'agriculture_farming' && (role === 'comptable_agricole' || role === 'comptable')) {
-      return action === 'view' || action === 'create' || action === 'edit';
+    const allowedFinance =
+      hasScreen('finance') ||
+      hasScreen('trading_finance') ||
+      screens.some((s) => s.startsWith('pm_compta_'));
+    if (!allowedFinance) return false;
+    if (roleDef?.isReadOnlyAuditor) {
+      return action === 'view' || action === 'export';
     }
-    if (cat === 'agriculture_farming' && role === 'magasinier') {
-      return action === 'view' || action === 'create';
-    }
-    if (cat === 'manufacturing_production' && role === 'magasinier') {
-      return action === 'view' || action === 'create';
-    }
-    if (financeAllowedRoles.has(role) || ['trading_commercial', 'rental_booking', 'medical_clinic', 'freelance_solo'].includes(cat)) {
-      if (action === 'delete' || action === 'approve' || action === 'export') return false;
-      return true;
-    }
-    return false;
-  }
-
-  if (resource === 'analytics') {
-    if (cat === 'agriculture_farming' && (role === 'comptable_agricole' || role === 'comptable')) return action === 'view';
-    if (cat === 'project_milestone' && role === 'superviseur') return action === 'view' || action === 'create' || action === 'edit';
-    if (cat === 'education_cohort' && role === 'staff') return action === 'view' || action === 'create' || action === 'edit';
-    if (['freelance_solo', 'rental_booking', 'trading_commercial'].includes(cat)) {
-      return action === 'view';
-    }
-    return false;
+    if (action === 'delete' || action === 'approve') return false;
+    if (action === 'export') return Boolean(roleDef?.isBranchScoped || role === 'comptable_daf' || role === 'comptable_cod' || role === 'comptable_agricole');
+    return true;
   }
 
   if (resource === 'wms') {
-    if (role === 'magasinier' || role === 'chef_atelier' || role === 'dispatcher') {
+    const isWarehouseRole =
+      role === 'magasinier' ||
+      role === 'responsable_depot' ||
+      role === 'stock_manager' ||
+      role === 'stock_buyer' ||
+      role === 'central_buyer' ||
+      role === 'supply_chain_lead' ||
+      role === 'logistics_tech' ||
+      role === 'magasinier_chantier' ||
+      role === 'chef_atelier' ||
+      role === 'dispatcher';
+    if (isWarehouseRole) {
       return action === 'view' || action === 'create' || action === 'edit';
     }
-    return action === 'view';
+    return hasScreen('shop') || hasScreen('trading_inventory') ? action === 'view' : false;
   }
 
-  // Operational resources (dashboard, members, registrations, shop, scheduler)
-  if (action === 'delete') return false;
-  if (action === 'approve' || action === 'export') {
-    return role === 'chef_projet' || role === 'superviseur' || role === 'conducteur';
+  // Operational resources: dashboard, members, registrations, shop, scheduler
+  if (roleDef) {
+    const resourceAllowed = screens.some((s) => mapScreenToRbacResource(cat, s) === resource);
+    if (!resourceAllowed) return false;
+    if (roleDef.isReadOnlyAuditor) {
+      return action === 'view' || action === 'export';
+    }
+    if (action === 'delete') return false;
+    if (action === 'approve' || action === 'export') {
+      return Boolean(roleDef.isBranchScoped || role === 'chef_projet' || role === 'superviseur' || role === 'conducteur' || role === 'premier_clerc');
+    }
+    return true;
   }
-  return DEFAULT_STAFF_VIEW_RESOURCES.has(resource);
+
+  // Unknown custom fallback remains strictly read/edit safe without delete/approve/export
+  if (action === 'delete' || action === 'approve' || action === 'export') return false;
+  return resource === 'dashboard' || resource === 'members' || resource === 'scheduler';
 }
 
 /**
@@ -337,15 +359,14 @@ export function can(
   const category = normalizeBusinessCategory(ctx.category);
   const roleKey = normalizeRbacRole(user.role);
   const roleRank = Number(user.roleRank ?? 0);
+  const roleDef = getRoleDefinition(category, roleKey);
   const isOwnerProtected =
-    roleKey === 'owner' ||
-    roleKey === 'gerant' ||
-    roleKey === 'directeur_general' ||
-    roleKey === 'admin' ||
+    EXECUTIVE_RBAC_ROLES.has(roleKey) ||
+    Boolean(roleDef?.isExecutive) ||
     roleRank >= 8;
 
-  // Prevent account owner / primary executive lockout on governance & settings
-  if (isOwnerProtected && (resource === 'rbac' || resource === 'settings')) {
+  // Owner always has everything across all 18 resources & 6 actions
+  if (isOwnerProtected || ctx.isExecutiveOverride) {
     return true;
   }
 
@@ -365,10 +386,16 @@ export function can(
     }
   }
 
-  if (ctx.isExecutiveOverride) return true;
-
   return getDefaultPermission(category, roleKey, resource, action, roleRank);
 }
+
+const LEGACY_DUAL_ROLE_CATEGORIES = new Set([
+  'membership_session',
+  'appointment_service',
+  'pos_inventory',
+  'education_cohort',
+  'freelance_solo',
+]);
 
 export function buildDefaultPermissionMatrix(params: {
   accountId: string;
@@ -377,7 +404,11 @@ export function buildDefaultPermissionMatrix(params: {
   category: string;
 }): RbacPermissionRule[] {
   const category = normalizeBusinessCategory(params.category);
-  const roles = CATALOG_ROLES_BY_CATEGORY[category] || ['owner', 'staff'];
+  const baseRoles = CATALOG_ROLES_BY_CATEGORY[category] || ['owner', 'staff'];
+  const roles =
+    LEGACY_DUAL_ROLE_CATEGORIES.has(category) && !baseRoles.includes('staff')
+      ? [...baseRoles, 'staff']
+      : baseRoles;
   const nowIso = new Date().toISOString();
   const out: RbacPermissionRule[] = [];
 

@@ -47,7 +47,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { shallowEqualObjects, useAtriumActions, useAtriumSelector } from '../../services/store';
-import { BusinessCategory, OnboardingParams } from '../../types/index';
+import { BusinessCategory, BusinessSize, OnboardingParams } from '../../types/index';
 import { validateVoucherCode } from '../../utils/rules';
 import {
   CATEGORY_METADATA,
@@ -65,6 +65,11 @@ import { AtriumMonolith, FiveCubesLogo } from './AtriumMonolith';
 import { LabelInput } from '../ui/LabelInput';
 import { LabelSelect } from '../ui/LabelSelect';
 import { deriveCategoryConfigDefaultsFromOnboarding } from '../../utils/businessConfig';
+import {
+  BUSINESS_SIZE_TIERS,
+  getBusinessSizeMeta,
+  getStandardRolesForCategorySize,
+} from '../../utils/roleCatalog';
 import { getTradePresetById, isTradeComingSoon } from '../../utils/tradePresets';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
@@ -426,6 +431,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     scheduleStep(4, 60);
   };
 
+  const [hoveredTeamScale, setHoveredTeamScale] = useState<OnboardingTeamScale | null>(null);
+
   const handleSelectTeamScale = (id: OnboardingTeamScale) => {
     setTeamScale(id);
     scheduleStep(5, 60);
@@ -559,7 +566,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         primaryFrustration: primaryFrustration ?? undefined,
         selectedGoalId: selectedGoalId ?? undefined,
         dailyWorkflow: dailyWorkflow ?? undefined,
-        teamScale: teamScale ?? undefined,
+        teamScale: (teamScale ?? (activeCategory === 'freelance_solo' ? 'solo' : 'small')) as BusinessSize,
         settlementStyle: settlementStyle ?? undefined,
         selectedTradeId: isPhase2_5Enabled() ? selectedTradeId ?? undefined : undefined,
         referralSource: referralSource ?? undefined,
@@ -617,12 +624,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         : 'This determines your front-desk terminals, schedule columns, or delivery manifests',
     },
     {
-      title: isAr ? 'ما هو حجم فريق العمل في مؤسستك؟' : isFr ? "Quelle est la taille de votre équipe ?" : 'How large is your operational team?',
+      title: isAr ? 'ما هو حجم فريق العمل في مؤسستك؟' : isFr ? 'Quelle est la taille de votre entreprise ?' : 'What is your business size & team scale?',
       subtext: isAr
-        ? 'سنقوم بضبط مصفوفة الصلاحيات، أدوار الموظفين وحدود الأجهزة'
+        ? 'متاح مجاناً في جميع الخطط • يضبط الأدوار القياسية وقائمة الفريق ومصفوفة الصلاحيات'
         : isFr
-        ? 'Nous configurerons les rôles (Compta, Terrain, Direction) et quotas de postes'
-        : "We'll configure permission gates, role access, and terminal quotas",
+        ? 'Inclus gratuitement • Configure automatiquement vos rôles disponibles et la matrice RBAC'
+        : 'Included on every plan • Automatically tailors available roles and RBAC defaults',
     },
     {
       title: isAr ? 'كيف يتم تحصيل أموالك وتسوية المعاملات؟' : isFr ? 'Comment encaissez-vous vos recettes ?' : 'How do you collect revenue & settle balances?',
@@ -918,6 +925,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             id: 'onb-step-2-continue',
             label: undefined,
             onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(3)),
+          }
+        : currentStep === 4 && teamScale
+        ? {
+            id: 'onb-step-4-continue',
+            label: undefined,
+            onClick: () => scheduleAfterContinueSlingshot(() => setCurrentStep(5)),
           }
         : currentStep === 6
         ? {
@@ -1624,90 +1637,121 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               )}
 
               {/* ------------------------------------------------------------- */}
-              {/* STEP 4: TEAM SCALE & WORKING HIERARCHY                        */}
+              {/* STEP 4: BUSINESS SIZE & WORKING HIERARCHY (ALL CATEGORIES)    */}
               {/* ------------------------------------------------------------- */}
-              {currentStep === 4 && (
-                <div className="grid grid-cols-2 gap-[var(--ob-grid-gap)] w-full">
-                  {[
-                    {
-                      id: 'solo' as const,
-                      icon: Laptop,
-                      title: isAr ? 'مستقل / ممارس فردي' : isFr ? 'Praticien Solo / Freelance' : 'Solo Practitioner / Freelance',
-                      badge: isAr ? 'أنا فقط' : isFr ? 'Moi uniquement' : 'Just me',
-                      desc: isAr ? 'واجهة خفيفة، دون تعقيدات الصلاحيات أو الحسابات المتعددة' : isFr ? 'Zéro friction administrative, pas de gestion de rôles' : 'Lightweight setup with zero role bureaucracy',
-                    },
-                    {
-                      id: 'small' as const,
-                      icon: Users,
-                      title: isAr ? 'فريق عمل مصغر' : isFr ? 'Équipe agile (2 à 5)' : 'Small Agile Team (2 to 5)',
-                      badge: '2 - 5 staff',
-                      desc: isAr ? 'صندوق مشترك، تقاسم المهام ونسب العمولات' : isFr ? 'Caisse partagée, attribution des tâches & pourcentages' : 'Shared cashier, staff commission split & agile workflow',
-                    },
-                    {
-                      id: 'mid' as const,
-                      icon: Building2,
-                      title: isAr ? 'مؤسسة متوسطة' : isFr ? 'Entreprise structurée (6 à 20)' : 'Established Team (6 to 20)',
-                      badge: '6 - 20 staff',
-                      desc: isAr ? 'أدوار متخصصة: محاسبة، إشراف، إنتاج وإدارة' : isFr ? 'Rôles dédiés : Compta, Chef de Projet, Direction' : 'Dedicated departmental roles: Compta, Leads, Exec',
-                    },
-                    {
-                      id: 'large' as const,
-                      icon: Building,
-                      title: isAr ? 'شبكة أو منشأة كبرى' : isFr ? 'Multi-sites / Entreprise (20+)' : 'Multi-Branch Enterprise (20+)',
-                      badge: '20+ staff',
-                      desc: isAr ? 'فروع متعددة، سجل تدقيق العمليات وحدود ترخيص موسعة' : isFr ? 'Multi-établissements, pistes d’audit & quotas illimités' : 'Multi-campus switching, audit logs & high quotas',
-                    },
-                  ].map((item) => {
-                    const isSelected = teamScale === item.id;
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        data-sq="card"
-                        data-sq-border="solid"
-                        onClick={() => handleSelectTeamScale(item.id)}
-                        className={`flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
-                          isSelected
-                            ? 'bg-[rgba(232,98,44,0.08)] [--sq-stroke:rgba(255,255,255,0.2)]'
-                            : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <div
-                            data-sq="ctl-sm"
-                            data-sq-border="none"
-                            className={`w-[clamp(26px,3.6dvh,32px)] h-[clamp(26px,3.6dvh,32px)] rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center transition-colors ${
-                              isSelected ? 'bg-[rgba(232,98,44,0.18)] text-[var(--brand-on-dark,#FF8F63)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
-                            }`}
-                          >
-                            <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
-                          </div>
-                          <span
-                            className={`inline-flex items-center h-[var(--badge-h,22px)] px-[var(--pill-px,10px)] t-small rounded-full transition-colors ${
+              {currentStep === 4 && (() => {
+                const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
+                const previewSize: BusinessSize =
+                  hoveredTeamScale ||
+                  teamScale ||
+                  (activeCategory === 'freelance_solo' ? 'solo' : 'small');
+                const previewRoles = getStandardRolesForCategorySize(activeCategory, previewSize);
+
+                return (
+                  <div className="flex flex-col gap-[var(--ob-gap)] w-full">
+                    <div className="grid grid-cols-2 gap-[var(--ob-grid-gap)] w-full">
+                      {[
+                        {
+                          id: 'solo' as const,
+                          icon: Laptop,
+                          title: BUSINESS_SIZE_TIERS[0].label[langKey],
+                          badge: BUSINESS_SIZE_TIERS[0].headcountRange[langKey],
+                          desc: BUSINESS_SIZE_TIERS[0].subtitle[langKey],
+                        },
+                        {
+                          id: 'small' as const,
+                          icon: Users,
+                          title: BUSINESS_SIZE_TIERS[1].label[langKey],
+                          badge: BUSINESS_SIZE_TIERS[1].headcountRange[langKey],
+                          desc: BUSINESS_SIZE_TIERS[1].subtitle[langKey],
+                        },
+                        {
+                          id: 'mid' as const,
+                          icon: Building2,
+                          title: BUSINESS_SIZE_TIERS[2].label[langKey],
+                          badge: BUSINESS_SIZE_TIERS[2].headcountRange[langKey],
+                          desc: BUSINESS_SIZE_TIERS[2].subtitle[langKey],
+                        },
+                        {
+                          id: 'large' as const,
+                          icon: Building,
+                          title: BUSINESS_SIZE_TIERS[3].label[langKey],
+                          badge: BUSINESS_SIZE_TIERS[3].headcountRange[langKey],
+                          desc: BUSINESS_SIZE_TIERS[3].subtitle[langKey],
+                        },
+                      ].map((item) => {
+                        const isSelected = teamScale === item.id;
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            data-testid={`onb-size-${item.id}`}
+                            data-sq="card"
+                            data-sq-border="solid"
+                            onMouseEnter={() => setHoveredTeamScale(item.id)}
+                            onFocus={() => setHoveredTeamScale(item.id)}
+                            onMouseLeave={() => setHoveredTeamScale(null)}
+                            onClick={() => handleSelectTeamScale(item.id)}
+                            className={`flex flex-col text-start p-[var(--ob-card-pad)] rounded-[var(--r-card,16px)] transition-all duration-200 ease-out cursor-pointer relative group hover:scale-[1.015] active:scale-[0.99] gap-[clamp(4px,0.8dvh,8px)] min-w-0 ${
                               isSelected
-                                ? 'bg-[rgba(232,98,44,0.2)] text-[var(--brand-on-dark,#FF8F63)]'
-                                : 'bg-white/[0.08] text-[var(--text-dark-2,#A99E92)]'
+                                ? 'bg-[rgba(232,98,44,0.08)] [--sq-stroke:rgba(255,255,255,0.2)]'
+                                : 'bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.08)] hover:[--sq-stroke:rgba(255,255,255,0.2)] hover:bg-white/[0.07]'
                             }`}
                           >
-                            {item.badge}
-                          </span>
-                        </div>
-                        <div className="flex flex-col gap-[2px]">
-                          <span className={`t-label font-semibold transition-colors ${
-                            isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[#FFF5EE]'
-                          }`}>
-                            {item.title}
-                          </span>
-                          {!isTightHeight && (
-                            <span className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-2">{item.desc}</span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                            <div className="flex items-center justify-between w-full">
+                              <div
+                                data-sq="ctl-sm"
+                                data-sq-border="none"
+                                className={`w-[clamp(26px,3.6dvh,32px)] h-[clamp(26px,3.6dvh,32px)] rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center transition-colors ${
+                                  isSelected ? 'bg-[rgba(232,98,44,0.18)] text-[var(--brand-on-dark,#FF8F63)]' : 'bg-white/5 text-[#F0DACF] group-hover:text-white'
+                                }`}
+                              >
+                                <Icon className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)]" strokeWidth={1.5} />
+                              </div>
+                              <span
+                                className={`t-cap font-semibold tabular-nums transition-colors ${
+                                  isSelected
+                                    ? 'text-[var(--brand-on-dark,#FF8F63)]'
+                                    : 'text-[var(--text-dark-2,#A99E92)]'
+                                }`}
+                              >
+                                {item.badge}
+                              </span>
+                            </div>
+                            <div className="flex flex-col gap-[2px]">
+                              <span className={`t-label font-semibold transition-colors ${
+                                isSelected ? 'text-[var(--brand-on-dark,#FF8F63)]' : 'text-[#FFF5EE]'
+                              }`}>
+                                {item.title}
+                              </span>
+                              {!isTightHeight && (
+                                <span className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-2">{item.desc}</span>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {!isTightHeight && (
+                      <div
+                        data-sq="ctl"
+                        data-sq-border="solid"
+                        className="px-[var(--s3,12px)] py-[clamp(6px,0.9dvh,10px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.1)] flex flex-wrap items-center justify-between gap-2 t-cap"
+                      >
+                        <span className="text-[var(--text-dark-2,#A99E92)] tabular-nums">
+                          {getBusinessSizeMeta(previewSize).label[langKey]} · {previewRoles.length}{' '}
+                          {isAr ? 'أدوار قياسية:' : isFr ? 'rôles activés :' : 'standard roles:'}
+                        </span>
+                        <span className="text-[#FFF5EE] font-medium truncate max-w-full">
+                          {previewRoles.map((r) => r.label[langKey]).join(' · ')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* ------------------------------------------------------------- */}
               {/* STEP 5: PRIMARY PAYMENT & SETTLEMENT FLOW                     */}
@@ -2195,6 +2239,56 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               : isAr ? 'بدون طابع جبائي' : isFr ? 'Exonéré Timbre' : 'Timbre Exempt'}
                           </span>
                         </div>
+
+                        {(() => {
+                          const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
+                          const effectiveSize: BusinessSize =
+                            (teamScale as BusinessSize | null) ||
+                            (activeCategory === 'freelance_solo' ? 'solo' : 'small');
+                          const unlockedRoles = getStandardRolesForCategorySize(activeCategory, effectiveSize);
+                          return (
+                            <div
+                              data-sq="ctl"
+                              data-sq-border="solid"
+                              className="px-[var(--s3,12px)] py-[clamp(5px,0.8dvh,8px)] bg-white/[0.03] [--sq-stroke:rgba(255,255,255,0.1)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)] t-cap"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[var(--text-dark-2,#A99E92)] shrink-0">
+                                  {isAr ? 'حجم المنشأة:' : isFr ? 'Taille :' : 'Size:'}
+                                </span>
+                                <span className="text-[#FFF5EE] font-semibold truncate tabular-nums">
+                                  {getBusinessSizeMeta(effectiveSize).label[langKey]} · {unlockedRoles.length}{' '}
+                                  {isAr ? 'أدوار' : isFr ? 'rôles' : 'roles'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {BUSINESS_SIZE_TIERS.map((tier) => {
+                                  const active = effectiveSize === tier.id;
+                                  return (
+                                    <button
+                                      key={tier.id}
+                                      type="button"
+                                      onClick={() => setTeamScale(tier.id)}
+                                      className={`h-[26px] px-2 rounded-[6px] border text-[11px] font-semibold transition-colors cursor-pointer ${
+                                        active
+                                          ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                                          : 'bg-white/[0.04] border-white/10 text-[var(--text-dark-2,#A99E92)] hover:text-white'
+                                      }`}
+                                    >
+                                      {tier.id === 'solo'
+                                        ? 'Solo'
+                                        : tier.id === 'small'
+                                        ? '2–5'
+                                        : tier.id === 'mid'
+                                        ? '6–20'
+                                        : '20+'}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     );
                   })()}

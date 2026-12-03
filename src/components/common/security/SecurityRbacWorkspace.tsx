@@ -21,8 +21,10 @@ import {
   useAtriumActions,
   useAtriumSelector,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import type {
+  BusinessSize,
   DataConsentSubjectType,
   DataSubjectRequestType,
   RbacAction,
@@ -31,16 +33,77 @@ import type {
 } from '../../../types/index';
 import { t } from '../../../utils/i18n';
 import {
-  CATALOG_ROLES_BY_CATEGORY,
   RBAC_ACTIONS,
   RBAC_RESOURCES,
   buildDefaultPermissionMatrix,
+  can as rbacCan,
   createDefaultSecurityPolicy,
+  isExecutiveRbacRole,
   normalizeRbacRole,
 } from '../../../utils/rbacEngine';
+import {
+  BUSINESS_SIZE_TIERS,
+  filterRbacRolesForSize,
+  getAllRolesForCategory,
+  getRoleDefinition,
+  mapStaffRoleToSwitcherState,
+  resolveBusinessSize,
+} from '../../../utils/roleCatalog';
+import { getAllowedRoutesForCategoryRole } from '../../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 
 type SecuritySubTab = 'rbac' | 'auth_policy' | 'law_18_07';
+
+const SCREEN_PREVIEW_LABEL_MAP: Record<string, { en: string; fr: string; ar: string }> = {
+  home: { en: 'Home', fr: 'Accueil', ar: 'الرئيسية' },
+  dashboard: { en: 'Dashboard', fr: 'Tableau de bord', ar: 'لوحة القيادة' },
+  members: { en: 'Members / Clients', fr: 'Adhérents / Clients', ar: 'الأعضاء / العملاء' },
+  clients: { en: 'B2B Clients', fr: 'Clients B2B', ar: 'العملاء' },
+  registrations: { en: 'Dossiers / Orders', fr: 'Dossiers / Inscriptions', ar: 'الملفات / الطلبات' },
+  shop: { en: 'Shop & Inventory', fr: 'Boutique & Stock', ar: 'المتجر والمخزون' },
+  scheduler: { en: 'Scheduler / Ops', fr: 'Planning / Opérations', ar: 'الجدول والعمليات' },
+  agenda: { en: 'Agenda', fr: 'Agenda', ar: 'الأجندة' },
+  finance: { en: 'Finance', fr: 'Finance', ar: 'المالية' },
+  history: { en: 'Audit & History', fr: 'Historique', ar: 'السجل' },
+  analytics: { en: 'Analytics', fr: 'Analytique', ar: 'التحليلات' },
+  staff: { en: 'Staff & Payroll', fr: 'Équipe & Paie', ar: 'الفريق والرواتب' },
+  settings: { en: 'Settings', fr: 'Paramètres', ar: 'الإعدادات' },
+  preferences: { en: 'Preferences', fr: 'Préférences', ar: 'التفضيلات' },
+  bi_reports: { en: 'BI Reports', fr: 'Rapports BI', ar: 'تقارير BI' },
+  tasks: { en: 'Tasks', fr: 'Tâches', ar: 'المهام' },
+  website: { en: 'Website & Inbox', fr: 'Site Web & Boîte', ar: 'الموقع العام' },
+  realestate_mandates: { en: 'Mandates & Visits', fr: 'Mandats & Visites', ar: 'العقود والزيارات' },
+  trading_dashboard: { en: 'Trading Hub', fr: 'Hub Négoce', ar: 'مركز التجارة' },
+  trading_sales: { en: 'Wholesale Sales', fr: 'Ventes Gros', ar: 'مبيعات الجملة' },
+  trading_purchases: { en: 'Supplier POs', fr: 'Achats Fournisseurs', ar: 'المشتريات' },
+  trading_inventory: { en: 'Depot WMS', fr: 'Stock & Dépôts', ar: 'المستودعات' },
+  trading_directory: { en: 'Accounts Directory', fr: 'Annuaire Tiers', ar: 'دليل المتعاملين' },
+  trading_catalog: { en: 'Catalog & Tariffs', fr: 'Catalogue & Tarifs', ar: 'الكتالوج والأسعار' },
+  trading_finance: { en: 'Trading Finance', fr: 'Trésorerie Négoce', ar: 'مالية التجارة' },
+  pm_dir_dashboard: { en: 'Director Overview', fr: 'Vue Direction', ar: 'لوحة الإدارة' },
+  pm_dir_approvals: { en: 'Approvals', fr: 'Validations', ar: 'المصادقات' },
+  pm_dir_reports: { en: 'Executive Reports', fr: 'Rapports Direction', ar: 'تقارير الإدارة' },
+  pm_cp_projects: { en: 'Projects', fr: 'Projets', ar: 'المشاريع' },
+  pm_cp_orders: { en: 'Orders', fr: 'Commandes', ar: 'الطلبات' },
+  pm_cp_deliverables: { en: 'Deliverables', fr: 'Livrables', ar: 'التسليمات' },
+  pm_cp_catalog: { en: 'Service Catalog', fr: 'Catalogue', ar: 'الكتالوج' },
+  pm_cp_expenses: { en: 'Project Expenses', fr: 'Frais Projets', ar: 'مصاريف المشاريع' },
+  pm_crea_kanban: { en: 'Creative Kanban', fr: 'Kanban Studio', ar: 'لوحة المهام' },
+  pm_crea_production: { en: 'Production', fr: 'Production', ar: 'الإنتاج' },
+  pm_crea_upload: { en: 'Asset Upload', fr: 'Envoi Livrables', ar: 'رفع الملفات' },
+  pm_crea_briefs: { en: 'Briefs', fr: 'Briefs', ar: 'الملخصات' },
+  pm_sup_missions: { en: 'Missions', fr: 'Missions', ar: 'المهام الميدانية' },
+  pm_sup_attendance: { en: 'Attendance', fr: 'Présences', ar: 'الحضور' },
+  pm_sup_staffing: { en: 'Staffing', fr: 'Affectations', ar: 'التوزيع' },
+  pm_sup_expenses: { en: 'Expense Claims', fr: 'Notes de Frais', ar: 'المصاريف' },
+  pm_rh_talents: { en: 'Talents & HR', fr: 'Talents & RH', ar: 'المواهب والموارد' },
+  pm_rh_dossier: { en: 'HR Dossiers', fr: 'Dossiers RH', ar: 'ملفات الموظفين' },
+  pm_rh_walkin: { en: 'Walk-ins', fr: 'Candidatures', ar: 'الزوار' },
+  pm_compta_payroll: { en: 'Payroll', fr: 'Paie & CNAS', ar: 'الرواتب' },
+  pm_compta_ccp: { en: 'CCP & Bank', fr: 'CCP & Banque', ar: 'الحساب البريدي' },
+  pm_compta_expenses: { en: 'Accounting Ledger', fr: 'Journal Dépenses', ar: 'سجل المصاريف' },
+  pm_compta_stock: { en: 'Stock Valuation', fr: 'Valorisation Stock', ar: 'تقييم المخزون' },
+};
 
 const RESOURCE_LABEL_MAP: Record<RbacResource, { en: string; fr: string; ar: string }> = {
   dashboard: { en: 'Dashboard', fr: 'Tableau de bord', ar: 'لوحة القيادة' },
@@ -72,13 +135,21 @@ const ACTION_LABEL_MAP: Record<RbacAction, { en: string; fr: string; ar: string 
   export: { en: 'Export', fr: 'Exporter', ar: 'تصدير' },
 };
 
-export const SecurityRbacWorkspace: React.FC = () => {
+interface SecurityRbacWorkspaceProps {
+  law1807Only?: boolean;
+}
+
+export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
+  law1807Only = false,
+}) => {
   const {
     accountId,
     currentBusiness,
+    currentBusinessConfig,
     currentBusinessId,
     currentBranchId,
     language,
+    staffRaw,
     rbacPermissionsRaw,
     securityPolicyByBusiness,
     dataConsentsRaw,
@@ -88,9 +159,11 @@ export const SecurityRbacWorkspace: React.FC = () => {
     (s) => ({
       accountId: s.account?.id || '',
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       language: s.language,
+      staffRaw: s.staff,
       rbacPermissionsRaw: s.rbacPermissions,
       securityPolicyByBusiness: s.securityPolicyByBusiness,
       dataConsentsRaw: s.dataProtectionConsents,
@@ -104,6 +177,7 @@ export const SecurityRbacWorkspace: React.FC = () => {
     saveRbacPermissionCell,
     applyRbacRolePreset,
     resetRbacMatrixToDefaults,
+    updateBusinessSize,
     updateSecurityWorkspacePolicy,
     beginOwner2faEnrollment,
     enableOwner2fa,
@@ -117,19 +191,42 @@ export const SecurityRbacWorkspace: React.FC = () => {
 
   const langKey = (language === 'ar' || language === 'en' ? language : 'fr') as 'en' | 'fr' | 'ar';
   const category = normalizeBusinessCategory(currentBusiness?.category);
-  const catalogRoles = useMemo(
-    () => CATALOG_ROLES_BY_CATEGORY[category] || ['owner', 'staff'],
+  const businessSize = resolveBusinessSize(currentBusinessConfig, category);
+
+  const [showAllRoles, setShowAllRoles] = useState(false);
+
+  const assignedStaffRoles = useMemo(
+    () =>
+      (staffRaw || [])
+        .filter((m) => m.businessId === currentBusinessId && !m.deletedAt && m.isActive)
+        .map((m) => m.role),
+    [staffRaw, currentBusinessId]
+  );
+
+  const allCategoryRoles = useMemo(
+    () => getAllRolesForCategory(category),
     [category]
   );
 
-  const [subTab, setSubTab] = useState<SecuritySubTab>('rbac');
-  const [selectedRole, setSelectedRole] = useState<string>(catalogRoles[0] || 'owner');
+  const visibleRoleDefs = useMemo(
+    () => filterRbacRolesForSize(category, businessSize, assignedStaffRoles, showAllRoles),
+    [category, businessSize, assignedStaffRoles, showAllRoles]
+  );
+
+  const [subTab, setSubTab] = useState<SecuritySubTab>(law1807Only ? 'law_18_07' : 'rbac');
+  const [selectedRole, setSelectedRole] = useState<string>(visibleRoleDefs[0]?.key || 'owner');
 
   useEffect(() => {
-    if (!catalogRoles.includes(selectedRole)) {
-      setSelectedRole(catalogRoles[0] || 'owner');
+    if (law1807Only && subTab !== 'law_18_07') {
+      setSubTab('law_18_07');
     }
-  }, [catalogRoles, selectedRole]);
+  }, [law1807Only, subTab]);
+
+  useEffect(() => {
+    if (!visibleRoleDefs.some((d) => d.key === selectedRole)) {
+      setSelectedRole(visibleRoleDefs[0]?.key || 'owner');
+    }
+  }, [visibleRoleDefs, selectedRole]);
 
   const rbacRules = useMemo(() => {
     const existing = (rbacPermissionsRaw || []).filter(
@@ -432,6 +529,28 @@ export const SecurityRbacWorkspace: React.FC = () => {
   };
 
   const normalizedSelectedRole = normalizeRbacRole(selectedRole);
+  const selectedRoleDef = useMemo(
+    () => getRoleDefinition(category, selectedRole),
+    [category, selectedRole]
+  );
+  const allowedScreensPreview = useMemo(() => {
+    const switcherState = mapStaffRoleToSwitcherState(category, selectedRole);
+    return getAllowedRoutesForCategoryRole(
+      category,
+      {
+        currentUser: {
+          role: selectedRoleDef?.staffRoleValue || selectedRole,
+          roleRank: selectedRoleDef?.rank ?? 2,
+        },
+        businessId: currentBusinessId,
+        rbacMatrix: rbacRules,
+        ...switcherState,
+      },
+      { includeUniversal: true }
+    );
+  }, [category, selectedRole, selectedRoleDef, currentBusinessId, rbacRules]);
+
+  const effectiveSubTab: SecuritySubTab = law1807Only ? 'law_18_07' : subTab;
 
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
@@ -460,38 +579,42 @@ export const SecurityRbacWorkspace: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              onClick={() => setSubTab('rbac')}
-              className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
-                subTab === 'rbac'
-                  ? 'bg-[var(--brand-fill)] text-white'
-                  : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
-              }`}
-            >
-              <Shield size={14} />
-              <span>{t('phase2_sec_rbac_tab', language)}</span>
-            </button>
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              onClick={() => setSubTab('auth_policy')}
-              className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
-                subTab === 'auth_policy'
-                  ? 'bg-[var(--brand-fill)] text-white'
-                  : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
-              }`}
-            >
-              <KeyRound size={14} />
-              <span>{t('phase2_sec_policy_tab', language)}</span>
-            </button>
+            {!law1807Only && (
+              <>
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  onClick={() => setSubTab('rbac')}
+                  className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
+                    effectiveSubTab === 'rbac'
+                      ? 'bg-[var(--brand-fill)] text-white'
+                      : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
+                  }`}
+                >
+                  <Shield size={14} />
+                  <span>{t('phase2_sec_rbac_tab', language)}</span>
+                </button>
+                <button
+                  type="button"
+                  data-sq="ctl-sm"
+                  onClick={() => setSubTab('auth_policy')}
+                  className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
+                    effectiveSubTab === 'auth_policy'
+                      ? 'bg-[var(--brand-fill)] text-white'
+                      : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
+                  }`}
+                >
+                  <KeyRound size={14} />
+                  <span>{t('phase2_sec_policy_tab', language)}</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               data-sq="ctl-sm"
               onClick={() => setSubTab('law_18_07')}
               className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
-                subTab === 'law_18_07'
+                effectiveSubTab === 'law_18_07'
                   ? 'bg-[var(--brand-fill)] text-white'
                   : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
               }`}
@@ -504,17 +627,62 @@ export const SecurityRbacWorkspace: React.FC = () => {
       </div>
 
       {/* Sub-tab 1: RBAC Matrix */}
-      {subTab === 'rbac' && (
+      {effectiveSubTab === 'rbac' && (
         <div className="sq-elev-card">
           <div
             data-sq="panel"
             className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
           >
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
-              {t('phase2_sec_rbac_title', language)}
-            </h3>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-[var(--s3,12px)]">
+              <div className="flex flex-col gap-[2px]">
+                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                  {t('phase2_sec_rbac_title', language)}
+                </h3>
+                <p className="t-cap text-[var(--text-2)] tabular-nums">
+                  {visibleRoleDefs.length} / {allCategoryRoles.length}{' '}
+                  {langKey === 'ar' ? 'أدوار ظاهرة' : langKey === 'fr' ? 'rôles affichés' : 'roles shown'} · {category}
+                </p>
+              </div>
+
+              {/* Synchronized Business Size Switcher */}
+              <div
+                data-testid="rbac-business-size-control"
+                className="flex flex-wrap items-center gap-[6px]"
+              >
+                <span className="t-cap font-semibold text-[var(--text-2)] me-1">
+                  {langKey === 'ar' ? 'حجم المنشأة:' : langKey === 'fr' ? 'Taille :' : 'Size:'}
+                </span>
+                <div className="inline-flex items-center p-[3px] rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] gap-[2px]">
+                  {BUSINESS_SIZE_TIERS.map((tier) => {
+                    const active = businessSize === tier.id;
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        data-testid={`rbac-size-${tier.id}`}
+                        onClick={() => updateBusinessSize(tier.id as BusinessSize)}
+                        className={`h-[30px] px-2.5 rounded-[7px] t-cap font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--brand-fill)] text-white'
+                            : 'text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                        }`}
+                      >
+                        {tier.id === 'solo'
+                          ? 'Solo'
+                          : tier.id === 'small'
+                          ? '2–5'
+                          : tier.id === 'mid'
+                          ? '6–20'
+                          : '20+'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
-              <div className="flex flex-wrap items-center gap-[var(--s3,12px)]">
+              <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
                 <label className="flex items-center gap-[var(--s2,8px)] t-small font-semibold text-[var(--text-1)] dark:text-white">
                   <span>{t('phase2_sec_role_label', language)}:</span>
                   <select
@@ -523,17 +691,37 @@ export const SecurityRbacWorkspace: React.FC = () => {
                     onChange={(e) => setSelectedRole(e.target.value)}
                     className="h-[36px] px-[var(--s3,12px)] rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small font-semibold"
                   >
-                    {catalogRoles.map((roleKey) => (
-                      <option key={roleKey} value={roleKey}>
-                        {roleKey}
+                    {visibleRoleDefs.map((def) => (
+                      <option key={def.key} value={def.key}>
+                        {def.label[langKey]}
                       </option>
                     ))}
                   </select>
                 </label>
 
-                <span className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
-                  ({category})
-                </span>
+                <button
+                  type="button"
+                  data-testid="rbac-toggle-all-roles"
+                  data-sq="ctl-sm"
+                  onClick={() => setShowAllRoles((prev) => !prev)}
+                  className={`h-[36px] px-3 rounded-[var(--r-ctl,10px)] border border-[var(--atr-divider)] t-cap font-semibold cursor-pointer transition-colors ${
+                    showAllRoles
+                      ? 'bg-[#2B2825] text-white dark:bg-white dark:text-neutral-900'
+                      : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white hover:bg-[#E7E0D7] dark:hover:bg-[#2B2825]'
+                  }`}
+                >
+                  {showAllRoles
+                    ? langKey === 'ar'
+                      ? `حسب الحجم (${filterRbacRolesForSize(category, businessSize, assignedStaffRoles, false).length})`
+                      : langKey === 'fr'
+                      ? `Filtrer selon taille`
+                      : `Filter to Size`
+                    : langKey === 'ar'
+                    ? `عرض كل الأدوار (${allCategoryRoles.length})`
+                    : langKey === 'fr'
+                    ? `Tous les rôles (${allCategoryRoles.length})`
+                    : `Show All Roles (${allCategoryRoles.length})`}
+                </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
@@ -581,6 +769,43 @@ export const SecurityRbacWorkspace: React.FC = () => {
               </div>
             </div>
 
+            {/* Allowed Screens Preview Strip */}
+            <div
+              data-testid="rbac-allowed-screens-preview"
+              className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#FAF7F4] dark:bg-[#191716] border border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="t-cap font-semibold text-[var(--text-1)] dark:text-white">
+                  {langKey === 'ar'
+                    ? 'الشاشات المصرح بها لهذا الدور'
+                    : langKey === 'fr'
+                    ? 'Écrans autorisés pour ce rôle'
+                    : 'Allowed Screens for Selected Role'}{' '}
+                  <span className="text-[var(--text-2)] tabular-nums">
+                    ({allowedScreensPreview.length})
+                  </span>
+                </span>
+                {selectedRoleDef?.description && (
+                  <span className="t-cap text-[var(--text-2)]">
+                    {selectedRoleDef.description[langKey]}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {allowedScreensPreview.map((screenId) => {
+                  const lbl = SCREEN_PREVIEW_LABEL_MAP[screenId]?.[langKey] || screenId;
+                  return (
+                    <span
+                      key={screenId}
+                      className="px-2 py-0.5 rounded-[6px] border border-[var(--atr-divider)] bg-white dark:bg-[#22201E] t-cap text-[var(--text-1)] dark:text-white"
+                    >
+                      {lbl}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#F7F4F0] dark:bg-[#191716] t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] flex items-center gap-[var(--s2,8px)]">
               <Lock size={14} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
               <span>{t('phase2_sec_owner_protected_note', language)}</span>
@@ -605,13 +830,7 @@ export const SecurityRbacWorkspace: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-[var(--atr-divider)]">
                   {RBAC_RESOURCES.map((resource) => {
-                    const isOwnerLocked =
-                      (normalizedSelectedRole === 'owner' ||
-                        normalizedSelectedRole === 'gerant' ||
-                        normalizedSelectedRole === 'directeur_general' ||
-                        normalizedSelectedRole === 'admin' ||
-                        normalizedSelectedRole === 'direction') &&
-                      (resource === 'rbac' || resource === 'settings');
+                    const isOwnerLocked = isExecutiveRbacRole(normalizedSelectedRole);
                     return (
                       <tr
                         key={resource}
@@ -635,7 +854,16 @@ export const SecurityRbacWorkspace: React.FC = () => {
                               r.resource === resource &&
                               r.action === action
                           );
-                          const allowed = isOwnerLocked ? true : Boolean(cellRule?.allowed);
+                          const allowed = isOwnerLocked
+                            ? true
+                            : cellRule
+                            ? Boolean(cellRule.allowed)
+                            : rbacCan(
+                                { role: normalizedSelectedRole, roleRank: selectedRoleDef?.rank },
+                                resource,
+                                action,
+                                { category, businessId: currentBusinessId, rbacMatrix: rbacRules }
+                              );
                           return (
                             <td key={action} className="py-2 px-2 text-center">
                               <button
@@ -668,7 +896,7 @@ export const SecurityRbacWorkspace: React.FC = () => {
       )}
 
       {/* Sub-tab 2: Owner 2FA, Session Timeout & PIN Brute-Force Policy */}
-      {subTab === 'auth_policy' && (
+      {effectiveSubTab === 'auth_policy' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
           {/* Session & PIN Lockout Policy */}
           <form
@@ -927,7 +1155,7 @@ export const SecurityRbacWorkspace: React.FC = () => {
       )}
 
       {/* Sub-tab 3: Law 18-07 Data Protection Aid + Sensitive Read Audit */}
-      {subTab === 'law_18_07' && (
+      {effectiveSubTab === 'law_18_07' && (
         <div className="flex flex-col gap-[var(--pod-gap,16px)]">
           {/* Mandatory Non-Certification Disclaimer Banner */}
           <div

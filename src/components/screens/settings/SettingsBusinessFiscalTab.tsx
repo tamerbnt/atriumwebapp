@@ -19,6 +19,7 @@ import {
   showToast,
 } from '../../../services/store';
 import {
+  BusinessSize,
   CategorySpecificSettings,
   CurrencyCode,
   FiscalProfile,
@@ -29,6 +30,12 @@ import {
   isExecutiveRole,
   validateFiscalProfile,
 } from '../../../utils/businessConfig';
+import {
+  BUSINESS_SIZE_TIERS,
+  getBusinessSizeMeta,
+  getStandardRolesForCategorySize,
+  resolveBusinessSize,
+} from '../../../utils/roleCatalog';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES } from '../../../utils/step6Persistence';
 import { processImageForSiteUpload } from '../../../utils/imageProcessor';
@@ -66,7 +73,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     }),
     shallowEqualObjects
   );
-  const { updateBusinessIdentity, updateBusinessConfig, updateReceiptConfig } = useAtriumActions();
+  const { updateBusinessIdentity, updateBusinessConfig, updateBusinessSize, updateReceiptConfig } = useAtriumActions();
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -74,6 +81,10 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
   const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
   const category = currentBusiness.category;
+  const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
+  const currentBusinessSize = resolveBusinessSize(currentBusinessConfig, category);
+  const businessSizeMeta = getBusinessSizeMeta(currentBusinessSize);
+  const standardRolesForSize = getStandardRolesForCategorySize(category, currentBusinessSize);
 
   // Identity state
   const [bizName, setBizName] = useState(currentBusiness.name || '');
@@ -341,6 +352,53 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
               onChange={setBizPhone}
               placeholder="+213 550 00 00 00"
             />
+
+            {/* Synchronized Business Size / Team Scale Selector */}
+            <div
+              data-testid="settings-business-size-section"
+              className="md:col-span-2 pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)]">
+                <div className="flex flex-col gap-[2px]">
+                  <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                    {L('Business Size & Team Structure', 'Taille de l’Entreprise & Structure', 'حجم المنشأة وهيكل الفريق')}
+                  </div>
+                  <div className="t-cap text-[var(--text-2)] tabular-nums">
+                    {businessSizeMeta.headcountRange[langKey]} · {standardRolesForSize.length}{' '}
+                    {L('standard roles enabled in Add Staff & RBAC', 'rôles standard activés dans Équipe & RBAC', 'أدوار قياسية مفعّلة في الفريق والصلاحيات')}
+                  </div>
+                </div>
+                <LiveSegmentedControl
+                  size="sm"
+                  aria-label={L('Business Size', 'Taille entreprise', 'حجم المنشأة')}
+                  value={currentBusinessSize}
+                  onValueChange={(val) => {
+                    if (!canEdit) return;
+                    updateBusinessSize(val as BusinessSize);
+                  }}
+                  options={BUSINESS_SIZE_TIERS.map((tier) => ({
+                    value: tier.id,
+                    label:
+                      tier.id === 'solo'
+                        ? L('Solo (1)', 'Solo (1)', 'فردي (1)')
+                        : tier.id === 'small'
+                        ? L('Small (2–5)', 'Petite (2–5)', 'صغيرة (2–5)')
+                        : tier.id === 'mid'
+                        ? L('Mid (6–20)', 'PME (6–20)', 'متوسطة (6–20)')
+                        : L('Large (20+)', 'Grande (20+)', 'كبرى (20+)'),
+                    disabled: !canEdit,
+                  }))}
+                />
+              </div>
+              <p className="t-cap text-[var(--text-2)]">
+                {businessSizeMeta.subtitle[langKey]}{' '}
+                {L(
+                  'Existing custom RBAC overrides and assigned staff roles are always preserved.',
+                  'Vos permissions RBAC personnalisées et rôles déjà attribués sont toujours conservés.',
+                  'يتم الاحتفاظ بجميع التعديلات المخصصة للصلاحيات وأدوار الموظفين الحاليين.'
+                )}
+              </p>
+            </div>
 
             <div className="md:col-span-2 pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
               <div className="flex items-center gap-[var(--s3,12px)]">

@@ -101,6 +101,15 @@ import {
   LogisticsRole,
   ContractorRole,
   AgriRole,
+  BusinessSize,
+  MembershipRole,
+  AppointmentRole,
+  PosRole,
+  EducationRole,
+  FreelanceRole,
+  TradingRole,
+  MedicalRole,
+  RentalRole,
   PMClient,
   PMProject,
   PMMilestone,
@@ -410,8 +419,14 @@ import {
   createStarterFormulesForCategory,
   deriveCategoryConfigDefaultsFromOnboarding,
   computeHomeSetupProgress,
+  resolveBusinessSize,
   type SetupEvaluationContext,
 } from '../utils/businessConfig';
+import {
+  getDefaultRoleForCategorySize,
+  getRoleDefinition,
+  mapStaffRoleToSwitcherState,
+} from '../utils/roleCatalog';
 import {
   applyTradePresetToBusinessConfig,
   buildTradeStarterSeed,
@@ -728,6 +743,7 @@ import {
   generateRecoveryCodes,
   generateTotpSecretBase32,
   hashSecurityCode,
+  isExecutiveRbacRole,
   isSensitiveVerticalScreen,
   maskTotpSecret,
   normalizeRbacRole,
@@ -999,12 +1015,17 @@ interface AppState {
   activeContractorRole: ContractorRole;
   // Agriculture & Livestock Farming (Category 17: agriculture_farming)
   activeAgriRole: AgriRole;
-  // Dual-Role (Owner / Staff) State for Gym, Salon, POS, Education
-  activeMembershipRole: StandardRole;
-  activeAppointmentRole: StandardRole;
-  activePosRole: StandardRole;
+  // Freelance, Trading, Medical, Rental Role Switchers
+  activeFreelanceRole: FreelanceRole;
+  activeTradingRole: TradingRole;
+  activeMedicalRole: MedicalRole;
+  activeRentalRole: RentalRole;
+  // Dual & Extended Role State for Gym, Salon, POS, Education
+  activeMembershipRole: MembershipRole;
+  activeAppointmentRole: AppointmentRole;
+  activePosRole: PosRole;
   activePosSubRole: PosSubRole;
-  activeEducationRole: StandardRole;
+  activeEducationRole: EducationRole;
   memberCheckIns: MemberCheckInLog[];
   walkInTickets: WalkInTicket[];
   salonChairStations: SalonChairStation[];
@@ -1288,7 +1309,11 @@ const DEFAULT_STATE: AppState = {
   activeLogisticsRole: 'gerant',
   activeContractorRole: 'gerant',
   activeAgriRole: 'gerant',
-  // Dual-role defaults
+  activeFreelanceRole: 'owner',
+  activeTradingRole: 'gerant',
+  activeMedicalRole: 'medecin_chef',
+  activeRentalRole: 'owner',
+  // Dual & Extended Role defaults
   activeMembershipRole: 'owner',
   activeAppointmentRole: 'owner',
   activePosRole: 'owner',
@@ -1789,7 +1814,11 @@ let globalState: AppState = backfillTraceability((() => {
             parsed.currentUser === undefined
               ? DEFAULT_USER
               : hydrateCurrentUserSafe(parsed.currentUser, mergedStaff, parsed.account),
-          // Dual-Role Hydration + Legacy Operational Role Migration (5.5)
+          // Role Switcher Hydration + Legacy Operational Role Migration (5.5)
+          activeFreelanceRole: parsed.activeFreelanceRole || 'owner',
+          activeTradingRole: parsed.activeTradingRole || 'gerant',
+          activeMedicalRole: parsed.activeMedicalRole || 'medecin_chef',
+          activeRentalRole: parsed.activeRentalRole || 'owner',
           activeMembershipRole: parsed.activeMembershipRole || 'owner',
           activeAppointmentRole: parsed.activeAppointmentRole || 'owner',
           activePosRole: parsed.activePosRole || 'owner',
@@ -3136,18 +3165,27 @@ export function selectCurrentBusinessConfigFromState(state: AppState): BusinessC
     return cachedBizConfigResult;
   }
   const base = createDefaultBusinessConfig(biz, undefined, branchId);
+  const mergedOnboarding = {
+    ...base.onboardingContext,
+    ...(stored?.onboardingContext || {}),
+  };
+  const resolvedSize = resolveBusinessSize(
+    { businessSize: stored?.businessSize, onboardingContext: mergedOnboarding, category: biz.category },
+    biz.category
+  );
   const result: BusinessCategoryConfig = !stored
     ? base
     : {
         ...base,
         ...stored,
+        businessSize: resolvedSize,
         fiscalProfile: {
           ...base.fiscalProfile,
           ...(stored.fiscalProfile || {}),
         },
         onboardingContext: {
-          ...base.onboardingContext,
-          ...(stored.onboardingContext || {}),
+          ...mergedOnboarding,
+          teamScale: mergedOnboarding.teamScale || resolvedSize,
         },
         categorySettings: {
           ...base.categorySettings,
@@ -3613,36 +3651,68 @@ export function clearSettingsFocusSectionAction() {
   notify(false, true);
 }
 
+const ALL_SWITCHER_CATEGORIES: BusinessCategory[] = [
+  'membership_session',
+  'appointment_service',
+  'pos_inventory',
+  'project_milestone',
+  'rental_booking',
+  'education_cohort',
+  'freelance_solo',
+  'trading_commercial',
+  'medical_clinic',
+  'auto_garage',
+  'real_estate',
+  'manufacturing_production',
+  'legal_accounting',
+  'logistics_delivery',
+  'construction_contractor',
+  'agriculture_farming',
+];
+
 function resolveSubRolesForUserGlobal(user: CurrentUser) {
-  const isOwner = user.role === 'Owner' || Boolean(user.roleRank && user.roleRank >= 8);
-  const r = (user.role || '').toLowerCase();
-  const isManager = isOwner || r.includes('gerant') || r.includes('directeur') || r.includes('manager');
-  return {
-    activePmRole: (isOwner || r.includes('direction') || r.includes('directeur')
-      ? 'direction'
-      : r.includes('chef') || r.includes('projet') || r.includes('projectmanager')
-      ? 'chef_projet'
-      : r.includes('crea')
-      ? 'crea'
-      : r.includes('supervis')
-      ? 'superviseur'
-      : r.includes('rh') || r.includes('humain')
-      ? 'rh'
-      : r.includes('compt')
-      ? 'compta'
-      : 'superviseur') as any,
-    activeMembershipRole: (isOwner ? 'owner' : 'staff') as any,
-    activeAppointmentRole: (isOwner ? 'owner' : 'staff') as any,
-    activePosRole: (isOwner ? 'owner' : 'staff') as any,
-    activeEducationRole: (isOwner ? 'owner' : 'staff') as any,
-    activeGarageRole: (isManager ? 'gerant' : (r.includes('mecanic') ? 'mecanicien' : r.includes('magasin') ? 'magasinier' : r.includes('caisse') || r.includes('cash') ? 'caisse' : 'reception')) as any,
-    activeRealEstateRole: (isManager ? 'direction' : (r.includes('gest') ? 'gestionnaire_locatif' : r.includes('compt') || r.includes('notair') ? 'notaire_compta' : 'negociateur')) as any,
-    activeManufacturingRole: (isManager ? 'gerant' : (r.includes('atelier') ? 'chef_atelier' : r.includes('magasin') ? 'magasinier' : r.includes('qualit') || r.includes('control') ? 'qualite' : 'operateur')) as any,
-    activeLegalRole: (isOwner || r.includes('assoc') || r.includes('titul') || r.includes('expert') ? 'avocat_associe' : (r.includes('avocat') ? 'avocat_collaborateur' : r.includes('clerc') ? 'clerc_notaire' : 'secretaire_caisse')) as any,
-    activeLogisticsRole: (isManager ? 'gerant' : (r.includes('dispatch') ? 'dispatcher' : r.includes('stop') ? 'stop_desk_agent' : 'hub_sorter')) as any,
-    activeContractorRole: (isManager ? 'gerant' : (r.includes('conduct') ? 'conducteur_travaux' : r.includes('metreur') ? 'daf_metreur' : r.includes('compt') ? 'comptable' : 'chef_chantier')) as any,
-    activeAgriRole: (isManager ? 'gerant' : (r.includes('culture') ? 'chef_culture' : r.includes('magasin') ? 'magasinier' : r.includes('compt') ? 'comptable_agricole' : 'zootechnicien')) as any,
-  };
+  const isOwner =
+    user.role === 'Owner' ||
+    Boolean(user.roleRank && user.roleRank >= 8) ||
+    isExecutiveRole(user.role, user.roleRank);
+  const rawRole = (user.role || '').trim();
+  const isGenericStaff = rawRole.toLowerCase() === 'staff';
+  const result: Record<string, any> = {};
+
+  for (const cat of ALL_SWITCHER_CATEGORIES) {
+    if (isOwner) {
+      Object.assign(result, mapStaffRoleToSwitcherState(cat, 'owner'));
+    } else if (isGenericStaff) {
+      if (cat === 'membership_session') result.activeMembershipRole = 'staff';
+      else if (cat === 'appointment_service') result.activeAppointmentRole = 'staff';
+      else if (cat === 'pos_inventory') {
+        result.activePosRole = 'staff';
+        result.activePosSubRole = 'cashier';
+      } else if (cat === 'education_cohort') result.activeEducationRole = 'staff';
+      else {
+        const def = getDefaultRoleForCategorySize(cat, 'small', true);
+        Object.assign(result, mapStaffRoleToSwitcherState(cat, def.key));
+      }
+    } else {
+      const matched = getRoleDefinition(cat, rawRole);
+      if (matched) {
+        Object.assign(result, mapStaffRoleToSwitcherState(cat, matched.key));
+      } else if (cat === 'membership_session') {
+        result.activeMembershipRole = 'staff';
+      } else if (cat === 'appointment_service') {
+        result.activeAppointmentRole = 'staff';
+      } else if (cat === 'pos_inventory') {
+        result.activePosRole = 'staff';
+        result.activePosSubRole = 'cashier';
+      } else if (cat === 'education_cohort') {
+        result.activeEducationRole = 'staff';
+      } else {
+        const def = getDefaultRoleForCategorySize(cat, 'small', true);
+        Object.assign(result, mapStaffRoleToSwitcherState(cat, def.key));
+      }
+    }
+  }
+  return result;
 }
 
 async function issueActingStaffTokenFromServer(params: {
@@ -3664,10 +3734,16 @@ async function issueActingStaffTokenFromServer(params: {
     const data = (await resp.json().catch(() => ({}))) as {
       ok?: boolean;
       token?: string;
-      claims?: { issuedAt?: number; expiresAt?: number };
+      claims?: { issuedAt?: number; expiresAt?: number; iat?: number; exp?: number };
     };
     if (resp.ok && data.ok && data.token) {
       const now = Date.now();
+      const issuedAt =
+        data.claims?.issuedAt ??
+        (typeof data.claims?.iat === 'number' ? data.claims.iat * 1000 : now);
+      const expiresAt =
+        data.claims?.expiresAt ??
+        (typeof data.claims?.exp === 'number' ? data.claims.exp * 1000 : now + 20 * 60 * 1000);
       setActingStaffSessionAction({
         token: data.token,
         staffId: params.staffId,
@@ -3676,8 +3752,8 @@ async function issueActingStaffTokenFromServer(params: {
         roleRank: params.roleRank,
         businessId: params.businessId,
         branchId: params.branchId,
-        issuedAt: data.claims?.issuedAt ?? now,
-        expiresAt: data.claims?.expiresAt ?? now + 20 * 60 * 1000,
+        issuedAt,
+        expiresAt,
         lastActivityAt: now,
       });
     }
@@ -14280,25 +14356,17 @@ function createAtriumActions() {
       return { success: true, user: ownerUser };
     }
 
-    // Default friendly login for any valid email format
-    const namePart = cleanInput.includes('@') ? cleanInput.split('@')[0] : 'User';
-    const friendlyName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-    const fallbackUser: CurrentUser = {
-      id: `usr_${Date.now()}`,
-      fullName: friendlyName,
-      email: cleanInput.includes('@') ? cleanInput : `${cleanInput}@atrium.dz`,
-      role: 'Owner',
-      roleRank: 8,
-      pinCode: '1234',
+    // Fail closed for unrecognized email/phone identifiers instead of minting an Owner session
+    const lang = globalState.language || 'fr';
+    return {
+      success: false,
+      message:
+        lang === 'ar'
+          ? 'بيانات الدخول غير مطابقة لأي حساب مسجل.'
+          : lang === 'en'
+          ? 'No active account matches this email or phone number.'
+          : 'Aucun compte actif ne correspond à cet identifiant.',
     };
-    globalState = {
-      ...globalState,
-      currentUser: fallbackUser,
-      isAuthenticated: true,
-      ...resolveSubRolesForUser(fallbackUser),
-    };
-    notify();
-    return { success: true, user: fallbackUser };
   };
 
   const loginWithPin = (pin: string) => {
@@ -14530,8 +14598,12 @@ function createAtriumActions() {
     };
 
     // Build derived business config + trade preset defaults (specialty presets Phase 2-5 gated)
+    const resolvedScale =
+      params.onboardingContext?.teamScale ||
+      (params.category === 'freelance_solo' ? 'solo' : 'small');
     const onboardingCtx: OnboardingContext = {
       ...(params.onboardingContext || {}),
+      teamScale: resolvedScale,
       selectedTradeId: isPhase2_5Enabled() ? params.onboardingContext?.selectedTradeId : undefined,
       wilayaCode: params.wilayaCode || params.onboardingContext?.wilayaCode || '16',
       capturedAt: new Date().toISOString(),
@@ -25897,31 +25969,53 @@ function createAtriumActions() {
 
   const syncWithSupabase = syncWithSupabaseAction;
   const setActiveContractorRole = (role: ContractorRole) => {
-    globalState = { ...globalState, activeContractorRole: role, activeScreen: "home" };
+    globalState = { ...globalState, activeContractorRole: role, activeScreen: 'home' };
     notify();
   };
   const setActiveAgriRole = (role: AgriRole) => {
-    globalState = { ...globalState, activeAgriRole: role, activeScreen: "home" };
+    globalState = { ...globalState, activeAgriRole: role, activeScreen: 'home' };
     notify();
   };
-  const setActiveMembershipRole = (role: StandardRole) => {
-    globalState = { ...globalState, activeMembershipRole: role, activeScreen: "home" };
+  const setActiveFreelanceRole = (role: FreelanceRole) => {
+    globalState = { ...globalState, activeFreelanceRole: role, activeScreen: 'home' };
     notify();
   };
-  const setActiveAppointmentRole = (role: StandardRole) => {
-    globalState = { ...globalState, activeAppointmentRole: role, activeScreen: "home" };
+  const setActiveTradingRole = (role: TradingRole) => {
+    globalState = { ...globalState, activeTradingRole: role, activeScreen: 'home' };
     notify();
   };
-  const setActivePosRole = (role: StandardRole) => {
-    globalState = { ...globalState, activePosRole: role, activeScreen: "home" };
+  const setActiveMedicalRole = (role: MedicalRole) => {
+    globalState = { ...globalState, activeMedicalRole: role, activeScreen: 'home' };
+    notify();
+  };
+  const setActiveRentalRole = (role: RentalRole) => {
+    globalState = { ...globalState, activeRentalRole: role, activeScreen: 'home' };
+    notify();
+  };
+  const setActiveMembershipRole = (role: MembershipRole) => {
+    globalState = { ...globalState, activeMembershipRole: role, activeScreen: 'home' };
+    notify();
+  };
+  const setActiveAppointmentRole = (role: AppointmentRole) => {
+    globalState = { ...globalState, activeAppointmentRole: role, activeScreen: 'home' };
+    notify();
+  };
+  const setActivePosRole = (role: PosRole) => {
+    const def = getRoleDefinition('pos_inventory', role);
+    globalState = {
+      ...globalState,
+      activePosRole: role,
+      ...(def?.posSubRole ? { activePosSubRole: def.posSubRole } : {}),
+      activeScreen: 'home',
+    };
     notify();
   };
   const setActivePosSubRole = (subRole: PosSubRole) => {
     globalState = { ...globalState, activePosSubRole: subRole };
     notify();
   };
-  const setActiveEducationRole = (role: StandardRole) => {
-    globalState = { ...globalState, activeEducationRole: role, activeScreen: "home" };
+  const setActiveEducationRole = (role: EducationRole) => {
+    globalState = { ...globalState, activeEducationRole: role, activeScreen: 'home' };
     notify();
   };
   const addMemberCheckIn = (checkIn: MemberCheckInLog) => {
@@ -26880,6 +26974,8 @@ function createAtriumActions() {
     patch: Partial<
       Pick<
         BusinessCategoryConfig,
+        | 'businessSize'
+        | 'onboardingContext'
         | 'currency'
         | 'defaultTvaRate'
         | 'applyTimbreFiscal'
@@ -26897,12 +26993,30 @@ function createAtriumActions() {
     const before = captureStoreSlices(['businessConfigs']);
     const biz = selectCurrentBusinessFromState(globalState);
     const current = selectCurrentBusinessConfigFromState(globalState);
+    const mergedOnboarding = {
+      ...(current.onboardingContext || {}),
+      ...(patch.onboardingContext || {}),
+      ...(patch.businessSize ? { teamScale: patch.businessSize } : {}),
+    };
+    const resolvedSize = resolveBusinessSize(
+      {
+        businessSize: patch.businessSize ?? current.businessSize,
+        onboardingContext: mergedOnboarding,
+        category: current.category,
+      },
+      current.category
+    );
     const nextConfig: BusinessCategoryConfig = {
       ...current,
       ...patch,
+      businessSize: resolvedSize,
       fiscalProfile: {
         ...current.fiscalProfile,
         ...(patch.fiscalProfile || {}),
+      },
+      onboardingContext: {
+        ...mergedOnboarding,
+        teamScale: mergedOnboarding.teamScale || resolvedSize,
       },
       categorySettings: {
         ...current.categorySettings,
@@ -26957,6 +27071,92 @@ function createAtriumActions() {
           configService.upsertBusinessConfig(nextConfig).catch((err) => {
             console.warn('[store] Failed to redo business config:', err);
           });
+        }
+      },
+    });
+    return nextConfig;
+  };
+
+  const updateBusinessSizeAction = (size: BusinessSize, businessId?: string) => {
+    if (!ensureExecutiveGuard()) return null;
+    const before = captureStoreSlices(['businessConfigs']);
+    const targetBiz =
+      (businessId && (globalState.businesses || []).find((b) => b.id === businessId)) ||
+      selectCurrentBusinessFromState(globalState);
+    const stored = globalState.businessConfigs?.[targetBiz.id];
+    const base = createDefaultBusinessConfig(
+      targetBiz,
+      stored?.onboardingContext,
+      globalState.currentBranchId
+    );
+    const current: BusinessCategoryConfig = stored
+      ? {
+          ...base,
+          ...stored,
+          fiscalProfile: {
+            ...base.fiscalProfile,
+            ...(stored.fiscalProfile || {}),
+          },
+          onboardingContext: {
+            ...base.onboardingContext,
+            ...(stored.onboardingContext || {}),
+          },
+          categorySettings: {
+            ...base.categorySettings,
+            ...(stored.categorySettings || {}),
+          },
+          setupState: {
+            ...base.setupState,
+            ...(stored.setupState || {}),
+          },
+        }
+      : base;
+
+    const nextConfig: BusinessCategoryConfig = {
+      ...current,
+      businessSize: size,
+      onboardingContext: {
+        ...(current.onboardingContext || {}),
+        teamScale: size,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    globalState = {
+      ...globalState,
+      businessConfigs: {
+        ...(globalState.businessConfigs || {}),
+        [targetBiz.id]: nextConfig,
+      },
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      configService.upsertBusinessConfig(nextConfig).catch((err) => {
+        console.warn('[store] Failed to sync business size update:', err);
+      });
+    }
+
+    const after = captureStoreSlices(['businessConfigs']);
+    registerUndoEntry({
+      vertical: 'settings',
+      operationType: 'edit',
+      summary: ul(
+        `Updated business size (${size})`,
+        `Taille d'entreprise mise à jour (${size})`,
+        `تم تحديث حجم النشاط (${size})`
+      ),
+      entityLabel: targetBiz.displayName || targetBiz.name,
+      toastType: 'success',
+      undo: () => {
+        restoreStoreSlices(before);
+        if (isSupabaseConfigured()) {
+          configService.upsertBusinessConfig(current).catch(() => {});
+        }
+      },
+      redo: () => {
+        restoreStoreSlices(after);
+        if (isSupabaseConfigured()) {
+          configService.upsertBusinessConfig(nextConfig).catch(() => {});
         }
       },
     });
@@ -32336,9 +32536,8 @@ function createAtriumActions() {
       return { ok: false, error: 'FORBIDDEN_RBAC_EDIT' };
     }
     const roleNorm = normalizeRbacRole(input.roleKey);
-    const isProtectedOwnerRole =
-      roleNorm === 'owner' || roleNorm === 'gerant' || roleNorm === 'directeur_general';
-    if (isProtectedOwnerRole && (input.resource === 'rbac' || input.resource === 'settings') && !input.allowed) {
+    const isProtectedOwnerRole = isExecutiveRbacRole(roleNorm);
+    if (isProtectedOwnerRole && !input.allowed) {
       return { ok: false, error: 'CANNOT_LOCK_OUT_OWNER' };
     }
 
@@ -32413,26 +32612,35 @@ function createAtriumActions() {
     const category = normalizeBusinessCategory(biz?.category);
     const roleNorm = normalizeRbacRole(input.roleKey);
     const nowIso = new Date().toISOString();
-    const baseRules = ensureBusinessRbacRulesMaterialized(ctx.businessId, category);
+    const existingRules = ensureBusinessRbacRulesMaterialized(ctx.businessId, category);
     const defaults = buildDefaultPermissionMatrix({
       accountId: ctx.accountId,
       businessId: ctx.businessId,
       branchId: globalState.currentBranchId || undefined,
       category,
     });
+    const missingDefaults = defaults.filter(
+      (d) =>
+        normalizeRbacRole(d.roleKey) === roleNorm &&
+        !existingRules.some(
+          (r) =>
+            normalizeRbacRole(r.roleKey) === roleNorm &&
+            r.resource === d.resource &&
+            r.action === d.action
+        )
+    );
+    const baseRules = [...existingRules, ...missingDefaults];
 
-    const touched: RbacPermissionRule[] = [];
+    const touched: RbacPermissionRule[] = [...missingDefaults];
     const nextBizRules = baseRules.map((rule) => {
       if (normalizeRbacRole(rule.roleKey) !== roleNorm) return rule;
-      const isProtectedOwnerCell =
-        (roleNorm === 'owner' || roleNorm === 'gerant') &&
-        (rule.resource === 'rbac' || rule.resource === 'settings');
+      const isProtectedOwnerCell = isExecutiveRbacRole(roleNorm);
       let nextAllowed = rule.allowed;
       if (input.preset === 'defaults') {
         const def = defaults.find(
           (d) => d.roleKey === rule.roleKey && d.resource === rule.resource && d.action === rule.action
         );
-        nextAllowed = def ? def.allowed : rule.allowed;
+        nextAllowed = isProtectedOwnerCell ? true : (def ? def.allowed : rule.allowed);
       } else if (input.preset === 'full') {
         nextAllowed = true;
       } else if (input.preset === 'readonly') {
@@ -34338,6 +34546,10 @@ function createAtriumActions() {
     syncWithSupabase,
     setActiveContractorRole,
     setActiveAgriRole,
+    setActiveFreelanceRole,
+    setActiveTradingRole,
+    setActiveMedicalRole,
+    setActiveRentalRole,
     setActiveMembershipRole,
     setActiveAppointmentRole,
     setActivePosRole,
@@ -34374,6 +34586,7 @@ function createAtriumActions() {
     clearSettingsFocusSection: clearSettingsFocusSectionAction,
     updateBusinessIdentity: updateBusinessIdentityAction,
     updateBusinessConfig: updateBusinessConfigAction,
+    updateBusinessSize: updateBusinessSizeAction,
     applyTradePreset: applyTradePresetAction,
     dismissSetupBanner: dismissSetupBannerAction,
     restoreSetupBanner: restoreSetupBannerAction,
@@ -34885,6 +35098,10 @@ export function useAtriumStore() {
     activeLogisticsRole: state.activeLogisticsRole || 'gerant',
     activeContractorRole: state.activeContractorRole || 'gerant',
     activeAgriRole: state.activeAgriRole || 'gerant',
+    activeFreelanceRole: state.activeFreelanceRole || 'owner',
+    activeTradingRole: state.activeTradingRole || 'gerant',
+    activeMedicalRole: state.activeMedicalRole || 'medecin_chef',
+    activeRentalRole: state.activeRentalRole || 'owner',
     activeMembershipRole: state.activeMembershipRole || 'owner',
     activeAppointmentRole: state.activeAppointmentRole || 'owner',
     activePosRole: state.activePosRole || 'owner',

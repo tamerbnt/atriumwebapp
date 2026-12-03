@@ -82,7 +82,10 @@ import { SecurityRbacWorkspace } from '../common/security/SecurityRbacWorkspace'
 import { PlatformGovernanceWorkspace } from '../common/platform/PlatformGovernanceWorkspace';
 import { PayrollMigrationDryRunPanel } from '../common/staff/PayrollMigrationDryRunPanel';
 import { NotificationsPwaTab } from './settings/NotificationsPwaTab';
-import { getEffectivePermissionContext } from '../../utils/routePermissions';
+import {
+  getEffectivePermissionContext,
+  isLaw1807OnlySettingsRole,
+} from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { isPhase2_5Enabled, isTasksModuleEnabled } from '../../config/featureFlags';
 
@@ -131,6 +134,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
     currentBusinessId,
     rbacPermissions,
   } = useAtriumSelector(
@@ -172,35 +179,44 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       activeAppointmentRole: s.activeAppointmentRole,
       activePosRole: s.activePosRole,
       activeEducationRole: s.activeEducationRole,
+      activeTradingRole: s.activeTradingRole,
+      activeMedicalRole: s.activeMedicalRole,
+      activeRentalRole: s.activeRentalRole,
+      activeFreelanceRole: s.activeFreelanceRole,
     }),
     shallowEqualObjects
   );
   const rbacMatrix = (rbacPermissions || []).filter(
     (r) => r.businessId === currentBusinessId && !r.deletedAt
   );
-  const permissionContext = getEffectivePermissionContext(
-    normalizeBusinessCategory(currentBusiness?.category),
-    {
-      currentUser,
-      businessId: currentBusinessId,
-      activePmRole,
-      activeGarageRole,
-      activeRealEstateRole,
-      activeManufacturingRole,
-      activeLegalRole,
-      activeLogisticsRole,
-      activeContractorRole,
-      activeAgriRole,
-      activeMembershipRole,
-      activeAppointmentRole,
-      activePosRole,
-      activeEducationRole,
-      rbacMatrix,
-    }
-  );
+  const canonicalCat = normalizeBusinessCategory(currentBusiness?.category);
+  const rolePermState = {
+    currentUser,
+    businessId: currentBusinessId,
+    activePmRole,
+    activeGarageRole,
+    activeRealEstateRole,
+    activeManufacturingRole,
+    activeLegalRole,
+    activeLogisticsRole,
+    activeContractorRole,
+    activeAgriRole,
+    activeMembershipRole,
+    activeAppointmentRole,
+    activePosRole,
+    activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
+    rbacMatrix,
+  };
+  const permissionContext = getEffectivePermissionContext(canonicalCat, rolePermState);
+  const isLaw1807Only = !preferencesOnly && isLaw1807OnlySettingsRole(canonicalCat, rolePermState);
   const phase2_5On = isPhase2_5Enabled();
   const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
-  const effectivePreferencesOnly = Boolean(preferencesOnly) || !permissionContext.isExecutive;
+  const effectivePreferencesOnly =
+    Boolean(preferencesOnly) || (!permissionContext.isExecutive && !isLaw1807Only);
   const quarantinedTabs = new Set<SettingsTabId>([
     'reminders',
     'notifications_pwa',
@@ -210,6 +226,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   ]);
   const effectiveTab: SettingsTabId = effectivePreferencesOnly
     ? 'preferences'
+    : isLaw1807Only
+    ? phase2_5On && settingsTab === 'security_rbac'
+      ? 'security_rbac'
+      : 'preferences'
     : !phase2_5On && quarantinedTabs.has(settingsTab)
     ? 'business_fiscal'
     : settingsTab;
@@ -415,7 +435,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
         </div>
 
-        {!effectivePreferencesOnly && (
+        {!effectivePreferencesOnly && permissionContext.isExecutive && (
         <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
           <input
             ref={fileInputRef}
@@ -565,6 +585,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
         const visibleTabs = effectivePreferencesOnly
           ? tabs.filter((tab) => tab.id === 'preferences')
+          : isLaw1807Only
+          ? tabs.filter(
+              (tab) =>
+                tab.id === 'preferences' || (phase2_5On && tab.id === 'security_rbac')
+            )
           : phase2_5On
           ? tabs
           : tabs.filter((tab) => !quarantinedTabs.has(tab.id));
@@ -627,7 +652,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {phase2_5On && effectiveTab === 'data_import' && <DataImportWorkspace />}
 
-      {phase2_5On && effectiveTab === 'security_rbac' && <SecurityRbacWorkspace />}
+      {phase2_5On && effectiveTab === 'security_rbac' && (
+        <SecurityRbacWorkspace law1807Only={isLaw1807Only} />
+      )}
 
       {phase2_5On && effectiveTab === 'platform_governance' && <PlatformGovernanceWorkspace />}
 

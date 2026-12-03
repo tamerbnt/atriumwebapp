@@ -23,6 +23,7 @@ import type {
   FormuleDurationUnit,
 } from '../../types/index';
 import { parseAttendanceDayStatusFromNotes } from '../../utils/algerianPayroll';
+import { resolveBusinessSize } from '../../utils/roleCatalog';
 
 type DbBusiness = Database['public']['Tables']['businesses']['Row'];
 type DbBranch = Database['public']['Tables']['branches']['Row'];
@@ -48,8 +49,78 @@ export const mapStaffRoleToDb = (role: StaffRole): StaffRoleEnum => {
       return 'project_manager';
     case 'Creative':
       return 'creative';
-    default:
+    default: {
+      const normalized = String(role || '').toLowerCase().trim();
+      if (
+        normalized === 'owner' ||
+        normalized === 'gerant' ||
+        normalized === 'directeur_general' ||
+        normalized === 'admin' ||
+        normalized === 'avocat_associe' ||
+        normalized === 'notaire_titulaire' ||
+        normalized === 'expert_comptable' ||
+        normalized === 'managing_partner' ||
+        normalized === 'medecin_chef'
+      ) {
+        return 'owner';
+      }
+      if (normalized === 'direction' || normalized === 'agency_director' || normalized === 'agencydirector') {
+        return 'agency_director';
+      }
+      if (normalized === 'chef_projet' || normalized === 'project_manager' || normalized === 'projectmanager') {
+        return 'project_manager';
+      }
+      if (normalized === 'crea' || normalized === 'creative') {
+        return 'creative';
+      }
+      if (
+        normalized.includes('cashier') ||
+        normalized.includes('caisse') ||
+        normalized.includes('comptab') ||
+        normalized.includes('daf') ||
+        normalized.includes('auditor') ||
+        normalized.includes('credit_controller') ||
+        normalized.includes('scolarite')
+      ) {
+        return 'cashier';
+      }
+      if (
+        normalized.includes('manager') ||
+        normalized.includes('director') ||
+        normalized.includes('directeur') ||
+        normalized.includes('chef') ||
+        normalized.includes('supervis') ||
+        normalized.includes('conducteur') ||
+        normalized.includes('gestionnaire') ||
+        normalized.includes('dispatcher') ||
+        normalized.includes('regisseur') ||
+        normalized.includes('coordinator') ||
+        normalized.includes('cadre') ||
+        normalized === 'doctor' ||
+        normalized === 'rh'
+      ) {
+        return 'manager';
+      }
+      if (
+        normalized.includes('tech') ||
+        normalized.includes('mecanic') ||
+        normalized.includes('magasin') ||
+        normalized.includes('operateur') ||
+        normalized.includes('qualit') ||
+        normalized.includes('maint') ||
+        normalized.includes('sorter') ||
+        normalized.includes('atelier')
+      ) {
+        return 'technician';
+      }
+      if (normalized.includes('stylist') || normalized.includes('esthetic') || normalized.includes('therap')) {
+        return 'stylist';
+      }
+      if (normalized.includes('waiter') || normalized.includes('serveur') || normalized.includes('kitchen')) {
+        return 'waiter';
+      }
       return 'staff';
+    }
   }
 };
 
@@ -455,26 +526,40 @@ export const mapPayrollSlipFromDb = (row: any): StaffPayrollSlipRecord => ({
   version: row.version != null ? Number(row.version) : undefined,
 });
 
-export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => ({
-  id: row.id,
-  accountId: row.account_id || undefined,
-  businessId: row.business_id,
-  branchId: row.branch_id || undefined,
-  category: (row.category || 'membership_session') as BusinessCategory,
-  currency: (row.currency || 'DZD') as CurrencyCode,
-  defaultTvaRate: Number(row.default_tva_rate ?? 19),
-  applyTimbreFiscal: Boolean(row.apply_timbre_fiscal ?? true),
-  fiscalProfile: (row.fiscal_ids && typeof row.fiscal_ids === 'object' ? row.fiscal_ids : {}) as any,
-  onboardingContext: (row.onboarding_context && typeof row.onboarding_context === 'object' ? row.onboarding_context : {}) as any,
-  categorySettings: (row.category_settings && typeof row.category_settings === 'object' ? row.category_settings : {}) as any,
-  setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as any,
-  negativeVariancePinThresholdCentimes:
-    row.neg_variance_pin_threshold_centimes != null
-      ? Number(row.neg_variance_pin_threshold_centimes)
-      : 50000,
-  version: row.version != null ? Number(row.version) : undefined,
-  updatedAt: row.updated_at || undefined,
-});
+export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => {
+  const category = (row.category || 'membership_session') as BusinessCategory;
+  const onboardingContext = (
+    row.onboarding_context && typeof row.onboarding_context === 'object' ? row.onboarding_context : {}
+  ) as any;
+  const resolvedSize = resolveBusinessSize(
+    { businessSize: row.business_size, onboardingContext, category },
+    category
+  );
+  return {
+    id: row.id,
+    accountId: row.account_id || undefined,
+    businessId: row.business_id,
+    branchId: row.branch_id || undefined,
+    category,
+    businessSize: resolvedSize,
+    currency: (row.currency || 'DZD') as CurrencyCode,
+    defaultTvaRate: Number(row.default_tva_rate ?? 19),
+    applyTimbreFiscal: Boolean(row.apply_timbre_fiscal ?? true),
+    fiscalProfile: (row.fiscal_ids && typeof row.fiscal_ids === 'object' ? row.fiscal_ids : {}) as any,
+    onboardingContext: {
+      ...onboardingContext,
+      teamScale: onboardingContext.teamScale || resolvedSize,
+    },
+    categorySettings: (row.category_settings && typeof row.category_settings === 'object' ? row.category_settings : {}) as any,
+    setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as any,
+    negativeVariancePinThresholdCentimes:
+      row.neg_variance_pin_threshold_centimes != null
+        ? Number(row.neg_variance_pin_threshold_centimes)
+        : 50000,
+    version: row.version != null ? Number(row.version) : undefined,
+    updatedAt: row.updated_at || undefined,
+  };
+};
 
 export const mapCategoryFormuleFromDb = (row: any): CategoryFormule => ({
   id: row.id,

@@ -19,6 +19,7 @@ export type BusinessCategory =
   | 'agriculture_farming';     // Agro-Business, Crop Parcels & Livestock (FacilityType: 25);
 
 export type SupportedLanguage = 'en' | 'fr' | 'ar';
+export type BusinessSize = 'solo' | 'small' | 'mid' | 'large';
 export type AppTheme = 'light' | 'dark';
 export type AppDensity = 'compact' | 'default' | 'comfortable';
 
@@ -303,7 +304,8 @@ export interface StaffMember {
   gender?: 'male' | 'female';
   avatarUrl?: string;
   role: StaffRole;
-  roleRank: number; // 8=Owner, 4=Manager/Doctor/Director, 2=Supervisor/Cashier, 1=Staff/Operator
+  roleRank: number; // 8=Owner, 6=BranchDirector, 4=Manager/Doctor/Director, 2=Supervisor/Cashier, 1=Staff/Operator
+  accessScope?: 'global' | 'branch' | 'self';
   isActive: boolean;
   status?: StaffLifecycleStatus;
   hireDate: string;
@@ -2061,7 +2063,9 @@ export type PMRole =
   | 'crea'         // Creative & Graphic Design Studio
   | 'superviseur'  // Field Operations Supervisor
   | 'rh'           // HR & Talent Pool Management
-  | 'compta';      // Accounting, Payroll & Stock
+  | 'compta'       // Accounting, Payroll & Stock
+  | 'account_director'
+  | 'cfo_auditor';
 
 // ============================================================================
 // Automotive Garage & Fleet Maintenance — Dedicated Role Types
@@ -2070,9 +2074,13 @@ export type PMRole =
 export type GarageRole =
   | 'gerant'      // General Manager & Workshop Owner (Executive KPIs, Margins, Overrides)
   | 'reception'   // Service Advisor (Intake Walkaround, 360 Damage, WhatsApp Quotes, Gate Pass)
+  | 'reception_caisse'
+  | 'chef_atelier'
   | 'mecanicien'  // Workshop Technicians (Bay Kanban, Lift Timers, OBD DTC Codes, Requisitions)
   | 'magasinier'  // Spare Parts Depot (Parts Queue, Bin Locations, Low-Stock POs, Delivery BL)
-  | 'caisse';     // Cashier & Fleet Billing (DGI Invoices 19%+Stamp, Bons, Fleet Statements, Z)
+  | 'caisse'      // Cashier & Fleet Billing (DGI Invoices 19%+Stamp, Bons, Fleet Statements, Z)
+  | 'branch_manager'
+  | 'fleet_account_manager';
 
 // ============================================================================
 // Real Estate & Property Brokerage — Dedicated Operational Roles
@@ -2082,7 +2090,11 @@ export type RealEstateRole =
   | 'direction'            // Direction & Gérant (All agency screens, KPIs, Settings)
   | 'negociateur'          // Négociateur Commercial (Mandats 09-18, Biens & Titres, Bons de Visite GPS)
   | 'gestionnaire_locatif' // Gestionnaire Locatif (Tableau Baux, Biens Locatifs, Quittances Art. 317, États des Lieux)
-  | 'notaire_compta';      // Notaire & Comptabilité Caisse (Notaire Décret 08-243, Quittances & Règlements Propriétaires)
+  | 'notaire_compta'       // Notaire & Comptabilité Caisse (Notaire Décret 08-243, Quittances & Règlements Propriétaires)
+  | 'syndic_manager'
+  | 'commercial_director'
+  | 'branch_director'
+  | 'compliance_notary_auditor';
 
 // ============================================================================
 // Light Manufacturing & Workshop Production — Dedicated Operational Roles
@@ -2093,7 +2105,11 @@ export type ManufacturingRole =
   | 'chef_atelier'  // Chef d'Atelier & Méthodes (Ordres de Fabrication OF, Nomenclatures BOM, Bons de Sortie)
   | 'operateur'     // Opérateur Machine Kiosk Tablette (Mes Tâches, Chrono Poste, Déclaration Pièces & Rebuts)
   | 'magasinier'    // Magasinier & Gestion des Stocks (Matières Premières, Bons de Réception BR, Bons de Sortie BSM Décret 05-468)
-  | 'qualite';      // Contrôle Qualité & Métrologie (Fiches Contrôle Qualité, Lots Quarantaine, Rebuts, ONML)
+  | 'qualite'       // Contrôle Qualité & Métrologie (Fiches Contrôle Qualité, Lots Quarantaine, Rebuts, ONML)
+  | 'commercial_devis'
+  | 'plant_director'
+  | 'cost_controller'
+  | 'supply_chain_lead';
 
 // ============================================================================
 // Legal Cabinet, Notary Study & Accounting Firm — Dedicated Operational Roles
@@ -2103,7 +2119,13 @@ export type LegalRole =
   | 'avocat_associe'     // Avocat Associé / Plaideur (Contentieux, Audiences, Délais CPCA, Conventions Honoraires)
   | 'notaire_titulaire'  // Notaire Titulaire de l'Étude (Répertoire des Actes, Séquestre, Cadastre, Décret 08-243)
   | 'expert_comptable'   // Expert-Comptable & Commissaire aux Comptes (Grand Livre SCF, Bilan/TCR, G50 DGI, Audit)
-  | 'secretaire_caisse'; // Secrétaire Générale & Caisse (Accueil, Formalités, Caisse Art. 317, PV de clôture)
+  | 'secretaire_caisse'  // Secrétaire Générale & Caisse (Accueil, Formalités, Caisse Art. 317, PV de clôture)
+  | 'avocat_collaborateur'
+  | 'clerc_notaire'
+  | 'auditeur_comptable'
+  | 'premier_clerc'
+  | 'managing_partner'
+  | 'compliance_dpo';
 
 // ============================================================================
 // Logistics, Couriers & Parcel Dispatch — Dedicated Operational Roles
@@ -2111,9 +2133,15 @@ export type LegalRole =
 
 export type LogisticsRole =
   | 'gerant'          // Gérant / Direction (Tarifs, KPIs Wilayas, Bilan COD, Règlements CCP)
+  | 'dispatcher_desk'
+  | 'livreur'
   | 'dispatcher'      // Régulateur / Dispatcher (Tournées Chauffeurs, Manifestes LVR, Arbitrage Échecs)
   | 'hub_sorter'      // Agent de Tri Hub (Scanner Haute Cadence, Sacs-Navette & Scellés de Sécurité)
-  | 'stop_desk_agent';// Agent Guichetier Stop-Desk (Rayonnage, Retrait OTP, CNI & Caisse Journalière)
+  | 'stop_desk_agent' // Agent Guichetier Stop-Desk (Rayonnage, Retrait OTP, CNI & Caisse Journalière)
+  | 'comptable_cod'
+  | 'wilaya_hub_manager'
+  | 'fleet_manager'
+  | 'hq_cod_treasurer';
 
 
 
@@ -5238,7 +5266,10 @@ export type ContractorRole =
   | 'metreur'
   | 'comptable'
   | 'conducteur_travaux'
-  | 'daf_metreur';
+  | 'daf_metreur'
+  | 'directeur_travaux'
+  | 'hse_qualite'
+  | 'magasinier_chantier';
 
 export interface ContractorProject {
   id: string;
@@ -5701,7 +5732,16 @@ export interface ContractorQuickQuote {
 // ==========================================
 // CATEGORY 16/17: AGRI-BUSINESS & DAIRY LIVESTOCK FARMING (ALGERIA)
 // ==========================================
-export type AgriRole = 'gerant' | 'chef_culture' | 'zootechnicien' | 'magasinier' | 'comptable_agricole';
+export type AgriRole =
+  | 'gerant'
+  | 'chef_exploitation'
+  | 'chef_culture'
+  | 'zootechnicien'
+  | 'magasinier'
+  | 'commercial_gros'
+  | 'comptable_agricole'
+  | 'regisseur_domaine'
+  | 'hq_agro_finance';
 
 export type AgriTenureType = 'concession_loi_10_03' | 'propriete_melk' | 'fermage_location';
 export type AgriIrrigationType = 'Drip' | 'Pivot' | 'Sprinkler' | 'Gravity' | 'Rainfed';
@@ -6087,6 +6127,15 @@ export interface AgriTradeBatch {
 // ==========================================
 
 export type StandardRole = 'owner' | 'staff';
+
+export type MembershipRole = 'owner' | 'front_desk' | 'coach' | 'club_manager' | 'cashier_shop' | 'branch_manager' | 'hq_auditor' | 'staff';
+export type AppointmentRole = 'owner' | 'stylist' | 'reception_caisse' | 'salon_manager' | 'branch_director' | 'stock_buyer' | 'staff';
+export type PosRole = 'owner' | 'cashier' | 'waiter' | 'kitchen' | 'shift_supervisor' | 'stock_manager' | 'optician' | 'branch_manager' | 'central_buyer' | 'hq_controller' | 'staff';
+export type EducationRole = 'owner' | 'instructor' | 'pedagogical_coordinator' | 'scolarite_caisse' | 'campus_director' | 'hq_registrar_finance' | 'staff';
+export type FreelanceRole = 'owner' | 'subcontractor' | 'external_accountant' | 'lead_consultant';
+export type TradingRole = 'gerant' | 'commercial' | 'magasinier' | 'directeur_commercial' | 'responsable_depot' | 'comptable_daf' | 'branch_depot_manager' | 'purchasing_import_director' | 'credit_controller';
+export type MedicalRole = 'medecin_chef' | 'secretaire_medicale' | 'infirmier' | 'doctor' | 'cadre_sante' | 'caisse_facturation' | 'branch_medical_director' | 'dpo_compliance_officer';
+export type RentalRole = 'owner' | 'booking_agent' | 'booking_manager' | 'logistics_tech' | 'caisse_compta' | 'branch_manager' | 'fleet_auditor';
 
 export interface MemberCheckInLog {
   id: string;
@@ -6611,6 +6660,7 @@ export interface BusinessCategoryConfig {
   businessId: string;
   branchId?: string;
   category: BusinessCategory;
+  businessSize?: BusinessSize;
   tradePresetId?: string;
   enabledModules?: string[];
   disabledModules?: string[];

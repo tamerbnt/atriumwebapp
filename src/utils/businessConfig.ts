@@ -38,21 +38,28 @@ import {
   isTradeComingSoon,
 } from './tradePresets';
 import { isPhase2_5Enabled } from '../config/featureFlags';
+import { resolveBusinessSize } from './roleCatalog';
+
+export { resolveBusinessSize };
 
 export function isExecutiveRole(role?: string | null, roleRank?: number): boolean {
   if (typeof roleRank === 'number' && roleRank >= 8) return true;
-  const r = String(role || '').toLowerCase();
+  const r = String(role || '').toLowerCase().trim();
   return (
     r === 'owner' ||
     r === 'manager' ||
+    r === 'admin' ||
     r === 'agencydirector' ||
     r === 'agency_director' ||
     r === 'gerant' ||
+    r === 'directeur_general' ||
     r === 'direction' ||
     r === 'directeur' ||
     r === 'avocat_associe' ||
     r === 'notaire_titulaire' ||
-    r === 'expert_comptable'
+    r === 'expert_comptable' ||
+    r === 'managing_partner' ||
+    r === 'medecin_chef'
   );
 }
 
@@ -348,17 +355,22 @@ export function createDefaultBusinessConfig(
   branchId?: string
 ): BusinessCategoryConfig {
   const derived = deriveCategoryConfigDefaultsFromOnboarding(business.category, onboardingContext);
+  const resolvedSize = resolveBusinessSize({ onboardingContext }, business.category);
+  const syncedOnboardingContext: OnboardingContext = onboardingContext
+    ? { ...onboardingContext, teamScale: onboardingContext.teamScale || resolvedSize }
+    : { teamScale: resolvedSize };
   const baseConfig: BusinessCategoryConfig = {
     id: `cfg_${business.id}`,
     accountId: business.accountId,
     businessId: business.id,
     branchId,
     category: business.category,
+    businessSize: resolvedSize,
     currency: derived.currency,
     defaultTvaRate: derived.defaultTvaRate,
     applyTimbreFiscal: derived.applyTimbreFiscal,
     fiscalProfile: derived.fiscalProfile,
-    onboardingContext: onboardingContext ? { ...onboardingContext } : {},
+    onboardingContext: syncedOnboardingContext,
     categorySettings: derived.categorySettings,
     setupState: { dismissed: false, completedStepIds: [] },
     negativeVariancePinThresholdCentimes: 50000,
