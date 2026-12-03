@@ -841,7 +841,6 @@ export type ActiveScreen =
   // PM RH Screens
   | 'pm_rh_talents'
   | 'pm_rh_dossier'
-  | 'pm_rh_portal'
   | 'pm_rh_walkin'
   // PM Compta Screens
   | 'pm_compta_payroll'
@@ -1090,6 +1089,8 @@ interface AppState {
   categoryFormules: CategoryFormule[];
   settingsTab: SettingsTabId;
   settingsFocusSection: string | null;
+  websitePreferredTab?: 'overview' | 'design' | 'catalog' | 'inbox' | 'analytics' | null;
+  websitePreferredInboxType?: string | null;
   // Toast & Notifications Center
   toasts: ToastNotification[];
   notifications: AppNotification[];
@@ -1371,6 +1372,8 @@ const DEFAULT_STATE: AppState = {
   categoryFormules: INITIAL_CATEGORY_FORMULES,
   settingsTab: 'preferences',
   settingsFocusSection: null,
+  websitePreferredTab: null,
+  websitePreferredInboxType: null,
   toasts: [],
   notifications: INITIAL_NOTIFICATIONS,
   concurrencyConflicts: [],
@@ -3383,8 +3386,6 @@ export function setScreenAction(activeScreen: ActiveScreen) {
     nextSubScreen = 'talents';
   } else if (activeScreen === 'pm_rh_dossier') {
     nextSubScreen = 'dossier';
-  } else if (activeScreen === 'pm_rh_portal') {
-    nextSubScreen = 'portal';
   } else if (activeScreen === 'pm_rh_walkin') {
     nextSubScreen = 'walkin';
   } else if (activeScreen === 'pm_compta_payroll') {
@@ -3417,6 +3418,25 @@ export function setScreenAction(activeScreen: ActiveScreen) {
     activePmSubScreen: nextSubScreen,
   };
   notify(false, true);
+}
+
+export function openWebsiteInboxAction(inboxType?: string | null) {
+  globalState = {
+    ...globalState,
+    websitePreferredTab: 'inbox',
+    websitePreferredInboxType: inboxType ?? null,
+  };
+  setScreenAction('website');
+}
+
+export function clearWebsiteNavigationHintAction() {
+  if (!globalState.websitePreferredTab && !globalState.websitePreferredInboxType) return;
+  globalState = {
+    ...globalState,
+    websitePreferredTab: null,
+    websitePreferredInboxType: null,
+  };
+  notify();
 }
 
 export function openOnboardingAction() {
@@ -4238,8 +4258,10 @@ export function setActivePmSubScreenAction(subScreen: string) {
   } else if (role === 'rh') {
     if (subScreen === 'talents') nextScreen = 'pm_rh_talents';
     else if (subScreen === 'dossier') nextScreen = 'pm_rh_dossier';
-    else if (subScreen === 'portal') nextScreen = 'pm_rh_portal';
-    else if (subScreen === 'walkin') nextScreen = 'pm_rh_walkin';
+    else if (subScreen === 'portal') {
+      nextScreen = 'website';
+      globalState = { ...globalState, websitePreferredTab: 'inbox', websitePreferredInboxType: 'talents' };
+    } else if (subScreen === 'walkin') nextScreen = 'pm_rh_walkin';
   } else if (role === 'compta') {
     if (subScreen === 'payroll') nextScreen = 'pm_compta_payroll';
     else if (subScreen === 'ccp') nextScreen = 'pm_compta_ccp';

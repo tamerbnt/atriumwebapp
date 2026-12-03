@@ -5,6 +5,7 @@ import {
   canAccessRoute,
   getAllowedRoutesForCategoryRole,
   getEffectivePermissionContext,
+  isWebsiteScopedToInboxOnly,
   resolveSemanticRoute,
   recordRouteAccessDenied,
   getRouteAccessDeniedLogs,
@@ -115,7 +116,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       'pm_cp_projects', 'pm_cp_catalog', 'pm_cp_orders', 'pm_cp_files', 'pm_cp_deliverables', 'pm_cp_expenses',
       'pm_crea_kanban', 'pm_crea_production', 'pm_crea_upload', 'pm_crea_briefs',
       'pm_sup_missions', 'pm_sup_attendance', 'pm_sup_staffing', 'pm_sup_expenses',
-      'pm_rh_talents', 'pm_rh_dossier', 'pm_rh_portal', 'pm_rh_walkin',
+      'pm_rh_talents', 'pm_rh_dossier', 'pm_rh_walkin',
       'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock',
       'dashboard', 'scheduler', 'registrations', 'analytics', 'members', 'clients', 'finance', 'shop', 'history', 'staff', 'settings',
     ]));
@@ -130,17 +131,17 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(pmSup).toEqual(new Set(['home', 'pm_sup_missions', 'pm_sup_attendance', 'pm_sup_staffing', 'pm_sup_expenses', 'analytics']));
 
     const pmRh = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'RH' }, activePmRole: 'rh' }));
-    expect(pmRh).toEqual(new Set(['home', 'pm_rh_talents', 'pm_rh_dossier', 'pm_rh_portal', 'pm_rh_walkin', 'members', 'staff']));
+    expect(pmRh).toEqual(new Set(['home', 'pm_rh_talents', 'pm_rh_dossier', 'pm_rh_walkin', 'members', 'staff']));
 
     const pmCompta = new Set(getAllowedRoutesForCategoryRole('project_milestone', { currentUser: { role: 'Compta' }, activePmRole: 'compta' }));
     expect(pmCompta).toEqual(new Set(['home', 'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock', 'clients', 'finance', 'shop']));
 
     // 6-16. Remaining 11 Multi-Role & Dual-Role Verticals (Complete 16-Vertical Golden Matrix)
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'registrations', 'shop', 'scheduler', 'finance', 'history', 'analytics', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'members', 'shop', 'scheduler', 'finance', 'history', 'analytics', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('membership_session', { activeMembershipRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'members', 'registrations'])
+      new Set(['home', 'dashboard', 'members'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('appointment_service', { activeAppointmentRole: 'owner' }))).toEqual(
@@ -158,10 +159,10 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('education_cohort', { activeEducationRole: 'owner' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'members', 'shop', 'registrations', 'analytics', 'finance', 'history', 'staff', 'settings'])
+      new Set(['home', 'dashboard', 'scheduler', 'members', 'shop', 'analytics', 'finance', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('education_cohort', { activeEducationRole: 'staff' }))).toEqual(
-      new Set(['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop', 'registrations'])
+      new Set(['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('auto_garage', { activeGarageRole: 'gerant' }))).toEqual(
@@ -391,10 +392,17 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(canAccessRoute('auto_garage', { currentUser: null }, 'tasks')).toBe(false);
     expect(canAccessRoute('auto_garage', { currentUser: null }, 'website')).toBe(false);
 
-    // Tasks accessible to both executives and operational staff; Website Studio restricted to executives
+    // Tasks accessible to both executives and operational staff; Site Web grants inbox-only access to scoped operational roles (Gym/Edu staff, PM RH)
     expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'tasks')).toBe(true);
-    expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'website')).toBe(false);
+    expect(canAccessRoute('membership_session', { activeMembershipRole: 'staff' }, 'website')).toBe(true);
+    expect(isWebsiteScopedToInboxOnly('membership_session', { activeMembershipRole: 'staff' })).toBe(true);
+    expect(canAccessRoute('education_cohort', { activeEducationRole: 'staff' }, 'website')).toBe(true);
+    expect(isWebsiteScopedToInboxOnly('education_cohort', { activeEducationRole: 'staff' })).toBe(true);
+    expect(canAccessRoute('project_milestone', { currentUser: { role: 'RH' }, activePmRole: 'rh' }, 'website')).toBe(true);
+    expect(isWebsiteScopedToInboxOnly('project_milestone', { currentUser: { role: 'RH' }, activePmRole: 'rh' })).toBe(true);
+    expect(canAccessRoute('appointment_service', { activeAppointmentRole: 'staff' }, 'website')).toBe(false);
     expect(canAccessRoute('membership_session', { activeMembershipRole: 'owner' }, 'website')).toBe(true);
+    expect(isWebsiteScopedToInboxOnly('membership_session', { activeMembershipRole: 'owner' })).toBe(false);
   });
 
   it('records and dedupes access-denied security audit events (5.10)', async () => {

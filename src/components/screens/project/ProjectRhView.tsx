@@ -14,7 +14,6 @@ import { validateAlgerianPhone } from '../../../utils/logisticsRules';
 import { canAccessStaffScreen, getEffectiveUserRole } from '../../../utils/staffRules';
 import { recordRouteAccessDenied } from '../../../utils/routePermissions';
 import { AccessRestrictedView } from '../../common/AccessRestrictedView';
-import { MobilePhoneSimulator } from './MobilePhoneSimulator';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -31,7 +30,6 @@ import {
   FileText,
   CreditCard,
   Plus,
-  ExternalLink,
   Download,
   Pin,
   Phone,
@@ -70,7 +68,7 @@ import {
 } from '../../ui/kinetic';
 
 interface ProjectRhViewProps {
-  initialTab?: 'talents' | 'dossier' | 'portal' | 'walkin';
+  initialTab?: 'talents' | 'dossier' | 'walkin';
 }
 
 const getTalentStatusBadge = (
@@ -150,7 +148,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   useEffect(() => {
     if (!hasAccess) {
       void recordRouteAccessDenied({
-        attemptedScreen: initialTab === 'dossier' ? 'pm_rh_dossier' : initialTab === 'portal' ? 'pm_rh_portal' : initialTab === 'walkin' ? 'pm_rh_walkin' : 'pm_rh_talents',
+        attemptedScreen: initialTab === 'dossier' ? 'pm_rh_dossier' : initialTab === 'walkin' ? 'pm_rh_walkin' : 'pm_rh_talents',
         category: 'project_milestone',
         state: {
           currentUser,
@@ -175,8 +173,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const activeTab =
     activePmSubScreen === 'dossier' || initialTab === 'dossier'
       ? 'dossier'
-      : activePmSubScreen === 'portal' || initialTab === 'portal'
-      ? 'portal'
       : activePmSubScreen === 'walkin' || initialTab === 'walkin'
       ? 'walkin'
       : 'talents';
@@ -764,7 +760,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   if (!hasAccess) {
     return (
       <AccessRestrictedView
-        attemptedScreen={initialTab === 'dossier' ? 'pm_rh_dossier' : initialTab === 'portal' ? 'pm_rh_portal' : initialTab === 'walkin' ? 'pm_rh_walkin' : 'staff'}
+        attemptedScreen={initialTab === 'dossier' ? 'pm_rh_dossier' : initialTab === 'walkin' ? 'pm_rh_walkin' : 'staff'}
         category="project_milestone"
         effectiveRole={effectiveRole}
       />
@@ -800,8 +796,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             ? t('pm_rh_title_talents')
             : activeTab === 'dossier'
             ? t('pm_rh_title_dossier', { name: selectedTalent?.fullName || 'Sélection' })
-            : activeTab === 'portal'
-            ? t('pm_rh_title_portal')
             : t('pm_rh_title_walkin')
         }
         secondaryActions={
@@ -829,7 +823,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             label: selectedTalent ? `Dossier: ${selectedTalent.fullName}` : 'Dossier Candidat',
             icon: FileText,
           },
-          { id: 'portal', label: isAr ? 'بوابة التسجيل' : isEn ? 'Mobile Portal' : 'Portail Candidature Mobile', icon: ExternalLink },
           { id: 'walkin', label: isAr ? 'تسجيل حضوري' : isEn ? 'Walk-In Intake' : 'Enrôlement Walk-In', icon: Plus },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -1234,237 +1227,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               )}
             </div>
           </div>
-        </ScreenPod>
-      )}
-
-      {activeTab === 'portal' && (
-        <ScreenPod>
-          <div className="flex items-center justify-between gap-3 px-1">
-            <h2 className="t-pod text-[var(--text-1)] dark:text-white">
-              {t('pm_rh_title_portal')}
-            </h2>
-            <ListAdvancedMenuButton language={language} />
-          </div>
-          <MobilePhoneSimulator
-            title={t('pm_rh_title_portal')}
-            subtitle={t('pm_rh_portal_sub')}
-            defaultMode="mobile"
-          >
-            <div className="space-y-4">
-              <div className="text-center pb-2 border-b border-[var(--atr-divider)]">
-                <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tracking-wide">
-                  {t('pm_rh_portal_join_title')}
-                </span>
-                <h3 className="t-label font-semibold text-black dark:text-white">
-                  {t('pm_rh_portal_form_title')}
-                </h3>
-                <p className="t-cap text-black/55 dark:text-white/55">
-                  {t('pm_rh_portal_form_sub')}
-                </p>
-              </div>
-              {formSubmittedSuccess && (
-                <div
-                  data-sq="ctl"
-                  data-sq-border="none"
-                  className="p-3 bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] t-small font-semibold text-center"
-                >
-                  {t('pm_rh_portal_success')}
-                </div>
-              )}
-              <form onSubmit={(e) => handleCreateTalent(e, 'portal')} className="space-y-3">
-                <LabelInput
-                  field="Nom"
-                  label={t('pm_rh_field_fullname')}
-                  value={fullName}
-                  onChange={setFullName}
-                  required
-                  placeholder={t('pm_rh_field_fullname_ph')}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <LabelSelect
-                    field="Gender"
-                    label={isAr ? 'الجنس' : isEn ? 'Gender' : 'Genre'}
-                    value={gender}
-                    onChange={(v) => setGender(v === 'Male' ? 'Male' : 'Female')}
-                    options={[
-                      { value: 'Female', label: isAr ? 'أنثى' : isEn ? 'Female' : 'Femme' },
-                      { value: 'Male', label: isAr ? 'ذكر' : isEn ? 'Male' : 'Homme' },
-                    ]}
-                    height={40}
-                    corner={12}
-                  />
-                  <LabelInput
-                    field="Email"
-                    label={isAr ? 'البريد الإلكتروني' : isEn ? 'Email' : 'Email'}
-                    type="email"
-                    placeholder="nom@exemple.dz"
-                    value={email}
-                    onChange={setEmail}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <LabelInput
-                    field="Telephone"
-                    label={t('pm_rh_field_phone')}
-                    type="tel"
-                    required
-                    placeholder="+213 661 ..."
-                    value={phone}
-                    onChange={setPhone}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                  <LabelInput
-                    field="Age"
-                    label={t('pm_rh_field_age')}
-                    type="number"
-                    placeholder="22"
-                    value={age}
-                    onChange={(v) => setAge(String(v || ''))}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <LabelSelect
-                    field="Wilaya"
-                    label={t('pm_rh_field_wilaya')}
-                    value={wilayaCode}
-                    onChange={setWilayaCode}
-                    options={ALGERIAN_WILAYAS.map((w) => ({
-                      value: w.code,
-                      label: `${w.code} - ${w.nameFr}`,
-                    }))}
-                    height={40}
-                    corner={12}
-                    searchable
-                  />
-                  <LabelInput
-                    field="Commune"
-                    label={t('pm_rh_field_commune')}
-                    placeholder="Bab Ezzouar"
-                    value={commune}
-                    onChange={setCommune}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <span className="t-small font-semibold text-black dark:text-white block">
-                    {isAr ? 'الأدوار المطلوبة' : isEn ? 'Desired Roles' : 'Rôles souhaités'}
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {roleCatalogOptions.map((roleOpt) => {
-                      const active = desiredRoles.includes(roleOpt.id);
-                      return (
-                        <button
-                          key={roleOpt.id}
-                          type="button"
-                          onClick={() => handleToggleDesiredRole(roleOpt.id)}
-                          data-sq="ctl-sm"
-                          className={`px-2.5 py-1 t-cap font-semibold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#d4522f] text-white'
-                              : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black/70 dark:text-white/75'
-                          }`}
-                        >
-                          {roleOpt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div
-                    data-sq="ctl"
-                    data-sq-border="none"
-                    className="p-2.5 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-2"
-                  >
-                    <span className="t-cap font-semibold text-black dark:text-white">
-                      {isAr ? 'رخصة سياقة' : isEn ? 'Driver License' : 'Permis B'}
-                    </span>
-                    <LiveSwitch
-                      checked={hasDriverLicense}
-                      onCheckedChange={setHasDriverLicense}
-                      aria-label={isAr ? 'رخصة سياقة' : 'Permis B'}
-                    />
-                  </div>
-                  <div
-                    data-sq="ctl"
-                    data-sq-border="none"
-                    className="p-2.5 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-2"
-                  >
-                    <span className="t-cap font-semibold text-black dark:text-white">
-                      {isAr ? 'يمتلك مركبة' : isEn ? 'Vehicle Owner' : 'Véhiculé'}
-                    </span>
-                    <LiveSwitch
-                      checked={isVehicleOwner}
-                      onCheckedChange={setIsVehicleOwner}
-                      aria-label={isAr ? 'يمتلك مركبة' : 'Véhiculé'}
-                    />
-                  </div>
-                </div>
-                <div
-                  data-sq="ctl"
-                  data-sq-border="none"
-                  className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
-                >
-                  <span className="t-small font-semibold text-black dark:text-white block">
-                    {t('pm_compta_tab_ccp')}
-                  </span>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="col-span-2">
-                      <LabelInput
-                        field="CCP"
-                        label={t('pm_rh_field_ccp')}
-                        placeholder="0012345678"
-                        value={ccpNumber}
-                        onChange={setCcpNumber}
-                        required
-                        width="100%"
-                        height={40}
-                        corner={12}
-                      />
-                    </div>
-                    <LabelInput
-                      field="Cle"
-                      label={t('pm_rh_field_ccp_key')}
-                      placeholder="45"
-                      value={ccpKey}
-                      onChange={setCcpKey}
-                      required
-                      width="100%"
-                      height={40}
-                      corner={12}
-                    />
-                  </div>
-                </div>
-                <LabelInput
-                  field="Photo"
-                  label={t('pm_rh_field_photo_url')}
-                  type="url"
-                  placeholder="https://..."
-                  value={photoUrl}
-                  onChange={setPhotoUrl}
-                  width="100%"
-                  height={40}
-                  corner={12}
-                />
-                <AtriumButton type="submit" variant="primary" className="w-full">
-                  {isAr ? 'إرسال الطلب ←' : isEn ? 'Submit Application →' : 'Envoyer ma Candidature →'}
-                </AtriumButton>
-              </form>
-            </div>
-          </MobilePhoneSimulator>
         </ScreenPod>
       )}
 

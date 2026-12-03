@@ -67,15 +67,20 @@ import {
   SkeletonTable,
 } from '../../ui/skeleton/StructuralSkeletons';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
+  selectCurrentEduAdmissionsFromState,
   selectCurrentEduCoursesFromState,
+  selectCurrentLeadsFromState,
   selectCurrentPlansFromState,
+  selectCurrentPmTalentsFromState,
   selectCurrentProductsFromState,
   selectCurrentRentableUnitsFromState,
   selectCurrentServicesFromState,
+  clearWebsiteNavigationHintAction,
   shallowEqualObjects,
   showToast,
   useAtriumActions,
@@ -84,8 +89,12 @@ import {
 import { websiteService } from '../../../lib/supabase/services/websiteService';
 import { storageService } from '../../../lib/supabase/services/storageService';
 import { processImageForSiteUpload } from '../../../utils/imageProcessor';
-import { getCategoryWebsiteTemplate } from '../../../utils/categoryContextRegistry';
+import {
+  getCategoryWebsiteTemplate,
+  SOCIAL_PLATFORM_REGISTRY,
+} from '../../../utils/categoryContextRegistry';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
+import { isWebsiteScopedToInboxOnly } from '../../../utils/routePermissions';
 import { centimesToDzd } from '../../../utils/money';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -95,6 +104,9 @@ import {
   PreviewSlideOverInspector,
   SubmissionSlideOverInspector,
 } from './WebsiteSlideOverInspectors';
+import { WebsiteMembershipInscriptionsPanel } from './WebsiteMembershipInscriptionsPanel';
+import { WebsiteEducationAdmissionsPanel } from './WebsiteEducationAdmissionsPanel';
+import { WebsiteProjectTalentSignupPanel } from './WebsiteProjectTalentSignupPanel';
 import type {
   BusinessCategory,
   BusinessSiteRecord,
@@ -129,8 +141,13 @@ const SpringNumber: React.FC<{ value: number; className?: string }> = ({
   );
 };
 
-export const WebsiteStudioWorkspace: React.FC = () => {
+export interface WebsiteStudioWorkspaceProps {
+  onAddLead?: () => void;
+}
+
+export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ onAddLead }) => {
   const {
+    account,
     currentBusiness,
     mainBranch,
     businessConfig,
@@ -139,12 +156,22 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     services,
     rentableUnits,
     eduCourses,
+    leads,
+    eduAdmissions,
+    pmTalents,
     currentUser,
+    activeMembershipRole,
+    activeEducationRole,
+    activePmRole,
+    rbacPermissions,
+    websitePreferredTab,
+    websitePreferredInboxType,
     language,
     isSyncing,
     networkMode,
   } = useAtriumSelector(
     (s) => ({
+      account: s.account,
       currentBusiness: selectCurrentBusinessFromState(s),
       mainBranch: selectCurrentBranchFromState(s),
       businessConfig: selectCurrentBusinessConfigFromState(s),
@@ -153,7 +180,16 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       services: selectCurrentServicesFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       eduCourses: selectCurrentEduCoursesFromState(s),
+      leads: selectCurrentLeadsFromState(s),
+      eduAdmissions: selectCurrentEduAdmissionsFromState(s),
+      pmTalents: selectCurrentPmTalentsFromState(s),
       currentUser: s.currentUser,
+      activeMembershipRole: s.activeMembershipRole,
+      activeEducationRole: s.activeEducationRole,
+      activePmRole: s.activePmRole,
+      rbacPermissions: s.rbacPermissions,
+      websitePreferredTab: s.websitePreferredTab,
+      websitePreferredInboxType: s.websitePreferredInboxType,
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -166,6 +202,8 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     processSale,
     createAppointment,
     addLead,
+    addEduAdmissionLead,
+    addPmTalent,
     updateBusinessIdentity,
   } = useAtriumActions();
 
@@ -177,11 +215,62 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     [isAr, isFr]
   );
 
+  const currentRbacMatrix = useMemo(
+    () => (rbacPermissions || []).filter((r) => r.businessId === currentBusiness.id && !r.deletedAt),
+    [rbacPermissions, currentBusiness.id]
+  );
+
+  const isScopedInboxOnly = useMemo(
+    () =>
+      isWebsiteScopedToInboxOnly(category, {
+        currentUser,
+        accountId: account?.id || null,
+        businessId: currentBusiness.id,
+        branchId: mainBranch?.id || null,
+        activeMembershipRole,
+        activeEducationRole,
+        activePmRole,
+        rbacMatrix: currentRbacMatrix,
+      }),
+    [
+      category,
+      currentUser,
+      account?.id,
+      currentBusiness.id,
+      mainBranch?.id,
+      activeMembershipRole,
+      activeEducationRole,
+      activePmRole,
+      currentRbacMatrix,
+    ]
+  );
+
   // Core state
-  const [activeTab, setActiveTab] = useState<WebsiteTabId>('overview');
+  const [activeTab, setActiveTab] = useState<WebsiteTabId>(isScopedInboxOnly ? 'inbox' : 'overview');
+  const [inboxOfferingFilter, setInboxOfferingFilter] = useState<string>('all');
   const [site, setSite] = useState<BusinessSiteRecord | null>(null);
   const [submissions, setSubmissions] = useState<SiteSubmissionRecord[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  useEffect(() => {
+    setInboxOfferingFilter('all');
+  }, [category]);
+
+  useEffect(() => {
+    if (isScopedInboxOnly) {
+      if (activeTab !== 'inbox') setActiveTab('inbox');
+    } else if (websitePreferredTab) {
+      setActiveTab(websitePreferredTab);
+    }
+    if (websitePreferredInboxType) {
+      setInboxOfferingFilter(websitePreferredInboxType);
+    }
+    if (websitePreferredTab || websitePreferredInboxType) {
+      clearWebsiteNavigationHintAction();
+    }
+  }, [isScopedInboxOnly, activeTab, websitePreferredTab, websitePreferredInboxType]);
+
+  const effectiveTab: WebsiteTabId = isScopedInboxOnly ? 'inbox' : activeTab;
 
   // Inbox collection state (Membership Clients parity)
   const [inboxSearch, setInboxSearch] = useState('');
@@ -568,7 +657,57 @@ export const WebsiteStudioWorkspace: React.FC = () => {
           source: 'website',
           siteSubmissionId: sub.id,
         });
+      } else if (category === 'education_cohort') {
+        const matchedCourse =
+          eduCourses.find((c) => sub.items.some((it) => it.sourceId === c.id)) || eduCourses[0];
+        const eduLead = addEduAdmissionLead({
+          studentName: sub.customerName,
+          phone: sub.customerPhone,
+          email: sub.customerEmail || undefined,
+          desiredCourseId: matchedCourse?.id || 'general',
+          desiredCourseTitle:
+            matchedCourse?.title || sub.items[0]?.title || L('Training Program', 'Formation', 'تكوين'),
+          stage: 'Inquiry',
+          source: 'website',
+          notes: sub.notes || `${sub.kind} · Ref ${sub.referenceCode}`,
+        });
+        createdRef = eduLead.id;
+      } else if (
+        category === 'project_milestone' &&
+        ((sub.payload as Record<string, unknown> | undefined)?.signupType === 'talent' ||
+          sub.kind === 'callback')
+      ) {
+        const wilayaCodeVal = String(sub.wilayaCode ?? 16).padStart(2, '0');
+        const newTalent = addPmTalent({
+          tenantId: currentBusiness.accountId || account?.id || '',
+          facilityId: mainBranch?.id || currentBusiness.id,
+          fullName: sub.customerName,
+          gender: 'Female',
+          birthDate: '2000-01-01',
+          age: 24,
+          phone: sub.customerPhone,
+          email: sub.customerEmail || undefined,
+          wilayaCode: wilayaCodeVal,
+          wilayaName: wilayaCodeVal,
+          commune: sub.commune || '',
+          hasDriverLicense: false,
+          isVehicleOwner: false,
+          desiredRoles: ['Animator'],
+          languages: ['Arabic', 'French'],
+          ccpNumber: '0000000000',
+          ccpKey: '00',
+          initialHrScore: 4.5,
+          averageMissionRating: 4.8,
+          completedMissionsCount: 0,
+          absencesCount: 0,
+          isHrVerified: false,
+          status: 'in_review',
+          hrNotes: `Site Web · ${sub.referenceCode}${sub.notes ? ` — ${sub.notes}` : ''}`,
+        });
+        createdRef = newTalent.id;
       } else {
+        const matchedPlan =
+          plans.find((p) => sub.items.some((it) => it.sourceId === p.id)) || plans[0];
         const lead = addLead({
           fullName: sub.customerName,
           email: sub.customerEmail || '',
@@ -576,7 +715,9 @@ export const WebsiteStudioWorkspace: React.FC = () => {
           source: 'website',
           siteSubmissionId: sub.id,
           status: 'Pending',
-          notes: `${sub.kind} · Ref ${sub.referenceCode}`,
+          preferredPlanId: matchedPlan?.id,
+          preferredPlanName: matchedPlan?.name,
+          notes: sub.notes || `${sub.kind} · Ref ${sub.referenceCode}`,
         });
         createdRef = lead.id;
       }
@@ -614,12 +755,20 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       site,
       category,
       products,
+      plans,
       services,
+      eduCourses,
+      currentBusiness.accountId,
+      currentBusiness.id,
+      mainBranch?.id,
+      account?.id,
       currentUser.id,
       currentUser.fullName,
       processSale,
       createAppointment,
       addLead,
+      addEduAdmissionLead,
+      addPmTalent,
       adjustStock,
       L,
     ]
@@ -769,7 +918,83 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     [L]
   );
 
-  // ── Inbox Filtering & Columns ───────────────────────────────────────────
+  // ── Offering Switcher & Inbox Filtering ─────────────────────────────────
+  const supportsInscriptionsMerge =
+    category === 'membership_session' ||
+    category === 'education_cohort' ||
+    category === 'project_milestone';
+
+  const inboxOfferingOptions = useMemo(() => {
+    if (!site) return [];
+    const svcCount = site.catalogItems.filter(
+      (c) => c.itemKind === 'service' || c.sourceTable === 'services'
+    ).length;
+    const prodCount = site.catalogItems.filter(
+      (c) => c.itemKind === 'product' || c.sourceTable === 'products'
+    ).length;
+
+    if (category === 'membership_session') {
+      return [
+        { value: 'all', label: L('All', 'Tous', 'الكل'), count: leads.length + submissions.length },
+        { value: 'plans', label: L('Plans & Signups', 'Plans & Inscriptions', 'الباقات والتسجيلات'), count: leads.length },
+        { value: 'services', label: L('Services & Coaching', 'Services & Coaching', 'الخدمات والتدريب'), count: svcCount },
+        { value: 'products', label: L('Products & Gear', 'Produits & Matériel', 'المنتجات والمعدات'), count: prodCount },
+        { value: 'web', label: L('Web Requests', 'Demandes Web', 'طلبات الموقع'), count: submissions.length },
+      ];
+    }
+    if (category === 'education_cohort') {
+      const courseCount = site.catalogItems.filter(
+        (c) => c.itemKind === 'course' || c.sourceTable === 'edu_courses'
+      ).length;
+      return [
+        { value: 'all', label: L('All', 'Tous', 'الكل'), count: eduAdmissions.length + submissions.length },
+        { value: 'admissions', label: L('Admissions Pipeline', 'Admissions & Inscriptions', 'القبول والتسجيلات'), count: eduAdmissions.length },
+        { value: 'courses', label: L('Courses & Programs', 'Cours & Formations', 'الدورات والتكوينات'), count: courseCount },
+        { value: 'web', label: L('Web Requests', 'Demandes Web', 'طلبات الموقع'), count: submissions.length },
+      ];
+    }
+    if (category === 'project_milestone') {
+      const briefCount = submissions.filter(
+        (s) => (s.payload as Record<string, unknown> | undefined)?.signupType !== 'talent'
+      ).length;
+      const matCount = site.catalogItems.filter(
+        (c) => c.sourceTable === 'products' || c.itemKind === 'product' || c.itemKind === 'service'
+      ).length;
+      return [
+        { value: 'all', label: L('All', 'Tous', 'الكل'), count: pmTalents.length + submissions.length },
+        { value: 'talents', label: L('Talent Signups', 'Inscriptions Talents', 'تسجيلات المنشطين'), count: pmTalents.length },
+        { value: 'briefs', label: L('Client Briefs', 'Demandes Clients', 'طلبات العملاء'), count: briefCount },
+        { value: 'materials', label: L('Equipment & PLV', 'Matériel & PLV', 'المعدات والتجهيزات'), count: matCount },
+      ];
+    }
+    return [];
+  }, [site, category, leads.length, eduAdmissions.length, pmTalents.length, submissions, L]);
+
+  const filteredInboxCatalogItems = useMemo(() => {
+    if (!site) return [];
+    if (inboxOfferingFilter === 'services') {
+      return site.catalogItems.filter(
+        (c) => c.itemKind === 'service' || c.sourceTable === 'services'
+      );
+    }
+    if (inboxOfferingFilter === 'products') {
+      return site.catalogItems.filter(
+        (c) => c.itemKind === 'product' || c.sourceTable === 'products'
+      );
+    }
+    if (inboxOfferingFilter === 'courses') {
+      return site.catalogItems.filter(
+        (c) => c.itemKind === 'course' || c.sourceTable === 'edu_courses'
+      );
+    }
+    if (inboxOfferingFilter === 'materials') {
+      return site.catalogItems.filter(
+        (c) => c.sourceTable === 'products' || c.itemKind === 'product' || c.itemKind === 'service'
+      );
+    }
+    return [];
+  }, [site, inboxOfferingFilter]);
+
   const filteredSubmissions = useMemo(() => {
     const q = deferredInboxSearch.trim().toLowerCase();
     const list = submissions.filter((s) => {
@@ -777,6 +1002,32 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       if (kindFilter !== 'all' && s.kind !== kindFilter) return false;
       if (deliveryFilter !== 'all' && s.deliveryMode !== deliveryFilter) return false;
       if (paymentFilter !== 'all' && s.paymentMethod !== paymentFilter) return false;
+      if (supportsInscriptionsMerge && inboxOfferingFilter !== 'all' && inboxOfferingFilter !== 'web') {
+        const payloadType = (s.payload as Record<string, unknown> | undefined)?.signupType;
+        if (inboxOfferingFilter === 'services') {
+          if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'services')) return false;
+        } else if (inboxOfferingFilter === 'products') {
+          if (s.kind !== 'order' && !s.items.some((i) => i.sourceTable === 'products')) return false;
+        } else if (inboxOfferingFilter === 'plans') {
+          if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'gym_plans') && s.kind !== 'callback') {
+            return false;
+          }
+        } else if (inboxOfferingFilter === 'courses') {
+          if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'edu_courses')) return false;
+        } else if (inboxOfferingFilter === 'talents') {
+          if (payloadType !== 'talent' && s.kind !== 'callback') return false;
+        } else if (inboxOfferingFilter === 'briefs') {
+          if (payloadType === 'talent') return false;
+        } else if (inboxOfferingFilter === 'materials') {
+          if (
+            s.kind !== 'quote' &&
+            s.kind !== 'order' &&
+            !s.items.some((i) => i.sourceTable === 'products' || i.sourceTable === 'services')
+          ) {
+            return false;
+          }
+        }
+      }
       if (q) {
         const hay = `${s.referenceCode} ${s.customerName} ${s.customerPhone} ${
           s.commune || ''
@@ -799,6 +1050,8 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     kindFilter,
     deliveryFilter,
     paymentFilter,
+    supportsInscriptionsMerge,
+    inboxOfferingFilter,
     inboxSortBy,
     inboxSortDir,
   ]);
@@ -1298,81 +1551,97 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       <div className="flex flex-col gap-3">
         <ScreenHeaderBar
           icon={<Globe size={22} />}
-          title={L('Business Website & Online Orders', 'Site Web & Commandes en ligne', 'الموقع الإلكتروني والطلبات')}
+          title={
+            isScopedInboxOnly
+              ? L('Registrations & Web Requests', 'Inscriptions & Demandes Web', 'التسجيلات وطلبات الموقع')
+              : L('Business Website & Online Orders', 'Site Web & Commandes en ligne', 'الموقع الإلكتروني والطلبات')
+          }
           subtitle={`/s/${site.slug} · ${template.templateKey} · ${site.status.toUpperCase()}`}
           secondaryActions={
-            <>
-              <Button
-                type="button"
-                tone="soft"
-                size="md"
-                leading={<PanelRightOpen size={15} />}
-                onClick={(e) => {
-                  drawerOpenerRef.current = e.currentTarget;
-                  setIsPreviewDrawerOpen(true);
-                }}
-              >
-                {L('Versions & QR', 'Versions & QR', 'النسخ وQR')}
-              </Button>
-              <Button
-                type="button"
-                tone="soft"
-                size="md"
-                leading={<Power size={15} />}
-                disabled={site.status === 'suspended'}
-                onClick={handleToggleOnline}
-              >
-                {site.status === 'published'
-                  ? L('Disable (503)', 'Mettre en pause', 'إيقاف مؤقت')
-                  : L('Go Online', 'Activer en ligne', 'تفعيل الموقع')}
-              </Button>
-            </>
+            !isScopedInboxOnly ? (
+              <>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="md"
+                  leading={<PanelRightOpen size={15} />}
+                  onClick={(e) => {
+                    drawerOpenerRef.current = e.currentTarget;
+                    setIsPreviewDrawerOpen(true);
+                  }}
+                >
+                  {L('Versions & QR', 'Versions & QR', 'النسخ وQR')}
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="md"
+                  leading={<Power size={15} />}
+                  disabled={site.status === 'suspended'}
+                  onClick={handleToggleOnline}
+                >
+                  {site.status === 'published'
+                    ? L('Disable (503)', 'Mettre en pause', 'إيقاف مؤقت')
+                    : L('Go Online', 'Activer en ligne', 'تفعيل الموقع')}
+                </Button>
+              </>
+            ) : undefined
           }
-          primaryAction={{
-            label: L('Publish Changes', 'Publier', 'نشر التعديلات'),
-            icon: <Rocket size={16} strokeWidth={2} />,
-            disabled: site.status === 'suspended',
-            onClick: handlePublish,
-            dataAction: 'publish-site',
-          }}
+          primaryAction={
+            !isScopedInboxOnly
+              ? {
+                  label: L('Publish Changes', 'Publier', 'نشر التعديلات'),
+                  icon: <Rocket size={16} strokeWidth={2} />,
+                  disabled: site.status === 'suspended',
+                  onClick: handlePublish,
+                  dataAction: 'publish-site',
+                }
+              : undefined
+          }
         />
 
-        {/* Branded Header Segmented Navigation */}
-        <div className="overflow-x-auto pb-0.5">
-          <Segmented
-            aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
-            size="md"
-            value={activeTab}
-            onValueChange={(v) => setActiveTab(v as WebsiteTabId)}
-            options={[
-              {
-                value: 'overview',
-                icon: <Globe size={15} />,
-                label: L('Overview & Link', 'Aperçu & Lien', 'المعاينة والرابط'),
-              },
-              {
-                value: 'design',
-                icon: <Palette size={15} />,
-                label: L('Design & FR/AR', 'Design & FR/AR', 'التصميم والمحتوى'),
-              },
-              {
-                value: 'catalog',
-                icon: <Layers size={15} />,
-                label: `${L('Catalog & Gallery', 'Catalogue & Galerie', 'الكتالوج والصور')} (${visibleCatalogCount})`,
-              },
-              {
-                value: 'inbox',
-                icon: <ShoppingBag size={15} />,
-                label: `${L('Orders Inbox', 'Boîte Demandes', 'الطلبات الواردة')} (${inboxTotals.pendingCount})`,
-              },
-              {
-                value: 'analytics',
-                icon: <BarChart2 size={15} />,
-                label: L('Analytics', 'Statistiques', 'الإحصائيات'),
-              },
-            ]}
-          />
-        </div>
+        {/* Branded Header Segmented Navigation (hidden for scoped Staff / RH roles) */}
+        {!isScopedInboxOnly && (
+          <div className="overflow-x-auto pb-0.5">
+            <Segmented
+              aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
+              size="md"
+              value={effectiveTab}
+              onValueChange={(v) => setActiveTab(v as WebsiteTabId)}
+              options={[
+                {
+                  value: 'overview',
+                  icon: <Globe size={15} />,
+                  label: L('Overview & Link', 'Aperçu & Lien', 'المعاينة والرابط'),
+                },
+                {
+                  value: 'design',
+                  icon: <Palette size={15} />,
+                  label: L('Design & FR/AR', 'Design & FR/AR', 'التصميم والمحتوى'),
+                },
+                {
+                  value: 'catalog',
+                  icon: <Layers size={15} />,
+                  label: `${L('Catalog & Gallery', 'Catalogue & Galerie', 'الكتالوج والصور')} (${visibleCatalogCount})`,
+                },
+                {
+                  value: 'inbox',
+                  icon: <ShoppingBag size={15} />,
+                  label: `${
+                    supportsInscriptionsMerge
+                      ? L('Requests & Signups', 'Demandes & Inscriptions', 'الطلبات والتسجيلات')
+                      : L('Orders Inbox', 'Boîte Demandes', 'الطلبات الواردة')
+                  } (${inboxTotals.pendingCount})`,
+                },
+                {
+                  value: 'analytics',
+                  icon: <BarChart2 size={15} />,
+                  label: L('Analytics', 'Statistiques', 'الإحصائيات'),
+                },
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       {/* Moderation / Pending Draft Squircle Alerts */}
@@ -1393,7 +1662,7 @@ export const WebsiteStudioWorkspace: React.FC = () => {
         </div>
       )}
 
-      {hasUnpublishedChanges && site.status === 'published' && (
+      {!isScopedInboxOnly && hasUnpublishedChanges && site.status === 'published' && (
         <div
           data-sq="card"
           data-sq-border="solid"
@@ -1413,48 +1682,86 @@ export const WebsiteStudioWorkspace: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Branded 3-Card KPI Banner (100% Membership Clients Pattern) */}
+      {/* 2. Branded 3-Card KPI Banner */}
       <ScreenKpiBanner
-        heading={L('Storefront Health & Online Pipeline', 'Vitrine en ligne & Pipeline Commandes', 'صحة المتجر والطلبات')}
+        heading={
+          isScopedInboxOnly
+            ? L('Admissions, Signups & Web Requests', 'Inscriptions & Demandes en ligne', 'التسجيلات وطلبات الموقع')
+            : L('Storefront Health & Online Pipeline', 'Vitrine en ligne & Pipeline Commandes', 'صحة المتجر والطلبات')
+        }
         language={language}
-        primaryCard={{
-          label: L('Published Catalog Items', 'Articles visibles en vitrine', 'عناصر الكتالوج المنشورة'),
-          badgeText: `↗ ${site.catalogItems.length} ${L('ERP total', 'ERP total', 'في النظام')}`,
-          count: visibleCatalogCount,
-          tone: 'emerald',
-          isActive: activeTab === 'catalog' && catalogVisFilter === 'visible',
-          onToggle: () => {
-            setActiveTab('catalog');
-            setCatalogVisFilter('visible');
-          },
-          title: L('View visible catalog items', 'Voir les articles visibles', 'عرض العناصر الظاهرة'),
-        }}
+        primaryCard={
+          isScopedInboxOnly
+            ? {
+                label:
+                  category === 'membership_session'
+                    ? L('Registration Leads', 'Demandes d’inscription', 'طلبات التسجيل')
+                    : category === 'education_cohort'
+                    ? L('Admission Prospects', 'Dossiers d’admission', 'ملفات القبول')
+                    : L('Talent Pool Signups', 'Candidatures Talents', 'سجل المنشطين'),
+                badgeText: L('Active pipeline', 'En cours', 'قيد المتابعة'),
+                count:
+                  category === 'membership_session'
+                    ? leads.length
+                    : category === 'education_cohort'
+                    ? eduAdmissions.length
+                    : pmTalents.length,
+                tone: 'emerald',
+                isActive: inboxOfferingFilter === 'all',
+                onToggle: () => setInboxOfferingFilter('all'),
+              }
+            : {
+                label: L('Published Catalog Items', 'Articles visibles en vitrine', 'عناصر الكتالوج المنشورة'),
+                badgeText: `↗ ${site.catalogItems.length} ${L('ERP total', 'ERP total', 'في النظام')}`,
+                count: visibleCatalogCount,
+                tone: 'emerald',
+                isActive: effectiveTab === 'catalog' && catalogVisFilter === 'visible',
+                onToggle: () => {
+                  setActiveTab('catalog');
+                  setCatalogVisFilter('visible');
+                },
+                title: L('View visible catalog items', 'Voir les articles visibles', 'عرض العناصر الظاهرة'),
+              }
+        }
         secondaryCard={{
           label: L('Pending Online Requests', 'Demandes en attente', 'الطلبات قيد الانتظار'),
           badgeText: L('awaiting review', 'à traiter', 'تحتاج للمراجعة'),
           count: inboxTotals.pendingCount,
           tone: 'terracotta',
-          isActive: activeTab === 'inbox' && statusFilter === 'new',
+          isActive: effectiveTab === 'inbox' && statusFilter === 'new',
           onToggle: () => {
-            setActiveTab('inbox');
+            if (!isScopedInboxOnly) setActiveTab('inbox');
             setStatusFilter((prev) => (prev === 'new' ? 'all' : 'new'));
           },
           title: L('Filter pending website submissions', 'Filtrer les nouvelles demandes', 'تصفية الطلبات الجديدة'),
         }}
-        darkCard={{
-          label: L('Confirmed Online Sales', 'Ventes web confirmées', 'المبيعات المؤكدة عبر الموقع'),
-          badgeCount: site.analytics.views,
-          badgePrefix: '',
-          badgeSuffix: L(' views', ' vues', ' مشاهدة'),
-          valueCount: centimesToDzd(inboxTotals.totalConfirmedDzdCentimes),
-          valuePrefix: '',
-          valueSuffix: ' DZD',
-          caption: L('Live public storefront conversion & order ledger', 'Suivi en direct des commandes & réservations', 'متابعة فورية لمبيعات المتجر'),
-        }}
+        darkCard={
+          isScopedInboxOnly
+            ? {
+                label: L('Web Intake Queue', 'File de réception web', 'استقبال الموقع'),
+                badgeCount: visibleCatalogCount,
+                badgePrefix: '',
+                badgeSuffix: L(' visible', ' visibles', ' منشور'),
+                valueCount: submissions.length,
+                valuePrefix: '',
+                valueSuffix: L(' web', ' web', ' طلب'),
+                caption: L('Direct intake & public storefront sync', 'Synchronisé avec le site public', 'متزامن مع الموقع العام'),
+              }
+            : {
+                label: L('Confirmed Online Sales', 'Ventes web confirmées', 'المبيعات المؤكدة عبر الموقع'),
+                badgeCount: site.analytics.views,
+                badgePrefix: '',
+                badgeSuffix: L(' views', ' vues', ' مشاهدة'),
+                valueCount: centimesToDzd(inboxTotals.totalConfirmedDzdCentimes),
+                valuePrefix: '',
+                valueSuffix: ' DZD',
+                caption: L('Live public storefront conversion & order ledger', 'Suivi en direct des commandes & réservations', 'متابعة فورية لمبيعات المتجر'),
+              }
+        }
       />
 
       {/* 3. TAB 1: OVERVIEW & LINK (CREATIVE PREVIEW STUDIO + QR POD) */}
-      {activeTab === 'overview' && (
+      {effectiveTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           <div className="lg:col-span-2">
             <WebsitePreviewStudio
@@ -1628,7 +1935,7 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       )}
 
       {/* 4. TAB 2: DESIGN & FR/AR + LIVE SIDE-BY-SIDE STUDIO */}
-      {activeTab === 'design' && (
+      {effectiveTab === 'design' && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
           <ScreenPod className="gap-4">
             <div className="flex items-center justify-between px-1">
@@ -1786,6 +2093,63 @@ export const WebsiteStudioWorkspace: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                    {L('Social Media & Contact Links', 'Réseaux sociaux & Coordonnées', 'حسابات التواصل الاجتماعي')}
+                  </h3>
+                  <p className="t-cap text-[var(--text-2)]">
+                    {L(
+                      'Displayed in your website header bar and footer contact block.',
+                      'Affichés dans l’en-tête et le pied de page de votre site.',
+                      'تظهر في أعلى الموقع وفي أسفل الصفحة.'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  label={L('Phone', 'Téléphone', 'رقم الهاتف')}
+                  value={site.settings.phone || ''}
+                  onChange={(val) => handleDraftPatch({ settings: { phone: val } })}
+                />
+                <LabelInput
+                  label="WhatsApp"
+                  value={site.settings.whatsapp || ''}
+                  onChange={(val) => handleDraftPatch({ settings: { whatsapp: val } })}
+                />
+                <LabelInput
+                  label={L('Address (FR)', 'Adresse (FR)', 'العنوان (FR)')}
+                  value={site.settings.addressFr || ''}
+                  onChange={(val) => handleDraftPatch({ settings: { addressFr: val } })}
+                />
+                <LabelInput
+                  label={L('Address (AR)', 'Adresse (AR)', 'العنوان (AR)')}
+                  value={site.settings.addressAr || ''}
+                  onChange={(val) => handleDraftPatch({ settings: { addressAr: val } })}
+                />
+                {SOCIAL_PLATFORM_REGISTRY.map((platform) => (
+                  <LabelInput
+                    key={platform.key}
+                    label={platform.label}
+                    placeholder={platform.placeholder}
+                    value={site.settings.socialLinks?.[platform.key] || ''}
+                    onChange={(val) =>
+                      handleDraftPatch({
+                        settings: {
+                          socialLinks: {
+                            [platform.key]: val,
+                          },
+                        },
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </div>
           </ScreenPod>
 
           <WebsitePreviewStudio
@@ -1808,7 +2172,7 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       )}
 
       {/* 5. TAB 3: CATALOG & PHOTO SHOWCASE (100% KINETIC STAGE PARITY) */}
-      {activeTab === 'catalog' && (
+      {effectiveTab === 'catalog' && (
         <div className="flex flex-col gap-5">
           <ScreenPod podRole="list">
             <ScreenCollectionToolbar
@@ -2147,253 +2511,400 @@ export const WebsiteStudioWorkspace: React.FC = () => {
         </div>
       )}
 
-      {/* 6. TAB 4: BOITE DEMANDES / INBOX (100% KINETIC STAGE PARITY) */}
-      {activeTab === 'inbox' && (
-        <ScreenPod podRole="list">
-          <ScreenCollectionToolbar
-            title={L('Online Orders & Submissions Inbox', 'Boîte Demandes & Commandes Web', 'صندوق الطلبات والاستفسارات')}
-            liveRegionText={`${filteredSubmissions.length} ${L('submissions', 'demandes', 'طلب')}`}
-            language={language}
-            searchQuery={inboxSearch}
-            onSearchChange={setInboxSearch}
-            searchPlaceholder={L('Search ref, customer, phone...', 'Rechercher réf, client, tél...', 'ابحث بالمرجع، الاسم، الهاتف...')}
-            statusValue={statusFilter}
-            onStatusChange={(v) => setStatusFilter(v as WebsiteSubmissionStatus | 'all')}
-            statusOptions={[
-              { value: 'all', label: L('All', 'Toutes', 'الكل'), count: submissions.length },
-              {
-                value: 'new',
-                label: L('New', 'Nouvelles', 'جديدة'),
-                count: submissions.filter((s) => s.status === 'new').length,
-              },
-              {
-                value: 'confirmed',
-                label: L('Confirmed', 'Confirmées', 'مؤكدة'),
-                count: submissions.filter((s) => s.status === 'confirmed').length,
-              },
-              {
-                value: 'converted',
-                label: L('Converted', 'Converties', 'محولة'),
-                count: submissions.filter((s) => s.status === 'converted').length,
-              },
-            ]}
-            hasActiveAdvancedFilters={
-              kindFilter !== 'all' || deliveryFilter !== 'all' || paymentFilter !== 'all'
-            }
-            activeFiltersCount={inboxFilterChips.length}
-            isFilterModalOpen={isInboxFilterModalOpen}
-            filterButtonRef={inboxFilterBtnRef}
-            onToggleFilterModal={() => setIsInboxFilterModalOpen((p) => !p)}
-            viewMode={inboxViewMode}
-            onViewModeChange={(m) => setInboxViewMode(m === 'grid' ? 'grid' : 'list')}
-            showViewToggle
-            onExport={handleExportInboxCsv}
-            activeChips={inboxFilterChips}
-            onResetAllFilters={() => {
-              setInboxSearch('');
-              setStatusFilter('all');
-              setKindFilter('all');
-              setDeliveryFilter('all');
-              setPaymentFilter('all');
-            }}
-          />
-
-          <KineticFilterModal
-            isOpen={isInboxFilterModalOpen}
-            onClose={() => setIsInboxFilterModalOpen(false)}
-            triggerRef={inboxFilterBtnRef}
-            language={language}
-            displayCount={filteredSubmissions.length}
-            entityPluralLabel={L('submissions', 'demandes', 'طلبات')}
-            hasActiveFilters={inboxFilterChips.length > 0}
-            onResetFilters={() => {
-              setStatusFilter('all');
-              setKindFilter('all');
-              setDeliveryFilter('all');
-              setPaymentFilter('all');
-            }}
-            sections={inboxFilterSections}
-          />
-
-          {mountStage ? (
-            <KineticCollectionStage<SiteSubmissionRecord>
-              items={filteredSubmissions}
-              keyExtractor={extractSubmissionId}
-              columns={inboxColumns}
-              getRowData={getSubmissionRowData}
-              viewMode={inboxViewMode}
-              filterKey={`${statusFilter}|${kindFilter}|${deliveryFilter}|${paymentFilter}|${deferredInboxSearch}|${inboxSortBy}|${inboxSortDir}`}
-              expandedIds={expandedSubmissionIds}
-              selectedIds={selectedSubmissionIds}
-              openItemId={inspectedSubmissionId}
-              sortBy={inboxSortBy}
-              sortDir={inboxSortDir}
-              language={language}
-              ariaLabel={L('Website orders inbox collection', 'Boîte demandes web', 'طلبات الموقع')}
-              scrollContainerRef={inboxScrollRef}
-              onPruneSelection={(hiddenIds) => {
-                setSelectedSubmissionIds((prev) => {
-                  const next = new Set(prev);
-                  hiddenIds.forEach((id) => next.delete(id));
-                  return next;
-                });
-              }}
-              onToggleSelectAll={() => {
-                setSelectedSubmissionIds((prev) =>
-                  prev.size === filteredSubmissions.length && filteredSubmissions.length > 0
-                    ? new Set()
-                    : new Set(filteredSubmissions.map((s) => s.id))
-                );
-              }}
-              onToggleSort={(col) => {
-                if (inboxSortBy === col) setInboxSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-                else {
-                  setInboxSortBy(col);
-                  setInboxSortDir('desc');
-                }
-              }}
-              onSelectRow={handleSelectInboxRow}
-              onToggleExpand={(id) =>
-                setExpandedSubmissionIds((prev) => {
-                  const next = new Set(prev);
-                  if (next.has(id)) next.delete(id);
-                  else next.add(id);
-                  return next;
-                })
-              }
-              onOpenDetails={(id, opener) => {
-                drawerOpenerRef.current = opener || null;
-                setInspectedSubmissionId(id);
-              }}
-              getFanActions={(sub): KineticRowFanAction[] => {
-                const actions: KineticRowFanAction[] = [
-                  {
-                    id: 'inspect',
-                    label: L('Open Drawer', 'Ouvrir fiche', 'فتح التفاصيل'),
-                    icon: <Eye size={14} />,
-                    onClick: (e) => {
-                      e.stopPropagation();
-                      drawerOpenerRef.current = e.currentTarget;
-                      setInspectedSubmissionId(sub.id);
-                    },
-                  },
-                ];
-                if (sub.status === 'new') {
-                  actions.push({
-                    id: 'accept',
-                    label: L('Accept & Deduct Stock', 'Accepter & Déduire Stock', 'قبول وخصم'),
-                    icon: <CheckCircle2 size={14} />,
-                    onClick: (e) => {
-                      e.stopPropagation();
-                      void handleAcceptSubmission(sub);
-                    },
-                  });
-                }
-                if (sub.status !== 'converted' && sub.status !== 'rejected') {
-                  actions.push({
-                    id: 'convert',
-                    label: L('Convert to ERP', 'Convertir en ERP', 'تحويل للنظام'),
-                    icon: <ArrowUpRight size={14} />,
-                    onClick: (e) => {
-                      e.stopPropagation();
-                      void handleConvertSubmissionToErp(sub);
-                    },
-                  });
-                }
-                return actions;
-              }}
-              getDetailActions={(sub): KineticDetailAction[] => {
-                const actions: KineticDetailAction[] = [
-                  {
-                    id: 'inspect',
-                    label: L('Details', 'Fiche complète', 'التفاصيل'),
-                    icon: <Eye size={13} />,
-                    onClick: () => {
-                      drawerOpenerRef.current = document.activeElement as HTMLElement | null;
-                      setInspectedSubmissionId(sub.id);
-                    },
-                  },
-                ];
-                if (sub.status === 'new') {
-                  actions.push({
-                    id: 'accept',
-                    label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
-                    icon: <CheckCircle2 size={13} />,
-                    onClick: () => void handleAcceptSubmission(sub),
-                  });
-                }
-                if (sub.status !== 'converted' && sub.status !== 'rejected') {
-                  actions.push({
-                    id: 'convert',
-                    label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
-                    icon: <ArrowUpRight size={13} />,
-                    onClick: () => void handleConvertSubmissionToErp(sub),
-                  });
-                }
-                return actions;
-              }}
-              emptyState={
-                submissions.length === 0 ? (
-                  <EmptyState
-                    variant="island"
-                    icon={<ShoppingBag size={22} />}
-                    title={L('No Online Orders or Inquiries Yet', 'Aucune demande reçue pour le moment', 'لا توجد طلبات واردة بعد')}
-                    description={L(
-                      'Share your storefront link or countertop QR code with customers to start receiving online orders and booking requests.',
-                      'Partagez le lien de votre site ou votre QR comptoir pour recevoir vos premières commandes en ligne.',
-                      'شارك رابط موقعك أو رمز QR لاستقبال الطلبات والحجوزات عبر الإنترنت.'
-                    )}
-                    primaryAction={{
-                      label: L('Copy Public Site Link', 'Copier le lien du site', 'نسخ رابط الموقع'),
-                      onClick: () => handleCopyLink(publicSiteUrl),
-                    }}
-                    secondaryAction={{
-                      label: L('Show QR & Preview', 'Afficher QR & Aperçu', 'عرض QR والمعاينة'),
-                      onClick: () => setActiveTab('overview'),
-                    }}
-                  />
-                ) : (
-                  <EmptyState
-                    variant="island"
-                    icon={<ShoppingBag size={22} />}
-                    title={L('No Submissions Match Active Filters', 'Aucune demande correspondante', 'لا توجد طلبات مطابقة')}
-                    description={L(
-                      'Clear status filters or search text to view all incoming website submissions.',
-                      'Réinitialisez vos filtres pour afficher toutes les demandes web.',
-                      'أعد ضبط المرشحات لعرض كافة الطلبات.'
-                    )}
-                    primaryAction={{
-                      label: L('Reset Filters', 'Réinitialiser filtres', 'إعادة الضبط'),
-                      onClick: () => {
-                        setInboxSearch('');
-                        setStatusFilter('all');
-                        setKindFilter('all');
-                        setDeliveryFilter('all');
-                        setPaymentFilter('all');
-                      },
-                    }}
-                  />
-                )
-              }
-            />
-          ) : inboxViewMode === 'grid' ? (
-            <SkeletonCardGrid count={6} />
-          ) : (
-            <SkeletonTable rowCount={5} showHeaderControls={false} />
+      {/* 6. TAB 4: BOITE DEMANDES & INSCRIPTIONS / INBOX */}
+      {effectiveTab === 'inbox' && (
+        <div className="space-y-5">
+          {supportsInscriptionsMerge && inboxOfferingOptions.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+              <div className="overflow-x-auto pb-0.5">
+                <LiveSegmentedControl
+                  size="md"
+                  value={inboxOfferingFilter}
+                  onValueChange={setInboxOfferingFilter}
+                  options={inboxOfferingOptions}
+                  aria-label={L('Filter Requests & Offerings', 'Filtrer par type d’offre', 'تصفية حسب النوع')}
+                />
+              </div>
+              {!isScopedInboxOnly && (
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  onClick={() => handleCopyLink(publicSiteUrl)}
+                  leading={<Copy size={13} />}
+                >
+                  {L('Copy Public Link', 'Copier lien public', 'نسخ الرابط العام')}
+                </Button>
+              )}
+            </div>
           )}
 
-          <KineticFloatingBulkBar
-            selectedCount={selectedSubmissionIds.size}
-            language={language}
-            actions={inboxBulkActions}
-            onExport={handleExportInboxCsv}
-            onClear={() => setSelectedSubmissionIds(new Set())}
-          />
-        </ScreenPod>
+          {/* Offering Breakdown Pod when user picks Services / Products / Courses / Equipment */}
+          {supportsInscriptionsMerge &&
+            (inboxOfferingFilter === 'services' ||
+              inboxOfferingFilter === 'products' ||
+              inboxOfferingFilter === 'courses' ||
+              inboxOfferingFilter === 'materials') && (
+              <ScreenPod>
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <div>
+                    <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                      {inboxOfferingFilter === 'services'
+                        ? L('Published Services & Coaching', 'Services & Coaching en ligne', 'الخدمات وبرامج التدريب')
+                        : inboxOfferingFilter === 'products'
+                        ? L('Products & Gear Offerings', 'Produits & Matériel en vitrine', 'المنتجات والمعدات')
+                        : inboxOfferingFilter === 'courses'
+                        ? L('Courses & Training Programs', 'Cours & Formations publiés', 'الدورات والتكوينات')
+                        : L('Equipment & Activation Gear (PLV)', 'Matériel & Équipements PLV', 'المعدات والتجهيزات')}
+                    </h3>
+                    <p className="t-cap text-[var(--text-2)]">
+                      {L(
+                        'Showing matching storefront offerings and incoming customer inquiries below.',
+                        'Offres correspondantes publiées sur le site et demandes clients filtrées ci-dessous.',
+                        'العروض المتوفرة على الموقع والطلبات المطابقة لها أدناه.'
+                      )}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] t-small font-semibold tabular-nums">
+                    {filteredInboxCatalogItems.length}
+                  </span>
+                </div>
+
+                {filteredInboxCatalogItems.length === 0 ? (
+                  <EmptyState
+                    variant="compact"
+                    icon={<Package size={20} />}
+                    title={L('No items in this category yet', 'Aucun article dans cette catégorie', 'لا توجد عناصر في هذا القسم')}
+                    description={L(
+                      'Add items in ERP inventory/services and run Sync ERP to display them here.',
+                      'Ajoutez des articles côté ERP puis synchronisez le catalogue.',
+                      'أضف عناصر في النظام ثم قم بمزامنة الكتالوج.'
+                    )}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredInboxCatalogItems.map((item) => (
+                      <div
+                        key={item.id}
+                        data-sq="card"
+                        data-sq-border="solid"
+                        className="p-3.5 bg-white dark:bg-[#22201E] flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate">
+                            {isAr && item.titleAr ? item.titleAr : item.titleFr}
+                          </div>
+                          {item.descFr && (
+                            <p className="t-cap text-[var(--text-2)] line-clamp-2">{item.descFr}</p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] tabular-nums">
+                              {item.priceOnRequest
+                                ? L('On request', 'Sur devis', 'عند الطلب')
+                                : `${centimesToDzd(item.priceCentimes).toLocaleString()} DZD`}
+                            </span>
+                            {item.stockQty !== null && item.stockQty !== undefined && (
+                              <span className="t-cap text-[var(--text-2)] tabular-nums">
+                                · {L('Stock', 'Stock', 'المخزون')}: {item.stockQty}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              item.isVisible
+                                ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+                                : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+                            }`}
+                          >
+                            {item.isVisible ? L('Visible', 'Visible', 'ظاهر') : L('Hidden', 'Masqué', 'مخفي')}
+                          </span>
+                          {!isScopedInboxOnly && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleCatalogVisibility(item)}
+                              className="t-cap font-semibold text-[var(--brand-text,#BF431F)] hover:underline cursor-pointer"
+                            >
+                              {item.isVisible ? L('Hide', 'Masquer', 'إخفاء') : L('Show', 'Afficher', 'إظهار')}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScreenPod>
+            )}
+
+          {/* Integrated Vertical Inscriptions Panels */}
+          {category === 'membership_session' &&
+            (inboxOfferingFilter === 'all' || inboxOfferingFilter === 'plans') && (
+              <WebsiteMembershipInscriptionsPanel onAddLead={onAddLead} />
+            )}
+
+          {category === 'education_cohort' &&
+            (inboxOfferingFilter === 'all' || inboxOfferingFilter === 'admissions') && (
+              <WebsiteEducationAdmissionsPanel />
+            )}
+
+          {category === 'project_milestone' &&
+            (inboxOfferingFilter === 'all' || inboxOfferingFilter === 'talents') && (
+              <WebsiteProjectTalentSignupPanel />
+            )}
+
+          {/* Website Online Submissions Inbox */}
+          <ScreenPod podRole="list">
+            <ScreenCollectionToolbar
+              title={L('Online Orders & Submissions Inbox', 'Boîte Demandes & Commandes Web', 'صندوق الطلبات والاستفسارات')}
+              liveRegionText={`${filteredSubmissions.length} ${L('submissions', 'demandes', 'طلب')}`}
+              language={language}
+              searchQuery={inboxSearch}
+              onSearchChange={setInboxSearch}
+              searchPlaceholder={L('Search ref, customer, phone...', 'Rechercher réf, client, tél...', 'ابحث بالمرجع، الاسم، الهاتف...')}
+              statusValue={statusFilter}
+              onStatusChange={(v) => setStatusFilter(v as WebsiteSubmissionStatus | 'all')}
+              statusOptions={[
+                { value: 'all', label: L('All', 'Toutes', 'الكل'), count: submissions.length },
+                {
+                  value: 'new',
+                  label: L('New', 'Nouvelles', 'جديدة'),
+                  count: submissions.filter((s) => s.status === 'new').length,
+                },
+                {
+                  value: 'confirmed',
+                  label: L('Confirmed', 'Confirmées', 'مؤكدة'),
+                  count: submissions.filter((s) => s.status === 'confirmed').length,
+                },
+                {
+                  value: 'converted',
+                  label: L('Converted', 'Converties', 'محولة'),
+                  count: submissions.filter((s) => s.status === 'converted').length,
+                },
+              ]}
+              hasActiveAdvancedFilters={
+                kindFilter !== 'all' || deliveryFilter !== 'all' || paymentFilter !== 'all'
+              }
+              activeFiltersCount={inboxFilterChips.length}
+              isFilterModalOpen={isInboxFilterModalOpen}
+              filterButtonRef={inboxFilterBtnRef}
+              onToggleFilterModal={() => setIsInboxFilterModalOpen((p) => !p)}
+              viewMode={inboxViewMode}
+              onViewModeChange={(m) => setInboxViewMode(m === 'grid' ? 'grid' : 'list')}
+              showViewToggle
+              onExport={handleExportInboxCsv}
+              activeChips={inboxFilterChips}
+              onResetAllFilters={() => {
+                setInboxSearch('');
+                setStatusFilter('all');
+                setKindFilter('all');
+                setDeliveryFilter('all');
+                setPaymentFilter('all');
+              }}
+            />
+
+            <KineticFilterModal
+              isOpen={isInboxFilterModalOpen}
+              onClose={() => setIsInboxFilterModalOpen(false)}
+              triggerRef={inboxFilterBtnRef}
+              language={language}
+              displayCount={filteredSubmissions.length}
+              entityPluralLabel={L('submissions', 'demandes', 'طلبات')}
+              hasActiveFilters={inboxFilterChips.length > 0}
+              onResetFilters={() => {
+                setStatusFilter('all');
+                setKindFilter('all');
+                setDeliveryFilter('all');
+                setPaymentFilter('all');
+              }}
+              sections={inboxFilterSections}
+            />
+
+            {mountStage ? (
+              <KineticCollectionStage<SiteSubmissionRecord>
+                items={filteredSubmissions}
+                keyExtractor={extractSubmissionId}
+                columns={inboxColumns}
+                getRowData={getSubmissionRowData}
+                viewMode={inboxViewMode}
+                filterKey={`${inboxOfferingFilter}|${statusFilter}|${kindFilter}|${deliveryFilter}|${paymentFilter}|${deferredInboxSearch}|${inboxSortBy}|${inboxSortDir}`}
+                expandedIds={expandedSubmissionIds}
+                selectedIds={selectedSubmissionIds}
+                openItemId={inspectedSubmissionId}
+                sortBy={inboxSortBy}
+                sortDir={inboxSortDir}
+                language={language}
+                ariaLabel={L('Website orders inbox collection', 'Boîte demandes web', 'طلبات الموقع')}
+                scrollContainerRef={inboxScrollRef}
+                onPruneSelection={(hiddenIds) => {
+                  setSelectedSubmissionIds((prev) => {
+                    const next = new Set(prev);
+                    hiddenIds.forEach((id) => next.delete(id));
+                    return next;
+                  });
+                }}
+                onToggleSelectAll={() => {
+                  setSelectedSubmissionIds((prev) =>
+                    prev.size === filteredSubmissions.length && filteredSubmissions.length > 0
+                      ? new Set()
+                      : new Set(filteredSubmissions.map((s) => s.id))
+                  );
+                }}
+                onToggleSort={(col) => {
+                  if (inboxSortBy === col) setInboxSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+                  else {
+                    setInboxSortBy(col);
+                    setInboxSortDir('desc');
+                  }
+                }}
+                onSelectRow={handleSelectInboxRow}
+                onToggleExpand={(id) =>
+                  setExpandedSubmissionIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  })
+                }
+                onOpenDetails={(id, opener) => {
+                  drawerOpenerRef.current = opener || null;
+                  setInspectedSubmissionId(id);
+                }}
+                getFanActions={(sub): KineticRowFanAction[] => {
+                  const actions: KineticRowFanAction[] = [
+                    {
+                      id: 'inspect',
+                      label: L('Open Drawer', 'Ouvrir fiche', 'فتح التفاصيل'),
+                      icon: <Eye size={14} />,
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        drawerOpenerRef.current = e.currentTarget;
+                        setInspectedSubmissionId(sub.id);
+                      },
+                    },
+                  ];
+                  if (sub.status === 'new') {
+                    actions.push({
+                      id: 'accept',
+                      label: L('Accept & Deduct Stock', 'Accepter & Déduire Stock', 'قبول وخصم'),
+                      icon: <CheckCircle2 size={14} />,
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        void handleAcceptSubmission(sub);
+                      },
+                    });
+                  }
+                  if (sub.status !== 'converted' && sub.status !== 'rejected') {
+                    actions.push({
+                      id: 'convert',
+                      label: L('Convert to ERP', 'Convertir en ERP', 'تحويل للنظام'),
+                      icon: <ArrowUpRight size={14} />,
+                      onClick: (e) => {
+                        e.stopPropagation();
+                        void handleConvertSubmissionToErp(sub);
+                      },
+                    });
+                  }
+                  return actions;
+                }}
+                getDetailActions={(sub): KineticDetailAction[] => {
+                  const actions: KineticDetailAction[] = [
+                    {
+                      id: 'inspect',
+                      label: L('Details', 'Fiche complète', 'التفاصيل'),
+                      icon: <Eye size={13} />,
+                      onClick: () => {
+                        drawerOpenerRef.current = document.activeElement as HTMLElement | null;
+                        setInspectedSubmissionId(sub.id);
+                      },
+                    },
+                  ];
+                  if (sub.status === 'new') {
+                    actions.push({
+                      id: 'accept',
+                      label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
+                      icon: <CheckCircle2 size={13} />,
+                      onClick: () => void handleAcceptSubmission(sub),
+                    });
+                  }
+                  if (sub.status !== 'converted' && sub.status !== 'rejected') {
+                    actions.push({
+                      id: 'convert',
+                      label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
+                      icon: <ArrowUpRight size={13} />,
+                      onClick: () => void handleConvertSubmissionToErp(sub),
+                    });
+                  }
+                  return actions;
+                }}
+                emptyState={
+                  submissions.length === 0 ? (
+                    <EmptyState
+                      variant="island"
+                      icon={<ShoppingBag size={22} />}
+                      title={L('No Online Orders or Inquiries Yet', 'Aucune demande reçue pour le moment', 'لا توجد طلبات واردة بعد')}
+                      description={L(
+                        'Share your storefront link or countertop QR code with customers to start receiving online orders and booking requests.',
+                        'Partagez le lien de votre site ou votre QR comptoir pour recevoir vos premières commandes en ligne.',
+                        'شارك رابط موقعك أو رمز QR لاستقبال الطلبات والحجوزات عبر الإنترنت.'
+                      )}
+                      primaryAction={{
+                        label: L('Copy Public Site Link', 'Copier le lien du site', 'نسخ رابط الموقع'),
+                        onClick: () => handleCopyLink(publicSiteUrl),
+                      }}
+                      secondaryAction={
+                        !isScopedInboxOnly
+                          ? {
+                              label: L('Show QR & Preview', 'Afficher QR & Aperçu', 'عرض QR والمعاينة'),
+                              onClick: () => setActiveTab('overview'),
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <EmptyState
+                      variant="island"
+                      icon={<ShoppingBag size={22} />}
+                      title={L('No Submissions Match Active Filters', 'Aucune demande correspondante', 'لا توجد طلبات مطابقة')}
+                      description={L(
+                        'Clear status filters or search text to view all incoming website submissions.',
+                        'Réinitialisez vos filtres pour afficher toutes les demandes web.',
+                        'أعد ضبط المرشحات لعرض كافة الطلبات.'
+                      )}
+                      primaryAction={{
+                        label: L('Reset Filters', 'Réinitialiser filtres', 'إعادة الضبط'),
+                        onClick: () => {
+                          setInboxSearch('');
+                          setStatusFilter('all');
+                          setKindFilter('all');
+                          setDeliveryFilter('all');
+                          setPaymentFilter('all');
+                          setInboxOfferingFilter('all');
+                        },
+                      }}
+                    />
+                  )
+                }
+              />
+            ) : inboxViewMode === 'grid' ? (
+              <SkeletonCardGrid count={6} />
+            ) : (
+              <SkeletonTable rowCount={5} showHeaderControls={false} />
+            )}
+
+            <KineticFloatingBulkBar
+              selectedCount={selectedSubmissionIds.size}
+              language={language}
+              actions={inboxBulkActions}
+              onExport={handleExportInboxCsv}
+              onClear={() => setSelectedSubmissionIds(new Set())}
+            />
+          </ScreenPod>
+        </div>
       )}
 
       {/* 7. TAB 5: ANALYTICS STUDIO */}
-      {activeTab === 'analytics' && (
+      {effectiveTab === 'analytics' && (
         <div className="flex flex-col gap-4">
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">

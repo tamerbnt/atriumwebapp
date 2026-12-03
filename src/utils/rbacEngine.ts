@@ -102,7 +102,7 @@ export function mapScreenToRbacResource(
   const s = (screen || '').trim();
   if (!s || s === 'home' || s === 'preferences' || s === 'chart_catalog') return null;
 
-  if (s === 'staff' || s === 'pm_rh_talents' || s === 'pm_rh_dossier' || s === 'pm_rh_portal' || s === 'pm_rh_walkin') {
+  if (s === 'staff' || s === 'pm_rh_talents' || s === 'pm_rh_dossier' || s === 'pm_rh_walkin') {
     return 'staff';
   }
   if (s === 'tasks') return 'tasks';

@@ -9,7 +9,12 @@ export type LiveMenuItem =
       description?: React.ReactNode;
       danger?: boolean;
       disabled?: boolean;
+      selected?: boolean;
       onClick?: () => void;
+    }
+  | {
+      type: 'header';
+      label: React.ReactNode;
     }
   | {
       type: 'separator';
@@ -88,18 +93,27 @@ export function LiveDropdownMenu({
           if ('type' in item && item.type === 'separator') {
             return <div key={`sep-${idx}`} className={popoverClasses.hr} />;
           }
+          if ('type' in item && item.type === 'header') {
+            return (
+              <div key={`hdr-${idx}`} className={popoverClasses.header}>
+                <small>{item.label}</small>
+              </div>
+            );
+          }
 
           const actionItem = item as Extract<LiveMenuItem, { id: string }>;
           const itemClasses = [
             popoverClasses.item,
             actionItem.danger ? popoverClasses.danger : '',
           ].filter(Boolean).join(' ');
+          const isSelectable = actionItem.selected !== undefined;
 
           return (
             <button
               key={actionItem.id}
               type="button"
-              role="menuitem"
+              role={isSelectable ? 'menuitemradio' : 'menuitem'}
+              aria-checked={isSelectable ? actionItem.selected : undefined}
               data-atr-item=""
               tabIndex={-1}
               disabled={actionItem.disabled}
@@ -111,6 +125,7 @@ export function LiveDropdownMenu({
                 <b>{actionItem.label}</b>
                 {actionItem.description && <small>{actionItem.description}</small>}
               </span>
+              {actionItem.selected && <i className={popoverClasses.mark} aria-hidden="true" />}
             </button>
           );
         })}

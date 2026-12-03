@@ -230,7 +230,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         // RH
         { id: 'pm_rh_talents', label: t('pm_screen_rh_talents', language), role: t('pm_role_rh_name', language), icon: <Users size={15} /> },
         { id: 'pm_rh_dossier', label: t('pm_screen_rh_dossier', language), role: t('pm_role_rh_name', language), icon: <FileText size={15} /> },
-        { id: 'pm_rh_portal', label: t('pm_screen_rh_portal', language), role: t('pm_role_rh_name', language), icon: <GraduationCap size={15} /> },
         { id: 'pm_rh_walkin', label: t('pm_screen_rh_walkin', language), role: t('pm_role_rh_name', language), icon: <DoorOpen size={15} /> },
         // Compta
         { id: 'pm_compta_payroll', label: t('pm_screen_compta_payroll', language), role: t('pm_role_compta_name', language), icon: <Wallet size={15} /> },
@@ -321,6 +320,26 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         icon: <Users size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
         onSelect: () => {
           setScreen('staff');
+          onClose();
+        },
+      });
+    }
+
+    // Public Website & Inscriptions Hub Navigation
+    if (canAccessRoute(category, permState, 'website')) {
+      list.push({
+        id: 'nav-website',
+        title: t('nav_website', language),
+        subtitle:
+          language === 'ar'
+            ? 'الموقع والطلبات والتسجيلات'
+            : language === 'en'
+            ? 'Website, Inquiries & Inscriptions'
+            : 'Site Web, Demandes & Inscriptions',
+        category: navCategoryLabel,
+        icon: <Globe size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+        onSelect: () => {
+          setScreen('website');
           onClose();
         },
       });

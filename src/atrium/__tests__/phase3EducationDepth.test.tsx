@@ -38,7 +38,7 @@ import { EducationStudentsView } from '../../components/screens/education/Educat
 import { EducationTimetableView } from '../../components/screens/education/EducationTimetableView';
 import { EducationAttendanceView } from '../../components/screens/education/EducationAttendanceView';
 import { EducationFinanceView } from '../../components/screens/education/EducationFinanceView';
-import { EducationAdmissionsView } from '../../components/screens/education/EducationAdmissionsView';
+import { WebsiteEducationAdmissionsPanel } from '../../components/screens/website/WebsiteEducationAdmissionsPanel';
 import { EducationStaffView } from '../../components/screens/education/EducationStaffView';
 import { VacatairePayrollPanel } from '../../components/screens/education/VacatairePayrollPanel';
 import { CertificateModal } from '../../components/screens/education/CertificateModal';
@@ -713,7 +713,7 @@ describe('Phase 3 Step 6 (7.6 education_cohort) — Deep Vertical Integration', 
     expect(renderToStaticMarkup(<EducationTimetableView />)).toContain('div');
     expect(renderToStaticMarkup(<EducationAttendanceView />)).toContain('div');
     expect(renderToStaticMarkup(<EducationFinanceView />)).toContain('div');
-    expect(renderToStaticMarkup(<EducationAdmissionsView />)).toContain('div');
+    expect(renderToStaticMarkup(<WebsiteEducationAdmissionsPanel />)).toContain('div');
     expect(renderToStaticMarkup(<EducationStaffView />)).toContain('div');
     expect(
       renderToStaticMarkup(

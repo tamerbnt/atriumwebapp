@@ -574,7 +574,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
         pm_sup_expenses: { roleKey: 'superviseur', role: t('pm_role_superviseur_name'), screen: t('pm_screen_sup_expenses'), icon: FileText },
         pm_rh_talents: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_talents'), icon: Users },
         pm_rh_dossier: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_dossier'), icon: FileText },
-        pm_rh_portal: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_portal'), icon: GraduationCap },
         pm_rh_walkin: { roleKey: 'rh', role: t('pm_role_rh_name'), screen: t('pm_screen_rh_walkin'), icon: DoorOpen },
         pm_compta_payroll: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_payroll'), icon: Wallet },
         pm_compta_ccp: { roleKey: 'compta', role: t('pm_role_compta_name'), screen: t('pm_screen_compta_ccp'), icon: CreditCard },
@@ -946,7 +945,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
           case 'scheduler': return { label: terminology.scheduler, icon: Calendar };
           case 'members': return { label: terminology.members, icon: Users };
           case 'shop': return { label: terminology.plan, icon: GraduationCap };
-          case 'registrations': return { label: terminology.registration, icon: ClipboardList };
           case 'analytics': return { label: t('nav_edu_attendance', language), icon: Award };
           case 'finance': return { label: t('nav_finance', language), icon: Wallet };
           case 'history': return { label: t('nav_history', language), icon: History };

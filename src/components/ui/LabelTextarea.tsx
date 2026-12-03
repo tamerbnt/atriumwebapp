@@ -42,6 +42,7 @@ export interface LabelTextareaProps {
   errorId?: string;
   onFocus?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
+  autoComplete?: string;
 }
 
 export function LabelTextarea({
@@ -64,6 +65,7 @@ export function LabelTextarea({
   errorId,
   onFocus: explicitOnFocus,
   onBlur: explicitOnBlur,
+  autoComplete,
 }: LabelTextareaProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -74,6 +76,7 @@ export function LabelTextarea({
   const gapLPathRef = useRef<SVGPathElement | null>(null);
   const gapRPathRef = useRef<SVGPathElement | null>(null);
   const lab = useRef<HTMLLabelElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const generatedId = `lbt-${useId().replace(/:/g, '')}`;
   const id = customId || generatedId;
@@ -124,10 +127,16 @@ export function LabelTextarea({
     lastGeomRef.current = { W, H, lw };
     const paths = computeRingPaths(W, H, clamp(corner, 0, H / 2), lw, isRtl);
 
-    if (bgRef.current && paths.bg) {
+    if (paths.bg) {
       const clipStr = `path('${paths.bg}')`;
-      bgRef.current.style.clipPath = clipStr;
-      (bgRef.current.style as any).webkitClipPath = clipStr;
+      if (bgRef.current) {
+        bgRef.current.style.clipPath = clipStr;
+        bgRef.current.style.setProperty('-webkit-clip-path', clipStr);
+      }
+      if (textareaRef.current) {
+        textareaRef.current.style.clipPath = clipStr;
+        textareaRef.current.style.setProperty('-webkit-clip-path', clipStr);
+      }
     }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('height', String(H));
@@ -268,6 +277,7 @@ export function LabelTextarea({
         </label>
 
         <textarea
+          ref={textareaRef}
           id={id}
           name={name}
           rows={rows}
@@ -283,6 +293,7 @@ export function LabelTextarea({
             setFocus(false);
             explicitOnBlur?.(e);
           }}
+          autoComplete={autoComplete}
           disabled={disabled}
           autoFocus={autoFocus}
           required={required}
@@ -293,6 +304,7 @@ export function LabelTextarea({
             minHeight: minH,
             paddingInline: initialPaths.lx,
             textAlign: isRtl ? 'right' : 'left',
+            ...(initialPaths.bg ? { clipPath: `path('${initialPaths.bg}')` } : {}),
           }}
         />
       </div>

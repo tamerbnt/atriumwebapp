@@ -206,10 +206,10 @@ describe('List Pod Focus Expansion & Advanced Menu', () => {
     expect(normalHtml).toContain('Adhérents');
     expect(normalHtml).toContain('KPI Banner Heading');
     expect(normalHtml).toContain('aria-label="Options avancées de la liste"');
-    expect(normalHtml).toContain('aria-label="Taille des lignes"');
-    expect(normalHtml).toContain('aria-label="Lignes compactes"');
-    expect(normalHtml).toContain('aria-label="Lignes standard"');
-    expect(normalHtml).toContain('aria-label="Lignes confortables"');
+    expect(normalHtml).not.toContain('aria-label="Taille des lignes"');
+    expect(normalHtml).not.toContain('aria-label="Lignes compactes"');
+    expect(normalHtml).not.toContain('aria-label="Lignes standard"');
+    expect(normalHtml).not.toContain('aria-label="Lignes confortables"');
     expect(normalHtml).toContain('Exporter');
     expect(normalHtml).not.toContain('data-list-pod-active="true"');
 
@@ -222,7 +222,7 @@ describe('List Pod Focus Expansion & Advanced Menu', () => {
     expect(expandedHtml).toContain('flex-1 min-h-0 flex flex-col');
     expect(expandedHtml).toContain('aria-label="Options avancées de la liste"');
 
-    // Grid view hides row-size segmented control
+    // Grid view also renders without an inline row-size segmented control
     const gridHtml = renderToStaticMarkup(
       <ScreenFocusProvider eligible={true}>
         <ScreenPod>
@@ -238,6 +238,7 @@ describe('List Pod Focus Expansion & Advanced Menu', () => {
       </ScreenFocusProvider>
     );
     expect(gridHtml).not.toContain('aria-label="Row size"');
+    expect(gridHtml).toContain('aria-label="Advanced list options"');
   });
 
   it('never renders three-dot menu or collapses pods when eligible={false} (Home / Dashboard / Settings) even if nested eligible={true}', () => {

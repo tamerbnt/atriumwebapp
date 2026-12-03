@@ -1,4 +1,5 @@
 import { formatMoney } from '../../../utils/rules';
+import { openWebsiteInboxAction } from '../../../services/store';
 import type {
   CurrencyCode,
   Member,
@@ -155,7 +156,8 @@ export function buildMembershipHistorique(params: {
       timeLabel: hhmm(l.createdAt),
       sortKey: l.createdAt || '2026-01-01',
       actorOrBranch: branchName,
-      targetScreen: 'registrations',
+      targetScreen: 'website',
+      onNavigate: () => openWebsiteInboxAction('inquiries'),
     });
   }
 
@@ -407,7 +409,8 @@ export function buildEducationHistorique(params: {
       timeLabel: l3(language, 'Candidat', 'Applicant', 'مترشح'),
       sortKey: '2026-01-adm',
       actorOrBranch: branchName,
-      targetScreen: 'registrations',
+      targetScreen: 'website',
+      onNavigate: () => openWebsiteInboxAction('admissions'),
     });
   }
 

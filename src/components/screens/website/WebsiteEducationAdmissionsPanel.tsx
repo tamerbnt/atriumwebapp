@@ -9,8 +9,6 @@ import {
   X,
   Trash2,
   CheckCircle2,
-  LayoutGrid,
-  Columns,
   Eye,
 } from 'lucide-react';
 import {
@@ -38,8 +36,6 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline, SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
   KineticEmptyStateMotion,
-  ScreenHeaderBar,
-  ScreenKpiBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -62,7 +58,7 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 
-export const EducationAdmissionsView: React.FC = () => {
+export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -190,7 +186,7 @@ export const EducationAdmissionsView: React.FC = () => {
 
   const handleCreateLead = (e: React.FormEvent) => {
     e.preventDefault();
-    const course = eduCourses.find((c) => c.id === formData.desiredCourseId);
+    const course = eduCourses.find((c) => c.id === formData.desiredCourseId) || eduCourses[0];
     if (!course) return;
     addEduAdmissionLead({
       studentName: formData.studentName,
@@ -205,6 +201,15 @@ export const EducationAdmissionsView: React.FC = () => {
       notes: formData.notes || undefined,
     });
     setIsAddLeadModalOpen(false);
+    setFormData((prev) => ({
+      ...prev,
+      studentName: '',
+      phone: '',
+      email: '',
+      guardianName: '',
+      placementScore: '',
+      notes: '',
+    }));
   };
 
   const handleConfirmConversion = () => {
@@ -584,7 +589,6 @@ export const EducationAdmissionsView: React.FC = () => {
   const totalLeads = eduAdmissions.length;
   const admittedCount = eduAdmissions.filter((l) => l.stage === 'Admitted' || l.stage === 'Enrolled').length;
   const conversionRate = totalLeads > 0 ? Math.round((admittedCount / totalLeads) * 100) : 0;
-  const projectedPipeline = totalLeads * 38000;
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -623,52 +627,36 @@ export const EducationAdmissionsView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenHeaderBar
-        icon={<ClipboardList size={22} />}
-        title={t('edu_admissions_title')}
-        secondaryActions={
-          <div
-            data-sq="ctl"
-            data-sq-border="solid"
-            className="flex items-center p-[3px] bg-[#F4EFEA] dark:bg-[#191716]"
-          >
-            <button
-              type="button"
-              data-sq="thumb"
-              data-sq-border="none"
-              onClick={() => setViewLayout('kanban')}
-              className={`px-3 py-2 t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-                viewLayout === 'kanban'
-                  ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-on-dark,#FF8F63)]'
-                  : 'text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <Columns size={13} />
-              <span>Kanban</span>
-            </button>
-            <button
-              type="button"
-              data-sq="thumb"
-              data-sq-border="none"
-              onClick={() => setViewLayout('collection')}
-              className={`px-3 py-2 t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-                viewLayout === 'collection'
-                  ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-on-dark,#FF8F63)]'
-                  : 'text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              <LayoutGrid size={13} />
-              <span>{isAr ? 'جدول وبطاقات' : isEn ? 'List & Grid' : 'Liste & Grille'}</span>
-            </button>
+    <div className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
+      {/* Pipeline Summary Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-[10px] bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] grid place-items-center shrink-0">
+            <ClipboardList size={16} />
+          </span>
+          <div>
+            <h3 className="t-small font-semibold text-black dark:text-white">
+              {t('edu_admissions_title')}
+            </h3>
+            <p className="t-cap text-black/55 dark:text-white/60">
+              {isAr
+                ? `${totalLeads} ملفات · ${admittedCount} مقبول (${conversionRate}%)`
+                : isEn
+                ? `${totalLeads} leads · ${admittedCount} admitted (${conversionRate}% conversion)`
+                : `${totalLeads} dossiers · ${admittedCount} admis (${conversionRate}% conversion)`}
+            </p>
           </div>
-        }
-        primaryAction={{
-          label: t('edu_btn_new_lead'),
-          icon: <Plus size={14} />,
-          onClick: () => setIsAddLeadModalOpen(true),
-        }}
-      />
+        </div>
+        <Button
+          type="button"
+          tone="accent"
+          size="sm"
+          leading={<Plus size={14} />}
+          onClick={() => setIsAddLeadModalOpen(true)}
+        >
+          {t('edu_btn_new_lead')}
+        </Button>
+      </div>
 
       {selectedLeadIds.size > 0 && (
         <div
@@ -724,46 +712,6 @@ export const EducationAdmissionsView: React.FC = () => {
           </div>
         </div>
       )}
-
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'قمع القبول والتسجيلات'
-            : isEn
-            ? 'Admissions Pipeline & Conversion Health'
-            : "Pipeline d'Admissions & Conversion"
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'ملفات قيد المعالجة' : isEn ? 'Active Pipeline' : 'Prospects Actifs',
-          count: totalLeads,
-          badgeText: `5 ${isAr ? 'مراحل' : isEn ? 'stages' : 'étapes'}`,
-          tone: 'terracotta',
-          isActive: stageFilter === 'All',
-          onToggle: () => setStageFilter('All'),
-        }}
-        secondaryCard={{
-          label: isAr ? 'معدل التحويل للقبول' : isEn ? 'Admission Conversion' : "Taux d'admission",
-          count: conversionRate,
-          formatValue: (v) => `${v}%`,
-          badgeText: `${admittedCount} ${isAr ? 'مقبول' : isEn ? 'admitted' : 'admis'}`,
-          tone: 'emerald',
-          isActive: stageFilter === 'Admitted',
-          onToggle: () => setStageFilter((p) => (p === 'Admitted' ? 'All' : 'Admitted')),
-        }}
-        darkCard={{
-          label: isAr
-            ? 'القيمة المتوقعة للتسجيلات'
-            : isEn
-            ? 'Projected Tuition Pipeline'
-            : 'Potentiel Recouvrement Frais',
-          valueCount: projectedPipeline,
-          valueSuffix: ' DZD',
-          badgeCount: admittedCount,
-          badgeSuffix: isAr ? ' مقبول' : isEn ? ' admitted' : ' admis',
-          caption: isAr ? 'إجمالي الرسوم المتوقعة' : isEn ? 'Projected tuition recovery' : "Potentiel d'encaissement rentrée",
-        }}
-      />
 
       <ScreenPod>
         <ScreenCollectionToolbar
@@ -898,7 +846,7 @@ export const EducationAdmissionsView: React.FC = () => {
                   key={stage.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="bg-[#F3EDE7]/65 dark:bg-[#191716] p-3 flex flex-col space-y-3 min-h-[480px]"
+                  className="bg-[#F3EDE7]/65 dark:bg-[#191716] p-3 flex flex-col space-y-3 min-h-[420px]"
                 >
                   <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
                     <span className="t-small font-semibold text-black dark:text-white">{stage.title}</span>
@@ -914,83 +862,83 @@ export const EducationAdmissionsView: React.FC = () => {
                           data-sq-border="solid"
                           className="p-4 bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] transition-colors space-y-2 group"
                         >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            setDrawerOpenerEl(e.currentTarget);
-                            setSelectedLead(lead);
-                          }}
-                          className="w-full text-left rtl:text-right cursor-pointer space-y-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-black dark:text-white t-small group-hover:text-[var(--brand-text,#BF431F)] dark:group-hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors">
-                              {lead.studentName}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              setDrawerOpenerEl(e.currentTarget);
+                              setSelectedLead(lead);
+                            }}
+                            className="w-full text-left rtl:text-right cursor-pointer space-y-2"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-black dark:text-white t-small group-hover:text-[var(--brand-text,#BF431F)] dark:group-hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors">
+                                {lead.studentName}
+                              </span>
+                              {lead.placementScore && (
+                                <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                                  Score: {lead.placementScore}
+                                </span>
+                              )}
+                            </div>
+                            <span className="t-small font-medium text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                              {lead.desiredCourseTitle}
                             </span>
-                            {lead.placementScore && (
-                              <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
-                                Score: {lead.placementScore}
+                            <div className="space-y-1 t-cap text-black/55 dark:text-white/75">
+                              <div className="flex items-center gap-2">
+                                <Phone size={11} className="text-black/55 dark:text-white/55" />
+                                <span>{lead.phone}</span>
+                              </div>
+                              {lead.guardianName && (
+                                <div className="t-cap text-black/55 dark:text-white/55">
+                                  {t('edu_guardian_prefix', { name: lead.guardianName })}
+                                </div>
+                              )}
+                              {lead.source && (
+                                <div className="t-cap text-black/55 dark:text-white/55">
+                                  Source: {lead.source}
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                          <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between">
+                            {stage.id === 'Admitted' ? (
+                              <button
+                                type="button"
+                                data-sq="ctl-sm"
+                                data-sq-border="none"
+                                onClick={() => setConversionLead(lead)}
+                                className="w-full py-2 px-2 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
+                              >
+                                <UserCheck size={12} />
+                                <span>{t('edu_btn_convert_student')}</span>
+                              </button>
+                            ) : stage.id !== 'Enrolled' ? (
+                              <button
+                                type="button"
+                                data-sq="ctl-sm"
+                                data-sq-border="none"
+                                onClick={() => {
+                                  const nextIndex = stages.findIndex((s) => s.id === stage.id) + 1;
+                                  if (nextIndex < stages.length) {
+                                    updateAdmissionStage(lead.id, stages[nextIndex].id);
+                                  }
+                                }}
+                                className="w-full py-1 text-center t-small font-semibold text-black/70 dark:text-white/75 bg-neutral-100 dark:bg-[#2B2825] hover:bg-neutral-200 dark:hover:bg-[#332F2B] transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <span>Move Next</span>
+                                <ArrowRight size={11} className="rtl:rotate-180" />
+                              </button>
+                            ) : (
+                              <span className="t-small text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 mx-auto">
+                                <UserCheck size={11} /> Converted
                               </span>
                             )}
                           </div>
-                          <span className="t-small font-medium text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
-                            {lead.desiredCourseTitle}
-                          </span>
-                          <div className="space-y-1 t-cap text-black/55 dark:text-white/75">
-                            <div className="flex items-center gap-2">
-                              <Phone size={11} className="text-black/55 dark:text-white/55" />
-                              <span>{lead.phone}</span>
-                            </div>
-                            {lead.guardianName && (
-                              <div className="t-cap text-black/55 dark:text-white/55">
-                                {t('edu_guardian_prefix', { name: lead.guardianName })}
-                              </div>
-                            )}
-                            {lead.source && (
-                              <div className="t-cap text-black/55 dark:text-white/55">
-                                Source: {lead.source}
-                              </div>
-                            )}
-                          </div>
-                        </button>
-                        <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between">
-                          {stage.id === 'Admitted' ? (
-                            <button
-                              type="button"
-                              data-sq="ctl-sm"
-                              data-sq-border="none"
-                              onClick={() => setConversionLead(lead)}
-                              className="w-full py-2 px-2 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
-                            >
-                              <UserCheck size={12} />
-                              <span>{t('edu_btn_convert_student')}</span>
-                            </button>
-                          ) : stage.id !== 'Enrolled' ? (
-                            <button
-                              type="button"
-                              data-sq="ctl-sm"
-                              data-sq-border="none"
-                              onClick={() => {
-                                const nextIndex = stages.findIndex((s) => s.id === stage.id) + 1;
-                                if (nextIndex < stages.length) {
-                                  updateAdmissionStage(lead.id, stages[nextIndex].id);
-                                }
-                              }}
-                              className="w-full py-1 text-center t-small font-semibold text-black/70 dark:text-white/75 bg-neutral-100 dark:bg-[#2B2825] hover:bg-neutral-200 dark:hover:bg-[#332F2B] transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                            >
-                              <span>Move Next</span>
-                              <ArrowRight size={11} className="rtl:rotate-180" />
-                            </button>
-                          ) : (
-                            <span className="t-small text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 mx-auto">
-                              <UserCheck size={11} /> Converted
-                            </span>
-                          )}
-                        </div>
                         </div>
                       </div>
                     ))}
                     {leadsInStage.length === 0 && (
-                      <KineticEmptyStateMotion motionKey={`adm-stage-empty-${stage}`}>
+                      <KineticEmptyStateMotion motionKey={`adm-stage-empty-${stage.id}`}>
                         <EmptyState
                           variant="compact"
                           tone="neutral"
@@ -1308,119 +1256,119 @@ export const EducationAdmissionsView: React.FC = () => {
           data-sq-border="solid"
           className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
         >
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
-                {t('edu_btn_new_lead')}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsAddLeadModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+          <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
+            <h2 className="t-card font-semibold text-black dark:text-white">
+              {t('edu_btn_new_lead')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setIsAddLeadModalOpen(false)}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <form onSubmit={handleCreateLead} className="space-y-4 pt-4 t-cap">
+            <div>
+              <LabelInput
+                field="studentName"
+                label={t('edu_field_fullname')}
+                required
+                placeholder="e.g. Yacine Benali"
+                value={formData.studentName}
+                onChange={(val) => setFormData({ ...formData, studentName: val })}
+                width="100%"
+                height={40}
+                corner={12}
+              />
             </div>
-            <form onSubmit={handleCreateLead} className="space-y-4 pt-4 t-cap">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <LabelInput
-                  field="studentName"
-                  label={t('edu_field_fullname')}
+                  field="phone"
+                  label={t('edu_field_phone')}
+                  type="tel"
                   required
-                  placeholder="e.g. Yacine Benali"
-                  value={formData.studentName}
-                  onChange={(val) => setFormData({ ...formData, studentName: val })}
+                  placeholder="0550 00 00 00"
+                  value={formData.phone}
+                  onChange={(val) => setFormData({ ...formData, phone: val })}
                   width="100%"
                   height={40}
                   corner={12}
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <LabelInput
-                    field="phone"
-                    label={t('edu_field_phone')}
-                    type="tel"
-                    required
-                    placeholder="0550 00 00 00"
-                    value={formData.phone}
-                    onChange={(val) => setFormData({ ...formData, phone: val })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
-                <div>
-                  <LabelInput
-                    field="email"
-                    label={t('edu_field_email')}
-                    type="email"
-                    placeholder="yacine@example.com"
-                    value={formData.email}
-                    onChange={(val) => setFormData({ ...formData, email: val })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
+              <div>
+                <LabelInput
+                  field="email"
+                  label={t('edu_field_email')}
+                  type="email"
+                  placeholder="yacine@example.com"
+                  value={formData.email}
+                  onChange={(val) => setFormData({ ...formData, email: val })}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
               </div>
-              <LabelSelect
-                field="DesiredCourse"
-                label={t('edu_field_course_title')}
-                value={formData.desiredCourseId}
-                onChange={(val) => setFormData({ ...formData, desiredCourseId: val })}
-                options={eduCourses.map((co) => ({
-                  value: co.id,
-                  label: `${co.title} (${co.category})`,
-                }))}
-                width="100%"
-                height={40}
-                corner={12}
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <LabelInput
-                    field="guardianName"
-                    label={t('edu_field_guardian_name')}
-                    placeholder="Parent / Sponsor"
-                    value={formData.guardianName}
-                    onChange={(val) => setFormData({ ...formData, guardianName: val })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
-                <div>
-                  <LabelInput
-                    field="source"
-                    label={t('member_field_acquisition')}
-                    placeholder="e.g. Instagram, Referral, Walk-in"
-                    value={formData.source}
-                    onChange={(val) => setFormData({ ...formData, source: val })}
-                    width="100%"
-                    height={40}
-                    corner={12}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
-                <Button
-                  type="button"
-                  tone="soft"
-                  size={40}
-                  onClick={() => setIsAddLeadModalOpen(false)}
-                >
-                  {t('common_cancel')}
-                </Button>
-                <Button
-                  type="submit"
-                  tone="accent"
-                  size={40}
-                >
-                  {t('edu_btn_new_lead')}
-                </Button>
-              </div>
-            </form>
             </div>
+            <LabelSelect
+              field="DesiredCourse"
+              label={t('edu_field_course_title')}
+              value={formData.desiredCourseId}
+              onChange={(val) => setFormData({ ...formData, desiredCourseId: val })}
+              options={eduCourses.map((co) => ({
+                value: co.id,
+                label: `${co.title} (${co.category})`,
+              }))}
+              width="100%"
+              height={40}
+              corner={12}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <LabelInput
+                  field="guardianName"
+                  label={t('edu_field_guardian_name')}
+                  placeholder="Parent / Sponsor"
+                  value={formData.guardianName}
+                  onChange={(val) => setFormData({ ...formData, guardianName: val })}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+              <div>
+                <LabelInput
+                  field="source"
+                  label={t('member_field_acquisition')}
+                  placeholder="e.g. Instagram, Referral, Walk-in"
+                  value={formData.source}
+                  onChange={(val) => setFormData({ ...formData, source: val })}
+                  width="100%"
+                  height={40}
+                  corner={12}
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
+              <Button
+                type="button"
+                tone="soft"
+                size={40}
+                onClick={() => setIsAddLeadModalOpen(false)}
+              >
+                {t('common_cancel')}
+              </Button>
+              <Button
+                type="submit"
+                tone="accent"
+                size={40}
+              >
+                {t('edu_btn_new_lead')}
+              </Button>
+            </div>
+          </form>
+        </div>
       </KineticModalShell>
     </div>
   );

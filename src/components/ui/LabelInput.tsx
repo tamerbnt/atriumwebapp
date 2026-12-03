@@ -66,6 +66,7 @@ export interface LabelInputProps {
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  autoComplete?: string;
 }
 
 export function LabelInput({
@@ -95,6 +96,7 @@ export function LabelInput({
   onKeyDown,
   onFocus: explicitOnFocus,
   onBlur: explicitOnBlur,
+  autoComplete,
 }: LabelInputProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const bgRef = useRef<HTMLDivElement | null>(null);
@@ -159,10 +161,16 @@ export function LabelInput({
     lastGeomRef.current = { W, lw };
     const paths = computeRingPaths(W, H, r, lw, isRtl);
 
-    if (bgRef.current && paths.bg) {
+    if (paths.bg) {
       const clipStr = `path('${paths.bg}')`;
-      bgRef.current.style.clipPath = clipStr;
-      (bgRef.current.style as any).webkitClipPath = clipStr;
+      if (bgRef.current) {
+        bgRef.current.style.clipPath = clipStr;
+        bgRef.current.style.setProperty('-webkit-clip-path', clipStr);
+      }
+      if (input.current) {
+        input.current.style.clipPath = clipStr;
+        input.current.style.setProperty('-webkit-clip-path', clipStr);
+      }
     }
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     rightPathRef.current?.setAttribute("d", paths.right);
@@ -337,7 +345,7 @@ export function LabelInput({
             explicitOnBlur?.(e);
           }}
           onKeyDown={onKeyDown}
-          autoComplete="off"
+          autoComplete={autoComplete}
           spellCheck={false}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -352,6 +360,7 @@ export function LabelInput({
             paddingLeft: isRtl ? (isSecret ? 48 : suffix ? 44 : (prefix ? 38 : initialPaths.lx)) : (prefix ? 38 : initialPaths.lx),
             paddingRight: isRtl ? (prefix ? 38 : (isSecret ? 48 : suffix ? 44 : initialPaths.lx)) : (isSecret ? 48 : suffix ? 44 : initialPaths.lx),
             textAlign: isRtl ? "right" : "left",
+            ...(initialPaths.bg ? { clipPath: `path('${initialPaths.bg}')` } : {}),
           }}
         />
 

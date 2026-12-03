@@ -5,10 +5,15 @@ import {
   MoreVertical,
   Printer,
   RotateCcw,
+  Rows2,
+  Rows3,
+  Rows4,
 } from 'lucide-react';
 import { LiveDropdownMenu, LiveMenuItem } from '../live/LiveDropdownMenu';
 import { LiveIconButton } from '../live/LiveIconButton';
 import { useScreenFocus } from './ScreenFocusContext';
+import { setDensityAction, useAtriumSelector } from '../../../services/store';
+import type { AppDensity } from '../../../types/index';
 
 export interface ListAdvancedMenuButtonProps {
   language?: string;
@@ -16,6 +21,7 @@ export interface ListAdvancedMenuButtonProps {
   canResetFilters?: boolean;
   onResetAllFilters?: () => void;
   onPrint?: () => void;
+  showRowDensity?: boolean;
   extraItems?: LiveMenuItem[];
   className?: string;
 }
@@ -28,10 +34,12 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
       canResetFilters = false,
       onResetAllFilters,
       onPrint,
+      showRowDensity = true,
       extraItems,
       className = '',
     }) => {
       const focusCtx = useScreenFocus();
+      const density: AppDensity = useAtriumSelector((s) => s.density || 'default');
       const isAr = language === 'ar';
       const isEn = language === 'en';
       const isExpanded = Boolean(focusCtx?.isExpanded);
@@ -68,6 +76,26 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
             : isEn
             ? 'Print List'
             : 'Imprimer la liste',
+          densityHeader: isAr
+            ? 'حجم الصفوف'
+            : isEn
+            ? 'Row size'
+            : 'Taille des lignes',
+          densityCompact: isAr
+            ? 'صفوف مكثفة'
+            : isEn
+            ? 'Compact rows'
+            : 'Lignes compactes',
+          densityDefault: isAr
+            ? 'صفوف قياسية'
+            : isEn
+            ? 'Default rows'
+            : 'Lignes standard',
+          densityComfortable: isAr
+            ? 'صفوف مريحة'
+            : isEn
+            ? 'Comfortable rows'
+            : 'Lignes confortables',
           reset: isAr
             ? 'إعادة تعيين الفلاتر والبحث'
             : isEn
@@ -106,6 +134,34 @@ export const ListAdvancedMenuButton: React.FC<ListAdvancedMenuButtonProps> =
           },
         },
       ];
+
+      if (showRowDensity) {
+        items.push({ type: 'separator' });
+        items.push({ type: 'header', label: labels.densityHeader });
+        items.push(
+          {
+            id: 'row-density-compact',
+            label: labels.densityCompact,
+            icon: <Rows4 className="w-4 h-4 shrink-0" strokeWidth={1.6} />,
+            selected: density === 'compact',
+            onClick: () => setDensityAction('compact'),
+          },
+          {
+            id: 'row-density-default',
+            label: labels.densityDefault,
+            icon: <Rows3 className="w-4 h-4 shrink-0" strokeWidth={1.6} />,
+            selected: density === 'default',
+            onClick: () => setDensityAction('default'),
+          },
+          {
+            id: 'row-density-comfortable',
+            label: labels.densityComfortable,
+            icon: <Rows2 className="w-4 h-4 shrink-0" strokeWidth={1.6} />,
+            selected: density === 'comfortable',
+            onClick: () => setDensityAction('comfortable'),
+          }
+        );
+      }
 
       if (onResetAllFilters) {
         items.push({ type: 'separator' });

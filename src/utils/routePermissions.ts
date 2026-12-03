@@ -156,7 +156,6 @@ const PM_DIRECTION_ROUTES = new Set([
   'pm_sup_expenses',
   'pm_rh_talents',
   'pm_rh_dossier',
-  'pm_rh_portal',
   'pm_rh_walkin',
   'pm_compta_payroll',
   'pm_compta_ccp',
@@ -202,7 +201,6 @@ const PM_ROLE_ROUTES: Record<string, Set<string>> = {
     'home',
     'pm_rh_talents',
     'pm_rh_dossier',
-    'pm_rh_portal',
     'pm_rh_walkin',
     'members',
     'staff',
@@ -225,7 +223,6 @@ const ROUTE_ALLOWLIST_BY_CATEGORY_ROLE: Record<string, Record<string, Set<string
       'home',
       'dashboard',
       'members',
-      'registrations',
       'history',
       'shop',
       'scheduler',
@@ -234,7 +231,7 @@ const ROUTE_ALLOWLIST_BY_CATEGORY_ROLE: Record<string, Record<string, Set<string
       'staff',
       'settings',
     ]),
-    staff: new Set(['home', 'dashboard', 'members', 'registrations']),
+    staff: new Set(['home', 'dashboard', 'members']),
   },
   appointment_service: {
     owner: new Set([
@@ -275,14 +272,13 @@ const ROUTE_ALLOWLIST_BY_CATEGORY_ROLE: Record<string, Record<string, Set<string
       'scheduler',
       'members',
       'shop',
-      'registrations',
       'analytics',
       'finance',
       'history',
       'staff',
       'settings',
     ]),
-    staff: new Set(['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop', 'registrations']),
+    staff: new Set(['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop']),
   },
   auto_garage: {
     gerant: new Set([
@@ -599,7 +595,12 @@ export function canAccessRoute(
   }
 
   if (targetScreen === 'website') {
-    return isPhase2_5Enabled() && ctx.isExecutive;
+    if (!isPhase2_5Enabled()) return false;
+    if (ctx.isExecutive) return true;
+    if (ctx.category === 'membership_session' && ctx.normalizedRole === 'staff') return true;
+    if (ctx.category === 'education_cohort' && ctx.normalizedRole === 'staff') return true;
+    if (ctx.category === 'project_milestone' && ctx.normalizedRole === 'rh') return true;
+    return false;
   }
 
   if (ctx.category === 'project_milestone') {
@@ -635,6 +636,14 @@ export function canAccessRoute(
   }
 
   return false;
+}
+
+export function isWebsiteScopedToInboxOnly(
+  category: BusinessCategory | string,
+  state: RolePermissionState
+): boolean {
+  const ctx = getEffectivePermissionContext(category, state);
+  return !ctx.isExecutive;
 }
 
 export function getAllowedRoutesForCategoryRole(

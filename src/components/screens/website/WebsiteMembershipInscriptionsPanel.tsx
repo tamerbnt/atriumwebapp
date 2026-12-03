@@ -27,10 +27,9 @@ import { Avatar } from '../../ui/Avatar';
 import { Modal } from '../../ui/Modal';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
+import { LeadModal } from '../../modals/LeadModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
-  ScreenHeaderBar,
-  ScreenKpiBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -56,12 +55,14 @@ import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 
-export interface MembershipRegistrationsViewProps {
-  onAddLead: () => void;
+export interface WebsiteMembershipInscriptionsPanelProps {
+  onAddLead?: () => void;
+  titleOverride?: string;
 }
 
-export const MembershipRegistrationsView: React.FC<MembershipRegistrationsViewProps> = React.memo(({
+export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscriptionsPanelProps> = React.memo(({
   onAddLead,
+  titleOverride,
 }) => {
   const {
     leads,
@@ -103,6 +104,7 @@ export const MembershipRegistrationsView: React.FC<MembershipRegistrationsViewPr
   const [branchFilter, setBranchFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
+  const [isLocalLeadModalOpen, setIsLocalLeadModalOpen] = useState(false);
 
   const [selectedLead, setSelectedLead] = useState<RegistrationLead | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
@@ -115,6 +117,14 @@ export const MembershipRegistrationsView: React.FC<MembershipRegistrationsViewPr
 
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  const handleTriggerAddLead = useCallback(() => {
+    if (onAddLead) {
+      onAddLead();
+    } else {
+      setIsLocalLeadModalOpen(true);
+    }
+  }, [onAddLead]);
 
   const branchOptionsWithCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -266,7 +276,7 @@ export const MembershipRegistrationsView: React.FC<MembershipRegistrationsViewPr
       }
     );
     setSelectedLeadIds(new Set<string>());
-  }, [selectedLeadIds, deleteLead, updateLeadStatus, language]);
+  }, [selectedLeadIds, deleteLead, language]);
 
   const handleExportCSV = useCallback(() => {
     const headers = [
@@ -617,55 +627,40 @@ export const MembershipRegistrationsView: React.FC<MembershipRegistrationsViewPr
   const conversionRate = leads.length > 0 ? Math.round((approvedCount / leads.length) * 100) : 0;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 relative">
-      <ScreenHeaderBar
-        icon={<ClipboardList size={22} />}
-        title={terminology.registration}
-        primaryAction={{
-          label: t('reg_add_lead', language),
-          onClick: onAddLead,
-          icon: <Plus size={16} strokeWidth={2.2} />,
-          dataAction: 'add-lead',
-        }}
-      />
+    <div className="space-y-4">
+      {/* Compact Pipeline Summary Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+        <div className="flex items-center gap-2">
+          <span className="w-8 h-8 rounded-[10px] bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] grid place-items-center shrink-0">
+            <ClipboardList size={16} />
+          </span>
+          <div>
+            <h3 className="t-small font-semibold text-black dark:text-white">
+              {titleOverride || `${terminology.registration} ${t('reg_requests_title', language)}`}
+            </h3>
+            <p className="t-cap text-black/55 dark:text-white/60">
+              {language === 'ar'
+                ? `${approvedCount} معتمد · ${pendingCount} قيد المراجعة · ${conversionRate}% تحويل`
+                : language === 'fr'
+                ? `${approvedCount} convertis · ${pendingCount} en attente · ${conversionRate}% conversion · SLA 15 min`
+                : `${approvedCount} converted · ${pendingCount} pending · ${conversionRate}% conversion · 15 min SLA`}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AtriumButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={handleTriggerAddLead}
+            icon={<Plus size={14} strokeWidth={2.2} />}
+          >
+            <span>{t('reg_add_lead', language)}</span>
+          </AtriumButton>
+        </div>
+      </div>
 
-      <ScreenKpiBanner
-        heading={t('reg_pipeline_health_title', language)}
-        language={language}
-        primaryCard={{
-          label: t('reg_converted_members_label', language),
-          badgeText: `↗ ${conversionRate}% ${language === 'ar' ? 'تحويل' : language === 'fr' ? 'Convertis' : 'Converted'}`,
-          count: approvedCount,
-          tone: 'emerald',
-          isActive: statusFilter === 'Approved',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Approved' ? 'All' : 'Approved')),
-        }}
-        secondaryCard={{
-          label: t('reg_active_intake_label', language),
-          badgeText: language === 'ar' ? 'قيد المراجعة' : language === 'fr' ? 'en attente' : 'pending review',
-          count: pendingCount,
-          tone: 'terracotta',
-          isActive: statusFilter === 'Pending',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Pending' ? 'All' : 'Pending')),
-        }}
-        darkCard={{
-          label: t('reg_intake_sla_label', language),
-          badgePrefix: '+',
-          badgeCount: leads.length,
-          badgeSuffix: language === 'ar' ? 'طلب' : language === 'fr' ? 'dossiers' : 'leads',
-          valuePrefix: '',
-          valueCount: 15,
-          valueSuffix: ' min',
-          caption:
-            language === 'ar'
-              ? 'بوابة التسجيل الذاتي وموقع الجوال'
-              : language === 'fr'
-              ? 'Borne libre-service & web mobile'
-              : 'Self-service Kiosk & Mobile Web',
-        }}
-      />
-
-      <ScreenPod>
+      <ScreenPod podRole="list">
         <ScreenCollectionToolbar
           title={`${terminology.registration} ${t('reg_requests_title', language)}`}
           liveRegionText={`${sortedLeads.length} ${language === 'ar' ? 'سجل' : language === 'fr' ? 'dossiers' : 'leads'}`}
@@ -1044,9 +1039,15 @@ export const MembershipRegistrationsView: React.FC<MembershipRegistrationsViewPr
           </div>
         )}
       </Modal>
+
+      {isLocalLeadModalOpen && (
+        <LeadModal
+          isOpen={isLocalLeadModalOpen}
+          onClose={() => setIsLocalLeadModalOpen(false)}
+        />
+      )}
     </div>
   );
 });
 
-MembershipRegistrationsView.displayName = 'MembershipRegistrationsView';
-export const RegistrationsScreen = MembershipRegistrationsView;
+WebsiteMembershipInscriptionsPanel.displayName = 'WebsiteMembershipInscriptionsPanel';

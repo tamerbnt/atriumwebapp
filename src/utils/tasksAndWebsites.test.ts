@@ -31,8 +31,10 @@ import {
   computeNextRecurrenceDate,
   escapeHtml,
   evaluateAutomationRuleWithSafetyValves,
+  extractConfiguredSocialLinks,
   formatNotificationForExternalChannel,
   getCategoryWebsiteTemplate,
+  normalizeSocialUrl,
   sanitizeCsvCell,
   sanitizePublicHref,
 } from './categoryContextRegistry';
@@ -571,4 +573,58 @@ test('Websites across all 16 verticals: live price/stock sync, Accept-only stock
     }),
   };
   assert.equal(built.catalogItems?.[0].stockQty, 10);
+
+  // Verify all 16 templates have unique layoutVariant, kickers, catalog headings, and 3 highlights
+  const seenVariants = new Set<string>();
+  for (const cat of allCategories) {
+    const tpl = getCategoryWebsiteTemplate(cat);
+    assert.ok(!seenVariants.has(tpl.layoutVariant), `Duplicate layoutVariant for ${cat}`);
+    seenVariants.add(tpl.layoutVariant);
+    assert.ok(tpl.kickerFr.length > 0 && tpl.kickerAr.length > 0);
+    assert.ok(tpl.catalogHeadingFr.length > 0 && tpl.catalogHeadingAr.length > 0);
+    assert.equal(tpl.highlights.length, 3);
+  }
+
+  // Social link normalization & XSS prevention
+  assert.equal(normalizeSocialUrl('tiktok', '@casbah.coffee'), 'https://tiktok.com/@casbah.coffee');
+  assert.equal(normalizeSocialUrl('instagram', 'casbah_dz'), 'https://instagram.com/casbah_dz');
+  assert.equal(normalizeSocialUrl('facebook', 'javascript:alert(1)'), undefined);
+  const extractedSocials = extractConfiguredSocialLinks({
+    tiktok: '@casbah.coffee',
+    instagram: 'https://instagram.com/casbah_dz',
+    facebook: 'facebook.com/casbah',
+  });
+  assert.equal(extractedSocials.length, 3);
+
+  // Social links, search bar, interactive modal, click toast & Made by Atrium badge in SSR HTML
+  const withSocials = websiteService.saveDraftAutosave(published.id, {
+    settings: {
+      socialLinks: {
+        tiktok: '@casbah.coffee',
+        instagram: 'https://instagram.com/casbah_dz',
+      },
+    },
+  })!;
+  const publishedWithSocials = websiteService.publishSiteVersion({
+    siteId: withSocials.id,
+    businessName: biz.displayName!,
+  })!;
+  const htmlWithSocialsFr = renderPublishedPublicSiteHtml({
+    site: publishedWithSocials,
+    lang: 'fr',
+    originUrl: 'https://sites.atrium.dz',
+  });
+  assert.ok(htmlWithSocialsFr.includes('id="siteSearchInput"'));
+  assert.ok(htmlWithSocialsFr.includes('id="itemDetailModal"'));
+  assert.ok(htmlWithSocialsFr.includes('id="siteToast"'));
+  assert.ok(htmlWithSocialsFr.includes('https://tiktok.com/@casbah.coffee'));
+  assert.ok(htmlWithSocialsFr.includes('https://instagram.com/casbah_dz'));
+  assert.ok(htmlWithSocialsFr.includes('Conçu avec Atrium'));
+
+  const htmlWithSocialsAr = renderPublishedPublicSiteHtml({
+    site: publishedWithSocials,
+    lang: 'ar',
+    originUrl: 'https://sites.atrium.dz',
+  });
+  assert.ok(htmlWithSocialsAr.includes('صُمم عبر Atrium'));
 });

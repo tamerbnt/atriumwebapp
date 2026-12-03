@@ -1440,6 +1440,7 @@ div[tabindex],
 .lbi-bg {
   position: absolute;
   inset: 0;
+  z-index: 0;
   pointer-events: none;
   background: var(--lbi-bg);
   transition: background-color 180ms ease;
@@ -1451,6 +1452,7 @@ div[tabindex],
 .lbi-ring {
   position: absolute;
   inset: 0;
+  z-index: 2;
   overflow: visible;
   pointer-events: none;
 }
@@ -1485,6 +1487,7 @@ div[tabindex],
   position: absolute;
   left: var(--lbi-x);
   top: 50%;
+  z-index: 3;
   max-width: calc(100% - var(--lbi-x, 14px) * 2 - 8px);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1536,6 +1539,7 @@ div[tabindex],
 .lbi-field {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   padding: 0 0 0 var(--lbi-x);
@@ -1551,6 +1555,7 @@ div[tabindex],
 
 .lbi-textarea-field {
   position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   min-height: inherit;
@@ -1567,6 +1572,66 @@ div[tabindex],
   resize: vertical;
 }
 
+/* Native Atrium styling for browser autofill (keep autofill enabled without blue UA box) */
+.lbi-field:-webkit-autofill,
+.lbi-field:-webkit-autofill:hover,
+.lbi-field:autofill,
+.lbi-field:autofill:hover,
+.lbi-textarea-field:-webkit-autofill,
+.lbi-textarea-field:-webkit-autofill:hover,
+.lbi-textarea-field:autofill,
+.lbi-textarea-field:autofill:hover {
+  -webkit-box-shadow: 0 0 0 1000px var(--lbi-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--lbi-bg) inset !important;
+  -webkit-text-fill-color: var(--text-1, #17130F) !important;
+  caret-color: var(--atr-acc, #D4522F);
+  background-color: transparent !important;
+  transition: background-color 999999s ease-in-out 0s;
+}
+
+.lbi[data-focus="true"] .lbi-field:-webkit-autofill,
+.lbi-field:-webkit-autofill:focus,
+.lbi[data-focus="true"] .lbi-field:autofill,
+.lbi-field:autofill:focus,
+.lbi[data-focus="true"] .lbi-textarea-field:-webkit-autofill,
+.lbi-textarea-field:-webkit-autofill:focus,
+.lbi[data-focus="true"] .lbi-textarea-field:autofill,
+.lbi-textarea-field:autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--lbi-bg-focus) inset !important;
+  box-shadow: 0 0 0 1000px var(--lbi-bg-focus) inset !important;
+  -webkit-text-fill-color: var(--text-1, #17130F) !important;
+}
+
+.lbi:has(.lbi-field:-webkit-autofill) .lbi-gap,
+.lbi:has(.lbi-field:autofill) .lbi-gap,
+.lbi:has(.lbi-textarea-field:-webkit-autofill) .lbi-gap,
+.lbi:has(.lbi-textarea-field:autofill) .lbi-gap {
+  stroke-dashoffset: -1;
+}
+
+.lbi:has(.lbi-field:-webkit-autofill) .lbi-label,
+.lbi:has(.lbi-field:autofill) .lbi-label {
+  max-width: calc((100% - var(--lbi-x, 14px) * 2 - 8px) / var(--lbi-scale, 0.86));
+  transform: translateY(-50%) translateY(calc(var(--lbi-lift, 20px) * -1)) scale(var(--lbi-scale, 0.86));
+}
+
+.lbi:has(.lbi-field:-webkit-autofill):not([data-focus="true"]) .lbi-label,
+.lbi:has(.lbi-field:autofill):not([data-focus="true"]) .lbi-label {
+  color: var(--text-2);
+}
+
+.lbi[data-multiline="true"]:has(.lbi-textarea-field:-webkit-autofill) .lbi-label,
+.lbi[data-multiline="true"]:has(.lbi-textarea-field:autofill) .lbi-label {
+  top: 0;
+  max-width: calc((100% - var(--lbi-x, 14px) * 2 - 8px) / var(--lbi-scale, 0.86));
+  transform: translateY(-50%) scale(var(--lbi-scale, 0.86));
+}
+
+.lbi[data-multiline="true"]:has(.lbi-textarea-field:-webkit-autofill):not([data-focus="true"]) .lbi-label,
+.lbi[data-multiline="true"]:has(.lbi-textarea-field:autofill):not([data-focus="true"]) .lbi-label {
+  color: var(--text-2);
+}
+
 [data-theme="dark"] .lbi-field,
 .dark .lbi-field,
 [data-theme="dark"] .lbi-textarea-field,
@@ -1574,8 +1639,33 @@ div[tabindex],
   color: #FFFFFF !important;
 }
 
+[data-theme="dark"] .lbi-field:-webkit-autofill,
+[data-atrium-theme="dark"] .lbi-field:-webkit-autofill,
+.dark .lbi-field:-webkit-autofill,
+[data-theme="dark"] .lbi-field:autofill,
+[data-atrium-theme="dark"] .lbi-field:autofill,
+.dark .lbi-field:autofill,
+[data-theme="dark"] .lbi-textarea-field:-webkit-autofill,
+[data-atrium-theme="dark"] .lbi-textarea-field:-webkit-autofill,
+.dark .lbi-textarea-field:-webkit-autofill,
+[data-theme="dark"] .lbi-textarea-field:autofill,
+[data-atrium-theme="dark"] .lbi-textarea-field:autofill,
+.dark .lbi-textarea-field:autofill {
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: var(--atr-acc, #E86C3D);
+}
+
 [data-theme="dark"] .lbi-label,
 .dark .lbi-label {
+  color: var(--text-dark-2, #A99E92);
+}
+
+[data-theme="dark"] .lbi:has(.lbi-field:-webkit-autofill):not([data-focus="true"]) .lbi-label,
+[data-atrium-theme="dark"] .lbi:has(.lbi-field:-webkit-autofill):not([data-focus="true"]) .lbi-label,
+.dark .lbi:has(.lbi-field:-webkit-autofill):not([data-focus="true"]) .lbi-label,
+[data-theme="dark"] .lbi:has(.lbi-field:autofill):not([data-focus="true"]) .lbi-label,
+[data-atrium-theme="dark"] .lbi:has(.lbi-field:autofill):not([data-focus="true"]) .lbi-label,
+.dark .lbi:has(.lbi-field:autofill):not([data-focus="true"]) .lbi-label {
   color: var(--text-dark-2, #A99E92);
 }
 
@@ -1634,6 +1724,7 @@ div[tabindex],
   position: absolute;
   right: var(--s3, 12px);
   top: 50%;
+  z-index: 4;
   width: var(--btn-sm-h, 32px);
   height: var(--btn-sm-h, 32px);
   margin-top: -16px;
@@ -3100,6 +3191,28 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   [data-atrium-theme="dark"] textarea:not(.lbi-field):not(.sek-field):not(.bg-transparent) {
     background-color: #292624;
     border-color: rgba(255, 255, 255, 0.075);
+  }
+
+  :root:not(.dark):not([data-theme="dark"]):not([data-atrium-theme="dark"]) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  :root:not(.dark):not([data-theme="dark"]):not([data-atrium-theme="dark"]) select:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  :root:not(.dark):not([data-theme="dark"]):not([data-atrium-theme="dark"]) textarea:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #F5F1EC inset !important;
+    box-shadow: 0 0 0 1000px #F5F1EC inset !important;
+    -webkit-text-fill-color: #17130F !important;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  [data-atrium-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  .dark select:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  [data-theme="dark"] select:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  [data-atrium-theme="dark"] select:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  .dark textarea:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  [data-theme="dark"] textarea:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill,
+  [data-atrium-theme="dark"] textarea:not(.lbi-field):not(.sek-field):not(.bg-transparent):-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #292624 inset !important;
+    box-shadow: 0 0 0 1000px #292624 inset !important;
+    -webkit-text-fill-color: #FFFFFF !important;
   }
 }
 

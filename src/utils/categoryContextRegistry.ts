@@ -9,6 +9,7 @@ import {
   NotificationPreset,
   PosTradeVariant,
   SiteDraftContent,
+  SiteSocialLinks,
   StaffMember,
   SupportedLanguage,
   TaskLinkType,
@@ -778,9 +779,64 @@ export function evaluateAutomationRuleWithSafetyValves(params: {
 // 7. ALL 16 CATEGORY WEBSITE TEMPLATES, TRADE VARIANTS & SAFE COPY
 // ============================================================================
 
+export type WebsiteLayoutVariant =
+  | 'athletic_split'
+  | 'editorial_salon'
+  | 'storefront_grid'
+  | 'menu_board'
+  | 'portfolio_bento'
+  | 'rental_grid'
+  | 'academy_syllabus'
+  | 'freelance_packages'
+  | 'wholesale_matrix'
+  | 'clinic_directory'
+  | 'garage_workshop'
+  | 'real_estate_listings'
+  | 'industrial_specs'
+  | 'legal_counsel'
+  | 'logistics_tracker'
+  | 'btp_showcase'
+  | 'harvest_market';
+
+export type WebsiteHeroStyle =
+  | 'split_feature'
+  | 'editorial_center'
+  | 'compact_storefront'
+  | 'calm_directory';
+
+export type WebsiteFontPairing =
+  | 'condensed_sans'
+  | 'editorial_serif'
+  | 'geometric_sans'
+  | 'industrial_mono';
+
+export type WebsiteSurfaceTone =
+  | 'warm_paper'
+  | 'crisp_white'
+  | 'slate_technical'
+  | 'calm_mineral';
+
+export interface WebsiteTemplateHighlight {
+  titleFr: string;
+  titleAr: string;
+  metaFr: string;
+  metaAr: string;
+}
+
 export interface CategoryWebsiteTemplateSpec {
   category: BusinessCategory;
   templateKey: string;
+  layoutVariant: WebsiteLayoutVariant;
+  heroStyle: WebsiteHeroStyle;
+  fontPairing: WebsiteFontPairing;
+  surfaceTone: WebsiteSurfaceTone;
+  kickerFr: string;
+  kickerAr: string;
+  catalogHeadingFr: string;
+  catalogHeadingAr: string;
+  highlightsHeadingFr: string;
+  highlightsHeadingAr: string;
+  highlights: WebsiteTemplateHighlight[];
   accentHex: string;
   submissionKind: WebsiteSubmissionKind;
   isRegulatedLight: boolean;
@@ -802,6 +858,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   membership_session: {
     category: 'membership_session',
     templateKey: 'club_fitness_showcase',
+    layoutVariant: 'athletic_split',
+    heroStyle: 'split_feature',
+    fontPairing: 'condensed_sans',
+    surfaceTone: 'warm_paper',
+    kickerFr: 'Club · Abonnements & Coaching',
+    kickerAr: 'نادي · اشتراكات وتأطير',
+    catalogHeadingFr: 'Formules & Pass d’accès',
+    catalogHeadingAr: 'صيغ الاشتراك والحصص',
+    highlightsHeadingFr: 'Rythme hebdomadaire & Accès',
+    highlightsHeadingAr: 'البرنامج الأسبوعي والمرافق',
+    highlights: [
+      { titleFr: 'Plateau & Cours collectifs', titleAr: 'قاعات التمرين والحصص الجماعية', metaFr: 'Accès 7j/7 selon formule', metaAr: 'ولوج يومي حسب الصيغة' },
+      { titleFr: 'Séance d’essai guidée', titleAr: 'حصة تجريبية مؤطرة', metaFr: 'Accueil sur inscription en ligne', metaAr: 'حجز مسبق عبر الموقع' },
+      { titleFr: 'Suivi progression & badges', titleAr: 'متابعة التقدم وبطاقة العضوية', metaFr: 'Activation immédiate au club', metaAr: 'تفعيل فوري في النادي' },
+    ],
     accentHex: '#C25930',
     submissionKind: 'membership_lead',
     isRegulatedLight: false,
@@ -820,6 +891,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   appointment_service: {
     category: 'appointment_service',
     templateKey: 'atelier_beauty_booking',
+    layoutVariant: 'editorial_salon',
+    heroStyle: 'editorial_center',
+    fontPairing: 'editorial_serif',
+    surfaceTone: 'warm_paper',
+    kickerFr: 'Atelier · Soins & Rendez-vous',
+    kickerAr: 'مركز عناية · حجوزات ومواعيد',
+    catalogHeadingFr: 'Carte des prestations',
+    catalogHeadingAr: 'قائمة الخدمات والأسعار',
+    highlightsHeadingFr: 'Accueil & Prise en charge',
+    highlightsHeadingAr: 'الاستقبال وجودة الخدمة',
+    highlights: [
+      { titleFr: 'Durée & tarif affichés', titleAr: 'مدة الخدمة والسعر بوضوح', metaFr: 'Confirmation rapide par SMS/appel', metaAr: 'تأكيد سريع للموعد' },
+      { titleFr: 'Praticiens spécialisés', titleAr: 'فريق مختص ومؤهل', metaFr: 'Soin personnalisé selon créneau', metaAr: 'عناية مخصصة حسب الموعد' },
+      { titleFr: 'Hygiène & préparation', titleAr: 'تعقيم وتجهيز مسبق', metaFr: 'Poste préparé avant votre arrivée', metaAr: 'تجهيز قبل وصولكم' },
+    ],
     accentHex: '#A64D6B',
     submissionKind: 'booking',
     isRegulatedLight: false,
@@ -838,6 +924,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   pos_inventory: {
     category: 'pos_inventory',
     templateKey: 'storefront_cod_catalog',
+    layoutVariant: 'storefront_grid',
+    heroStyle: 'compact_storefront',
+    fontPairing: 'geometric_sans',
+    surfaceTone: 'crisp_white',
+    kickerFr: 'Boutique · Stock en direct',
+    kickerAr: 'متجر إلكتروني · توفر مباشر',
+    catalogHeadingFr: 'Catalogue & Disponibilités',
+    catalogHeadingAr: 'المنتجات المتوفرة للطلب',
+    highlightsHeadingFr: 'Livraison & Paiement',
+    highlightsHeadingAr: 'التوصيل وطرق الدفع',
+    highlights: [
+      { titleFr: 'Paiement à la livraison', titleAr: 'الدفع عند الاستلام', metaFr: 'Espèces ou retrait au comptoir', metaAr: 'نقداً أو الاستلام من المحل' },
+      { titleFr: 'Expédition multi-wilayas', titleAr: 'توصيل عبر الولايات', metaFr: 'Tarif calculé avant validation', metaAr: 'احتساب رسوم الشحن مسبقاً' },
+      { titleFr: 'Prix synchronisés en direct', titleAr: 'أسعار وتوفر محدثة فورياً', metaFr: 'Mise à jour depuis la caisse', metaAr: 'تحديث مباشر من النظام' },
+    ],
     accentHex: '#B85A34',
     submissionKind: 'order',
     isRegulatedLight: false,
@@ -857,6 +958,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   project_milestone: {
     category: 'project_milestone',
     templateKey: 'creative_studio_portfolio',
+    layoutVariant: 'portfolio_bento',
+    heroStyle: 'editorial_center',
+    fontPairing: 'editorial_serif',
+    surfaceTone: 'warm_paper',
+    kickerFr: 'Studio · Direction & Livrables',
+    kickerAr: 'استوديو · إنتاج وإبداع',
+    catalogHeadingFr: 'Prestations & Formats',
+    catalogHeadingAr: 'الخدمات والباقات',
+    highlightsHeadingFr: 'Méthode de production',
+    highlightsHeadingAr: 'منهجية العمل والتسليم',
+    highlights: [
+      { titleFr: '01. Cadrage & Brief', titleAr: '01. دراسة المتطلبات', metaFr: 'Définition des objectifs et livrables', metaAr: 'تحديد الأهداف والمخرجات' },
+      { titleFr: '02. Production itérative', titleAr: '02. التنفيذ والمراجعة', metaFr: 'Jalons validés étape par étape', metaAr: 'مراحل واضحة ومضبوطة' },
+      { titleFr: '03. Livraison & Fichiers sources', titleAr: '03. التسليم النهائي', metaFr: 'Exports haute définition prêts à diffuser', metaAr: 'تسليم الملفات الجاهزة للنشر' },
+    ],
     accentHex: '#475569',
     submissionKind: 'quote',
     isRegulatedLight: false,
@@ -875,6 +991,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   rental_booking: {
     category: 'rental_booking',
     templateKey: 'venue_equipment_availability',
+    layoutVariant: 'rental_grid',
+    heroStyle: 'split_feature',
+    fontPairing: 'geometric_sans',
+    surfaceTone: 'calm_mineral',
+    kickerFr: 'Location · Espaces & Matériel',
+    kickerAr: 'كراء · قاعات وتجهيزات',
+    catalogHeadingFr: 'Espaces & Unités à louer',
+    catalogHeadingAr: 'القاعات والمعدات المتاحة',
+    highlightsHeadingFr: 'Conditions de réservation',
+    highlightsHeadingAr: 'شروط الكراء والتجهيز',
+    highlights: [
+      { titleFr: 'Tarifs journaliers clairs', titleAr: 'تسعيرة يومية شفافة', metaFr: 'Base jour ou forfait multi-jours', metaAr: 'حجز يومي أو لعدة أيام' },
+      { titleFr: 'Matériel vérifié avant remise', titleAr: 'فحص التجهيزات قبل التسليم', metaFr: 'Contrôle technique systématique', metaAr: 'مراجعة تقنية قبل كل كراء' },
+      { titleFr: 'Option retrait ou installation', titleAr: 'استلام أو تركيب في الموقع', metaFr: 'Selon disponibilité planning', metaAr: 'حسب الجدول الزمني المتاح' },
+    ],
     accentHex: '#0F766E',
     submissionKind: 'booking',
     isRegulatedLight: false,
@@ -893,6 +1024,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   education_cohort: {
     category: 'education_cohort',
     templateKey: 'academy_cohort_admissions',
+    layoutVariant: 'academy_syllabus',
+    heroStyle: 'split_feature',
+    fontPairing: 'geometric_sans',
+    surfaceTone: 'crisp_white',
+    kickerFr: 'Académie · Formations & Cohortes',
+    kickerAr: 'أكاديمية · دورات وأفواج تكوينية',
+    catalogHeadingFr: 'Programmes & Cursus ouverts',
+    catalogHeadingAr: 'البرامج والدورات المفتوحة',
+    highlightsHeadingFr: 'Parcours d’admission',
+    highlightsHeadingAr: 'مراحل التسجيل والدراسة',
+    highlights: [
+      { titleFr: 'Groupes à effectif maîtrisé', titleAr: 'أفواج بعدد محدود', metaFr: 'Suivi pratique par formateur', metaAr: 'مرافقة تطبيقية مع المؤطرين' },
+      { titleFr: 'Sessions présentiel ou hybride', titleAr: 'تكوين حضوري أو عن بعد', metaFr: 'Calendrier adapté par cohorte', metaAr: 'مواعيد مرنة حسب الفوج' },
+      { titleFr: 'Attestation de parcours', titleAr: 'شهادة متابعة وتكوين', metaFr: 'Remise en fin de cohorte', metaAr: 'تسلم في نهاية الدورة' },
+    ],
     accentHex: '#1D4ED8',
     submissionKind: 'membership_lead',
     isRegulatedLight: false,
@@ -911,6 +1057,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   freelance_solo: {
     category: 'freelance_solo',
     templateKey: 'independent_pro_showcase',
+    layoutVariant: 'freelance_packages',
+    heroStyle: 'editorial_center',
+    fontPairing: 'geometric_sans',
+    surfaceTone: 'crisp_white',
+    kickerFr: 'Consultant · Prestations directes',
+    kickerAr: 'مستشار مستقل · خدمات مخصصة',
+    catalogHeadingFr: 'Services & Forfaits',
+    catalogHeadingAr: 'الخدمات والباقات المتاحة',
+    highlightsHeadingFr: 'Engagements de mission',
+    highlightsHeadingAr: 'التزامات العمل',
+    highlights: [
+      { titleFr: 'Interlocuteur unique', titleAr: 'تواصل مباشر دون وسطاء', metaFr: 'Réponse claire sous 24h ouvrées', metaAr: 'رد واضح خلال 24 ساعة' },
+      { titleFr: 'Périmètre & devis détaillé', titleAr: 'عرض سعر محدد المراحل', metaFr: 'Délais convenus avant démarrage', metaAr: 'اتفاق مسبق على الآجال' },
+      { titleFr: 'Accompagnement à distance ou sur site', titleAr: 'عمل عن بعد أو ميدانياً', metaFr: 'Intervention partout en Algérie', metaAr: 'خدمات عبر كامل الولايات' },
+    ],
     accentHex: '#7C3AED',
     submissionKind: 'quote',
     isRegulatedLight: false,
@@ -929,6 +1090,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   trading_commercial: {
     category: 'trading_commercial',
     templateKey: 'b2b_wholesale_proforma',
+    layoutVariant: 'wholesale_matrix',
+    heroStyle: 'compact_storefront',
+    fontPairing: 'industrial_mono',
+    surfaceTone: 'slate_technical',
+    kickerFr: 'Distribution B2B · Gros & Proforma',
+    kickerAr: 'توزيع الجملة · فواتير أولية',
+    catalogHeadingFr: 'Références & Tarifs Gros',
+    catalogHeadingAr: 'قائمة المواد والتموين بالجملة',
+    highlightsHeadingFr: 'Conditions commerciales B2B',
+    highlightsHeadingAr: 'شروط التموين والتسليم',
+    highlights: [
+      { titleFr: 'Facture proforma rapide', titleAr: 'إصدار فاتورة أولية سريعة', metaFr: 'Chiffrage selon quantités demandées', metaAr: 'تسعير حسب الكمية المطلوبة' },
+      { titleFr: 'Stock entrepôt actualisé', titleAr: 'مخزون مستودع محدث', metaFr: 'Disponibilité lot vérifiée en direct', metaAr: 'تحقق فوري من توفر الكميات' },
+      { titleFr: 'Expédition transporteurs', titleAr: 'شحن عبر الولايات', metaFr: 'Enlèvement dépôt ou livraison pro', metaAr: 'استلام من المستودع أو توصيل' },
+    ],
     accentHex: '#B45309',
     submissionKind: 'quote',
     isRegulatedLight: false,
@@ -948,6 +1124,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   medical_clinic: {
     category: 'medical_clinic',
     templateKey: 'clinic_light_directory',
+    layoutVariant: 'clinic_directory',
+    heroStyle: 'calm_directory',
+    fontPairing: 'geometric_sans',
+    surfaceTone: 'calm_mineral',
+    kickerFr: 'Cabinet médical · Accueil & Rendez-vous',
+    kickerAr: 'عيادة طبية · معلومات وحجز المواعيد',
+    catalogHeadingFr: 'Spécialités & Consultations',
+    catalogHeadingAr: 'التخصصات والاستشارات',
+    highlightsHeadingFr: 'Informations pratiques patients',
+    highlightsHeadingAr: 'معلومات استقبال المرضى',
+    highlights: [
+      { titleFr: 'Prise de rendez-vous sobre', titleAr: 'طلب موعد مبسط وآمن', metaFr: 'Nom, téléphone et créneau souhaité uniquement', metaAr: 'الاسم، الهاتف والتوقيت المطلوب فقط' },
+      { titleFr: 'Confidentialité respectée', titleAr: 'احترام خصوصية المريض', metaFr: 'Aucune donnée médicale collectée en ligne', metaAr: 'لا تُطلب أي بيانات طبية عبر الإنترنت' },
+      { titleFr: 'Confirmation par le secrétariat', titleAr: 'تأكيد الموعد من الأمانة الطبية', metaFr: 'Horaires mis à jour par le cabinet', metaAr: 'تأكيد التوقيت وفق برنامج العيادة' },
+    ],
     accentHex: '#0D9488',
     submissionKind: 'booking',
     isRegulatedLight: true,
@@ -966,6 +1157,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   auto_garage: {
     category: 'auto_garage',
     templateKey: 'workshop_forfait_booking',
+    layoutVariant: 'garage_workshop',
+    heroStyle: 'split_feature',
+    fontPairing: 'condensed_sans',
+    surfaceTone: 'slate_technical',
+    kickerFr: 'Atelier auto · Entretien & Diagnostic',
+    kickerAr: 'ورشة سيارات · صيانة وتشخيص',
+    catalogHeadingFr: 'Forfaits & Interventions',
+    catalogHeadingAr: 'باقات الصيانة والخدمات',
+    highlightsHeadingFr: 'Prise en charge véhicule',
+    highlightsHeadingAr: 'استقبال المركبات في الورشة',
+    highlights: [
+      { titleFr: 'Diagnostic électronique', titleAr: 'تشخيص إلكتروني شامل', metaFr: 'Lecture défauts et contrôle points clés', metaAr: 'فحص الأعطال والنقاط الأساسية' },
+      { titleFr: 'Forfaits annoncés', titleAr: 'تسعيرات صيانة واضحة', metaFr: 'Accord préalable avant travaux supplémentaires', metaAr: 'موافقة مسبقة قبل أي أشغال إضافية' },
+      { titleFr: 'Créneau atelier dédié', titleAr: 'موعد محجوز في الورشة', metaFr: 'Précisez modèle et année dans la demande', metaAr: 'اذكر طراز المركبة في الطلب' },
+    ],
     accentHex: '#EA580C',
     submissionKind: 'booking',
     isRegulatedLight: false,
@@ -984,6 +1190,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   real_estate: {
     category: 'real_estate',
     templateKey: 'property_listings_agency',
+    layoutVariant: 'real_estate_listings',
+    heroStyle: 'split_feature',
+    fontPairing: 'editorial_serif',
+    surfaceTone: 'warm_paper',
+    kickerFr: 'Immobilier · Vente, Location & Visites',
+    kickerAr: 'عقارات · بيع، كراء ومعاينة',
+    catalogHeadingFr: 'Biens & Mandats sélectionnés',
+    catalogHeadingAr: 'العقارات والعروض المتوفرة',
+    highlightsHeadingFr: 'Accompagnement agence',
+    highlightsHeadingAr: 'مرافقة الوكالة العقارية',
+    highlights: [
+      { titleFr: 'Annonces vérifiées', titleAr: 'عروض موثقة ومحدثة', metaFr: 'Dossier et disponibilité contrôlés', metaAr: 'مراجعة الوثائق والتوفر' },
+      { titleFr: 'Visite accompagnée', titleAr: 'معاينة ميدانية مبرمجة', metaFr: 'Planification selon vos disponibilités', metaAr: 'تحديد الموعد حسب وقتكم' },
+      { titleFr: 'Suivi transaction & bail', titleAr: 'متابعة إدارية وقانونية', metaFr: 'Accompagnement jusqu’à la signature', metaAr: 'مرافقة إلى غاية إتمام العقد' },
+    ],
     accentHex: '#0369A1',
     submissionKind: 'booking',
     isRegulatedLight: false,
@@ -1002,6 +1223,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   manufacturing_production: {
     category: 'manufacturing_production',
     templateKey: 'factory_custom_production',
+    layoutVariant: 'industrial_specs',
+    heroStyle: 'compact_storefront',
+    fontPairing: 'industrial_mono',
+    surfaceTone: 'slate_technical',
+    kickerFr: 'Industrie · Fabrication & Séries',
+    kickerAr: 'تصنيع · خطوط إنتاج وطلبات خاصة',
+    catalogHeadingFr: 'Gammes & Fiches techniques',
+    catalogHeadingAr: 'المنتجات والمواصفات التقنية',
+    highlightsHeadingFr: 'Capacités & Contrôle qualité',
+    highlightsHeadingAr: 'قدرات التصنيع وضبط الجودة',
+    highlights: [
+      { titleFr: 'Séries sur cahier des charges', titleAr: 'إنتاج حسب المواصفات', metaFr: 'Adaptation dimensions & conditionnement', metaAr: 'تكييف الأبعاد والتغليف' },
+      { titleFr: 'Contrôle qualité atelier', titleAr: 'فحص الجودة في كل مرحلة', metaFr: 'Traçabilité des lots fabriqués', metaAr: 'تتبع دفعات الإنتاج' },
+      { titleFr: 'Délais industriels planifiés', titleAr: 'آجال تسليم مضبوطة', metaFr: 'Devis usine selon volume', metaAr: 'تسعير مصنع حسب الكمية' },
+    ],
     accentHex: '#334155',
     submissionKind: 'quote',
     isRegulatedLight: false,
@@ -1020,6 +1256,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   legal_accounting: {
     category: 'legal_accounting',
     templateKey: 'practice_light_counsel',
+    layoutVariant: 'legal_counsel',
+    heroStyle: 'calm_directory',
+    fontPairing: 'editorial_serif',
+    surfaceTone: 'calm_mineral',
+    kickerFr: 'Cabinet · Conseil & Expertise',
+    kickerAr: 'مكتب · استشارة وخبرة مهنية',
+    catalogHeadingFr: 'Domaines d’intervention',
+    catalogHeadingAr: 'مجالات الاختصاص والمرافقة',
+    highlightsHeadingFr: 'Cadre de premier contact',
+    highlightsHeadingAr: 'إجراءات التواصل الأولي',
+    highlights: [
+      { titleFr: 'Premier entretien confidentiel', titleAr: 'موعد أولي بسرية تامة', metaFr: 'Prise de contact sans dépôt de pièces', metaAr: 'حجز موعد دون إرسال ملفات' },
+      { titleFr: 'Rappel sous délai ouvré', titleAr: 'إعادة الاتصال في أوقات العمل', metaFr: 'Coordination directe avec le secrétariat', metaAr: 'تنسيق مباشر مع أمانة المكتب' },
+      { titleFr: 'Honoraires communiqués en entretien', titleAr: 'توضيح الأتعاب عند الاستشارة', metaFr: 'Selon nature et complexité du dossier', metaAr: 'حسب طبيعة الملف ومجال التدخل' },
+    ],
     accentHex: '#1E293B',
     submissionKind: 'callback',
     isRegulatedLight: true,
@@ -1038,6 +1289,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   logistics_delivery: {
     category: 'logistics_delivery',
     templateKey: 'courier_wilaya_tracker',
+    layoutVariant: 'logistics_tracker',
+    heroStyle: 'compact_storefront',
+    fontPairing: 'industrial_mono',
+    surfaceTone: 'slate_technical',
+    kickerFr: 'Messagerie · Suivi & Enlèvement',
+    kickerAr: 'توصيل وشحن · تتبع وطلبات استلام',
+    catalogHeadingFr: 'Services & Lignes d’expédition',
+    catalogHeadingAr: 'خدمات الشحن والخطوط المتاحة',
+    highlightsHeadingFr: 'Suivi & Tarifs express',
+    highlightsHeadingAr: 'التتبع وتعريفة التوصيل',
+    highlights: [
+      { titleFr: 'Suivi colis en direct', titleAr: 'تتبع فوري للطرود', metaFr: 'Vérifiez votre numéro en ligne', metaAr: 'تحقق من حالة الشحنة برقم التتبع' },
+      { titleFr: 'Couverture nationale', titleAr: 'تغطية عبر الولايات', metaFr: 'Stop-desk ou livraison domicile', metaAr: 'توصيل للمنزل أو المكتب' },
+      { titleFr: 'Retour fonds COD suivi', titleAr: 'تحصيل الدفع عند الاستلام', metaFr: 'Traçabilité bordereau par bordereau', metaAr: 'متابعة دقيقة للمبالغ المحصلة' },
+    ],
     accentHex: '#0284C7',
     submissionKind: 'inquiry',
     isRegulatedLight: false,
@@ -1056,6 +1322,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   construction_contractor: {
     category: 'construction_contractor',
     templateKey: 'btp_projects_showcase',
+    layoutVariant: 'btp_showcase',
+    heroStyle: 'split_feature',
+    fontPairing: 'condensed_sans',
+    surfaceTone: 'warm_paper',
+    kickerFr: 'BTP · Chantiers & Études techniques',
+    kickerAr: 'البناء والأشغال · مشاريع ودراسات',
+    catalogHeadingFr: 'Corps d’état & Prestations',
+    catalogHeadingAr: 'التخصصات والأشغال',
+    highlightsHeadingFr: 'Engagement chantier',
+    highlightsHeadingAr: 'ضمانات التنفيذ والمتابعة',
+    highlights: [
+      { titleFr: 'Visite technique préalable', titleAr: 'معاينة تقنية قبل البدء', metaFr: 'Relevé métré et étude sur site', metaAr: 'تقييم ميداني ومقايسة أولية' },
+      { titleFr: 'Planning d’exécution structuré', titleAr: 'جدول زمني منظم للأشغال', metaFr: 'Suivi par corps de métier', metaAr: 'متابعة دقيقة لمراحل البناء' },
+      { titleFr: 'Devis quantitatif détaillé', titleAr: 'كشف كمي وتقديري مفصل', metaFr: 'Fourniture & pose ou main-d’œuvre', metaAr: 'التوريد والتركيب حسب الطلب' },
+    ],
     accentHex: '#CA8A04',
     submissionKind: 'quote',
     isRegulatedLight: false,
@@ -1074,6 +1355,21 @@ export const CATEGORY_WEBSITE_TEMPLATES: Record<BusinessCategory, CategoryWebsit
   agriculture_farming: {
     category: 'agriculture_farming',
     templateKey: 'harvest_wholesale_catalog',
+    layoutVariant: 'harvest_market',
+    heroStyle: 'split_feature',
+    fontPairing: 'editorial_serif',
+    surfaceTone: 'warm_paper',
+    kickerFr: 'Exploitation · Récoltes & Lots frais',
+    kickerAr: 'مزرعة وإنتاج فلاحي · محاصيل طازجة',
+    catalogHeadingFr: 'Récoltes & Lots disponibles',
+    catalogHeadingAr: 'المحاصيل والدفعات المتوفرة',
+    highlightsHeadingFr: 'Fraîcheur & Approvisionnement',
+    highlightsHeadingAr: 'جودة المحصول والتزويد',
+    highlights: [
+      { titleFr: 'Récolte directe parcelle', titleAr: 'إنتاج مباشر من المزرعة', metaFr: 'Lots frais triés et calibrés', metaAr: 'فرز وتوضيب طازج' },
+      { titleFr: 'Détail ou gros professionnel', titleAr: 'بيع بالتجزئة أو الجملة', metaFr: 'Conditionnement adapté au volume', metaAr: 'تغليف حسب الكمية المطلوبة' },
+      { titleFr: 'Enlèvement ferme ou expédition', titleAr: 'استلام من المزرعة أو شحن', metaFr: 'Planification rapide de départ', metaAr: 'تنسيق سريع للتسليم' },
+    ],
     accentHex: '#15803D',
     submissionKind: 'order',
     isRegulatedLight: false,
@@ -1101,6 +1397,14 @@ export function getCategoryWebsiteTemplate(
     return {
       ...base,
       templateKey: 'restaurant_menu_cod',
+      layoutVariant: 'menu_board',
+      heroStyle: 'editorial_center',
+      fontPairing: 'editorial_serif',
+      surfaceTone: 'warm_paper',
+      kickerFr: 'Restaurant & Café · Menu du jour',
+      kickerAr: 'مطعم ومقهى · قائمة الطعام اليومية',
+      catalogHeadingFr: 'La Carte & Suggestions du chef',
+      catalogHeadingAr: 'قائمة الأطباق والمشروبات',
       heroTitleFr: 'Menu du jour & commande à emporter / livraison',
       heroTitleAr: 'قائمة الطعام اليومية والطلب السريع',
       heroSubtitleFr: 'Plats préparés sur place, tarifs actualisés et confirmation rapide.',
@@ -1118,6 +1422,66 @@ export function getCategoryWebsiteTemplate(
     };
   }
   return base;
+}
+
+export type SocialPlatformKey = keyof SiteSocialLinks;
+
+export interface SocialPlatformMeta {
+  key: SocialPlatformKey;
+  label: string;
+  placeholder: string;
+  basePrefix: string;
+}
+
+export const SOCIAL_PLATFORM_REGISTRY: readonly SocialPlatformMeta[] = [
+  { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/votrecompte', basePrefix: 'https://instagram.com/' },
+  { key: 'tiktok', label: 'TikTok', placeholder: 'https://tiktok.com/@votrecompte', basePrefix: 'https://tiktok.com/@' },
+  { key: 'facebook', label: 'Facebook', placeholder: 'https://facebook.com/votrepage', basePrefix: 'https://facebook.com/' },
+  { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@votrechaine', basePrefix: 'https://youtube.com/@' },
+  { key: 'x', label: 'X / Twitter', placeholder: 'https://x.com/votrecompte', basePrefix: 'https://x.com/' },
+  { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/company/entreprise', basePrefix: 'https://linkedin.com/company/' },
+  { key: 'website', label: 'Site externe', placeholder: 'https://exemple.dz', basePrefix: 'https://' },
+];
+
+export function normalizeSocialUrl(platform: SocialPlatformKey, raw?: string | null): string | undefined {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+    return undefined;
+  }
+  let candidate = trimmed;
+  if (!/^https?:\/\//i.test(candidate)) {
+    if (candidate.startsWith('@')) {
+      const handle = candidate.slice(1);
+      if (platform === 'tiktok') candidate = `https://tiktok.com/@${handle}`;
+      else if (platform === 'youtube') candidate = `https://youtube.com/@${handle}`;
+      else if (platform === 'instagram') candidate = `https://instagram.com/${handle}`;
+      else if (platform === 'x') candidate = `https://x.com/${handle}`;
+      else candidate = `https://${handle}`;
+    } else if (candidate.includes('.')) {
+      candidate = `https://${candidate}`;
+    } else {
+      const meta = SOCIAL_PLATFORM_REGISTRY.find((p) => p.key === platform);
+      candidate = `${meta?.basePrefix || 'https://'}${candidate.replace(/^\/+/, '')}`;
+    }
+  }
+  const safe = sanitizePublicHref(candidate);
+  return safe === '#' ? undefined : safe;
+}
+
+export function extractConfiguredSocialLinks(
+  links?: SiteSocialLinks | null
+): Array<{ key: SocialPlatformKey; label: string; url: string }> {
+  if (!links) return [];
+  const out: Array<{ key: SocialPlatformKey; label: string; url: string }> = [];
+  for (const meta of SOCIAL_PLATFORM_REGISTRY) {
+    const url = normalizeSocialUrl(meta.key, links[meta.key]);
+    if (url) {
+      out.push({ key: meta.key, label: meta.label, url });
+    }
+  }
+  return out;
 }
 
 export function getDefaultWilayaDeliveryFeesCentimes(originWilayaCode = 16): Record<string, number> {

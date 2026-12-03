@@ -53,7 +53,6 @@ export const EducationDashboardView = lazyNamed<any>(() => import('./education/E
 export const EducationTimetableView = lazyNamed<any>(() => import('./education/EducationTimetableView'), 'EducationTimetableView');
 export const EducationStudentsView = lazyNamed<any>(() => import('./education/EducationStudentsView'), 'EducationStudentsView');
 export const EducationCohortsView = lazyNamed<any>(() => import('./education/EducationCohortsView'), 'EducationCohortsView');
-export const EducationAdmissionsView = lazyNamed<any>(() => import('./education/EducationAdmissionsView'), 'EducationAdmissionsView');
 export const EducationAttendanceView = lazyNamed<any>(() => import('./education/EducationAttendanceView'), 'EducationAttendanceView');
 export const EducationFinanceView = lazyNamed<any>(() => import('./education/EducationFinanceView'), 'EducationFinanceView');
 export const ProjectDirectionView = lazyNamed<any>(() => import('./project/ProjectDirectionView'), 'ProjectDirectionView');
@@ -64,7 +63,6 @@ export const ProjectRhView = lazyNamed<any>(() => import('./project/ProjectRhVie
 export const ProjectComptaView = lazyNamed<any>(() => import('./project/ProjectComptaView'), 'ProjectComptaView');
 export const MembershipDashboardView = lazyNamed<any>(() => import('./membership/MembershipDashboardView'), 'MembershipDashboardView');
 export const MembershipMembersView = lazyNamed<any>(() => import('./membership/MembershipMembersView'), 'MembershipMembersView');
-export const MembershipRegistrationsView = lazyNamed<any>(() => import('./membership/MembershipRegistrationsView'), 'MembershipRegistrationsView');
 export const MembershipShopView = lazyNamed<any>(() => import('./membership/MembershipShopView'), 'MembershipShopView');
 export const MembershipSchedulerView = lazyNamed<any>(() => import('./membership/MembershipSchedulerView'), 'MembershipSchedulerView');
 export const MembershipFinanceView = lazyNamed<any>(() => import('./membership/MembershipFinanceView'), 'MembershipFinanceView');
@@ -194,7 +192,6 @@ export function preloadCategoryScreens(category: string): void {
       case 'membership_session':
         MembershipDashboardView.preload();
         MembershipMembersView.preload();
-        MembershipRegistrationsView.preload();
         MembershipShopView.preload();
         MembershipSchedulerView.preload();
         MembershipFinanceView.preload();
@@ -224,7 +221,6 @@ export function preloadCategoryScreens(category: string): void {
         EducationStudentsView.preload();
         EducationTimetableView.preload();
         EducationCohortsView.preload();
-        EducationAdmissionsView.preload();
         EducationAttendanceView.preload();
         EducationFinanceView.preload();
         EducationHistoryView.preload();
@@ -382,9 +378,6 @@ export function preloadScreen(screenId: string, category = 'membership_session')
           break;
         case 'members':
           MembershipMembersView.preload();
-          break;
-        case 'registrations':
-          MembershipRegistrationsView.preload();
           break;
         case 'shop':
           MembershipShopView.preload();

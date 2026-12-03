@@ -37,6 +37,7 @@ import {
   selectCurrentEduAdmissionsFromState,
   selectCurrentEduEnrollmentsFromState,
   setScreenAction,
+  openWebsiteInboxAction,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
 import { formatMoney } from '../../../utils/rules';
@@ -262,7 +263,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
       id: 'add-lead',
       label: l3(language, "Demande d'inscription", 'New inquiry', 'طلب تسجيل'),
       icon: <ClipboardList size={15} />,
-      onClick: () => (onAddLead ? onAddLead() : setScreenAction('registrations')),
+      onClick: () => (onAddLead ? onAddLead() : openWebsiteInboxAction('inquiries')),
     },
     {
       id: 'open-scheduler',
@@ -318,7 +319,8 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                 count: leads.length,
                 countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
                 items: leadRows,
-                targetScreen: 'registrations',
+                targetScreen: 'website',
+                onNavigate: () => openWebsiteInboxAction('inquiries'),
                 emptyTitle: l3(language, "Aucune demande d'inscription.", 'No pending inquiries.', 'لا توجد طلبات تسجيل.'),
                 emptyCtaLabel: l3(language, 'Créer une demande', 'Add inquiry', 'إضافة طلب'),
                 onEmptyAction: onAddLead,
@@ -354,7 +356,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
               count: schedule.length,
               countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
               items: scheduleRows,
-              targetScreen: 'registrations',
+              targetScreen: 'dashboard',
               emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
               emptyCtaLabel: l3(language, 'Planifier', 'Schedule', 'برمجة حصة'),
             }}
@@ -463,7 +465,8 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
             count: leads.length,
             countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'منتظر')}`,
             items: leadRows,
-            targetScreen: 'registrations',
+            targetScreen: 'website',
+            onNavigate: () => openWebsiteInboxAction('inquiries'),
             emptyTitle: l3(language, 'Aucune demande en attente.', 'No inquiries pending.', 'لا توجد طلبات حالية.'),
             emptyCtaLabel: l3(language, 'Nouvelle demande', 'Add inquiry', 'إضافة طلب'),
             onEmptyAction: onAddLead,
@@ -1300,7 +1303,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
       id: 'edu-admissions',
       label: l3(language, 'Nouvelle admission', 'New admission', 'طلب قبول جديد'),
       icon: <ClipboardList size={15} />,
-      onClick: () => setScreenAction('registrations'),
+      onClick: () => openWebsiteInboxAction('admissions'),
     },
     {
       id: 'edu-cohorts',
@@ -1490,7 +1493,8 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
             count: admissions.length,
             countLabel: `${admissions.length} ${l3(language, 'candidats', 'applicants', 'مترشح')}`,
             items: admissionRows,
-            targetScreen: 'registrations',
+            targetScreen: 'website',
+            onNavigate: () => openWebsiteInboxAction('admissions'),
             emptyTitle: l3(language, 'Aucune demande d’admission.', 'No admission leads.', 'لا توجد طلبات قبول.'),
             emptyCtaLabel: l3(language, 'Nouvelle candidature', 'Add applicant', 'إضافة مترشح'),
           }}

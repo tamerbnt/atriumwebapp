@@ -67,7 +67,7 @@ import {
   getEffectiveUserRole,
   normalizeBusinessCategory,
 } from '../../utils/staffRules';
-import { canAccessRoute } from '../../utils/routePermissions';
+import { canAccessRoute, isWebsiteScopedToInboxOnly } from '../../utils/routePermissions';
 import { isNonPrintProjectPreset } from '../../utils/projectDepth';
 import { preloadCategoryScreens, preloadScreen } from '../screens/lazyScreens';
 import {
@@ -338,12 +338,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <FileText size={19} />,
           title: t('nav_pm_rh_dossier', language),
           label: t('nav_pm_rh_dossier', language),
-        },
-        {
-          id: 'pm_rh_portal',
-          icon: <GraduationCap size={19} />,
-          title: t('nav_pm_rh_portal', language),
-          label: t('nav_pm_rh_portal', language),
         },
         {
           id: 'pm_rh_walkin',
@@ -696,12 +690,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <GraduationCap size={19} />,
           title: terminology.plan,
           label: terminology.plan,
-        },
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={19} />,
-          title: terminology.registration,
-          label: terminology.registration,
         },
         {
           id: 'analytics',
@@ -2066,12 +2054,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           title: terminology.members,
           label: terminology.members,
         },
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={19} />,
-          title: terminology.registration,
-          label: terminology.registration,
-        },
       ];
     } else {
       items = [
@@ -2086,12 +2068,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Users size={19} />,
           title: terminology.members,
           label: terminology.members,
-        },
-        {
-          id: 'registrations',
-          icon: <ClipboardList size={19} />,
-          title: terminology.registration,
-          label: terminology.registration,
         },
         {
           id: 'history',
@@ -2201,11 +2177,19 @@ const SidebarInner: React.FC<SidebarProps> = ({
     canAccessRoute(category, permState, 'website') &&
     !items.some((item) => item.id === 'website')
   ) {
+    const scopedLabel =
+      isWebsiteScopedToInboxOnly(category, permState)
+        ? language === 'ar'
+          ? 'الموقع · التسجيلات'
+          : language === 'en'
+          ? 'Website · Signups'
+          : 'Site Web · Inscriptions'
+        : t('nav_website', language);
     const websiteNavItem = {
       id: 'website' as ActiveScreen,
       icon: <Globe size={19} />,
-      title: t('nav_website', language),
-      label: t('nav_website', language),
+      title: scopedLabel,
+      label: scopedLabel,
     };
     const settingsIndex = items.findIndex((item) => item.id === 'settings');
     if (settingsIndex >= 0) {

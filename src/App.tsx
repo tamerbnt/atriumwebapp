@@ -101,7 +101,6 @@ import {
   EducationTimetableView,
   EducationStudentsView,
   EducationCohortsView,
-  EducationAdmissionsView,
   EducationAttendanceView,
   EducationFinanceView,
   ProjectDirectionView,
@@ -112,7 +111,6 @@ import {
   ProjectComptaView,
   MembershipDashboardView,
   MembershipMembersView,
-  MembershipRegistrationsView,
   MembershipShopView,
   MembershipSchedulerView,
   MembershipFinanceView,
@@ -996,7 +994,11 @@ export default function App() {
     }
 
     if (resolvedScreen === 'website') {
-      return isWebsitesModuleEnabled(accountId) ? <WebsiteStudioWorkspace /> : renderRestrictedFallback();
+      return isWebsitesModuleEnabled(accountId) ? (
+        <WebsiteStudioWorkspace onAddLead={handleOpenLeadModal} />
+      ) : (
+        renderRestrictedFallback()
+      );
     }
 
     if (resolvedScreen === 'staff') {
@@ -1081,8 +1083,6 @@ export default function App() {
           return <ProjectRhView initialTab="talents" />;
         case 'pm_rh_dossier':
           return <ProjectRhView initialTab="dossier" />;
-        case 'pm_rh_portal':
-          return <ProjectRhView initialTab="portal" />;
         case 'pm_rh_walkin':
           return <ProjectRhView initialTab="walkin" />;
 
@@ -1183,8 +1183,6 @@ export default function App() {
             return <EducationStudentsView />;
           case 'shop':
             return <EducationCohortsView />;
-          case 'registrations':
-            return <EducationAdmissionsView />;
           default:
             return renderRestrictedFallback();
         }
@@ -1199,8 +1197,6 @@ export default function App() {
           return <EducationStudentsView />;
         case 'shop':
           return <EducationCohortsView />;
-        case 'registrations':
-          return <EducationAdmissionsView />;
         case 'analytics':
           return <EducationAttendanceView />;
         case 'finance':
@@ -1732,8 +1728,6 @@ export default function App() {
                 onEditMember={handleOpenEditMember}
               />
             );
-          case 'registrations':
-            return <MembershipRegistrationsView onAddLead={handleOpenLeadModal} />;
           default:
             return renderRestrictedFallback();
         }
@@ -1754,8 +1748,6 @@ export default function App() {
               onEditMember={handleOpenEditMember}
             />
           );
-        case 'registrations':
-          return <MembershipRegistrationsView onAddLead={handleOpenLeadModal} />;
         case 'shop':
           return <MembershipShopView />;
         case 'scheduler':
@@ -1901,8 +1893,6 @@ export default function App() {
             onEditMember={handleOpenEditMember}
           />
         );
-      case 'registrations':
-        return <MembershipRegistrationsView onAddLead={handleOpenLeadModal} />;
       case 'shop':
         return <MembershipShopView />;
       case 'scheduler':

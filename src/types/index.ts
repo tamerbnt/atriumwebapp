@@ -8902,6 +8902,16 @@ export interface SiteShowcaseItem {
   createdAt: string;
 }
 
+export interface SiteSocialLinks {
+  instagram?: string;
+  tiktok?: string;
+  facebook?: string;
+  youtube?: string;
+  x?: string;
+  linkedin?: string;
+  website?: string;
+}
+
 export interface SiteSettingsRecord {
   siteId: string;
   businessId: string;
@@ -8912,6 +8922,7 @@ export interface SiteSettingsRecord {
   addressFr?: string;
   addressAr?: string;
   wilayaCode?: number;
+  socialLinks?: SiteSocialLinks;
   paymentOptions: {
     cod: boolean;
     pickupCash: boolean;

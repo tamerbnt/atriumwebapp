@@ -160,14 +160,70 @@ export function buildCatalogFromErp(params: {
         itemKind: 'plan',
         titleFr: plan.name,
         titleAr: plan.name,
-        descFr: `${plan.durationDays ?? 30} jours`,
-        descAr: `${plan.durationDays ?? 30} يوم`,
+        descFr: `Abonnement · ${plan.durationDays ?? 30} jours`,
+        descAr: `اشتراك · ${plan.durationDays ?? 30} يوم`,
         priceCentimes: dzdToCentimes(Number(plan.price?.amount || 0)),
         priceOnRequest: false,
         currency: 'DZD',
         stockQty: null,
         available: plan.isActive !== false,
         isVisible: visibilityBySourceId.get(plan.id) ?? true,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+
+    const bizServices = params.source.services.filter(
+      (sv) => !sv.businessId || sv.businessId === params.businessId
+    );
+    for (const sv of bizServices) {
+      sortOrder += 1;
+      items.push({
+        id: `cat_${params.businessId}_${sv.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'services',
+        sourceId: sv.id,
+        itemKind: 'service',
+        titleFr: sv.name,
+        titleAr: sv.name,
+        descFr: `Coaching & Service · ${sv.durationMinutes || 45} min`,
+        descAr: `تدريب وخدمة · ${sv.durationMinutes || 45} دقيقة`,
+        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
+        priceOnRequest: false,
+        currency: 'DZD',
+        stockQty: null,
+        available: sv.isActive !== false,
+        isVisible: visibilityBySourceId.get(sv.id) ?? true,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+
+    const bizProducts = params.source.products.filter(
+      (p) => p.businessId === params.businessId
+    );
+    for (const p of bizProducts) {
+      sortOrder += 1;
+      const priceCentimes = dzdToCentimes(Number(p.price?.amount || 0));
+      const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
+      items.push({
+        id: `cat_${params.businessId}_${p.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'products',
+        sourceId: p.id,
+        itemKind: 'product',
+        titleFr: p.name,
+        titleAr: p.name,
+        descFr: p.category || 'Matériel & Produits',
+        descAr: p.category || 'معدات ومنتجات',
+        priceCentimes,
+        priceOnRequest: Boolean(params.priceOnRequestAll),
+        currency: 'DZD',
+        stockQty: qty,
+        available: qty > 0 && p.isActive !== false,
+        isVisible: visibilityBySourceId.get(p.id) ?? true,
         sortOrder,
         updatedAt: nowIso,
       });
@@ -235,8 +291,8 @@ export function buildCatalogFromErp(params: {
     }
   }
 
-  if (params.category === 'education_cohort' && params.source.eduCourses) {
-    for (const c of params.source.eduCourses.filter(
+  if (params.category === 'education_cohort') {
+    for (const c of (params.source.eduCourses || []).filter(
       (x) => x.businessId === params.businessId
     )) {
       sortOrder += 1;
@@ -249,12 +305,113 @@ export function buildCatalogFromErp(params: {
         itemKind: 'course',
         titleFr: c.title,
         titleAr: c.title,
+        descFr: 'Formation & Cohorte',
+        descAr: 'تكوين وفوج دراسي',
         priceCentimes: dzdToCentimes(Number(c.feeDzd || c.tuitionDzd || 0)),
         priceOnRequest: false,
         currency: 'DZD',
         stockQty: null,
         available: c.isActive !== false,
         isVisible: visibilityBySourceId.get(c.id) ?? true,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+    for (const sv of params.source.services.filter((sv) => sv.businessId === params.businessId)) {
+      sortOrder += 1;
+      items.push({
+        id: `cat_${params.businessId}_${sv.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'services',
+        sourceId: sv.id,
+        itemKind: 'service',
+        titleFr: sv.name,
+        titleAr: sv.name,
+        descFr: 'Atelier & Accompagnement',
+        descAr: 'ورشة ومرافقة',
+        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
+        priceOnRequest: false,
+        currency: 'DZD',
+        stockQty: null,
+        available: sv.isActive !== false,
+        isVisible: visibilityBySourceId.get(sv.id) ?? true,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+    for (const p of params.source.products.filter((p) => p.businessId === params.businessId)) {
+      sortOrder += 1;
+      const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
+      items.push({
+        id: `cat_${params.businessId}_${p.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'products',
+        sourceId: p.id,
+        itemKind: 'product',
+        titleFr: p.name,
+        titleAr: p.name,
+        descFr: p.category || 'Manuels & Matériel',
+        descAr: p.category || 'كتب ومستلزمات',
+        priceCentimes: dzdToCentimes(Number(p.price?.amount || 0)),
+        priceOnRequest: Boolean(params.priceOnRequestAll),
+        currency: 'DZD',
+        stockQty: qty,
+        available: qty > 0 && p.isActive !== false,
+        isVisible: visibilityBySourceId.get(p.id) ?? true,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+  }
+
+  if (params.category === 'project_milestone') {
+    for (const sv of params.source.services.filter(
+      (sv) => !sv.businessId || sv.businessId === params.businessId
+    )) {
+      sortOrder += 1;
+      items.push({
+        id: `cat_${params.businessId}_${sv.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'services',
+        sourceId: sv.id,
+        itemKind: 'service',
+        titleFr: sv.name,
+        titleAr: sv.name,
+        descFr: 'Prestation & Activation',
+        descAr: 'خدمة وتنشيط ميداني',
+        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
+        priceOnRequest: true,
+        currency: 'DZD',
+        stockQty: null,
+        available: sv.isActive !== false,
+        isVisible: visibilityBySourceId.get(sv.id) ?? true,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
+    for (const p of params.source.products.filter((p) => p.businessId === params.businessId)) {
+      sortOrder += 1;
+      const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 0;
+      items.push({
+        id: `cat_${params.businessId}_${p.id}`,
+        siteId: params.siteId,
+        businessId: params.businessId,
+        sourceTable: 'products',
+        sourceId: p.id,
+        itemKind: 'product',
+        titleFr: p.name,
+        titleAr: p.name,
+        descFr: p.category || 'Matériel & PLV',
+        descAr: p.category || 'عتاد وتجهيزات',
+        priceCentimes: dzdToCentimes(Number(p.price?.amount || 0)),
+        priceOnRequest: Boolean(params.priceOnRequestAll),
+        currency: 'DZD',
+        stockQty: qty,
+        available: qty > 0 && p.isActive !== false,
+        isVisible: visibilityBySourceId.get(p.id) ?? true,
         sortOrder,
         updatedAt: nowIso,
       });
@@ -463,6 +620,9 @@ export const websiteService = {
       settings: {
         ...current.settings,
         ...(patch.settings || {}),
+        socialLinks: patch.settings?.socialLinks
+          ? { ...(current.settings.socialLinks || {}), ...patch.settings.socialLinks }
+          : current.settings.socialLinks,
       },
       draftUpdatedAt: nowIso,
       updatedAt: nowIso,
@@ -796,6 +956,22 @@ export const websiteService = {
     if (params.category === 'trading_commercial') {
       return {
         linkType: 'commercial_doc',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'education_cohort') {
+      return {
+        linkType: 'student_admission',
+        erpRecordId,
+        leadPayload: baseLead,
+      };
+    }
+
+    if (params.category === 'project_milestone') {
+      return {
+        linkType: 'project_deliverable',
         erpRecordId,
         leadPayload: baseLead,
       };

@@ -263,6 +263,16 @@
 .onboarding-backdrop .lbi-field {
   color: var(--ob-text-heading) !important;
 }
+.onboarding-backdrop .lbi-field:-webkit-autofill,
+.onboarding-backdrop .lbi-field:-webkit-autofill:hover,
+.onboarding-backdrop .lbi-field:-webkit-autofill:focus,
+.onboarding-backdrop .lbi-field:autofill,
+.onboarding-backdrop .lbi-field:autofill:hover,
+.onboarding-backdrop .lbi-field:autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #1C1714 inset !important;
+  box-shadow: 0 0 0 1000px #1C1714 inset !important;
+  -webkit-text-fill-color: var(--ob-text-heading, #FFFFFF) !important;
+}
 .onboarding-backdrop .lbi-box {
   background: transparent !important;
 }
