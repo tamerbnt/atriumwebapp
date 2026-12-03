@@ -1,27 +1,72 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import QRCode from 'qrcode';
 import {
   AlertTriangle,
+  ArrowUpRight,
   BarChart2,
   CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   Globe,
+  History,
   Image as ImageIcon,
   Layers,
-  Monitor,
+  MousePointerClick,
+  Package,
   Palette,
+  PanelRightOpen,
+  PhoneCall,
   Power,
+  QrCode,
   RefreshCw,
   Rocket,
+  Share2,
   ShieldAlert,
   ShoppingBag,
-  Smartphone,
+  Sparkles,
   Trash2,
   Upload,
+  XCircle,
 } from 'lucide-react';
+import { Button, Segmented, Toggle } from '@/atrium/core';
+import { EmptyState } from '../../../atrium/components/EmptyState';
+import {
+  ActiveFilterChip,
+  KineticBulkAction,
+  KineticCollectionStage,
+  KineticColumnHeader,
+  KineticDetailAction,
+  KineticEmptyStateMotion,
+  KineticFilterModal,
+  KineticFilterSection,
+  KineticFloatingBulkBar,
+  KineticRowData,
+  KineticRowFanAction,
+  ScreenCollectionToolbar,
+  ScreenHeaderBar,
+  ScreenKpiBanner,
+  ScreenPod,
+  computeInitialsColor,
+  downloadCsvSafe,
+  extractInitials,
+  useSpringCountRef,
+} from '../../ui/kinetic';
+import {
+  SkeletonCardGrid,
+  SkeletonCollectionScreen,
+  SkeletonTable,
+} from '../../ui/skeleton/StructuralSkeletons';
+import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -31,10 +76,10 @@ import {
   selectCurrentProductsFromState,
   selectCurrentRentableUnitsFromState,
   selectCurrentServicesFromState,
+  shallowEqualObjects,
   showToast,
   useAtriumActions,
   useAtriumSelector,
-  shallowEqualObjects,
 } from '../../../services/store';
 import { websiteService } from '../../../lib/supabase/services/websiteService';
 import { storageService } from '../../../lib/supabase/services/storageService';
@@ -42,18 +87,47 @@ import { processImageForSiteUpload } from '../../../utils/imageProcessor';
 import { getCategoryWebsiteTemplate } from '../../../utils/categoryContextRegistry';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { centimesToDzd } from '../../../utils/money';
-import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { WebsitePreviewStudio } from './WebsitePreviewStudio';
+import {
+  CatalogItemSlideOverInspector,
+  PreviewSlideOverInspector,
+  SubmissionSlideOverInspector,
+} from './WebsiteSlideOverInspectors';
 import type {
   BusinessCategory,
   BusinessSiteRecord,
+  SiteCatalogItem,
   SiteSubmissionRecord,
   WebsiteSubmissionStatus,
 } from '../../../types/index';
 
 type WebsiteTabId = 'overview' | 'design' | 'catalog' | 'inbox' | 'analytics';
+
+const ACCENT_PRESETS = [
+  '#D4522F',
+  '#2563EB',
+  '#059669',
+  '#7C3AED',
+  '#0F172A',
+  '#C2410C',
+] as const;
+
+const extractSubmissionId = (s: SiteSubmissionRecord) => s.id;
+const extractCatalogItemId = (c: SiteCatalogItem) => c.id;
+
+const SpringNumber: React.FC<{ value: number; className?: string }> = ({
+  value,
+  className = '',
+}) => {
+  const ref = useSpringCountRef<HTMLSpanElement>(value);
+  return (
+    <span ref={ref} className={className}>
+      {value}
+    </span>
+  );
+};
 
 export const WebsiteStudioWorkspace: React.FC = () => {
   const {
@@ -67,6 +141,8 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     eduCourses,
     currentUser,
     language,
+    isSyncing,
+    networkMode,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -79,9 +155,12 @@ export const WebsiteStudioWorkspace: React.FC = () => {
       eduCourses: selectCurrentEduCoursesFromState(s),
       currentUser: s.currentUser,
       language: s.language,
+      isSyncing: s.isSyncing,
+      networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
   );
+
   const {
     adjustStock,
     processSale,
@@ -93,18 +172,76 @@ export const WebsiteStudioWorkspace: React.FC = () => {
   const category = normalizeBusinessCategory(currentBusiness.category) as BusinessCategory;
   const isAr = language === 'ar';
   const isFr = language === 'fr';
-  const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
+  const L = useCallback(
+    (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en),
+    [isAr, isFr]
+  );
 
+  // Core state
   const [activeTab, setActiveTab] = useState<WebsiteTabId>('overview');
   const [site, setSite] = useState<BusinessSiteRecord | null>(null);
   const [submissions, setSubmissions] = useState<SiteSubmissionRecord[]>([]);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  // Inbox collection state (Membership Clients parity)
+  const [inboxSearch, setInboxSearch] = useState('');
+  const deferredInboxSearch = useDeferredValue(inboxSearch);
   const [statusFilter, setStatusFilter] = useState<WebsiteSubmissionStatus | 'all'>('all');
-  const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [kindFilter, setKindFilter] = useState<string>('all');
+  const [deliveryFilter, setDeliveryFilter] = useState<string>('all');
+  const [paymentFilter, setPaymentFilter] = useState<string>('all');
+  const [inboxViewMode, setInboxViewMode] = useState<'list' | 'grid'>('list');
+  const [inboxSortBy, setInboxSortBy] = useState<string>('date');
+  const [inboxSortDir, setInboxSortDir] = useState<'asc' | 'desc'>('desc');
+  const [selectedSubmissionIds, setSelectedSubmissionIds] = useState<Set<string>>(() => new Set());
+  const [expandedSubmissionIds, setExpandedSubmissionIds] = useState<Set<string>>(() => new Set());
+  const [isInboxFilterModalOpen, setIsInboxFilterModalOpen] = useState(false);
+
+  // Catalog collection state (Membership Clients parity)
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const deferredCatalogSearch = useDeferredValue(catalogSearch);
+  const [catalogVisFilter, setCatalogVisFilter] = useState<'all' | 'visible' | 'hidden'>('all');
+  const [catalogSourceFilter, setCatalogSourceFilter] = useState<string>('all');
+  const [catalogStockFilter, setCatalogStockFilter] = useState<string>('all');
+  const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid'>('list');
+  const [catalogSortBy, setCatalogSortBy] = useState<string>('title');
+  const [catalogSortDir, setCatalogSortDir] = useState<'asc' | 'desc'>('asc');
+  const [selectedCatalogIds, setSelectedCatalogIds] = useState<Set<string>>(() => new Set());
+  const [expandedCatalogIds, setExpandedCatalogIds] = useState<Set<string>>(() => new Set());
+  const [isCatalogFilterModalOpen, setIsCatalogFilterModalOpen] = useState(false);
+  const [isResyncingCatalog, setIsResyncingCatalog] = useState(false);
+
+  // Showcase uploads
   const [newShowcaseTitle, setNewShowcaseTitle] = useState('');
   const [newShowcasePriceDzd, setNewShowcasePriceDzd] = useState('');
+
+  // Slide-over Inspector Drawers
+  const [inspectedSubmissionId, setInspectedSubmissionId] = useState<string | null>(null);
+  const [inspectedCatalogId, setInspectedCatalogId] = useState<string | null>(null);
+  const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(false);
+
+  // Refs & Two-phase stage mount
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const showcaseInputRef = useRef<HTMLInputElement>(null);
+  const inboxFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const catalogFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const inboxScrollRef = useRef<HTMLDivElement | null>(null);
+  const catalogScrollRef = useRef<HTMLDivElement | null>(null);
+  const drawerOpenerRef = useRef<HTMLElement | null>(null);
+  const lastInboxSelectedIdxRef = useRef<number>(-1);
+  const lastCatalogSelectedIdxRef = useRef<number>(-1);
+
+  const [mountStage, setMountStage] = useState(false);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setMountStage(true));
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
+    isLoading: isSyncing || isInitialLoading || networkMode === 'force_skeleton',
+    hasCachedData: Boolean(site),
+  });
 
   const erpBundle = useMemo(
     () => ({
@@ -130,15 +267,20 @@ export const WebsiteStudioWorkspace: React.FC = () => {
   );
 
   const loadWorkspace = useCallback(async () => {
-    const loaded = websiteService.initializeOrLoadSiteFromBusiness({
-      business: currentBusiness,
-      branch: mainBranch,
-      config: businessConfig,
-      source: erpBundle,
-    });
-    setSite(loaded);
-    const subs = await websiteService.fetchSubmissions(loaded.id);
-    setSubmissions(subs);
+    setIsInitialLoading(true);
+    try {
+      const loaded = websiteService.initializeOrLoadSiteFromBusiness({
+        business: currentBusiness,
+        branch: mainBranch,
+        config: businessConfig,
+        source: erpBundle,
+      });
+      setSite(loaded);
+      const subs = await websiteService.fetchSubmissions(loaded.id);
+      setSubmissions(subs);
+    } finally {
+      setIsInitialLoading(false);
+    }
   }, [currentBusiness, mainBranch, businessConfig, erpBundle]);
 
   useEffect(() => {
@@ -157,27 +299,14 @@ export const WebsiteStudioWorkspace: React.FC = () => {
 
   useEffect(() => {
     if (!qrCanvasRef.current || !publicSiteUrl) return;
-    QRCode.toCanvas(qrCanvasRef.current, publicSiteUrl, { width: 120, margin: 1 }).catch(
-      () => {
-        // ignore qr render warnings on headless environments
-      }
-    );
+    QRCode.toCanvas(qrCanvasRef.current, publicSiteUrl, { width: 148, margin: 1 }).catch(() => {
+      // ignore qr render warnings in headless environments
+    });
   }, [publicSiteUrl, activeTab]);
 
-  if (!site) return null;
-
-  const template = getCategoryWebsiteTemplate(category, site.tradeVariant);
-  const hasUnpublishedChanges =
-    !site.publishedAt ||
-    new Date(site.draftUpdatedAt).getTime() > new Date(site.publishedAt).getTime();
-
-  const inboxTotals = websiteService.computeInboxSalesTotals(submissions);
-  const filteredSubmissions =
-    statusFilter === 'all'
-      ? submissions
-      : submissions.filter((s) => s.status === statusFilter);
-
-  const handlePublish = () => {
+  // Actions
+  const handlePublish = useCallback(() => {
+    if (!site) return;
     const published = websiteService.publishSiteVersion({
       siteId: site.id,
       businessName: currentBusiness.displayName || currentBusiness.name,
@@ -191,9 +320,10 @@ export const WebsiteStudioWorkspace: React.FC = () => {
         message: `/s/${published.slug} · v${published.publishedVersionNumber || 1}`,
       });
     }
-  };
+  }, [site, currentBusiness.displayName, currentBusiness.name, currentUser.id, L]);
 
-  const handleToggleOnline = () => {
+  const handleToggleOnline = useCallback(() => {
+    if (!site) return;
     const toggled = websiteService.toggleSiteOnlineStatus(site.id);
     if (toggled) {
       setSite(toggled);
@@ -206,17 +336,76 @@ export const WebsiteStudioWorkspace: React.FC = () => {
         message: `/s/${toggled.slug}`,
       });
     }
-  };
+  }, [site, L]);
 
-  const handleDraftPatch = (patch: Parameters<typeof websiteService.saveDraftAutosave>[1]) => {
-    const updated = websiteService.saveDraftAutosave(site.id, patch);
-    if (updated) setSite(updated);
-  };
+  const handleRollbackVersion = useCallback(
+    (versionId: string) => {
+      if (!site) return;
+      const restored = websiteService.rollbackToVersion(site.id, versionId);
+      if (restored) {
+        setSite(restored);
+        showToast({
+          type: 'info',
+          title: L('Rolled Back', 'Version restaurée', 'تمت الاستعادة'),
+          message: `v${restored.publishedVersionNumber || 1}`,
+        });
+      }
+    },
+    [site, L]
+  );
+
+  const handleDraftPatch = useCallback(
+    (patch: Parameters<typeof websiteService.saveDraftAutosave>[1]) => {
+      if (!site) return;
+      const updated = websiteService.saveDraftAutosave(site.id, patch);
+      if (updated) setSite(updated);
+    },
+    [site]
+  );
+
+  const handleDownloadQrPng = useCallback(async () => {
+    if (!site || !publicSiteUrl) return;
+    try {
+      const dataUrl = await QRCode.toDataURL(publicSiteUrl, { width: 512, margin: 2 });
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `${site.slug}-qr-standee.png`;
+      a.click();
+      showToast({
+        type: 'success',
+        title: L('QR Downloaded', 'QR Code téléchargé', 'تم تحميل رمز QR'),
+        message: `${site.slug}-qr-standee.png`,
+      });
+    } catch {
+      showToast({
+        type: 'error',
+        title: L('QR Export Failed', 'Échec export QR', 'تعذر تصدير QR'),
+        message: publicSiteUrl,
+      });
+    }
+  }, [site, publicSiteUrl, L]);
+
+  const handleCopyLink = useCallback(
+    (url: string) => {
+      void navigator.clipboard?.writeText(url);
+      showToast({
+        type: 'success',
+        title: L('Copied', 'Copié dans le presse-papiers', 'تم النسخ'),
+        message: url,
+      });
+    },
+    [L]
+  );
 
   const handleLogoUpload = async (file: File) => {
+    if (!site) return;
     const processed = await processImageForSiteUpload(file, { maxWidth: 640, maxHeight: 640 });
     if (!processed.ok) {
-      showToast({ type: 'error', title: L('Upload Error', 'Erreur image', 'خطأ في الصورة'), message: processed.error });
+      showToast({
+        type: 'error',
+        title: L('Upload Error', 'Erreur image', 'خطأ في الصورة'),
+        message: processed.error,
+      });
       return;
     }
     const uploaded = await storageService.uploadScopedFile({
@@ -238,9 +427,14 @@ export const WebsiteStudioWorkspace: React.FC = () => {
   };
 
   const handleShowcaseUpload = async (file: File) => {
+    if (!site) return;
     const processed = await processImageForSiteUpload(file, { maxWidth: 1400, maxHeight: 1400 });
     if (!processed.ok) {
-      showToast({ type: 'error', title: L('Image Error', 'Erreur image', 'خطأ في الصورة'), message: processed.error });
+      showToast({
+        type: 'error',
+        title: L('Image Error', 'Erreur image', 'خطأ في الصورة'),
+        message: processed.error,
+      });
       return;
     }
     const uploaded = await storageService.uploadScopedFile({
@@ -277,566 +471,1596 @@ export const WebsiteStudioWorkspace: React.FC = () => {
     }
   };
 
-  const handleAcceptSubmission = async (sub: SiteSubmissionRecord) => {
-    const updated = await websiteService.transitionSubmissionStatus({
-      siteId: site.id,
-      submissionId: sub.id,
-      nextStatus: 'confirmed',
-      deductStockCallback: (stockLines) => {
-        for (const line of stockLines) {
-          adjustStock(line.productId, -line.quantity, 'delta', `Website order ${sub.referenceCode}`, 'Sale');
-        }
-      },
-    });
-    if (updated) {
-      setSubmissions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-      showToast({
-        type: 'success',
-        title: L('Submission Accepted', 'Demande acceptée', 'تم قبول الطلب'),
-        message: updated.stockDeductedAt
-          ? L('Confirmed & inventory updated.', 'Confirmée et stock mis à jour.', 'تم التأكيد وخصم المخزون.')
-          : updated.referenceCode,
+  const handleAcceptSubmission = useCallback(
+    async (sub: SiteSubmissionRecord) => {
+      if (!site) return;
+      const updated = await websiteService.transitionSubmissionStatus({
+        siteId: site.id,
+        submissionId: sub.id,
+        nextStatus: 'confirmed',
+        deductStockCallback: (stockLines) => {
+          for (const line of stockLines) {
+            adjustStock(
+              line.productId,
+              -line.quantity,
+              'delta',
+              `Website order ${sub.referenceCode}`,
+              'Sale'
+            );
+          }
+        },
       });
-    }
-  };
-
-  const handleConvertSubmissionToErp = async (sub: SiteSubmissionRecord) => {
-    const conv = websiteService.buildErpConversionTarget({ category, submission: sub });
-    let createdRef = conv.erpRecordId;
-
-    if (category === 'pos_inventory' && sub.kind === 'order' && sub.items.length > 0) {
-      const saleItems = sub.items
-        .map((it) => {
-          const prod = products.find((p) => p.id === it.sourceId);
-          return prod ? { product: prod, quantity: Math.max(1, it.quantity) } : null;
-        })
-        .filter((x): x is { product: (typeof products)[number]; quantity: number } => Boolean(x));
-      if (saleItems.length > 0) {
-        processSale(saleItems, 'Cash', undefined, `source=website · ${sub.referenceCode}`, {
-          orderChannel: 'delivery',
-          deliveryFee: centimesToDzd(sub.deliveryFeeCentimes),
-          customerName: sub.customerName,
-          customerPhone: sub.customerPhone,
+      if (updated) {
+        setSubmissions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+        showToast({
+          type: 'success',
+          title: L('Submission Accepted', 'Demande acceptée', 'تم قبول الطلب'),
+          message: updated.stockDeductedAt
+            ? L('Confirmed & inventory updated.', 'Confirmée et stock mis à jour.', 'تم التأكيد وخصم المخزون.')
+            : updated.referenceCode,
         });
       }
-    } else if (
-      (category === 'appointment_service' || category === 'medical_clinic') &&
-      services[0]
-    ) {
-      createAppointment({
-        clientId: `web_client_${sub.id}`,
-        clientName: sub.customerName,
-        clientPhone: sub.customerPhone,
-        staffId: currentUser.id,
-        staffName: currentUser.fullName,
-        serviceId: services[0].id,
-        serviceName: services[0].name,
-        date: new Date().toISOString().slice(0, 10),
-        startTime: '10:00',
-        endTime: '10:45',
-        durationMinutes: services[0].durationMinutes || 45,
-        price: services[0].price || 0,
-        status: 'Booked',
-        notes: `source=website · ${sub.referenceCode}`,
-        bookingChannel: 'online',
-        source: 'website',
-        siteSubmissionId: sub.id,
-      });
-    } else {
-      const lead = addLead({
-        fullName: sub.customerName,
-        email: sub.customerEmail || '',
-        phoneNumber: sub.customerPhone,
-        source: 'website',
-        siteSubmissionId: sub.id,
-        status: 'Pending',
-        notes: `${sub.kind} · Ref ${sub.referenceCode}`,
-      });
-      createdRef = lead.id;
-    }
+    },
+    [site, adjustStock, L]
+  );
 
-    const updated = await websiteService.transitionSubmissionStatus({
-      siteId: site.id,
-      submissionId: sub.id,
-      nextStatus: 'converted',
-      deductStockCallback: !sub.stockDeductedAt
-        ? (stockLines) => {
-            for (const line of stockLines) {
-              adjustStock(line.productId, -line.quantity, 'delta', `Converted website order ${sub.referenceCode}`, 'Sale');
+  const handleRejectSubmission = useCallback(
+    async (sub: SiteSubmissionRecord) => {
+      if (!site) return;
+      const rej = await websiteService.transitionSubmissionStatus({
+        siteId: site.id,
+        submissionId: sub.id,
+        nextStatus: 'rejected',
+      });
+      if (rej) {
+        setSubmissions((prev) => prev.map((x) => (x.id === rej.id ? rej : x)));
+        showToast({
+          type: 'info',
+          title: L('Submission Rejected', 'Demande refusée', 'تم رفض الطلب'),
+          message: rej.referenceCode,
+        });
+      }
+    },
+    [site, L]
+  );
+
+  const handleConvertSubmissionToErp = useCallback(
+    async (sub: SiteSubmissionRecord) => {
+      if (!site) return;
+      const conv = websiteService.buildErpConversionTarget({ category, submission: sub });
+      let createdRef = conv.erpRecordId;
+
+      if (category === 'pos_inventory' && sub.kind === 'order' && sub.items.length > 0) {
+        const saleItems = sub.items
+          .map((it) => {
+            const prod = products.find((p) => p.id === it.sourceId);
+            return prod ? { product: prod, quantity: Math.max(1, it.quantity) } : null;
+          })
+          .filter((x): x is { product: (typeof products)[number]; quantity: number } => Boolean(x));
+        if (saleItems.length > 0) {
+          processSale(saleItems, 'Cash', undefined, `source=website · ${sub.referenceCode}`, {
+            orderChannel: 'delivery',
+            deliveryFee: centimesToDzd(sub.deliveryFeeCentimes),
+            customerName: sub.customerName,
+            customerPhone: sub.customerPhone,
+          });
+        }
+      } else if (
+        (category === 'appointment_service' || category === 'medical_clinic') &&
+        services[0]
+      ) {
+        createAppointment({
+          clientId: `web_client_${sub.id}`,
+          clientName: sub.customerName,
+          clientPhone: sub.customerPhone,
+          staffId: currentUser.id,
+          staffName: currentUser.fullName,
+          serviceId: services[0].id,
+          serviceName: services[0].name,
+          date: new Date().toISOString().slice(0, 10),
+          startTime: '10:00',
+          endTime: '10:45',
+          durationMinutes: services[0].durationMinutes || 45,
+          price: services[0].price || 0,
+          status: 'Booked',
+          notes: `source=website · ${sub.referenceCode}`,
+          bookingChannel: 'online',
+          source: 'website',
+          siteSubmissionId: sub.id,
+        });
+      } else {
+        const lead = addLead({
+          fullName: sub.customerName,
+          email: sub.customerEmail || '',
+          phoneNumber: sub.customerPhone,
+          source: 'website',
+          siteSubmissionId: sub.id,
+          status: 'Pending',
+          notes: `${sub.kind} · Ref ${sub.referenceCode}`,
+        });
+        createdRef = lead.id;
+      }
+
+      const updated = await websiteService.transitionSubmissionStatus({
+        siteId: site.id,
+        submissionId: sub.id,
+        nextStatus: 'converted',
+        deductStockCallback: !sub.stockDeductedAt
+          ? (stockLines) => {
+              for (const line of stockLines) {
+                adjustStock(
+                  line.productId,
+                  -line.quantity,
+                  'delta',
+                  `Converted website order ${sub.referenceCode}`,
+                  'Sale'
+                );
+              }
             }
-          }
-        : undefined,
-      convertedLinkType: conv.linkType,
-      convertedLinkId: createdRef,
-    });
-    if (updated) {
-      setSubmissions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+          : undefined,
+        convertedLinkType: conv.linkType,
+        convertedLinkId: createdRef,
+      });
+      if (updated) {
+        setSubmissions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+        showToast({
+          type: 'success',
+          title: L('Converted to ERP Record', 'Converti en dossier ERP', 'تم التحويل إلى سجل النظام'),
+          message: `source=website · ${updated.referenceCode}`,
+        });
+      }
+    },
+    [
+      site,
+      category,
+      products,
+      services,
+      currentUser.id,
+      currentUser.fullName,
+      processSale,
+      createAppointment,
+      addLead,
+      adjustStock,
+      L,
+    ]
+  );
+
+  const handleResyncCatalog = useCallback(() => {
+    if (!site) return;
+    setIsResyncingCatalog(true);
+    const resynced = websiteService.resyncLiveCatalogPricesAndStock(site.id, erpBundle);
+    if (resynced) {
+      setSite(resynced);
       showToast({
         type: 'success',
-        title: L('Converted to ERP Record', 'Converti en dossier ERP', 'تم التحويل إلى سجل النظام'),
-        message: `source=website · ${updated.referenceCode}`,
+        title: L('ERP Catalog Synced', 'Catalogue synchronisé', 'تمت مزامنة الكتالوج'),
+        message: `${resynced.catalogItems.length} ${L('items updated', 'éléments mis à jour', 'عنصر محدث')}`,
       });
     }
-  };
+    setTimeout(() => setIsResyncingCatalog(false), 350);
+  }, [site, erpBundle, L]);
 
-  const handleExportCsv = () => {
-    const csv = websiteService.exportSubmissionsCsv(filteredSubmissions);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${site.slug}_submissions.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleToggleCatalogVisibility = useCallback(
+    (item: SiteCatalogItem) => {
+      if (!site) return;
+      const updated = websiteService.toggleCatalogItemVisibility(site.id, item.id);
+      if (updated) setSite(updated);
+    },
+    [site]
+  );
+
+  // Derived metrics & filtered lists
+  const template = useMemo(
+    () => getCategoryWebsiteTemplate(category, site?.tradeVariant),
+    [category, site?.tradeVariant]
+  );
+  const inboxTotals = useMemo(
+    () => websiteService.computeInboxSalesTotals(submissions),
+    [submissions]
+  );
+  const visibleCatalogCount = useMemo(
+    () => (site ? site.catalogItems.filter((c) => c.isVisible).length : 0),
+    [site]
+  );
+  const hasUnpublishedChanges = Boolean(
+    site &&
+      (!site.publishedAt ||
+        new Date(site.draftUpdatedAt).getTime() > new Date(site.publishedAt).getTime())
+  );
+
+  // ── Catalog Filtering & Columns ─────────────────────────────────────────
+  const catalogSources = useMemo(() => {
+    if (!site) return [];
+    return Array.from(new Set(site.catalogItems.map((c) => c.sourceTable)));
+  }, [site]);
+
+  const filteredCatalog = useMemo(() => {
+    if (!site) return [];
+    const q = deferredCatalogSearch.trim().toLowerCase();
+    const list = site.catalogItems.filter((c) => {
+      if (catalogVisFilter === 'visible' && !c.isVisible) return false;
+      if (catalogVisFilter === 'hidden' && c.isVisible) return false;
+      if (catalogSourceFilter !== 'all' && c.sourceTable !== catalogSourceFilter) return false;
+      if (catalogStockFilter === 'in_stock' && !c.available) return false;
+      if (catalogStockFilter === 'out_of_stock' && c.available) return false;
+      if (q) {
+        const hay = `${c.titleFr} ${c.titleAr || ''} ${c.sourceTable} ${c.descFr || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const dir = catalogSortDir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (catalogSortBy === 'price') return (a.priceCentimes - b.priceCentimes) * dir;
+      if (catalogSortBy === 'status') return ((a.isVisible ? 1 : 0) - (b.isVisible ? 1 : 0)) * dir;
+      if (catalogSortBy === 'source') return a.sourceTable.localeCompare(b.sourceTable) * dir;
+      return a.titleFr.localeCompare(b.titleFr) * dir;
+    });
+  }, [
+    site,
+    deferredCatalogSearch,
+    catalogVisFilter,
+    catalogSourceFilter,
+    catalogStockFilter,
+    catalogSortBy,
+    catalogSortDir,
+  ]);
+
+  const catalogById = useMemo(
+    () => new Map(filteredCatalog.map((c) => [c.id, c])),
+    [filteredCatalog]
+  );
+
+  const inspectedCatalogItem = useMemo(
+    () => site?.catalogItems.find((c) => c.id === inspectedCatalogId) || null,
+    [site, inspectedCatalogId]
+  );
+
+  const catalogColumns = useMemo<KineticColumnHeader[]>(
+    () => [
+      { key: 'title', label: L('Catalog Item', 'Article vitrine', 'العنصر'), sortable: true },
+      { key: 'source', label: L('ERP Source', 'Source ERP', 'المصدر'), sortable: true },
+      { key: 'status', label: L('Visibility', 'Visibilité', 'الظهور'), sortable: true },
+      { key: 'price', label: L('Price & Stock', 'Prix & Stock', 'السعر والمخزون'), sortable: true },
+      { key: 'sync', label: L('Updated', 'Synchro', 'التحديث'), sortable: false },
+    ],
+    [L]
+  );
+
+  const getCatalogRowData = useCallback(
+    (item: SiteCatalogItem): KineticRowData => {
+      const priceText = item.priceOnRequest
+        ? L('On request', 'Sur devis', 'عند الطلب')
+        : `${centimesToDzd(item.priceCentimes).toLocaleString()} DZD`;
+      const stockSub =
+        item.stockQty !== null && item.stockQty !== undefined
+          ? `${L('Stock', 'Stock', 'المخزون')}: ${item.stockQty}`
+          : L('Live service', 'Service actif', 'خدمة مفعلة');
+      return {
+        id: item.id,
+        title: item.titleFr,
+        subline: item.titleAr && item.titleAr !== item.titleFr ? item.titleAr : item.descFr || item.itemKind,
+        avatarText: extractInitials(item.titleFr),
+        avatarColor: computeInitialsColor(item.titleFr),
+        categoryLabel: item.sourceTable,
+        statusLabel: item.isVisible ? L('Visible', 'Visible', 'ظاهر') : L('Hidden', 'Masqué', 'مخفي'),
+        statusVariant: item.isVisible ? 'active' : 'warning',
+        metricPrimary: priceText,
+        metricSecondary: stockSub,
+        branchName: item.available ? L('In stock', 'Disponible', 'متوفر') : L('Paused', 'Épuisé', 'غير متوفر'),
+        branchCode: item.itemKind.toUpperCase(),
+        detailCol1: {
+          heading: L('Storefront Label', 'Libellé vitrine', 'عنوان العرض'),
+          primaryText: item.titleFr,
+          secondaryText: item.titleAr || undefined,
+        },
+        detailCol2: {
+          heading: L('Live ERP Sync', 'Synchronisation ERP', 'مزامنة النظام'),
+          primaryText: priceText,
+          secondaryText: stockSub,
+        },
+        detailCol3: {
+          heading: L('Catalog Control', 'Visibilité', 'التحكم'),
+          primaryText: item.sourceTable,
+          secondaryText: item.isVisible ? L('Published', 'Affiché', 'منشور') : L('Hidden', 'Masqué', 'مخفي'),
+        },
+      };
+    },
+    [L]
+  );
+
+  // ── Inbox Filtering & Columns ───────────────────────────────────────────
+  const filteredSubmissions = useMemo(() => {
+    const q = deferredInboxSearch.trim().toLowerCase();
+    const list = submissions.filter((s) => {
+      if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+      if (kindFilter !== 'all' && s.kind !== kindFilter) return false;
+      if (deliveryFilter !== 'all' && s.deliveryMode !== deliveryFilter) return false;
+      if (paymentFilter !== 'all' && s.paymentMethod !== paymentFilter) return false;
+      if (q) {
+        const hay = `${s.referenceCode} ${s.customerName} ${s.customerPhone} ${
+          s.commune || ''
+        } ${s.utmSource || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const dir = inboxSortDir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (inboxSortBy === 'customer') return a.customerName.localeCompare(b.customerName) * dir;
+      if (inboxSortBy === 'amount') return (a.computedTotalCentimes - b.computedTotalCentimes) * dir;
+      if (inboxSortBy === 'status') return a.status.localeCompare(b.status) * dir;
+      return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
+    });
+  }, [
+    submissions,
+    deferredInboxSearch,
+    statusFilter,
+    kindFilter,
+    deliveryFilter,
+    paymentFilter,
+    inboxSortBy,
+    inboxSortDir,
+  ]);
+
+  const submissionsById = useMemo(
+    () => new Map(filteredSubmissions.map((s) => [s.id, s])),
+    [filteredSubmissions]
+  );
+
+  const inspectedSubmission = useMemo(
+    () => submissions.find((s) => s.id === inspectedSubmissionId) || null,
+    [submissions, inspectedSubmissionId]
+  );
+
+  const inboxColumns = useMemo<KineticColumnHeader[]>(
+    () => [
+      { key: 'customer', label: L('Customer & Ref', 'Client & Réf', 'العميل والمرجع'), sortable: true },
+      { key: 'kind', label: L('Type & Wilaya', 'Type & Wilaya', 'النوع والولاية'), sortable: false },
+      { key: 'status', label: L('Status', 'Statut', 'الحالة'), sortable: true },
+      { key: 'amount', label: L('Amount', 'Montant', 'المبلغ'), sortable: true },
+      { key: 'date', label: L('Received', 'Date & Source', 'التاريخ والمصدر'), sortable: true },
+    ],
+    [L]
+  );
+
+  const getSubmissionRowData = useCallback(
+    (sub: SiteSubmissionRecord): KineticRowData => {
+      const statusVariant: KineticRowData['statusVariant'] =
+        sub.status === 'converted' || sub.status === 'confirmed'
+          ? 'active'
+          : sub.status === 'rejected' || sub.status === 'cancelled'
+          ? 'blocked'
+          : 'warning';
+      return {
+        id: sub.id,
+        title: sub.customerName,
+        subline: `${sub.referenceCode} · ${sub.customerPhone}`,
+        avatarText: extractInitials(sub.customerName),
+        avatarColor: computeInitialsColor(sub.customerName),
+        categoryLabel: sub.wilayaCode
+          ? `${sub.kind} · W${sub.wilayaCode}`
+          : sub.kind,
+        statusLabel: sub.status.toUpperCase(),
+        statusVariant,
+        metricPrimary: `${centimesToDzd(sub.computedTotalCentimes).toLocaleString()} DZD`,
+        metricSecondary: `${sub.paymentMethod.toUpperCase()} · ${sub.deliveryMode.replace(/_/g, ' ')}`,
+        branchName: sub.utmSource || L('Direct', 'Direct', 'مباشر'),
+        branchCode: sub.items.length > 0 ? `${sub.items.length}×` : undefined,
+        notes: sub.notes || undefined,
+        detailCol1: {
+          heading: L('Contact & Delivery', 'Client & Livraison', 'التوصيل والاتصال'),
+          primaryText: sub.customerPhone,
+          secondaryText: sub.wilayaCode
+            ? `Wilaya ${sub.wilayaCode}${sub.commune ? ` · ${sub.commune}` : ''}`
+            : L('Local', 'Sur place', 'محلي'),
+        },
+        detailCol2: {
+          heading: L('Cart Totals', 'Montants', 'المبلغ'),
+          primaryText: `${centimesToDzd(sub.computedSubtotalCentimes).toLocaleString()} DZD`,
+          secondaryText: `${L('Delivery', 'Livraison', 'التوصيل')}: ${centimesToDzd(sub.deliveryFeeCentimes).toLocaleString()} DZD`,
+        },
+        detailCol3: {
+          heading: L('ERP Link', 'Intégration ERP', 'الربط بالنظام'),
+          primaryText: sub.stockDeductedAt ? L('Deducted', 'Déduit', 'مخصوم') : L('Pending', 'En attente', 'معلق'),
+          secondaryText: sub.utmSource || 'Direct',
+        },
+      };
+    },
+    [L]
+  );
+
+  // CSV Exports
+  const handleExportInboxCsv = useCallback(() => {
+    if (!site) return;
+    const headers = [
+      'Reference',
+      'Date',
+      'Kind',
+      'Status',
+      'Customer',
+      'Phone',
+      'Wilaya',
+      'DeliveryMode',
+      'PaymentMethod',
+      'Subtotal_DZD',
+      'DeliveryFee_DZD',
+      'Total_DZD',
+      'UTM_Source',
+    ];
+    const rows = filteredSubmissions.map((s) => [
+      s.referenceCode,
+      s.createdAt,
+      s.kind,
+      s.status,
+      s.customerName,
+      s.customerPhone,
+      String(s.wilayaCode ?? ''),
+      s.deliveryMode,
+      s.paymentMethod,
+      (s.computedSubtotalCentimes / 100).toFixed(2),
+      (s.deliveryFeeCentimes / 100).toFixed(2),
+      (s.computedTotalCentimes / 100).toFixed(2),
+      s.utmSource || 'direct',
+    ]);
+    downloadCsvSafe(`${site.slug}_submissions_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast({
       type: 'success',
       title: L('CSV Exported', 'Export CSV prêt', 'تم تصدير CSV'),
-      message: `${filteredSubmissions.length} ${L('rows exported safely.', 'lignes exportées.', 'صفوف مصدرة.')}`,
+      message: `${filteredSubmissions.length} ${L('rows exported.', 'lignes exportées.', 'صفوف مصدرة.')}`,
     });
-  };
+  }, [site, filteredSubmissions, L]);
+
+  const handleExportCatalogCsv = useCallback(() => {
+    if (!site) return;
+    const headers = ['Title_FR', 'Title_AR', 'Source', 'Kind', 'Price_DZD', 'Stock', 'Visible'];
+    const rows = filteredCatalog.map((c) => [
+      c.titleFr,
+      c.titleAr || '',
+      c.sourceTable,
+      c.itemKind,
+      c.priceOnRequest ? 'On Request' : String(centimesToDzd(c.priceCentimes)),
+      c.stockQty !== null && c.stockQty !== undefined ? String(c.stockQty) : 'Unlimited',
+      c.isVisible ? 'Yes' : 'No',
+    ]);
+    downloadCsvSafe(`${site.slug}_catalog_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    showToast({
+      type: 'success',
+      title: L('Catalog Exported', 'Catalogue exporté', 'تم تصدير الكتالوج'),
+      message: `${filteredCatalog.length} ${L('items exported.', 'articles exportés.', 'عنصر مصدر.')}`,
+    });
+  }, [site, filteredCatalog, L]);
+
+  // Selection Handlers
+  const handleSelectInboxRow = useCallback(
+    (id: string, e: React.MouseEvent) => {
+      const idx = filteredSubmissions.findIndex((s) => s.id === id);
+      setSelectedSubmissionIds((prev) => {
+        const next = new Set(prev);
+        if (e.shiftKey && lastInboxSelectedIdxRef.current > -1 && idx > -1) {
+          const [start, end] = [
+            Math.min(lastInboxSelectedIdxRef.current, idx),
+            Math.max(lastInboxSelectedIdxRef.current, idx),
+          ];
+          for (let i = start; i <= end; i++) next.add(filteredSubmissions[i].id);
+        } else if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      if (idx > -1) lastInboxSelectedIdxRef.current = idx;
+    },
+    [filteredSubmissions]
+  );
+
+  const handleSelectCatalogRow = useCallback(
+    (id: string, e: React.MouseEvent) => {
+      const idx = filteredCatalog.findIndex((c) => c.id === id);
+      setSelectedCatalogIds((prev) => {
+        const next = new Set(prev);
+        if (e.shiftKey && lastCatalogSelectedIdxRef.current > -1 && idx > -1) {
+          const [start, end] = [
+            Math.min(lastCatalogSelectedIdxRef.current, idx),
+            Math.max(lastCatalogSelectedIdxRef.current, idx),
+          ];
+          for (let i = start; i <= end; i++) next.add(filteredCatalog[i].id);
+        } else if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      if (idx > -1) lastCatalogSelectedIdxRef.current = idx;
+    },
+    [filteredCatalog]
+  );
+
+  // Filter chips & modal sections
+  const inboxFilterChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (statusFilter !== 'all') {
+      chips.push({
+        key: 'status',
+        label: `${L('Status', 'Statut', 'الحالة')}: ${statusFilter}`,
+        onRemove: () => setStatusFilter('all'),
+      });
+    }
+    if (kindFilter !== 'all') {
+      chips.push({
+        key: 'kind',
+        label: `${L('Type', 'Type', 'النوع')}: ${kindFilter}`,
+        onRemove: () => setKindFilter('all'),
+      });
+    }
+    if (deliveryFilter !== 'all') {
+      chips.push({
+        key: 'delivery',
+        label: `${L('Delivery', 'Livraison', 'التوصيل')}: ${deliveryFilter.replace(/_/g, ' ')}`,
+        onRemove: () => setDeliveryFilter('all'),
+      });
+    }
+    if (paymentFilter !== 'all') {
+      chips.push({
+        key: 'payment',
+        label: `${L('Payment', 'Paiement', 'الدفع')}: ${paymentFilter.toUpperCase()}`,
+        onRemove: () => setPaymentFilter('all'),
+      });
+    }
+    return chips;
+  }, [statusFilter, kindFilter, deliveryFilter, paymentFilter, L]);
+
+  const catalogFilterChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (catalogVisFilter !== 'all') {
+      chips.push({
+        key: 'vis',
+        label:
+          catalogVisFilter === 'visible'
+            ? L('Visible only', 'Visibles', 'الظاهرة فقط')
+            : L('Hidden only', 'Masqués', 'المخفية فقط'),
+        onRemove: () => setCatalogVisFilter('all'),
+      });
+    }
+    if (catalogSourceFilter !== 'all') {
+      chips.push({
+        key: 'source',
+        label: `${L('Source', 'Source', 'المصدر')}: ${catalogSourceFilter}`,
+        onRemove: () => setCatalogSourceFilter('all'),
+      });
+    }
+    if (catalogStockFilter !== 'all') {
+      chips.push({
+        key: 'stock',
+        label:
+          catalogStockFilter === 'in_stock'
+            ? L('Available', 'En stock', 'متوفر')
+            : L('Out of stock', 'Rupture', 'نفد'),
+        onRemove: () => setCatalogStockFilter('all'),
+      });
+    }
+    return chips;
+  }, [catalogVisFilter, catalogSourceFilter, catalogStockFilter, L]);
+
+  const inboxFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      {
+        id: 'status',
+        label: L('Submission Status', 'Statut de la demande', 'حالة الطلب'),
+        value: statusFilter,
+        onChange: (v) => setStatusFilter(v as WebsiteSubmissionStatus | 'all'),
+        resetValue: 'all',
+        kind: 'tiles',
+        columns: 3,
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل') },
+          { value: 'new', label: L('New', 'Nouvelle', 'جديد') },
+          { value: 'confirmed', label: L('Confirmed', 'Confirmée', 'مؤكد') },
+          { value: 'converted', label: L('Converted', 'Convertie', 'محول') },
+          { value: 'rejected', label: L('Rejected', 'Refusée', 'مرفوض') },
+          { value: 'cancelled', label: L('Cancelled', 'Annulée', 'ملغى') },
+        ],
+      },
+      {
+        id: 'kind',
+        label: L('Request Type', 'Nature de demande', 'نوع الطلب'),
+        value: kindFilter,
+        onChange: setKindFilter,
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل') },
+          { value: 'order', label: L('Order', 'Commande', 'طلب شراء') },
+          { value: 'booking', label: L('Booking', 'Réservation', 'حجز') },
+          { value: 'quote', label: L('Quote', 'Devis', 'عرض سعر') },
+          { value: 'callback', label: L('Callback', 'Rappel', 'اتصال') },
+        ],
+      },
+      {
+        id: 'delivery',
+        label: L('Delivery & Payment', 'Livraison & Paiement', 'التوصيل'),
+        value: deliveryFilter,
+        onChange: setDeliveryFilter,
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل') },
+          { value: 'pickup', label: L('Pickup', 'Retrait', 'استلام') },
+          { value: 'local_delivery', label: L('Local', 'Local', 'محلي') },
+          { value: 'wilaya_courier', label: L('Wilaya Courier', 'Yalidine / Express', 'شحن ولايات') },
+        ],
+      },
+    ],
+    [statusFilter, kindFilter, deliveryFilter, L]
+  );
+
+  const catalogFilterSections = useMemo<KineticFilterSection[]>(
+    () => [
+      {
+        id: 'visibility',
+        label: L('Storefront Visibility', 'Visibilité Vitrine', 'الظهور على الموقع'),
+        value: catalogVisFilter,
+        onChange: (v) => setCatalogVisFilter(v as 'all' | 'visible' | 'hidden'),
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل') },
+          { value: 'visible', label: L('Visible', 'Visibles', 'ظاهرة') },
+          { value: 'hidden', label: L('Hidden', 'Masqués', 'مخفية') },
+        ],
+      },
+      {
+        id: 'source',
+        label: L('ERP Table Source', 'Source Catalogue ERP', 'مصدر البيانات'),
+        value: catalogSourceFilter,
+        onChange: setCatalogSourceFilter,
+        resetValue: 'all',
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          { value: 'all', label: L('All Sources', 'Toutes sources', 'كل المصادر') },
+          ...catalogSources.map((src) => ({ value: src, label: src })),
+        ],
+      },
+      {
+        id: 'stock',
+        label: L('Availability', 'Disponibilité Stock', 'التوفر'),
+        value: catalogStockFilter,
+        onChange: setCatalogStockFilter,
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: L('All', 'Tous', 'الكل') },
+          { value: 'in_stock', label: L('Available', 'Disponible', 'متوفر') },
+          { value: 'out_of_stock', label: L('Unavailable', 'Rupture / Pause', 'غير متوفر') },
+        ],
+      },
+    ],
+    [catalogVisFilter, catalogSourceFilter, catalogSources, catalogStockFilter, L]
+  );
+
+  // Bulk Actions
+  const inboxBulkActions = useMemo<KineticBulkAction[]>(
+    () => [
+      {
+        id: 'bulk-accept',
+        label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
+        icon: <CheckCircle2 size={14} />,
+        tone: 'accent',
+        onClick: async () => {
+          for (const id of selectedSubmissionIds) {
+            const sub = submissionsById.get(id);
+            if (sub && sub.status === 'new') await handleAcceptSubmission(sub);
+          }
+          setSelectedSubmissionIds(new Set());
+        },
+      },
+      {
+        id: 'bulk-convert',
+        label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
+        icon: <ArrowUpRight size={14} />,
+        onClick: async () => {
+          for (const id of selectedSubmissionIds) {
+            const sub = submissionsById.get(id);
+            if (sub && sub.status !== 'converted' && sub.status !== 'rejected') {
+              await handleConvertSubmissionToErp(sub);
+            }
+          }
+          setSelectedSubmissionIds(new Set());
+        },
+      },
+      {
+        id: 'bulk-reject',
+        label: L('Reject', 'Refuser', 'رفض'),
+        icon: <XCircle size={14} />,
+        tone: 'danger',
+        onClick: async () => {
+          for (const id of selectedSubmissionIds) {
+            const sub = submissionsById.get(id);
+            if (sub && sub.status !== 'rejected' && sub.status !== 'converted') {
+              await handleRejectSubmission(sub);
+            }
+          }
+          setSelectedSubmissionIds(new Set());
+        },
+      },
+    ],
+    [
+      selectedSubmissionIds,
+      submissionsById,
+      handleAcceptSubmission,
+      handleConvertSubmissionToErp,
+      handleRejectSubmission,
+      L,
+    ]
+  );
+
+  const catalogBulkActions = useMemo<KineticBulkAction[]>(
+    () => [
+      {
+        id: 'cat-show',
+        label: L('Show on Site', 'Afficher', 'إظهار'),
+        icon: <Eye size={14} />,
+        tone: 'accent',
+        onClick: () => {
+          if (!site) return;
+          let latest = site;
+          for (const id of selectedCatalogIds) {
+            const item = catalogById.get(id);
+            if (item && !item.isVisible) {
+              const u = websiteService.toggleCatalogItemVisibility(latest.id, item.id);
+              if (u) latest = u;
+            }
+          }
+          setSite(latest);
+          setSelectedCatalogIds(new Set());
+        },
+      },
+      {
+        id: 'cat-hide',
+        label: L('Hide', 'Masquer', 'إخفاء'),
+        icon: <EyeOff size={14} />,
+        onClick: () => {
+          if (!site) return;
+          let latest = site;
+          for (const id of selectedCatalogIds) {
+            const item = catalogById.get(id);
+            if (item && item.isVisible) {
+              const u = websiteService.toggleCatalogItemVisibility(latest.id, item.id);
+              if (u) latest = u;
+            }
+          }
+          setSite(latest);
+          setSelectedCatalogIds(new Set());
+        },
+      },
+    ],
+    [site, selectedCatalogIds, catalogById, L]
+  );
+
+  // Skeleton early return matching MembershipMembersView
+  if (
+    showSkeleton &&
+    !isTimedOut &&
+    (!site || networkMode === 'force_skeleton')
+  ) {
+    return (
+      <SkeletonCollectionScreen
+        kpiCount={3}
+        columns={[
+          { width: '2.5*', minWidth: '180px' },
+          { width: '1.5*', minWidth: '120px' },
+          { width: '1.2*', minWidth: '100px' },
+          { width: '1.2*', minWidth: '100px' },
+          { width: '1.2*', minWidth: '100px' },
+        ]}
+        viewMode="list"
+        isOffline={isOffline}
+        isTimedOut={isTimedOut}
+        onRetry={() => {
+          retry();
+          void loadWorkspace();
+        }}
+      />
+    );
+  }
+
+  if (!site) {
+    return (
+      <ScreenPod>
+        <KineticEmptyStateMotion motionKey="site_uninitialized">
+          <EmptyState
+            variant="island"
+            icon={<Globe size={24} />}
+            title={L('Website Studio Ready to Initialize', 'Studio Web prêt à démarrer', 'استوديو الموقع جاهز للإنشاء')}
+            description={L(
+              'Initialize your public bilingual storefront with automatic ERP catalog & online order routing.',
+              'Initialisez votre vitrine bilingue FR/AR synchronisée avec votre catalogue ERP.',
+              'أنشئ متجرك الإلكتروني ثنائي اللغة المرتبط مباشرة بالنظام.'
+            )}
+            primaryAction={{
+              label: L('Initialize Website', 'Créer mon site', 'إنشاء الموقع'),
+              onClick: () => void loadWorkspace(),
+            }}
+          />
+        </KineticEmptyStateMotion>
+      </ScreenPod>
+    );
+  }
+
+  const utmEntries = Object.entries(site.analytics.utmSources || {});
+  const totalAnalyticsTraffic =
+    site.analytics.views +
+    site.analytics.shares +
+    site.analytics.submissions +
+    site.analytics.whatsappClicks +
+    site.analytics.callClicks;
 
   return (
-    <div className="flex flex-col gap-[var(--ph-mb,20px)] animate-in fade-in duration-200">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-        <div className="flex items-center gap-[var(--ph-gap,16px)]">
-          <div className="sq-elev-card shrink-0">
-            <div
-              data-sq="tile-lg"
-              data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
-              className="w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] flex items-center justify-center"
-            >
-              <Globe size={22} strokeWidth={1.5} />
-            </div>
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <h1 className="t-page text-[var(--text-1)] dark:text-white">
-              {L('Business Website & Online Orders', 'Site Web & Commandes en ligne', 'الموقع الإلكتروني والطلبات')}
-            </h1>
-            <p className="t-cap text-[var(--text-2)]">
-              /s/{site.slug} · {template.templateKey} · {site.status.toUpperCase()}
-            </p>
-          </div>
-        </div>
+    <div className="space-y-6 animate-in fade-in duration-200 relative">
+      {/* 1. Branded Header Bar + Header Segmented Tabs */}
+      <div className="flex flex-col gap-3">
+        <ScreenHeaderBar
+          icon={<Globe size={22} />}
+          title={L('Business Website & Online Orders', 'Site Web & Commandes en ligne', 'الموقع الإلكتروني والطلبات')}
+          subtitle={`/s/${site.slug} · ${template.templateKey} · ${site.status.toUpperCase()}`}
+          secondaryActions={
+            <>
+              <Button
+                type="button"
+                tone="soft"
+                size="md"
+                leading={<PanelRightOpen size={15} />}
+                onClick={(e) => {
+                  drawerOpenerRef.current = e.currentTarget;
+                  setIsPreviewDrawerOpen(true);
+                }}
+              >
+                {L('Versions & QR', 'Versions & QR', 'النسخ وQR')}
+              </Button>
+              <Button
+                type="button"
+                tone="soft"
+                size="md"
+                leading={<Power size={15} />}
+                disabled={site.status === 'suspended'}
+                onClick={handleToggleOnline}
+              >
+                {site.status === 'published'
+                  ? L('Disable (503)', 'Mettre en pause', 'إيقاف مؤقت')
+                  : L('Go Online', 'Activer en ligne', 'تفعيل الموقع')}
+              </Button>
+            </>
+          }
+          primaryAction={{
+            label: L('Publish Changes', 'Publier', 'نشر التعديلات'),
+            icon: <Rocket size={16} strokeWidth={2} />,
+            disabled: site.status === 'suspended',
+            onClick: handlePublish,
+            dataAction: 'publish-site',
+          }}
+        />
 
-        <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-          <AtriumButton
-            type="button"
-            variant={site.status === 'published' ? 'secondary' : 'primary'}
-            size="sm"
-            icon={<Power size={15} />}
-            onClick={handleToggleOnline}
-            disabled={site.status === 'suspended'}
-          >
-            {site.status === 'published'
-              ? L('Disable Site (503)', 'Mettre hors ligne', 'إيقاف مؤقت')
-              : L('Enable Online', 'Activer en ligne', 'تشغيل الموقع')}
-          </AtriumButton>
-          <AtriumButton
-            type="button"
-            size="sm"
-            icon={<Rocket size={15} />}
-            onClick={handlePublish}
-            disabled={site.status === 'suspended'}
-          >
-            {L('Publish Changes', 'Publier les modifications', 'نشر التعديلات')}
-          </AtriumButton>
+        {/* Branded Header Segmented Navigation */}
+        <div className="overflow-x-auto pb-0.5">
+          <Segmented
+            aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
+            size="md"
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as WebsiteTabId)}
+            options={[
+              {
+                value: 'overview',
+                icon: <Globe size={15} />,
+                label: L('Overview & Link', 'Aperçu & Lien', 'المعاينة والرابط'),
+              },
+              {
+                value: 'design',
+                icon: <Palette size={15} />,
+                label: L('Design & FR/AR', 'Design & FR/AR', 'التصميم والمحتوى'),
+              },
+              {
+                value: 'catalog',
+                icon: <Layers size={15} />,
+                label: `${L('Catalog & Gallery', 'Catalogue & Galerie', 'الكتالوج والصور')} (${visibleCatalogCount})`,
+              },
+              {
+                value: 'inbox',
+                icon: <ShoppingBag size={15} />,
+                label: `${L('Orders Inbox', 'Boîte Demandes', 'الطلبات الواردة')} (${inboxTotals.pendingCount})`,
+              },
+              {
+                value: 'analytics',
+                icon: <BarChart2 size={15} />,
+                label: L('Analytics', 'Statistiques', 'الإحصائيات'),
+              },
+            ]}
+          />
         </div>
       </div>
 
-      {/* Banners */}
+      {/* Moderation / Pending Draft Squircle Alerts */}
       {site.status === 'suspended' && (
-        <div data-sq="card" className="p-3 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 t-small flex items-center gap-2">
-          <ShieldAlert size={18} />
-          <span>{L('This website was suspended by platform moderation.', 'Ce site a été suspendu par la modération plateforme.', 'تم تعليق هذا الموقع من طرف إدارة المنصة.')}</span>
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="p-3.5 bg-rose-50 dark:bg-rose-950/40 [--sq-stroke:rgba(225,29,72,0.35)] text-rose-800 dark:text-rose-200 t-small flex items-center gap-2.5"
+        >
+          <ShieldAlert size={18} className="shrink-0" />
+          <span>
+            {L(
+              'This website was suspended by platform moderation.',
+              'Ce site a été suspendu par la modération plateforme.',
+              'تم تعليق هذا الموقع من طرف إدارة المنصة.'
+            )}
+          </span>
         </div>
       )}
 
       {hasUnpublishedChanges && site.status === 'published' && (
-        <div data-sq="card" className="p-3 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 t-small flex items-center justify-between gap-2">
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="p-3.5 bg-amber-50 dark:bg-amber-950/30 [--sq-stroke:rgba(217,119,6,0.35)] text-amber-900 dark:text-amber-200 t-small flex flex-wrap items-center justify-between gap-3"
+        >
           <span className="flex items-center gap-2">
-            <AlertTriangle size={16} />
-            {L('Draft text or design edits are awaiting Publish. Prices & stock remain synced live.', 'Des modifications texte/design attendent d’être publiées. Prix et stocks restent synchronisés en direct.', 'توجد تعديلات غير منشورة بعد، بينما الأسعار والمخزون محدثة تلقائياً.')}
+            <AlertTriangle size={16} className="shrink-0" />
+            {L(
+              'Draft text or design edits are awaiting Publish. Prices & stock remain synced live.',
+              'Des modifications texte/design attendent d’être publiées. Prix et stocks restent synchronisés en direct.',
+              'توجد تعديلات غير منشورة بعد، بينما الأسعار والمخزون محدثة تلقائياً.'
+            )}
           </span>
-          <AtriumButton size="sm" onClick={handlePublish}>
-            {L('Publish Now', 'Publier', 'نشر الآن')}
-          </AtriumButton>
+          <Button type="button" tone="accent" size="sm" leading={<Rocket size={14} />} onClick={handlePublish}>
+            {L('Publish Now', 'Publier maintenant', 'نشر الآن')}
+          </Button>
         </div>
       )}
 
-      {/* Single-line Tabs */}
-      <div role="tablist" className="flex items-center gap-[var(--s2,8px)] overflow-x-auto pb-1 border-b border-[var(--atr-divider)]">
-        {(
-          [
-            { id: 'overview', label: L('Overview & Link', 'Aperçu & Lien', 'نظرة عامة'), icon: <Globe size={15} /> },
-            { id: 'design', label: L('Design & FR/AR', 'Design & Contenu', 'التصميم والمحتوى'), icon: <Palette size={15} /> },
-            { id: 'catalog', label: L('Catalog & Photos', 'Catalogue & Galerie', 'الكتالوج والصور'), icon: <Layers size={15} /> },
-            { id: 'inbox', label: `${L('Orders & Requests', 'Boîte demandes', 'الطلبات الواردة')} (${inboxTotals.pendingCount})`, icon: <ShoppingBag size={15} /> },
-            { id: 'analytics', label: L('Analytics', 'Statistiques', 'الإحصائيات'), icon: <BarChart2 size={15} /> },
-          ] as Array<{ id: WebsiteTabId; label: string; icon: React.ReactNode }>
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              role="tab"
-              aria-selected={active}
-              type="button"
-              data-sq="ctl-sm"
-              onClick={() => setActiveTab(tab.id)}
-              className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                active
-                  ? 'bg-[var(--brand-fill)] text-white'
-                  : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* 2. Branded 3-Card KPI Banner (100% Membership Clients Pattern) */}
+      <ScreenKpiBanner
+        heading={L('Storefront Health & Online Pipeline', 'Vitrine en ligne & Pipeline Commandes', 'صحة المتجر والطلبات')}
+        language={language}
+        primaryCard={{
+          label: L('Published Catalog Items', 'Articles visibles en vitrine', 'عناصر الكتالوج المنشورة'),
+          badgeText: `↗ ${site.catalogItems.length} ${L('ERP total', 'ERP total', 'في النظام')}`,
+          count: visibleCatalogCount,
+          tone: 'emerald',
+          isActive: activeTab === 'catalog' && catalogVisFilter === 'visible',
+          onToggle: () => {
+            setActiveTab('catalog');
+            setCatalogVisFilter('visible');
+          },
+          title: L('View visible catalog items', 'Voir les articles visibles', 'عرض العناصر الظاهرة'),
+        }}
+        secondaryCard={{
+          label: L('Pending Online Requests', 'Demandes en attente', 'الطلبات قيد الانتظار'),
+          badgeText: L('awaiting review', 'à traiter', 'تحتاج للمراجعة'),
+          count: inboxTotals.pendingCount,
+          tone: 'terracotta',
+          isActive: activeTab === 'inbox' && statusFilter === 'new',
+          onToggle: () => {
+            setActiveTab('inbox');
+            setStatusFilter((prev) => (prev === 'new' ? 'all' : 'new'));
+          },
+          title: L('Filter pending website submissions', 'Filtrer les nouvelles demandes', 'تصفية الطلبات الجديدة'),
+        }}
+        darkCard={{
+          label: L('Confirmed Online Sales', 'Ventes web confirmées', 'المبيعات المؤكدة عبر الموقع'),
+          badgeCount: site.analytics.views,
+          badgePrefix: '',
+          badgeSuffix: L(' views', ' vues', ' مشاهدة'),
+          valueCount: centimesToDzd(inboxTotals.totalConfirmedDzdCentimes),
+          valuePrefix: '',
+          valueSuffix: ' DZD',
+          caption: L('Live public storefront conversion & order ledger', 'Suivi en direct des commandes & réservations', 'متابعة فورية لمبيعات المتجر'),
+        }}
+      />
 
-      {/* TAB 1: OVERVIEW */}
+      {/* 3. TAB 1: OVERVIEW & LINK (CREATIVE PREVIEW STUDIO + QR POD) */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-[var(--s4,16px)]">
-          <div data-sq="panel" className="lg:col-span-2 bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-3">
-            <h2 className="t-pod text-[var(--text-1)] dark:text-white">
-              {L('Public Storefront & Customer Tracking Links', 'Liens Publics & Suivi Client', 'روابط الموقع وتتبع الطلبات')}
-            </h2>
-            <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="t-cap text-[var(--text-2)]">{L('Public Site URL', 'Adresse publique', 'الرابط العام')}</span>
-                  <p className="t-small font-semibold truncate text-[var(--text-1)] dark:text-white">{publicSiteUrl}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <AtriumButton
-                    size="sm"
-                    variant="secondary"
-                    icon={<Copy size={14} />}
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(publicSiteUrl);
-                      showToast({ type: 'success', title: L('Copied', 'Copié', 'تم النسخ'), message: publicSiteUrl });
-                    }}
-                  >
-                    {L('Copy', 'Copier', 'نسخ')}
-                  </AtriumButton>
-                  <a
-                    href={publicSiteUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="h-[34px] px-3 inline-flex items-center gap-1.5 bg-[var(--brand-fill)] text-white t-small font-semibold"
-                    data-sq="ctl-sm"
-                  >
-                    <ExternalLink size={14} />
-                    <span>{L('Open', 'Ouvrir', 'فتح')}</span>
-                  </a>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="t-cap text-[var(--text-2)]">{L('Customer Order Status Page', 'Page de suivi commande client', 'صفحة تتبع طلب العميل')}</span>
-                  <p className="t-cap truncate text-[var(--text-1)] dark:text-white">{publicTrackUrl}</p>
-                </div>
-                <a href={publicTrackUrl} target="_blank" rel="noreferrer" className="t-cap text-[var(--brand-text)] font-semibold hover:underline">
-                  {L('Preview Track Page', 'Tester suivi', 'معاينة التتبع')}
-                </a>
-              </div>
-            </div>
-
-            {site.versions.length > 0 && (
-              <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] flex flex-col gap-2">
-                <h3 className="t-small font-semibold text-[var(--text-1)] dark:text-white">
-                  {L('Published Versions & Instant Rollback', 'Historique des versions publiées', 'النسخ المنشورة')}
-                </h3>
-                {site.versions.slice(0, 5).map((ver) => (
-                  <div key={ver.id} className="flex items-center justify-between py-1.5 border-b last:border-b-0 border-[var(--atr-divider)] t-cap">
-                    <span className="tabular-nums">
-                      v{ver.versionNumber} · {new Date(ver.publishedAt).toLocaleString()}
-                    </span>
-                    {site.publishedVersionId === ver.id ? (
-                      <span className="text-emerald-600 font-semibold">{L('Live', 'En ligne', 'الحالية')}</span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const restored = websiteService.rollbackToVersion(site.id, ver.id);
-                          if (restored) {
-                            setSite(restored);
-                            showToast({ type: 'info', title: L('Rolled Back', 'Version restaurée', 'تمت الاستعادة'), message: `v${ver.versionNumber}` });
-                          }
-                        }}
-                        className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
-                      >
-                        {L('Restore', 'Restaurer', 'استعادة')}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          <div className="lg:col-span-2">
+            <WebsitePreviewStudio
+              site={site}
+              businessName={currentBusiness.displayName || currentBusiness.name}
+              publicSiteUrl={publicSiteUrl}
+              hasUnpublishedChanges={hasUnpublishedChanges}
+              language={language}
+              onInspectPreviewDrawer={(el) => {
+                drawerOpenerRef.current = el || null;
+                setIsPreviewDrawerOpen(true);
+              }}
+              onInspectCatalogItem={(item, el) => {
+                drawerOpenerRef.current = el || null;
+                setInspectedCatalogId(item.id);
+              }}
+              onJumpToCatalog={() => setActiveTab('catalog')}
+            />
           </div>
 
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col items-center justify-center gap-3 text-center">
-            <canvas ref={qrCanvasRef} className="bg-white p-2 rounded" />
-            <span className="t-small font-semibold text-[var(--text-1)] dark:text-white">
-              {L('Counter QR Standee', 'QR Code Comptoir / Carte', 'رمز QR للمحل')}
-            </span>
-            <p className="t-cap text-[var(--text-2)]">/s/{site.slug}</p>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: DESIGN & FR/AR + LIVE PREVIEW */}
-      {activeTab === 'design' && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-[var(--s4,16px)]">
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-3">
-            {template.isRegulatedLight && (
-              <div data-sq="card" className="p-3 bg-teal-50 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200 t-cap">
-                {L('Regulated Profession Mode: Kept informational and light (hours, specialty/practice areas, appointment/callback contact only).', 'Mode cabinet réglementé : site sobre et informatif (horaires, domaines, prise de contact uniquement).', 'وضع مهني مخفف: يعرض المعلومات الأساسية وطلب الموعد فقط.')}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                label={L('URL Slug', 'Identifiant URL (slug)', 'معرف الرابط')}
-                value={site.slug}
-                onChange={(val) => handleDraftPatch({ slug: val })}
-              />
-              <LabelSelect
-                label={L('Default Language', 'Langue par défaut', 'اللغة الافتراضية')}
-                value={site.defaultLang}
-                onChange={(val) => handleDraftPatch({ defaultLang: val as 'fr' | 'ar' | 'en' })}
-                options={[
-                  { value: 'fr', label: 'Français' },
-                  { value: 'ar', label: 'العربية' },
-                  { value: 'en', label: 'English' },
-                ]}
-              />
-            </div>
-
-            {template.supportsVariantSwitch && (
-              <LabelSelect
-                label={L('Business Trade Variant', 'Variante métier', 'نمط العرض التجاري')}
-                value={site.tradeVariant || ''}
-                onChange={(val) => handleDraftPatch({ tradeVariant: val })}
-                options={
-                  category === 'pos_inventory'
-                    ? [
-                        { value: 'retail_shop', label: L('Retail Store / Catalogue COD', 'Boutique Commerce / Catalogue COD', 'متجر تجزئة') },
-                        { value: 'restaurant_menu', label: L('Restaurant & Café Menu', 'Restaurant & Menu du jour', 'قائمة مطعم ومقهى') },
-                      ]
-                    : [
-                        { value: 'visible_prices', label: L('Visible Wholesale Prices', 'Prix affichés B2B', 'عرض أسعار الجملة') },
-                        { value: 'price_on_request', label: L('Prices on Proforma Request', 'Prix sur devis proforma', 'الأسعار عند الطلب') },
-                      ]
-                }
-              />
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <LabelInput
-                label="Titre Hero (FR)"
-                value={site.draftContent.heroTitleFr}
-                onChange={(val) => handleDraftPatch({ draftContent: { heroTitleFr: val } })}
-              />
-              <LabelInput
-                label="العنوان الرئيسي (AR)"
-                value={site.draftContent.heroTitleAr}
-                onChange={(val) => handleDraftPatch({ draftContent: { heroTitleAr: val } })}
-              />
-              <LabelInput
-                label="Sous-titre (FR)"
-                value={site.draftContent.heroSubtitleFr}
-                onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleFr: val } })}
-              />
-              <LabelInput
-                label="الوصف المختصر (AR)"
-                value={site.draftContent.heroSubtitleAr}
-                onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleAr: val } })}
-              />
-              <LabelInput
-                label="Bouton Action (FR)"
-                value={site.draftContent.ctaLabelFr}
-                onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelFr: val } })}
-              />
-              <LabelInput
-                label="زر الطلب (AR)"
-                value={site.draftContent.ctaLabelAr}
-                onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelAr: val } })}
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <label className="flex items-center gap-2 t-cap">
-                <span>{L('Accent Color', 'Couleur thème', 'اللون الرئيسي')}</span>
-                <input
-                  type="color"
-                  value={site.draftContent.accentHex}
-                  onChange={(e) => handleDraftPatch({ draftContent: { accentHex: e.target.value } })}
-                />
-              </label>
-              <input
-                ref={logoInputRef}
-                type="file"
-                accept="image/*,.heic,.heif"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleLogoUpload(file);
-                }}
-              />
-              <AtriumButton
-                type="button"
-                size="sm"
-                variant="secondary"
-                icon={<Upload size={14} />}
-                onClick={() => logoInputRef.current?.click()}
-              >
-                {L('Upload Business Logo', 'Charger logo', 'رفع شعار النشاط')}
-              </AtriumButton>
-            </div>
-          </div>
-
-          {/* Live Desktop/Mobile Preview */}
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <span className="t-small font-semibold flex items-center gap-1.5">
-                <Eye size={15} />
-                {L('Live Draft Preview', 'Aperçu en direct', 'معاينة فورية')}
-              </span>
-              <div className="flex items-center gap-1">
-                <AtriumButton
-                  size="sm"
-                  variant={previewDevice === 'desktop' ? 'primary' : 'secondary'}
-                  icon={<Monitor size={14} />}
-                  onClick={() => setPreviewDevice('desktop')}
-                >
-                  Desktop
-                </AtriumButton>
-                <AtriumButton
-                  size="sm"
-                  variant={previewDevice === 'mobile' ? 'primary' : 'secondary'}
-                  icon={<Smartphone size={14} />}
-                  onClick={() => setPreviewDevice('mobile')}
-                >
-                  Mobile
-                </AtriumButton>
-              </div>
-            </div>
-
-            <div
-              className={`bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] p-5 mx-auto transition-all ${
-                previewDevice === 'mobile' ? 'w-[340px]' : 'w-full'
-              }`}
-              style={{ borderTop: `4px solid ${site.draftContent.accentHex}` }}
-            >
-              <div className="flex items-center gap-3 mb-3">
-                {site.draftContent.logoUrl && (
-                  <img
-                    src={site.draftContent.logoUrl}
-                    alt={currentBusiness.displayName}
-                    className="w-10 h-10 object-cover rounded"
-                  />
-                )}
-                <div>
-                  <h3 className="t-pod font-semibold text-[var(--text-1)] dark:text-white">
-                    {currentBusiness.displayName}
-                  </h3>
-                  <span className="t-cap text-[var(--text-2)]">{site.templateKey}</span>
-                </div>
-              </div>
-              <h4 className="t-label font-bold mb-1">
-                {site.defaultLang === 'ar' ? site.draftContent.heroTitleAr : site.draftContent.heroTitleFr}
-              </h4>
-              <p className="t-cap text-[var(--text-2)] mb-3">
-                {site.defaultLang === 'ar' ? site.draftContent.heroSubtitleAr : site.draftContent.heroSubtitleFr}
-              </p>
-              <div
-                className="inline-block px-3 py-1.5 text-white t-cap font-semibold"
-                style={{ backgroundColor: site.draftContent.accentHex }}
-              >
-                {site.defaultLang === 'ar' ? site.draftContent.ctaLabelAr : site.draftContent.ctaLabelFr}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: CATALOG & WEBSITE-ONLY PHOTOS */}
-      {activeTab === 'catalog' && (
-        <div className="flex flex-col gap-[var(--s4,16px)]">
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="t-pod text-[var(--text-1)] dark:text-white">
-                  {L('Live ERP Catalog & Automatic Price/Stock Sync', 'Catalogue ERP Synchronisé en Direct', 'الكتالوج والأسعار الحية')}
+          <div className="flex flex-col gap-4">
+            <ScreenPod>
+              <div className="flex items-center justify-between px-1">
+                <h2 className="t-pod text-[var(--text-1)] dark:text-white flex items-center gap-2">
+                  <QrCode size={17} className="text-[var(--brand-text)]" />
+                  <span>{L('Counter QR & Links', 'QR Comptoir & Liens', 'رمز QR والروابط')}</span>
                 </h2>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  leading={<Download size={13} />}
+                  onClick={() => void handleDownloadQrPng()}
+                >
+                  PNG
+                </Button>
+              </div>
+
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-4 bg-white dark:bg-[#22201E] flex flex-col items-center text-center gap-2.5"
+              >
+                <canvas ref={qrCanvasRef} className="rounded-xl bg-white p-2 shadow-2xs" />
+                <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                  /s/{site.slug}
+                </div>
                 <p className="t-cap text-[var(--text-2)]">
-                  {L('Prices and availability sync from ERP automatically. Toggle items visible on the public site.', 'Les prix et stocks se mettent à jour automatiquement sans ré-édition.', 'الأسعار والتوفر تتحدث تلقائياً من النظام.')}
+                  {L('Scan to open bilingual site & track orders', 'Scanner pour commander ou suivre un dossier', 'امسح الرمز لفتح الموقع')}
                 </p>
               </div>
-              <AtriumButton
-                size="sm"
-                icon={<RefreshCw size={14} />}
-                onClick={() => {
-                  const resynced = websiteService.resyncLiveCatalogPricesAndStock(site.id, erpBundle);
-                  if (resynced) {
-                    setSite(resynced);
-                    showToast({ type: 'success', title: L('Synced', 'Synchronisé', 'تم التحديث'), message: `${resynced.catalogItems.length} items` });
+
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-3.5 bg-white dark:bg-[#22201E] flex flex-col gap-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="t-cap text-[var(--text-2)]">{L('Public URL', 'Lien public', 'الرابط العام')}</span>
+                    <p className="t-small font-semibold truncate">{publicSiteUrl}</p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      tone="soft"
+                      size="sm"
+                      iconOnly
+                      aria-label={L('Copy URL', 'Copier lien', 'نسخ الرابط')}
+                      onClick={() => handleCopyLink(publicSiteUrl)}
+                    >
+                      <Copy size={14} />
+                    </Button>
+                    <a
+                      href={publicSiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-sq="ctl-sm"
+                      className="h-8 px-2.5 bg-[var(--brand-fill)] text-white t-small font-semibold inline-flex items-center gap-1"
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="pt-2.5 border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="t-cap text-[var(--text-2)]">{L('Order Tracking', 'Suivi client', 'تتبع الطلبات')}</span>
+                    <p className="t-cap truncate text-[var(--text-1)] dark:text-white">/s/{site.slug}/track</p>
+                  </div>
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size="sm"
+                    iconOnly
+                    aria-label={L('Copy tracking link', 'Copier suivi', 'نسخ رابط التتبع')}
+                    onClick={() => handleCopyLink(publicTrackUrl)}
+                  >
+                    <Copy size={13} />
+                  </Button>
+                </div>
+              </div>
+            </ScreenPod>
+
+            <ScreenPod>
+              <div className="flex items-center justify-between px-1">
+                <h3 className="t-pod text-[var(--text-1)] dark:text-white flex items-center gap-2">
+                  <History size={16} className="text-[var(--brand-text)]" />
+                  <span>{L('Version Snapshots', 'Versions publiées', 'سجل النسخ')}</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    drawerOpenerRef.current = e.currentTarget;
+                    setIsPreviewDrawerOpen(true);
+                  }}
+                  className="t-cap font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
+                >
+                  {L('Open Drawer', 'Tout voir', 'عرض السجل')}
+                </button>
+              </div>
+
+              {site.versions.length === 0 ? (
+                <KineticEmptyStateMotion motionKey="overview_versions_empty">
+                  <EmptyState
+                    variant="compact"
+                    icon={<History size={18} />}
+                    title={L('No published versions yet', 'Aucune version publiée', 'لم يتم النشر بعد')}
+                    description={L(
+                      'Publish your storefront to unlock instant version snapshots and rollback.',
+                      'Publiez votre vitrine pour activer l’historique et le retour arrière.',
+                      'انشر موقعك لحفظ نقاط الاسترجاع الفورية.'
+                    )}
+                    primaryAction={{
+                      label: L('Publish First Version', 'Publier v1', 'نشر النسخة الأولى'),
+                      onClick: handlePublish,
+                    }}
+                  />
+                </KineticEmptyStateMotion>
+              ) : (
+                <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)]">
+                  {site.versions.slice(0, 4).map((ver) => (
+                    <div key={ver.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 t-cap">
+                      <div className="min-w-0">
+                        <div className="t-small font-semibold truncate">v{ver.versionNumber}</div>
+                        <div className="t-cap text-[var(--text-2)] truncate tabular-nums">
+                          {new Date(ver.publishedAt).toLocaleString()}
+                        </div>
+                      </div>
+                      {site.publishedVersionId === ver.id ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3] font-semibold shrink-0">
+                          {L('Live', 'En ligne', 'الحالية')}
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size="sm"
+                          onClick={() => handleRollbackVersion(ver.id)}
+                        >
+                          {L('Restore', 'Restaurer', 'استعادة')}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </ScreenPod>
+          </div>
+        </div>
+      )}
+
+      {/* 4. TAB 2: DESIGN & FR/AR + LIVE SIDE-BY-SIDE STUDIO */}
+      {activeTab === 'design' && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+          <ScreenPod className="gap-4">
+            <div className="flex items-center justify-between px-1">
+              <div>
+                <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+                  {L('Brand Identity & Bilingual Content', 'Identité & Contenu FR/AR', 'الهوية والمحتوى ثنائي اللغة')}
+                </h2>
+                <p className="t-cap text-[var(--text-2)]">
+                  {L('Changes autosave to draft and reflect immediately in the live preview.', 'Sauvegarde brouillon instantanée avec aperçu en direct.', 'تحفظ التعديلات تلقائياً وتظهر مباشرة في المعاينة.')}
+                </p>
+              </div>
+            </div>
+
+            {template.isRegulatedLight && (
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-3 bg-teal-50 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200 t-cap"
+              >
+                {L(
+                  'Regulated Profession Mode: Kept informational and light (hours, specialty/practice areas, appointment/callback contact only).',
+                  'Mode cabinet réglementé : site sobre et informatif (horaires, domaines, prise de contact uniquement).',
+                  'وضع مهني مخفف: يعرض المعلومات الأساسية وطلب الموعد فقط.'
+                )}
+              </div>
+            )}
+
+            <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E] space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  label={L('URL Slug', 'Identifiant URL (slug)', 'معرف الرابط')}
+                  value={site.slug}
+                  onChange={(val) => handleDraftPatch({ slug: val })}
+                />
+                <LabelSelect
+                  label={L('Default Language', 'Langue par défaut', 'اللغة الافتراضية')}
+                  value={site.defaultLang}
+                  onChange={(val) => handleDraftPatch({ defaultLang: val as 'fr' | 'ar' | 'en' })}
+                  options={[
+                    { value: 'fr', label: 'Français' },
+                    { value: 'ar', label: 'العربية' },
+                    { value: 'en', label: 'English' },
+                  ]}
+                />
+              </div>
+
+              {template.supportsVariantSwitch && (
+                <LabelSelect
+                  label={L('Business Trade Variant', 'Variante métier', 'نمط العرض التجاري')}
+                  value={site.tradeVariant || ''}
+                  onChange={(val) => handleDraftPatch({ tradeVariant: val })}
+                  options={
+                    category === 'pos_inventory'
+                      ? [
+                          { value: 'retail_shop', label: L('Retail Store / Catalogue COD', 'Boutique Commerce / Catalogue COD', 'متجر تجزئة') },
+                          { value: 'restaurant_menu', label: L('Restaurant & Café Menu', 'Restaurant & Menu du jour', 'قائمة مطعم ومقهى') },
+                        ]
+                      : [
+                          { value: 'visible_prices', label: L('Visible Wholesale Prices', 'Prix affichés B2B', 'عرض أسعار الجملة') },
+                          { value: 'price_on_request', label: L('Prices on Proforma Request', 'Prix sur devis proforma', 'الأسعار عند الطلب') },
+                        ]
+                  }
+                />
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <LabelInput
+                  label="Titre Hero (FR)"
+                  value={site.draftContent.heroTitleFr}
+                  onChange={(val) => handleDraftPatch({ draftContent: { heroTitleFr: val } })}
+                />
+                <LabelInput
+                  label="العنوان الرئيسي (AR)"
+                  value={site.draftContent.heroTitleAr}
+                  onChange={(val) => handleDraftPatch({ draftContent: { heroTitleAr: val } })}
+                />
+                <LabelInput
+                  label="Sous-titre (FR)"
+                  value={site.draftContent.heroSubtitleFr}
+                  onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleFr: val } })}
+                />
+                <LabelInput
+                  label="الوصف المختصر (AR)"
+                  value={site.draftContent.heroSubtitleAr}
+                  onChange={(val) => handleDraftPatch({ draftContent: { heroSubtitleAr: val } })}
+                />
+                <LabelInput
+                  label="Bouton Action (FR)"
+                  value={site.draftContent.ctaLabelFr}
+                  onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelFr: val } })}
+                />
+                <LabelInput
+                  label="زر الطلب (AR)"
+                  value={site.draftContent.ctaLabelAr}
+                  onChange={(val) => handleDraftPatch({ draftContent: { ctaLabelAr: val } })}
+                />
+              </div>
+
+              {/* Branded Accent Color Swatches + Logo Upload */}
+              <div className="pt-3 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="t-cap text-[var(--text-2)] me-1">
+                    {L('Accent', 'Couleur thème', 'اللون')}:
+                  </span>
+                  {ACCENT_PRESETS.map((hex) => {
+                    const active = site.draftContent.accentHex.toLowerCase() === hex.toLowerCase();
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Select accent ${hex}`}
+                        onClick={() => handleDraftPatch({ draftContent: { accentHex: hex } })}
+                        className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
+                          active ? 'scale-110 ring-2 ring-offset-2 ring-[var(--text-1)]' : 'hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    );
+                  })}
+                  <label
+                    data-sq="ctl-sm"
+                    data-sq-border="solid"
+                    className="h-7 px-2 inline-flex items-center gap-1.5 bg-[#FBF8F5] dark:bg-[#2B2825] cursor-pointer t-cap"
+                  >
+                    <input
+                      type="color"
+                      value={site.draftContent.accentHex}
+                      onChange={(e) => handleDraftPatch({ draftContent: { accentHex: e.target.value } })}
+                      className="w-4 h-4 border-0 bg-transparent p-0 cursor-pointer"
+                    />
+                    <span className="tabular-nums">{site.draftContent.accentHex}</span>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/*,.heic,.heif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleLogoUpload(file);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size="sm"
+                    leading={<Upload size={14} />}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    {L('Upload Logo', 'Charger logo', 'رفع الشعار')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </ScreenPod>
+
+          <WebsitePreviewStudio
+            site={site}
+            businessName={currentBusiness.displayName || currentBusiness.name}
+            publicSiteUrl={publicSiteUrl}
+            hasUnpublishedChanges={hasUnpublishedChanges}
+            language={language}
+            onInspectPreviewDrawer={(el) => {
+              drawerOpenerRef.current = el || null;
+              setIsPreviewDrawerOpen(true);
+            }}
+            onInspectCatalogItem={(item, el) => {
+              drawerOpenerRef.current = el || null;
+              setInspectedCatalogId(item.id);
+            }}
+            onJumpToCatalog={() => setActiveTab('catalog')}
+          />
+        </div>
+      )}
+
+      {/* 5. TAB 3: CATALOG & PHOTO SHOWCASE (100% KINETIC STAGE PARITY) */}
+      {activeTab === 'catalog' && (
+        <div className="flex flex-col gap-5">
+          <ScreenPod podRole="list">
+            <ScreenCollectionToolbar
+              title={L('Live ERP Storefront Catalog', 'Catalogue Vitrine Synchronisé ERP', 'الكتالوج المتزامن مع النظام')}
+              liveRegionText={`${filteredCatalog.length} ${L('catalog items', 'articles', 'عنصر')}`}
+              language={language}
+              searchQuery={catalogSearch}
+              onSearchChange={setCatalogSearch}
+              searchPlaceholder={L('Search items, table...', 'Rechercher un article...', 'ابحث عن منتج أو خدمة...')}
+              statusValue={catalogVisFilter}
+              onStatusChange={(v) => setCatalogVisFilter(v as 'all' | 'visible' | 'hidden')}
+              statusOptions={[
+                { value: 'all', label: L('All', 'Tous', 'الكل'), count: site.catalogItems.length },
+                { value: 'visible', label: L('Visible', 'Visibles', 'ظاهرة'), count: visibleCatalogCount },
+                {
+                  value: 'hidden',
+                  label: L('Hidden', 'Masqués', 'مخفية'),
+                  count: site.catalogItems.length - visibleCatalogCount,
+                },
+              ]}
+              hasActiveAdvancedFilters={catalogSourceFilter !== 'all' || catalogStockFilter !== 'all'}
+              activeFiltersCount={catalogFilterChips.length}
+              isFilterModalOpen={isCatalogFilterModalOpen}
+              filterButtonRef={catalogFilterBtnRef}
+              onToggleFilterModal={() => setIsCatalogFilterModalOpen((p) => !p)}
+              viewMode={catalogViewMode}
+              onViewModeChange={(m) => setCatalogViewMode(m === 'grid' ? 'grid' : 'list')}
+              showViewToggle
+              onExport={handleExportCatalogCsv}
+              activeChips={catalogFilterChips}
+              onResetAllFilters={() => {
+                setCatalogSearch('');
+                setCatalogVisFilter('all');
+                setCatalogSourceFilter('all');
+                setCatalogStockFilter('all');
+              }}
+              extraTrailingControls={
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="sm"
+                  leading={<RefreshCw size={14} className={isResyncingCatalog ? 'animate-spin' : ''} />}
+                  onClick={handleResyncCatalog}
+                >
+                  {L('Sync ERP', 'Synchro ERP', 'تحديث الأسعار')}
+                </Button>
+              }
+            />
+
+            <KineticFilterModal
+              isOpen={isCatalogFilterModalOpen}
+              onClose={() => setIsCatalogFilterModalOpen(false)}
+              triggerRef={catalogFilterBtnRef}
+              language={language}
+              displayCount={filteredCatalog.length}
+              entityPluralLabel={L('catalog items', 'articles', 'عناصر')}
+              hasActiveFilters={catalogFilterChips.length > 0}
+              onResetFilters={() => {
+                setCatalogVisFilter('all');
+                setCatalogSourceFilter('all');
+                setCatalogStockFilter('all');
+              }}
+              sections={catalogFilterSections}
+            />
+
+            {mountStage ? (
+              <KineticCollectionStage<SiteCatalogItem>
+                items={filteredCatalog}
+                keyExtractor={extractCatalogItemId}
+                columns={catalogColumns}
+                getRowData={getCatalogRowData}
+                viewMode={catalogViewMode}
+                filterKey={`${catalogVisFilter}|${catalogSourceFilter}|${catalogStockFilter}|${deferredCatalogSearch}|${catalogSortBy}|${catalogSortDir}`}
+                expandedIds={expandedCatalogIds}
+                selectedIds={selectedCatalogIds}
+                openItemId={inspectedCatalogId}
+                sortBy={catalogSortBy}
+                sortDir={catalogSortDir}
+                language={language}
+                ariaLabel={L('Storefront catalog collection', 'Catalogue vitrine', 'كتالوج الموقع')}
+                scrollContainerRef={catalogScrollRef}
+                onPruneSelection={(hiddenIds) => {
+                  setSelectedCatalogIds((prev) => {
+                    const next = new Set(prev);
+                    hiddenIds.forEach((id) => next.delete(id));
+                    return next;
+                  });
+                }}
+                onToggleSelectAll={() => {
+                  setSelectedCatalogIds((prev) =>
+                    prev.size === filteredCatalog.length && filteredCatalog.length > 0
+                      ? new Set()
+                      : new Set(filteredCatalog.map((c) => c.id))
+                  );
+                }}
+                onToggleSort={(col) => {
+                  if (catalogSortBy === col) setCatalogSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+                  else {
+                    setCatalogSortBy(col);
+                    setCatalogSortDir('asc');
                   }
                 }}
-              >
-                {L('Sync ERP Now', 'Resynchroniser ERP', 'تحديث الأسعار والمخزون')}
-              </AtriumButton>
-            </div>
-
-            <div data-sq="card" className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)]">
-              {site.catalogItems.length === 0 ? (
-                <div className="p-4 t-cap text-[var(--text-2)]">
-                  {L('No ERP catalog items found yet for this category.', 'Aucun élément catalogue dans cette catégorie.', 'لا توجد عناصر بعد في الكتالوج.')}
-                </div>
-              ) : (
-                site.catalogItems.map((item) => (
-                  <div key={item.id} className="p-3 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="t-small font-semibold text-[var(--text-1)] dark:text-white">{item.titleFr}</p>
-                      <p className="t-cap text-[var(--text-2)] tabular-nums">
-                        {item.priceOnRequest ? L('Price on request', 'Prix sur devis', 'السعر عند الطلب') : `${centimesToDzd(item.priceCentimes).toLocaleString()} DZD`}
-                        {item.stockQty !== null && item.stockQty !== undefined ? ` · Stock: ${item.stockQty}` : ''}
-                      </p>
-                    </div>
-                    <LiveSwitch
-                      checked={item.isVisible}
-                      onCheckedChange={() => {
-                        const updated = websiteService.toggleCatalogItemVisibility(site.id, item.id);
-                        if (updated) setSite(updated);
+                onSelectRow={handleSelectCatalogRow}
+                onToggleExpand={(id) =>
+                  setExpandedCatalogIds((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  })
+                }
+                onOpenDetails={(id, opener) => {
+                  drawerOpenerRef.current = opener || null;
+                  setInspectedCatalogId(id);
+                }}
+                getFanActions={(item): KineticRowFanAction[] => [
+                  {
+                    id: 'inspect',
+                    label: L('Details', 'Détails', 'التفاصيل'),
+                    icon: <Eye size={14} />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      drawerOpenerRef.current = e.currentTarget;
+                      setInspectedCatalogId(item.id);
+                    },
+                  },
+                  {
+                    id: 'toggle',
+                    label: item.isVisible
+                      ? L('Hide on site', 'Masquer du site', 'إخفاء')
+                      : L('Show on site', 'Afficher sur le site', 'إظهار'),
+                    icon: item.isVisible ? <EyeOff size={14} /> : <CheckCircle2 size={14} />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      handleToggleCatalogVisibility(item);
+                    },
+                  },
+                ]}
+                getDetailActions={(item): KineticDetailAction[] => [
+                  {
+                    id: 'inspect',
+                    label: L('Open Drawer', 'Ouvrir fiche', 'فتح التفاصيل'),
+                    icon: <Eye size={13} />,
+                    onClick: () => {
+                      drawerOpenerRef.current = document.activeElement as HTMLElement | null;
+                      setInspectedCatalogId(item.id);
+                    },
+                  },
+                  {
+                    id: 'toggle',
+                    label: item.isVisible
+                      ? L('Hide Item', 'Masquer', 'إخفاء')
+                      : L('Make Visible', 'Rendre visible', 'إظهار'),
+                    icon: item.isVisible ? <EyeOff size={13} /> : <Eye size={13} />,
+                    onClick: () => handleToggleCatalogVisibility(item),
+                  },
+                ]}
+                emptyState={
+                  site.catalogItems.length === 0 ? (
+                    <EmptyState
+                      variant="island"
+                      icon={<Package size={22} />}
+                      title={L('No ERP Catalog Items Found Yet', 'Aucun élément ERP synchronisé', 'لا توجد عناصر متزامنة بعد')}
+                      description={L(
+                        'Add products, services, plans, courses, or rentable units in your ERP or run a live resync.',
+                        'Ajoutez des produits ou services dans votre ERP puis lancez une synchronisation.',
+                        'أضف منتجات أو خدمات في النظام ثم قم بالمزامنة الفورية.'
+                      )}
+                      primaryAction={{
+                        label: L('Resync ERP Now', 'Synchroniser ERP', 'مزامنة الآن'),
+                        onClick: handleResyncCatalog,
                       }}
                     />
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+                  ) : (
+                    <EmptyState
+                      variant="island"
+                      icon={<Layers size={22} />}
+                      title={L('No Catalog Items Match Filters', 'Aucun article correspondant', 'لا توجد نتائج مطابقة')}
+                      description={L(
+                        'Reset your search or visibility filters to display all synced items.',
+                        'Réinitialisez la recherche ou les filtres pour afficher tout le catalogue.',
+                        'أعد ضبط الفلاتر لعرض جميع العناصر.'
+                      )}
+                      primaryAction={{
+                        label: L('Reset Filters', 'Réinitialiser', 'إعادة الضبط'),
+                        onClick: () => {
+                          setCatalogSearch('');
+                          setCatalogVisFilter('all');
+                          setCatalogSourceFilter('all');
+                          setCatalogStockFilter('all');
+                        },
+                      }}
+                    />
+                  )
+                }
+              />
+            ) : catalogViewMode === 'grid' ? (
+              <SkeletonCardGrid count={6} />
+            ) : (
+              <SkeletonTable rowCount={5} showHeaderControls={false} />
+            )}
 
+            <KineticFloatingBulkBar
+              selectedCount={selectedCatalogIds.size}
+              language={language}
+              actions={catalogBulkActions}
+              onExport={handleExportCatalogCsv}
+              onClear={() => setSelectedCatalogIds(new Set())}
+            />
+          </ScreenPod>
+
+          {/* Website-Only Photo Showcase Pod */}
           {!template.isRegulatedLight && (
-            <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ImageIcon size={18} />
-                  <h3 className="t-pod text-[var(--text-1)] dark:text-white">
-                    {L('Website Photo Showcase', 'Galerie Photos Vitrine (Site uniquement)', 'معرض صور الموقع')}
-                  </h3>
+            <ScreenPod>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    data-sq="tile"
+                    data-sq-border="none"
+                    className="w-9 h-9 bg-[#d4522f]/12 text-[var(--brand-text)] grid place-items-center shrink-0"
+                  >
+                    <ImageIcon size={17} />
+                  </div>
+                  <div>
+                    <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                      {L('Website Photo Showcase', 'Galerie Photos Vitrine (Site uniquement)', 'معرض صور الموقع')}
+                    </h3>
+                    <p className="t-cap text-[var(--text-2)]">
+                      {L('Highlight featured items, interior photos, or menus directly on your storefront.', 'Mettez en avant vos réalisations ou visuels sans modifier l’ERP.', 'أبرز صور أعمالك ومنتجاتك على الواجهة.')}
+                    </p>
+                  </div>
                 </div>
+
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="w-[170px]">
-                    <LabelInput label="" value={newShowcaseTitle} onChange={setNewShowcaseTitle} placeholder={L('Caption / Title', 'Titre photo', 'عنوان الصورة')} height={34} />
+                    <LabelInput
+                      label=""
+                      value={newShowcaseTitle}
+                      onChange={setNewShowcaseTitle}
+                      placeholder={L('Caption / Title', 'Titre photo', 'عنوان الصورة')}
+                      height={36}
+                    />
                   </div>
-                  <div className="w-[120px]">
-                    <LabelInput type="number" label="" value={newShowcasePriceDzd} onChange={setNewShowcasePriceDzd} placeholder="DZD" height={34} />
+                  <div className="w-[115px]">
+                    <LabelInput
+                      type="number"
+                      label=""
+                      value={newShowcasePriceDzd}
+                      onChange={setNewShowcasePriceDzd}
+                      placeholder="DZD"
+                      height={36}
+                    />
                   </div>
                   <input
                     ref={showcaseInputRef}
@@ -848,152 +2072,478 @@ export const WebsiteStudioWorkspace: React.FC = () => {
                       if (file) void handleShowcaseUpload(file);
                     }}
                   />
-                  <AtriumButton size="sm" icon={<Upload size={14} />} onClick={() => showcaseInputRef.current?.click()}>
-                    {L('Add Photo (JPG/PNG/HEIC)', 'Ajouter photo', 'إضافة صورة')}
-                  </AtriumButton>
+                  <Button
+                    type="button"
+                    tone="accent"
+                    size="sm"
+                    leading={<Upload size={14} />}
+                    onClick={() => showcaseInputRef.current?.click()}
+                  >
+                    {L('Add Photo', 'Ajouter photo', 'إضافة صورة')}
+                  </Button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {site.showcaseItems.map((sh) => (
-                  <div key={sh.id} data-sq="card" className="bg-white dark:bg-[#22201E] overflow-hidden flex flex-col">
-                    <img src={sh.photoUrl} alt={sh.titleFr} className="w-full h-28 object-cover" />
-                    <div className="p-2 flex items-center justify-between gap-2">
-                      <span className="t-cap truncate font-medium">{sh.titleFr}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const updated = websiteService.removeShowcaseItem(site.id, sh.id);
-                          if (updated) setSite(updated);
-                        }}
-                        className="text-rose-600 cursor-pointer"
-                        aria-label={`Remove ${sh.titleFr}`}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+              {site.showcaseItems.length === 0 ? (
+                <KineticEmptyStateMotion motionKey="showcase_empty">
+                  <EmptyState
+                    variant="island"
+                    icon={<ImageIcon size={22} />}
+                    title={L('Showcase Gallery is Empty', 'Aucune photo en vitrine', 'معرض الصور فارغ')}
+                    description={L(
+                      'Upload high-resolution JPG, PNG, or HEIC photos to enrich your public website hero and gallery.',
+                      'Ajoutez des photos JPG, PNG ou HEIC pour illustrer votre site vitrine.',
+                      'ارفع صور منتجاتك أو مساحتك لإثراء واجهة الموقع.'
+                    )}
+                    primaryAction={{
+                      label: L('Upload Showcase Photo', 'Ajouter une photo', 'رفع صورة'),
+                      onClick: () => showcaseInputRef.current?.click(),
+                    }}
+                  />
+                </KineticEmptyStateMotion>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+                  {site.showcaseItems.map((sh) => (
+                    <div
+                      key={sh.id}
+                      data-sq="card"
+                      data-sq-border="solid"
+                      className="bg-white dark:bg-[#22201E] overflow-hidden flex flex-col group"
+                    >
+                      <div className="aspect-[4/3] overflow-hidden bg-black/5">
+                        <img
+                          src={sh.photoUrl}
+                          alt={sh.titleFr}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="p-2.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="t-small font-semibold truncate">{sh.titleFr}</div>
+                          {sh.priceCentimes !== null && sh.priceCentimes !== undefined && (
+                            <div className="t-cap text-[var(--text-2)] tabular-nums">
+                              {centimesToDzd(sh.priceCentimes).toLocaleString()} DZD
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = websiteService.removeShowcaseItem(site.id, sh.id);
+                            if (updated) setSite(updated);
+                          }}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                          aria-label={`Remove ${sh.titleFr}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+                  ))}
+                </div>
+              )}
+            </ScreenPod>
           )}
         </div>
       )}
 
-      {/* TAB 4: FATORA-GRADE ORDERS & SUBMISSIONS INBOX */}
+      {/* 6. TAB 4: BOITE DEMANDES / INBOX (100% KINETIC STAGE PARITY) */}
       {activeTab === 'inbox' && (
-        <div className="flex flex-col gap-[var(--s3,12px)]">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--s3,12px)]">
-            {[
-              { label: L('Pending New', 'Nouvelles', 'جديدة'), val: inboxTotals.pendingCount },
-              { label: L('Total Requests', 'Total demandes', 'إجمالي الطلبات'), val: inboxTotals.totalSubmissions },
-              { label: L('Confirmed Sales', 'Total confirmé', 'المبيعات المؤكدة'), val: `${centimesToDzd(inboxTotals.totalConfirmedDzdCentimes).toLocaleString()} DZD` },
-              { label: L('Today Sales', 'Aujourd’hui', 'مبيعات اليوم'), val: `${centimesToDzd(inboxTotals.todayDzdCentimes).toLocaleString()} DZD` },
-            ].map((k) => (
-              <div key={k.label} data-sq="card" className="p-3 bg-[#F3EDE7] dark:bg-[#191716]">
-                <span className="t-cap text-[var(--text-2)]">{k.label}</span>
-                <p className="t-pod font-semibold tabular-nums text-[var(--text-1)] dark:text-white">{k.val}</p>
-              </div>
-            ))}
-          </div>
+        <ScreenPod podRole="list">
+          <ScreenCollectionToolbar
+            title={L('Online Orders & Submissions Inbox', 'Boîte Demandes & Commandes Web', 'صندوق الطلبات والاستفسارات')}
+            liveRegionText={`${filteredSubmissions.length} ${L('submissions', 'demandes', 'طلب')}`}
+            language={language}
+            searchQuery={inboxSearch}
+            onSearchChange={setInboxSearch}
+            searchPlaceholder={L('Search ref, customer, phone...', 'Rechercher réf, client, tél...', 'ابحث بالمرجع، الاسم، الهاتف...')}
+            statusValue={statusFilter}
+            onStatusChange={(v) => setStatusFilter(v as WebsiteSubmissionStatus | 'all')}
+            statusOptions={[
+              { value: 'all', label: L('All', 'Toutes', 'الكل'), count: submissions.length },
+              {
+                value: 'new',
+                label: L('New', 'Nouvelles', 'جديدة'),
+                count: submissions.filter((s) => s.status === 'new').length,
+              },
+              {
+                value: 'confirmed',
+                label: L('Confirmed', 'Confirmées', 'مؤكدة'),
+                count: submissions.filter((s) => s.status === 'confirmed').length,
+              },
+              {
+                value: 'converted',
+                label: L('Converted', 'Converties', 'محولة'),
+                count: submissions.filter((s) => s.status === 'converted').length,
+              },
+            ]}
+            hasActiveAdvancedFilters={
+              kindFilter !== 'all' || deliveryFilter !== 'all' || paymentFilter !== 'all'
+            }
+            activeFiltersCount={inboxFilterChips.length}
+            isFilterModalOpen={isInboxFilterModalOpen}
+            filterButtonRef={inboxFilterBtnRef}
+            onToggleFilterModal={() => setIsInboxFilterModalOpen((p) => !p)}
+            viewMode={inboxViewMode}
+            onViewModeChange={(m) => setInboxViewMode(m === 'grid' ? 'grid' : 'list')}
+            showViewToggle
+            onExport={handleExportInboxCsv}
+            activeChips={inboxFilterChips}
+            onResetAllFilters={() => {
+              setInboxSearch('');
+              setStatusFilter('all');
+              setKindFilter('all');
+              setDeliveryFilter('all');
+              setPaymentFilter('all');
+            }}
+          />
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="w-[200px]">
-              <LabelSelect
-                label=""
-                value={statusFilter}
-                onChange={(v) => setStatusFilter(v as WebsiteSubmissionStatus | 'all')}
-                options={[
-                  { value: 'all', label: L('All statuses', 'Tous statuts', 'كل الحالات') },
-                  { value: 'new', label: 'New' },
-                  { value: 'confirmed', label: 'Confirmed' },
-                  { value: 'preparing', label: 'Preparing' },
-                  { value: 'dispatched', label: 'Dispatched' },
-                  { value: 'converted', label: 'Converted to ERP' },
-                  { value: 'rejected', label: 'Rejected' },
-                  { value: 'cancelled', label: 'Cancelled' },
-                ]}
-              />
-            </div>
-            <AtriumButton size="sm" variant="secondary" icon={<Download size={14} />} onClick={handleExportCsv}>
-              {L('Export CSV', 'Exporter CSV', 'تصدير CSV')}
-            </AtriumButton>
-          </div>
+          <KineticFilterModal
+            isOpen={isInboxFilterModalOpen}
+            onClose={() => setIsInboxFilterModalOpen(false)}
+            triggerRef={inboxFilterBtnRef}
+            language={language}
+            displayCount={filteredSubmissions.length}
+            entityPluralLabel={L('submissions', 'demandes', 'طلبات')}
+            hasActiveFilters={inboxFilterChips.length > 0}
+            onResetFilters={() => {
+              setStatusFilter('all');
+              setKindFilter('all');
+              setDeliveryFilter('all');
+              setPaymentFilter('all');
+            }}
+            sections={inboxFilterSections}
+          />
 
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-2">
-            {filteredSubmissions.length === 0 ? (
-              <div data-sq="card" className="p-6 bg-white dark:bg-[#22201E] text-center t-small text-[var(--text-2)]">
-                {L('No website orders or requests yet.', 'Aucune commande ou demande reçue.', 'لا توجد طلبات واردة بعد.')}
-              </div>
-            ) : (
-              filteredSubmissions.map((sub) => (
-                <div key={sub.id} data-sq="card" className="p-3 bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="t-small font-semibold text-[var(--text-1)] dark:text-white tabular-nums">
-                      {sub.referenceCode} · {sub.customerName} ({sub.customerPhone})
-                    </p>
-                    <p className="t-cap text-[var(--text-2)] tabular-nums">
-                      {sub.kind} · {sub.status} · {centimesToDzd(sub.computedTotalCentimes).toLocaleString()} DZD
-                      {sub.wilayaCode ? ` · Wilaya ${sub.wilayaCode}` : ''}
-                      {sub.utmSource ? ` · ${sub.utmSource}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {sub.status === 'new' && (
-                      <>
-                        <AtriumButton
-                          size="sm"
-                          icon={<CheckCircle2 size={14} />}
-                          onClick={() => void handleAcceptSubmission(sub)}
-                        >
-                          {L('Accept & Deduct Stock', 'Accepter & Déduire Stock', 'قبول وخصم المخزون')}
-                        </AtriumButton>
-                        <AtriumButton
-                          size="sm"
-                          variant="secondary"
-                          onClick={async () => {
-                            const rej = await websiteService.transitionSubmissionStatus({
-                              siteId: site.id,
-                              submissionId: sub.id,
-                              nextStatus: 'rejected',
-                            });
-                            if (rej) setSubmissions((p) => p.map((x) => (x.id === rej.id ? rej : x)));
-                          }}
-                        >
-                          {L('Reject', 'Refuser', 'رفض')}
-                        </AtriumButton>
-                      </>
+          {mountStage ? (
+            <KineticCollectionStage<SiteSubmissionRecord>
+              items={filteredSubmissions}
+              keyExtractor={extractSubmissionId}
+              columns={inboxColumns}
+              getRowData={getSubmissionRowData}
+              viewMode={inboxViewMode}
+              filterKey={`${statusFilter}|${kindFilter}|${deliveryFilter}|${paymentFilter}|${deferredInboxSearch}|${inboxSortBy}|${inboxSortDir}`}
+              expandedIds={expandedSubmissionIds}
+              selectedIds={selectedSubmissionIds}
+              openItemId={inspectedSubmissionId}
+              sortBy={inboxSortBy}
+              sortDir={inboxSortDir}
+              language={language}
+              ariaLabel={L('Website orders inbox collection', 'Boîte demandes web', 'طلبات الموقع')}
+              scrollContainerRef={inboxScrollRef}
+              onPruneSelection={(hiddenIds) => {
+                setSelectedSubmissionIds((prev) => {
+                  const next = new Set(prev);
+                  hiddenIds.forEach((id) => next.delete(id));
+                  return next;
+                });
+              }}
+              onToggleSelectAll={() => {
+                setSelectedSubmissionIds((prev) =>
+                  prev.size === filteredSubmissions.length && filteredSubmissions.length > 0
+                    ? new Set()
+                    : new Set(filteredSubmissions.map((s) => s.id))
+                );
+              }}
+              onToggleSort={(col) => {
+                if (inboxSortBy === col) setInboxSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+                else {
+                  setInboxSortBy(col);
+                  setInboxSortDir('desc');
+                }
+              }}
+              onSelectRow={handleSelectInboxRow}
+              onToggleExpand={(id) =>
+                setExpandedSubmissionIds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+              onOpenDetails={(id, opener) => {
+                drawerOpenerRef.current = opener || null;
+                setInspectedSubmissionId(id);
+              }}
+              getFanActions={(sub): KineticRowFanAction[] => {
+                const actions: KineticRowFanAction[] = [
+                  {
+                    id: 'inspect',
+                    label: L('Open Drawer', 'Ouvrir fiche', 'فتح التفاصيل'),
+                    icon: <Eye size={14} />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      drawerOpenerRef.current = e.currentTarget;
+                      setInspectedSubmissionId(sub.id);
+                    },
+                  },
+                ];
+                if (sub.status === 'new') {
+                  actions.push({
+                    id: 'accept',
+                    label: L('Accept & Deduct Stock', 'Accepter & Déduire Stock', 'قبول وخصم'),
+                    icon: <CheckCircle2 size={14} />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      void handleAcceptSubmission(sub);
+                    },
+                  });
+                }
+                if (sub.status !== 'converted' && sub.status !== 'rejected') {
+                  actions.push({
+                    id: 'convert',
+                    label: L('Convert to ERP', 'Convertir en ERP', 'تحويل للنظام'),
+                    icon: <ArrowUpRight size={14} />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      void handleConvertSubmissionToErp(sub);
+                    },
+                  });
+                }
+                return actions;
+              }}
+              getDetailActions={(sub): KineticDetailAction[] => {
+                const actions: KineticDetailAction[] = [
+                  {
+                    id: 'inspect',
+                    label: L('Details', 'Fiche complète', 'التفاصيل'),
+                    icon: <Eye size={13} />,
+                    onClick: () => {
+                      drawerOpenerRef.current = document.activeElement as HTMLElement | null;
+                      setInspectedSubmissionId(sub.id);
+                    },
+                  },
+                ];
+                if (sub.status === 'new') {
+                  actions.push({
+                    id: 'accept',
+                    label: L('Accept & Deduct', 'Accepter & Stock', 'قبول وخصم'),
+                    icon: <CheckCircle2 size={13} />,
+                    onClick: () => void handleAcceptSubmission(sub),
+                  });
+                }
+                if (sub.status !== 'converted' && sub.status !== 'rejected') {
+                  actions.push({
+                    id: 'convert',
+                    label: L('Convert ERP', 'Convertir ERP', 'تحويل للنظام'),
+                    icon: <ArrowUpRight size={13} />,
+                    onClick: () => void handleConvertSubmissionToErp(sub),
+                  });
+                }
+                return actions;
+              }}
+              emptyState={
+                submissions.length === 0 ? (
+                  <EmptyState
+                    variant="island"
+                    icon={<ShoppingBag size={22} />}
+                    title={L('No Online Orders or Inquiries Yet', 'Aucune demande reçue pour le moment', 'لا توجد طلبات واردة بعد')}
+                    description={L(
+                      'Share your storefront link or countertop QR code with customers to start receiving online orders and booking requests.',
+                      'Partagez le lien de votre site ou votre QR comptoir pour recevoir vos premières commandes en ligne.',
+                      'شارك رابط موقعك أو رمز QR لاستقبال الطلبات والحجوزات عبر الإنترنت.'
                     )}
-                    {sub.status !== 'converted' && sub.status !== 'rejected' && (
-                      <AtriumButton size="sm" onClick={() => void handleConvertSubmissionToErp(sub)}>
-                        {L('Convert to ERP', 'Convertir en dossier ERP', 'تحويل لسجل النظام')}
-                      </AtriumButton>
+                    primaryAction={{
+                      label: L('Copy Public Site Link', 'Copier le lien du site', 'نسخ رابط الموقع'),
+                      onClick: () => handleCopyLink(publicSiteUrl),
+                    }}
+                    secondaryAction={{
+                      label: L('Show QR & Preview', 'Afficher QR & Aperçu', 'عرض QR والمعاينة'),
+                      onClick: () => setActiveTab('overview'),
+                    }}
+                  />
+                ) : (
+                  <EmptyState
+                    variant="island"
+                    icon={<ShoppingBag size={22} />}
+                    title={L('No Submissions Match Active Filters', 'Aucune demande correspondante', 'لا توجد طلبات مطابقة')}
+                    description={L(
+                      'Clear status filters or search text to view all incoming website submissions.',
+                      'Réinitialisez vos filtres pour afficher toutes les demandes web.',
+                      'أعد ضبط المرشحات لعرض كافة الطلبات.'
                     )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+                    primaryAction={{
+                      label: L('Reset Filters', 'Réinitialiser filtres', 'إعادة الضبط'),
+                      onClick: () => {
+                        setInboxSearch('');
+                        setStatusFilter('all');
+                        setKindFilter('all');
+                        setDeliveryFilter('all');
+                        setPaymentFilter('all');
+                      },
+                    }}
+                  />
+                )
+              }
+            />
+          ) : inboxViewMode === 'grid' ? (
+            <SkeletonCardGrid count={6} />
+          ) : (
+            <SkeletonTable rowCount={5} showHeaderControls={false} />
+          )}
+
+          <KineticFloatingBulkBar
+            selectedCount={selectedSubmissionIds.size}
+            language={language}
+            actions={inboxBulkActions}
+            onExport={handleExportInboxCsv}
+            onClear={() => setSelectedSubmissionIds(new Set())}
+          />
+        </ScreenPod>
       )}
 
-      {/* TAB 5: ANALYTICS */}
+      {/* 7. TAB 5: ANALYTICS STUDIO */}
       {activeTab === 'analytics' && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-[var(--s3,12px)]">
-          {[
-            { label: L('Page Views', 'Vues page', 'المشاهدات'), val: site.analytics.views },
-            { label: L('Shares', 'Partages', 'المشاركات'), val: site.analytics.shares },
-            { label: L('Submissions', 'Demandes reçues', 'الطلبات'), val: site.analytics.submissions },
-            { label: L('WhatsApp Clicks', 'Clics WhatsApp', 'نقرات واتساب'), val: site.analytics.whatsappClicks },
-            { label: L('Call Clicks', 'Clics Appel', 'نقرات الاتصال'), val: site.analytics.callClicks },
-          ].map((stat) => (
-            <div key={stat.label} data-sq="card" className="p-4 bg-[#F3EDE7] dark:bg-[#191716]">
-              <span className="t-cap text-[var(--text-2)]">{stat.label}</span>
-              <p className="t-page font-semibold tabular-nums text-[var(--text-1)] dark:text-white">{stat.val}</p>
+        <div className="flex flex-col gap-4">
+          <ScreenPod className="gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+              <div>
+                <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+                  {L('Storefront Engagement & Conversion Metrics', 'Statistiques de visite & Engagement', 'إحصائيات الزيارات والتفاعل')}
+                </h2>
+                <p className="t-cap text-[var(--text-2)]">
+                  {L('Tracked views, WhatsApp/call taps, shares, and campaign UTM sources.', 'Vues, clics WhatsApp/appel, partages et sources UTM.', 'المشاهدات، نقرات التواصل ومصادر الحملة.')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                tone="soft"
+                size="sm"
+                leading={<Share2 size={14} />}
+                onClick={() => handleCopyLink(publicSiteUrl)}
+              >
+                {L('Share Site Link', 'Partager le lien', 'مشاركة الرابط')}
+              </Button>
             </div>
-          ))}
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {[
+                { label: L('Page Views', 'Vues page', 'المشاهدات'), val: site.analytics.views, icon: <Eye size={15} /> },
+                { label: L('Shares', 'Partages', 'المشاركات'), val: site.analytics.shares, icon: <Share2 size={15} /> },
+                { label: L('Submissions', 'Demandes reçues', 'الطلبات'), val: site.analytics.submissions, icon: <ShoppingBag size={15} /> },
+                { label: L('WhatsApp Clicks', 'Clics WhatsApp', 'نقرات واتساب'), val: site.analytics.whatsappClicks, icon: <MousePointerClick size={15} /> },
+                { label: L('Call Clicks', 'Clics Appel', 'نقرات الاتصال'), val: site.analytics.callClicks, icon: <PhoneCall size={15} /> },
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-4 bg-white dark:bg-[#22201E] flex flex-col justify-between gap-2 min-h-[116px]"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[var(--text-2)]">
+                    <span className="t-cap truncate">{stat.label}</span>
+                    <span className="text-[var(--brand-text)] shrink-0">{stat.icon}</span>
+                  </div>
+                  <SpringNumber
+                    value={stat.val}
+                    className="t-kpi-m font-semibold tabular-nums text-[var(--text-1)] dark:text-white"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {totalAnalyticsTraffic === 0 && (
+              <KineticEmptyStateMotion motionKey="analytics_zero_traffic">
+                <EmptyState
+                  variant="island"
+                  icon={<Sparkles size={22} />}
+                  title={L('No Visitor Traffic Recorded Yet', 'Aucune visite enregistrée pour l’instant', 'لا توجد زيارات مسجلة بعد')}
+                  description={L(
+                    'Publish your storefront and share your direct URL or print the countertop QR code to start measuring customer visits and UTM attribution.',
+                    'Publiez votre vitrine et partagez le lien ou imprimez votre QR code pour suivre les visites et conversions.',
+                    'انشر موقعك وشارك الرابط أو اطبع رمز QR لبدء قياس الزيارات والطلبات.'
+                  )}
+                  primaryAction={{
+                    label: L('Copy & Share Link', 'Copier & Partager', 'نسخ ومشاركة الرابط'),
+                    onClick: () => handleCopyLink(publicSiteUrl),
+                  }}
+                  secondaryAction={{
+                    label: L('Download QR PNG', 'Télécharger QR', 'تحميل QR'),
+                    onClick: () => void handleDownloadQrPng(),
+                  }}
+                />
+              </KineticEmptyStateMotion>
+            )}
+          </ScreenPod>
+
+          <ScreenPod>
+            <h3 className="t-pod text-[var(--text-1)] dark:text-white px-1">
+              {L('Campaign & UTM Traffic Sources', 'Sources de trafic UTM & Campagnes', 'مصادر الزيارات والحملات')}
+            </h3>
+            {utmEntries.length === 0 ? (
+              <KineticEmptyStateMotion motionKey="analytics_utm_empty">
+                <EmptyState
+                  variant="compact"
+                  icon={<BarChart2 size={18} />}
+                  title={L('No UTM campaigns detected yet', 'Aucune campagne UTM détectée', 'لا توجد حملات UTM بعد')}
+                  description={L(
+                    'Append ?utm_source=instagram or ?utm_source=facebook to your storefront link to compare social ad ROI.',
+                    'Ajoutez ?utm_source=instagram ou facebook à votre lien pour comparer vos sources.',
+                    'أضف ?utm_source=instagram لقياس أداء الحملات.'
+                  )}
+                />
+              </KineticEmptyStateMotion>
+            ) : (
+              <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)]">
+                {utmEntries.map(([source, count]) => (
+                  <div key={source} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <span className="t-small font-semibold">{source}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#d4522f]/10 text-[var(--brand-text)] t-small font-semibold tabular-nums">
+                      {count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScreenPod>
         </div>
       )}
+
+      {/* 8. THREE SLIDE-IN INSPECTOR DRAWERS */}
+      <SubmissionSlideOverInspector
+        isOpen={Boolean(inspectedSubmission)}
+        submission={inspectedSubmission}
+        allSubmissions={filteredSubmissions}
+        openerElement={drawerOpenerRef.current}
+        language={language}
+        onClose={() => setInspectedSubmissionId(null)}
+        onSelectSubmission={(sub) => setInspectedSubmissionId(sub.id)}
+        onAcceptAndDeduct={handleAcceptSubmission}
+        onConvertToErp={handleConvertSubmissionToErp}
+        onReject={handleRejectSubmission}
+        onCopied={(txt) =>
+          showToast({ type: 'success', title: L('Copied', 'Copié', 'تم النسخ'), message: txt })
+        }
+      />
+
+      <CatalogItemSlideOverInspector
+        isOpen={Boolean(inspectedCatalogItem)}
+        item={inspectedCatalogItem}
+        allItems={filteredCatalog}
+        openerElement={drawerOpenerRef.current}
+        language={language}
+        onClose={() => setInspectedCatalogId(null)}
+        onSelectItem={(item) => setInspectedCatalogId(item.id)}
+        onToggleVisibility={handleToggleCatalogVisibility}
+        onResyncErp={handleResyncCatalog}
+      />
+
+      <PreviewSlideOverInspector
+        isOpen={isPreviewDrawerOpen}
+        site={site}
+        publicSiteUrl={publicSiteUrl}
+        publicTrackUrl={publicTrackUrl}
+        hasUnpublishedChanges={hasUnpublishedChanges}
+        openerElement={drawerOpenerRef.current}
+        language={language}
+        onClose={() => setIsPreviewDrawerOpen(false)}
+        onPublish={handlePublish}
+        onRollbackVersion={handleRollbackVersion}
+        onDownloadQrPng={() => void handleDownloadQrPng()}
+        onCopied={(txt) =>
+          showToast({ type: 'success', title: L('Copied', 'Copié', 'تم النسخ'), message: txt })
+        }
+      />
     </div>
   );
 };

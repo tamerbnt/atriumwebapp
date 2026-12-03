@@ -1102,6 +1102,8 @@ interface AppState {
     linkId?: string;
     linkLabel?: string;
     presetTitle?: string;
+    dueAt?: string;
+    editTaskId?: string;
   };
 }
 
@@ -3508,6 +3510,8 @@ export function openQuickTaskModalAction(prefill?: {
   linkId?: string;
   linkLabel?: string;
   presetTitle?: string;
+  dueAt?: string;
+  editTaskId?: string;
 }) {
   globalState = {
     ...globalState,
@@ -3517,6 +3521,8 @@ export function openQuickTaskModalAction(prefill?: {
       linkId: prefill?.linkId,
       linkLabel: prefill?.linkLabel,
       presetTitle: prefill?.presetTitle,
+      dueAt: prefill?.dueAt,
+      editTaskId: prefill?.editTaskId,
     },
   };
   notify();

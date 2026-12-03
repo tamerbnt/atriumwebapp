@@ -26,9 +26,11 @@ import type {
   TaskKind,
   TaskLinkType,
   TaskPriority,
+  TaskRoutineTemplate,
   TaskSavedFilter,
   TaskStatus,
   TeamRecord,
+  WorkweekMode,
 } from '../../../types/index';
 
 export interface TasksWorkspaceBundle {
@@ -37,6 +39,7 @@ export interface TasksWorkspaceBundle {
   automationRules: AutomationRule[];
   runLogs: AutomationRunLog[];
   savedFilters: TaskSavedFilter[];
+  routineTemplates: TaskRoutineTemplate[];
 }
 
 interface StoredTasksState {
@@ -45,6 +48,7 @@ interface StoredTasksState {
   automationRules: AutomationRule[];
   runLogs: AutomationRunLog[];
   savedFilters: TaskSavedFilter[];
+  routineTemplates: TaskRoutineTemplate[];
 }
 
 const ARCHIVE_DAYS_THRESHOLD = 90;
@@ -60,12 +64,20 @@ function readAllStored(): StoredTasksState {
         automationRules: Array.isArray(parsed.automationRules) ? parsed.automationRules : [],
         runLogs: Array.isArray(parsed.runLogs) ? parsed.runLogs : [],
         savedFilters: Array.isArray(parsed.savedFilters) ? parsed.savedFilters : [],
+        routineTemplates: Array.isArray(parsed.routineTemplates) ? parsed.routineTemplates : [],
       };
     } catch {
       // ignore corrupted cache and reset safely
     }
   }
-  return { tasks: [], teams: [], automationRules: [], runLogs: [], savedFilters: [] };
+  return {
+    tasks: [],
+    teams: [],
+    automationRules: [],
+    runLogs: [],
+    savedFilters: [],
+    routineTemplates: [],
+  };
 }
 
 function writeAllStored(state: StoredTasksState): void {
@@ -89,7 +101,12 @@ function buildStarterTasksForBusiness(params: {
   branchId?: string | null;
   category: BusinessCategory;
   staff: StaffMember[];
-}): { tasks: AtriumTask[]; teams: TeamRecord[]; rules: AutomationRule[] } {
+}): {
+  tasks: AtriumTask[];
+  teams: TeamRecord[];
+  rules: AutomationRule[];
+  routineTemplates: TaskRoutineTemplate[];
+} {
   const presets = getTaskPresetsForCategory(params.category);
   const nowIso = new Date().toISOString();
   const activeStaff = params.staff.filter(
@@ -190,7 +207,31 @@ function buildStarterTasksForBusiness(params: {
     updatedAt: nowIso,
   };
 
-  return { tasks, teams: [defaultTeam], rules: [rule] };
+  const routineTemplates: TaskRoutineTemplate[] = presets
+    .filter((p) => p.kind === 'routine_checklist')
+    .map((preset) => ({
+      id: `rtpl_${params.businessId}_${preset.key}`,
+      accountId: params.accountId,
+      businessId: params.businessId,
+      branchId: params.branchId || null,
+      context: params.category,
+      title: preset.labelFr,
+      description: `${preset.labelEn} · ${preset.labelAr}`,
+      priority: preset.defaultPriority,
+      frequency: 'daily',
+      timeOfDay: '09:00',
+      workweekMode: preset.workweekMode || getDefaultWorkweekMode(params.category),
+      skipWeekends: true,
+      skipHolidays: true,
+      steps: preset.defaultChecklist.map((c) => c.label),
+      assignedStaffIds: primaryStaff ? [primaryStaff] : [],
+      shiftAssignmentMode: 'on_shift_role',
+      isActive: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }));
+
+  return { tasks, teams: [defaultTeam], rules: [rule], routineTemplates };
 }
 
 async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
@@ -256,6 +297,9 @@ export const tasksService = {
     );
     let bizTeams = stored.teams.filter((tm) => tm.businessId === params.businessId);
     let bizRules = stored.automationRules.filter((r) => r.businessId === params.businessId);
+    let bizTemplates = stored.routineTemplates.filter(
+      (rt) => rt.businessId === params.businessId
+    );
     const bizLogs = stored.runLogs.filter((l) =>
       bizRules.some((r) => r.id === l.ruleId)
     );
@@ -272,13 +316,30 @@ export const tasksService = {
       bizTasks = seeded.tasks;
       bizTeams = seeded.teams;
       bizRules = seeded.rules;
+      bizTemplates = seeded.routineTemplates;
       writeAllStored({
         tasks: [...stored.tasks, ...bizTasks],
         teams: [...stored.teams, ...bizTeams],
         automationRules: [...stored.automationRules, ...bizRules],
         runLogs: stored.runLogs,
         savedFilters: stored.savedFilters,
+        routineTemplates: [...stored.routineTemplates, ...bizTemplates],
       });
+    } else if (bizTemplates.length === 0) {
+      const seeded = buildStarterTasksForBusiness({
+        accountId: params.accountId,
+        businessId: params.businessId,
+        branchId: params.branchId,
+        category: cat,
+        staff: params.staff,
+      });
+      bizTemplates = seeded.routineTemplates;
+      if (bizTemplates.length > 0) {
+        writeAllStored({
+          ...stored,
+          routineTemplates: [...stored.routineTemplates, ...bizTemplates],
+        });
+      }
     }
 
     // Detect staff frozen/terminated reassignment flags dynamically
@@ -299,7 +360,13 @@ export const tasksService = {
       automationRules: bizRules,
       runLogs: bizLogs,
       savedFilters: bizFilters,
+      routineTemplates: bizTemplates,
     };
+  },
+
+  getTaskById(taskId: string): AtriumTask | null {
+    const stored = readAllStored();
+    return stored.tasks.find((t) => t.id === taskId && !t.deletedAt) || null;
   },
 
   createTask(input: {
@@ -629,6 +696,261 @@ export const tasksService = {
     return updated;
   },
 
+  updateTask(params: {
+    taskId: string;
+    title?: string;
+    description?: string | null;
+    kind?: TaskKind;
+    priority?: TaskPriority;
+    status?: TaskStatus;
+    blockedReason?: string;
+    dueAt?: string | null;
+    linkType?: TaskLinkType | null;
+    linkId?: string | null;
+    linkLabel?: string | null;
+    shiftAssignmentMode?: ShiftAssignmentMode;
+    assignedStaffIds?: string[];
+    checklistLabels?: string[];
+    actorStaffId?: string | null;
+  }): { ok: boolean; task?: AtriumTask; error?: string } {
+    const stored = readAllStored();
+    const idx = stored.tasks.findIndex((t) => t.id === params.taskId && !t.deletedAt);
+    if (idx < 0) return { ok: false, error: 'Task not found' };
+
+    const current = stored.tasks[idx];
+    const nowIso = new Date().toISOString();
+
+    if (params.status === 'blocked' && !(params.blockedReason || current.blockedReason || '').trim()) {
+      return { ok: false, error: 'Blocked status requires a reason.' };
+    }
+
+    const nextAssignees =
+      params.assignedStaffIds !== undefined
+        ? params.assignedStaffIds
+            .filter(Boolean)
+            .filter((v, i, arr) => arr.indexOf(v) === i)
+            .map((sid, i) => {
+              const existing = current.assignees.find((a) => a.staffId === sid);
+              return {
+                id: existing?.id || makeId('asg'),
+                taskId: current.id,
+                staffId: sid,
+                role: (i === 0 ? 'owner' : 'helper') as 'owner' | 'helper',
+                acceptedAt: existing?.acceptedAt || nowIso,
+              };
+            })
+        : current.assignees;
+
+    const nextChecklist =
+      params.checklistLabels !== undefined
+        ? params.checklistLabels
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((label, i) => {
+              const matched = current.checklist.find((c) => c.label === label);
+              return {
+                id: matched?.id || makeId('chk'),
+                taskId: current.id,
+                label,
+                done: matched?.done ?? false,
+                doneAt: matched?.doneAt ?? null,
+                doneBy: matched?.doneBy ?? null,
+                sortOrder: i,
+              };
+            })
+        : current.checklist;
+
+    const nextStatus = params.status ?? current.status;
+    const isTerminalDone = nextStatus === 'done';
+
+    const updated: AtriumTask = {
+      ...current,
+      title: params.title !== undefined ? params.title.trim() || current.title : current.title,
+      description:
+        params.description !== undefined
+          ? params.description?.trim() || undefined
+          : current.description,
+      kind: params.kind ?? current.kind,
+      priority: params.priority ?? current.priority,
+      status: nextStatus,
+      blockedReason:
+        nextStatus === 'blocked'
+          ? (params.blockedReason ?? current.blockedReason)?.trim()
+          : undefined,
+      completedAt:
+        nextStatus !== current.status
+          ? isTerminalDone
+            ? nowIso
+            : undefined
+          : current.completedAt,
+      completedByStaffId:
+        nextStatus !== current.status && isTerminalDone
+          ? params.actorStaffId || current.actingStaffId || null
+          : current.completedByStaffId,
+      dueAt: params.dueAt !== undefined ? params.dueAt : current.dueAt,
+      linkType: params.linkType !== undefined ? (params.linkType || undefined) : current.linkType,
+      linkId: params.linkId !== undefined ? (params.linkId || undefined) : current.linkId,
+      linkLabel: params.linkLabel !== undefined ? (params.linkLabel || undefined) : current.linkLabel,
+      shiftAssignmentMode: params.shiftAssignmentMode ?? current.shiftAssignmentMode,
+      assignees: nextAssignees,
+      reassignmentRequired:
+        params.assignedStaffIds !== undefined ? false : current.reassignmentRequired,
+      reassignmentReason:
+        params.assignedStaffIds !== undefined ? undefined : current.reassignmentReason,
+      checklist: nextChecklist,
+      version: current.version + 1,
+      updatedAt: nowIso,
+      activity: [
+        {
+          id: makeId('act'),
+          taskId: current.id,
+          actorStaffId: params.actorStaffId || null,
+          eventType: 'task_updated',
+          payload: {
+            priority: params.priority ?? current.priority,
+            status: nextStatus,
+            assigneeCount: nextAssignees.length,
+          },
+          createdAt: nowIso,
+        },
+        ...current.activity,
+      ],
+    };
+
+    stored.tasks[idx] = updated;
+    writeAllStored(stored);
+    void mirrorTaskToSupabase(updated);
+    return { ok: true, task: updated };
+  },
+
+  updateTaskAssignees(params: {
+    taskId: string;
+    assignedStaffIds: string[];
+    shiftAssignmentMode?: ShiftAssignmentMode;
+    actorStaffId?: string | null;
+  }): AtriumTask | null {
+    const res = tasksService.updateTask({
+      taskId: params.taskId,
+      assignedStaffIds: params.assignedStaffIds,
+      shiftAssignmentMode: params.shiftAssignmentMode,
+      actorStaffId: params.actorStaffId,
+    });
+    return res.task || null;
+  },
+
+  deleteTask(params: {
+    taskId: string;
+    actorStaffId?: string | null;
+  }): { ok: boolean; deletedTask?: AtriumTask } {
+    const stored = readAllStored();
+    const idx = stored.tasks.findIndex((t) => t.id === params.taskId && !t.deletedAt);
+    if (idx < 0) return { ok: false };
+    const nowIso = new Date().toISOString();
+    const current = stored.tasks[idx];
+    const deleted: AtriumTask = {
+      ...current,
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+      version: current.version + 1,
+      activity: [
+        {
+          id: makeId('act'),
+          taskId: current.id,
+          actorStaffId: params.actorStaffId || null,
+          eventType: 'deleted',
+          payload: {},
+          createdAt: nowIso,
+        },
+        ...current.activity,
+      ],
+    };
+    stored.tasks[idx] = deleted;
+    writeAllStored(stored);
+    void mirrorTaskToSupabase(deleted);
+    return { ok: true, deletedTask: deleted };
+  },
+
+  restoreDeletedTask(taskId: string): AtriumTask | null {
+    const stored = readAllStored();
+    const idx = stored.tasks.findIndex((t) => t.id === taskId);
+    if (idx < 0) return null;
+    const nowIso = new Date().toISOString();
+    const restored: AtriumTask = {
+      ...stored.tasks[idx],
+      deletedAt: null,
+      updatedAt: nowIso,
+      version: stored.tasks[idx].version + 1,
+    };
+    stored.tasks[idx] = restored;
+    writeAllStored(stored);
+    void mirrorTaskToSupabase(restored);
+    return restored;
+  },
+
+  addChecklistItem(params: {
+    taskId: string;
+    label: string;
+    actorStaffId?: string | null;
+  }): AtriumTask | null {
+    const clean = params.label.trim();
+    if (!clean) return null;
+    const stored = readAllStored();
+    const idx = stored.tasks.findIndex((t) => t.id === params.taskId && !t.deletedAt);
+    if (idx < 0) return null;
+    const current = stored.tasks[idx];
+    const nowIso = new Date().toISOString();
+    const nextItem: TaskChecklistItem = {
+      id: makeId('chk'),
+      taskId: current.id,
+      label: clean,
+      done: false,
+      sortOrder: current.checklist.length,
+    };
+    const updated: AtriumTask = {
+      ...current,
+      checklist: [...current.checklist, nextItem],
+      version: current.version + 1,
+      updatedAt: nowIso,
+      activity: [
+        {
+          id: makeId('act'),
+          taskId: current.id,
+          actorStaffId: params.actorStaffId || null,
+          eventType: 'checklist_item_added',
+          payload: { label: clean },
+          createdAt: nowIso,
+        },
+        ...current.activity,
+      ],
+    };
+    stored.tasks[idx] = updated;
+    writeAllStored(stored);
+    void mirrorTaskToSupabase(updated);
+    return updated;
+  },
+
+  removeChecklistItem(params: {
+    taskId: string;
+    itemId: string;
+    actorStaffId?: string | null;
+  }): AtriumTask | null {
+    const stored = readAllStored();
+    const idx = stored.tasks.findIndex((t) => t.id === params.taskId && !t.deletedAt);
+    if (idx < 0) return null;
+    const current = stored.tasks[idx];
+    const nowIso = new Date().toISOString();
+    const updated: AtriumTask = {
+      ...current,
+      checklist: current.checklist.filter((c) => c.id !== params.itemId),
+      version: current.version + 1,
+      updatedAt: nowIso,
+    };
+    stored.tasks[idx] = updated;
+    writeAllStored(stored);
+    void mirrorTaskToSupabase(updated);
+    return updated;
+  },
+
   toggleChecklistItem(params: {
     taskId: string;
     itemId: string;
@@ -765,17 +1087,32 @@ export const tasksService = {
 
   bulkUpdateTasks(params: {
     taskIds: string[];
-    action: 'mark_done' | 'cancel' | 'set_high_priority' | 'reassign';
+    action: 'mark_done' | 'cancel' | 'set_high_priority' | 'reassign' | 'delete';
     targetStaffId?: string;
+    targetStaffIds?: string[];
     actorStaffId?: string | null;
   }): number {
     const stored = readAllStored();
     const ids = new Set(params.taskIds);
     const nowIso = new Date().toISOString();
     let count = 0;
+    const staffPool =
+      params.targetStaffIds && params.targetStaffIds.length > 0
+        ? params.targetStaffIds
+        : params.targetStaffId
+        ? [params.targetStaffId]
+        : [];
     stored.tasks = stored.tasks.map((t) => {
       if (!ids.has(t.id) || t.deletedAt) return t;
       count += 1;
+      if (params.action === 'delete') {
+        return {
+          ...t,
+          deletedAt: nowIso,
+          version: t.version + 1,
+          updatedAt: nowIso,
+        };
+      }
       if (params.action === 'mark_done') {
         return {
           ...t,
@@ -802,18 +1139,16 @@ export const tasksService = {
           updatedAt: nowIso,
         };
       }
-      if (params.action === 'reassign' && params.targetStaffId) {
+      if (params.action === 'reassign' && staffPool.length > 0) {
         return {
           ...t,
-          assignees: [
-            {
-              id: makeId('asg'),
-              taskId: t.id,
-              staffId: params.targetStaffId,
-              role: 'owner',
-              acceptedAt: nowIso,
-            },
-          ],
+          assignees: staffPool.map((sid, i) => ({
+            id: makeId('asg'),
+            taskId: t.id,
+            staffId: sid,
+            role: i === 0 ? 'owner' : 'helper',
+            acceptedAt: nowIso,
+          })),
           reassignmentRequired: false,
           reassignmentReason: undefined,
           version: t.version + 1,
@@ -824,6 +1159,204 @@ export const tasksService = {
     });
     if (count > 0) writeAllStored(stored);
     return count;
+  },
+
+  upsertRoutineTemplate(input: {
+    id?: string;
+    accountId: string;
+    businessId: string;
+    branchId?: string | null;
+    category: BusinessCategory | string;
+    title: string;
+    description?: string;
+    priority: TaskPriority;
+    frequency: 'daily' | 'weekdays' | 'weekly';
+    timeOfDay: string;
+    workweekMode?: WorkweekMode;
+    skipWeekends: boolean;
+    skipHolidays: boolean;
+    steps: string[];
+    assignedStaffIds: string[];
+    shiftAssignmentMode: ShiftAssignmentMode;
+    isActive: boolean;
+    syncTodayTask?: boolean;
+    actorStaffId?: string | null;
+  }): { template: TaskRoutineTemplate; syncedTask?: AtriumTask } {
+    const stored = readAllStored();
+    const cat = normalizeBusinessCategory(input.category) as BusinessCategory;
+    const nowIso = new Date().toISOString();
+    const cleanSteps = input.steps.map((s) => s.trim()).filter(Boolean);
+    const cleanStaffIds = input.assignedStaffIds
+      .filter(Boolean)
+      .filter((v, i, arr) => arr.indexOf(v) === i);
+
+    const existingIdx = input.id
+      ? stored.routineTemplates.findIndex((rt) => rt.id === input.id)
+      : -1;
+
+    const template: TaskRoutineTemplate = {
+      id: existingIdx >= 0 ? stored.routineTemplates[existingIdx].id : makeId('rtpl'),
+      accountId: input.accountId,
+      businessId: input.businessId,
+      branchId: input.branchId || null,
+      context: cat,
+      title: input.title.trim(),
+      description: input.description?.trim() || undefined,
+      priority: input.priority,
+      frequency: input.frequency,
+      timeOfDay: input.timeOfDay || '09:00',
+      workweekMode: input.workweekMode || getDefaultWorkweekMode(cat),
+      skipWeekends: input.skipWeekends,
+      skipHolidays: input.skipHolidays,
+      steps: cleanSteps,
+      assignedStaffIds: cleanStaffIds,
+      shiftAssignmentMode: input.shiftAssignmentMode,
+      isActive: input.isActive,
+      createdAt:
+        existingIdx >= 0 ? stored.routineTemplates[existingIdx].createdAt : nowIso,
+      updatedAt: nowIso,
+    };
+
+    if (existingIdx >= 0) {
+      stored.routineTemplates[existingIdx] = template;
+    } else {
+      stored.routineTemplates = [template, ...stored.routineTemplates];
+    }
+
+    let syncedTask: AtriumTask | undefined;
+    if (input.syncTodayTask !== false && template.isActive) {
+      const intervalDays = template.frequency === 'weekly' ? 7 : 1;
+      const baseDate = new Date();
+      const [hh, mm] = (template.timeOfDay || '09:00').split(':').map(Number);
+      baseDate.setHours(Number.isFinite(hh) ? hh : 9, Number.isFinite(mm) ? mm : 0, 0, 0);
+      const dueIso =
+        baseDate.getTime() > Date.now()
+          ? baseDate.toISOString()
+          : computeNextRecurrenceDate({
+              fromIso: baseDate.toISOString(),
+              intervalDays,
+              workweekMode: template.workweekMode,
+              skipWeekends: template.skipWeekends,
+              skipHolidays: template.skipHolidays,
+            });
+
+      const activeTaskIdx = stored.tasks.findIndex(
+        (t) =>
+          t.businessId === input.businessId &&
+          !t.deletedAt &&
+          !t.archivedAt &&
+          t.kind === 'routine_checklist' &&
+          t.status !== 'done' &&
+          t.status !== 'cancelled' &&
+          (t.recurrenceId === template.id ||
+            (existingIdx >= 0 && t.title === stored.routineTemplates[existingIdx].title))
+      );
+
+      if (activeTaskIdx >= 0) {
+        const cur = stored.tasks[activeTaskIdx];
+        const nextChecklist: TaskChecklistItem[] = cleanSteps.map((label, idx) => {
+          const prev = cur.checklist.find((c) => c.label === label);
+          return {
+            id: prev?.id || makeId('chk'),
+            taskId: cur.id,
+            label,
+            done: prev?.done ?? false,
+            doneAt: prev?.doneAt ?? null,
+            doneBy: prev?.doneBy ?? null,
+            sortOrder: idx,
+          };
+        });
+        syncedTask = {
+          ...cur,
+          recurrenceId: template.id,
+          title: template.title,
+          description: template.description,
+          priority: template.priority,
+          dueAt: dueIso,
+          shiftAssignmentMode: template.shiftAssignmentMode,
+          assignees:
+            template.shiftAssignmentMode === 'team_pool'
+              ? []
+              : cleanStaffIds.map((sid, i) => ({
+                  id: makeId('asg'),
+                  taskId: cur.id,
+                  staffId: sid,
+                  role: i === 0 ? 'owner' : 'helper',
+                })),
+          checklist: nextChecklist,
+          version: cur.version + 1,
+          updatedAt: nowIso,
+        };
+        stored.tasks[activeTaskIdx] = syncedTask;
+      } else {
+        const newId = makeId('task');
+        syncedTask = {
+          id: newId,
+          accountId: template.accountId,
+          businessId: template.businessId,
+          branchId: template.branchId || null,
+          context: cat,
+          recurrenceId: template.id,
+          title: template.title,
+          description: template.description,
+          kind: 'routine_checklist',
+          status: 'todo',
+          priority: template.priority,
+          dueAt: dueIso,
+          shiftAssignmentMode: template.shiftAssignmentMode,
+          requiresApproval: false,
+          evidenceUrls: [],
+          createdByStaffId: input.actorStaffId || null,
+          actingStaffId: input.actorStaffId || null,
+          assignees:
+            template.shiftAssignmentMode === 'team_pool'
+              ? []
+              : cleanStaffIds.map((sid, i) => ({
+                  id: makeId('asg'),
+                  taskId: newId,
+                  staffId: sid,
+                  role: i === 0 ? 'owner' : 'helper',
+                })),
+          checklist: cleanSteps.map((label, idx) => ({
+            id: makeId('chk'),
+            taskId: newId,
+            label,
+            done: false,
+            sortOrder: idx,
+          })),
+          comments: [],
+          activity: [
+            {
+              id: makeId('act'),
+              taskId: newId,
+              actorStaffId: input.actorStaffId || null,
+              eventType: 'routine_template_synced',
+              payload: { templateId: template.id },
+              createdAt: nowIso,
+            },
+          ],
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        stored.tasks = [syncedTask, ...stored.tasks];
+      }
+    }
+
+    writeAllStored(stored);
+    if (syncedTask) void mirrorTaskToSupabase(syncedTask);
+    return { template, syncedTask };
+  },
+
+  deleteRoutineTemplate(templateId: string): boolean {
+    const stored = readAllStored();
+    const before = stored.routineTemplates.length;
+    stored.routineTemplates = stored.routineTemplates.filter((rt) => rt.id !== templateId);
+    if (stored.routineTemplates.length !== before) {
+      writeAllStored(stored);
+      return true;
+    }
+    return false;
   },
 
   archiveOldCompletedTasks(businessId: string, now: Date = new Date()): number {

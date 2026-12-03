@@ -87,7 +87,6 @@ import {
   syncWithSupabaseAction as syncWithSupabase,
   openFastSwitchAction as openFastSwitch,
   openOnboardingAction as openOnboarding,
-  openQuickTaskModalAction,
   logoutAction as logout,
   pauseTimerAction as pauseTimer,
   resumeTimerAction as resumeTimer,
@@ -1085,22 +1084,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
             <span>Catalog 19</span>
           </LiveButton>
         )}
-
-        {/* Quick Create Task trigger */}
-        {isTasksModuleEnabled(accountId) &&
-          canAccessRoute(topBarCategory, topBarPermState, 'tasks') && (
-            <LiveButton
-              shape="capsule"
-              tone="soft"
-              onClick={() => openQuickTaskModalAction()}
-              className="!rounded-full !px-[var(--btn-px,14px)] !h-[var(--top-ctl-h,40px)] t-btn cursor-pointer inline-flex items-center gap-[var(--s1,4px)]"
-              title={t('tasks_quick_add', language)}
-              aria-label="Quick create task"
-            >
-              <CheckSquare size={15} strokeWidth={1.75} />
-              <span className="hidden md:inline">{t('tasks_quick_add', language)}</span>
-            </LiveButton>
-          )}
 
         {/* Focus Mode / Collapse Header Button */}
         <LiveIconButton

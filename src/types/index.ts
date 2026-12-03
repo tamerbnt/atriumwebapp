@@ -8634,6 +8634,28 @@ export interface TaskRecurrenceRule {
   isActive: boolean;
 }
 
+export interface TaskRoutineTemplate {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string | null;
+  context: BusinessCategory;
+  title: string;
+  description?: string;
+  priority: TaskPriority;
+  frequency: 'daily' | 'weekdays' | 'weekly';
+  timeOfDay: string;
+  workweekMode: WorkweekMode;
+  skipWeekends: boolean;
+  skipHolidays: boolean;
+  steps: string[];
+  assignedStaffIds: string[];
+  shiftAssignmentMode: ShiftAssignmentMode;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AtriumTask {
   id: string;
   accountId: string;

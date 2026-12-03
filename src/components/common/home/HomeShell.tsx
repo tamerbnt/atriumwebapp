@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import { ArrowUpRight, LayoutDashboard, Plus, ChevronDown, Compass } from 'lucide-react';
+import { ArrowUpRight, CheckSquare, LayoutDashboard, Plus, ChevronDown, Compass } from 'lucide-react';
 import { Menu, MenuEntry } from '@/atrium/core';
 import {
   ActiveScreen,
@@ -7,8 +7,13 @@ import {
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
   useAtriumSelector,
+  shallowEqualObjects,
   setScreenAction,
+  openQuickTaskModalAction,
 } from '../../../services/store';
+import { isTasksModuleEnabled } from '../../../config/featureFlags';
+import { canAccessRoute } from '../../../utils/routePermissions';
+import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { DashboardBentoFrame } from '../dashboard';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -75,11 +80,69 @@ export const HomeShell: React.FC<HomeShellProps> = ({
 
   const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
-  const currentUser = useAtriumSelector((s) => s.currentUser);
+  const {
+    currentUser,
+    accountId,
+    rbacPermissions,
+    activePmRole,
+    activeGarageRole,
+    activeRealEstateRole,
+    activeManufacturingRole,
+    activeLegalRole,
+    activeLogisticsRole,
+    activeContractorRole,
+    activeAgriRole,
+    activeMembershipRole,
+    activeAppointmentRole,
+    activePosRole,
+    activeEducationRole,
+  } = useAtriumSelector(
+    (s) => ({
+      currentUser: s.currentUser,
+      accountId: s.account?.id || null,
+      rbacPermissions: s.rbacPermissions,
+      activePmRole: s.activePmRole || 'direction',
+      activeGarageRole: s.activeGarageRole || 'gerant',
+      activeRealEstateRole: s.activeRealEstateRole || 'direction',
+      activeManufacturingRole: s.activeManufacturingRole || 'gerant',
+      activeLegalRole: s.activeLegalRole || 'avocat_associe',
+      activeLogisticsRole: s.activeLogisticsRole || 'gerant',
+      activeContractorRole: s.activeContractorRole || 'gerant',
+      activeAgriRole: s.activeAgriRole || 'gerant',
+      activeMembershipRole: s.activeMembershipRole || 'owner',
+      activeAppointmentRole: s.activeAppointmentRole || 'owner',
+      activePosRole: s.activePosRole || 'owner',
+      activeEducationRole: s.activeEducationRole || 'owner',
+    }),
+    shallowEqualObjects
+  );
 
   const strings = getHomeStrings(language);
   const firstName = extractFirstName(currentUser?.fullName);
   const greeting = getTimeGreeting(language);
+
+  const homeCategory = normalizeBusinessCategory(currentBusiness?.category);
+  const homePermState = {
+    currentUser,
+    businessId: currentBusiness?.id,
+    activePmRole,
+    activeGarageRole,
+    activeRealEstateRole,
+    activeManufacturingRole,
+    activeLegalRole,
+    activeLogisticsRole,
+    activeContractorRole,
+    activeAgriRole,
+    activeMembershipRole,
+    activeAppointmentRole,
+    activePosRole,
+    activeEducationRole,
+    rbacMatrix: (rbacPermissions || []).filter(
+      (r) => r.businessId === currentBusiness?.id && !r.deletedAt
+    ),
+  };
+  const canQuickCreateTask =
+    isTasksModuleEnabled(accountId) && canAccessRoute(homeCategory, homePermState, 'tasks');
 
   const hallTitle =
     titleOverride || getCategoryHomeTitle(currentBusiness?.category, language);
@@ -101,13 +164,38 @@ export const HomeShell: React.FC<HomeShellProps> = ({
     roleLabel,
   ].filter(Boolean);
 
-  const menuItems: MenuEntry[] = quickActions.map((action) => ({
+  const baseMenuItems: MenuEntry[] = quickActions.map((action) => ({
     id: action.id,
     label: action.label,
     description: action.description,
     icon: action.icon,
     onSelect: action.onClick,
   }));
+
+  const hasQuickTaskEntry = baseMenuItems.some((item) => item.id === 'quick-create-task');
+  const menuItems: MenuEntry[] =
+    canQuickCreateTask && !hasQuickTaskEntry
+      ? [
+          ...baseMenuItems,
+          {
+            id: 'quick-create-task',
+            label:
+              language === 'ar'
+                ? 'مهمة جديدة'
+                : language === 'fr'
+                ? 'Nouvelle tâche'
+                : 'New Task',
+            description:
+              language === 'ar'
+                ? 'إسناد مهمة لموظف أو أكثر'
+                : language === 'fr'
+                ? 'Créer et assigner à un ou plusieurs membres'
+                : 'Create & assign to one or more staff',
+            icon: <CheckSquare size={15} strokeWidth={1.75} />,
+            onSelect: () => openQuickTaskModalAction(),
+          },
+        ]
+      : baseMenuItems;
 
   const handleOpenDashboard = () => {
     if (onNavigateDashboard) {
