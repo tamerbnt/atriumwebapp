@@ -11,6 +11,7 @@ import {
   Building2,
   Clock,
   QrCode,
+  ShoppingBag,
 } from 'lucide-react';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
@@ -27,6 +28,8 @@ import {
   selectCurrentCrmPartiesFromState,
   selectCurrentCrmCredentialsFromState,
   selectCurrentMembersFromState,
+  selectCurrentProductsFromState,
+  selectCurrentRbacPermissionsFromState,
   selectCurrentSalonChairStationsFromState,
 } from '../../../services/store';
 import { SalonChairStation } from '../../../types/index';
@@ -42,6 +45,10 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs, BeadTabOption } from '../../ui/live/BeadTabs';
+import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
+import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import type { BoutiqueCatalogItem } from '../../shared/boutique/boutiqueTypes';
 import {
   KineticEmptyStateMotion,
   KineticModalShell,
@@ -73,6 +80,11 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
     crmCredentials,
     members,
     salonChairStations,
+    products,
+    account,
+    currentUser,
+    activeAppointmentRole,
+    rbacMatrix,
     language,
     isSyncing,
     networkMode,
@@ -90,6 +102,11 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       crmCredentials: selectCurrentCrmCredentialsFromState(s),
       members: selectCurrentMembersFromState(s),
       salonChairStations: selectCurrentSalonChairStationsFromState(s),
+      products: selectCurrentProductsFromState(s),
+      account: s.account,
+      currentUser: s.currentUser,
+      activeAppointmentRole: s.activeAppointmentRole || 'owner',
+      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -101,6 +118,72 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
 
   const { updateSalonChairStation, recordCrmWalletEntry, retryCloudSync } = useAtriumActions();
   const isRtl = language === 'ar';
+
+  const boutiquePerms = useMemo(
+    () =>
+      resolveBoutiquePermissions('appointment_service', {
+        currentUser,
+        accountId: account?.id,
+        branchId: currentBranch?.id,
+        activeAppointmentRole,
+        rbacMatrix,
+      }),
+    [currentUser, account?.id, currentBranch?.id, activeAppointmentRole, rbacMatrix]
+  );
+
+  const [kioskMode, setKioskMode] = useState<'chairs' | 'boutique'>('chairs');
+
+  const boutiqueCatalogItems: BoutiqueCatalogItem[] = useMemo(() => {
+    const svc: BoutiqueCatalogItem[] = servicesCatalog.map((sv) => ({
+      id: sv.id,
+      kind: 'service',
+      name: sv.name,
+      sku: `SVC-${sv.durationMinutes}M`,
+      category: sv.category || 'Soins',
+      priceDzd: Number(sv.price || 0),
+      costDzd: Number(sv.costPrice || 0),
+      stockQuantity: 999,
+      reorderLevel: 0,
+      unit: `${sv.durationMinutes} min`,
+      isActive: sv.isActive !== false,
+      rawService: sv,
+    }));
+    const prd: BoutiqueCatalogItem[] = products.map((p) => ({
+      id: p.id,
+      kind: 'product',
+      name: p.name,
+      sku: p.sku || p.id,
+      barcode: p.barcode,
+      category: p.category || 'Boutique',
+      priceDzd: Number(p.price?.amount || 0),
+      costDzd: Number(p.costPrice ?? p.cost?.amount ?? Math.round((p.price?.amount || 0) * 0.6)),
+      stockQuantity: Number(p.stockQuantity || 0),
+      reorderLevel: Number(p.reorderLevel ?? 5),
+      unit: p.unit || 'pcs',
+      taxRate: p.taxRate,
+      isActive: p.isActive !== false,
+      rawProduct: p,
+    }));
+    return [...svc, ...prd];
+  }, [servicesCatalog, products]);
+
+  const kioskTabs: BeadTabOption[] = useMemo(() => {
+    const list: BeadTabOption[] = [
+      {
+        id: 'chairs',
+        label: isRtl ? 'المحطات والفوتوي' : language === 'en' ? 'Chairs & Stations' : 'Fauteuils',
+        icon: <Scissors size={16} />,
+      },
+    ];
+    if (boutiquePerms.canUseCaisse || boutiquePerms.canViewCatalogue) {
+      list.push({
+        id: 'boutique',
+        label: isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Boutique & POS' : 'Boutique & Caisse',
+        icon: <ShoppingBag size={16} />,
+      });
+    }
+    return list;
+  }, [isRtl, language, boutiquePerms.canUseCaisse, boutiquePerms.canViewCatalogue]);
 
   const { showSkeleton, isTimedOut, isOffline } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -479,6 +562,26 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         onRetry={retryCloudSync}
       />
 
+      {kioskTabs.length > 1 && (
+        <BeadTabs
+          options={kioskTabs}
+          value={kioskMode}
+          onValueChange={(v) => setKioskMode(v as 'chairs' | 'boutique')}
+          aria-label="Salon Front Desk Mode"
+        />
+      )}
+
+      {kioskMode === 'boutique' ? (
+        <BoutiqueWorkspace
+          category="appointment_service"
+          headerTitle={isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Boutique & POS' : 'Boutique & Caisse'}
+          headerSubtitle={currentBranch?.name}
+          headerIcon={<ShoppingBag size={22} />}
+          catalogItems={boutiqueCatalogItems}
+          initialTab={boutiquePerms.canUseCaisse ? 'caisse' : 'catalogue'}
+        />
+      ) : (
+      <>
       <ScreenHeaderBar
         icon={<Scissors size={22} />}
         title={isRtl ? 'المحطات' : language === 'en' ? 'Stations' : 'Fauteuils'}
@@ -720,6 +823,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           })}
         </div>
       </ScreenPod>
+      </>
+      )}
 
       <KineticSlideOverInspector<any>
         isOpen={inspectedStation !== null}

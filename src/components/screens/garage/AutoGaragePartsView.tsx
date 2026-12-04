@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   Boxes,
   Plus,
@@ -12,6 +12,9 @@ import {
   Tag,
   Printer,
   Share2,
+  ShoppingBag,
+  Truck,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -19,8 +22,18 @@ import {
   shallowEqualObjects,
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
+  selectCurrentMembersFromState,
+  selectCurrentRbacPermissionsFromState,
   showToast,
 } from '../../../services/store';
+import { BoutiqueCaissePanel } from '../../shared/boutique/BoutiqueCaissePanel';
+import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
+import { getToneForKey } from '../../shared/boutique/ArticlesCatalogPanel';
+import type {
+  BoutiqueCatalogItem,
+  BoutiqueCustomerOption,
+} from '../../shared/boutique/boutiqueTypes';
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
@@ -89,6 +102,9 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     currentBranch,
     currentUser,
     branches,
+    members,
+    activeGarageRole,
+    rbacMatrix,
     isSyncing,
     networkMode,
     isSyncTimeout,
@@ -100,6 +116,9 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
       branches: s.branches,
+      members: selectCurrentMembersFromState(s),
+      activeGarageRole: s.activeGarageRole,
+      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode,
       isSyncTimeout: s.isSyncTimeout,
@@ -109,9 +128,31 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+
+  const perms = useMemo(
+    () =>
+      resolveBoutiquePermissions('auto_garage', {
+        currentUser,
+        accountId: account?.id,
+        businessId: currentBusiness?.id,
+        branchId: currentBranch?.id,
+        activeGarageRole,
+        rbacMatrix,
+      }),
+    [
+      currentUser,
+      account?.id,
+      currentBusiness?.id,
+      currentBranch?.id,
+      activeGarageRole,
+      rbacMatrix,
+    ]
+  );
 
   const {
     parts,
+    fleets,
     suppliers,
     purchaseOrders,
     addPart,
@@ -121,7 +162,99 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     receivePurchaseOrderWithBl,
   } = useGarageData();
 
-  const [activePartsTab, setActivePartsTab] = useState<'catalog' | 'purchasing' | 'warranties'>('catalog');
+  const [activePartsTab, setActivePartsTab] = useState<'caisse' | 'catalog' | 'purchasing' | 'warranties'>(
+    () => (perms.canUseCaisse ? 'caisse' : 'catalog')
+  );
+  const partsTabOptions = useMemo(() => {
+    const lowCount = parts.filter((p) => p.stockQuantity <= p.minThreshold).length;
+    const opts: Array<{ value: 'caisse' | 'catalog' | 'purchasing' | 'warranties'; label: string; icon?: React.ReactNode; count?: number }> = [];
+    if (perms.canUseCaisse) {
+      opts.push({
+        value: 'caisse',
+        label: boutiqueStrings.tabCaisse,
+        icon: <ShoppingBag size={15} />,
+      });
+    }
+    opts.push({
+      value: 'catalog',
+      label: boutiqueStrings.tabCatalogue,
+      icon: <Boxes size={15} />,
+      count: lowCount > 0 ? lowCount : undefined,
+    });
+    if (perms.canViewSuppliers) {
+      opts.push({
+        value: 'purchasing',
+        label: isAr ? 'الموردون والطلبيات' : isEn ? 'Suppliers & POs' : 'Fournisseurs & Achats',
+        icon: <Truck size={15} />,
+        count: purchaseOrders.length > 0 ? purchaseOrders.length : undefined,
+      });
+    }
+    if (perms.canViewSuppliers || perms.isExecutive || perms.normalizedRole === 'chef_atelier') {
+      opts.push({
+        value: 'warranties',
+        label: isAr ? 'الضمانات' : isEn ? 'Warranties' : 'Garanties',
+      });
+    }
+    return opts;
+  }, [perms, parts, purchaseOrders.length, boutiqueStrings, isAr, isEn]);
+
+  useEffect(() => {
+    if (!partsTabOptions.some((o) => o.value === activePartsTab)) {
+      setActivePartsTab(partsTabOptions[0]?.value || 'catalog');
+    }
+  }, [partsTabOptions, activePartsTab]);
+
+  const garageCatalogItems: BoutiqueCatalogItem[] = useMemo(
+    () =>
+      parts.map((p) => ({
+        id: p.id,
+        kind: 'product',
+        name: p.name,
+        sku: p.sku,
+        barcode: p.oemReference || p.sku,
+        category: p.category,
+        priceDzd: p.sellingPriceDzd,
+        costDzd: perms.canManageCatalogue ? p.buyingPriceDzd : 0,
+        stockQuantity: p.stockQuantity,
+        reorderLevel: p.minThreshold,
+        unit: p.unit || 'piece',
+        branchId: p.branchId,
+        description: [p.locationBin, p.compatibility?.join(', ')].filter(Boolean).join(' · '),
+        isActive: true,
+      })),
+    [parts, perms.canManageCatalogue]
+  );
+
+  const garageCustomerOptions: BoutiqueCustomerOption[] = useMemo(() => {
+    const out: BoutiqueCustomerOption[] = [];
+    const seen = new Set<string>();
+    (fleets || []).forEach((f) => {
+      if (seen.has(f.id)) return;
+      seen.add(f.id);
+      out.push({
+        id: f.id,
+        name: f.companyName,
+        subtitle: [f.contactPerson, f.phone].filter(Boolean).join(' · '),
+        mono: (f.companyName || 'F').charAt(0).toUpperCase(),
+        tone: getToneForKey(f.id),
+        phone: f.phone,
+      });
+    });
+    members.forEach((m) => {
+      if (seen.has(m.id)) return;
+      seen.add(m.id);
+      out.push({
+        id: m.id,
+        name: m.fullName,
+        subtitle: [m.membershipPlanName, m.phoneNumber].filter(Boolean).join(' · '),
+        mono: (m.fullName || 'C').charAt(0).toUpperCase(),
+        tone: getToneForKey(m.id),
+        phone: m.phoneNumber,
+      });
+    });
+    return out;
+  }, [fleets, members]);
+
   const partsTabTransition = useTabTransition(activePartsTab, { kind: 'bead' });
   const displayPartsTab = partsTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
@@ -487,51 +620,63 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   );
 
   const getFanActions = useCallback(
-    (p: SparePart): KineticRowFanAction[] => [
-      {
-        id: 'addStock',
-        label: '+5',
-        icon: <Plus size={14} />,
-        onClick: () => handleQuickAddStock(p),
-      },
-      {
+    (p: SparePart): KineticRowFanAction[] => {
+      const actions: KineticRowFanAction[] = [];
+      if (perms.canManageCatalogue) {
+        actions.push({
+          id: 'addStock',
+          label: '+5',
+          icon: <Plus size={14} />,
+          onClick: () => handleQuickAddStock(p),
+        });
+      }
+      actions.push({
         id: 'label',
         label: isAr ? 'ملصق' : 'Étiquette',
         icon: <Tag size={14} />,
         onClick: () => setLabelTargets([partToLabelTarget(p)]),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Éditer',
-        icon: <Edit size={14} />,
-        onClick: () => openEditModal(p),
-      },
-    ],
-    [handleQuickAddStock, openEditModal, partToLabelTarget, isAr]
+      });
+      if (perms.canManageCatalogue) {
+        actions.push({
+          id: 'edit',
+          label: isAr ? 'تعديل' : 'Éditer',
+          icon: <Edit size={14} />,
+          onClick: () => openEditModal(p),
+        });
+      }
+      return actions;
+    },
+    [perms.canManageCatalogue, handleQuickAddStock, openEditModal, partToLabelTarget, isAr]
   );
 
   const getDetailActions = useCallback(
-    (p: SparePart): KineticDetailAction[] => [
-      {
-        id: 'addStock',
-        label: isAr ? 'إضافة +5 مخزون' : 'Réappro +5',
-        icon: <Plus size={14} />,
-        onClick: () => handleQuickAddStock(p),
-      },
-      {
+    (p: SparePart): KineticDetailAction[] => {
+      const actions: KineticDetailAction[] = [];
+      if (perms.canManageCatalogue) {
+        actions.push({
+          id: 'addStock',
+          label: isAr ? 'إضافة +5 مخزون' : 'Réappro +5',
+          icon: <Plus size={14} />,
+          onClick: () => handleQuickAddStock(p),
+        });
+      }
+      actions.push({
         id: 'label',
         label: isAr ? 'طباعة ملصق' : 'Étiquette Code',
         icon: <Tag size={14} />,
         onClick: () => setLabelTargets([partToLabelTarget(p)]),
-      },
-      {
-        id: 'edit',
-        label: isAr ? 'تعديل' : 'Modifier',
-        icon: <Edit size={14} />,
-        onClick: () => openEditModal(p),
-      },
-    ],
-    [handleQuickAddStock, openEditModal, partToLabelTarget, isAr]
+      });
+      if (perms.canManageCatalogue) {
+        actions.push({
+          id: 'edit',
+          label: isAr ? 'تعديل' : 'Modifier',
+          icon: <Edit size={14} />,
+          onClick: () => openEditModal(p),
+        });
+      }
+      return actions;
+    },
+    [perms.canManageCatalogue, handleQuickAddStock, openEditModal, partToLabelTarget, isAr]
   );
 
   const columns: ColumnDefinition<SparePart>[] = useMemo(
@@ -619,9 +764,11 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             <div className="tabular-nums font-semibold t-small text-black dark:text-white">
               {formatMoney(p.sellingPriceDzd, language)}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
-              Achat: {formatMoney(p.buyingPriceDzd, language)}
-            </div>
+            {perms.canManageCatalogue && (
+              <div className="t-cap text-black/55 dark:text-white/55">
+                Achat: {formatMoney(p.buyingPriceDzd, language)}
+              </div>
+            )}
           </div>
         ),
       },
@@ -753,80 +900,84 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     <div className="space-y-6 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Boxes size={26} />}
-        title={isAr ? 'قطع الغيار والمشتريات' : isEn ? 'Parts & Purchasing' : 'Pièces & Achats'}
+        title={isAr ? 'قطع الغيار والبيع المباشر' : isEn ? 'Parts Counter & Stock' : 'Comptoir Pièces & Stock'}
         secondaryActions={
-          <AtriumButton
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              const target = activePart || parts[0];
-              setPoSupplierId(suppliers[0]?.id || '');
-              setPoQuantity('10');
-              setPoBlNumber('');
-              if (target) {
-                setPoPartId(target.id);
-                setPoUnitCost(target.buyingPriceDzd ? String(target.buyingPriceDzd) : '');
-              } else {
-                setPoUnitCost('');
-              }
-              setIsPoModalOpen(true);
-            }}
-            icon={<Package size={14} />}
-          >
-            {isAr ? 'طلبية مورد' : isEn ? 'Supplier PO' : 'Commande Fournisseur'}
-          </AtriumButton>
+          perms.canViewSuppliers ? (
+            <AtriumButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const target = activePart || parts[0];
+                setPoSupplierId(suppliers[0]?.id || '');
+                setPoQuantity('10');
+                setPoBlNumber('');
+                if (target) {
+                  setPoPartId(target.id);
+                  setPoUnitCost(target.buyingPriceDzd ? String(target.buyingPriceDzd) : '');
+                } else {
+                  setPoUnitCost('');
+                }
+                setIsPoModalOpen(true);
+              }}
+              icon={<Package size={14} />}
+            >
+              {isAr ? 'طلبية مورد' : isEn ? 'Supplier PO' : 'Commande Fournisseur'}
+            </AtriumButton>
+          ) : undefined
         }
-        primaryAction={{
-          label: isAr ? 'صنف جديد' : isEn ? 'New Part' : 'Nouvelle Référence',
-          icon: <Plus size={16} strokeWidth={2.5} />,
-          onClick: openCreateModal,
-        }}
+        primaryAction={
+          perms.canManageCatalogue
+            ? {
+                label: isAr ? 'صنف جديد' : isEn ? 'New Part' : 'Nouvelle Référence',
+                icon: <Plus size={16} strokeWidth={2.5} />,
+                onClick: openCreateModal,
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
         value={activePartsTab}
-        onValueChange={(v) => setActivePartsTab(v as 'catalog' | 'purchasing' | 'warranties')}
+        onValueChange={(v) => setActivePartsTab(v as 'caisse' | 'catalog' | 'purchasing' | 'warranties')}
         onTransitionSettle={partsTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام قطع الغيار' : isEn ? 'Parts Sections' : 'Sections Pièces & Achats'}
-        options={[
-          { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue', count: parts.length },
-          { value: 'purchasing', label: isAr ? 'الموردون والطلبيات' : isEn ? 'Suppliers & POs' : 'Achats & BL', count: purchaseOrders.length },
-          { value: 'warranties', label: isAr ? 'الضمانات' : isEn ? 'Warranties' : 'Garanties' },
-        ]}
+        options={partsTabOptions}
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr ? 'مؤشرات المستودع والقطع الحرجة' : isEn ? 'Inventory & Stock Alerts' : 'Niveaux de Stock & Approvisionnement'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'أصناف متوفرة بشكل طبيعي' : isEn ? 'Healthy Stock SKUs' : 'Références Conformes',
-          badgeText: isAr ? 'متوفرة' : isEn ? 'In Stock' : 'Stock OK',
-          count: normalStockCount,
-          isActive: categoryFilter === 'Healthy',
-          onToggle: () => setCategoryFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy')),
-          tone: 'emerald',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        secondaryCard={{
-          label: isAr ? 'قطع تحت حد الأمان' : isEn ? 'Low Stock Alerts' : 'Alertes Réapprovisionnement',
-          badgeText: isAr ? 'حرج' : isEn ? 'Low Stock' : 'Seuil Bas',
-          count: lowStockCount,
-          isActive: categoryFilter === 'LowStock',
-          onToggle: () => setCategoryFilter((prev) => (prev === 'LowStock' ? 'All' : 'LowStock')),
-          tone: 'terracotta',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        darkCard={{
-          label: isAr ? 'القيمة التقديرية للمخزون' : isEn ? 'Total Stock Valuation' : 'Valeur Estimée Stock',
-          badgeCount: totalStockUnits,
-          badgeSuffix: isAr ? ' وحدة' : ' u.',
-          valueCount: totalValuation,
-          valueSuffix: ' DA',
-          caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
-        }}
-      />
+      {displayPartsTab !== 'caisse' && (
+        <ScreenKpiBanner
+          heading={
+            isAr ? 'مؤشرات المستودع والقطع الحرجة' : isEn ? 'Inventory & Stock Alerts' : 'Niveaux de Stock & Approvisionnement'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'أصناف متوفرة بشكل طبيعي' : isEn ? 'Healthy Stock SKUs' : 'Références Conformes',
+            badgeText: isAr ? 'متوفرة' : isEn ? 'In Stock' : 'Stock OK',
+            count: normalStockCount,
+            isActive: categoryFilter === 'Healthy',
+            onToggle: () => setCategoryFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy')),
+            tone: 'emerald',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          secondaryCard={{
+            label: isAr ? 'قطع تحت حد الأمان' : isEn ? 'Low Stock Alerts' : 'Alertes Réapprovisionnement',
+            badgeText: isAr ? 'حرج' : isEn ? 'Low Stock' : 'Seuil Bas',
+            count: lowStockCount,
+            isActive: categoryFilter === 'LowStock',
+            onToggle: () => setCategoryFilter((prev) => (prev === 'LowStock' ? 'All' : 'LowStock')),
+            tone: 'terracotta',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          darkCard={{
+            label: isAr ? 'القيمة التقديرية للمخزون' : isEn ? 'Total Stock Valuation' : 'Valeur Estimée Stock',
+            badgeCount: totalStockUnits,
+            badgeSuffix: isAr ? ' وحدة' : ' u.',
+            valueCount: totalValuation,
+            valueSuffix: ' DA',
+            caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
+          }}
+        />
+      )}
 
       <TabTransitionPanel
         isSwitching={partsTabTransition.isSwitching}
@@ -834,7 +985,9 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         skeleton={
           <VerticalTabSkeleton
             preset={
-              activePartsTab === 'catalog'
+              activePartsTab === 'caisse'
+                ? 'kiosk'
+                : activePartsTab === 'catalog'
                 ? viewMode === 'grid'
                   ? 'collection_grid'
                   : 'collection_table'
@@ -843,10 +996,54 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           />
         }
       >
-      {displayPartsTab !== 'catalog' ? (
-        <AutoGaragePurchasingPanel mode={displayPartsTab} language={language} />
+      {displayPartsTab === 'caisse' && perms.canUseCaisse ? (
+        <BoutiqueCaissePanel
+          category="auto_garage"
+          catalogItems={garageCatalogItems}
+          perms={perms}
+          isActiveTab={displayPartsTab === 'caisse'}
+          customerOptionsOverride={garageCustomerOptions}
+          onInspectItem={(item) => {
+            const found = parts.find((p) => p.id === item.id);
+            if (found) {
+              setInspectedPart(found);
+              setActivePartsTab('catalog');
+            }
+          }}
+          onAfterSaleLines={(soldLines) => {
+            soldLines.forEach((line) => {
+              const target = parts.find((p) => p.id === line.item.id);
+              if (target) {
+                updatePart({
+                  ...target,
+                  stockQuantity: Math.max(0, target.stockQuantity - line.quantity),
+                });
+              }
+            });
+          }}
+          onAfterRefundLines={(refunded) => {
+            refunded.forEach((r) => {
+              const target = parts.find((p) => p.id === r.productId);
+              if (target) {
+                updatePart({
+                  ...target,
+                  stockQuantity: target.stockQuantity + r.quantity,
+                });
+              }
+            });
+          }}
+        />
+      ) : displayPartsTab !== 'catalog' && (displayPartsTab !== 'purchasing' || perms.canViewSuppliers) ? (
+        <AutoGaragePurchasingPanel mode={displayPartsTab === 'warranties' ? 'warranties' : 'purchasing'} language={language} />
       ) : (
       <ScreenPod>
+        {!perms.canManageCatalogue && (
+          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
+            <ShieldAlert size={15} className="text-[var(--brand-text,#BF431F)] shrink-0" />
+            <span>{boutiqueStrings.readOnlyBanner}</span>
+          </div>
+        )}
+
         <ScreenCollectionToolbar
           title={isAr ? 'كتالوج قطع الغيار' : isEn ? 'Spare Parts Catalog' : 'Catalogue Pièces de Rechange'}
           language={language}
@@ -901,31 +1098,35 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           }}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
-          bulkSecondaryAction={{
-            label: isAr ? 'إعادة طلب مجمّع' : 'Réassort groupé',
-            icon: <Plus size={14} />,
-            onClick: (ids) => {
-              const resolved = resolveBatchSelection(Array.from(ids), sortedParts, (p) => p.id, 200);
-              if (resolved.selectedItems.length === 0) {
-                showToast({
-                  type: 'warning',
-                  title: isAr ? 'لا توجد قطع محددة' : 'Aucune référence sélectionnée',
-                  message: isAr ? 'اختر قطعة غيار واحدة على الأقل.' : 'Sélectionnez au moins une référence de pièce.',
-                });
-                return;
-              }
-              const batchWarn = formatBatchSelectionWarning(resolved, language);
-              if (batchWarn) {
-                showToast({
-                  type: 'warning',
-                  title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
-                  message: batchWarn,
-                });
-              }
-              setBulkRestockParts(resolved.selectedItems);
-              setBulkRestockQty('5');
-            },
-          }}
+          bulkSecondaryAction={
+            perms.canManageCatalogue
+              ? {
+                  label: isAr ? 'إعادة طلب مجمّع' : 'Réassort groupé',
+                  icon: <Plus size={14} />,
+                  onClick: (ids) => {
+                    const resolved = resolveBatchSelection(Array.from(ids), sortedParts, (p) => p.id, 200);
+                    if (resolved.selectedItems.length === 0) {
+                      showToast({
+                        type: 'warning',
+                        title: isAr ? 'لا توجد قطع محددة' : 'Aucune référence sélectionnée',
+                        message: isAr ? 'اختر قطعة غيار واحدة على الأقل.' : 'Sélectionnez au moins une référence de pièce.',
+                      });
+                      return;
+                    }
+                    const batchWarn = formatBatchSelectionWarning(resolved, language);
+                    if (batchWarn) {
+                      showToast({
+                        type: 'warning',
+                        title: isAr ? 'تنبيه التحديد المجمّع' : isEn ? 'Partial Batch Selection' : 'Sélection partielle',
+                        message: batchWarn,
+                      });
+                    }
+                    setBulkRestockParts(resolved.selectedItems);
+                    setBulkRestockQty('5');
+                  },
+                }
+              : undefined
+          }
           bulkCustomActions={[
             {
               id: 'bulk-labels',
@@ -939,31 +1140,35 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               },
             },
           ]}
-          onBulkDelete={(ids) => {
-            const count = ids.size;
-            runUndoBatch(
-              {
-                operationType: 'bulk',
-                vertical: 'auto_garage',
-                affectedCount: count,
-                summary: pickLocalizedText(language, {
-                  fr: `${count} pièces retirées du stock`,
-                  en: `${count} spare parts deleted`,
-                  ar: `تم حذف ${count} قطع غيار`,
-                }),
-                toastTitle: pickLocalizedText(language, {
-                  fr: 'Magasin Pièces',
-                  en: 'Spare Parts',
-                  ar: 'مخزن القطع',
-                }),
-              },
-              () => {
-                ids.forEach((id) => deletePart(id));
-              }
-            );
-            setSelectedIds(new Set());
-            if (inspectedPart && ids.has(inspectedPart.id)) setInspectedPart(null);
-          }}
+          onBulkDelete={
+            perms.canManageCatalogue
+              ? (ids) => {
+                  const count = ids.size;
+                  runUndoBatch(
+                    {
+                      operationType: 'bulk',
+                      vertical: 'auto_garage',
+                      affectedCount: count,
+                      summary: pickLocalizedText(language, {
+                        fr: `${count} pièces retirées du stock`,
+                        en: `${count} spare parts deleted`,
+                        ar: `تم حذف ${count} قطع غيار`,
+                      }),
+                      toastTitle: pickLocalizedText(language, {
+                        fr: 'Magasin Pièces',
+                        en: 'Spare Parts',
+                        ar: 'مخزن القطع',
+                      }),
+                    },
+                    () => {
+                      ids.forEach((id) => deletePart(id));
+                    }
+                  );
+                  setSelectedIds(new Set());
+                  if (inspectedPart && ids.has(inspectedPart.id)) setInspectedPart(null);
+                }
+              : undefined
+          }
           isPinned={(p) => pinnedIds.has(p.id)}
           onTogglePin={handlePin}
           openItemId={activePart?.id || null}
@@ -978,22 +1183,27 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           getRowMeta={getRowMeta}
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
-          onEdit={openEditModal}
-          onDelete={handleDelete}
-          customActions={(p) => [
-            {
-              id: 'addStock',
-              label: isAr ? 'إضافة (+5)' : 'Réappro (+5)',
-              icon: <Plus size={14} />,
-              onClick: () => handleQuickAddStock(p),
-            },
-            {
-              id: 'label',
-              label: isAr ? 'ملصق' : 'Étiquette',
-              icon: <Tag size={14} />,
-              onClick: () => setLabelTargets([partToLabelTarget(p)]),
-            },
-          ]}
+          onEdit={perms.canManageCatalogue ? openEditModal : undefined}
+          onDelete={perms.canManageCatalogue ? handleDelete : undefined}
+          customActions={(p) => {
+            const list = [
+              {
+                id: 'label',
+                label: isAr ? 'ملصق' : 'Étiquette',
+                icon: <Tag size={14} />,
+                onClick: () => setLabelTargets([partToLabelTarget(p)]),
+              },
+            ];
+            if (perms.canManageCatalogue) {
+              list.unshift({
+                id: 'addStock',
+                label: isAr ? 'إضافة (+5)' : 'Réappro (+5)',
+                icon: <Plus size={14} />,
+                onClick: () => handleQuickAddStock(p),
+              });
+            }
+            return list;
+          }}
         />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1047,7 +1257,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         onTabChange={setActiveTab}
         onSelectItem={(item) => setInspectedPart(item)}
         onClose={() => setInspectedPart(null)}
-        onDelete={handleDelete}
+        onDelete={perms.canManageCatalogue ? handleDelete : undefined}
         holdToDelete
         renderBody={(part, tab) => {
           const isLow = part.stockQuantity <= part.minThreshold;
@@ -1065,13 +1275,17 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'الأسعار والهامش' : 'Tarification & Seuil'}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Prix Achat Fournisseur" value={formatMoney(part.buyingPriceDzd, language)} />
+                    {perms.canManageCatalogue && (
+                      <InspectorKeyValue label="Prix Achat Fournisseur" value={formatMoney(part.buyingPriceDzd, language)} />
+                    )}
                     <InspectorKeyValue label="Prix Vente Client" value={formatMoney(part.sellingPriceDzd, language)} tone="ok" />
-                    <InspectorKeyValue
-                      label="Marge Brute Unitaire"
-                      value={formatMoney(part.sellingPriceDzd - part.buyingPriceDzd, language)}
-                      tone="accent"
-                    />
+                    {perms.canManageCatalogue && (
+                      <InspectorKeyValue
+                        label="Marge Brute Unitaire"
+                        value={formatMoney(part.sellingPriceDzd - part.buyingPriceDzd, language)}
+                        tone="accent"
+                      />
+                    )}
                     <InspectorKeyValue label="Couverture Stock" value={`${part.stockQuantity} / ${part.minThreshold * 3} u.`} isLast />
                     <InspectorProgressBar percent={stockRatio} tone={isLow ? 'warn' : 'ok'} animateKey={part.id} />
                   </InspectorCard>
@@ -1108,25 +1322,33 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               <InspectorSection index={0} title={isAr ? 'إجراءات سريعة' : 'Actions rapides'}>
                 <InspectorQuickActions
                   actions={[
-                    {
-                      id: 'addStock',
-                      label: isAr ? '+5 مخزون' : '+5 Stock',
-                      icon: <Plus className="w-[18px] h-[18px]" />,
-                      primary: true,
-                      onClick: () => handleQuickAddStock(part),
-                    },
+                    ...(perms.canManageCatalogue
+                      ? [
+                          {
+                            id: 'addStock',
+                            label: isAr ? '+5 مخزون' : '+5 Stock',
+                            icon: <Plus className="w-[18px] h-[18px]" />,
+                            primary: true,
+                            onClick: () => handleQuickAddStock(part),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'label',
                       label: isAr ? 'ملصق' : 'Étiquette',
                       icon: <Tag className="w-[18px] h-[18px]" />,
                       onClick: () => setLabelTargets([partToLabelTarget(part)]),
                     },
-                    {
-                      id: 'edit',
-                      label: isAr ? 'تعديل' : 'Modifier',
-                      icon: <Edit className="w-[18px] h-[18px]" />,
-                      onClick: () => openEditModal(part),
-                    },
+                    ...(perms.canManageCatalogue
+                      ? [
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : 'Modifier',
+                            icon: <Edit className="w-[18px] h-[18px]" />,
+                            onClick: () => openEditModal(part),
+                          },
+                        ]
+                      : []),
                     {
                       id: 'pin',
                       label: pinnedIds.has(part.id) ? 'Désépingler' : 'Épingler',

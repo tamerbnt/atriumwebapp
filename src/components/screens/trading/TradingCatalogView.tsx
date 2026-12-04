@@ -5,16 +5,21 @@ import {
   Edit,
   Trash2,
   PackagePlus,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentProductsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentTradingPriceListsFromState,
+  selectCurrentRbacPermissionsFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { Product, TradingPriceList, TradingPriceListItem, TradingPriceTier } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
@@ -67,13 +72,33 @@ export const TradingCatalogView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { products, tradingPriceLists, currentBranch, currentBusinessConfig, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const {
+    account,
+    currentUser,
+    currentBusiness,
+    products,
+    tradingPriceLists,
+    currentBranch,
+    currentBusinessConfig,
+    branches,
+    activeTradingRole,
+    rbacMatrix,
+    isSyncing,
+    networkMode,
+    lastSyncedAt,
+    isSyncTimeout,
+  } = useAtriumSelector(
     (s) => ({
+      account: s.account,
+      currentUser: s.currentUser,
+      currentBusiness: selectCurrentBusinessFromState(s),
       products: selectCurrentProductsFromState(s),
       tradingPriceLists: selectCurrentTradingPriceListsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
+      activeTradingRole: s.activeTradingRole,
+      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -89,6 +114,19 @@ export const TradingCatalogView: React.FC = () => {
     deleteTradingPriceList,
     retryCloudSync,
   } = useAtriumActions();
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const perms = useMemo(
+    () =>
+      resolveBoutiquePermissions('trading_commercial', {
+        currentUser,
+        accountId: account?.id,
+        businessId: currentBusiness?.id,
+        branchId: currentBranch?.id,
+        activeTradingRole,
+        rbacMatrix,
+      }),
+    [currentUser, account?.id, currentBusiness?.id, currentBranch?.id, activeTradingRole, rbacMatrix]
+  );
   const configuredDefaultTva = currentBusinessConfig.defaultTvaRate ?? 19;
 
   const [activeTab, setActiveTab] = useState<CatalogTab>('products');
@@ -514,16 +552,20 @@ export const TradingCatalogView: React.FC = () => {
           </span>
         ),
       },
-      {
-        key: 'cost',
-        header: "Coût d'Achat HT",
-        width: '120px',
-        renderCell: (p) => (
-          <span className="tabular-nums t-cap text-black/55 dark:text-white/55">
-            {formatMoney(p.cost?.amount || p.costPrice || 0)}
-          </span>
-        ),
-      },
+      ...(perms.canManageCatalogue
+        ? [
+            {
+              key: 'cost',
+              header: "Coût d'Achat HT",
+              width: '120px',
+              renderCell: (p: Product) => (
+                <span className="tabular-nums t-cap text-black/55 dark:text-white/55">
+                  {formatMoney(p.cost?.amount || p.costPrice || 0)}
+                </span>
+              ),
+            },
+          ]
+        : []),
       ...(displayTab === 'products'
         ? [
             {
@@ -539,44 +581,48 @@ export const TradingCatalogView: React.FC = () => {
             },
           ]
         : []),
-      {
-        key: 'actions',
-        header: '',
-        width: '80px',
-        renderCell: (p) => (
-          <div className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleEdit(p);
-              }}
-              aria-label={t('action_edit', 'Modifier')}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
-            >
-              <Edit size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                deleteProduct(p.id);
-                if (selectedProduct?.id === p.id) setSelectedProduct(null);
-              }}
-              aria-label={t('action_delete', 'Supprimer')}
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
-            >
-              <Trash2 size={14} />
-            </button>
-          </div>
-        ),
-      },
+      ...(perms.canManageCatalogue
+        ? [
+            {
+              key: 'actions',
+              header: '',
+              width: '80px',
+              renderCell: (p: Product) => (
+                <div className="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit(p);
+                    }}
+                    aria-label={t('action_edit', 'Modifier')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                  >
+                    <Edit size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteProduct(p.id);
+                      if (selectedProduct?.id === p.id) setSelectedProduct(null);
+                    }}
+                    aria-label={t('action_delete', 'Supprimer')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ),
+            },
+          ]
+        : []),
     ],
-    [displayTab, isAr, isEn, branchesById, currentBranch, language, t, handleEdit, deleteProduct, selectedProduct?.id]
+    [displayTab, isAr, isEn, branchesById, currentBranch, language, t, handleEdit, deleteProduct, selectedProduct?.id, perms.canManageCatalogue]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -611,24 +657,28 @@ export const TradingCatalogView: React.FC = () => {
       <ScreenHeaderBar
         icon={<ShoppingBag size={22} />}
         title={t('trading_catalog_title', 'Catalogue')}
-        primaryAction={{
-          label:
-            activeTab === 'pricelists'
-              ? isAr
-                ? 'قائمة أسعار جديدة'
-                : isEn
-                ? 'New Price List'
-                : 'Nouveau Tarif'
-              : activeTab === 'products'
-              ? isAr
-                ? 'مادة جديدة'
-                : 'Nouvel Article'
-              : isAr
-              ? 'خدمة جديدة'
-              : 'Nouvelle Prestation',
-          icon: <Plus size={15} />,
-          onClick: handleOpenAdd,
-        }}
+        primaryAction={
+          perms.canManageCatalogue
+            ? {
+                label:
+                  activeTab === 'pricelists'
+                    ? isAr
+                      ? 'قائمة أسعار جديدة'
+                      : isEn
+                      ? 'New Price List'
+                      : 'Nouveau Tarif'
+                    : activeTab === 'products'
+                    ? isAr
+                      ? 'مادة جديدة'
+                      : 'Nouvel Article'
+                    : isAr
+                    ? 'خدمة جديدة'
+                    : 'Nouvelle Prestation',
+                icon: <Plus size={15} />,
+                onClick: handleOpenAdd,
+              }
+            : undefined
+        }
       />
 
       <ScreenKpiBanner
@@ -666,6 +716,12 @@ export const TradingCatalogView: React.FC = () => {
       />
 
       <ScreenPod>
+        {!perms.canManageCatalogue && (
+          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
+            <ShieldAlert size={15} className="text-[var(--brand-text,#BF431F)] shrink-0" />
+            <span>{boutiqueStrings.readOnlyBanner}</span>
+          </div>
+        )}
         <div className="mb-4">
           <BeadTabs
             value={activeTab}
@@ -739,9 +795,11 @@ export const TradingCatalogView: React.FC = () => {
                 <p className="t-cap text-black/55 dark:text-white/60">
                   {isAr ? 'أنشئ تعريفة حسب الفئة (جملة، VIP، موزع) وتواريخ الصلاحية.' : isEn ? 'Create effective-dated price lists by client tier (Wholesale, VIP, Distributor).' : 'Définissez vos tarifs par catégorie client (Gros, VIP, Distributeur) avec dates de validité.'}
                 </p>
-                <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenAddPriceList}>
-                  {isAr ? 'إنشاء قائمة أسعار' : isEn ? 'Create Price List' : 'Créer une Grille Tarifaire'}
-                </AtriumButton>
+                {perms.canManageCatalogue && (
+                  <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenAddPriceList}>
+                    {isAr ? 'إنشاء قائمة أسعار' : isEn ? 'Create Price List' : 'Créer une Grille Tarifaire'}
+                  </AtriumButton>
+                )}
               </div>
             ) : (
               <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
@@ -773,28 +831,30 @@ export const TradingCatalogView: React.FC = () => {
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleEditPriceList(pl)}
-                                aria-label={t('action_edit', 'Modifier')}
-                                data-sq="ctl-sm"
-                                data-sq-border="none"
-                                className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
-                              >
-                                <Edit size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteTradingPriceList(pl.id)}
-                                aria-label={t('action_delete', 'Supprimer')}
-                                data-sq="ctl-sm"
-                                data-sq-border="none"
-                                className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
+                            {perms.canManageCatalogue && (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditPriceList(pl)}
+                                  aria-label={t('action_edit', 'Modifier')}
+                                  data-sq="ctl-sm"
+                                  data-sq-border="none"
+                                  className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                                >
+                                  <Edit size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteTradingPriceList(pl.id)}
+                                  aria-label={t('action_delete', 'Supprimer')}
+                                  data-sq="ctl-sm"
+                                  data-sq-border="none"
+                                  className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -835,26 +895,30 @@ export const TradingCatalogView: React.FC = () => {
               return next;
             });
           }}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'trading_commercial',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف منتجات (${ids.size})`
-                  : isEn
-                  ? `Delete items (${ids.size})`
-                  : `Suppression articles (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteProduct(id));
-              }
-            );
-            setSelectedIds(new Set<string>());
-            if (selectedProduct && ids.has(selectedProduct.id)) setSelectedProduct(null);
-          }}
+          onBulkDelete={
+            perms.canManageCatalogue
+              ? (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'trading_commercial',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف منتجات (${ids.size})`
+                        : isEn
+                        ? `Delete items (${ids.size})`
+                        : `Suppression articles (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteProduct(id));
+                    }
+                  );
+                  setSelectedIds(new Set<string>());
+                  if (selectedProduct && ids.has(selectedProduct.id)) setSelectedProduct(null);
+                }
+              : undefined
+          }
           onItemClick={(p, el) => {
             setDrawerOpenerEl(el || null);
             setSelectedProduct(p);
@@ -863,17 +927,21 @@ export const TradingCatalogView: React.FC = () => {
             setDrawerOpenerEl(el || null);
             setSelectedProduct(p);
           }}
-          onEdit={(p) => handleEdit(p)}
-          onDelete={(p) => {
-            deleteProduct(p.id);
-            if (selectedProduct?.id === p.id) setSelectedProduct(null);
-          }}
+          onEdit={perms.canManageCatalogue ? (p) => handleEdit(p) : undefined}
+          onDelete={
+            perms.canManageCatalogue
+              ? (p) => {
+                  deleteProduct(p.id);
+                  if (selectedProduct?.id === p.id) setSelectedProduct(null);
+                }
+              : undefined
+          }
           getRowMeta={(p) => {
             const isSrv = p.unit === 'forfait' || p.category?.toLowerCase().includes('service');
             const isLow = !isSrv && (p.stockQuantity || 0) <= (p.reorderLevel || 10);
             const sale = p.price?.amount || 0;
-            const cost = p.cost?.amount || p.costPrice || 0;
-            const marginPct = sale > 0 ? Math.round(((sale - cost) / sale) * 100) : 0;
+            const cost = perms.canManageCatalogue ? p.cost?.amount || p.costPrice || 0 : 0;
+            const marginPct = sale > 0 && perms.canManageCatalogue ? Math.round(((sale - cost) / sale) * 100) : 0;
             const branchInfo = resolveRecordBranch(p, branchesById, currentBranch, language);
             return {
               title: p.name,
@@ -888,16 +956,19 @@ export const TradingCatalogView: React.FC = () => {
                 : `${p.stockQuantity || 0} ${p.unit || 'u'}`,
               statusVariant: isSrv ? 'info' : isLow ? 'warning' : 'active',
               metricPrimary: formatMoney(sale),
-              metricSecondary: `Marge ${marginPct}%`,
+              metricSecondary: perms.canManageCatalogue ? `Marge ${marginPct}%` : `TVA ${p.taxRate ?? 19}%`,
               branchName: branchInfo.name,
               isPinned: pinnedIds.has(p.id),
               notes: p.description,
-              detailCol1: { heading: 'Coût Achat HT', primaryText: formatMoney(cost) },
+              detailCol1: perms.canManageCatalogue
+                ? { heading: 'Coût Achat HT', primaryText: formatMoney(cost) }
+                : { heading: 'Réf. SKU', primaryText: p.sku || '--' },
               detailCol2: { heading: 'TVA', primaryText: `${p.taxRate ?? 19}%` },
               detailCol3: { heading: 'Unité', primaryText: p.unit || 'u' },
             };
           }}
           getFanActions={(p) => {
+            if (!perms.canManageCatalogue) return [];
             const actions = [];
             if (p.unit !== 'forfait') {
               actions.push({
@@ -928,6 +999,7 @@ export const TradingCatalogView: React.FC = () => {
             return actions;
           }}
           getDetailActions={(p) => {
+            if (!perms.canManageCatalogue) return [];
             const actions = [
               {
                 id: 'edit',
@@ -996,20 +1068,24 @@ export const TradingCatalogView: React.FC = () => {
         tabs={[
           { id: 'fiche', label: isAr ? 'البطاقة' : isEn ? 'Profile' : 'Fiche' },
           { id: 'stock', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stock' },
-          { id: 'marge', label: isAr ? 'الهامش' : isEn ? 'Margin' : 'Marge' },
+          ...(perms.canManageCatalogue ? [{ id: 'marge', label: isAr ? 'الهامش' : isEn ? 'Margin' : 'Marge' }] : []),
         ]}
         activeTab={drawerTab}
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
         onClose={() => setSelectedProduct(null)}
         onSelectItem={(p) => setSelectedProduct(p)}
-        onDelete={(p) => {
-          deleteProduct(p.id);
-          setSelectedProduct(null);
-        }}
+        onDelete={
+          perms.canManageCatalogue
+            ? (p) => {
+                deleteProduct(p.id);
+                setSelectedProduct(null);
+              }
+            : undefined
+        }
         holdToDelete
         renderBody={(prod, tab) => {
           const salePrice = prod.price?.amount || 0;
-          const costPrice = prod.cost?.amount || prod.costPrice || 0;
+          const costPrice = perms.canManageCatalogue ? prod.cost?.amount || prod.costPrice || 0 : 0;
           const unitMargin = salePrice - costPrice;
           const marginPercent = salePrice > 0 ? Math.round((unitMargin / salePrice) * 100) : 0;
           const isSrv = prod.unit === 'forfait';
@@ -1040,30 +1116,41 @@ export const TradingCatalogView: React.FC = () => {
                           tone={stockQty <= reorderLvl ? 'warn' : 'ok'}
                           animateKey={prod.id}
                         />
-                        <InspectorKeyValue
-                          label="Valorisation stock (HT)"
-                          value={formatMoney(stockQty * costPrice)}
-                          mono
-                          tone="accent"
-                          isLast
-                        />
+                        {perms.canManageCatalogue ? (
+                          <InspectorKeyValue
+                            label="Valorisation stock (HT)"
+                            value={formatMoney(stockQty * costPrice)}
+                            mono
+                            tone="accent"
+                            isLast
+                          />
+                        ) : (
+                          <InspectorKeyValue
+                            label="Seuil d'alerte"
+                            value={`${reorderLvl} ${prod.unit || 'u'}`}
+                            mono
+                            isLast
+                          />
+                        )}
                       </InspectorCard>
                     </InspectorSection>
-                    <InspectorSection index={1} title={isAr ? 'تزويد سريع' : 'Réapprovisionnement rapide'}>
-                      <InspectorWideButton
-                        label="+10 Stock immédiat"
-                        icon={<PackagePlus size={14} />}
-                        tone="accent"
-                        onClick={() => handleReplenishStock(prod, 10)}
-                      />
-                    </InspectorSection>
+                    {perms.canManageCatalogue && (
+                      <InspectorSection index={1} title={isAr ? 'تزويد سريع' : 'Réapprovisionnement rapide'}>
+                        <InspectorWideButton
+                          label="+10 Stock immédiat"
+                          icon={<PackagePlus size={14} />}
+                          tone="accent"
+                          onClick={() => handleReplenishStock(prod, 10)}
+                        />
+                      </InspectorSection>
+                    )}
                   </>
                 )}
               </div>
             );
           }
 
-          if (tab === 'marge') {
+          if (tab === 'marge' && perms.canManageCatalogue) {
             return (
               <div className="space-y-4">
                 <InspectorSection index={0} title={isAr ? 'تحليل الربحية' : 'Rentabilité unitaire'}>
@@ -1091,27 +1178,29 @@ export const TradingCatalogView: React.FC = () => {
 
           return (
             <div className="space-y-4">
-              <InspectorQuickActions
-                actions={[
-                  ...(isSrv
-                    ? []
-                    : [
-                        {
-                          id: 'replenish',
-                          label: '+10 Stock',
-                          icon: <PackagePlus size={15} />,
-                          primary: true,
-                          onClick: () => handleReplenishStock(prod, 10),
-                        },
-                      ]),
-                  {
-                    id: 'edit',
-                    label: t('action_edit', 'Modifier'),
-                    icon: <Edit size={15} />,
-                    onClick: () => handleEdit(prod),
-                  },
-                ]}
-              />
+              {perms.canManageCatalogue && (
+                <InspectorQuickActions
+                  actions={[
+                    ...(isSrv
+                      ? []
+                      : [
+                          {
+                            id: 'replenish',
+                            label: '+10 Stock',
+                            icon: <PackagePlus size={15} />,
+                            primary: true,
+                            onClick: () => handleReplenishStock(prod, 10),
+                          },
+                        ]),
+                    {
+                      id: 'edit',
+                      label: t('action_edit', 'Modifier'),
+                      icon: <Edit size={15} />,
+                      onClick: () => handleEdit(prod),
+                    },
+                  ]}
+                />
+              )}
               <InspectorSection index={0} title={isAr ? 'معلومات المادة' : 'Identité & Tarification'}>
                 <InspectorCard>
                   <InspectorKeyValue label="Référence SKU" value={prod.sku || 'SANS SKU'} mono copyText={prod.sku} />
@@ -1122,11 +1211,17 @@ export const TradingCatalogView: React.FC = () => {
                 </InspectorCard>
               </InspectorSection>
               <InspectorSection index={1} title={isAr ? 'الملاحظات الفنية' : 'Spécifications'}>
-                <InspectorNotesField
-                  value={prod.description || ''}
-                  onSave={handleSaveNotes}
-                  placeholder="Spécifications techniques..."
-                />
+                {perms.canManageCatalogue ? (
+                  <InspectorNotesField
+                    value={prod.description || ''}
+                    onSave={handleSaveNotes}
+                    placeholder="Spécifications techniques..."
+                  />
+                ) : (
+                  <InspectorCard>
+                    <InspectorKeyValue label="Notes" value={prod.description || '--'} isLast />
+                  </InspectorCard>
+                )}
               </InspectorSection>
             </div>
           );

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect, Suspense, lazy } from 'react';
 import {
   Plus,
   DoorOpen,
@@ -9,6 +9,10 @@ import {
   Power,
   AlertTriangle,
   Trash2,
+  ShoppingBag,
+  Boxes,
+  Truck,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   showToast,
@@ -22,8 +26,24 @@ import {
   selectCurrentRentalCoworkingSubscriptionsFromState,
   selectCurrentRentalRentersFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
+  selectCurrentMembersFromState,
+  selectCurrentProductsFromState,
+  selectCurrentRbacPermissionsFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { BoutiqueCaissePanel } from '../../shared/boutique/BoutiqueCaissePanel';
+import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
+import { getToneForKey } from '../../shared/boutique/ArticlesCatalogPanel';
+import type {
+  BoutiqueCatalogItem,
+  BoutiqueCustomerOption,
+} from '../../shared/boutique/boutiqueTypes';
+
+const loadFournisseursTab = () =>
+  import('../../shared/boutique/FournisseursTab').then((m) => ({ default: m.FournisseursTab }));
+const FournisseursTabLazy = lazy(loadFournisseursTab);
 import { runUndoBatch } from '../../../services/undoEngine';
 import {
   RentableUnit,
@@ -94,6 +114,9 @@ export const VenueInventoryView: React.FC = () => {
   const isFr = language === 'fr';
 
   const {
+    account,
+    currentUser,
+    currentBusiness,
     rentableUnits,
     rentalBookings,
     rentalPricingRules,
@@ -101,12 +124,19 @@ export const VenueInventoryView: React.FC = () => {
     rentalAssetLogs,
     rentalCoworkingSubscriptions,
     rentalRenters,
+    members,
+    products,
     currentBranch,
     branches,
+    activeRentalRole,
+    rbacMatrix,
     isSyncing,
     networkMode,
   } = useAtriumSelector(
     (s) => ({
+      account: s.account,
+      currentUser: s.currentUser,
+      currentBusiness: selectCurrentBusinessFromState(s),
       rentableUnits: selectCurrentRentableUnitsFromState(s),
       rentalBookings: selectCurrentRentalBookingsFromState(s),
       rentalPricingRules: selectCurrentRentalPricingRulesFromState(s),
@@ -114,8 +144,12 @@ export const VenueInventoryView: React.FC = () => {
       rentalAssetLogs: selectCurrentRentalAssetLogsFromState(s),
       rentalCoworkingSubscriptions: selectCurrentRentalCoworkingSubscriptionsFromState(s),
       rentalRenters: selectCurrentRentalRentersFromState(s),
+      members: selectCurrentMembersFromState(s),
+      products: selectCurrentProductsFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      activeRentalRole: s.activeRentalRole,
+      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
@@ -135,9 +169,146 @@ export const VenueInventoryView: React.FC = () => {
     retryCloudSync,
   } = useAtriumActions();
 
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const perms = useMemo(
+    () =>
+      resolveBoutiquePermissions('rental_booking', {
+        currentUser,
+        accountId: account?.id,
+        businessId: currentBusiness?.id,
+        branchId: currentBranch?.id,
+        activeRentalRole,
+        rbacMatrix,
+      }),
+    [
+      currentUser,
+      account?.id,
+      currentBusiness?.id,
+      currentBranch?.id,
+      activeRentalRole,
+      rbacMatrix,
+    ]
+  );
+
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
-    'catalog' | 'fleet' | 'gear' | 'coworking' | 'rules'
-  >('catalog');
+    'caisse' | 'catalog' | 'fournisseurs' | 'fleet' | 'gear' | 'coworking' | 'rules'
+  >(() => (perms.canUseCaisse ? 'caisse' : 'catalog'));
+
+  const workspaceTabOptions = useMemo(() => {
+    const maintenanceAlertCount =
+      rentableUnits.filter((u) => u.status === 'Maintenance').length +
+      products.filter((p) => p.stockQuantity <= (p.reorderLevel ?? 5)).length;
+    const opts: Array<{
+      value: 'caisse' | 'catalog' | 'fournisseurs' | 'fleet' | 'gear' | 'coworking' | 'rules';
+      label: string;
+      icon?: React.ReactNode;
+      count?: number;
+    }> = [];
+    if (perms.canUseCaisse) {
+      opts.push({
+        value: 'caisse',
+        label: boutiqueStrings.tabCaisse,
+        icon: <ShoppingBag size={15} />,
+      });
+    }
+    opts.push({
+      value: 'catalog',
+      label: boutiqueStrings.tabCatalogue,
+      icon: <Boxes size={15} />,
+      count: maintenanceAlertCount > 0 ? maintenanceAlertCount : undefined,
+    });
+    if (perms.canViewSuppliers) {
+      opts.push({
+        value: 'fournisseurs',
+        label: boutiqueStrings.tabSuppliers,
+        icon: <Truck size={15} />,
+      });
+    }
+    opts.push(
+      { value: 'fleet', label: t('venue_depth_tab_fleet') },
+      { value: 'gear', label: t('venue_depth_tab_gear') },
+      { value: 'coworking', label: t('venue_depth_tab_coworking') }
+    );
+    if (perms.canManageCatalogue || perms.isExecutive) {
+      opts.push({ value: 'rules', label: t('venue_depth_tab_rules') });
+    }
+    return opts;
+  }, [perms, rentableUnits, products, boutiqueStrings, t]);
+
+  useEffect(() => {
+    if (!workspaceTabOptions.some((o) => o.value === activeWorkspaceTab)) {
+      setActiveWorkspaceTab(workspaceTabOptions[0]?.value || 'catalog');
+    }
+  }, [workspaceTabOptions, activeWorkspaceTab]);
+
+  const venueCatalogItems: BoutiqueCatalogItem[] = useMemo(() => {
+    const unitItems: BoutiqueCatalogItem[] = rentableUnits.map((u) => ({
+      id: u.id,
+      kind: u.status === 'Maintenance' ? 'product' : 'service',
+      name: u.name,
+      sku: u.code,
+      barcode: u.serialNumber || u.plateNumber || u.code,
+      category: u.type,
+      priceDzd: u.hourlyRate || u.dailyRate || 0,
+      costDzd: 0,
+      stockQuantity: u.status === 'Maintenance' ? 0 : 1,
+      reorderLevel: 0,
+      unit: 'h',
+      branchId: u.branchId,
+      description: `${formatCurrencyAmount(u.hourlyRate, u.currency)}/h · ${formatCurrencyAmount(u.dailyRate, u.currency)}/j · ${u.capacity} pl.`,
+      isActive: u.status !== 'Maintenance',
+    }));
+    const productItems: BoutiqueCatalogItem[] = products.map((p) => ({
+      id: p.id,
+      kind: 'product',
+      name: p.name,
+      sku: p.sku || p.id.slice(-6).toUpperCase(),
+      barcode: p.barcode,
+      pluCode: p.pluCode,
+      category: p.category || 'Boutique',
+      priceDzd: p.price.amount,
+      costDzd: perms.canManageCatalogue ? p.costPrice ?? p.cost?.amount ?? 0 : 0,
+      stockQuantity: p.stockQuantity,
+      reorderLevel: p.reorderLevel ?? 5,
+      unit: p.unit,
+      taxRate: p.taxRate,
+      branchId: p.branchId,
+      description: p.description,
+      isActive: p.isActive !== false,
+      rawProduct: p,
+    }));
+    return [...unitItems, ...productItems];
+  }, [rentableUnits, products, perms.canManageCatalogue]);
+
+  const venueCustomerOptions: BoutiqueCustomerOption[] = useMemo(() => {
+    const out: BoutiqueCustomerOption[] = [];
+    const seen = new Set<string>();
+    rentalRenters.forEach((r) => {
+      if (seen.has(r.id)) return;
+      seen.add(r.id);
+      out.push({
+        id: r.id,
+        name: r.fullName,
+        subtitle: [r.companyName, r.phone].filter(Boolean).join(' · '),
+        mono: (r.fullName || 'L').charAt(0).toUpperCase(),
+        tone: getToneForKey(r.id),
+        phone: r.phone,
+      });
+    });
+    members.forEach((m) => {
+      if (seen.has(m.id)) return;
+      seen.add(m.id);
+      out.push({
+        id: m.id,
+        name: m.fullName,
+        subtitle: [m.membershipPlanName, m.phoneNumber].filter(Boolean).join(' · '),
+        mono: (m.fullName || 'C').charAt(0).toUpperCase(),
+        tone: getToneForKey(m.id),
+        phone: m.phoneNumber,
+      });
+    });
+    return out;
+  }, [rentalRenters, members]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('All');
@@ -798,62 +969,16 @@ export const VenueInventoryView: React.FC = () => {
       <ScreenHeaderBar
         icon={<DoorOpen size={22} />}
         title={t('venue_inv_title')}
-        primaryAction={{
-          label: t('venue_inv_btn_new_space'),
-          onClick: handleOpenAdd,
-          icon: <Plus size={16} strokeWidth={2.5} />,
-          dataAction: 'new-venue-space',
-        }}
-      />
-
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'سعة المرافق & أداء الحظيرة'
-            : isFr
-            ? 'Capacité des Espaces & Performance'
-            : 'Venue Capacity & Portfolio Performance'
+        primaryAction={
+          perms.canManageCatalogue
+            ? {
+                label: t('venue_inv_btn_new_space'),
+                onClick: handleOpenAdd,
+                icon: <Plus size={16} strokeWidth={2.5} />,
+                dataAction: 'new-venue-space',
+              }
+            : undefined
         }
-        language={language}
-        primaryCard={{
-          label: isAr
-            ? 'القاعات الجاهزة للاستغلال'
-            : isFr
-            ? 'Espaces Disponibles'
-            : 'Available Spaces',
-          badgeText: `${availableSpaces} / ${totalSpaces} ${isAr ? 'جاهزة' : isFr ? 'prêtes' : 'ready'}`,
-          count: availableSpaces,
-          tone: 'emerald',
-          isActive: statusFilter === 'Available',
-          onToggle: () =>
-            setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
-        }}
-        secondaryCard={{
-          label: isAr
-            ? 'طاقة الاستقبال الإجمالية'
-            : isFr
-            ? "Capacité d'Accueil Totale"
-            : 'Total Guest Capacity',
-          badgeText: isAr ? 'مقعد / ضيف' : isFr ? 'places' : 'seats',
-          count: totalCapacity,
-          tone: 'terracotta',
-          isActive: selectedTypeFilter === 'Hall',
-          onToggle: () => setSelectedTypeFilter((prev) => (prev === 'Hall' ? 'All' : 'Hall')),
-        }}
-        darkCard={{
-          label: isAr
-            ? 'متوسط السعر الساعي'
-            : isFr
-            ? 'Tarif Horaire Moyen'
-            : 'Average Hourly Rate',
-          badgeCount: totalSpaces,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
-          valueCount: averageHourlyRate,
-          valuePrefix: '',
-          formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
-          caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
-        }}
       />
 
       {/* 7.5 Vertical Modes & Configuration Switcher */}
@@ -861,15 +986,64 @@ export const VenueInventoryView: React.FC = () => {
         value={activeWorkspaceTab}
         onValueChange={(v) => setActiveWorkspaceTab(v as typeof activeWorkspaceTab)}
         onTransitionSettle={tabTransition.notifySettled}
+        onTabHover={(id) => {
+          if (id === 'fournisseurs') void loadFournisseursTab();
+        }}
         aria-label={isAr ? 'أقسام الأصول' : isFr ? 'Modes de location' : 'Rental workspace modes'}
-        options={[
-          { value: 'catalog', label: t('venue_depth_tab_catalog') },
-          { value: 'fleet', label: t('venue_depth_tab_fleet') },
-          { value: 'gear', label: t('venue_depth_tab_gear') },
-          { value: 'coworking', label: t('venue_depth_tab_coworking') },
-          { value: 'rules', label: t('venue_depth_tab_rules') },
-        ]}
+        options={workspaceTabOptions}
       />
+
+      {displayTab !== 'caisse' && (
+        <ScreenKpiBanner
+          heading={
+            isAr
+              ? 'سعة المرافق & أداء الحظيرة'
+              : isFr
+              ? 'Capacité des Espaces & Performance'
+              : 'Venue Capacity & Portfolio Performance'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr
+              ? 'القاعات الجاهزة للاستغلال'
+              : isFr
+              ? 'Espaces Disponibles'
+              : 'Available Spaces',
+            badgeText: `${availableSpaces} / ${totalSpaces} ${isAr ? 'جاهزة' : isFr ? 'prêtes' : 'ready'}`,
+            count: availableSpaces,
+            tone: 'emerald',
+            isActive: statusFilter === 'Available',
+            onToggle: () =>
+              setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
+          }}
+          secondaryCard={{
+            label: isAr
+              ? 'طاقة الاستقبال الإجمالية'
+              : isFr
+              ? "Capacité d'Accueil Totale"
+              : 'Total Guest Capacity',
+            badgeText: isAr ? 'مقعد / ضيف' : isFr ? 'places' : 'seats',
+            count: totalCapacity,
+            tone: 'terracotta',
+            isActive: selectedTypeFilter === 'Hall',
+            onToggle: () => setSelectedTypeFilter((prev) => (prev === 'Hall' ? 'All' : 'Hall')),
+          }}
+          darkCard={{
+            label: isAr
+              ? 'متوسط السعر الساعي'
+              : isFr
+              ? 'Tarif Horaire Moyen'
+              : 'Average Hourly Rate',
+            badgeCount: totalSpaces,
+            badgePrefix: '',
+            badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
+            valueCount: averageHourlyRate,
+            valuePrefix: '',
+            formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+            caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
+          }}
+        />
+      )}
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
@@ -877,7 +1051,11 @@ export const VenueInventoryView: React.FC = () => {
         skeleton={
           <VerticalTabSkeleton
             preset={
-              activeWorkspaceTab === 'catalog'
+              activeWorkspaceTab === 'caisse'
+                ? 'kiosk'
+                : activeWorkspaceTab === 'fournisseurs'
+                ? 'split_workspace'
+                : activeWorkspaceTab === 'catalog'
                 ? viewMode === 'grid'
                   ? 'collection_grid'
                   : 'collection_table'
@@ -888,8 +1066,41 @@ export const VenueInventoryView: React.FC = () => {
           />
         }
       >
+      {displayTab === 'caisse' && perms.canUseCaisse && (
+        <BoutiqueCaissePanel
+          category="rental_booking"
+          catalogItems={venueCatalogItems}
+          perms={perms}
+          isActiveTab={displayTab === 'caisse'}
+          customerOptionsOverride={venueCustomerOptions}
+          onInspectItem={(item) => {
+            const unit = rentableUnits.find((u) => u.id === item.id);
+            if (unit) {
+              setSelectedUnit(unit);
+              setActiveWorkspaceTab('catalog');
+            }
+          }}
+        />
+      )}
+
+      {displayTab === 'fournisseurs' && perms.canViewSuppliers && (
+        <Suspense fallback={<VerticalTabSkeleton preset="split_workspace" />}>
+          <FournisseursTabLazy
+            canManageSuppliers={perms.canManageSuppliers}
+            language={language}
+            strings={boutiqueStrings}
+          />
+        </Suspense>
+      )}
+
       {displayTab === 'catalog' && (
       <ScreenPod>
+        {!perms.canManageCatalogue && (
+          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
+            <ShieldAlert size={15} className="text-[var(--brand-text,#BF431F)] shrink-0" />
+            <span>{boutiqueStrings.readOnlyBanner}</span>
+          </div>
+        )}
         <ScreenCollectionToolbar
           title={
             isAr
@@ -958,7 +1169,7 @@ export const VenueInventoryView: React.FC = () => {
             setDrawerOpenerEl(el || null);
             setSelectedUnit(u);
           }}
-          onEdit={handleOpenEdit}
+          onEdit={perms.canManageCatalogue ? handleOpenEdit : undefined}
           pinnedIds={pinnedUnitIds}
           onPinToggle={(idOrItem) => {
             const id = typeof idOrItem === 'string' ? idOrItem : idOrItem.id;
@@ -969,54 +1180,66 @@ export const VenueInventoryView: React.FC = () => {
               return next;
             });
           }}
-          onDelete={(u) => {
-            deleteRentableUnit(u.id);
-            if (selectedUnit?.id === u.id) setSelectedUnit(null);
-          }}
+          onDelete={
+            perms.canManageCatalogue
+              ? (u) => {
+                  deleteRentableUnit(u.id);
+                  if (selectedUnit?.id === u.id) setSelectedUnit(null);
+                }
+              : undefined
+          }
           selectedIds={selectedUnitIds}
           onSelectionChange={setSelectedUnitIds}
-          bulkSecondaryAction={{
-            label: isAr ? 'تعيين كمتاحة' : isFr ? 'Rendre Disponible' : 'Mark Available',
-            icon: <Check size={13} />,
-            onClick: (ids: Set<string>) => {
-              if (ids.size === 0) return;
-              runUndoBatch(
-                {
-                  vertical: 'rental_booking',
-                  operationType: 'bulk',
-                  affectedCount: ids.size,
-                  summary: isAr
-                    ? `تفعيل فضاءات (${ids.size})`
-                    : isFr
-                    ? `Mise à disposition (${ids.size})`
-                    : `Mark spaces available (${ids.size})`,
-                },
-                () => {
-                  ids.forEach((id) => updateRentableUnit(id, { status: 'Available' }));
+          bulkSecondaryAction={
+            perms.canManageCatalogue
+              ? {
+                  label: isAr ? 'تعيين كمتاحة' : isFr ? 'Rendre Disponible' : 'Mark Available',
+                  icon: <Check size={13} />,
+                  onClick: (ids: Set<string>) => {
+                    if (ids.size === 0) return;
+                    runUndoBatch(
+                      {
+                        vertical: 'rental_booking',
+                        operationType: 'bulk',
+                        affectedCount: ids.size,
+                        summary: isAr
+                          ? `تفعيل فضاءات (${ids.size})`
+                          : isFr
+                          ? `Mise à disposition (${ids.size})`
+                          : `Mark spaces available (${ids.size})`,
+                      },
+                      () => {
+                        ids.forEach((id) => updateRentableUnit(id, { status: 'Available' }));
+                      }
+                    );
+                    setSelectedUnitIds(new Set<string>());
+                  },
                 }
-              );
-              setSelectedUnitIds(new Set<string>());
-            },
-          }}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'rental_booking',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف فضاءات (${ids.size})`
-                  : isFr
-                  ? `Suppression espaces (${ids.size})`
-                  : `Delete spaces (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteRentableUnit(id));
-              }
-            );
-            setSelectedUnitIds(new Set<string>());
-          }}
+              : undefined
+          }
+          onBulkDelete={
+            perms.canManageCatalogue
+              ? (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'rental_booking',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف فضاءات (${ids.size})`
+                        : isFr
+                        ? `Suppression espaces (${ids.size})`
+                        : `Delete spaces (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteRentableUnit(id));
+                    }
+                  );
+                  setSelectedUnitIds(new Set<string>());
+                }
+              : undefined
+          }
           getRowMeta={(unit) => {
             const bInfo = resolveRecordBranch(unit, branchesById, currentBranch, language);
             const localizedType =
@@ -1083,49 +1306,63 @@ export const VenueInventoryView: React.FC = () => {
               },
             };
           }}
-          getFanActions={(u) => [
-            {
-              id: 'book',
-              label: t('venue_btn_reserve'),
-              icon: <Calendar size={14} />,
-              onClick: () => {
-                setSelectedUnitForBooking(u.id);
-                setIsBookingModalOpen(true);
-              },
-            },
-            {
-              id: 'toggle',
-              label: isAr ? 'تبديل الحالة' : 'Statut',
-              icon: <Power size={14} />,
-              onClick: () => handleToggleStatus(u),
-            },
-            {
-              id: 'edit',
-              label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-              icon: <Edit2 size={14} />,
-              onClick: () => handleOpenEdit(u),
-            },
-          ]}
-          getDetailActions={(u) => [
-            {
-              id: 'book',
-              label: t('venue_reserve_space'),
-              icon: <Calendar size={13} />,
-              onClick: () => {
-                setSelectedUnitForBooking(u.id);
-                setIsBookingModalOpen(true);
-              },
-            },
-            {
-              id: 'toggle',
-              label: u.status,
-              icon: <Power size={13} />,
-              onClick: () => handleToggleStatus(u),
-            },
-          ]}
+          getFanActions={(u) => {
+            const actions = [];
+            if (!perms.isReadOnlyAuditor) {
+              actions.push({
+                id: 'book',
+                label: t('venue_btn_reserve'),
+                icon: <Calendar size={14} />,
+                onClick: () => {
+                  setSelectedUnitForBooking(u.id);
+                  setIsBookingModalOpen(true);
+                },
+              });
+            }
+            if (perms.canManageCatalogue) {
+              actions.push(
+                {
+                  id: 'toggle',
+                  label: isAr ? 'تبديل الحالة' : 'Statut',
+                  icon: <Power size={14} />,
+                  onClick: () => handleToggleStatus(u),
+                },
+                {
+                  id: 'edit',
+                  label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                  icon: <Edit2 size={14} />,
+                  onClick: () => handleOpenEdit(u),
+                }
+              );
+            }
+            return actions;
+          }}
+          getDetailActions={(u) => {
+            const actions = [];
+            if (!perms.isReadOnlyAuditor) {
+              actions.push({
+                id: 'book',
+                label: t('venue_reserve_space'),
+                icon: <Calendar size={13} />,
+                onClick: () => {
+                  setSelectedUnitForBooking(u.id);
+                  setIsBookingModalOpen(true);
+                },
+              });
+            }
+            if (perms.canManageCatalogue) {
+              actions.push({
+                id: 'toggle',
+                label: u.status,
+                icon: <Power size={13} />,
+                onClick: () => handleToggleStatus(u),
+              });
+            }
+            return actions;
+          }}
           emptyTitle={t('venue_no_spaces_filter')}
-          primaryActionLabel={t('venue_inv_btn_new_space')}
-          onAddFirstItem={handleOpenAdd}
+          primaryActionLabel={perms.canManageCatalogue ? t('venue_inv_btn_new_space') : undefined}
+          onAddFirstItem={perms.canManageCatalogue ? handleOpenAdd : undefined}
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
@@ -1143,18 +1380,20 @@ export const VenueInventoryView: React.FC = () => {
                 <h3 className="t-pod font-semibold text-black dark:text-white">
                   {t('venue_depth_tab_fleet')} ({vehicleUnits.length})
                 </h3>
-                <AtriumButton
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus size={14} />}
-                  onClick={() => {
-                    handleOpenAdd();
-                    setType('Vehicle');
-                    setCapacity('5');
-                  }}
-                >
-                  {t('venue_type_vehicle')}
-                </AtriumButton>
+                {perms.canManageCatalogue && (
+                  <AtriumButton
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus size={14} />}
+                    onClick={() => {
+                      handleOpenAdd();
+                      setType('Vehicle');
+                      setCapacity('5');
+                    }}
+                  >
+                    {t('venue_type_vehicle')}
+                  </AtriumButton>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {vehicleUnits.map((v) => {
@@ -1208,7 +1447,7 @@ export const VenueInventoryView: React.FC = () => {
                   </div>
                 )}
               </div>
-              {vehicleUnits.length > 0 && (
+              {!perms.isReadOnlyAuditor && vehicleUnits.length > 0 && (
                 <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl space-y-3">
                   <div className="t-small font-semibold text-black dark:text-white">
                     Log Fleet Inspection / Maintenance
@@ -1289,18 +1528,20 @@ export const VenueInventoryView: React.FC = () => {
                 <h3 className="t-pod font-semibold text-black dark:text-white">
                   {t('venue_depth_tab_gear')} ({gearUnits.length})
                 </h3>
-                <AtriumButton
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus size={14} />}
-                  onClick={() => {
-                    handleOpenAdd();
-                    setType('Gear');
-                    setCapacity('1');
-                  }}
-                >
-                  {t('venue_type_gear')}
-                </AtriumButton>
+                {perms.canManageCatalogue && (
+                  <AtriumButton
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus size={14} />}
+                    onClick={() => {
+                      handleOpenAdd();
+                      setType('Gear');
+                      setCapacity('1');
+                    }}
+                  >
+                    {t('venue_type_gear')}
+                  </AtriumButton>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {gearUnits.map((g) => {
@@ -1322,21 +1563,23 @@ export const VenueInventoryView: React.FC = () => {
                       </div>
                       <div className="flex justify-between text-black/65 dark:text-white/65">
                         <span>Damage ledger: {formatCurrencyAmount(avail.totalDamageChargesDzd, g.currency)}</span>
-                        <button
-                          type="button"
-                          className="text-[#d4522f] font-semibold cursor-pointer"
-                          onClick={() =>
-                            recordRentalAssetCheckLog({
-                              unitId: g.id,
-                              unitName: g.name,
-                              serialNumber: g.serialNumber,
-                              logType: avail.custodyState === 'checked_out' ? 'checkin' : 'checkout',
-                              conditionNotes: 'Custody swap',
-                            })
-                          }
-                        >
-                          Toggle Custody
-                        </button>
+                        {!perms.isReadOnlyAuditor && (
+                          <button
+                            type="button"
+                            className="text-[#d4522f] font-semibold cursor-pointer"
+                            onClick={() =>
+                              recordRentalAssetCheckLog({
+                                unitId: g.id,
+                                unitName: g.name,
+                                serialNumber: g.serialNumber,
+                                logType: avail.custodyState === 'checked_out' ? 'checkin' : 'checkout',
+                                conditionNotes: 'Custody swap',
+                              })
+                            }
+                          >
+                            Toggle Custody
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1358,6 +1601,7 @@ export const VenueInventoryView: React.FC = () => {
             <h3 className="t-pod font-semibold text-black dark:text-white">
               {t('venue_depth_tab_coworking')} ({rentalCoworkingSubscriptions.length})
             </h3>
+            {perms.canManageCatalogue && (
             <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <LabelSelect
                 label={t('venue_voucher_renter_name')}
@@ -1407,6 +1651,7 @@ export const VenueInventoryView: React.FC = () => {
                 Create Pass
               </AtriumButton>
             </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {rentalCoworkingSubscriptions.map((sub) => {
                 const check = evaluateCoworkingSubscriptionUsage(sub, 1);
@@ -1425,13 +1670,15 @@ export const VenueInventoryView: React.FC = () => {
                         {sub.usedHours}h / {sub.includedHours}h ({check.remainingHours}h left) · {sub.status}
                       </div>
                     </div>
-                    <AtriumButton
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => consumeRentalCoworkingHours(sub.id, 2)}
-                    >
-                      -2h Session
-                    </AtriumButton>
+                    {!perms.isReadOnlyAuditor && (
+                      <AtriumButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => consumeRentalCoworkingHours(sub.id, 2)}
+                      >
+                        -2h Session
+                      </AtriumButton>
+                    )}
                   </div>
                 );
               })}
@@ -1439,9 +1686,8 @@ export const VenueInventoryView: React.FC = () => {
           </div>
         </ScreenPod>
       )}
-      </TabTransitionPanel>
 
-      {displayTab === 'rules' && (
+      {displayTab === 'rules' && (perms.canManageCatalogue || perms.isExecutive) && (
         <ScreenPod>
           <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pb-16">
             <div className="space-y-4">
@@ -1537,19 +1783,22 @@ export const VenueInventoryView: React.FC = () => {
                   <div>
                     <strong className="text-black dark:text-white">{tpl.name}</strong> ({tpl.rentalMode})
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteRentalContractTemplate(tpl.id)}
-                    className="text-black/55 hover:text-red-500 cursor-pointer"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {perms.canManageCatalogue && (
+                    <button
+                      type="button"
+                      onClick={() => deleteRentalContractTemplate(tpl.id)}
+                      className="text-black/55 hover:text-red-500 cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
@@ -1600,7 +1849,7 @@ export const VenueInventoryView: React.FC = () => {
         onTabChange={(tab) => setDrawerTab(tab as DrawerTab)}
         onSelectItem={(u) => setSelectedUnit(u)}
         onClose={() => setSelectedUnit(null)}
-        onDelete={(u) => deleteRentableUnit(u.id)}
+        onDelete={perms.canManageCatalogue ? (u) => deleteRentableUnit(u.id) : undefined}
         holdToDelete
         renderBody={(unit, tab) => {
           const unitBookings = rentalBookings.filter((b) => b.unitId === unit.id);
@@ -1643,15 +1892,17 @@ export const VenueInventoryView: React.FC = () => {
                   )}
                 </InspectorSection>
 
-                <InspectorWideButton
-                  label={t('venue_reserve_space')}
-                  icon={<Calendar size={14} />}
-                  tone="accent"
-                  onClick={() => {
-                    setSelectedUnitForBooking(unit.id);
-                    setIsBookingModalOpen(true);
-                  }}
-                />
+                {!perms.isReadOnlyAuditor && (
+                  <InspectorWideButton
+                    label={t('venue_reserve_space')}
+                    icon={<Calendar size={14} />}
+                    tone="accent"
+                    onClick={() => {
+                      setSelectedUnitForBooking(unit.id);
+                      setIsBookingModalOpen(true);
+                    }}
+                  />
+                )}
               </div>
             );
           }
@@ -1686,32 +1937,42 @@ export const VenueInventoryView: React.FC = () => {
 
           return (
             <div className="space-y-4">
-              <InspectorQuickActions
-                actions={[
-                  {
-                    id: 'book',
-                    label: t('venue_btn_reserve'),
-                    icon: <Calendar size={15} />,
-                    primary: true,
-                    onClick: () => {
-                      setSelectedUnitForBooking(unit.id);
-                      setIsBookingModalOpen(true);
-                    },
-                  },
-                  {
-                    id: 'toggle',
-                    label: localizeStatus(unit.status, language),
-                    icon: <Power size={15} />,
-                    onClick: () => handleToggleStatus(unit),
-                  },
-                  {
-                    id: 'edit',
-                    label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
-                    icon: <Edit2 size={15} />,
-                    onClick: () => handleOpenEdit(unit),
-                  },
-                ]}
-              />
+              {(!perms.isReadOnlyAuditor || perms.canManageCatalogue) && (
+                <InspectorQuickActions
+                  actions={[
+                    ...(!perms.isReadOnlyAuditor
+                      ? [
+                          {
+                            id: 'book',
+                            label: t('venue_btn_reserve'),
+                            icon: <Calendar size={15} />,
+                            primary: true,
+                            onClick: () => {
+                              setSelectedUnitForBooking(unit.id);
+                              setIsBookingModalOpen(true);
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(perms.canManageCatalogue
+                      ? [
+                          {
+                            id: 'toggle',
+                            label: localizeStatus(unit.status, language),
+                            icon: <Power size={15} />,
+                            onClick: () => handleToggleStatus(unit),
+                          },
+                          {
+                            id: 'edit',
+                            label: isAr ? 'تعديل' : isFr ? 'Modifier' : 'Edit',
+                            icon: <Edit2 size={15} />,
+                            onClick: () => handleOpenEdit(unit),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              )}
 
               <InspectorSection index={0} title={isAr ? 'مواصفات القاعة' : 'Fiche technique'}>
                 <InspectorCard>
@@ -1738,15 +1999,25 @@ export const VenueInventoryView: React.FC = () => {
                 index={1}
                 title={isFr ? "Consignes d'accès & Entretien" : 'Access & Maintenance Notes'}
               >
-                <InspectorNotesField
-                  value={unit.description || ''}
-                  onSave={(val) => updateRentableUnit(unit.id, { description: val })}
-                  placeholder={
-                    isAr
-                      ? 'تعليمات التكييف، ترتيب الطاولات، مفاتيح...'
-                      : 'Consignes de climatisation, disposition des tables, clés des portes...'
-                  }
-                />
+                {perms.canManageCatalogue ? (
+                  <InspectorNotesField
+                    value={unit.description || ''}
+                    onSave={(val) => updateRentableUnit(unit.id, { description: val })}
+                    placeholder={
+                      isAr
+                        ? 'تعليمات التكييف، ترتيب الطاولات، مفاتيح...'
+                        : 'Consignes de climatisation, disposition des tables, clés des portes...'
+                    }
+                  />
+                ) : (
+                  <InspectorCard>
+                    <InspectorKeyValue
+                      label={isFr ? 'Notes' : 'Notes'}
+                      value={unit.description || '--'}
+                      isLast
+                    />
+                  </InspectorCard>
+                )}
               </InspectorSection>
             </div>
           );

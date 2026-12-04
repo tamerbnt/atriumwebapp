@@ -1,0 +1,533 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Percent,
+  Gift,
+  Pause,
+  RotateCcw,
+  FileText,
+  Hash,
+  Undo2,
+  Printer,
+  Banknote,
+  CreditCard,
+  Check,
+  Trash2,
+  LockOpen,
+} from 'lucide-react';
+import { AtriumButton } from '../../ui/AtriumButton';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import type {
+  BoutiqueHeldTicketLocal,
+  BoutiquePaymentMode,
+} from './boutiqueTypes';
+import type { BoutiqueStrings } from './boutiqueI18n';
+
+export interface ActionsPaymentPanelProps {
+  hasCartItems: boolean;
+  totalToPay: number;
+  ticketDiscountPct: number;
+  onChangeTicketDiscountPct: (pct: number) => void;
+  onGiveSelectedFree: () => void;
+  onHoldTicket: () => void;
+  heldTickets: BoutiqueHeldTicketLocal[];
+  onRecallHeldTicket: (heldId: string) => void;
+  onDeleteHeldTicket: (heldId: string) => void;
+  onOpenNoteModal: () => void;
+  onOpenQtyModal: () => void;
+  onOpenReturnModal: () => void;
+  onOpenPrintModal: () => void;
+  canSettleCash: boolean;
+  paymentMode: BoutiquePaymentMode;
+  onChangePaymentMode: (mode: BoutiquePaymentMode) => void;
+  supportExtendedMethods?: boolean;
+  hasBoundCustomer?: boolean;
+  customerWalletDzd?: number;
+  onOpenSplitModal?: () => void;
+  requiresCashSession?: boolean;
+  isCashSessionOpen?: boolean;
+  onOpenCashSession?: (openingFloatDzd: number) => void;
+  onCharge: (tenderedDzd: number, changeDueDzd: number) => void;
+  onSendOrderOnly?: () => void;
+  strings: BoutiqueStrings;
+}
+
+export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.memo(
+  ({
+    hasCartItems,
+    totalToPay,
+    ticketDiscountPct,
+    onChangeTicketDiscountPct,
+    onGiveSelectedFree,
+    onHoldTicket,
+    heldTickets,
+    onRecallHeldTicket,
+    onDeleteHeldTicket,
+    onOpenNoteModal,
+    onOpenQtyModal,
+    onOpenReturnModal,
+    onOpenPrintModal,
+    canSettleCash,
+    paymentMode,
+    onChangePaymentMode,
+    supportExtendedMethods = false,
+    hasBoundCustomer = false,
+    customerWalletDzd = 0,
+    onOpenSplitModal,
+    requiresCashSession = false,
+    isCashSessionOpen = true,
+    onOpenCashSession,
+    onCharge,
+    onSendOrderOnly,
+    strings,
+  }) => {
+    const [discDrawerOpen, setDiscDrawerOpen] = useState(false);
+    const [recallDrawerOpen, setRecallDrawerOpen] = useState(false);
+    const [tenderedInput, setTenderedInput] = useState('');
+    const [openingFloatInput, setOpeningFloatInput] = useState('5000');
+
+    const numericTendered = parseInt(tenderedInput, 10) || 0;
+    const changeDue = numericTendered >= totalToPay ? numericTendered - totalToPay : 0;
+
+    const quickCashOptions = useMemo(() => {
+      if (totalToPay <= 0) return [];
+      const candidates = [
+        totalToPay,
+        Math.ceil(totalToPay / 500) * 500,
+        Math.ceil(totalToPay / 1000) * 1000,
+        Math.ceil(totalToPay / 5000) * 5000,
+      ].filter((v) => v >= totalToPay && v > 0);
+      const unique = candidates.filter((v, idx) => candidates.indexOf(v) === idx).slice(0, 4);
+      return unique.map((v) => ({
+        value: v,
+        label: v === totalToPay ? strings.exactAmount : v.toLocaleString('fr-FR'),
+      }));
+    }, [totalToPay, strings.exactAmount]);
+
+    const isCashMode = paymentMode === 'Cash';
+    const isCibMode = paymentMode === 'Card';
+    const drawerBlocked = Boolean(requiresCashSession && !isCashSessionOpen && isCashMode);
+    const cashUnderTendered =
+      isCashMode && numericTendered > 0 && numericTendered < totalToPay;
+    const cantPay = !hasCartItems || totalToPay < 0 || cashUnderTendered || drawerBlocked;
+
+    const segmentedPrimaryValue = isCashMode ? 'Cash' : 'Card';
+
+    const handleRecallClick = () => {
+      if (heldTickets.length === 1 && !hasCartItems) {
+        onRecallHeldTicket(heldTickets[0].id);
+        return;
+      }
+      if (heldTickets.length > 0) {
+        setRecallDrawerOpen((prev) => !prev);
+      }
+    };
+
+    const handleCheckoutSubmit = () => {
+      if (!canSettleCash && onSendOrderOnly) {
+        onSendOrderOnly();
+        return;
+      }
+      const paid = isCashMode
+        ? numericTendered > 0
+          ? numericTendered
+          : totalToPay
+        : totalToPay;
+      onCharge(paid, isCashMode ? Math.max(0, paid - totalToPay) : 0);
+      setTenderedInput('');
+      setDiscDrawerOpen(false);
+    };
+
+    return (
+      <aside
+        aria-label={`${strings.actionsTitle} & ${strings.paymentTitle}`}
+        className="min-h-0 overflow-y-auto flex flex-col gap-3"
+        style={{ scrollbarWidth: 'none' }}
+      >
+        {/* 2x4 Actions Keypad Card */}
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] p-3.5 flex flex-col gap-2.5"
+        >
+          <span className="font-condensed font-semibold text-[13px] tracking-[0.14em] uppercase text-[var(--text-2)]">
+            {strings.actionsTitle}
+          </span>
+
+          {discDrawerOpen && (
+            <div className="p-2.5 rounded-[12px] bg-[var(--atr-bg)] border border-[var(--atr-line)] flex flex-col gap-2">
+              <small className="text-[12px] text-[var(--text-2)]">
+                {strings.ticketDiscountTitle}
+              </small>
+              <div className="flex flex-wrap gap-1.5">
+                {[5, 10, 15, 20].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    data-no-liquid="true"
+                    aria-pressed={ticketDiscountPct === v}
+                    onClick={() => onChangeTicketDiscountPct(ticketDiscountPct === v ? 0 : v)}
+                    className={`h-[32px] px-2.5 rounded-[9px] border text-[12.5px] font-medium cursor-pointer ${
+                      ticketDiscountPct === v
+                        ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                        : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+                    }`}
+                  >
+                    {v} %
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  aria-pressed={ticketDiscountPct === 0}
+                  onClick={() => onChangeTicketDiscountPct(0)}
+                  className={`h-[32px] px-2.5 rounded-[9px] border text-[12.5px] font-medium cursor-pointer ${
+                    ticketDiscountPct === 0
+                      ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                      : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border-[var(--atr-line)] text-[var(--text-1)]'
+                  }`}
+                >
+                  {strings.noDiscount}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {recallDrawerOpen && heldTickets.length > 0 && (
+            <div className="p-2.5 rounded-[12px] bg-[var(--atr-bg)] border border-[var(--atr-line)] flex flex-col gap-1.5 max-h-[180px] overflow-y-auto">
+              <small className="text-[12px] font-semibold text-[var(--text-2)]">
+                {strings.heldTicketsTitle}
+              </small>
+              {heldTickets.map((h) => (
+                <div
+                  key={h.id}
+                  className="flex items-center justify-between gap-2 p-2 rounded-[9px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border border-[var(--atr-line)]"
+                >
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    onClick={() => {
+                      onRecallHeldTicket(h.id);
+                      setRecallDrawerOpen(false);
+                    }}
+                    className="flex-1 text-start min-w-0 bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <span className="block text-[12.5px] font-semibold text-[var(--text-1)] truncate">
+                      {h.referenceName}
+                    </span>
+                    <span className="block text-[12px] text-[var(--text-2)] tabular-nums">
+                      {h.lines.reduce((s, l) => s + l.quantity, 0)} art.
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    aria-label={strings.discardTicket}
+                    onClick={() => onDeleteHeldTicket(h.id)}
+                    className="w-7 h-7 rounded-[7px] grid place-items-center text-[var(--atr-danger)] hover:bg-[var(--atr-soft)] cursor-pointer shrink-0"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 2x4 Grid */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-no-liquid="true"
+              aria-pressed={discDrawerOpen}
+              onClick={() => setDiscDrawerOpen((p) => !p)}
+              className={`h-[52px] px-2.5 rounded-[11px] border flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer transition-colors ${
+                discDrawerOpen || ticketDiscountPct > 0
+                  ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                  : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+              }`}
+            >
+              <span
+                className={`w-8 h-8 rounded-[9px] grid place-items-center shrink-0 ${
+                  discDrawerOpen || ticketDiscountPct > 0 ? 'bg-black/15' : 'bg-[var(--atr-soft)]'
+                }`}
+              >
+                <Percent size={16} />
+              </span>
+              <span className="truncate">{strings.actDiscount}</span>
+            </button>
+
+            <button
+              type="button"
+              data-no-liquid="true"
+              onClick={onGiveSelectedFree}
+              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Gift size={16} />
+              </span>
+              <span className="truncate">{strings.actFree}</span>
+            </button>
+
+            <button
+              type="button"
+              data-no-liquid="true"
+              disabled={!hasCartItems}
+              onClick={onHoldTicket}
+              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Pause size={16} />
+              </span>
+              <span className="truncate">{strings.actHold}</span>
+            </button>
+
+            <button
+              type="button"
+              data-no-liquid="true"
+              disabled={heldTickets.length === 0}
+              onClick={handleRecallClick}
+              className="relative h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <RotateCcw size={16} />
+              </span>
+              <span className="truncate">{strings.actRecall}</span>
+              {heldTickets.length > 0 && (
+                <span className="absolute -top-1.5 -end-1.5 min-w-[20px] h-[20px] px-1 rounded-[6px] bg-[var(--text-1)] text-[var(--atr-bg)] text-[12px] font-semibold leading-[20px] text-center tabular-nums">
+                  {heldTickets.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-no-liquid="true"
+              onClick={onOpenNoteModal}
+              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <FileText size={16} />
+              </span>
+              <span className="truncate">{strings.actNote}</span>
+            </button>
+
+            <button
+              type="button"
+              data-no-liquid="true"
+              onClick={onOpenQtyModal}
+              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Hash size={16} />
+              </span>
+              <span className="truncate">{strings.actQuantity}</span>
+            </button>
+
+            {canSettleCash && (
+              <button
+                type="button"
+                data-no-liquid="true"
+                onClick={onOpenReturnModal}
+                className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+              >
+                <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                  <Undo2 size={16} />
+                </span>
+                <span className="truncate">{strings.actReturn}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-no-liquid="true"
+              onClick={onOpenPrintModal}
+              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Printer size={16} />
+              </span>
+              <span className="truncate">{strings.actPrint}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Paiement Card */}
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] p-3.5 flex flex-col gap-2.5"
+        >
+          <span className="font-condensed font-semibold text-[13px] tracking-[0.14em] uppercase text-[var(--text-2)]">
+            {strings.paymentTitle}
+          </span>
+
+          {canSettleCash ? (
+            <>
+              <LiveSegmentedControl
+                size="md"
+                aria-label={strings.paymentTitle}
+                className="w-full grid grid-cols-2"
+                value={segmentedPrimaryValue}
+                onChange={(val) =>
+                  onChangePaymentMode(val === 'Card' ? 'Card' : 'Cash')
+                }
+                options={[
+                  {
+                    value: 'Cash',
+                    label: strings.payCash,
+                    icon: <Banknote size={15} />,
+                  },
+                  {
+                    value: 'Card',
+                    label: strings.payCib,
+                    icon: <CreditCard size={15} />,
+                  },
+                ]}
+              />
+
+              {supportExtendedMethods && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    onClick={() => onChangePaymentMode('BankTransfer')}
+                    className={`h-[30px] px-2 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
+                      paymentMode === 'BankTransfer'
+                        ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                        : 'bg-[var(--atr-bg)] border-[var(--atr-line)] text-[var(--text-2)] hover:text-[var(--text-1)]'
+                    }`}
+                  >
+                    {strings.payTransfer}
+                  </button>
+                  {hasBoundCustomer && (
+                    <button
+                      type="button"
+                      data-no-liquid="true"
+                      onClick={() => onChangePaymentMode('MemberBalance')}
+                      className={`h-[30px] px-2 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
+                        paymentMode === 'MemberBalance'
+                          ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                          : 'bg-[var(--atr-bg)] border-[var(--atr-line)] text-[var(--text-2)] hover:text-[var(--text-1)]'
+                      }`}
+                    >
+                      {strings.payWallet} ({customerWalletDzd.toLocaleString('fr-FR')})
+                    </button>
+                  )}
+                  {onOpenSplitModal && (
+                    <button
+                      type="button"
+                      data-no-liquid="true"
+                      disabled={!hasCartItems}
+                      onClick={onOpenSplitModal}
+                      className="h-[30px] px-2 rounded-[8px] border border-[var(--atr-line)] bg-[var(--atr-bg)] text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer disabled:opacity-45"
+                    >
+                      {strings.paySplit}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {drawerBlocked && onOpenCashSession && (
+                <div className="p-2.5 rounded-[11px] bg-[var(--wbg,rgba(232,179,63,0.18))] text-[var(--atr-warn,#8A5200)] dark:text-[#F0C25A] flex flex-col gap-2">
+                  <span className="text-[12px] font-semibold">
+                    {strings.drawerClosedWarning}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      value={openingFloatInput}
+                      onChange={(e) => setOpeningFloatInput(e.target.value)}
+                      placeholder={strings.openingFloatPlaceholder}
+                      className="flex-1 min-w-0 h-[34px] px-2.5 rounded-[8px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] text-[12.5px] font-mono text-[var(--text-1)]"
+                    />
+                    <button
+                      type="button"
+                      data-no-liquid="true"
+                      onClick={() =>
+                        onOpenCashSession(Math.max(0, Number(openingFloatInput) || 0))
+                      }
+                      className="h-[34px] px-2.5 rounded-[8px] bg-[var(--brand-fill,#C9461F)] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <LockOpen size={13} />
+                      <span>{strings.openDrawerBtn}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {isCashMode ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5 items-end">
+                    <label className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
+                      <span>{strings.receivedDzd}</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={tenderedInput}
+                        onChange={(e) =>
+                          setTenderedInput(e.target.value.replace(/\D/g, ''))
+                        }
+                        placeholder={String(totalToPay)}
+                        autoComplete="off"
+                        className="w-full h-[42px] px-3 rounded-[10px] border border-[var(--atr-line)] focus:border-[var(--brand-fill,#C9461F)] bg-[var(--atr-bg)] text-[14px] font-mono tabular-nums text-[var(--text-1)] outline-none"
+                      />
+                    </label>
+                    <div className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
+                      <span>{strings.changeDue}</span>
+                      <strong className="h-[42px] px-3 rounded-[10px] bg-[var(--atr-soft)] flex items-center text-[14px] font-mono tabular-nums text-[var(--text-1)]">
+                        {changeDue.toLocaleString('fr-FR')} DZD
+                      </strong>
+                    </div>
+                  </div>
+
+                  {quickCashOptions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {quickCashOptions.map((qa) => (
+                        <button
+                          key={qa.value}
+                          type="button"
+                          data-no-liquid="true"
+                          onClick={() => setTenderedInput(String(qa.value))}
+                          className="h-[34px] px-3 rounded-[9px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[12.5px] font-medium tabular-nums text-[var(--text-1)] cursor-pointer"
+                        >
+                          {qa.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : isCibMode ? (
+                <div className="p-3 rounded-[10px] bg-[var(--atr-soft)] text-[12.5px] text-[var(--text-2)]">
+                  {strings.cibPrompt}
+                </div>
+              ) : null}
+
+              <AtriumButton
+                variant="primary"
+                size="lg"
+                disabled={cantPay}
+                onClick={handleCheckoutSubmit}
+                icon={<Check size={18} />}
+                className="w-full !h-[54px] text-[15px] font-semibold"
+              >
+                {strings.chargeCta(totalToPay.toLocaleString('fr-FR'))}
+              </AtriumButton>
+            </>
+          ) : (
+            <AtriumButton
+              variant="primary"
+              size="lg"
+              disabled={!hasCartItems}
+              onClick={handleCheckoutSubmit}
+              icon={<Check size={18} />}
+              className="w-full !h-[54px] text-[15px] font-semibold"
+            >
+              {strings.sendToKitchenCta}
+            </AtriumButton>
+          )}
+        </div>
+      </aside>
+    );
+  }
+);
+ActionsPaymentPanel.displayName = 'ActionsPaymentPanel';

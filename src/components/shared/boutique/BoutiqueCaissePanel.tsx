@@ -1,0 +1,1204 @@
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import {
+  selectCurrentBranchFromState,
+  selectCurrentBusinessConfigFromState,
+  selectCurrentBusinessFromState,
+  selectCurrentMembersFromState,
+  selectCurrentParkedOrdersFromState,
+  selectCurrentPosCashSessionsFromState,
+  selectCurrentWmsNegativeStockPolicyFromState,
+  shallowEqualObjects,
+  showToast,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../../services/store';
+import type { RefundLineRequest } from '../../../utils/step6Persistence';
+import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
+import { extractAutoIdTokenFromInput } from '../../../utils/autoIdEngine';
+import { buildPosLineKey, parseScaleBarcodeOrPlu } from '../../../utils/posDepth';
+import type {
+  BusinessCategory,
+  ParkedOrder,
+  PosOrderChannel,
+  Product,
+  Sale,
+} from '../../../types/index';
+import { buildBranchesByIdMap, resolveRecordBranch } from '../../ui/kinetic';
+import { PinVerificationModal } from '../../modals/PinVerificationModal';
+import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { ArticlesCatalogPanel, getToneForKey } from './ArticlesCatalogPanel';
+import { TicketPanel } from './TicketPanel';
+import { ActionsPaymentPanel } from './ActionsPaymentPanel';
+import { getBoutiqueStrings } from './boutiqueI18n';
+import type {
+  BoutiqueCatalogItem,
+  BoutiqueCustomerOption,
+  BoutiqueHeldTicketLocal,
+  BoutiquePaymentMode,
+  BoutiqueReceiptSnapshot,
+  BoutiqueRolePermissions,
+  BoutiqueTicketLine,
+} from './boutiqueTypes';
+
+const TicketNoteModalLazy = lazy(() =>
+  import('./BoutiqueModals').then((m) => ({ default: m.TicketNoteModal }))
+);
+const TicketQuantityKeypadModalLazy = lazy(() =>
+  import('./BoutiqueModals').then((m) => ({ default: m.TicketQuantityKeypadModal }))
+);
+const RetourRefundModalLazy = lazy(() =>
+  import('./BoutiqueModals').then((m) => ({ default: m.RetourRefundModal }))
+);
+const ThermalReceiptModalLazy = lazy(() =>
+  import('./BoutiqueModals').then((m) => ({ default: m.ThermalReceiptModal }))
+);
+
+export interface BoutiqueCaisseInjectTrigger {
+  nonce: number;
+  line?: BoutiqueTicketLine;
+  lines?: BoutiqueTicketLine[];
+  customerId?: string;
+  note?: string;
+  replaceTicket?: boolean;
+}
+
+export interface BoutiqueCaissePanelProps {
+  category: BusinessCategory | string;
+  catalogItems: BoutiqueCatalogItem[];
+  perms: BoutiqueRolePermissions;
+  isActiveTab?: boolean;
+  customerOptionsOverride?: BoutiqueCustomerOption[];
+  onInspectItem?: (item: BoutiqueCatalogItem) => void;
+  onAfterSaleLines?: (lines: BoutiqueTicketLine[], sale: Sale | null) => void;
+  onAfterRefundLines?: (items: RefundLineRequest[]) => void;
+  extraRegisterHeaderSlot?: React.ReactNode;
+  extraArticlesToolbarSlot?: React.ReactNode;
+  extraTicketHeaderSlot?: React.ReactNode;
+  onOpenCustomItem?: () => void;
+  customItemLabel?: string;
+  supportExtendedMethods?: boolean;
+  requiresCashSession?: boolean;
+  onOpenSplitModal?: (args: {
+    lines: BoutiqueTicketLine[];
+    totalToPay: number;
+    subtotal: number;
+    discountAmount: number;
+    taxAmount: number;
+    customerId: string;
+    clearTicket: () => void;
+  }) => void;
+  resolveAddItem?: (
+    item: BoutiqueCatalogItem,
+    commit: (override?: Partial<BoutiqueTicketLine>) => void
+  ) => boolean;
+  onSaleCompleted?: (sale: Sale | null, receipt: BoutiqueReceiptSnapshot) => void;
+  onSendOrderOnly?: (
+    lines: BoutiqueTicketLine[],
+    customerId: string,
+    note: string,
+    clearTicket: () => void
+  ) => void;
+  orderChannel?: PosOrderChannel;
+  tableId?: string;
+  tableLabel?: string;
+  injectLineTrigger?: BoutiqueCaisseInjectTrigger | null;
+}
+
+export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
+  category,
+  catalogItems,
+  perms,
+  isActiveTab = true,
+  customerOptionsOverride,
+  onInspectItem,
+  onAfterSaleLines,
+  onAfterRefundLines,
+  extraRegisterHeaderSlot,
+  extraArticlesToolbarSlot,
+  extraTicketHeaderSlot,
+  onOpenCustomItem,
+  customItemLabel,
+  supportExtendedMethods = false,
+  requiresCashSession = false,
+  onOpenSplitModal,
+  resolveAddItem,
+  onSaleCompleted,
+  onSendOrderOnly,
+  orderChannel,
+  tableId,
+  tableLabel,
+  injectLineTrigger,
+}) => {
+  const {
+    account,
+    currentUser,
+    currentBusiness,
+    currentBusinessConfig,
+    currentBranch,
+    branches,
+    members,
+    parkedOrders,
+    pendingShopMemberId,
+    posCashSessions,
+    wmsNegativeStockPolicy,
+    language,
+    isRtl,
+  } = useAtriumSelector(
+    (s) => ({
+      account: s.account,
+      currentUser: s.currentUser,
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentBranch: selectCurrentBranchFromState(s),
+      branches: s.branches,
+      members: selectCurrentMembersFromState(s),
+      parkedOrders: selectCurrentParkedOrdersFromState(s),
+      pendingShopMemberId: s.pendingShopMemberId || null,
+      posCashSessions: selectCurrentPosCashSessionsFromState(s),
+      wmsNegativeStockPolicy: selectCurrentWmsNegativeStockPolicyFromState(s),
+      language: s.language,
+      isRtl: s.language === 'ar',
+    }),
+    shallowEqualObjects
+  );
+
+  const {
+    processSale,
+    refundSale,
+    parkOrder,
+    resumeParkedOrder,
+    deleteParkedOrder,
+    clearPendingShopMember,
+    openPosCashSession,
+  } = useAtriumActions();
+
+  const strings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const allowNegativeStock =
+    wmsNegativeStockPolicy === 'allow' || wmsNegativeStockPolicy === 'warn';
+  const defaultTvaRate = currentBusinessConfig?.defaultTvaRate ?? 0;
+
+  const itemsById = useMemo(() => {
+    const m = new Map<string, BoutiqueCatalogItem>();
+    catalogItems.forEach((it) => m.set(it.id, it));
+    return m;
+  }, [catalogItems]);
+
+  const barcodeSkuMap = useMemo(() => {
+    const m = new Map<string, BoutiqueCatalogItem>();
+    catalogItems.forEach((it) => {
+      if (it.sku) m.set(it.sku.trim().toLowerCase(), it);
+      if (it.barcode) m.set(it.barcode.trim().toLowerCase(), it);
+      if (it.pluCode) m.set(it.pluCode.trim().toLowerCase(), it);
+    });
+    return m;
+  }, [catalogItems]);
+
+  const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
+
+  const allCategories = useMemo(() => {
+    const map = new Map<string, number>();
+    catalogItems.forEach((it) => {
+      if (it.category) map.set(it.category, (map.get(it.category) || 0) + 1);
+    });
+    return Array.from(map.entries()).map(([value, count]) => ({
+      value,
+      label: value,
+      count,
+    }));
+  }, [catalogItems]);
+
+  const allBranches = useMemo(() => {
+    const map = new Map<string, number>();
+    catalogItems.forEach((it) => {
+      const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
+      map.set(bName, (map.get(bName) || 0) + 1);
+    });
+    return Array.from(map.entries()).map(([value, count]) => ({
+      value,
+      label: value,
+      count,
+    }));
+  }, [catalogItems, branchesById, currentBranch, language]);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [stockFilter, setStockFilter] = useState<'all' | 'ok' | 'low' | 'out'>('all');
+  const [branchFilter, setBranchFilter] = useState('All');
+
+  const visibleCatalogItems = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    return catalogItems.filter((it) => {
+      if (categoryFilter !== 'All' && it.category !== categoryFilter) return false;
+      if (branchFilter !== 'All') {
+        const bName = resolveRecordBranch(it, branchesById, currentBranch, language).name;
+        if (bName !== branchFilter) return false;
+      }
+      if (stockFilter !== 'all' && it.kind !== 'service') {
+        const isOut = it.stockQuantity <= 0;
+        const isLow = !isOut && it.stockQuantity <= (it.reorderLevel || 5);
+        if (stockFilter === 'out' && !isOut) return false;
+        if (stockFilter === 'low' && !isLow) return false;
+        if (stockFilter === 'ok' && (isOut || isLow)) return false;
+      }
+      if (q) {
+        return (
+          it.name.toLowerCase().includes(q) ||
+          it.sku.toLowerCase().includes(q) ||
+          (it.barcode && it.barcode.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    });
+  }, [
+    catalogItems,
+    deferredSearch,
+    categoryFilter,
+    branchFilter,
+    stockFilter,
+    branchesById,
+    currentBranch,
+    language,
+  ]);
+
+  const [ticketLines, setTicketLines] = useState<BoutiqueTicketLine[]>([]);
+  const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
+    () => pendingShopMemberId || ''
+  );
+  const [ticketDiscountPct, setTicketDiscountPct] = useState<number>(0);
+  const [ticketNote, setTicketNote] = useState<string>('');
+  const [paymentMode, setPaymentMode] = useState<BoutiquePaymentMode>('Cash');
+  const [ticketSeq, setTicketSeq] = useState<number>(142);
+
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+  const [isQtyModalOpen, setIsQtyModalOpen] = useState(false);
+  const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [lastReceipt, setLastReceipt] = useState<BoutiqueReceiptSnapshot | null>(null);
+  const [pendingPinAction, setPendingPinAction] = useState<(() => void) | null>(null);
+
+  const runSensitiveAction = useCallback(
+    (action: () => void) => {
+      if (perms.requiresPinForSensitive) {
+        setPendingPinAction(() => action);
+        return;
+      }
+      action();
+    },
+    [perms.requiresPinForSensitive]
+  );
+
+  useEffect(() => {
+    if (pendingShopMemberId) {
+      setSelectedCustomerId(pendingShopMemberId);
+      clearPendingShopMember();
+    }
+  }, [pendingShopMemberId, clearPendingShopMember]);
+
+  const lastInjectNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (injectLineTrigger && injectLineTrigger.nonce !== lastInjectNonceRef.current) {
+      lastInjectNonceRef.current = injectLineTrigger.nonce;
+      const incoming = injectLineTrigger.lines
+        ? injectLineTrigger.lines
+        : injectLineTrigger.line
+        ? [injectLineTrigger.line]
+        : [];
+      if (injectLineTrigger.replaceTicket) {
+        setTicketLines(incoming);
+      } else if (incoming.length > 0) {
+        setTicketLines((prev) => [...prev, ...incoming]);
+      }
+      if (injectLineTrigger.customerId !== undefined) {
+        setSelectedCustomerId(injectLineTrigger.customerId);
+      }
+      if (injectLineTrigger.note !== undefined) {
+        setTicketNote(injectLineTrigger.note);
+      }
+      if (incoming[0]) {
+        setSelectedLineKey(incoming[0].lineKey);
+      }
+    }
+  }, [injectLineTrigger]);
+
+  const customerOptions: BoutiqueCustomerOption[] = useMemo(() => {
+    if (customerOptionsOverride && customerOptionsOverride.length > 0) {
+      return customerOptionsOverride;
+    }
+    return members.map((m) => ({
+      id: m.id,
+      name: m.fullName,
+      subtitle:
+        [m.membershipPlanName, m.phoneNumber, m.status].filter(Boolean).join(' · ') ||
+        m.email,
+      mono: (m.fullName || 'C').trim().charAt(0).toUpperCase(),
+      tone: getToneForKey(m.id),
+      phone: m.phoneNumber,
+    }));
+  }, [customerOptionsOverride, members]);
+
+  const cartQuantitiesByItemId = useMemo(() => {
+    const m = new Map<string, number>();
+    ticketLines.forEach((l) => {
+      m.set(l.item.id, (m.get(l.item.id) || 0) + l.quantity);
+    });
+    return m;
+  }, [ticketLines]);
+
+  const selectedItemId = useMemo(() => {
+    if (!selectedLineKey) return null;
+    return ticketLines.find((l) => l.lineKey === selectedLineKey)?.item.id || null;
+  }, [ticketLines, selectedLineKey]);
+
+  const { grossSubtotal, allDiscountAmount, taxAmount, totalToPay } = useMemo(() => {
+    let gross = 0;
+    let lineDisc = 0;
+    let taxSum = 0;
+
+    ticketLines.forEach((l) => {
+      const unitP =
+        l.unitPriceOverride ??
+        Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
+      const g = unitP * l.quantity;
+      const pctD = Math.round((g * (l.lineDiscountPct || 0)) / 100);
+      const fixD = l.lineDiscountFixedDzd || 0;
+      const lineNet = Math.max(0, g - pctD - fixD);
+      gross += g;
+      lineDisc += pctD + fixD;
+      const tRate = l.item.taxRate ?? defaultTvaRate;
+      if (tRate > 0) {
+        taxSum += Math.round((lineNet * tRate) / (100 + tRate));
+      }
+    });
+
+    const netAfterLines = Math.max(0, gross - lineDisc);
+    const ticketDisc = Math.round((netAfterLines * (ticketDiscountPct || 0)) / 100);
+    const finalTotal = Math.max(0, netAfterLines - ticketDisc);
+
+    return {
+      grossSubtotal: gross,
+      allDiscountAmount: lineDisc + ticketDisc,
+      taxAmount: taxSum,
+      totalToPay: finalTotal,
+    };
+  }, [ticketLines, ticketDiscountPct, defaultTvaRate]);
+
+  const appendTicketLine = useCallback(
+    (item: BoutiqueCatalogItem, override?: Partial<BoutiqueTicketLine>) => {
+      const lineKey =
+        override?.lineKey ||
+        buildPosLineKey({
+          productId: item.id,
+          variantId: override?.variantId,
+          modifiers: override?.modifiers,
+          pluCode: override?.pluCode || item.pluCode,
+        });
+
+      setTicketLines((prev) => {
+        const existingIdx = prev.findIndex((l) => l.lineKey === lineKey);
+        if (existingIdx >= 0) {
+          const next = [...prev];
+          const cur = next[existingIdx];
+          const addQty = override?.quantity ?? 1;
+          const totalForProduct = prev
+            .filter((x) => x.item.id === item.id)
+            .reduce((s, x) => s + x.quantity, 0);
+          if (
+            item.kind !== 'service' &&
+            !allowNegativeStock &&
+            totalForProduct + addQty > item.stockQuantity
+          ) {
+            return prev;
+          }
+          next[existingIdx] = { ...cur, quantity: cur.quantity + addQty };
+          return next;
+        }
+        return [
+          ...prev,
+          {
+            lineKey,
+            item,
+            quantity: override?.quantity ?? 1,
+            lineDiscountPct: override?.lineDiscountPct ?? 0,
+            lineDiscountFixedDzd: override?.lineDiscountFixedDzd,
+            variantId: override?.variantId,
+            variantLabel: override?.variantLabel,
+            modifiers: override?.modifiers,
+            modifiersUnitDeltaDzd: override?.modifiersUnitDeltaDzd,
+            unitPriceOverride: override?.unitPriceOverride,
+            weightKg: override?.weightKg,
+            pluCode: override?.pluCode,
+            notes: override?.notes,
+          },
+        ];
+      });
+      setSelectedLineKey(lineKey);
+    },
+    [allowNegativeStock]
+  );
+
+  const handleAddItemById = useCallback(
+    (itemId: string) => {
+      const it = itemsById.get(itemId);
+      if (!it) return;
+      if (it.kind !== 'service' && !allowNegativeStock && it.stockQuantity <= 0) return;
+
+      if (resolveAddItem) {
+        const handled = resolveAddItem(it, (override) => appendTicketLine(it, override));
+        if (handled) return;
+      }
+      appendTicketLine(it);
+    },
+    [itemsById, allowNegativeStock, resolveAddItem, appendTicketLine]
+  );
+
+  const handleScanLookup = useCallback(
+    (rawInput: string) => {
+      const cleaned = extractAutoIdTokenFromInput(rawInput).trim().toLowerCase();
+      if (!cleaned) return;
+      const scaleParsed = parseScaleBarcodeOrPlu(cleaned);
+      const key = scaleParsed?.pluCode ? scaleParsed.pluCode.toLowerCase() : cleaned;
+      const hit = barcodeSkuMap.get(key) || barcodeSkuMap.get(cleaned);
+      if (hit) {
+        if (scaleParsed?.weightKg) {
+          appendTicketLine(hit, {
+            quantity: scaleParsed.weightKg,
+            weightKg: scaleParsed.weightKg,
+            pluCode: scaleParsed.pluCode,
+          });
+        } else {
+          handleAddItemById(hit.id);
+        }
+        setSearchQuery('');
+      }
+    },
+    [barcodeSkuMap, appendTicketLine, handleAddItemById]
+  );
+
+  useEffect(() => {
+    if (catalogItems.length === 0) return;
+    registerScanLookupEntries(
+      catalogItems.map((it) => ({
+        keys: [it.sku, it.barcode, it.pluCode, it.id],
+        hit: {
+          kind: 'product',
+          id: it.id,
+          vertical: category,
+          label: it.name,
+          subtitle: it.sku,
+          tokenValue: it.barcode || it.sku,
+        },
+      }))
+    );
+  }, [catalogItems, category]);
+
+  useEffect(() => {
+    return subscribeScanBus((ev) => {
+      if (!isActiveTab || !perms.canUseCaisse) return false;
+      const hit =
+        (ev.lookupHit?.id && itemsById.get(ev.lookupHit.id)) ||
+        barcodeSkuMap.get(ev.raw.trim().toLowerCase());
+      if (hit) {
+        handleAddItemById(hit.id);
+        return true;
+      }
+      return false;
+    });
+  }, [isActiveTab, perms.canUseCaisse, itemsById, barcodeSkuMap, handleAddItemById]);
+
+  const clearTicket = useCallback(() => {
+    setTicketLines([]);
+    setSelectedLineKey(null);
+    setTicketDiscountPct(0);
+    setTicketNote('');
+  }, []);
+
+  const handleStepLineQty = useCallback(
+    (lineKey: string, delta: number) => {
+      setTicketLines((prev) => {
+        const idx = prev.findIndex((l) => l.lineKey === lineKey);
+        if (idx < 0) return prev;
+        const target = prev[idx];
+        const nextQty = target.quantity + delta;
+        if (nextQty <= 0) {
+          return prev.filter((l) => l.lineKey !== lineKey);
+        }
+        if (
+          delta > 0 &&
+          target.item.kind !== 'service' &&
+          !allowNegativeStock &&
+          nextQty > target.item.stockQuantity
+        ) {
+          return prev;
+        }
+        const copy = [...prev];
+        copy[idx] = { ...target, quantity: nextQty };
+        return copy;
+      });
+    },
+    [allowNegativeStock]
+  );
+
+  const handleToggleDiscount10 = useCallback((lineKey: string) => {
+    setTicketLines((prev) =>
+      prev.map((l) =>
+        l.lineKey === lineKey
+          ? { ...l, lineDiscountPct: l.lineDiscountPct === 10 ? 0 : 10, lineDiscountFixedDzd: 0 }
+          : l
+      )
+    );
+  }, []);
+
+  const handleToggleLineFree = useCallback(
+    (lineKey: string) => {
+      const target = ticketLines.find((l) => l.lineKey === lineKey);
+      if (!target) return;
+      const willMakeFree = target.lineDiscountPct !== 100;
+      const apply = () => {
+        setTicketLines((prev) =>
+          prev.map((l) =>
+            l.lineKey === lineKey
+              ? { ...l, lineDiscountPct: willMakeFree ? 100 : 0, lineDiscountFixedDzd: 0 }
+              : l
+          )
+        );
+      };
+      if (willMakeFree) runSensitiveAction(apply);
+      else apply();
+    },
+    [ticketLines, runSensitiveAction]
+  );
+
+  const handleRemoveLine = useCallback((lineKey: string) => {
+    setTicketLines((prev) => prev.filter((l) => l.lineKey !== lineKey));
+    setSelectedLineKey((prev) => (prev === lineKey ? null : prev));
+  }, []);
+
+  const handleGiveSelectedFree = useCallback(() => {
+    if (!selectedLineKey || !ticketLines.some((l) => l.lineKey === selectedLineKey)) {
+      showToast({
+        type: 'info',
+        title: strings.actFree,
+        message: strings.pickLineFirst,
+      });
+      return;
+    }
+    runSensitiveAction(() => {
+      setTicketLines((prev) =>
+        prev.map((l) =>
+          l.lineKey === selectedLineKey
+            ? { ...l, lineDiscountPct: 100, lineDiscountFixedDzd: 0 }
+            : l
+        )
+      );
+    });
+  }, [selectedLineKey, ticketLines, strings, runSensitiveAction]);
+
+  const handleChangeTicketDiscountPct = useCallback(
+    (pct: number) => {
+      if (pct > 10) {
+        runSensitiveAction(() => setTicketDiscountPct(pct));
+      } else {
+        setTicketDiscountPct(pct);
+      }
+    },
+    [runSensitiveAction]
+  );
+
+  const heldTickets: BoutiqueHeldTicketLocal[] = useMemo(
+    () =>
+      (parkedOrders || []).map((po: ParkedOrder) => ({
+        id: po.id,
+        referenceName: po.referenceName || po.customerName || `#${po.id.slice(-4)}`,
+        customerId: po.customerId || '',
+        ticketDiscountPct: 0,
+        note: po.notes || '',
+        createdAt: po.createdAt,
+        lines: (po.items || []).map((it, idx) => {
+          const liveItem = itemsById.get(it.productId) || {
+            id: it.productId,
+            kind: 'product' as const,
+            name: it.productName,
+            sku: it.barcode || 'HELD',
+            category: 'General',
+            priceDzd: it.unitPrice,
+            costDzd: it.costPrice || 0,
+            stockQuantity: 99,
+            reorderLevel: 0,
+            isActive: true,
+          };
+          return {
+            lineKey:
+              buildPosLineKey({
+                productId: it.productId,
+                variantId: it.variantId,
+                modifiers: it.modifiers,
+                pluCode: it.pluCode,
+              }) + `_${idx}`,
+            item: liveItem,
+            quantity: it.quantity,
+            lineDiscountPct: 0,
+            lineDiscountFixedDzd: it.discount || 0,
+            variantId: it.variantId,
+            variantLabel: it.variantLabel,
+            modifiers: it.modifiers,
+            modifiersUnitDeltaDzd: it.modifiersUnitDeltaDzd,
+            notes: it.notes,
+          };
+        }),
+      })),
+    [parkedOrders, itemsById]
+  );
+
+  const handleHoldTicket = useCallback(() => {
+    if (ticketLines.length === 0) return;
+    const cust = customerOptions.find((c) => c.id === selectedCustomerId);
+    parkOrder({
+      referenceName: cust
+        ? `${cust.name} (${ticketLines.length})`
+        : `Ticket #${String(ticketSeq).padStart(4, '0')}`,
+      customerId: selectedCustomerId || undefined,
+      customerName: cust?.name || strings.walkInTitle,
+      customerPhone: cust?.phone,
+      subtotal: grossSubtotal,
+      discount: allDiscountAmount,
+      totalAmount: totalToPay,
+      notes: ticketNote || undefined,
+      items: ticketLines.map((l) => {
+        const unitP =
+          l.unitPriceOverride ??
+          Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
+        const g = unitP * l.quantity;
+        const discDzd =
+          Math.round((g * (l.lineDiscountPct || 0)) / 100) +
+          (l.lineDiscountFixedDzd || 0);
+        return {
+          productId: l.item.id,
+          productName: l.item.name,
+          quantity: l.quantity,
+          unitPrice: unitP,
+          totalPrice: Math.max(0, g - discDzd),
+          costPrice: l.item.costDzd,
+          barcode: l.item.barcode || l.item.sku,
+          unit: l.item.unit,
+          discount: discDzd,
+          variantId: l.variantId,
+          variantLabel: l.variantLabel,
+          modifiers: l.modifiers,
+          modifiersUnitDeltaDzd: l.modifiersUnitDeltaDzd,
+          weightKg: l.weightKg,
+          pluCode: l.pluCode,
+          notes: l.notes,
+        };
+      }),
+    });
+    clearTicket();
+    setSelectedCustomerId('');
+    showToast({
+      type: 'info',
+      title: strings.actHold,
+      message: strings.ticketHeldToast,
+    });
+  }, [
+    ticketLines,
+    customerOptions,
+    selectedCustomerId,
+    ticketSeq,
+    strings,
+    grossSubtotal,
+    allDiscountAmount,
+    totalToPay,
+    ticketNote,
+    parkOrder,
+    clearTicket,
+  ]);
+
+  const handleRecallHeldTicket = useCallback(
+    (heldId: string) => {
+      if (ticketLines.length > 0) {
+        showToast({
+          type: 'warning',
+          title: strings.actRecall,
+          message: strings.busyTicketHoldFirst,
+        });
+        return;
+      }
+      const resumed = resumeParkedOrder(heldId);
+      if (!resumed) return;
+      const rebuilt: BoutiqueTicketLine[] = (resumed.items || []).map((it) => {
+        const liveItem: BoutiqueCatalogItem = itemsById.get(it.productId) || {
+          id: it.productId,
+          kind: 'product',
+          name: it.productName,
+          sku: it.barcode || 'HELD',
+          category: 'General',
+          priceDzd: it.unitPrice,
+          costDzd: it.costPrice || 0,
+          stockQuantity: 99,
+          reorderLevel: 0,
+          isActive: true,
+        };
+        return {
+          lineKey: buildPosLineKey({
+            productId: it.productId,
+            variantId: it.variantId,
+            modifiers: it.modifiers,
+            pluCode: it.pluCode,
+          }),
+          item: liveItem,
+          quantity: it.quantity,
+          lineDiscountPct: 0,
+          lineDiscountFixedDzd: it.discount || 0,
+          variantId: it.variantId,
+          variantLabel: it.variantLabel,
+          modifiers: it.modifiers,
+          modifiersUnitDeltaDzd: it.modifiersUnitDeltaDzd,
+          notes: it.notes,
+        };
+      });
+      setTicketLines(rebuilt);
+      setSelectedCustomerId(resumed.customerId || '');
+      setTicketNote(resumed.notes || '');
+      setSelectedLineKey(rebuilt[0]?.lineKey || null);
+    },
+    [ticketLines.length, strings, resumeParkedOrder, itemsById]
+  );
+
+  const openCashSession = useMemo(
+    () => posCashSessions.find((cs) => cs.status === 'open') || null,
+    [posCashSessions]
+  );
+
+  const buildSnapshotFromDraft = useCallback(
+    (tendered = totalToPay, change = 0): BoutiqueReceiptSnapshot => {
+      const cust = customerOptions.find((c) => c.id === selectedCustomerId);
+      return {
+        id: `rcpt_${Date.now()}`,
+        ticketNo: String(ticketSeq).padStart(4, '0'),
+        createdAt: new Date().toISOString(),
+        customerName: cust?.name || strings.walkInTitle,
+        customerPhone: cust?.phone,
+        paymentMethod: paymentMode,
+        amountTendered: paymentMode === 'Cash' ? tendered : undefined,
+        changeGiven: paymentMode === 'Cash' ? change : undefined,
+        subtotal: grossSubtotal,
+        discountAmount: allDiscountAmount,
+        taxAmount,
+        totalAmount: totalToPay,
+        note: ticketNote || undefined,
+        cashierName: currentUser?.fullName || undefined,
+        orderChannel,
+        tableLabel,
+        items: ticketLines.map((l) => {
+          const unitP =
+            l.unitPriceOverride ??
+            Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
+          const g = unitP * l.quantity;
+          const pctD = Math.round((g * (l.lineDiscountPct || 0)) / 100);
+          const net = Math.max(0, g - pctD - (l.lineDiscountFixedDzd || 0));
+          return {
+            productName: l.item.name,
+            quantity: l.quantity,
+            unitPrice: unitP,
+            totalPrice: net,
+            variantLabel: l.variantLabel,
+            discountLabel:
+              l.lineDiscountPct === 100
+                ? strings.freeItem
+                : l.lineDiscountPct > 0
+                ? `−${l.lineDiscountPct}%`
+                : undefined,
+          };
+        }),
+      };
+    },
+    [
+      totalToPay,
+      customerOptions,
+      selectedCustomerId,
+      ticketSeq,
+      strings,
+      paymentMode,
+      grossSubtotal,
+      allDiscountAmount,
+      taxAmount,
+      ticketNote,
+      currentUser?.fullName,
+      orderChannel,
+      tableLabel,
+      ticketLines,
+    ]
+  );
+
+  const handleCharge = useCallback(
+    (tenderedDzd: number, changeDueDzd: number) => {
+      if (ticketLines.length === 0) return;
+      const cust = customerOptions.find((c) => c.id === selectedCustomerId);
+      const soldSnapshotLines = [...ticketLines];
+
+      const saleItems = ticketLines.map((l) => {
+        const productObj: Product = l.item.rawProduct || {
+          id: l.item.id,
+          tenantId: account?.id || '',
+          facilityId: currentBranch.id,
+          name: l.item.name,
+          description: l.item.description || l.item.category,
+          price: { amount: l.item.priceDzd, currency: 'DZD' },
+          cost: { amount: l.item.costDzd, currency: 'DZD' },
+          costPrice: l.item.costDzd,
+          stockQuantity: l.item.kind === 'service' ? 9999 : l.item.stockQuantity,
+          sku: l.item.sku,
+          category: l.item.category,
+          reorderLevel: l.item.reorderLevel,
+          isActive: true,
+          isPinned: false,
+        };
+        const unitP =
+          l.unitPriceOverride ??
+          Math.max(0, l.item.priceDzd + (l.modifiersUnitDeltaDzd || 0));
+        const g = unitP * l.quantity;
+        const lineDiscDzd =
+          Math.round((g * (l.lineDiscountPct || 0)) / 100) +
+          (l.lineDiscountFixedDzd || 0);
+
+        return {
+          product: productObj,
+          quantity: l.quantity,
+          discount: lineDiscDzd,
+          notes: l.notes,
+          variantId: l.variantId,
+          variantLabel: l.variantLabel,
+          unitPriceOverride: l.unitPriceOverride,
+          modifiers: l.modifiers,
+          modifiersUnitDeltaDzd: l.modifiersUnitDeltaDzd,
+          weightKg: l.weightKg,
+          pluCode: l.pluCode,
+        };
+      });
+
+      const ticketDiscountDzd = Math.max(
+        0,
+        allDiscountAmount -
+          saleItems.reduce((s, it) => s + Number(it.discount || 0), 0)
+      );
+
+      const sale = processSale(
+        saleItems,
+        paymentMode,
+        selectedCustomerId || undefined,
+        ticketNote || undefined,
+        {
+          subtotal: grossSubtotal,
+          discount: ticketDiscountDzd,
+          discountAmount: ticketDiscountDzd,
+          taxAmount,
+          amountTendered: paymentMode === 'Cash' ? tenderedDzd : totalToPay,
+          changeGiven: paymentMode === 'Cash' ? changeDueDzd : 0,
+          cashierName: currentUser?.fullName || 'Caisse',
+          customerPhone: cust?.phone,
+          customerName: cust?.name || strings.walkInTitle,
+          orderChannel,
+          tableId,
+          tableLabel,
+        }
+      );
+
+      onAfterSaleLines?.(soldSnapshotLines, sale);
+
+      const receipt = buildSnapshotFromDraft(tenderedDzd, changeDueDzd);
+      setLastReceipt(receipt);
+      setTicketSeq((n) => n + 1);
+      clearTicket();
+      setSelectedCustomerId('');
+      onSaleCompleted?.(sale, receipt);
+      showToast({
+        type: 'success',
+        title: strings.saleRecordedToast,
+        message: `${receipt.totalAmount.toLocaleString('fr-FR')} DZD`,
+      });
+    },
+    [
+      ticketLines,
+      customerOptions,
+      selectedCustomerId,
+      account?.id,
+      currentBranch.id,
+      allDiscountAmount,
+      processSale,
+      paymentMode,
+      ticketNote,
+      grossSubtotal,
+      taxAmount,
+      totalToPay,
+      currentUser?.fullName,
+      strings,
+      orderChannel,
+      tableId,
+      tableLabel,
+      onAfterSaleLines,
+      buildSnapshotFromDraft,
+      clearTicket,
+      onSaleCompleted,
+    ]
+  );
+
+  const selectedLine = useMemo(
+    () => ticketLines.find((l) => l.lineKey === selectedLineKey) || null,
+    [ticketLines, selectedLineKey]
+  );
+
+  return (
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="flex flex-col gap-3">
+      {extraRegisterHeaderSlot}
+
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_360px] min-[1101px]:grid-cols-[minmax(0,1fr)_360px_270px] min-[1281px]:grid-cols-[minmax(0,1fr)_400px_292px] gap-4 lg:h-[calc(100vh-205px)] min-h-[580px]">
+        <ArticlesCatalogPanel
+          items={visibleCatalogItems}
+          allCategories={allCategories}
+          allBranches={allBranches}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onScanSubmit={handleScanLookup}
+          onOpenScanner={() => setIsScannerOpen(true)}
+          categoryFilter={categoryFilter}
+          onCategoryFilterChange={setCategoryFilter}
+          stockFilter={stockFilter}
+          onStockFilterChange={setStockFilter}
+          branchFilter={branchFilter}
+          onBranchFilterChange={setBranchFilter}
+          cartQuantitiesByItemId={cartQuantitiesByItemId}
+          selectedItemId={selectedItemId}
+          allowNegativeStock={allowNegativeStock}
+          onAddItem={handleAddItemById}
+          onInspectItem={(itemId) => {
+            const it = itemsById.get(itemId);
+            if (it && onInspectItem) {
+              onInspectItem(it);
+            }
+          }}
+          onOpenCustomItem={onOpenCustomItem}
+          customItemLabel={customItemLabel}
+          extraToolbarSlot={extraArticlesToolbarSlot}
+          language={language}
+          strings={strings}
+        />
+
+        <TicketPanel
+          ticketNo={String(ticketSeq).padStart(4, '0')}
+          lines={ticketLines}
+          selectedLineKey={selectedLineKey}
+          onSelectLine={(lk) =>
+            setSelectedLineKey((prev) => (prev === lk ? null : lk))
+          }
+          onStepLineQty={handleStepLineQty}
+          onToggleLineDiscount10={handleToggleDiscount10}
+          onToggleLineFree={handleToggleLineFree}
+          onRemoveLine={handleRemoveLine}
+          onClearCart={clearTicket}
+          customers={customerOptions}
+          selectedCustomerId={selectedCustomerId}
+          onSelectCustomer={setSelectedCustomerId}
+          grossSubtotal={grossSubtotal}
+          allDiscountAmount={allDiscountAmount}
+          taxAmount={taxAmount}
+          totalToPay={totalToPay}
+          ticketNote={ticketNote}
+          extraTicketHeaderSlot={extraTicketHeaderSlot}
+          strings={strings}
+        />
+
+        <div className="md:col-span-2 min-[1101px]:col-span-1 min-h-0 flex flex-col">
+          <ActionsPaymentPanel
+            hasCartItems={ticketLines.length > 0}
+            totalToPay={totalToPay}
+            ticketDiscountPct={ticketDiscountPct}
+            onChangeTicketDiscountPct={handleChangeTicketDiscountPct}
+            onGiveSelectedFree={handleGiveSelectedFree}
+            onHoldTicket={handleHoldTicket}
+            heldTickets={heldTickets}
+            onRecallHeldTicket={handleRecallHeldTicket}
+            onDeleteHeldTicket={deleteParkedOrder}
+            onOpenNoteModal={() => setIsNoteModalOpen(true)}
+            onOpenQtyModal={() => {
+              if (!selectedLine) {
+                showToast({
+                  type: 'info',
+                  title: strings.actQuantity,
+                  message: strings.pickLineFirst,
+                });
+                return;
+              }
+              setIsQtyModalOpen(true);
+            }}
+            onOpenReturnModal={() =>
+              runSensitiveAction(() => setIsReturnModalOpen(true))
+            }
+            onOpenPrintModal={() => {
+              if (ticketLines.length > 0) {
+                setLastReceipt(buildSnapshotFromDraft());
+              }
+              if (ticketLines.length > 0 || lastReceipt) {
+                setIsPrintModalOpen(true);
+              }
+            }}
+            canSettleCash={perms.canSettleCash}
+            paymentMode={paymentMode}
+            onChangePaymentMode={setPaymentMode}
+            supportExtendedMethods={supportExtendedMethods}
+            hasBoundCustomer={Boolean(selectedCustomerId)}
+            onOpenSplitModal={
+              onOpenSplitModal
+                ? () =>
+                    onOpenSplitModal({
+                      lines: ticketLines,
+                      totalToPay,
+                      subtotal: grossSubtotal,
+                      discountAmount: allDiscountAmount,
+                      taxAmount,
+                      customerId: selectedCustomerId,
+                      clearTicket,
+                    })
+                : undefined
+            }
+            requiresCashSession={requiresCashSession}
+            isCashSessionOpen={Boolean(openCashSession)}
+            onOpenCashSession={(floatDzd) =>
+              openPosCashSession({
+                openingFloatCentimes: Math.round(floatDzd * 100),
+                notes: 'Opened from Caisse',
+              })
+            }
+            onCharge={handleCharge}
+            onSendOrderOnly={
+              onSendOrderOnly
+                ? () =>
+                    onSendOrderOnly(
+                      ticketLines,
+                      selectedCustomerId,
+                      ticketNote,
+                      clearTicket
+                    )
+                : undefined
+            }
+            strings={strings}
+          />
+        </div>
+      </div>
+
+      {ticketLines.length > 0 && perms.canSettleCash && (
+        <div className="md:hidden fixed bottom-0 inset-x-0 z-30 h-[62px] px-4 bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-t border-[var(--atr-line)] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[12px] text-[var(--text-2)]">
+              {strings.ticketTitle} · {ticketLines.reduce((s, l) => s + l.quantity, 0)} art.
+            </div>
+            <div className="font-condensed font-bold text-[22px] leading-none tabular-nums text-[var(--text-1)]">
+              {totalToPay.toLocaleString('fr-FR')} DZD
+            </div>
+          </div>
+          <button
+            type="button"
+            data-no-liquid="true"
+            onClick={() => handleCharge(totalToPay, 0)}
+            className="h-[42px] px-4 rounded-[11px] bg-[var(--brand-fill,#C9461F)] text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <CheckCircle2 size={16} />
+            <span>{strings.chargeCta(totalToPay.toLocaleString('fr-FR'))}</span>
+          </button>
+        </div>
+      )}
+
+      <Suspense fallback={null}>
+        {isNoteModalOpen && (
+          <TicketNoteModalLazy
+            isOpen={isNoteModalOpen}
+            initialNote={ticketNote}
+            onClose={() => setIsNoteModalOpen(false)}
+            onSave={setTicketNote}
+            strings={strings}
+          />
+        )}
+
+        {isQtyModalOpen && selectedLine && (
+          <TicketQuantityKeypadModalLazy
+            isOpen={isQtyModalOpen}
+            itemName={selectedLine.item.name}
+            initialQty={selectedLine.quantity}
+            maxQty={
+              selectedLine.item.kind === 'service' || allowNegativeStock
+                ? undefined
+                : selectedLine.item.stockQuantity
+            }
+            onClose={() => setIsQtyModalOpen(false)}
+            onApply={(newQty) => {
+              setTicketLines((prev) =>
+                prev.map((l) =>
+                  l.lineKey === selectedLine.lineKey ? { ...l, quantity: newQty } : l
+                )
+              );
+            }}
+            strings={strings}
+          />
+        )}
+
+        {isReturnModalOpen && (
+          <RetourRefundModalLazy
+            isOpen={isReturnModalOpen}
+            onClose={() => setIsReturnModalOpen(false)}
+            onRefundSale={(saleId: string, reason: string, items: RefundLineRequest[]) => {
+              const res = refundSale(saleId, reason, items);
+              onAfterRefundLines?.(items);
+              return res;
+            }}
+            strings={strings}
+          />
+        )}
+
+        {isPrintModalOpen && (
+          <ThermalReceiptModalLazy
+            isOpen={isPrintModalOpen}
+            receipt={lastReceipt}
+            branchName={currentBranch.name}
+            businessName={currentBusiness?.name || account?.fullName || 'Atrium'}
+            onClose={() => setIsPrintModalOpen(false)}
+            strings={strings}
+          />
+        )}
+      </Suspense>
+
+      {isScannerOpen && (
+        <UniversalCameraScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onScanCaptured={(ev) => {
+            handleScanLookup(ev.raw);
+            setIsScannerOpen(false);
+          }}
+        />
+      )}
+
+      <PinVerificationModal
+        isOpen={Boolean(pendingPinAction)}
+        onClose={() => setPendingPinAction(null)}
+        onSuccess={() => {
+          const fn = pendingPinAction;
+          setPendingPinAction(null);
+          fn?.();
+        }}
+        title={strings.pinRequiredTitle}
+        description={strings.pinRequiredDesc}
+      />
+    </div>
+  );
+};

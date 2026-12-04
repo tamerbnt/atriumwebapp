@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   FileText,
   Plus,
@@ -11,6 +11,7 @@ import {
   X,
   CheckCircle,
   Layers,
+  ShoppingBag,
 } from 'lucide-react';
 import {
   showToast,
@@ -19,11 +20,23 @@ import {
   selectCurrentCommercialDocsFromState,
   selectCurrentUnifiedDocumentsFromState,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
+  selectCurrentMembersFromState,
+  selectCurrentProductsFromState,
+  selectCurrentRbacPermissionsFromState,
   selectCurrentTradingDeliveryRoundsFromState,
   selectCurrentB2bClientsFromState,
   selectCurrentStaffFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { BoutiqueCaissePanel } from '../../shared/boutique/BoutiqueCaissePanel';
+import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
+import { getToneForKey } from '../../shared/boutique/ArticlesCatalogPanel';
+import type {
+  BoutiqueCatalogItem,
+  BoutiqueCustomerOption,
+} from '../../shared/boutique/boutiqueTypes';
 import { runUndoBatch } from '../../../services/undoEngine';
 import {
   CommercialDocument,
@@ -90,15 +103,41 @@ export const TradingSalesView: React.FC = () => {
   const { t, language, isRtl } = useTranslation();
   const isAr = language === 'ar';
   const isEn = language === 'en';
-  const { commercialDocs, unifiedDocuments, tradingDeliveryRounds, b2bClients, staffList, currentBranch, branches, isSyncing, networkMode, lastSyncedAt, isSyncTimeout } = useAtriumSelector(
+  const {
+    account,
+    currentUser,
+    currentBusiness,
+    commercialDocs,
+    unifiedDocuments,
+    tradingDeliveryRounds,
+    b2bClients,
+    members,
+    products,
+    staffList,
+    currentBranch,
+    branches,
+    activeTradingRole,
+    rbacMatrix,
+    isSyncing,
+    networkMode,
+    lastSyncedAt,
+    isSyncTimeout,
+  } = useAtriumSelector(
     (s) => ({
+      account: s.account,
+      currentUser: s.currentUser,
+      currentBusiness: selectCurrentBusinessFromState(s),
       commercialDocs: selectCurrentCommercialDocsFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
       tradingDeliveryRounds: selectCurrentTradingDeliveryRoundsFromState(s),
       b2bClients: selectCurrentB2bClientsFromState(s),
+      members: selectCurrentMembersFromState(s),
+      products: selectCurrentProductsFromState(s),
       staffList: selectCurrentStaffFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       branches: s.branches,
+      activeTradingRole: s.activeTradingRole,
+      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
@@ -118,7 +157,120 @@ export const TradingSalesView: React.FC = () => {
     createCreditNoteForDocument,
   } = useAtriumActions();
 
-  const [salesMode, setSalesMode] = useState<'documents' | 'rounds'>('documents');
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const perms = useMemo(
+    () =>
+      resolveBoutiquePermissions('trading_commercial', {
+        currentUser,
+        accountId: account?.id,
+        businessId: currentBusiness?.id,
+        branchId: currentBranch?.id,
+        activeTradingRole,
+        rbacMatrix,
+      }),
+    [
+      currentUser,
+      account?.id,
+      currentBusiness?.id,
+      currentBranch?.id,
+      activeTradingRole,
+      rbacMatrix,
+    ]
+  );
+
+  const [salesMode, setSalesMode] = useState<'caisse' | 'documents' | 'rounds'>(
+    () => (perms.canUseCaisse ? 'caisse' : 'documents')
+  );
+  const salesTabOptions = useMemo(() => {
+    const opts: Array<{
+      value: 'caisse' | 'documents' | 'rounds';
+      label: string;
+      icon?: React.ReactNode;
+      count?: number;
+    }> = [];
+    if (perms.canUseCaisse) {
+      opts.push({
+        value: 'caisse',
+        label: boutiqueStrings.tabCaisse,
+        icon: <ShoppingBag size={14} />,
+      });
+    }
+    opts.push(
+      {
+        value: 'documents',
+        label: isAr ? 'المستندات التجارية' : isEn ? 'Commercial Documents' : 'Documents Commerciaux',
+        count: commercialDocs.length,
+      },
+      {
+        value: 'rounds',
+        label: isAr ? 'جولات التوصيل والتحصيل' : isEn ? 'Delivery Rounds & Cash' : 'Tournées & Encaissements',
+        icon: <Truck size={14} />,
+        count: tradingDeliveryRounds.length,
+      }
+    );
+    return opts;
+  }, [perms.canUseCaisse, boutiqueStrings.tabCaisse, isAr, isEn, commercialDocs.length, tradingDeliveryRounds.length]);
+
+  useEffect(() => {
+    if (!salesTabOptions.some((o) => o.value === salesMode)) {
+      setSalesMode(salesTabOptions[0]?.value || 'documents');
+    }
+  }, [salesTabOptions, salesMode]);
+
+  const tradingCatalogItems: BoutiqueCatalogItem[] = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        kind: 'product',
+        name: p.name,
+        sku: p.sku || p.id.slice(-6).toUpperCase(),
+        barcode: p.barcode,
+        pluCode: p.pluCode,
+        category: p.category || 'Négoce',
+        priceDzd: p.price.amount,
+        costDzd: perms.canManageCatalogue ? p.costPrice ?? p.cost?.amount ?? 0 : 0,
+        stockQuantity: p.stockQuantity,
+        reorderLevel: p.reorderLevel ?? 5,
+        unit: p.unit,
+        taxRate: p.taxRate,
+        branchId: p.branchId,
+        description: p.description,
+        isActive: p.isActive !== false,
+        rawProduct: p,
+      })),
+    [products, perms.canManageCatalogue]
+  );
+
+  const tradingCustomerOptions: BoutiqueCustomerOption[] = useMemo(() => {
+    const out: BoutiqueCustomerOption[] = [];
+    const seen = new Set<string>();
+    b2bClients.forEach((c) => {
+      if (seen.has(c.id)) return;
+      seen.add(c.id);
+      out.push({
+        id: c.id,
+        name: c.companyName,
+        subtitle: [c.contactName, c.phone, c.nif ? `NIF ${c.nif}` : ''].filter(Boolean).join(' · '),
+        mono: (c.companyName || 'B').charAt(0).toUpperCase(),
+        tone: getToneForKey(c.id),
+        phone: c.phone,
+      });
+    });
+    members.forEach((m) => {
+      if (seen.has(m.id)) return;
+      seen.add(m.id);
+      out.push({
+        id: m.id,
+        name: m.fullName,
+        subtitle: [m.membershipPlanName, m.phoneNumber].filter(Boolean).join(' · '),
+        mono: (m.fullName || 'C').charAt(0).toUpperCase(),
+        tone: getToneForKey(m.id),
+        phone: m.phoneNumber,
+      });
+    });
+    return out;
+  }, [b2bClients, members]);
+
   const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedDocIds, setPinnedDocIds] = useState<Set<string>>(() => new Set<string>());
   const [activeTab, setActiveTab] = useState<TabKey>('all');
@@ -593,71 +745,75 @@ export const TradingSalesView: React.FC = () => {
               >
                 <Printer size={14} />
               </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEdit(doc);
-                }}
-                aria-label={t('action_edit', 'Modifier')}
-                title={t('action_edit', 'Modifier')}
-                data-sq="ctl-sm"
-                data-sq-border="none"
-                className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
-              >
-                <Edit size={14} />
-              </button>
-              {hasConvertibleRemainder && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenPartialConvert(doc);
-                  }}
-                  title={isAr ? 'تحويل جزئي' : isEn ? 'Partial Convert' : 'Conversion Partielle'}
-                  data-sq="check"
-                  data-sq-border="none"
-                  className="px-2 py-1 t-small font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {doc.type === 'bl' ? (isAr ? 'فوترة ←' : 'Facturer →') : 'BL / BC →'}
-                </button>
+              {!perms.isReadOnlyAuditor && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEdit(doc);
+                    }}
+                    aria-label={t('action_edit', 'Modifier')}
+                    title={t('action_edit', 'Modifier')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+                  >
+                    <Edit size={14} />
+                  </button>
+                  {hasConvertibleRemainder && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenPartialConvert(doc);
+                      }}
+                      title={isAr ? 'تحويل جزئي' : isEn ? 'Partial Convert' : 'Conversion Partielle'}
+                      data-sq="check"
+                      data-sq-border="none"
+                      className="px-2 py-1 t-small font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {doc.type === 'bl' ? (isAr ? 'فوترة ←' : 'Facturer →') : 'BL / BC →'}
+                    </button>
+                  )}
+                  {doc.type === 'facture' && doc.status !== 'Canceled' && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenAvoirFromInvoice(doc);
+                      }}
+                      title={isAr ? 'إنشاء إشعار دائن' : isEn ? 'Issue Credit Note' : 'Créer Avoir'}
+                      data-sq="check"
+                      data-sq-border="none"
+                      className="px-2 py-1 t-small font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 transition-colors cursor-pointer"
+                    >
+                      Avoir
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteCommercialDoc(doc.id);
+                      if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
+                    }}
+                    aria-label={t('action_delete', 'Supprimer')}
+                    title={t('action_delete', 'Supprimer')}
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
               )}
-              {doc.type === 'facture' && doc.status !== 'Canceled' && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenAvoirFromInvoice(doc);
-                  }}
-                  title={isAr ? 'إنشاء إشعار دائن' : isEn ? 'Issue Credit Note' : 'Créer Avoir'}
-                  data-sq="check"
-                  data-sq-border="none"
-                  className="px-2 py-1 t-small font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 transition-colors cursor-pointer"
-                >
-                  Avoir
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteCommercialDoc(doc.id);
-                  if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
-                }}
-                aria-label={t('action_delete', 'Supprimer')}
-                title={t('action_delete', 'Supprimer')}
-                data-sq="ctl-sm"
-                data-sq-border="none"
-                className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-              >
-                <Trash2 size={14} />
-              </button>
             </div>
           );
         },
       },
     ],
-    [t, isAr, isEn, branchesById, currentBranch, language, handleEdit, handleOpenPartialConvert, handleOpenAvoirFromInvoice, deleteCommercialDoc, inspectingDoc?.id]
+    [t, isAr, isEn, branchesById, currentBranch, language, handleEdit, handleOpenPartialConvert, handleOpenAvoirFromInvoice, deleteCommercialDoc, inspectingDoc?.id, perms.isReadOnlyAuditor]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -694,7 +850,9 @@ export const TradingSalesView: React.FC = () => {
         icon={<FileText size={22} />}
         title={t('trading_sales_title', 'Ventes')}
         primaryAction={
-          salesMode === 'rounds'
+          perms.isReadOnlyAuditor || salesMode === 'caisse'
+            ? undefined
+            : salesMode === 'rounds'
             ? {
                 label: isAr ? 'جولة توصيل جديدة' : isEn ? 'New Delivery Round' : 'Nouvelle Tournée',
                 icon: <Truck size={15} />,
@@ -707,66 +865,75 @@ export const TradingSalesView: React.FC = () => {
               }
         }
         secondaryActions={
-          <div className="flex flex-wrap items-center gap-2">
-            {isPhase2_5Enabled() && (
+          perms.isReadOnlyAuditor ? undefined : (
+            <div className="flex flex-wrap items-center gap-2">
+              {isPhase2_5Enabled() && (
+                <AtriumButton
+                  variant="secondary"
+                  size="md"
+                  onClick={() => {
+                    setUnifiedEditingDraft(null);
+                    setUnifiedPrefill({ docType: 'facture', sourceVertical: 'trading_commercial' });
+                    setUnifiedComposerOpen(true);
+                  }}
+                  icon={<FileText size={14} />}
+                >
+                  <span>{isAr ? 'فاتورة موحدة' : isEn ? 'Unified Document' : 'Pièce Unifiée'}</span>
+                </AtriumButton>
+              )}
               <AtriumButton
                 variant="secondary"
                 size="md"
-                onClick={() => {
-                  setUnifiedEditingDraft(null);
-                  setUnifiedPrefill({ docType: 'facture', sourceVertical: 'trading_commercial' });
-                  setUnifiedComposerOpen(true);
-                }}
-                icon={<FileText size={14} />}
+                onClick={() => handleCreateNew('devis')}
+                icon={<Plus size={14} />}
               >
-                <span>{isAr ? 'فاتورة موحدة' : isEn ? 'Unified Document' : 'Pièce Unifiée'}</span>
+                <span>{t('trading_sales_new_devis', 'Nouveau Devis')}</span>
               </AtriumButton>
-            )}
-            <AtriumButton
-              variant="secondary"
-              size="md"
-              onClick={() => handleCreateNew('devis')}
-              icon={<Plus size={14} />}
-            >
-              <span>{t('trading_sales_new_devis', 'Nouveau Devis')}</span>
-            </AtriumButton>
-            <AtriumButton
-              variant="secondary"
-              size="md"
-              onClick={() => handleCreateNew('bl')}
-              icon={<Truck size={14} />}
-            >
-              <span>{t('trading_sales_new_bl', 'Nouveau BL')}</span>
-            </AtriumButton>
-          </div>
+              <AtriumButton
+                variant="secondary"
+                size="md"
+                onClick={() => handleCreateNew('bl')}
+                icon={<Truck size={14} />}
+              >
+                <span>{t('trading_sales_new_bl', 'Nouveau BL')}</span>
+              </AtriumButton>
+            </div>
+          )
         }
       />
 
       <BeadTabs
         value={salesMode}
-        onValueChange={(val) => setSalesMode(val as 'documents' | 'rounds')}
+        onValueChange={(val) => setSalesMode(val as 'caisse' | 'documents' | 'rounds')}
         onTransitionSettle={salesTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام المبيعات' : isEn ? 'Sales Sections' : 'Sections Ventes'}
-        options={[
-          {
-            value: 'documents',
-            label: isAr ? 'المستندات التجارية' : isEn ? 'Commercial Documents' : 'Documents Commerciaux',
-          },
-          {
-            value: 'rounds',
-            label: isAr ? 'جولات التوصيل والتحصيل' : isEn ? 'Delivery Rounds & Cash' : 'Tournées & Encaissements',
-            icon: <Truck size={14} />,
-            count: tradingDeliveryRounds.length,
-          },
-        ]}
+        options={salesTabOptions}
       />
 
       <TabTransitionPanel
         isSwitching={salesTabTransition.isSwitching}
         revealKey={salesTabTransition.revealKey}
-        skeleton={<VerticalTabSkeleton preset={salesMode === 'rounds' ? 'collection_table' : 'finance_ledger'} />}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              salesMode === 'caisse'
+                ? 'kiosk'
+                : salesMode === 'rounds'
+                ? 'collection_table'
+                : 'finance_ledger'
+            }
+          />
+        }
       >
-      {salesTabTransition.settledTab === 'rounds' ? (
+      {salesTabTransition.settledTab === 'caisse' && perms.canUseCaisse ? (
+        <BoutiqueCaissePanel
+          category="trading_commercial"
+          catalogItems={tradingCatalogItems}
+          perms={perms}
+          isActiveTab={salesTabTransition.settledTab === 'caisse'}
+          customerOptionsOverride={tradingCustomerOptions}
+        />
+      ) : salesTabTransition.settledTab === 'rounds' ? (
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
@@ -781,18 +948,22 @@ export const TradingSalesView: React.FC = () => {
                   : 'Suivi des arrêts clients, écart attendu vs encaissé, et génération de commission à la clôture.'}
               </p>
             </div>
-            <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenNewRound}>
-              {isAr ? 'إنشاء جولة' : isEn ? 'New Round' : 'Créer une Tournée'}
-            </AtriumButton>
+            {!perms.isReadOnlyAuditor && (
+              <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenNewRound}>
+                {isAr ? 'إنشاء جولة' : isEn ? 'New Round' : 'Créer une Tournée'}
+              </AtriumButton>
+            )}
           </div>
           {tradingDeliveryRounds.length === 0 ? (
             <div data-sq="card" data-sq-border="solid" className="p-8 text-center space-y-3 bg-[#FAF7F4] dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
               <p className="t-body font-medium text-black dark:text-white">
                 {isAr ? 'لا توجد جولات توصيل مسجلة' : isEn ? 'No delivery rounds scheduled' : 'Aucune tournée enregistrée'}
               </p>
-              <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenNewRound}>
-                {isAr ? 'بدء أول جولة' : isEn ? 'Create First Round' : 'Créer la Première Tournée'}
-              </AtriumButton>
+              {!perms.isReadOnlyAuditor && (
+                <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenNewRound}>
+                  {isAr ? 'بدء أول جولة' : isEn ? 'Create First Round' : 'Créer la Première Tournée'}
+                </AtriumButton>
+              )}
             </div>
           ) : (
             <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
@@ -845,7 +1016,7 @@ export const TradingSalesView: React.FC = () => {
                             size="xs"
                             onClick={() => handleOpenReconcileRound(round)}
                           >
-                            {round.status === 'completed' ? 'Détails' : 'Rapprocher & Clôturer'}
+                            {round.status === 'completed' || perms.isReadOnlyAuditor ? 'Détails' : 'Rapprocher & Clôturer'}
                           </AtriumButton>
                         </td>
                       </tr>
@@ -981,11 +1152,15 @@ export const TradingSalesView: React.FC = () => {
             setDrawerOpenerEl(el || null);
             setInspectingDoc(doc);
           }}
-          onEdit={(doc) => handleEdit(doc)}
-          onDelete={(doc) => {
-            deleteCommercialDoc(doc.id);
-            if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
-          }}
+          onEdit={perms.isReadOnlyAuditor ? undefined : (doc) => handleEdit(doc)}
+          onDelete={
+            perms.isReadOnlyAuditor
+              ? undefined
+              : (doc) => {
+                  deleteCommercialDoc(doc.id);
+                  if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
+                }
+          }
           bulkSecondaryAction={{
             label: isAr ? 'تصدير المستندات' : 'Exporter Sélection',
             icon: <Download size={13} />,
@@ -1028,26 +1203,30 @@ export const TradingSalesView: React.FC = () => {
               });
             },
           }}
-          onBulkDelete={(ids) => {
-            if (ids.size === 0) return;
-            runUndoBatch(
-              {
-                vertical: 'trading_commercial',
-                operationType: 'bulk',
-                affectedCount: ids.size,
-                summary: isAr
-                  ? `حذف مستندات (${ids.size})`
-                  : isEn
-                  ? `Delete documents (${ids.size})`
-                  : `Suppression documents (${ids.size})`,
-              },
-              () => {
-                ids.forEach((id) => deleteCommercialDoc(id));
-              }
-            );
-            setSelectedDocIds(new Set<string>());
-            if (inspectingDoc && ids.has(inspectingDoc.id)) setInspectingDoc(null);
-          }}
+          onBulkDelete={
+            perms.isReadOnlyAuditor
+              ? undefined
+              : (ids) => {
+                  if (ids.size === 0) return;
+                  runUndoBatch(
+                    {
+                      vertical: 'trading_commercial',
+                      operationType: 'bulk',
+                      affectedCount: ids.size,
+                      summary: isAr
+                        ? `حذف مستندات (${ids.size})`
+                        : isEn
+                        ? `Delete documents (${ids.size})`
+                        : `Suppression documents (${ids.size})`,
+                    },
+                    () => {
+                      ids.forEach((id) => deleteCommercialDoc(id));
+                    }
+                  );
+                  setSelectedDocIds(new Set<string>());
+                  if (inspectingDoc && ids.has(inspectingDoc.id)) setInspectingDoc(null);
+                }
+          }
           getRowMeta={(doc) => {
             const branchInfo = resolveRecordBranch(doc, branchesById, currentBranch, language);
             return {
@@ -1082,31 +1261,33 @@ export const TradingSalesView: React.FC = () => {
                 icon: <Printer size={14} />,
                 onClick: () => setPrintDoc(doc),
               },
-              {
+            ];
+            if (!perms.isReadOnlyAuditor) {
+              actions.push({
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
                 icon: <Edit size={14} />,
                 onClick: () => handleEdit(doc),
-              },
-            ];
-            if (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) {
+              });
+              if (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) {
+                actions.push({
+                  id: 'convert',
+                  label: doc.type === 'devis' ? 'Convertir BL' : 'Facturer',
+                  icon: <ArrowRight size={14} />,
+                  onClick: () => handleConvert(doc),
+                });
+              }
               actions.push({
-                id: 'convert',
-                label: doc.type === 'devis' ? 'Convertir BL' : 'Facturer',
-                icon: <ArrowRight size={14} />,
-                onClick: () => handleConvert(doc),
+                id: 'delete',
+                label: t('action_delete', 'Supprimer'),
+                icon: <Trash2 size={14} />,
+                isDanger: true,
+                onClick: () => {
+                  deleteCommercialDoc(doc.id);
+                  if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
+                },
               });
             }
-            actions.push({
-              id: 'delete',
-              label: t('action_delete', 'Supprimer'),
-              icon: <Trash2 size={14} />,
-              isDanger: true,
-              onClick: () => {
-                deleteCommercialDoc(doc.id);
-                if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
-              },
-            });
             return actions;
           }}
           getDetailActions={(doc) => {
@@ -1117,20 +1298,22 @@ export const TradingSalesView: React.FC = () => {
                 icon: <Printer size={13} />,
                 onClick: () => setPrintDoc(doc),
               },
-              {
+            ];
+            if (!perms.isReadOnlyAuditor) {
+              actions.push({
                 id: 'edit',
                 label: t('action_edit', 'Modifier'),
                 icon: <Edit size={13} />,
                 onClick: () => handleEdit(doc),
-              },
-            ];
-            if (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) {
-              actions.push({
-                id: 'convert',
-                label: doc.type === 'devis' ? 'BL →' : 'Facturer →',
-                icon: <ArrowRight size={13} />,
-                onClick: () => handleConvert(doc),
               });
+              if (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) {
+                actions.push({
+                  id: 'convert',
+                  label: doc.type === 'devis' ? 'BL →' : 'Facturer →',
+                  icon: <ArrowRight size={13} />,
+                  onClick: () => handleConvert(doc),
+                });
+              }
             }
             return actions;
           }}
@@ -1183,10 +1366,14 @@ export const TradingSalesView: React.FC = () => {
         }
         onClose={() => setInspectingDoc(null)}
         onSelectItem={(doc) => setInspectingDoc(doc)}
-        onDelete={(doc) => {
-          deleteCommercialDoc(doc.id);
-          if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
-        }}
+        onDelete={
+          perms.isReadOnlyAuditor
+            ? undefined
+            : (doc) => {
+                deleteCommercialDoc(doc.id);
+                if (inspectingDoc?.id === doc.id) setInspectingDoc(null);
+              }
+        }
         holdToDelete
         tabs={[
           { id: 'overview', label: isAr ? 'الملخص' : isEn ? 'Overview' : 'Résumé' },
@@ -1228,7 +1415,7 @@ export const TradingSalesView: React.FC = () => {
                     <InspectorKeyValue label="Mode règlement" value={doc.paymentMethod} isLast />
                   </InspectorCard>
                 </InspectorSection>
-                {(doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
+                {!perms.isReadOnlyAuditor && (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
                   <InspectorWideButton
                     label={doc.type === 'devis' ? 'Convertir en BL' : 'Facturer ce BL'}
                     icon={<ArrowRight size={14} />}
@@ -1251,12 +1438,16 @@ export const TradingSalesView: React.FC = () => {
                     primary: true,
                     onClick: () => setPrintDoc(doc),
                   },
-                  {
-                    id: 'edit',
-                    label: t('action_edit', 'Modifier'),
-                    icon: <Edit size={15} />,
-                    onClick: () => handleEdit(doc),
-                  },
+                  ...(!perms.isReadOnlyAuditor
+                    ? [
+                        {
+                          id: 'edit',
+                          label: t('action_edit', 'Modifier'),
+                          icon: <Edit size={15} />,
+                          onClick: () => handleEdit(doc),
+                        },
+                      ]
+                    : []),
                 ]}
               />
               <InspectorSection index={0} title="Synthèse Document">
@@ -1273,7 +1464,7 @@ export const TradingSalesView: React.FC = () => {
                   <InspectorKeyValue label="TVA" value={formatMoney(doc.totalTva)} mono isLast />
                 </InspectorCard>
               </InspectorSection>
-              {(doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
+              {!perms.isReadOnlyAuditor && (doc.type === 'devis' || (doc.type === 'bl' && doc.status === 'Delivered')) && (
                 <InspectorWideButton
                   label={doc.type === 'devis' ? 'Convertir en BL' : 'Facturer ce BL'}
                   icon={<ArrowRight size={14} />}
@@ -1314,7 +1505,7 @@ export const TradingSalesView: React.FC = () => {
                   <span className="tabular-nums font-semibold t-label">
                     {formatMoney(centimesToDzd(ud.totalTtcCentimes))}
                   </span>
-                  {ud.status === 'Draft' && (
+                  {!perms.isReadOnlyAuditor && ud.status === 'Draft' && (
                     <AtriumButton
                       variant="primary"
                       size="xs"
@@ -1323,7 +1514,7 @@ export const TradingSalesView: React.FC = () => {
                       {isAr ? 'إصدار' : isEn ? 'Issue' : 'Émettre'}
                     </AtriumButton>
                   )}
-                  {ud.status === 'Issued' && ud.docType === 'facture' && (
+                  {!perms.isReadOnlyAuditor && ud.status === 'Issued' && ud.docType === 'facture' && (
                     <AtriumButton
                       variant="secondary"
                       size="xs"
@@ -1650,18 +1841,20 @@ export const TradingSalesView: React.FC = () => {
               <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setReconcilingRound(null)}>
                 Fermer
               </AtriumButton>
-              <AtriumButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
-                  setReconcilingRound(null);
-                }}
-              >
-                Enregistrer Arrêts
-              </AtriumButton>
-              {reconcilingRound.status !== 'completed' && (
+              {!perms.isReadOnlyAuditor && (
+                <AtriumButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    updateTradingDeliveryRound(reconcilingRound.id, { stops: reconcileStops });
+                    setReconcilingRound(null);
+                  }}
+                >
+                  Enregistrer Arrêts
+                </AtriumButton>
+              )}
+              {!perms.isReadOnlyAuditor && reconcilingRound.status !== 'completed' && (
                 <AtriumButton
                   type="button"
                   variant="primary"

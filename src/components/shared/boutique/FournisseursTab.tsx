@@ -1,0 +1,631 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Truck,
+  Plus,
+  PackageCheck,
+  Building2,
+  AlertTriangle,
+  FileText,
+} from 'lucide-react';
+import {
+  selectCurrentBranchFromState,
+  selectCurrentProductsFromState,
+  selectCurrentPurchaseDocsFromState,
+  selectCurrentWarehousesFromState,
+  shallowEqualObjects,
+  showToast,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../../services/store';
+import type {
+  B2bSupplier,
+  PurchaseDocument,
+  SupportedLanguage,
+} from '../../../types/index';
+import { formatMoney } from '../../../utils/rules';
+import { AtriumButton } from '../../ui/AtriumButton';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { B2bEntityModal } from '../../screens/trading/B2bEntityModal';
+import { LabelInput } from '../../ui/LabelInput';
+import { LabelSelect } from '../../ui/LabelSelect';
+import {
+  ScreenKpiBanner,
+  ScreenPod,
+  ScreenCollectionToolbar,
+  KineticSlideOverInspector,
+  InspectorSection,
+  InspectorQuickActions,
+  InspectorCard,
+  InspectorKeyValue,
+  InspectorListItem,
+  KineticRowData,
+} from '../../ui/kinetic';
+import { BoutiqueModalFrame } from './BoutiqueModals';
+import type { BoutiqueStrings } from './boutiqueI18n';
+
+export interface FournisseursTabProps {
+  canManageSuppliers: boolean;
+  language: SupportedLanguage;
+  strings: BoutiqueStrings;
+}
+
+export const FournisseursTab: React.FC<FournisseursTabProps> = ({
+  canManageSuppliers,
+  language,
+  strings,
+}) => {
+  const isAr = language === 'ar';
+  const isEn = language === 'en';
+
+  const {
+    accountId,
+    businessId,
+    branchId,
+    branchName,
+    products,
+    b2bSuppliers,
+    purchaseDocs,
+    warehouses,
+  } = useAtriumSelector(
+    (s) => {
+      const br = selectCurrentBranchFromState(s);
+      return {
+        accountId: s.account?.id || '',
+        businessId: s.currentBusinessId || '',
+        branchId: br.id,
+        branchName: br.name,
+        products: selectCurrentProductsFromState(s),
+        b2bSuppliers: s.b2bSuppliers || [],
+        purchaseDocs: selectCurrentPurchaseDocsFromState(s),
+        warehouses: selectCurrentWarehousesFromState(s),
+      };
+    },
+    shallowEqualObjects
+  );
+
+  const {
+    createPurchaseDoc,
+    receivePurchaseDoc,
+    createPurchaseOrdersFromReorderSuggestions,
+  } = useAtriumActions();
+
+  const [subMode, setSubMode] = useState<'orders' | 'suppliers'>('orders');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+
+  const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<B2bSupplier | null>(null);
+
+  const [isNewPoOpen, setIsNewPoOpen] = useState(false);
+  const [poSupplierId, setPoSupplierId] = useState('');
+  const [poProductId, setPoProductId] = useState('');
+  const [poQty, setPoQty] = useState('12');
+  const [poUnitCost, setPoUnitCost] = useState('');
+
+  const [inspectingPo, setInspectingPo] = useState<PurchaseDocument | null>(null);
+
+  const lowStockProducts = useMemo(
+    () => products.filter((p) => p.stockQuantity <= (p.reorderLevel || 5)),
+    [products]
+  );
+
+  const filteredDocs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return purchaseDocs.filter((d) => {
+      if (!q) return true;
+      return (
+        d.docNumber.toLowerCase().includes(q) ||
+        d.supplierName.toLowerCase().includes(q) ||
+        d.status.toLowerCase().includes(q)
+      );
+    });
+  }, [purchaseDocs, searchQuery]);
+
+  const filteredSuppliers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return b2bSuppliers.filter((s) => {
+      if (!q) return true;
+      return (
+        s.supplierName.toLowerCase().includes(q) ||
+        (s.sector && s.sector.toLowerCase().includes(q)) ||
+        (s.city && s.city.toLowerCase().includes(q))
+      );
+    });
+  }, [b2bSuppliers, searchQuery]);
+
+  const openPoCount = useMemo(
+    () => purchaseDocs.filter((d) => d.type === 'po' && d.status !== 'Received' && d.status !== 'Canceled').length,
+    [purchaseDocs]
+  );
+
+  const totalOpenAmount = useMemo(
+    () =>
+      purchaseDocs
+        .filter((d) => d.type === 'po' && d.status !== 'Received' && d.status !== 'Canceled')
+        .reduce((s, d) => s + (d.totalTtc || 0), 0),
+    [purchaseDocs]
+  );
+
+  const handleGenerateReorderPos = () => {
+    if (!canManageSuppliers) return;
+    const created = createPurchaseOrdersFromReorderSuggestions();
+    if (created.length === 0) {
+      if (lowStockProducts.length === 0) {
+        showToast({
+          type: 'info',
+          title: strings.tabSuppliers,
+          message: isAr
+            ? 'كل المخزون فوق حد التنبيه'
+            : isEn
+            ? 'All SKUs are above reorder level'
+            : 'Aucun article sous le seuil d’alerte',
+        });
+        return;
+      }
+      const sup = b2bSuppliers[0];
+      const items = lowStockProducts.map((p) => {
+        const orderQty = Math.max(5, (p.reorderLevel || 5) * 2 - p.stockQuantity);
+        const cost = Number(p.costPrice ?? p.cost?.amount ?? Math.round(p.price.amount * 0.6));
+        return {
+          id: `poi_${p.id}_${Date.now()}`,
+          productId: p.id,
+          description: p.name,
+          orderedQty: orderQty,
+          receivedQty: 0,
+          unit: p.unit || 'u',
+          unitCostHt: cost,
+          tvaPercent: p.taxRate ?? 19,
+          totalHt: cost * orderQty,
+        };
+      });
+      const totalHt = items.reduce((s, i) => s + i.totalHt, 0);
+      const totalTva = Math.round(totalHt * 0.19);
+      createPurchaseDoc({
+        accountId,
+        businessId,
+        branchId,
+        tenantId: accountId,
+        facilityId: branchId,
+        type: 'po',
+        docNumber: `PO-${new Date().getFullYear()}-${String(purchaseDocs.length + 1).padStart(4, '0')}`,
+        supplierId: sup?.id || 'sup_default',
+        supplierName: sup?.supplierName || 'Fournisseur Principal',
+        depotId: warehouses[0]?.id || '',
+        depotName: warehouses[0]?.name || 'Dépôt',
+        orderDate: new Date().toISOString().slice(0, 10),
+        status: 'Ordered',
+        items,
+        totalHt,
+        totalTva,
+        totalTtc: totalHt + totalTva,
+        currency: 'DZD',
+        notes: 'Réapprovisionnement automatique seuil faible',
+      });
+    }
+  };
+
+  const handleCreateCustomPo = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageSuppliers) return;
+    const prod = products.find((p) => p.id === (poProductId || products[0]?.id));
+    const sup = b2bSuppliers.find((s) => s.id === (poSupplierId || b2bSuppliers[0]?.id));
+    const qty = Math.max(1, parseInt(poQty, 10) || 1);
+    if (!prod) return;
+    const cost =
+      poUnitCost.trim() !== ''
+        ? Math.max(0, Number(poUnitCost) || 0)
+        : Number(prod.costPrice ?? prod.cost?.amount ?? Math.round(prod.price.amount * 0.6));
+    const totalHt = cost * qty;
+    const tva = Math.round((totalHt * (prod.taxRate ?? 19)) / 100);
+    createPurchaseDoc({
+      accountId,
+      businessId,
+      branchId,
+      tenantId: accountId,
+      facilityId: branchId,
+      type: 'po',
+      docNumber: `PO-${new Date().getFullYear()}-${String(purchaseDocs.length + 1).padStart(4, '0')}`,
+      supplierId: sup?.id || 'sup_default',
+      supplierName: sup?.supplierName || 'Fournisseur Direct',
+      depotId: warehouses[0]?.id || '',
+      depotName: warehouses[0]?.name || 'Dépôt',
+      orderDate: new Date().toISOString().slice(0, 10),
+      status: 'Ordered',
+      items: [
+        {
+          id: `poi_${Date.now()}`,
+          productId: prod.id,
+          description: prod.name,
+          orderedQty: qty,
+          receivedQty: 0,
+          unit: prod.unit || 'u',
+          unitCostHt: cost,
+          tvaPercent: prod.taxRate ?? 19,
+          totalHt,
+        },
+      ],
+      totalHt,
+      totalTva: tva,
+      totalTtc: totalHt + tva,
+      currency: 'DZD',
+    });
+    setIsNewPoOpen(false);
+  };
+
+  const poColumns: ColumnDefinition<PurchaseDocument>[] = useMemo(
+    () => [
+      {
+        key: 'docNumber',
+        header: isAr ? 'الرقم' : isEn ? 'Document' : 'Document',
+        renderCell: (d) => (
+          <div>
+            <div className="font-mono font-semibold text-[13px] text-[var(--text-1)]">
+              {d.docNumber}
+            </div>
+            <div className="text-[12px] text-[var(--text-2)]">{d.orderDate}</div>
+          </div>
+        ),
+      },
+      {
+        key: 'supplier',
+        header: strings.tabSuppliers,
+        renderCell: (d) => (
+          <span className="font-medium text-[13px] text-[var(--text-1)]">{d.supplierName}</span>
+        ),
+      },
+      {
+        key: 'status',
+        header: isAr ? 'الحالة' : isEn ? 'Status' : 'Statut',
+        renderCell: (d) => (
+          <span
+            className={`inline-flex items-center h-[22px] px-2 rounded-[6px] text-[12px] font-semibold ${
+              d.status === 'Received'
+                ? 'bg-[var(--atr-okbg)] text-[var(--atr-ok)] dark:text-[#5BE3A3]'
+                : 'bg-[var(--wbg)] text-[var(--atr-warn)] dark:text-[#F0C25A]'
+            }`}
+          >
+            {d.status}
+          </span>
+        ),
+      },
+      {
+        key: 'total',
+        header: isAr ? 'المبلغ' : isEn ? 'Total' : 'Total TTC',
+        renderCell: (d) => (
+          <div className="text-end font-semibold tabular-nums text-[var(--text-1)]">
+            {formatMoney(d.totalTtc)}
+          </div>
+        ),
+      },
+    ],
+    [isAr, isEn, strings.tabSuppliers]
+  );
+
+  const supColumns: ColumnDefinition<B2bSupplier>[] = useMemo(
+    () => [
+      {
+        key: 'name',
+        header: strings.tabSuppliers,
+        renderCell: (s) => (
+          <div>
+            <div className="font-semibold text-[13.5px] text-[var(--text-1)]">
+              {s.supplierName}
+            </div>
+            <div className="text-[12px] text-[var(--text-2)]">
+              {[s.sector, s.city].filter(Boolean).join(' · ')}
+            </div>
+          </div>
+        ),
+      },
+      {
+        key: 'contact',
+        header: 'Contact',
+        renderCell: (s) => (
+          <div className="text-[12.5px] text-[var(--text-2)]">
+            <div>{s.phone}</div>
+            <div className="truncate max-w-[180px]">{s.email}</div>
+          </div>
+        ),
+      },
+      {
+        key: 'terms',
+        header: isAr ? 'شروط الدفع' : isEn ? 'Terms' : 'Délai',
+        renderCell: (s) => (
+          <div className="text-end text-[12.5px] font-mono tabular-nums text-[var(--text-1)]">
+            {s.paymentTermsDays}j
+          </div>
+        ),
+      },
+    ],
+    [isAr, isEn, strings.tabSuppliers]
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ScreenKpiBanner
+        heading={strings.tabSuppliers}
+        language={language}
+        primaryCard={{
+          label: strings.tabSuppliers,
+          badgeText: 'PART',
+          count: b2bSuppliers.length,
+          tone: 'emerald',
+          isActive: subMode === 'suppliers',
+          onToggle: () => setSubMode('suppliers'),
+        }}
+        secondaryCard={{
+          label: strings.reorderSectionTitle,
+          badgeText: 'PO',
+          count: lowStockProducts.length,
+          tone: 'terracotta',
+          isActive: subMode === 'orders',
+          onToggle: () => setSubMode('orders'),
+        }}
+        darkCard={{
+          label: isAr ? 'طلبات قيد الاستلام' : isEn ? 'Open Purchase Orders' : 'Commandes en cours',
+          badgeCount: openPoCount,
+          badgeSuffix: ' PO',
+          valueCount: Math.round(totalOpenAmount),
+          valueSuffix: ' DZD',
+          caption: isAr ? 'إجمالي المشتريات المعلقة' : isEn ? 'Pending replenishment value' : 'Encours réassort fournisseurs',
+        }}
+      />
+
+      {lowStockProducts.length > 0 && canManageSuppliers && (
+        <div
+          data-sq="card"
+          data-sq-border="solid"
+          className="p-3.5 rounded-[16px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-[11px] bg-[var(--wbg)] text-[var(--atr-warn)] dark:text-[#F0C25A] grid place-items-center shrink-0">
+              <AlertTriangle size={18} />
+            </span>
+            <div className="min-w-0">
+              <strong className="block text-[14px] font-semibold text-[var(--text-1)]">
+                {lowStockProducts.length} {strings.reorderSectionTitle}
+              </strong>
+              <small className="block text-[12px] text-[var(--text-2)] truncate">
+                {lowStockProducts
+                  .slice(0, 4)
+                  .map((p) => `${p.name} (${p.stockQuantity})`)
+                  .join(' · ')}
+              </small>
+            </div>
+          </div>
+
+          <AtriumButton
+            variant="primary"
+            size="sm"
+            icon={<Truck size={15} />}
+            onClick={handleGenerateReorderPos}
+          >
+            {strings.generateReorderPos}
+          </AtriumButton>
+        </div>
+      )}
+
+      <ScreenPod>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <LiveSegmentedControl
+            size="md"
+            value={subMode}
+            onChange={(v) => setSubMode(v as 'orders' | 'suppliers')}
+            options={[
+              {
+                value: 'orders',
+                label: strings.poTabTitle,
+                icon: <FileText size={15} />,
+              },
+              {
+                value: 'suppliers',
+                label: strings.suppliersTabTitle,
+                icon: <Building2 size={15} />,
+              },
+            ]}
+          />
+
+          {canManageSuppliers && (
+            <div className="flex items-center gap-2">
+              <AtriumButton
+                variant="secondary"
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => {
+                  setEditingSupplier(null);
+                  setIsSupplierModalOpen(true);
+                }}
+              >
+                {strings.newSupplier}
+              </AtriumButton>
+              <AtriumButton
+                variant="primary"
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => {
+                  setPoSupplierId(b2bSuppliers[0]?.id || '');
+                  setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
+                  setIsNewPoOpen(true);
+                }}
+              >
+                {strings.newPurchaseOrder}
+              </AtriumButton>
+            </div>
+          )}
+        </div>
+
+        <ScreenCollectionToolbar
+          title={subMode === 'orders' ? strings.poTabTitle : strings.suppliersTabTitle}
+          language={language}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={strings.searchPlaceholder}
+          viewMode={viewMode}
+          onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+        />
+
+        {subMode === 'orders' ? (
+          <UniversalDataCollection<PurchaseDocument>
+            items={filteredDocs}
+            columns={poColumns}
+            keyExtractor={(d) => d.id}
+            viewMode={viewMode}
+            hideToolbar={true}
+            getRowMeta={(d): Partial<KineticRowData> => ({
+              id: d.id,
+              title: `${d.docNumber} · ${d.supplierName}`,
+              subline: `${d.items.length} art. · ${d.orderDate}`,
+              categoryLabel: d.depotName || 'PO',
+              statusLabel: d.status,
+              statusVariant: d.status === 'Received' ? 'active' : 'warning',
+              metricPrimary: formatMoney(d.totalTtc),
+              branchName,
+            })}
+            onItemClick={(d) => setInspectingPo(d)}
+          />
+        ) : (
+          <UniversalDataCollection<B2bSupplier>
+            items={filteredSuppliers}
+            columns={supColumns}
+            keyExtractor={(s) => s.id}
+            viewMode={viewMode}
+            hideToolbar={true}
+            getRowMeta={(s): Partial<KineticRowData> => ({
+              id: s.id,
+              title: s.supplierName,
+              subline: [s.sector, s.city, s.phone].filter(Boolean).join(' · '),
+              categoryLabel: s.sector || 'Fournisseur',
+              statusLabel: `${s.paymentTermsDays}j`,
+              statusVariant: 'neutral',
+              metricPrimary: s.city || 'DZ',
+              branchName,
+            })}
+            onItemClick={(s) => {
+              if (canManageSuppliers) {
+                setEditingSupplier(s);
+                setIsSupplierModalOpen(true);
+              }
+            }}
+          />
+        )}
+      </ScreenPod>
+
+      <KineticSlideOverInspector<PurchaseDocument>
+        isOpen={Boolean(inspectingPo)}
+        item={inspectingPo}
+        allItems={filteredDocs}
+        keyExtractor={(d) => d.id}
+        language={language}
+        title={inspectingPo?.docNumber || ''}
+        subtitle={inspectingPo?.supplierName || ''}
+        statusLabel={inspectingPo?.status}
+        onSelectItem={(next) => setInspectingPo(next)}
+        onClose={() => setInspectingPo(null)}
+        renderBody={(po) => (
+          <div className="flex flex-col gap-4">
+            {canManageSuppliers && po.type === 'po' && po.status !== 'Received' && (
+              <InspectorQuickActions
+                actions={[
+                  {
+                    id: 'receive',
+                    label: strings.receiveBr,
+                    icon: <PackageCheck size={15} />,
+                    primary: true,
+                    onClick: () => {
+                      receivePurchaseDoc(po.id);
+                      setInspectingPo(null);
+                    },
+                  },
+                ]}
+              />
+            )}
+
+            <InspectorCard>
+              <InspectorKeyValue label="Fournisseur" value={po.supplierName} />
+              <InspectorKeyValue label="Date" value={po.orderDate} />
+              <InspectorKeyValue label="Total TTC" value={formatMoney(po.totalTtc)} isLast />
+            </InspectorCard>
+
+            <InspectorSection title="Articles commandés">
+              {po.items.map((it) => (
+                <InspectorListItem
+                  key={it.id}
+                  title={it.description}
+                  subtitle={`${it.orderedQty} ${it.unit} × ${formatMoney(it.unitCostHt)}`}
+                />
+              ))}
+            </InspectorSection>
+          </div>
+        )}
+      />
+
+      {canManageSuppliers && (
+        <BoutiqueModalFrame
+          isOpen={isNewPoOpen}
+          onClose={() => setIsNewPoOpen(false)}
+          title={strings.newPurchaseOrder}
+          maxWidthClass="max-w-lg"
+        >
+          <form onSubmit={handleCreateCustomPo} className="flex flex-col gap-3">
+            <LabelSelect
+              label={strings.tabSuppliers}
+              value={poSupplierId || b2bSuppliers[0]?.id || ''}
+              onChange={setPoSupplierId}
+              options={
+                b2bSuppliers.length > 0
+                  ? b2bSuppliers.map((s) => ({ value: s.id, label: s.supplierName }))
+                  : [{ value: 'sup_default', label: 'Fournisseur Direct' }]
+              }
+            />
+            <LabelSelect
+              label={strings.tabCatalogue}
+              value={poProductId || products[0]?.id || ''}
+              onChange={setPoProductId}
+              options={products.map((p) => ({
+                value: p.id,
+                label: `${p.name} (stock: ${p.stockQuantity})`,
+              }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <LabelInput
+                label={strings.actQuantity}
+                type="number"
+                value={poQty}
+                onChange={setPoQty}
+                required
+              />
+              <LabelInput
+                label={isAr ? 'سعر الشراء (DZD)' : isEn ? 'Unit Cost (DZD)' : 'Coût unitaire (DZD)'}
+                type="number"
+                value={poUnitCost}
+                onChange={setPoUnitCost}
+                placeholder="Auto"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <AtriumButton variant="secondary" size="sm" onClick={() => setIsNewPoOpen(false)}>
+                {strings.close}
+              </AtriumButton>
+              <AtriumButton variant="primary" size="sm" type="submit">
+                {strings.newPurchaseOrder}
+              </AtriumButton>
+            </div>
+          </form>
+        </BoutiqueModalFrame>
+      )}
+
+      {canManageSuppliers && (
+        <B2bEntityModal
+          isOpen={isSupplierModalOpen}
+          onClose={() => {
+            setIsSupplierModalOpen(false);
+            setEditingSupplier(null);
+          }}
+          entityType="supplier"
+          editingEntity={editingSupplier}
+        />
+      )}
+    </div>
+  );
+};

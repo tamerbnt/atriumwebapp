@@ -39,6 +39,19 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs, BeadTabOption } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { BoutiqueWorkspace } from '../../shared/boutique/BoutiqueWorkspace';
+import { getBoutiqueStrings } from '../../shared/boutique/boutiqueI18n';
+import { resolveBoutiquePermissions } from '../../shared/boutique/boutiqueRbac';
+import type { BoutiqueCatalogItem } from '../../shared/boutique/boutiqueTypes';
+import {
+  selectCurrentProductsFromState,
+  selectCurrentRbacPermissionsFromState,
+} from '../../../services/store';
+import { ShoppingBag } from 'lucide-react';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -75,6 +88,9 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     networkMode,
     lastSyncedAt,
     isSyncTimeout,
+    products,
+    activeMembershipRole,
+    rbacMatrix,
   } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
@@ -92,9 +108,69 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
       networkMode: s.networkMode || 'online',
       lastSyncedAt: s.lastSyncedAt,
       isSyncTimeout: s.isSyncTimeout || false,
+      products: selectCurrentProductsFromState(s),
+      activeMembershipRole: s.activeMembershipRole,
+      rbacMatrix: selectCurrentRbacPermissionsFromState(s),
     }),
     shallowEqualObjects
   );
+
+  const [kioskTab, setKioskTab] = useState<'checkins' | 'boutique'>('checkins');
+  const kioskTabTransition = useTabTransition(kioskTab, { kind: 'bead' });
+  const deskPerms = useMemo(
+    () =>
+      resolveBoutiquePermissions('membership_session', {
+        currentUser,
+        accountId: account?.id,
+        businessId: currentBusinessId || undefined,
+        branchId: currentBranch?.id,
+        activeMembershipRole,
+        rbacMatrix,
+      }),
+    [currentUser, account?.id, currentBusinessId, currentBranch?.id, activeMembershipRole, rbacMatrix]
+  );
+  const boutiqueCatalogItems: BoutiqueCatalogItem[] = useMemo(
+    () =>
+      products.map((p) => ({
+        id: p.id,
+        kind: 'product',
+        name: p.name,
+        sku: p.sku || p.id.slice(-6).toUpperCase(),
+        barcode: p.barcode,
+        category: p.category || 'Pro-Shop',
+        priceDzd: p.price?.amount ?? 0,
+        costDzd: Number(p.costPrice ?? p.cost?.amount ?? Math.round((p.price?.amount ?? 0) * 0.6)),
+        stockQuantity: p.stockQuantity ?? 0,
+        reorderLevel: p.reorderLevel ?? 5,
+        unit: p.unit || 'pcs',
+        taxRate: p.taxRate,
+        isActive: p.isActive !== false,
+        branchId: p.branchId,
+        facilityId: p.facilityId,
+        description: p.description,
+        rawProduct: p,
+      })),
+    [products]
+  );
+  const isRtl = language === 'ar';
+  const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
+  const kioskTabOptions: BeadTabOption[] = useMemo(() => {
+    const opts: BeadTabOption[] = [
+      {
+        id: 'checkins',
+        label: isRtl ? 'البوابة والتذاكر' : language === 'en' ? 'Turnstile & Passes' : 'Passages & Tourniquet',
+        icon: <Scan size={16} />,
+      },
+    ];
+    if (deskPerms.canUseCaisse) {
+      opts.push({
+        id: 'boutique',
+        label: isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Pro-Shop Caisse' : 'Boutique & Caisse',
+        icon: <ShoppingBag size={16} />,
+      });
+    }
+    return opts;
+  }, [deskPerms.canUseCaisse, isRtl, language]);
 
   const {
     checkInMember,
@@ -107,7 +183,6 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
     hasCachedData: members.length > 0,
   });
 
-  const isRtl = language === 'ar';
   const [scanInput, setScanInput] = useState('');
   const [logFilter, setLogFilter] = useState<'All' | 'Granted' | 'Alert'>('All');
   const [lastCheckInResult, setLastCheckInResult] = useState<any>(null);
@@ -566,6 +641,32 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         onRetry={retryCloudSync}
       />
 
+      {deskPerms.canUseCaisse && (
+        <BeadTabs
+          options={kioskTabOptions}
+          value={kioskTab}
+          onValueChange={(v) => setKioskTab(v as 'checkins' | 'boutique')}
+          onTransitionSettle={kioskTabTransition.notifySettled}
+          aria-label="Gym Front Desk Views"
+        />
+      )}
+
+      {kioskTabTransition.settledTab === 'boutique' && deskPerms.canUseCaisse ? (
+        <BoutiqueWorkspace
+          category="membership_session"
+          headerIcon={<ShoppingBag size={22} />}
+          headerTitle={
+            isRtl ? 'صندوق الاستقبال والمتجر' : language === 'en' ? 'Front-Desk Boutique & Caisse' : 'Boutique & Caisse Accueil'
+          }
+          headerSubtitle={boutiqueStrings.boutiqueTitle}
+          catalogItems={boutiqueCatalogItems}
+        />
+      ) : (
+        <TabTransitionPanel
+          isSwitching={kioskTabTransition.isSwitching}
+          revealKey={kioskTabTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="kiosk" />}
+        >
       <ScreenHeaderBar
         icon={<Scan size={22} />}
         title={isRtl ? 'الاستقبال' : language === 'en' ? 'Front Desk' : 'Accueil'}
@@ -1375,6 +1476,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           continuous
           title={isRtl ? 'بوابة الدخول · QR / NFC / RFID' : 'Portique Accueil · Badge QR / NFC / RFID'}
         />
+      )}
+        </TabTransitionPanel>
       )}
     </div>
   );
