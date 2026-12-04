@@ -49,7 +49,7 @@ import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotio
 import { buildBranchesByIdMap, resolveRecordBranch } from '../../ui/kinetic/branchUtils';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LabelInput } from '../../ui/LabelInput';
-import { BeadTabs } from '../../ui/live/BeadTabs';
+import { BinderTabs } from '../../ui/live/BinderTabs';
 import { Button } from '@/atrium/core';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoiceComposerModal';
@@ -196,6 +196,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
   // DOM refs for direct rAF style writes (zero per-frame React state updates)
   const scrimRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
+  const binderPanelRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const barFillRef = useRef<HTMLElement | null>(null);
   const holdFillRef = useRef<HTMLSpanElement | null>(null);
@@ -221,6 +222,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
   const prevSyncedNotesKeyRef = useRef<string>('');
   const prevTabRef = useRef(activeTab);
   const entranceEpochRef = useRef(0);
+  const memberEpochRef = useRef(0);
+  const binderMotionRef = useRef<'enter' | 'tab'>('enter');
+  const suppressTabMotionOnOpenRef = useRef(false);
 
   // Compute entrance epoch & sync notes/initialTab synchronously during render (eliminates double mount passes)
   {
@@ -229,6 +233,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     const switchedMember = isOpen && curId !== prevMemberIdRef.current;
     const switchedTab = isOpen && activeTab !== prevTabRef.current;
     if (justOpened && initialTab && initialTab !== activeTab) {
+      suppressTabMotionOnOpenRef.current = true;
       setActiveTab(initialTab);
     }
     const notesSyncKey = `${curId ?? ''}|${activeMember?.notes ?? ''}`;
@@ -244,11 +249,24 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     if (justOpened || switchedMember || switchedTab) {
       entranceEpochRef.current += 1;
     }
+    if (justOpened || switchedMember) {
+      memberEpochRef.current += 1;
+      binderMotionRef.current = 'enter';
+    } else if (switchedTab) {
+      if (suppressTabMotionOnOpenRef.current) {
+        suppressTabMotionOnOpenRef.current = false;
+        binderMotionRef.current = 'enter';
+      } else {
+        binderMotionRef.current = 'tab';
+      }
+    }
     wasOpenRef.current = isOpen;
     prevMemberIdRef.current = curId;
     prevTabRef.current = activeTab;
   }
   const entranceEpoch = entranceEpochRef.current;
+  const memberEpoch = memberEpochRef.current;
+  const binderMotion = binderMotionRef.current;
 
   const planName = activeMember?.membershipPlanName || (activeMember as any)?.membershipType || '—';
   const matchedPlan = useMemo(() => {
@@ -604,12 +622,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       >
         {activeMember && (
           <>
-            {/* HEADER (.ph) */}
-            <div className="ph flex gap-4 items-start px-[26px] pt-[26px] pb-[18px]">
+            {/* COMPACT HEADER (.ph) */}
+            <div className="ph flex gap-3 items-start px-5 pt-3.5 pb-2">
               <span
                 data-sq="tile-lg"
                 data-sq-border="none"
-                className="pav w-[68px] h-[68px] bg-[var(--atr-acc,#d4522f)] text-white font-semibold t-dialog grid place-items-center shrink-0"
+                className="pav w-12 h-12 bg-[var(--atr-acc,#d4522f)] text-white font-semibold t-label grid place-items-center shrink-0"
                 aria-hidden="true"
               >
                 {initials}
@@ -618,31 +636,31 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
               <div className="pt flex-1 min-w-0">
                 <h2
                   id="member-drawer-title"
-                  className="m-0 mb-2 font-semibold t-dialog leading-[1.1] text-[var(--atr-ink,#000000)] dark:text-white truncate"
+                  className="m-0 mb-1 font-semibold t-dialog leading-tight text-[var(--atr-ink,#000000)] dark:text-white truncate"
                 >
                   {memberName}
                 </h2>
-                <div className="pills flex gap-2 flex-wrap">
-                  <span className="pill inline-flex items-center px-2.5 py-[3px] rounded-full t-small font-medium bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2C1D18] text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] truncate max-w-full">
+                <div className="pills flex gap-1.5 flex-wrap">
+                  <span className="pill inline-flex items-center px-2 py-[2px] rounded-full t-small font-medium bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2C1D18] text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] truncate max-w-full">
                     {planName}
                   </span>
                   {memberBranch && (
-                    <span className="pill inline-flex items-center px-2.5 py-[3px] rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate max-w-full">
+                    <span className="pill inline-flex items-center px-2 py-[2px] rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate max-w-full">
                       {memberBranch.name}
                     </span>
                   )}
-                  <span className={`pill inline-flex items-center gap-2 px-2.5 py-[3px] rounded-full t-small font-medium ${statusPillCls}`}>
+                  <span className={`pill inline-flex items-center gap-1.5 px-2 py-[2px] rounded-full t-small font-medium ${statusPillCls}`}>
                     <i className="w-1.5 h-1.5 rounded-full bg-current" />
                     {statusLabel}
                   </span>
                   {!isBlocked && (
-                    <span className="pill inline-flex items-center gap-1 px-2.5 py-[3px] rounded-full t-small font-medium bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]">
+                    <span className="pill inline-flex items-center gap-1 px-2 py-[2px] rounded-full t-small font-medium bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]">
                       <ShieldCheck className="w-3 h-3" />
                       {L('Verified', 'Vérifié', 'موثق')}
                     </span>
                   )}
                 </div>
-                <small className="block mt-2 tabular-nums t-cap text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68">
+                <small className="block mt-1 tabular-nums t-cap text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68">
                   ID: RFID-{activeMember.id.slice(0, 8).toUpperCase()}
                 </small>
               </div>
@@ -684,12 +702,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
               </div>
             </div>
 
-            {/* Compact Bead Tabs */}
-            <div className="px-[26px] pb-2">
-              <BeadTabs
-                variant="compact"
+            {/* 14 · Binder Liquid Tabs + Expanded Full Black Binder Body */}
+            <div className="px-2.5 pb-2.5 flex-1 min-h-0 flex flex-col">
+              <BinderTabs
                 value={activeTab}
                 onValueChange={(val) => setActiveTab(val as 'overview' | 'access' | 'billing' | 'crm360')}
+                panelRef={binderPanelRef}
                 aria-label={L('Member sections', 'Sections du dossier adhérent', 'أقسام ملف العضو')}
                 options={[
                   { value: 'overview', label: L('Overview', 'Aperçu', 'نظرة عامة') },
@@ -699,16 +717,74 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     ? [{ value: 'crm360', label: 'CRM', 'aria-label': L('360° CRM', 'CRM 360°', 'CRM 360°') }]
                     : []),
                 ]}
-              />
-            </div>
-
-            {/* SCROLLABLE BODY (.pb) WITH REPLAYABLE SECTION ENTRANCES (toggles data-anim without remounting DOM) */}
-            <div
-              data-anim={entranceEpoch & 1}
-              role="tabpanel"
-              className="pb flex-1 overflow-y-auto px-[26px] pt-2 pb-[18px] select-text"
-            >
-              {activeTab === 'overview' && (
+                floatingAction={
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    onPointerDown={(e) => {
+                      isHoldingRef.current = true;
+                      e.currentTarget.setAttribute('data-holding', 'true');
+                      holdRef.current?.setTarget(100);
+                      wake();
+                    }}
+                    onPointerUp={(e) => {
+                      isHoldingRef.current = false;
+                      e.currentTarget.removeAttribute('data-holding');
+                      holdRef.current?.setTarget(0);
+                      wake();
+                    }}
+                    onPointerLeave={(e) => {
+                      isHoldingRef.current = false;
+                      e.currentTarget.removeAttribute('data-holding');
+                      holdRef.current?.setTarget(0);
+                      wake();
+                    }}
+                    onPointerCancel={(e) => {
+                      isHoldingRef.current = false;
+                      e.currentTarget.removeAttribute('data-holding');
+                      holdRef.current?.setTarget(0);
+                      wake();
+                    }}
+                    onClick={(e) => {
+                      if (e.detail === 0 && activeMember) {
+                        onDelete(activeMember);
+                        onClose();
+                      }
+                    }}
+                    aria-label={L('Hold to delete member', "Maintenir pour supprimer l'adhérent", 'اضغط مطولاً لحذف العضو')}
+                    title={L('Hold to delete', 'Maintenir pour supprimer', 'اضغط مطولاً للحذف')}
+                    className="atr-binder-fab-del"
+                  >
+                    <span
+                      ref={holdFillRef}
+                      className="absolute inset-0 bg-[#c0283d] pointer-events-none origin-bottom transform-gpu"
+                      style={{ transform: 'translate3d(0, 0, 0) scaleY(0)' }}
+                    />
+                    <span ref={holdTextWrapRef} className="relative z-10 inline-flex items-center">
+                      <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                      <span className="atr-binder-fab-del-text-clip">
+                        <span ref={holdLabelRef} className="atr-binder-fab-del-text-inner">
+                          {L('Hold to delete', 'Maintenir pour supprimer', 'اضغط مطولاً للحذف')}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                }
+              >
+                {/* SCROLLABLE BODY (.pb) WITH ACCOUNT STAGGER + BINDER TAB SLIDE */}
+                <div
+                  data-anim={memberEpoch & 1}
+                  data-binder-panel="true"
+                  data-binder-motion={binderMotion}
+                  role="tabpanel"
+                  className="pb flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pt-3.5 pb-16 select-text"
+                  style={{ scrollbarWidth: 'thin' }}
+                >
+                  <div
+                    ref={binderPanelRef}
+                    className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
+                  >
+                  {activeTab === 'overview' && (
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Quick actions', 'Actions rapides', 'إجراءات سريعة')}</h3>
@@ -1336,63 +1412,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   />
                 </section>
               )}
-            </div>
-
-            {/* FOOTER (.pf) */}
-            <div className="pf flex justify-between items-center px-[26px] py-4 border-t border-[var(--atr-divider)]">
-              <button
-                type="button"
-                onPointerDown={() => {
-                  isHoldingRef.current = true;
-                  holdRef.current?.setTarget(100);
-                  wake();
-                }}
-                onPointerUp={() => {
-                  isHoldingRef.current = false;
-                  holdRef.current?.setTarget(0);
-                  wake();
-                }}
-                onPointerLeave={() => {
-                  isHoldingRef.current = false;
-                  holdRef.current?.setTarget(0);
-                  wake();
-                }}
-                onPointerCancel={() => {
-                  isHoldingRef.current = false;
-                  holdRef.current?.setTarget(0);
-                  wake();
-                }}
-                onClick={(e) => {
-                  if (e.detail === 0 && activeMember) {
-                    onDelete(activeMember);
-                    onClose();
-                  }
-                }}
-                aria-label={L('Hold to delete member', "Maintenir pour supprimer l'adhérent", 'اضغط مطولاً لحذف العضو')}
-                data-no-liquid="true"
-                data-sq="ctl"
-                data-sq-border="none"
-                className="relative overflow-hidden h-10 px-4 border-0 text-[var(--atr-danger,#c0283d)] dark:text-[#FF8D7A] font-semibold t-label flex items-center gap-2 cursor-pointer bg-[#FDE4DF]/75 dark:bg-[#3D1E1A]/65 hover:bg-[#FDE4DF] dark:hover:bg-[#3D1E1A] transition-colors"
-              >
-                <span
-                  ref={holdFillRef}
-                  className="absolute inset-0 bg-[#c0283d] pointer-events-none origin-bottom transform-gpu"
-                  style={{ transform: 'translate3d(0, 0, 0) scaleY(0)' }}
-                />
-                <span ref={holdTextWrapRef} className="relative z-10 flex items-center gap-2">
-                  <Trash2 className="w-4 h-4" />
-                  <span ref={holdLabelRef}>{L('Hold to delete', 'Maintenir pour supprimer', 'اضغط مطولاً للحذف')}</span>
-                </span>
-              </button>
-
-              <Button
-                type="button"
-                tone="accent"
-                size={40}
-                onClick={onClose}
-              >
-                {L('Close', 'Fermer', 'إغلاق')}
-              </Button>
+                  </div>
+                </div>
+              </BinderTabs>
             </div>
           </>
         )}

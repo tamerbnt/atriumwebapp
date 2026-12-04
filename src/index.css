@@ -3512,5 +3512,302 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   fill: var(--bead-fill);
 }
 
+/* ============================================================
+   Atrium "14 · Binder" Drawer Navigation Tabs
+   ============================================================ */
+.atr-binder-wrap {
+  position: relative;
+  width: 100%;
+  user-select: none;
+  --binder-trk: #0A0A0A;
+  --binder-lab: #3B352F;
+  --binder-t2: #F4EDE6;
+  --binder-ring: #0A0A0A;
+  --binder-stroke: transparent;
+  --binder-py: 46px;
+  --binder-edge: 22px;
+  --binder-fs: 17px;
+  --binder-px: 15px;
+  --binder-gap: 4px;
+  --binder-ls: 0.05em;
+  --binder-tt: uppercase;
+}
+
+.dark .atr-binder-wrap,
+[data-theme='dark'] .atr-binder-wrap,
+[data-atrium-theme='dark'] .atr-binder-wrap {
+  --binder-trk: #0A0A0A;
+  --binder-lab: #C7BEB4;
+  --binder-t2: #F4EDE6;
+  --binder-ring: #F4EDE6;
+  --binder-stroke: rgba(255, 255, 255, 0.16);
+}
+
+[dir='rtl'] .atr-binder-wrap {
+  --binder-ls: 0;
+  --binder-tt: none;
+}
+
+.atr-binder-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.atr-binder-wrap-full {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.atr-binder-body {
+  fill: var(--binder-trk);
+  stroke: var(--binder-stroke);
+  stroke-width: 1.25px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.atr-binder-ly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--binder-py);
+  display: flex;
+  align-items: stretch;
+  padding-inline: var(--binder-edge);
+  gap: var(--binder-gap);
+  font-family: 'Barlow Condensed', 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: var(--binder-fs);
+  line-height: 1;
+  letter-spacing: var(--binder-ls);
+  text-transform: var(--binder-tt);
+}
+
+[dir='rtl'] .atr-binder-ly {
+  font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+}
+
+.atr-binder-lyA {
+  z-index: 2;
+  color: var(--binder-lab);
+  pointer-events: none;
+}
+
+.atr-binder-lyB {
+  z-index: 2;
+  color: var(--binder-t2);
+  pointer-events: none;
+  clip-path: path('M0 0');
+}
+
+.atr-binder-lyC {
+  z-index: 3;
+}
+
+.atr-binder-tb {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: var(--binder-py);
+  padding: 0 var(--binder-px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  border-radius: 10px;
+}
+
+.atr-binder-wrap[data-compact-fit='true'] .atr-binder-tb {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.atr-binder-tb[data-disabled='true'],
+.atr-binder-hit:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.atr-binder-hit {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.atr-binder-hit:focus-visible {
+  outline: 2px solid var(--binder-ring);
+  outline-offset: -3px;
+}
+
+.atr-binder-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.atr-binder-ico > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+}
+
+.atr-binder-lb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.atr-binder-wrap[data-compact-fit='true'] .atr-binder-lb > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atr-binder-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+  opacity: 0.78;
+}
+
+/* Connected solid #0A0A0A black binder content page */
+.atr-binder-surface {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0%;
+  min-height: 0;
+  margin-top: var(--binder-py, 46px);
+  border-radius: var(--binder-rp, 16px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  color: #F4EDE6;
+  color-scheme: dark;
+  --text-1: #F4EDE6;
+  --text-2: #C2B8AE;
+  --text-3: #8E847A;
+  --atr-ink: #F4EDE6;
+  --atr-ink-2: rgba(244, 237, 230, 0.88);
+  --atr-ink-3: #C2B8AE;
+  --atr-ink-4: #9E948A;
+  --atr-mut: #C2B8AE;
+  --atr-bg: #171615;
+  --atr-card: #171615;
+  --atr-elev: #211F1D;
+  --atr-soft: #262320;
+  --atr-divider: rgba(244, 237, 230, 0.11);
+  --atr-line: rgba(244, 237, 230, 0.11);
+  --atr-ok: #5BE3A3;
+  --atr-danger: #FF8D7A;
+  --atr-acc: #E8643F;
+  --atr-acc-text: #FF8F63;
+  --atr-hl: rgba(232, 100, 63, 0.20);
+  --brand-text: #FF8F63;
+}
+
+.atr-binder-surface input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.lbi-field):not(.sek-field):not(.bg-transparent),
+.atr-binder-surface select:not(.lbi-field):not(.sek-field):not(.bg-transparent),
+.atr-binder-surface textarea:not(.lbi-field):not(.sek-field):not(.bg-transparent) {
+  background-color: #1D1B19;
+  border-color: rgba(244, 237, 230, 0.14);
+  color: #F4EDE6;
+}
+
+/* Disable vertical section bounce only during tab switches so Binder P horizontal slide runs cleanly,
+   while keeping the staggered up-a/up-b entrance when opening or stepping between accounts */
+.pb[data-binder-panel='true'][data-binder-motion='tab'] section {
+  animation: none !important;
+}
+
+/* Floating Hold-to-Delete icon button inside the black binder page (expands on hover) */
+.atr-binder-fab-del {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  min-width: 40px;
+  padding-inline: 11px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 141, 122, 0.28);
+  background: rgba(43, 20, 23, 0.94);
+  color: #FF8D7A;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 200ms cubic-bezier(.24, 1.34, .38, 1);
+}
+
+.atr-binder-fab-del:hover,
+.atr-binder-fab-del:focus-visible,
+.atr-binder-fab-del[data-holding='true'] {
+  border-color: rgba(255, 141, 122, 0.56);
+  background: rgba(58, 22, 26, 0.96);
+  transform: translateY(-1px);
+}
+
+.atr-binder-fab-del-text-clip {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  margin-inline-start: 0;
+  transition:
+    grid-template-columns 280ms cubic-bezier(.24, 1.34, .38, 1),
+    opacity 160ms ease,
+    margin-inline-start 220ms cubic-bezier(.24, 1.34, .38, 1);
+}
+
+.atr-binder-fab-del:hover .atr-binder-fab-del-text-clip,
+.atr-binder-fab-del:focus-visible .atr-binder-fab-del-text-clip,
+.atr-binder-fab-del[data-holding='true'] .atr-binder-fab-del-text-clip {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  margin-inline-start: 8px;
+}
+
+.atr-binder-fab-del-text-inner {
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atr-binder-fab-del,
+  .atr-binder-fab-del-text-clip {
+    transition: none !important;
+  }
+}
+
+
+
 
 

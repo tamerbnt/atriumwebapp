@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { Sp, TUNES, subscribeFrame, wake } from './kineticMotion';
 import { clamp, computePanelMetrics } from './kineticMath';
-import { BeadTabs } from '../live/BeadTabs';
+import { BinderTabs } from '../live/BinderTabs';
 
 export interface KineticInspectorTab {
   id: string;
@@ -83,6 +83,7 @@ function KineticSlideOverInspectorInner<T>({
 
   const scrimRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
+  const binderPanelRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const holdFillRef = useRef<HTMLSpanElement | null>(null);
   const holdLabelRef = useRef<HTMLSpanElement | null>(null);
@@ -105,6 +106,8 @@ function KineticSlideOverInspectorInner<T>({
   const prevItemIdRef = useRef<string | null>(null);
   const prevTabRef = useRef<string>(activeTab);
   const entranceEpochRef = useRef(0);
+  const itemEpochRef = useRef(0);
+  const binderMotionRef = useRef<'enter' | 'tab'>('enter');
 
   {
     const curId = activeItem ? keyExtractor(activeItem) : null;
@@ -114,11 +117,19 @@ function KineticSlideOverInspectorInner<T>({
     if (justOpened || switchedItem || switchedTab) {
       entranceEpochRef.current += 1;
     }
+    if (justOpened || switchedItem) {
+      itemEpochRef.current += 1;
+      binderMotionRef.current = 'enter';
+    } else if (switchedTab) {
+      binderMotionRef.current = 'tab';
+    }
     wasOpenRef.current = isOpen;
     prevItemIdRef.current = curId;
     prevTabRef.current = activeTab;
   }
   const entranceEpoch = entranceEpochRef.current;
+  const itemEpoch = itemEpochRef.current;
+  const binderMotion = binderMotionRef.current;
 
   const lastPanelKeyRef = useRef<string>('');
   const lastHoldQRef = useRef<number>(-1);
@@ -359,14 +370,14 @@ function KineticSlideOverInspectorInner<T>({
           data-sq-border="solid"
           className="relative w-full h-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden"
         >
-        {/* Header (.ph) */}
-        <div className="ph flex gap-[var(--s4,16px)] items-start p-[var(--drawer-pad,24px)] pb-[var(--s4,16px)]">
+        {/* Compact Header (.ph) */}
+        <div className="ph flex gap-3 items-start px-5 pt-3.5 pb-2">
           {avatarText && (
             <div className="sq-elev-card shrink-0">
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="pav relative w-16 h-16 grid place-items-center text-white t-dialog select-none"
+                className="pav relative w-12 h-12 grid place-items-center text-white t-label font-semibold select-none"
                 style={{ backgroundColor: avatarColor }}
                 aria-hidden="true"
               >
@@ -375,10 +386,10 @@ function KineticSlideOverInspectorInner<T>({
             </div>
           )}
 
-          <div className="pmeta flex-1 min-w-0 flex flex-col gap-[var(--s2,8px)]">
+          <div className="pmeta flex-1 min-w-0 flex flex-col gap-1">
             <h2
               id="kinetic-pnl-title"
-              className="m-0 t-dialog text-[var(--text-1)] truncate"
+              className="m-0 t-dialog leading-tight text-[var(--text-1)] truncate"
             >
               {title}
             </h2>
@@ -452,59 +463,40 @@ function KineticSlideOverInspectorInner<T>({
           </div>
         </div>
 
-        {/* Compact Bead Tab Strip */}
-        {tabs.length > 0 && (
-          <div className="px-[var(--drawer-pad,24px)] pb-[var(--s2,8px)]">
-            <BeadTabs
-              variant="compact"
-              options={tabs}
-              value={activeTab}
-              onValueChange={setActiveTab}
-              aria-label={title}
-            />
-          </div>
-        )}
-
-        {/* Scrollable Staggered Body (.pb) */}
-        <div
-          role="tabpanel"
-          data-anim={entranceEpoch & 1}
-          className="pb flex-1 overflow-y-auto px-[var(--drawer-pad,24px)] py-[var(--s4,16px)] select-text"
-          style={{ scrollbarWidth: 'thin' }}
-        >
-          {renderBody(activeItem, activeTab, entranceEpoch)}
-        </div>
-
-        {/* Footer (.pf) */}
-        <div className="pf flex justify-between items-center px-[var(--drawer-pad,24px)] py-[var(--s4,16px)] border-t border-[var(--atr-divider)]">
-          {onDelete ? (
+        {/* 14 · Binder Liquid Tabs + Expanded Full Black Binder Body */}
+        {(() => {
+          const floatingDeleteNode = onDelete ? (
             holdToDelete ? (
               <button
                 type="button"
                 data-no-liquid="true"
-                data-sq="ctl"
-                data-sq-border="solid"
-                onPointerDown={() => {
+                aria-label={defaultHoldIdle}
+                title={defaultHoldIdle}
+                onPointerDown={(e) => {
                   isHoldingRef.current = true;
+                  e.currentTarget.setAttribute('data-holding', 'true');
                   holdRef.current?.setTarget(100);
                   wake();
                 }}
-                onPointerUp={() => {
+                onPointerUp={(e) => {
                   isHoldingRef.current = false;
+                  e.currentTarget.removeAttribute('data-holding');
                   holdRef.current?.setTarget(0);
                   wake();
                 }}
-                onPointerLeave={() => {
+                onPointerLeave={(e) => {
                   isHoldingRef.current = false;
+                  e.currentTarget.removeAttribute('data-holding');
                   holdRef.current?.setTarget(0);
                   wake();
                 }}
-                onPointerCancel={() => {
+                onPointerCancel={(e) => {
                   isHoldingRef.current = false;
+                  e.currentTarget.removeAttribute('data-holding');
                   holdRef.current?.setTarget(0);
                   wake();
                 }}
-                className="relative overflow-hidden h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] [--sq-stroke:rgba(192,40,61,0.14)] dark:[--sq-stroke:rgba(255,141,122,0.16)] bg-[#FDE4DF]/75 dark:bg-[#3D1E1A]/65 text-[#B8321C] dark:text-[#FF8D7A] t-btn font-semibold flex items-center gap-[var(--btn-icon-gap,8px)] cursor-pointer select-none"
+                className="atr-binder-fab-del"
               >
                 <span
                   ref={holdFillRef}
@@ -513,44 +505,96 @@ function KineticSlideOverInspectorInner<T>({
                 />
                 <span
                   ref={holdTextWrapRef}
-                  className="relative z-10 flex items-center gap-[var(--btn-icon-gap,8px)] transition-colors duration-75"
+                  className="relative z-10 inline-flex items-center transition-colors duration-75"
                 >
-                  <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                  <span ref={holdLabelRef}>{defaultHoldIdle}</span>
+                  <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                  <span className="atr-binder-fab-del-text-clip">
+                    <span ref={holdLabelRef} className="atr-binder-fab-del-text-inner">
+                      {defaultHoldIdle}
+                    </span>
+                  </span>
                 </span>
               </button>
             ) : (
               <button
                 type="button"
                 data-no-liquid="true"
+                aria-label={deleteLabel || (language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete')}
+                title={deleteLabel || (language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete')}
                 onClick={() => {
                   onDelete(activeItem);
                   onClose();
                 }}
-                className="border-0 bg-transparent text-[#c0283d] hover:text-[#91200E] dark:text-[#FF8D7A] t-btn font-semibold flex items-center gap-[var(--btn-icon-gap,8px)] py-[var(--s2,8px)] px-[var(--s1,4px)] cursor-pointer transition-colors"
+                className="atr-binder-fab-del"
               >
-                <Trash2 className="w-4 h-4" strokeWidth={1.5} />
-                <span>
-                  {deleteLabel ||
-                    (language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete')}
+                <span className="relative z-10 inline-flex items-center">
+                  <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                  <span className="atr-binder-fab-del-text-clip">
+                    <span className="atr-binder-fab-del-text-inner">
+                      {deleteLabel ||
+                        (language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete')}
+                    </span>
+                  </span>
                 </span>
               </button>
             )
-          ) : (
-            <div />
-          )}
+          ) : null;
 
-          <button
-            type="button"
-            data-no-liquid="true"
-            data-sq="ctl"
-            data-sq-border="none"
-            onClick={onClose}
-            className="relative h-[var(--btn-h,40px)] px-[var(--s6,24px)] border-0 bg-[var(--brand-fill)] hover:bg-[var(--brand-accent)] text-white t-btn font-semibold cursor-pointer transition-colors"
-          >
-            {resolvedCloseLabel}
-          </button>
-        </div>
+          if (tabs.length > 0) {
+            return (
+              <div className="px-2.5 pb-2.5 flex-1 min-h-0 flex flex-col">
+                <BinderTabs
+                  options={tabs}
+                  value={activeTab}
+                  onValueChange={setActiveTab}
+                  panelRef={binderPanelRef}
+                  aria-label={title}
+                  floatingAction={floatingDeleteNode}
+                >
+                  <div
+                    role="tabpanel"
+                    data-anim={itemEpoch & 1}
+                    data-binder-panel="true"
+                    data-binder-motion={binderMotion}
+                    className={`pb flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pt-3.5 ${
+                      onDelete ? 'pb-16' : 'pb-5'
+                    } select-text`}
+                    style={{ scrollbarWidth: 'thin' }}
+                  >
+                    <div
+                      ref={binderPanelRef}
+                      className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
+                    >
+                      {renderBody(activeItem, activeTab, entranceEpoch)}
+                    </div>
+                  </div>
+                </BinderTabs>
+              </div>
+            );
+          }
+
+          return (
+            <div className="relative flex-1 min-h-0 flex flex-col">
+              <div
+                role="tabpanel"
+                data-anim={itemEpoch & 1}
+                className={`pb flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5 pt-2 ${
+                  onDelete ? 'pb-16' : 'pb-5'
+                } select-text`}
+                style={{ scrollbarWidth: 'thin' }}
+              >
+                <div className="flex flex-col gap-[var(--drawer-section-gap,24px)]">
+                  {renderBody(activeItem, activeTab, entranceEpoch)}
+                </div>
+              </div>
+              {floatingDeleteNode && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-end p-3.5">
+                  <div className="pointer-events-auto">{floatingDeleteNode}</div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         </div>
       </aside>
     </>
