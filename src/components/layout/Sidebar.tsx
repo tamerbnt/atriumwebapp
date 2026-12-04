@@ -55,11 +55,15 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentCardBrandingFromState,
   selectTerminologyFromState,
   setScreenAction as setScreen,
+  openSettingsTabAction as openSettingsTab,
   ActiveScreen,
 } from '../../services/store';
+import { BusinessBrandTile } from '../common/BusinessBrandTile';
 import { FiveCubesLogo } from '../auth/AtriumMonolith';
 import { useTranslation } from '../../utils/useTranslation';
 import {
@@ -96,7 +100,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
   const {
     terminology,
     currentBusiness,
+    currentBranch,
     businessConfig,
+    cardBranding,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -122,7 +128,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
     (s) => ({
       terminology: selectTerminologyFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBranch: selectCurrentBranchFromState(s),
       businessConfig: selectCurrentBusinessConfigFromState(s),
+      cardBranding: selectCurrentCardBrandingFromState(s),
       currentBusinessId: s.currentBusinessId,
       accountId: s.account?.id || null,
       rbacPermissions: s.rbacPermissions,
@@ -2391,6 +2399,92 @@ const SidebarInner: React.FC<SidebarProps> = ({
     title: 'ATRIUM',
   }), []);
 
+  const clientBrandName =
+    currentBusiness?.displayName || currentBusiness?.name || 'Atrium';
+
+  const clientBrandConfig = useMemo(
+    () => ({
+      mark: (
+        <BusinessBrandTile
+          name={clientBrandName}
+          logoUrl={cardBranding.logoUrl || currentBusiness?.logoUrl}
+          accentHex={cardBranding.brandHex}
+          logoHasTransparency={cardBranding.logoHasTransparency}
+          size="sm"
+        />
+      ),
+      title: clientBrandName,
+      subtitle: currentBranch?.name,
+    }),
+    [
+      clientBrandName,
+      cardBranding.logoUrl,
+      cardBranding.brandHex,
+      cardBranding.logoHasTransparency,
+      currentBusiness?.logoUrl,
+      currentBranch?.name,
+    ]
+  );
+
+  const canOpenBusinessSettings = useMemo(() => {
+    const rbacMatrix = (rbacPermissions || []).filter(
+      (r) => r.businessId === currentBusinessId && !r.deletedAt
+    );
+    return canAccessRoute(
+      category,
+      {
+        currentUser,
+        businessId: currentBusinessId,
+        activePmRole,
+        activeGarageRole,
+        activeRealEstateRole,
+        activeManufacturingRole,
+        activeLegalRole,
+        activeLogisticsRole,
+        activeContractorRole,
+        activeAgriRole,
+        activeMembershipRole,
+        activeAppointmentRole,
+        activePosRole,
+        activeEducationRole,
+        activeTradingRole,
+        activeMedicalRole,
+        activeRentalRole,
+        activeFreelanceRole,
+        rbacMatrix,
+      },
+      'settings'
+    );
+  }, [
+    rbacPermissions,
+    currentBusinessId,
+    category,
+    currentUser,
+    activePmRole,
+    activeGarageRole,
+    activeRealEstateRole,
+    activeManufacturingRole,
+    activeLegalRole,
+    activeLogisticsRole,
+    activeContractorRole,
+    activeAgriRole,
+    activeMembershipRole,
+    activeAppointmentRole,
+    activePosRole,
+    activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
+  ]);
+
+  const handleClientBrandClick = useCallback(() => {
+    if (canOpenBusinessSettings) {
+      if (onCloseMobile) onCloseMobile();
+      openSettingsTab('business_fiscal', 'business_identity');
+    }
+  }, [canOpenBusinessSettings, onCloseMobile]);
+
   const footerContent = useMemo(() => (
     category === 'project_milestone' ? (
       <div className="flex flex-col items-center gap-[var(--s1,4px)] px-[var(--s2,8px)]">
@@ -2472,6 +2566,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
           onOpenChange={onOpenChangeProp}
           expandOn="hover"
           brand={brandConfig}
+          clientBrand={clientBrandConfig}
+          onClientBrandClick={canOpenBusinessSettings ? handleClientBrandClick : undefined}
           footer={footerContent}
         />
       </div>

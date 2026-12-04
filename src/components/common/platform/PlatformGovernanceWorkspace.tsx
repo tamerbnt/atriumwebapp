@@ -19,6 +19,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BeadTabs } from '../../ui/live';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { PlatformGovernanceTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   selectCurrentBusinessFromState,
   shallowEqualObjects,
@@ -95,6 +98,8 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
   } = useAtriumActions();
 
   const [subTab, setSubTab] = useState<PlatformSubTab>('approvals');
+  const tabTransition = useTabTransition(subTab, { kind: 'bead' });
+  const displaySubTab = tabTransition.settledTab;
 
   // Filter business slices reactively
   const rules = useMemo(
@@ -429,6 +434,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
           <BeadTabs
             value={subTab}
             onValueChange={(val) => setSubTab(val as PlatformSubTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={t('phase2_plat_title', language)}
             options={[
               {
@@ -456,8 +462,13 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
         </div>
       </div>
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<PlatformGovernanceTabSkeleton subTab={tabTransition.activeTab} />}
+      >
       {/* Sub-Tab 1: Approvals & Maker-Checker */}
-      {subTab === 'approvals' && (
+      {displaySubTab === 'approvals' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
           <div className="sq-elev-card">
             <div
@@ -666,7 +677,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
       )}
 
       {/* Sub-Tab 2: Attachments, Signed URLs, Legal Hold, Custom Fields & Print Templates */}
-      {subTab === 'attachments' && (
+      {displaySubTab === 'attachments' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
           <div className="sq-elev-card">
             <div
@@ -989,7 +1000,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
       )}
 
       {/* Sub-Tab 3: Scoped REST API Keys */}
-      {subTab === 'api_keys' && (
+      {displaySubTab === 'api_keys' && (
         <div className="sq-elev-card">
           <div
             data-sq="panel"
@@ -1111,7 +1122,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
       )}
 
       {/* Sub-Tab 4: Signed Outbound Webhooks */}
-      {subTab === 'webhooks' && (
+      {displaySubTab === 'webhooks' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
           <div className="sq-elev-card">
             <div
@@ -1301,6 +1312,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
           </div>
         </div>
       )}
+      </TabTransitionPanel>
     </div>
   );
 };

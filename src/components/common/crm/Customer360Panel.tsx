@@ -31,6 +31,9 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   buildParty360Summary,
   computePartyRfmScore,
@@ -213,6 +216,11 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const [subView, setSubView] = useState<CrmSubView>('timeline');
+  const tabTransition = useTabTransition(subView, {
+    kind: 'bead',
+    resetKey: `${entityType}:${entityId}`,
+  });
+  const displaySubView = tabTransition.settledTab;
   const [mergeTarget, setMergeTarget] = useState<CrmParty | null>(null);
   const [isSmartPassOpen, setIsSmartPassOpen] = useState(false);
   const [drawerCardSide, setDrawerCardSide] = useState<'front' | 'back'>('front');
@@ -1104,6 +1112,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         variant="compact"
         value={subView}
         onValueChange={(val) => setSubView(val as CrmSubView)}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label={L('Customer 360 views', 'Vues CRM 360', 'أقسام CRM 360')}
         options={[
           {
@@ -1129,8 +1138,19 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
         ]}
       />
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={tabTransition.activeTab === 'vault' ? 'collection_grid' : 'collection_table'}
+            rowCount={4}
+            cardCount={4}
+          />
+        }
+      >
       {/* TAB 1: Timeline 360 */}
-      {subView === 'timeline' && (
+      {displaySubView === 'timeline' && (
         <div
           data-sq="card"
           data-sq-border="none"
@@ -1179,7 +1199,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       )}
 
       {/* TAB 2: Notes & Follow-Up Tasks */}
-      {subView === 'tasks' && (
+      {displaySubView === 'tasks' && (
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
             <h4 className="m-0 font-semibold t-label flex items-center gap-2">
@@ -1325,7 +1345,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       )}
 
       {/* TAB 3: Template Composer, Custom Template CRUD & Delivery Log */}
-      {subView === 'comms' && (
+      {displaySubView === 'comms' && (
         <div className="space-y-4">
           <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
             {activeParty.optOutAll && (
@@ -1602,7 +1622,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       )}
 
       {/* TAB 4: Wallet / Avoir, Relationships, Document Vault & Custom Fields */}
-      {subView === 'vault' && (
+      {displaySubView === 'vault' && (
         <div className="space-y-4">
           {/* Wallet / Digital Avoir */}
           <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
@@ -1857,6 +1877,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
           </div>
         </div>
       )}
+      </TabTransitionPanel>
 
       <CrmPartyMergeModal
         isOpen={Boolean(mergeTarget)}

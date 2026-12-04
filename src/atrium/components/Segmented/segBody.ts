@@ -22,6 +22,8 @@ export class SegBody implements Body {
   index = 0;
   private lastClip = '';
   private lastColors: string[] = [];
+  private landNotified = true;
+  onLand?: (idx: number) => void;
 
   constructor(
     readonly group: HTMLElement,
@@ -61,11 +63,14 @@ export class SegBody implements Body {
     }
     this.index = j;
     if (animate) {
+      this.landNotified = false;
       this.aim();
       wake(this);
     } else {
+      this.landNotified = true;
       this.snap();
       this.render();
+      this.onLand?.(this.index);
     }
   }
 
@@ -73,6 +78,14 @@ export class SegBody implements Body {
     this.aim();
     this.L.step(dt);
     this.R.step(dt);
+    if (
+      !this.landNotified &&
+      Math.abs(this.L.x - this.L.t) < 2.5 &&
+      Math.abs(this.R.x - this.R.t) < 2.5
+    ) {
+      this.landNotified = true;
+      this.onLand?.(this.index);
+    }
   }
 
   render(): void {
@@ -104,13 +117,17 @@ export class SegBody implements Body {
   }
 
   settled(): boolean {
-    return this.L.calm() && this.R.calm();
+    return this.L.calm(0.05, 0.25) && this.R.calm(0.05, 0.25);
   }
 
   snap(): void {
     this.aim();
     this.L.snap();
     this.R.snap();
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.index);
+    }
   }
 
   isVisible(): boolean {

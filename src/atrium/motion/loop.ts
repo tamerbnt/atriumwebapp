@@ -1,4 +1,4 @@
-import { motion, downgradeTier, initMotionEnv } from './env';
+import { motion, downgradeTier, upgradeTier, initMotionEnv } from './env';
 
 /**
  * One animated thing. Bodies are woken when something happens (hover, click, state change),
@@ -92,6 +92,7 @@ export class Loop {
     if (dt > SLOW_FRAME) this.slow++;
     if (this.seen >= WINDOW) {
       if (this.slow / this.seen >= SLOW_SHARE) downgradeTier();
+      else if (this.slow === 0 && motion.tier !== 'full') upgradeTier();
       this.seen = 0;
       this.slow = 0;
     }

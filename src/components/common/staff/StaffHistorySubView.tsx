@@ -21,6 +21,9 @@ import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
 import { PayslipPrintModal } from './PayslipPrintModal';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -70,6 +73,8 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
   );
 
   const [historyMode, setHistoryMode] = useState<'salaires' | 'pointages' | 'annulations'>('salaires');
+  const tabTransition = useTabTransition(historyMode, { kind: 'bead' });
+  const displayHistoryMode = tabTransition.settledTab;
   const [selectedStaffFilter, setSelectedStaffFilter] = useState<string>('all');
   const [searchPunchQuery, setSearchPunchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
@@ -254,6 +259,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
           className="min-w-0 flex-1"
           value={historyMode}
           onValueChange={(val) => setHistoryMode(val as 'salaires' | 'pointages' | 'annulations')}
+          onTransitionSettle={tabTransition.notifySettled}
           options={[
             {
               value: 'salaires',
@@ -295,7 +301,17 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         </div>
       </div>
 
-      {historyMode === 'annulations' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={tabTransition.activeTab === 'pointages' ? 'collection_table' : 'finance_ledger'}
+            rowCount={5}
+          />
+        }
+      >
+      {displayHistoryMode === 'annulations' && (
         <EmbeddedUndoHistoryPanel
           businessId={currentBusinessId}
           branchId={currentBranchId}
@@ -305,7 +321,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         />
       )}
 
-      {historyMode === 'salaires' && (
+      {displayHistoryMode === 'salaires' && (
         <div className="flex flex-col gap-[var(--pod-gap,16px)]">
           {payrollRuns.length === 0 ? (
             <KineticEmptyStateMotion motionKey={`staff-hist-empty-${language}`}>
@@ -405,7 +421,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         </div>
       )}
 
-      {historyMode === 'pointages' && (
+      {displayHistoryMode === 'pointages' && (
         <UniversalDataCollection<StaffAttendanceLogRecord>
           title={isAr ? 'سجل الحضور' : isEn ? 'Attendance Log' : 'Journal Pointages'}
           items={filteredPunchLogs}
@@ -460,6 +476,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
           emptyDescription={isAr ? 'أعد ضبط الفلاتر' : isEn ? 'Adjust staff filter or search' : 'Modifiez le filtre collaborateur ou la recherche'}
         />
       )}
+      </TabTransitionPanel>
 
       <KineticSlideOverInspector<StaffAttendanceLogRecord>
         isOpen={Boolean(activeLog)}

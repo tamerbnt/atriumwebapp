@@ -16,6 +16,9 @@ import {
   FileText,
 } from 'lucide-react';
 import { BeadTabs } from '../../ui/live';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { SecurityRbacTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   shallowEqualObjects,
   showToast,
@@ -552,6 +555,11 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
   }, [category, selectedRole, selectedRoleDef, currentBusinessId, rbacRules]);
 
   const effectiveSubTab: SecuritySubTab = law1807Only ? 'law_18_07' : subTab;
+  const tabTransition = useTabTransition(effectiveSubTab, {
+    kind: 'bead',
+    resetKey: law1807Only,
+  });
+  const displaySubTab = tabTransition.settledTab;
 
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
@@ -582,6 +590,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
           <BeadTabs
             value={effectiveSubTab}
             onValueChange={(val) => setSubTab(val as SecuritySubTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={t('phase2_sec_title', language)}
             options={[
               ...(!law1807Only
@@ -608,8 +617,13 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
         </div>
       </div>
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<SecurityRbacTabSkeleton subTab={tabTransition.activeTab} />}
+      >
       {/* Sub-tab 1: RBAC Matrix */}
-      {effectiveSubTab === 'rbac' && (
+      {displaySubTab === 'rbac' && (
         <div className="sq-elev-card">
           <div
             data-sq="panel"
@@ -878,7 +892,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
       )}
 
       {/* Sub-tab 2: Owner 2FA, Session Timeout & PIN Brute-Force Policy */}
-      {effectiveSubTab === 'auth_policy' && (
+      {displaySubTab === 'auth_policy' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
           {/* Session & PIN Lockout Policy */}
           <form
@@ -1137,7 +1151,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
       )}
 
       {/* Sub-tab 3: Law 18-07 Data Protection Aid + Sensitive Read Audit */}
-      {effectiveSubTab === 'law_18_07' && (
+      {displaySubTab === 'law_18_07' && (
         <div className="flex flex-col gap-[var(--pod-gap,16px)]">
           {/* Mandatory Non-Certification Disclaimer Banner */}
           <div
@@ -1549,6 +1563,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
           </div>
         </div>
       )}
+      </TabTransitionPanel>
     </div>
   );
 };

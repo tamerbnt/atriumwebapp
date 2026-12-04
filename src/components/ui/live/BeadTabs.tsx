@@ -7,6 +7,7 @@ import React, {
   useLayoutEffect,
   useRef,
   useState,
+  useTransition,
 } from 'react';
 import { BeadTabsController, wakeBeadBody } from './beadPhysics';
 import { Motion } from '../../../utils/atriumSprings';
@@ -30,6 +31,10 @@ export interface BeadTabsProps {
   onValueChange?: (val: string) => void;
   onChange?: (val: string) => void;
   variant?: 'default' | 'compact';
+  /** Called when the Bead indicator lands on the active tab (syncs Frame-0 tab skeletons) */
+  onTransitionSettle?: (val: string) => void;
+  /** Called when hovering or focusing an inactive tab (allows silent chunk prefetching) */
+  onTabHover?: (val: string) => void;
   'aria-label'?: string;
   className?: string;
   trackClassName?: string;
@@ -47,6 +52,8 @@ export const BeadTabs = React.memo(
       onValueChange,
       onChange,
       variant = 'default',
+      onTransitionSettle,
+      onTabHover,
       'aria-label': ariaLabel,
       className = '',
       trackClassName = '',
@@ -54,20 +61,27 @@ export const BeadTabs = React.memo(
     },
     ref
   ) {
-    const rawId = useId();
-    const gooFilterId = `atr-bead-goo-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
-
     const isControlled = controlledValue !== undefined;
     const firstEnabled = getOptVal(options.find((o) => !o.disabled)) || getOptVal(options[0]);
     const [internalValue, setInternalValue] = useState<string>(
       defaultValue !== undefined ? defaultValue : firstEnabled
     );
-    const currentValue = isControlled ? controlledValue : internalValue;
+    const [pendingValue, setPendingValue] = useState<string | null>(null);
+    const [isPending, startTransition] = useTransition();
+
+    const currentValue = isControlled
+      ? pendingValue !== null
+        ? pendingValue
+        : controlledValue
+      : internalValue;
 
     const selectedIndex = Math.max(
       0,
       options.findIndex((o) => getOptVal(o) === currentValue)
     );
+
+    const rawId = useId();
+    const filterId = `atr-bead-goo-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
     const scrollRef = useRef<HTMLDivElement>(null);
     const rowRef = useRef<HTMLDivElement>(null);
@@ -78,30 +92,52 @@ export const BeadTabs = React.memo(
     const filterRef = useRef<SVGFilterElement>(null);
     const ctrlRef = useRef<BeadTabsController | null>(null);
     const scrubRef = useRef(false);
+    const isRtlRef = useRef(false);
+    const edgeRafRef = useRef(0);
 
     const indexRef = useRef(selectedIndex);
     indexRef.current = selectedIndex;
 
+    const currentValueRef = useRef(currentValue);
+    currentValueRef.current = currentValue;
+
     const optionsRef = useRef(options);
     optionsRef.current = options;
 
+    const onTransitionSettleRef = useRef(onTransitionSettle);
+    onTransitionSettleRef.current = onTransitionSettle;
+
+    const onTabHoverRef = useRef(onTabHover);
+    onTabHoverRef.current = onTabHover;
+
     useImperativeHandle(ref, () => scrollRef.current as HTMLDivElement);
+
+    // Clear optimistic pending selection once transition settles
+    useEffect(() => {
+      if (!isPending && pendingValue !== null) {
+        setPendingValue(null);
+      }
+    }, [isPending, pendingValue]);
+
+    const refreshRtl = useCallback(() => {
+      const el = scrollRef.current;
+      if (!el || typeof getComputedStyle !== 'function') return;
+      isRtlRef.current = getComputedStyle(el).direction === 'rtl';
+    }, []);
 
     const updateOverflowEdges = useCallback(() => {
       const el = scrollRef.current;
       if (!el) return;
       const maxScroll = el.scrollWidth - el.clientWidth;
       if (maxScroll <= 2) {
-        el.removeAttribute('data-fade-left');
-        el.removeAttribute('data-fade-right');
+        if (el.hasAttribute('data-fade-left')) el.removeAttribute('data-fade-left');
+        if (el.hasAttribute('data-fade-right')) el.removeAttribute('data-fade-right');
         return;
       }
-      const dirRtl = typeof getComputedStyle === 'function' && getComputedStyle(el).direction === 'rtl';
       const sl = el.scrollLeft;
       let hasLeft = false;
       let hasRight = false;
-      if (dirRtl) {
-        // Browsers report either negative or positive scrollLeft in RTL; check absolute distance
+      if (isRtlRef.current) {
         const abs = Math.abs(sl);
         hasLeft = abs < maxScroll - 2;
         hasRight = abs > 2;
@@ -109,11 +145,29 @@ export const BeadTabs = React.memo(
         hasLeft = sl > 2;
         hasRight = sl < maxScroll - 2;
       }
-      if (hasLeft) el.setAttribute('data-fade-left', 'true');
-      else el.removeAttribute('data-fade-left');
-      if (hasRight) el.setAttribute('data-fade-right', 'true');
-      else el.removeAttribute('data-fade-right');
+      if (hasLeft) {
+        if (el.getAttribute('data-fade-left') !== 'true') el.setAttribute('data-fade-left', 'true');
+      } else if (el.hasAttribute('data-fade-left')) {
+        el.removeAttribute('data-fade-left');
+      }
+      if (hasRight) {
+        if (el.getAttribute('data-fade-right') !== 'true') el.setAttribute('data-fade-right', 'true');
+      } else if (el.hasAttribute('data-fade-right')) {
+        el.removeAttribute('data-fade-right');
+      }
     }, []);
+
+    const scheduleOverflowEdges = useCallback(() => {
+      if (edgeRafRef.current) return;
+      if (typeof requestAnimationFrame === 'undefined') {
+        updateOverflowEdges();
+        return;
+      }
+      edgeRafRef.current = requestAnimationFrame(() => {
+        edgeRafRef.current = 0;
+        updateOverflowEdges();
+      });
+    }, [updateOverflowEdges]);
 
     const scrollActiveIntoView = useCallback((idx: number, smooth: boolean) => {
       const scroller = scrollRef.current;
@@ -143,20 +197,33 @@ export const BeadTabs = React.memo(
         const opt = optionsRef.current[idx];
         if (!opt || opt.disabled) return;
         const val = getOptVal(opt);
+        ctrlRef.current?.setIndex(idx, true);
         if (!isControlled) {
           setInternalValue(val);
+        } else if (val !== currentValueRef.current) {
+          if (onTransitionSettleRef.current) {
+            setPendingValue(null);
+          } else {
+            setPendingValue(val);
+          }
         }
-        if (val !== currentValue) {
-          onValueChange?.(val);
-          onChange?.(val);
+        if (val !== currentValueRef.current) {
+          if (onTransitionSettleRef.current) {
+            onValueChange?.(val);
+            onChange?.(val);
+          } else {
+            startTransition(() => {
+              onValueChange?.(val);
+              onChange?.(val);
+            });
+          }
         }
-        ctrlRef.current?.setIndex(idx, true);
         if (focus) {
           tabRefs.current[idx]?.focus({ preventScroll: true });
         }
         scrollActiveIntoView(idx, true);
       },
-      [currentValue, isControlled, onChange, onValueChange, scrollActiveIntoView]
+      [isControlled, onChange, onValueChange, scrollActiveIntoView]
     );
 
     const optionsLayoutKey = options
@@ -168,16 +235,24 @@ export const BeadTabs = React.memo(
       const bds = bdsRef.current;
       const hvb = hvbRef.current;
       const rail = railRef.current;
+      const filter = filterRef.current;
       if (!row || !bds || !hvb || !rail) return;
 
+      refreshRtl();
       const controller = new BeadTabsController(
         row,
         bds,
         hvb,
         rail,
-        filterRef.current,
+        filter,
         indexRef.current
       );
+      controller.onLand = (landedIdx) => {
+        const landedOpt = optionsRef.current[landedIdx];
+        if (landedOpt) {
+          onTransitionSettleRef.current?.(getOptVal(landedOpt));
+        }
+      };
       ctrlRef.current = controller;
 
       const tabEls = tabRefs.current.slice(0, options.length).filter(Boolean) as HTMLButtonElement[];
@@ -193,7 +268,8 @@ export const BeadTabs = React.memo(
           if (resizeRaf) return;
           resizeRaf = requestAnimationFrame(() => {
             resizeRaf = 0;
-            controller.sync();
+            refreshRtl();
+            controller.remeasure();
             updateOverflowEdges();
           });
         });
@@ -206,8 +282,12 @@ export const BeadTabs = React.memo(
         io = new IntersectionObserver((entries) => {
           for (const e of entries) {
             if (e.target === row) {
+              const wasHidden = !controller.vis;
               controller.vis = e.isIntersecting;
-              if (controller.vis) wakeBeadBody(controller);
+              if (controller.vis && wasHidden) {
+                controller.remeasure();
+                if (!controller.sleep) wakeBeadBody(controller);
+              }
             }
           }
         });
@@ -223,7 +303,8 @@ export const BeadTabs = React.memo(
       ) {
         document.fonts.ready.then(() => {
           if (mounted) {
-            controller.sync();
+            refreshRtl();
+            controller.remeasure();
             updateOverflowEdges();
           }
         });
@@ -234,19 +315,24 @@ export const BeadTabs = React.memo(
         ro?.disconnect();
         io?.disconnect();
         if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        if (edgeRafRef.current) {
+          cancelAnimationFrame(edgeRafRef.current);
+          edgeRafRef.current = 0;
+        }
         controller.dispose();
         ctrlRef.current = null;
       };
-    }, [options.length, variant, scrollActiveIntoView, updateOverflowEdges]);
+    }, [options.length, variant, refreshRtl, scrollActiveIntoView, updateOverflowEdges]);
 
     useLayoutEffect(() => {
       const ctrl = ctrlRef.current;
       if (!ctrl) return;
+      refreshRtl();
       const tabEls = tabRefs.current.slice(0, options.length).filter(Boolean) as HTMLButtonElement[];
       ctrl.bindTabs(tabEls);
-      ctrl.sync();
+      ctrl.remeasure();
       updateOverflowEdges();
-    }, [optionsLayoutKey, options.length, updateOverflowEdges]);
+    }, [optionsLayoutKey, options.length, refreshRtl, updateOverflowEdges]);
 
     useEffect(() => {
       const ctrl = ctrlRef.current;
@@ -327,7 +413,7 @@ export const BeadTabs = React.memo(
       <div
         ref={scrollRef}
         className={['atr-bead-scroll', className].filter(Boolean).join(' ')}
-        onScroll={updateOverflowEdges}
+        onScroll={scheduleOverflowEdges}
         style={style}
       >
         <div
@@ -360,7 +446,13 @@ export const BeadTabs = React.memo(
                 tabIndex={isSelected ? 0 : -1}
                 className="atr-bead-tab"
                 onPointerEnter={() => {
-                  if (!opt.disabled) ctrlRef.current?.setHover(idx);
+                  if (!opt.disabled) {
+                    ctrlRef.current?.setHover(idx);
+                    onTabHoverRef.current?.(val);
+                  }
+                }}
+                onFocus={() => {
+                  if (!opt.disabled) onTabHoverRef.current?.(val);
                 }}
                 onPointerLeave={() => {
                   ctrlRef.current?.setHover(-1);
@@ -391,23 +483,25 @@ export const BeadTabs = React.memo(
             <defs>
               <filter
                 ref={filterRef}
-                id={gooFilterId}
+                id={filterId}
                 filterUnits="userSpaceOnUse"
-                x="-40"
-                y="0"
-                width="1600"
-                height="56"
+                x="-16"
+                y="20"
+                width="400"
+                height="32"
+                colorInterpolationFilters="sRGB"
               >
-                <feGaussianBlur in="SourceGraphic" stdDeviation="2.1" result="b" />
+                <feGaussianBlur in="SourceGraphic" stdDeviation="2.2" result="blur" />
                 <feColorMatrix
-                  in="b"
+                  in="blur"
                   mode="matrix"
-                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"
+                  values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"
+                  result="goo"
                 />
               </filter>
             </defs>
             <path ref={railRef} className="atr-bead-rail" d="M0 0" />
-            <g filter={`url(#${gooFilterId})`}>
+            <g filter={`url(#${filterId})`}>
               <path ref={bdsRef} className="atr-bead-drops" d="M0 0" />
             </g>
             <path ref={hvbRef} className="atr-bead-hover" d="M0 0" opacity="0.42" />

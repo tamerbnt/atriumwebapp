@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useRef, useState, startTransition } from 'react';
+import { Motion } from '../utils/atriumSprings';
+
+export type TabTransitionKind = 'bead' | 'binder' | 'segmented';
+
+export interface UseTabTransitionOptions {
+  /** Animation family to align default minHoldMs / maxWaitMs with physics springs */
+  kind?: TabTransitionKind;
+  /** Minimum skeleton hold window (ms) so ultra-short hops don't flash */
+  minHoldMs?: number;
+  /** Maximum fallback wait (ms) if physics settle callback hasn't fired yet */
+  maxWaitMs?: number;
+  /** Set false to bypass skeleton transition (e.g. scalar radio inputs) */
+  enabled?: boolean;
+  /** Optional context key (e.g. drawer record id); when it changes, activeValue snaps without skeleton */
+  resetKey?: string | number | boolean | null;
+}
+
+export interface TabTransitionState<T extends string> {
+  /** Frame-0 active tab value (always mirrors the latest clicked/controlled value) */
+  activeTab: T;
+  /** Settled tab value committed after the tab animation lands */
+  settledTab: T;
+  /** True from Frame 0 until physics settle + concurrent commit finishes */
+  isSwitching: boolean;
+  /** Stable callback to wire into BeadTabs / BinderTabs / Segmented `onTransitionSettle` */
+  notifySettled: (settledValue?: string) => void;
+}
+
+const DEFAULT_WINDOWS: Record<TabTransitionKind, { min: number; max: number }> = {
+  bead: { min: 105, max: 185 },
+  binder: { min: 115, max: 195 },
+  segmented: { min: 85, max: 145 },
+};
+
+/**
+ * Connects a tab control's Frame-0 selection & spring animation directly to
+ * its tab panel mount lifecycle so heavy tab trees never compete with 60-120fps
+ * physics frames.
+ */
+export function useTabTransition<T extends string>(
+  activeValue: T,
+  options?: UseTabTransitionOptions
+): TabTransitionState<T> {
+  const kind = options?.kind ?? 'bead';
+  const enabled = options?.enabled !== false;
+  const resetKey = options?.resetKey;
+  const defaults = DEFAULT_WINDOWS[kind];
+  const minHoldMs = options?.minHoldMs ?? defaults.min;
+  const maxWaitMs = options?.maxWaitMs ?? defaults.max;
+
+  const [settledTab, setSettledTab] = useState<T>(activeValue);
+  const prevResetKeyRef = useRef(resetKey);
+  const effectiveSettled =
+    !enabled || prevResetKeyRef.current !== resetKey ? activeValue : settledTab;
+
+  if (prevResetKeyRef.current !== resetKey) {
+    prevResetKeyRef.current = resetKey;
+    if (settledTab !== activeValue) {
+      setSettledTab(activeValue);
+    }
+  }
+
+  const activeRef = useRef<T>(activeValue);
+  activeRef.current = activeValue;
+
+  const settledRef = useRef<T>(effectiveSettled);
+  settledRef.current = effectiveSettled;
+
+  const switchStartRef = useRef<number>(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPendingTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const commitActive = useCallback(() => {
+    clearPendingTimer();
+    const target = activeRef.current;
+    if (settledRef.current === target) return;
+    startTransition(() => {
+      setSettledTab(target);
+    });
+  }, [clearPendingTimer]);
+
+  useEffect(() => {
+    clearPendingTimer();
+
+    if (!enabled || activeValue === effectiveSettled) {
+      if (!enabled && settledTab !== activeValue) {
+        setSettledTab(activeValue);
+      }
+      return;
+    }
+
+    const isInstantEnv =
+      Motion.isReduced ||
+      Motion.isInstant ||
+      typeof window === 'undefined' ||
+      typeof requestAnimationFrame === 'undefined';
+
+    if (isInstantEnv) {
+      commitActive();
+      return;
+    }
+
+    switchStartRef.current =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      commitActive();
+    }, maxWaitMs);
+
+    return () => {
+      clearPendingTimer();
+    };
+  }, [activeValue, effectiveSettled, settledTab, enabled, maxWaitMs, clearPendingTimer, commitActive]);
+
+  useEffect(() => {
+    return () => clearPendingTimer();
+  }, [clearPendingTimer]);
+
+  const notifySettled = useCallback(
+    (settledValue?: string) => {
+      if (!enabled) return;
+      if (settledValue !== undefined && settledValue !== activeRef.current) return;
+      if (settledRef.current === activeRef.current) return;
+
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = switchStartRef.current ? Math.max(0, now - switchStartRef.current) : minHoldMs;
+      const remaining = Math.max(0, minHoldMs - elapsed);
+
+      clearPendingTimer();
+      if (remaining <= 4) {
+        commitActive();
+      } else {
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          commitActive();
+        }, remaining);
+      }
+    },
+    [enabled, minHoldMs, clearPendingTimer, commitActive]
+  );
+
+  const isSwitching = enabled && activeValue !== effectiveSettled;
+
+  return {
+    activeTab: activeValue,
+    settledTab: effectiveSettled,
+    isSwitching,
+    notifySettled,
+  };
+}
+
+/**
+ * Yields heavy below-the-fold charts or secondary tables for 1 animation frame after
+ * a tab switches so initial reveal stays under 8ms.
+ */
+export function useDeferredTabHydration(settledKey: string, enabled = true): boolean {
+  const [hydratedKey, setHydratedKey] = useState<string>(settledKey);
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (hydratedKey === settledKey) return;
+
+    const isInstantEnv =
+      Motion.isReduced ||
+      Motion.isInstant ||
+      typeof window === 'undefined' ||
+      typeof requestAnimationFrame === 'undefined';
+
+    if (isInstantEnv) {
+      setHydratedKey(settledKey);
+      return;
+    }
+
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        startTransition(() => {
+          setHydratedKey(settledKey);
+        });
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [settledKey, hydratedKey, enabled]);
+
+  if (!enabled) return true;
+  return hydratedKey === settledKey;
+}
+
+const prefetchedLoaders = new WeakSet<() => Promise<unknown>>();
+
+/**
+ * Silently pre-warms a lazy chunk on tab hover / focus so click-to-reveal
+ * never stalls on network or JS module parse.
+ */
+export function preloadTabModule(loader?: () => Promise<unknown>): void {
+  if (!loader || prefetchedLoaders.has(loader)) return;
+  prefetchedLoaders.add(loader);
+  try {
+    void loader().catch(() => {
+      prefetchedLoaders.delete(loader);
+    });
+  } catch {
+    prefetchedLoaders.delete(loader);
+  }
+}

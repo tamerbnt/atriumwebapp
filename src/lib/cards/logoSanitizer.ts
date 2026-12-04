@@ -287,7 +287,11 @@ export function svgToDataUrl(svgMarkup: string): string {
  * - Raster -> offscreen canvas re-encode (strips EXIF), auto-trim transparent borders,
  *   detects alpha transparency, enforces minimum 512px resolution on longest edge
  */
-export async function processUploadedLogoFile(file: File): Promise<LogoValidationResult> {
+export async function processUploadedLogoFile(
+  file: File,
+  options?: { minDimensionPx?: number }
+): Promise<LogoValidationResult> {
+  const minDimensionPx = options?.minDimensionPx ?? MIN_CARD_LOGO_DIMENSION_PX;
   if (!file) {
     return { ok: false, error: 'No file selected.' };
   }
@@ -335,10 +339,10 @@ export async function processUploadedLogoFile(file: File): Promise<LogoValidatio
 
     const srcW = img.naturalWidth || img.width;
     const srcH = img.naturalHeight || img.height;
-    if (Math.max(srcW, srcH) < MIN_CARD_LOGO_DIMENSION_PX) {
+    if (Math.max(srcW, srcH) < minDimensionPx) {
       return {
         ok: false,
-        error: `Logo resolution (${srcW}×${srcH}px) is too low. Minimum ${MIN_CARD_LOGO_DIMENSION_PX}px required.`,
+        error: `Logo resolution (${srcW}×${srcH}px) is too low. Minimum ${minDimensionPx}px required.`,
       };
     }
 

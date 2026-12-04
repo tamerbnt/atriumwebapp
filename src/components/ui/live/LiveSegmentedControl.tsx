@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle } from 'react';
+import React, { forwardRef, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle, useTransition } from 'react';
 import { SegmentedBlobController } from '../../../utils/atriumSprings';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { LiveButtonSize } from './LiveButton';
@@ -21,6 +21,8 @@ export interface LiveSegmentedControlProps {
   onValueChange?: (val: string) => void;
   onChange?: (val: string) => void;
   size?: LiveButtonSize | 'sm' | 'md' | 'lg' | number;
+  onTransitionSettle?: (val: string) => void;
+  onTabHover?: (val: string) => void;
   className?: string;
   style?: React.CSSProperties;
   'aria-label'?: string;
@@ -86,6 +88,8 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
       onValueChange,
       onChange,
       size,
+      onTransitionSettle,
+      onTabHover,
       className = '',
       style,
       'aria-label': ariaLabel,
@@ -100,7 +104,14 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
     const [internalValue, setInternalValue] = useState<string>(
       defaultValue !== undefined ? defaultValue : firstEnabled
     );
-    const currentValue = isControlled ? controlledValue : internalValue;
+    const [pendingValue, setPendingValue] = useState<string | null>(null);
+    const [isPending, startTransition] = useTransition();
+
+    const currentValue = isControlled
+      ? pendingValue !== null
+        ? pendingValue
+        : controlledValue
+      : internalValue;
 
     const selectedIndex = Math.max(
       0,
@@ -114,14 +125,43 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
     const indexRef = useRef(selectedIndex);
     indexRef.current = selectedIndex;
 
+    const optionsRef = useRef(options);
+    optionsRef.current = options;
+
+    const onTransitionSettleRef = useRef(onTransitionSettle);
+    onTransitionSettleRef.current = onTransitionSettle;
+
+    const onTabHoverRef = useRef(onTabHover);
+    onTabHoverRef.current = onTabHover;
+
     useImperativeHandle(ref, () => rootRef.current as HTMLDivElement);
 
-    const handleSelect = (val: string) => {
+    useEffect(() => {
+      if (!isPending && pendingValue !== null) {
+        setPendingValue(null);
+      }
+    }, [isPending, pendingValue]);
+
+    const handleSelect = (val: string, idx: number) => {
+      controllerRef.current?.setIndex(idx, true);
       if (!isControlled) {
         setInternalValue(val);
+      } else if (val !== currentValue) {
+        if (onTransitionSettleRef.current) {
+          setPendingValue(null);
+        } else {
+          setPendingValue(val);
+        }
       }
-      onValueChange?.(val);
-      onChange?.(val);
+      if (onTransitionSettleRef.current) {
+        onValueChange?.(val);
+        onChange?.(val);
+      } else {
+        startTransition(() => {
+          onValueChange?.(val);
+          onChange?.(val);
+        });
+      }
     };
 
     const optionsLayoutKey = options
@@ -136,14 +176,30 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
 
       const items = itemRefs.current.slice(0, options.length).filter(Boolean) as HTMLButtonElement[];
       const controller = new SegmentedBlobController(root, blob, items);
+      controller.onLand = (landedIdx) => {
+        const opt = optionsRef.current[landedIdx];
+        if (opt) {
+          onTransitionSettleRef.current?.(getOptVal(opt));
+        }
+      };
       controllerRef.current = controller;
 
-      const refresh = () => {
+      const initialSync = () => {
         controller.measure();
         controller.setIndex(indexRef.current, false);
       };
 
-      refresh();
+      const remeasurePreservingMotion = () => {
+        const changed = controller.measure();
+        if (!changed) return;
+        if (controller.settled()) {
+          controller.setIndex(indexRef.current, false);
+        } else {
+          controller.aim();
+        }
+      };
+
+      initialSync();
       root.setAttribute('data-live', 'true');
 
       let ro: ResizeObserver | undefined;
@@ -153,7 +209,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
           if (resizeRaf) return;
           resizeRaf = requestAnimationFrame(() => {
             resizeRaf = 0;
-            refresh();
+            remeasurePreservingMotion();
           });
         });
         ro.observe(root);
@@ -167,7 +223,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
         document.fonts.ready
       ) {
         document.fonts.ready.then(() => {
-          if (active) refresh();
+          if (active) remeasurePreservingMotion();
         });
       }
 
@@ -211,7 +267,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
         }
         if (next >= 0 && next < total) {
           const nextOpt = options[next];
-          handleSelect(getOptVal(nextOpt));
+          handleSelect(getOptVal(nextOpt), next);
           itemRefs.current[next]?.focus();
         }
       }
@@ -260,7 +316,13 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
                 isIconOnly ? classes.iconOnly : ''
               ].filter(Boolean).join(' ')}
               tabIndex={isChecked ? 0 : -1}
-              onClick={() => handleSelect(val)}
+              onPointerEnter={() => {
+                if (!opt.disabled) onTabHoverRef.current?.(val);
+              }}
+              onFocus={() => {
+                if (!opt.disabled) onTabHoverRef.current?.(val);
+              }}
+              onClick={() => handleSelect(val, idx)}
             >
               {opt.icon}
               {displayLabel && <span>{displayLabel}</span>}

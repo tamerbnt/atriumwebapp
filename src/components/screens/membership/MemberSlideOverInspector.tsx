@@ -50,6 +50,9 @@ import { buildBranchesByIdMap, resolveRecordBranch } from '../../ui/kinetic/bran
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LabelInput } from '../../ui/LabelInput';
 import { BinderTabs } from '../../ui/live/BinderTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { BinderTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { Button } from '@/atrium/core';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoiceComposerModal';
@@ -267,6 +270,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
   const entranceEpoch = entranceEpochRef.current;
   const memberEpoch = memberEpochRef.current;
   const binderMotion = binderMotionRef.current;
+  const tabTransition = useTabTransition(activeTab, {
+    kind: 'binder',
+    enabled: isOpen,
+    resetKey: isOpen ? (activeMember?.id ?? null) : null,
+  });
 
   const planName = activeMember?.membershipPlanName || (activeMember as any)?.membershipType || '—';
   const matchedPlan = useMemo(() => {
@@ -412,7 +420,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
 
   // Progress bar .bar2 pre-paint reset + single-rAF GPU scaleX fill
   useLayoutEffect(() => {
-    if (!isOpen || activeTab !== 'overview') return;
+    if (!isOpen || tabTransition.settledTab !== 'overview') return;
     const fillEl = barFillRef.current;
     if (!fillEl) return;
     fillEl.style.transform = 'scaleX(0)';
@@ -422,15 +430,15 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [entranceEpoch, isOpen, activeTab]);
+  }, [entranceEpoch, isOpen, tabTransition.settledTab]);
 
   // Update progress bar scale dynamically when sessions change in-place without replaying sections
   useEffect(() => {
-    if (!isOpen || activeTab !== 'overview') return;
+    if (!isOpen || tabTransition.settledTab !== 'overview') return;
     if (barFillRef.current) {
       barFillRef.current.style.transform = `scaleX(${sessionPct / 100})`;
     }
-  }, [sessionPct, isOpen, activeTab]);
+  }, [sessionPct, isOpen, tabTransition.settledTab]);
 
   // O(1) Prev / Next index lookup across 1,000+ filtered+sorted rows
   const memberIndexMap = useMemo(() => {
@@ -707,6 +715,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
               <BinderTabs
                 value={activeTab}
                 onValueChange={(val) => setActiveTab(val as 'overview' | 'access' | 'billing' | 'crm360')}
+                onTransitionSettle={tabTransition.notifySettled}
                 panelRef={binderPanelRef}
                 aria-label={L('Member sections', 'Sections du dossier adhérent', 'أقسام ملف العضو')}
                 options={[
@@ -784,7 +793,14 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     ref={binderPanelRef}
                     className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
                   >
-                  {activeTab === 'overview' && (
+                  <TabTransitionPanel
+                    surface="binder"
+                    isSwitching={tabTransition.isSwitching}
+                    revealKey={`${activeMember.id}-${tabTransition.settledTab}`}
+                    skeleton={<BinderTabSkeleton kind={tabTransition.activeTab} />}
+                    className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
+                  >
+                  {tabTransition.settledTab === 'overview' && (
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Quick actions', 'Actions rapides', 'إجراءات سريعة')}</h3>
@@ -1120,7 +1136,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 </>
               )}
 
-              {activeTab === 'access' && (
+              {tabTransition.settledTab === 'access' && (
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Badge & turnstile', 'Badge & portique', 'البطاقة والبوابة')}</h3>
@@ -1242,7 +1258,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 </>
               )}
 
-              {activeTab === 'billing' && (
+              {tabTransition.settledTab === 'billing' && (
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Balance due', 'Solde à régler', 'الرصيد المستحق')}</h3>
@@ -1399,7 +1415,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 </>
               )}
 
-              {isPhase2_5Enabled() && activeTab === 'crm360' && (
+              {isPhase2_5Enabled() && tabTransition.settledTab === 'crm360' && (
                 <section style={{ '--k': 0 } as React.CSSProperties}>
                   <Customer360Panel
                     sourceVertical="membership_session"
@@ -1412,6 +1428,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   />
                 </section>
               )}
+                  </TabTransitionPanel>
                   </div>
                 </div>
               </BinderTabs>

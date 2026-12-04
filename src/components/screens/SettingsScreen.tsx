@@ -73,6 +73,9 @@ import { AtriumButton } from '../ui/AtriumButton';
 import { t, getSystemDefaultLanguage, SUPPORTED_LANGUAGES } from '../../utils/i18n';
 import { useSkeletonLoading } from '../../hooks/useSkeletonLoading';
 import { SkeletonSettingsView } from '../ui/skeleton/StructuralSkeletons';
+import { useTabTransition, preloadTabModule } from '../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../ui/skeleton/TabTransitionPanel';
+import { SettingsTabSkeleton } from '../ui/skeleton/TabSkeletons';
 import { SettingsBusinessFiscalTab } from './settings/SettingsBusinessFiscalTab';
 import { SettingsFormulesTab } from './settings/SettingsFormulesTab';
 import { SettingsReferenceRatesTab } from './settings/SettingsReferenceRatesTab';
@@ -89,6 +92,92 @@ import {
 } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { isPhase2_5Enabled, isTasksModuleEnabled } from '../../config/featureFlags';
+
+const SettingsBackupStatsGrid: React.FC<{
+  businessesCount: number;
+  branchesCount: number;
+  language: 'en' | 'fr' | 'ar';
+}> = React.memo(({ businessesCount, branchesCount, language }) => {
+  const {
+    membersCount,
+    productsCount,
+    freelanceClientsCount,
+    freelanceInvoicesCount,
+    salesCount,
+  } = useAtriumSelector(
+    (s) => ({
+      membersCount: selectCurrentMembersFromState(s).length,
+      productsCount: selectCurrentProductsFromState(s).length,
+      freelanceClientsCount: selectCurrentFreelanceClientsFromState(s).length,
+      freelanceInvoicesCount: selectCurrentFreelanceInvoicesFromState(s).length,
+      salesCount: selectCurrentSalesFromState(s).length,
+    }),
+    shallowEqualObjects
+  );
+
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-5 gap-[var(--card-gap,12px)]">
+      <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
+        <span className="t-small text-[var(--text-2)] block">
+          {language === 'ar' ? 'المنشآت' : language === 'fr' ? 'Entités' : 'Tenants'}
+        </span>
+        <span className="t-card text-[var(--text-1)] block tabular-nums">
+          {businessesCount} {language === 'ar' ? 'منشأة' : language === 'fr' ? 'Entreprise(s)' : `Business${businessesCount !== 1 ? 'es' : ''}`}
+        </span>
+        <span className="t-cap text-[var(--text-3)] block tabular-nums">
+          {branchesCount} {language === 'ar' ? 'فروع' : language === 'fr' ? 'Succursales' : 'Branches'}
+        </span>
+      </div>
+
+      <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
+        <span className="t-small text-[var(--text-2)] block">
+          {language === 'ar' ? 'عملاء CRM' : language === 'fr' ? 'Clients CRM' : 'CRM Clients'}
+        </span>
+        <span className="t-card text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] block tabular-nums">
+          {membersCount + freelanceClientsCount} {language === 'ar' ? 'جهة اتصال' : language === 'fr' ? 'Contacts' : 'Contacts'}
+        </span>
+        <span className="t-cap text-[var(--text-3)] block">
+          {language === 'ar' ? 'ملفات الحسابات النشطة' : language === 'fr' ? 'Profils comptables actifs' : 'Active ledger profiles'}
+        </span>
+      </div>
+
+      <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
+        <span className="t-small text-[var(--text-2)] block">
+          {language === 'ar' ? 'المخزون والمنتجات' : language === 'fr' ? 'Inventaire' : 'Inventory'}
+        </span>
+        <span className="t-card text-[var(--text-1)] block tabular-nums">
+          {productsCount} {language === 'ar' ? 'عنصر' : language === 'fr' ? 'Articles' : 'Items'}
+        </span>
+        <span className="t-cap text-[var(--text-3)] block">
+          {language === 'ar' ? 'البضائع والباقات' : language === 'fr' ? 'Articles & forfaits' : 'SKUs & packages'}
+        </span>
+      </div>
+
+      <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
+        <span className="t-small text-[var(--text-2)] block">
+          {language === 'ar' ? 'المعاملات' : language === 'fr' ? 'Transactions' : 'Transactions'}
+        </span>
+        <span className="t-card text-[var(--text-1)] block tabular-nums">
+          {salesCount + freelanceInvoicesCount} {language === 'ar' ? 'سجل' : language === 'fr' ? 'Enregistrements' : 'Records'}
+        </span>
+        <span className="t-cap text-[var(--text-3)] block">
+          {language === 'ar' ? 'الطلبات والفواتير' : language === 'fr' ? 'Commandes & factures' : 'Orders & invoices'}
+        </span>
+      </div>
+
+      <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] col-span-2 sm:col-span-1 flex flex-col gap-[var(--s1,4px)]">
+        <span className="t-small text-[var(--text-2)] block">
+          {language === 'ar' ? 'محرك التخزين' : language === 'fr' ? 'Moteur stockage' : 'Storage Engine'}
+        </span>
+        <span className="t-card text-emerald-700 dark:text-emerald-400 block">
+          {language === 'ar' ? 'مشفر محلياً' : language === 'fr' ? 'Chiffré' : 'Encrypted'}
+        </span>
+        <span className="t-cap text-[var(--text-3)] block">LocalStorage v2</span>
+      </div>
+    </div>
+  );
+});
+SettingsBackupStatsGrid.displayName = 'SettingsBackupStatsGrid';
 
 interface SettingsScreenProps {
   onOpenVoucherModal: () => void;
@@ -113,11 +202,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     isLanguageAuto,
     isTopBarAutoHide,
     currentUser,
-    members,
-    products,
-    freelanceClients,
-    freelanceInvoices,
-    sales,
     supabaseStatus,
     syncErrorMessage,
     settingsTab,
@@ -158,11 +242,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       isLanguageAuto: s.isLanguageAuto,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       currentUser: s.currentUser,
-      members: selectCurrentMembersFromState(s),
-      products: selectCurrentProductsFromState(s),
-      freelanceClients: selectCurrentFreelanceClientsFromState(s),
-      freelanceInvoices: selectCurrentFreelanceInvoicesFromState(s),
-      sales: selectCurrentSalesFromState(s),
       supabaseStatus: s.supabaseStatus,
       syncErrorMessage: s.syncErrorMessage,
       settingsTab: s.settingsTab || 'preferences',
@@ -234,6 +313,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     : !phase2_5On && quarantinedTabs.has(settingsTab)
     ? 'business_fiscal'
     : settingsTab;
+  const tabTransition = useTabTransition(effectiveTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
   const { isSyncing, networkMode, lastSyncedAt, retryCloudSync } = useDashboardShellState();
   const isSupabaseConfigured = checkSupabaseConfigured();
   const {
@@ -599,6 +680,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <BeadTabs
             value={effectiveTab}
             onValueChange={(val) => setSettingsTab(val as SettingsTabId)}
+            onTransitionSettle={tabTransition.notifySettled}
+            onTabHover={(val) => {
+              if (val === 'business_fiscal') {
+                preloadTabModule(() => import('./settings/CardBrandingDefaultsPod'));
+              }
+            }}
             aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
             options={visibleTabs.map((tab) => ({
               value: tab.id,
@@ -609,31 +696,36 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         );
       })()}
 
-      <div className="flex flex-col gap-[var(--pod-gap,16px)]">
-      {effectiveTab === 'business_fiscal' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={displayTab}
+        skeleton={<SettingsTabSkeleton tab={tabTransition.activeTab} />}
+        className="flex flex-col gap-[var(--pod-gap,16px)]"
+      >
+      {displayTab === 'business_fiscal' && (
         <SettingsBusinessFiscalTab
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
       )}
 
-      {effectiveTab === 'formules' && <SettingsFormulesTab />}
+      {displayTab === 'formules' && <SettingsFormulesTab />}
 
-      {effectiveTab === 'reference_rates' && <SettingsReferenceRatesTab />}
+      {displayTab === 'reference_rates' && <SettingsReferenceRatesTab />}
 
-      {phase2_5On && effectiveTab === 'reminders' && <ReminderEngineWorkspace />}
+      {phase2_5On && displayTab === 'reminders' && <ReminderEngineWorkspace />}
 
-      {tasksAndNotifsOn && effectiveTab === 'notifications_pwa' && <NotificationsPwaTab />}
+      {tasksAndNotifsOn && displayTab === 'notifications_pwa' && <NotificationsPwaTab />}
 
-      {phase2_5On && effectiveTab === 'data_import' && <DataImportWorkspace />}
+      {phase2_5On && displayTab === 'data_import' && <DataImportWorkspace />}
 
-      {phase2_5On && effectiveTab === 'security_rbac' && (
+      {phase2_5On && displayTab === 'security_rbac' && (
         <SecurityRbacWorkspace law1807Only={isLaw1807Only} />
       )}
 
-      {phase2_5On && effectiveTab === 'platform_governance' && <PlatformGovernanceWorkspace />}
+      {phase2_5On && displayTab === 'platform_governance' && <PlatformGovernanceWorkspace />}
 
-      {effectiveTab === 'preferences' && (
+      {displayTab === 'preferences' && (
         <>
       {/* Row 1: Language & Regional Localization */}
       <div className="sq-elev-card">
@@ -1136,7 +1228,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </>
       )}
 
-      {effectiveTab === 'license' && (
+      {displayTab === 'license' && (
       /* Row 2: License Status Banner */
       <div className="sq-elev-card">
         <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] relative overflow-hidden">
@@ -1270,7 +1362,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       </div>
       )}
 
-      {effectiveTab === 'cloud_backup' && (
+      {displayTab === 'cloud_backup' && (
         <>
       {/* Row 1.5: Cloud Sync */}
       <div className="sq-elev-card">
@@ -1468,65 +1560,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
 
           {/* Live Storage Breakdown */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-[var(--card-gap,12px)]">
-            <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <span className="t-small text-[var(--text-2)] block">
-                {language === 'ar' ? 'المنشآت' : language === 'fr' ? 'Entités' : 'Tenants'}
-              </span>
-              <span className="t-card text-[var(--text-1)] block tabular-nums">
-                {businesses.length} {language === 'ar' ? 'منشأة' : language === 'fr' ? 'Entreprise(s)' : `Business${businesses.length !== 1 ? 'es' : ''}`}
-              </span>
-              <span className="t-cap text-[var(--text-3)] block tabular-nums">
-                {branches.length} {language === 'ar' ? 'فروع' : language === 'fr' ? 'Succursales' : 'Branches'}
-              </span>
-            </div>
-
-            <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <span className="t-small text-[var(--text-2)] block">
-                {language === 'ar' ? 'عملاء CRM' : language === 'fr' ? 'Clients CRM' : 'CRM Clients'}
-              </span>
-              <span className="t-card text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] block tabular-nums">
-                {members.length + (freelanceClients?.length || 0)} {language === 'ar' ? 'جهة اتصال' : language === 'fr' ? 'Contacts' : 'Contacts'}
-              </span>
-              <span className="t-cap text-[var(--text-3)] block">
-                {language === 'ar' ? 'ملفات الحسابات النشطة' : language === 'fr' ? 'Profils comptables actifs' : 'Active ledger profiles'}
-              </span>
-            </div>
-
-            <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <span className="t-small text-[var(--text-2)] block">
-                {language === 'ar' ? 'المخزون والمنتجات' : language === 'fr' ? 'Inventaire' : 'Inventory'}
-              </span>
-              <span className="t-card text-[var(--text-1)] block tabular-nums">
-                {products.length} {language === 'ar' ? 'عنصر' : language === 'fr' ? 'Articles' : 'Items'}
-              </span>
-              <span className="t-cap text-[var(--text-3)] block">
-                {language === 'ar' ? 'البضائع والباقات' : language === 'fr' ? 'Articles & forfaits' : 'SKUs & packages'}
-              </span>
-            </div>
-
-            <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <span className="t-small text-[var(--text-2)] block">
-                {language === 'ar' ? 'المعاملات' : language === 'fr' ? 'Transactions' : 'Transactions'}
-              </span>
-              <span className="t-card text-[var(--text-1)] block tabular-nums">
-                {sales.length + (freelanceInvoices?.length || 0)} {language === 'ar' ? 'سجل' : language === 'fr' ? 'Enregistrements' : 'Records'}
-              </span>
-              <span className="t-cap text-[var(--text-3)] block">
-                {language === 'ar' ? 'الطلبات والفواتير' : language === 'fr' ? 'Commandes & factures' : 'Orders & invoices'}
-              </span>
-            </div>
-
-            <div data-sq="card" className="p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E] col-span-2 sm:col-span-1 flex flex-col gap-[var(--s1,4px)]">
-              <span className="t-small text-[var(--text-2)] block">
-                {language === 'ar' ? 'محرك التخزين' : language === 'fr' ? 'Moteur stockage' : 'Storage Engine'}
-              </span>
-              <span className="t-card text-emerald-700 dark:text-emerald-400 block">
-                {language === 'ar' ? 'مشفر محلياً' : language === 'fr' ? 'Chiffré' : 'Encrypted'}
-              </span>
-              <span className="t-cap text-[var(--text-3)] block">LocalStorage v2</span>
-            </div>
-          </div>
+          <SettingsBackupStatsGrid
+            businessesCount={businesses.length}
+            branchesCount={branches.length}
+            language={language}
+          />
 
           {exportedStatus && (
             <div
@@ -1545,7 +1583,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </>
       )}
 
-      {effectiveTab === 'branches_devices' && (
+      {displayTab === 'branches_devices' && (
         <>
       {/* Row 2: Branches Management */}
       <div className="sq-elev-card">
@@ -1977,7 +2015,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </Modal>
 
-      </div>
+      </TabTransitionPanel>
       <AuditLogViewerModal
         isOpen={isAuditLogOpen}
         onClose={() => setIsAuditLogOpen(false)}

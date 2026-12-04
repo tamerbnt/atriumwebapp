@@ -117,6 +117,16 @@ export function downgradeTier(): MotionTier {
   return state.tier;
 }
 
+/** Allows the governor to recover smoothly back to full motion once frames are healthy again. */
+export function upgradeTier(): MotionTier {
+  if (!state.auto || motion.reduced) return state.tier;
+  if (state.tier === 'off') state.tier = 'lite';
+  else if (state.tier === 'lite') state.tier = 'full';
+  else return state.tier;
+  publish();
+  return state.tier;
+}
+
 /** test helper */
 export function __resetMotionEnvForTests(): void {
   state.reduced = false;

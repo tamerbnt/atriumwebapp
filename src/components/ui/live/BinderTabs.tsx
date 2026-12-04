@@ -6,6 +6,7 @@ import React, {
   useLayoutEffect,
   useRef,
   useState,
+  useTransition,
 } from 'react';
 import type { BeadTabOption } from './BeadTabs';
 import {
@@ -31,6 +32,10 @@ export interface BinderTabsProps {
   children?: React.ReactNode;
   /** Optional floating action anchored inside the bottom-end corner of the black binder page */
   floatingAction?: React.ReactNode;
+  /** Called when the Binder cutout wave & P slide land on the selected tab */
+  onTransitionSettle?: (val: string) => void;
+  /** Called when hovering or focusing an inactive drawer tab */
+  onTabHover?: (val: string) => void;
   'aria-label'?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -50,6 +55,8 @@ export const BinderTabs = React.memo(
       panelRef,
       children,
       floatingAction,
+      onTransitionSettle,
+      onTabHover,
       'aria-label': ariaLabel,
       className = '',
       style,
@@ -61,7 +68,14 @@ export const BinderTabs = React.memo(
     const [internalValue, setInternalValue] = useState<string>(
       defaultValue !== undefined ? defaultValue : firstEnabled
     );
-    const currentValue = isControlled ? controlledValue : internalValue;
+    const [pendingValue, setPendingValue] = useState<string | null>(null);
+    const [isPending, startTransition] = useTransition();
+
+    const currentValue = isControlled
+      ? pendingValue !== null
+        ? pendingValue
+        : controlledValue
+      : internalValue;
 
     const selectedIndex = Math.max(
       0,
@@ -82,10 +96,25 @@ export const BinderTabs = React.memo(
     const indexRef = useRef(selectedIndex);
     indexRef.current = selectedIndex;
 
+    const currentValueRef = useRef(currentValue);
+    currentValueRef.current = currentValue;
+
     const optionsRef = useRef(options);
     optionsRef.current = options;
 
+    const onTransitionSettleRef = useRef(onTransitionSettle);
+    onTransitionSettleRef.current = onTransitionSettle;
+
+    const onTabHoverRef = useRef(onTabHover);
+    onTabHoverRef.current = onTabHover;
+
     useImperativeHandle(ref, () => wrapRef.current as HTMLDivElement);
+
+    useEffect(() => {
+      if (!isPending && pendingValue !== null) {
+        setPendingValue(null);
+      }
+    }, [isPending, pendingValue]);
 
     const applyAutoFit = useCallback(() => {
       const wrap = wrapRef.current;
@@ -160,19 +189,32 @@ export const BinderTabs = React.memo(
         const opt = optionsRef.current[idx];
         if (!opt || opt.disabled) return;
         const val = getOptVal(opt);
+        ctrlRef.current?.setIndex(idx, true);
         if (!isControlled) {
           setInternalValue(val);
+        } else if (val !== currentValueRef.current) {
+          if (onTransitionSettleRef.current) {
+            setPendingValue(null);
+          } else {
+            setPendingValue(val);
+          }
         }
-        if (val !== currentValue) {
-          onValueChange?.(val);
-          onChange?.(val);
+        if (val !== currentValueRef.current) {
+          if (onTransitionSettleRef.current) {
+            onValueChange?.(val);
+            onChange?.(val);
+          } else {
+            startTransition(() => {
+              onValueChange?.(val);
+              onChange?.(val);
+            });
+          }
         }
-        ctrlRef.current?.setIndex(idx, true);
         if (focus) {
           tCRefs.current[idx]?.focus({ preventScroll: true });
         }
       },
-      [currentValue, isControlled, onChange, onValueChange]
+      [isControlled, onChange, onValueChange]
     );
 
     const optionsLayoutKey = options
@@ -197,6 +239,12 @@ export const BinderTabs = React.memo(
         lyC,
         indexRef.current
       );
+      controller.onLand = (landedIdx) => {
+        const landedOpt = optionsRef.current[landedIdx];
+        if (landedOpt) {
+          onTransitionSettleRef.current?.(getOptVal(landedOpt));
+        }
+      };
       ctrlRef.current = controller;
       controller.setPanelElement(panelRef?.current ?? null);
 
@@ -209,6 +257,7 @@ export const BinderTabs = React.memo(
 
       applyAutoFit();
       controller.syncImmediate();
+      let lastWidth = wrap.clientWidth;
 
       let ro: ResizeObserver | undefined;
       let resizeRaf = 0;
@@ -217,8 +266,12 @@ export const BinderTabs = React.memo(
           if (resizeRaf) return;
           resizeRaf = requestAnimationFrame(() => {
             resizeRaf = 0;
-            applyAutoFit();
-            controller.syncImmediate();
+            const nextWidth = wrap.clientWidth;
+            if (nextWidth !== lastWidth) {
+              lastWidth = nextWidth;
+              applyAutoFit();
+            }
+            controller.remeasure(true);
           });
         });
         ro.observe(wrap);
@@ -229,11 +282,16 @@ export const BinderTabs = React.memo(
         io = new IntersectionObserver((entries) => {
           for (const e of entries) {
             if (e.target === wrap) {
+              const wasHidden = !controller.vis;
               controller.vis = e.isIntersecting;
-              if (controller.vis) {
-                applyAutoFit();
-                controller.syncImmediate();
-                wakeBinderBody(controller);
+              if (controller.vis && wasHidden) {
+                const nextWidth = wrap.clientWidth;
+                if (nextWidth !== lastWidth) {
+                  lastWidth = nextWidth;
+                  applyAutoFit();
+                }
+                controller.remeasure(true);
+                if (!controller.sleep) wakeBinderBody(controller);
               }
             }
           }
@@ -251,7 +309,7 @@ export const BinderTabs = React.memo(
         document.fonts.ready.then(() => {
           if (mounted) {
             applyAutoFit();
-            controller.syncImmediate();
+            controller.remeasure(true);
           }
         });
       }
@@ -277,7 +335,7 @@ export const BinderTabs = React.memo(
       );
       ctrl.setPanelElement(panelRef?.current ?? null);
       applyAutoFit();
-      ctrl.syncImmediate();
+      ctrl.remeasure(true);
     }, [optionsLayoutKey, options.length, applyAutoFit, panelRef]);
 
     useEffect(() => {
@@ -431,7 +489,13 @@ export const BinderTabs = React.memo(
                 tabIndex={isSelected ? 0 : -1}
                 className="atr-binder-tb atr-binder-hit"
                 onPointerEnter={() => {
-                  if (!opt.disabled) ctrlRef.current?.setHover(idx);
+                  if (!opt.disabled) {
+                    ctrlRef.current?.setHover(idx);
+                    onTabHoverRef.current?.(val);
+                  }
+                }}
+                onFocus={() => {
+                  if (!opt.disabled) onTabHoverRef.current?.(val);
                 }}
                 onPointerLeave={() => {
                   ctrlRef.current?.setHover(-1);

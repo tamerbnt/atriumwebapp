@@ -4,6 +4,9 @@ import { X, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { Sp, TUNES, subscribeFrame, wake } from './kineticMotion';
 import { clamp, computePanelMetrics } from './kineticMath';
 import { BinderTabs } from '../live/BinderTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../skeleton/TabTransitionPanel';
+import { BinderTabSkeleton } from '../skeleton/TabSkeletons';
 
 export interface KineticInspectorTab {
   id: string;
@@ -35,6 +38,7 @@ export interface KineticSlideOverInspectorProps<T = any> {
   holdToDelete?: boolean;
   deleteLabel?: string;
   closeLabel?: string;
+  renderTabSkeleton?: (tabId: string) => React.ReactNode;
   renderBody: (item: T, activeTab: string, entranceEpoch: number) => React.ReactNode;
 }
 
@@ -63,6 +67,7 @@ function KineticSlideOverInspectorInner<T>({
   holdToDelete = true,
   deleteLabel,
   closeLabel,
+  renderTabSkeleton,
   renderBody,
 }: KineticSlideOverInspectorProps<T>) {
   const [internalTab, setInternalTab] = useState<string>(tabs[0]?.id || 'overview');
@@ -214,6 +219,11 @@ function KineticSlideOverInspectorInner<T>({
   }, [drawPanel]);
 
   const activeId = activeItem ? keyExtractor(activeItem) : null;
+  const tabTransition = useTabTransition(activeTab, {
+    kind: 'binder',
+    enabled: isOpen && tabs.length > 0,
+    resetKey: isOpen ? activeId : null,
+  });
 
   useLayoutEffect(() => {
     const pp = ppRef.current;
@@ -547,6 +557,7 @@ function KineticSlideOverInspectorInner<T>({
                   options={tabs}
                   value={activeTab}
                   onValueChange={setActiveTab}
+                  onTransitionSettle={tabTransition.notifySettled}
                   panelRef={binderPanelRef}
                   aria-label={title}
                   floatingAction={floatingDeleteNode}
@@ -565,7 +576,19 @@ function KineticSlideOverInspectorInner<T>({
                       ref={binderPanelRef}
                       className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
                     >
-                      {renderBody(activeItem, activeTab, entranceEpoch)}
+                      <TabTransitionPanel
+                        surface="binder"
+                        isSwitching={tabTransition.isSwitching}
+                        revealKey={`${activeId || 'none'}-${tabTransition.settledTab}`}
+                        skeleton={
+                          renderTabSkeleton
+                            ? renderTabSkeleton(tabTransition.activeTab)
+                            : <BinderTabSkeleton kind={tabTransition.activeTab} />
+                        }
+                        className="flex flex-col gap-[var(--drawer-section-gap,24px)]"
+                      >
+                        {renderBody(activeItem, tabTransition.settledTab, entranceEpoch)}
+                      </TabTransitionPanel>
                     </div>
                   </div>
                 </BinderTabs>

@@ -29,6 +29,10 @@ export interface SidebarProps {
   brand?: { mark: ReactNode; title: string };
   /** optional custom brand click override (defaults to toggling pinned state) */
   onBrandClick?: () => void;
+  /** active client/business identity shown under the platform brand and separated from nav items */
+  clientBrand?: { mark: ReactNode; title: string; subtitle?: string };
+  /** optional click handler when pressing the client business identity */
+  onClientBrandClick?: () => void;
   footer?: ReactNode;
   /** how hover behaves: the edge handle and brand always toggle pin; 'hover' also opens a temporary overlay (120ms intent delay) */
   expandOn?: 'click' | 'hover';
@@ -55,7 +59,7 @@ const Chevron = () => (
  *   Instant Clean Snap on the shell grid while the panel glides smoothly.
  */
 function SidebarInner({
-  items, activeId, onSelect, onItemHover, open: openProp, defaultOpen, onOpenChange, brand, onBrandClick, footer,
+  items, activeId, onSelect, onItemHover, open: openProp, defaultOpen, onOpenChange, brand, onBrandClick, clientBrand, onClientBrandClick, footer,
   expandOn = 'hover', label = 'Main navigation', className, style,
 }: SidebarProps) {
   const shellCtx = useContext(ShellContext);
@@ -277,29 +281,61 @@ function SidebarInner({
           <span className={s.panelMid} />
           <span className={s.panelCapR} />
         </div>
-        {brand ? (
-          <div
-            className={s.brand}
-            role="button"
-            tabIndex={0}
-            onClick={handleBrandClick}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleBrandClick();
+        <div className={s.brandHeader}>
+          {brand ? (
+            <div
+              className={s.brand}
+              role="button"
+              tabIndex={0}
+              onClick={handleBrandClick}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleBrandClick();
+                }
+              }}
+              style={{ cursor: 'pointer' }}
+              title={brand.title}
+            >
+              <span className={s.brandMark}>{brand.mark}</span>
+              <span className={s.brandTitle} style={{ ['--i' as string]: 0 } as CSSProperties}>
+                <span className={s.lab}>{brand.title}</span>
+              </span>
+            </div>
+          ) : (
+            <div className={s.brand} />
+          )}
+          {clientBrand ? (
+            <div
+              className={s.clientBrand}
+              role={onClientBrandClick ? 'button' : undefined}
+              tabIndex={onClientBrandClick ? 0 : undefined}
+              onClick={onClientBrandClick}
+              onKeyDown={
+                onClientBrandClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onClientBrandClick();
+                      }
+                    }
+                  : undefined
               }
-            }}
-            style={{ cursor: 'pointer' }}
-            title={brand.title}
-          >
-            <span className={s.brandMark}>{brand.mark}</span>
-            <span className={s.brandTitle} style={{ ['--i' as string]: 0 } as CSSProperties}>
-              <span className={s.lab}>{brand.title}</span>
-            </span>
-          </div>
-        ) : (
-          <div className={s.brand} />
-        )}
+              style={onClientBrandClick ? { cursor: 'pointer' } : undefined}
+              title={clientBrand.subtitle ? `${clientBrand.title} · ${clientBrand.subtitle}` : clientBrand.title}
+            >
+              <span className={s.clientBrandMark}>{clientBrand.mark}</span>
+              <span className={s.clientBrandTitle} style={{ ['--i' as string]: 0.5 } as CSSProperties}>
+                <span className={cx(s.lab, s.clientBrandName)}>{clientBrand.title}</span>
+              </span>
+            </div>
+          ) : null}
+          {clientBrand ? (
+            <div className={s.brandDivider} role="separator" aria-hidden="true">
+              <span className={s.brandDividerLine} />
+            </div>
+          ) : null}
+        </div>
         <ul
           ref={listRef}
           className={s.list}

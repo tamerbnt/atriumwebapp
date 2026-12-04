@@ -30,6 +30,9 @@ import {
 } from '../../../utils/payrollMigrationDryRun';
 import { Button } from '@/atrium/core';
 import { BeadTabs } from '../../ui/live';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 interface PayrollMigrationDryRunPanelProps {
   language: string;
@@ -75,6 +78,8 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
 
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [activeTab, setActiveTab] = useState<DiagnosticTab>('mappings');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
   const [isBackfilling, setIsBackfilling] = useState(false);
 
   const completionMarker: PayrollMigrationCompletionMarker | null = useMemo(() => {
@@ -413,6 +418,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           variant="compact"
           value={activeTab}
           onValueChange={(val) => setActiveTab(val as DiagnosticTab)}
+          onTransitionSettle={tabTransition.notifySettled}
           aria-label={isEn ? 'Migration diagnostics tabs' : isAr ? 'أقسام التشخيص' : 'Onglets diagnostic'}
           options={[
             {
@@ -442,7 +448,12 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           ]}
         />
 
-        {activeTab === 'mappings' && (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching}
+          revealKey={tabTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="collection_table" rowCount={4} />}
+        >
+        {displayTab === 'mappings' && (
           <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
             {report.uuidMappings.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
@@ -476,7 +487,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           </div>
         )}
 
-        {activeTab === 'diffs' && (
+        {displayTab === 'diffs' && (
           <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
             {report.fieldDiffs.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
@@ -507,7 +518,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           </div>
         )}
 
-        {activeTab === 'collisions' && (
+        {displayTab === 'collisions' && (
           <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
             {report.periodCollisions.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
@@ -534,7 +545,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           </div>
         )}
 
-        {activeTab === 'accounts' && (
+        {displayTab === 'accounts' && (
           <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
             {report.missingAccountWarnings.length === 0 ? (
               <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
@@ -569,6 +580,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
             )}
           </div>
         )}
+        </TabTransitionPanel>
       </div>
     </section>
   );

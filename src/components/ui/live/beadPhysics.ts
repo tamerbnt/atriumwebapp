@@ -1,11 +1,11 @@
 // Atrium "12 · Bead" Liquid Tab Physics Engine
-// Exact 1/240s fixed-step spring integration, staggered hop queue, gooey drop pinching,
-// pointer hover bead, arrival kicks, and auto-sleeping zero-leak scheduler.
+// Exact original spring curves & gooey droplet morphology with frame-rate independent
+// analytical spring integration (60-240fps), tight userSpaceOnUse SVG filter bounds,
+// hover anticipation bead, arrival kicks, progressive ink color blend, and zero-leak loop.
 
 import { Motion } from '../../../utils/atriumSprings';
 
-const DT = 1 / 240;
-const BASE_ZETA = 0.618; // 1 / phi
+const BASE_ZETA = 0.6180339887; // 1 / phi
 const K_DROPS = 5;
 const BEAD_THICKNESS = 6;
 const DROP_STIFFNESS: readonly number[] = [150, 190, 240, 310, 400];
@@ -27,15 +27,45 @@ function makeSpring(x: number, k: number, z?: number): BeadSpring {
 }
 
 function stepSpring(s: BeadSpring, dt: number, zeta: number) {
-  const z = Motion.isReduced || Motion.tier !== 'full' ? 1 : (s.z === null ? zeta : s.z);
-  const k = s.k;
-  s.a = k * (s.t - s.x) - 2 * z * Math.sqrt(k) * s.v;
-  s.v += s.a * dt;
-  s.x += s.v * dt;
+  if (dt <= 0) return;
+  const z = Motion.isReduced || Motion.tier !== 'full' ? 1 : s.z === null ? zeta : s.z;
+  const w = Math.sqrt(s.k);
+  const d0 = s.x - s.t;
+  const v0 = s.v;
+  let d: number;
+  let v: number;
+
+  if (z < 1 - 1e-4) {
+    const wd = w * Math.sqrt(1 - z * z);
+    const e = Math.exp(-z * w * dt);
+    const c = Math.cos(wd * dt);
+    const sn = Math.sin(wd * dt);
+    d = e * (d0 * c + ((v0 + z * w * d0) / wd) * sn);
+    v = e * (v0 * c - ((z * w * v0 + w * w * d0) / wd) * sn);
+  } else if (z <= 1 + 1e-4) {
+    const e = Math.exp(-w * dt);
+    const b = v0 + w * d0;
+    d = e * (d0 + b * dt);
+    v = e * (v0 - w * b * dt);
+  } else {
+    const sq = Math.sqrt(z * z - 1);
+    const r1 = w * (-z + sq);
+    const r2 = w * (-z - sq);
+    const c1 = (v0 - r2 * d0) / (r1 - r2);
+    const c2 = d0 - c1;
+    const e1 = Math.exp(r1 * dt);
+    const e2 = Math.exp(r2 * dt);
+    d = c1 * e1 + c2 * e2;
+    v = c1 * r1 * e1 + c2 * r2 * e2;
+  }
+
+  s.x = s.t + d;
+  s.v = v;
+  s.a = -2 * z * w * v - s.k * d;
 }
 
-function isCalm(s: BeadSpring): boolean {
-  return Math.abs(s.v) < 0.02 && Math.abs(s.t - s.x) < 0.003;
+function isCalm(s: BeadSpring, posTol = 0.04, velTol = 0.25): boolean {
+  return Math.abs(s.v) < velTol && Math.abs(s.t - s.x) < posTol;
 }
 
 function snapSpring(s: BeadSpring) {
@@ -56,6 +86,56 @@ function roundedRectPath(x: number, y: number, w: number, h: number, r: number):
     `A${fmt(rad)} ${fmt(rad)} 0 0 1 ${fmt(x)} ${fmt(y + h - rad)}` +
     `V${fmt(y + rad)}` +
     `A${fmt(rad)} ${fmt(rad)} 0 0 1 ${fmt(x + rad)} ${fmt(y)}Z`
+  );
+}
+
+/**
+ * Fallback vector bridge used only when no SVG goo filter element is supplied (e.g. headless DOM tests).
+ */
+function horizontalLiquidBridge(
+  ax: number,
+  ay: number,
+  aw: number,
+  ah: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number
+): string {
+  const leftFirst = ax <= bx;
+  const lx = leftFirst ? ax : bx;
+  const ly = leftFirst ? ay : by;
+  const lw = leftFirst ? aw : bw;
+  const lh = leftFirst ? ah : bh;
+  const rx = leftFirst ? bx : ax;
+  const ry = leftFirst ? by : ay;
+  const rw = leftFirst ? bw : aw;
+  const rh = leftFirst ? bh : ah;
+
+  const lRight = lx + lw / 2;
+  const rLeft = rx - rw / 2;
+  const gap = rLeft - lRight;
+  if (gap <= -0.5 || gap > 10) return '';
+
+  const lr = lh / 2;
+  const rr = rh / 2;
+  const c1x = lRight - lr * 0.55;
+  const c2x = rLeft + rr * 0.55;
+  const midX = (c1x + c2x) / 2;
+  const midY = (ly + ry) / 2;
+  const t = clamp(1 - Math.max(0, gap) / 10, 0, 1);
+  const waist = Math.min(lr, rr) * (0.34 + 0.66 * t);
+
+  const lTop = ly - lr * 0.94;
+  const lBot = ly + lr * 0.94;
+  const rTop = ry - rr * 0.94;
+  const rBot = ry + rr * 0.94;
+
+  return (
+    `M${fmt(c1x)} ${fmt(lTop)}` +
+    `Q${fmt(midX)} ${fmt(midY - waist)} ${fmt(c2x)} ${fmt(rTop)}` +
+    `L${fmt(c2x)} ${fmt(rBot)}` +
+    `Q${fmt(midX)} ${fmt(midY + waist)} ${fmt(c1x)} ${fmt(lBot)}Z`
   );
 }
 
@@ -96,6 +176,8 @@ export class BeadTabsController {
   private ins = 12;
   private pend: PendingHop[] = [];
   private landed = true;
+  private landNotified = true;
+  onLand?: (idx: number) => void;
 
   private bx: BeadSpring[] = [];
   private bw: BeadSpring[] = [];
@@ -110,12 +192,11 @@ export class BeadTabsController {
 
   // Dirty-write caches to avoid unnecessary DOM/style mutations
   private lastRail = '';
-  private lastFilterKey = '';
   private lastBds = '';
   private lastHvb = '';
-  private lastActPct: number[] = [];
+  private lastFilterBox = '';
   private lastTf: string[] = [];
-  private willChangeActive = false;
+  private lastColors: string[] = [];
 
   constructor(
     row: HTMLElement,
@@ -143,11 +224,15 @@ export class BeadTabsController {
     this.tabs = tabs;
     this.icos = tabs.map((t) => t.querySelector<HTMLElement>('.atr-bead-ico'));
     this.labs = tabs.map((t) => t.querySelector<HTMLElement>('.atr-bead-lab'));
-    this.act = tabs.map((_, j) => makeSpring(j === this.idx ? 1 : 0, 160));
-    this.ik = tabs.map(() => makeSpring(1, 420, 0.35));
-    this.lf = tabs.map(() => makeSpring(0, 200));
-    this.lastActPct = new Array(tabs.length).fill(-1);
-    this.lastTf = new Array(tabs.length).fill('');
+    this.act = tabs.map((_, j) => this.act[j] ?? makeSpring(j === this.idx ? 1 : 0, 160));
+    this.ik = tabs.map((_, j) => this.ik[j] ?? makeSpring(1, 420, 0.35));
+    this.lf = tabs.map((_, j) => this.lf[j] ?? makeSpring(0, 200));
+    if (this.lastTf.length !== tabs.length) {
+      this.lastTf = new Array(tabs.length).fill('');
+    }
+    if (this.lastColors.length !== tabs.length) {
+      this.lastColors = new Array(tabs.length).fill('');
+    }
     this.allSprings = [
       this.hx,
       this.ho,
@@ -183,24 +268,24 @@ export class BeadTabsController {
     this.rh = rh;
     this.geo = nextGeo;
 
-    // Update tight SVG filter bounds only when dimensions change (eliminates GPU layer overdraw)
-    if (this.filterEl && rw > 0 && rh > 0) {
-      const fY = Math.round(rh - 36);
-      const fW = Math.round(rw + 80);
-      const fKey = `${fY}|${fW}`;
-      if (fKey !== this.lastFilterKey) {
-        this.lastFilterKey = fKey;
-        this.filterEl.setAttribute('x', '-40');
-        this.filterEl.setAttribute('y', String(fY));
-        this.filterEl.setAttribute('width', String(fW));
-        this.filterEl.setAttribute('height', '56');
-      }
-    }
-
     const railD = rw > 0 && rh > 0 ? `M0 ${fmt(rh - 1)}H${fmt(rw)}` : 'M0 0';
     if (railD !== this.lastRail) {
       this.lastRail = railD;
       this.railPath.setAttribute('d', railD);
+    }
+
+    // Keep SVG goo filter strictly scoped to the bottom bead strip (~32px tall) so GPU blur cost stays sub-0.25ms
+    if (this.filterEl && rw > 0 && rh > 0) {
+      const fy = Math.max(0, rh - 26);
+      const fw = rw + 32;
+      const boxKey = `${fy}|${fw}`;
+      if (boxKey !== this.lastFilterBox) {
+        this.lastFilterBox = boxKey;
+        this.filterEl.setAttribute('x', '-16');
+        this.filterEl.setAttribute('y', fmt(fy));
+        this.filterEl.setAttribute('width', fmt(fw));
+        this.filterEl.setAttribute('height', '32');
+      }
     }
 
     return changed;
@@ -224,12 +309,12 @@ export class BeadTabsController {
     for (let i = 0; i < K_DROPS; i++) {
       this.bx[i].t = s0 + (i + 0.5) * step;
     }
+    for (let j = 0; j < this.act.length; j++) {
+      this.act[j].t = j === this.idx ? 1 : 0;
+    }
   }
 
   private setStaticTargets() {
-    for (let j = 0; j < this.tabs.length; j++) {
-      this.act[j].t = j === this.idx ? 1 : this.hov === j ? 0.4 : 0;
-    }
     const rw = this.restW();
     for (let i = 0; i < K_DROPS; i++) {
       this.bw[i].t = rw;
@@ -243,6 +328,22 @@ export class BeadTabsController {
     this.setStaticTargets();
     this.snap();
     this.draw();
+  }
+
+  /**
+   * Re-measures layout without snapping an in-progress spring animation.
+   * Prevents ResizeObserver / dynamic tab counts from killing transitions mid-flight.
+   */
+  remeasure() {
+    const changed = this.measure();
+    if (this.tabs.length === 0 || !this.geo[this.idx]) return;
+    if (!changed && !this.sleep) return;
+    this.aimAt();
+    this.setStaticTargets();
+    if (this.sleep) {
+      this.snap();
+      this.draw();
+    }
   }
 
   setIndex(nextIdx: number, animate: boolean) {
@@ -262,13 +363,15 @@ export class BeadTabsController {
     if (!animate || Motion.isInstant || !hasGeo) {
       this.pend.length = 0;
       this.landed = true;
+      this.landNotified = true;
       this.setStaticTargets();
       this.snap();
       this.draw();
+      this.onLand?.(this.idx);
       return;
     }
 
-    const reduced = Motion.isReduced || Motion.tier !== 'full';
+    const reduced = Motion.isReduced;
     this.pend.length = 0;
     for (let i = 0; i < K_DROPS; i++) {
       this.bx[i].k = movingRight ? DROP_STIFFNESS[i] : DROP_STIFFNESS[K_DROPS - 1 - i];
@@ -278,6 +381,7 @@ export class BeadTabsController {
       }
     }
     this.landed = reduced;
+    this.landNotified = false;
     wakeBeadBody(this);
   }
 
@@ -294,7 +398,7 @@ export class BeadTabsController {
   }
 
   tick(dt: number) {
-    const reduced = Motion.isReduced || Motion.tier !== 'full';
+    const reduced = Motion.isReduced;
 
     for (let q = this.pend.length - 1; q >= 0; q--) {
       const p = this.pend[q];
@@ -309,14 +413,10 @@ export class BeadTabsController {
 
     const rw = this.restW();
     for (let i = 0; i < K_DROPS; i++) {
-      this.bw[i].t = Math.abs(this.bx[i].x - this.bx[i].t) > 8 ? 6.5 : rw;
+      this.bw[i].t = Math.abs(this.bx[i].x - this.bx[i].t) > 10 ? 7 : rw;
     }
 
-    this.sy.t = this.press ? 1.3 : 1;
-
-    for (let j = 0; j < this.tabs.length; j++) {
-      this.act[j].t = j === this.idx ? 1 : this.hov === j ? 0.4 : 0;
-    }
+    this.sy.t = this.press ? 1.25 : 1;
 
     const hoverOn = this.hov >= 0 && this.hov !== this.idx && Boolean(this.geo[this.hov]);
     this.ho.t = hoverOn ? 1 : 0;
@@ -332,14 +432,21 @@ export class BeadTabsController {
     if (
       !this.landed &&
       this.pend.length === 0 &&
-      Math.abs(this.bx[K_DROPS - 1].x - this.bx[K_DROPS - 1].t) < 10 &&
-      Math.abs(this.bx[0].x - this.bx[0].t) < 10
+      Math.abs(this.bx[K_DROPS - 1].x - this.bx[K_DROPS - 1].t) < 12 &&
+      Math.abs(this.bx[0].x - this.bx[0].t) < 12
     ) {
       this.landed = true;
       if (!reduced) {
         if (this.ik[this.idx]) this.ik[this.idx].v += 5.5;
         if (this.lf[this.idx]) this.lf[this.idx].v -= 90;
       }
+      if (!this.landNotified) {
+        this.landNotified = true;
+        this.onLand?.(this.idx);
+      }
+    } else if (reduced && !this.landNotified && Math.abs(this.bx[0].x - this.bx[0].t) < 4) {
+      this.landNotified = true;
+      this.onLand?.(this.idx);
     }
 
     for (let s = 0; s < this.allSprings.length; s++) {
@@ -348,18 +455,56 @@ export class BeadTabsController {
   }
 
   draw() {
-    if (!this.geo[this.idx] || this.rw <= 0) return;
+    const activeGeo = this.geo[this.idx];
+    if (!activeGeo || this.rw <= 0) return;
 
     const rh = this.rh;
     const yc = rh - 1 - BEAD_THICKNESS / 2 - 1;
     let d = '';
 
-    for (let i = 0; i < K_DROPS; i++) {
-      const v = Math.abs(this.bx[i].v);
-      const w = Math.max(0, this.bw[i].x) + clamp(v * 0.02, 0, 26);
-      const h = (BEAD_THICKNESS * this.sy.x) / (1 + clamp(v * 0.0015, 0, 0.35));
-      if (w < 0.6) continue;
-      d += roundedRectPath(this.bx[i].x - w / 2, yc + this.by[i].x - h / 2, w, h, h / 2);
+    if (this.sleep && this.pend.length === 0) {
+      const w = activeGeo[1] - activeGeo[0];
+      const inset = Math.min(this.ins, Math.max(4, w * 0.18));
+      const rx = activeGeo[0] + inset - 3.5;
+      const rw = Math.max(BEAD_THICKNESS, w - 2 * inset + 7);
+      d = roundedRectPath(rx, yc - BEAD_THICKNESS / 2, rw, BEAD_THICKNESS, BEAD_THICKNESS / 2);
+    } else {
+      const xs: number[] = new Array(K_DROPS);
+      const ys: number[] = new Array(K_DROPS);
+      const ws: number[] = new Array(K_DROPS);
+      const hs: number[] = new Array(K_DROPS);
+
+      for (let i = 0; i < K_DROPS; i++) {
+        const v = Math.abs(this.bx[i].v);
+        const w = Math.max(0, this.bw[i].x) + clamp(v * 0.015, 0, 26);
+        const h = clamp(
+          (BEAD_THICKNESS * this.sy.x) / (1 + clamp(v * 0.0012, 0, 0.32)),
+          2.5,
+          10
+        );
+        xs[i] = this.bx[i].x;
+        ys[i] = yc + this.by[i].x;
+        ws[i] = w;
+        hs[i] = h;
+        if (w < 0.6) continue;
+        d += roundedRectPath(xs[i] - w / 2, ys[i] - h / 2, w, h, h / 2);
+      }
+
+      if (!this.filterEl) {
+        for (let i = 0; i < K_DROPS - 1; i++) {
+          if (ws[i] < 0.6 || ws[i + 1] < 0.6) continue;
+          d += horizontalLiquidBridge(
+            xs[i],
+            ys[i],
+            ws[i],
+            hs[i],
+            xs[i + 1],
+            ys[i + 1],
+            ws[i + 1],
+            hs[i + 1]
+          );
+        }
+      }
     }
 
     const nextBds = d || 'M0 0';
@@ -374,7 +519,7 @@ export class BeadTabsController {
         ? ellipsePath(
             this.hx.x,
             yc,
-            15 * o * (1 + clamp(Math.abs(this.hx.v) * 0.0015, 0, 0.6)),
+            15 * o * (1 + clamp(Math.abs(this.hx.v) * 0.0012, 0, 0.55)),
             3 * o
           )
         : 'M0 0';
@@ -386,19 +531,22 @@ export class BeadTabsController {
 
     const n = this.tabs.length;
     for (let j = 0; j < n; j++) {
-      const pct = Math.round(clamp(this.act[j]?.x ?? 0, 0, 1) * 1000) / 10;
-      if (pct !== this.lastActPct[j]) {
-        this.lastActPct[j] = pct;
-        this.tabs[j].style.color =
-          pct <= 0
-            ? 'var(--bead-mut)'
-            : pct >= 100
-            ? 'var(--bead-ink)'
-            : `color-mix(in srgb, var(--bead-ink) ${pct}%, var(--bead-mut))`;
+      const aSpring = this.act[j];
+      if (aSpring) {
+        const calmColor = this.sleep || (isCalm(aSpring, 0.008, 0.04) && (aSpring.t === 0 || aSpring.t === 1));
+        const nextCol = calmColor
+          ? ''
+          : `color-mix(in srgb, var(--bead-ink) ${Math.round(clamp(aSpring.x, 0, 1) * 100)}%, var(--bead-mut))`;
+        if (nextCol !== this.lastColors[j]) {
+          this.lastColors[j] = nextCol;
+          this.tabs[j].style.color = nextCol;
+        }
       }
 
-      const lfY = fmt(this.lf[j]?.x ?? 0);
-      const ikS = fmt(this.ik[j]?.x ?? 1);
+      const lyVal = Math.abs(this.lf[j]?.x ?? 0) < 0.03 ? 0 : this.lf[j].x;
+      const ikVal = Math.abs((this.ik[j]?.x ?? 1) - 1) < 0.003 ? 1 : this.ik[j].x;
+      const lfY = lyVal === 0 ? '0' : fmt(lyVal);
+      const ikS = ikVal === 1 ? '1' : fmt(ikVal);
       const tfKey = `${lfY}|${ikS}`;
       if (tfKey !== this.lastTf[j]) {
         this.lastTf[j] = tfKey;
@@ -419,7 +567,15 @@ export class BeadTabsController {
   settled(): boolean {
     if (this.pend.length > 0) return false;
     for (let s = 0; s < this.allSprings.length; s++) {
-      if (!isCalm(this.allSprings[s])) return false;
+      const sp = this.allSprings[s];
+      const isUnit =
+        sp === this.ho ||
+        sp === this.sy ||
+        this.ik.includes(sp) ||
+        this.act.includes(sp);
+      const posTol = isUnit ? 0.005 : 0.05;
+      const velTol = isUnit ? 0.03 : 0.3;
+      if (!isCalm(sp, posTol, velTol)) return false;
     }
     return true;
   }
@@ -430,18 +586,19 @@ export class BeadTabsController {
     for (let s = 0; s < this.allSprings.length; s++) {
       snapSpring(this.allSprings[s]);
     }
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.idx);
+    }
   }
 
-  onWake() {
-    if (this.willChangeActive) return;
-    this.willChangeActive = true;
-    this.bdsPath.style.willChange = 'd';
-  }
+  onWake() {}
 
   onSleep() {
-    if (!this.willChangeActive) return;
-    this.willChangeActive = false;
-    this.bdsPath.style.willChange = '';
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.idx);
+    }
   }
 
   dispose() {
@@ -452,30 +609,18 @@ export class BeadTabsController {
 }
 
 // =====================================================================
-// Shared Auto-Sleeping 1/240s Frame Scheduler (0% CPU when idle)
+// Shared Auto-Sleeping Frame-Rate Independent Scheduler (60-240fps)
 // =====================================================================
 const activeBodies = new Set<BeadTabsController>();
 let rafId = 0;
 let lastTime = 0;
-let acc = 0;
 
 function tickLoop(now: number) {
   rafId = requestAnimationFrame(tickLoop);
-  const delta = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+  // Seed first frame with 1/120s so any initial React commit never fast-forwards past start of flight.
+  const rawDelta = lastTime ? (now - lastTime) / 1000 : 1 / 120;
   lastTime = now;
-
-  acc += Math.min(0.05, Math.max(0, delta));
-  let steps = 0;
-  while (acc >= DT && steps < 60) {
-    for (const c of activeBodies) {
-      if (!c.sleep && c.vis && c.row.isConnected) {
-        c.tick(DT);
-      }
-    }
-    acc -= DT;
-    steps++;
-  }
-  if (steps === 60) acc = 0;
+  const dt = clamp(rawDelta, 0.001, 0.033);
 
   let anyAwake = false;
   for (const c of activeBodies) {
@@ -486,18 +631,19 @@ function tickLoop(now: number) {
     if (c.sleep) continue;
     if (!c.vis || Motion.isInstant) {
       c.snap();
-      c.draw();
       c.sleep = true;
+      c.draw();
       c.onSleep();
       continue;
     }
-    c.draw();
+    c.tick(dt);
     if (c.settled()) {
       c.snap();
-      c.draw();
       c.sleep = true;
+      c.draw();
       c.onSleep();
     } else {
+      c.draw();
       anyAwake = true;
     }
   }
@@ -506,7 +652,6 @@ function tickLoop(now: number) {
     cancelAnimationFrame(rafId);
     rafId = 0;
     lastTime = 0;
-    acc = 0;
   }
 }
 
@@ -514,8 +659,8 @@ export function wakeBeadBody(c: BeadTabsController) {
   if (!c.row.isConnected) return;
   if (Motion.isInstant) {
     c.snap();
-    c.draw();
     c.sleep = true;
+    c.draw();
     return;
   }
   activeBodies.add(c);
@@ -524,8 +669,7 @@ export function wakeBeadBody(c: BeadTabsController) {
     c.onWake();
   }
   if (!rafId && typeof requestAnimationFrame === 'function') {
-    lastTime = performance.now();
-    acc = 0;
+    lastTime = 0;
     rafId = requestAnimationFrame(tickLoop);
   }
 }
@@ -536,6 +680,5 @@ export function unscheduleBeadBody(c: BeadTabsController) {
     cancelAnimationFrame(rafId);
     rafId = 0;
     lastTime = 0;
-    acc = 0;
   }
 }

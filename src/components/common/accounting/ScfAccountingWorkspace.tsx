@@ -49,6 +49,9 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { KineticModalShell } from '../../ui/kinetic';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { ScfAccountingTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { ScfManualEntryModal } from './ScfManualEntryModal';
 import { ScfPrintReportModal, type ScfPrintReportKind } from './ScfPrintReportModal';
 
@@ -115,10 +118,13 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
   } = useAtriumActions();
 
   const [activeTab, setActiveTab] = useState<ScfSubTab>('journal');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
   const [verticalScope, setVerticalScope] = useState<'all' | 'vertical'>(
     sourceVerticalFilter ? 'vertical' : 'all'
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = React.useDeferredValue(searchQuery);
   const [journalFilter, setJournalFilter] = useState<ScfJournalCode | 'ALL'>('ALL');
   const [periodFilter, setPeriodFilter] = useState<string>('ALL');
   const [selectedGlAccount, setSelectedGlAccount] = useState<string>('411000');
@@ -165,7 +171,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
   }, [journalEntries, verticalScope, sourceVerticalFilter]);
 
   const filteredEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return scopedEntries.filter((e) => {
       if (journalFilter !== 'ALL' && e.journalCode !== journalFilter) return false;
       if (periodFilter !== 'ALL' && e.periodKey !== periodFilter) return false;
@@ -186,7 +192,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       }
       return true;
     });
-  }, [scopedEntries, journalFilter, periodFilter, searchQuery]);
+  }, [scopedEntries, journalFilter, periodFilter, deferredSearchQuery]);
 
   const pendingFailures = useMemo(
     () => scfPostingFailures.filter((f) => f.status === 'pending'),
@@ -553,6 +559,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
           <BeadTabs
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as ScfSubTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={isAr ? 'أقسام المحاسبة' : isEn ? 'Accounting sections' : 'Sections comptables'}
             options={tabs.map((tab) => ({
               value: tab.id,
@@ -563,8 +570,13 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
         </div>
       </div>
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={displayTab}
+        skeleton={<ScfAccountingTabSkeleton subTab={tabTransition.activeTab} />}
+      >
       {/* TAB 1: JOURNAL */}
-      {activeTab === 'journal' && (
+      {displayTab === 'journal' && (
         <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div className="sm:col-span-2">
@@ -726,7 +738,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       )}
 
       {/* TAB 2: UNPOSTED / RETRY QUEUE */}
-      {activeTab === 'queue' && (
+      {displayTab === 'queue' && (
         <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -834,7 +846,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       )}
 
       {/* TAB 3: TRIAL BALANCE */}
-      {activeTab === 'trial_balance' && (
+      {displayTab === 'trial_balance' && (
         <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-end gap-3">
@@ -931,7 +943,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       )}
 
       {/* TAB 4: GENERAL LEDGER */}
-      {activeTab === 'general_ledger' && (
+      {displayTab === 'general_ledger' && (
         <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-end gap-3 flex-1 min-w-[260px]">
@@ -1008,7 +1020,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       )}
 
       {/* TAB 5: BANK & CASH RECONCILIATION */}
-      {activeTab === 'reconciliation' && (
+      {displayTab === 'reconciliation' && (
         <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div className="sm:col-span-2">
@@ -1116,7 +1128,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       )}
 
       {/* TAB 6: TVA / G50 PREPARATION AID */}
-      {activeTab === 'g50_aid' && (
+      {displayTab === 'g50_aid' && (
         <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
           <div
             data-testid="scf-g50-disclaimer"
@@ -1200,7 +1212,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       )}
 
       {/* TAB 7: PERIODS & CHART OF ACCOUNTS */}
-      {activeTab === 'periods_chart' && (
+      {displayTab === 'periods_chart' && (
         <div className="space-y-4">
           <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1371,6 +1383,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
           </div>
         </div>
       )}
+      </TabTransitionPanel>
 
       {/* Manual Entry Modal */}
       <ScfManualEntryModal

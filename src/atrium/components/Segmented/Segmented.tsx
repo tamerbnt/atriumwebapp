@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useRef, useState, useTransition } from 'react';
 import type { KeyboardEvent, ReactElement, ReactNode, Ref, CSSProperties } from 'react';
 import { cx, sizeProps, useControllable, useIsoLayoutEffect, useMergedRef } from '../../hooks';
 import type { Size } from '../../hooks';
@@ -23,6 +23,8 @@ export interface SegmentedProps<T extends string = string> {
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   size?: Size;
+  onTransitionSettle?: (value: T) => void;
+  onTabHover?: (value: T) => void;
   /** name the group for screen readers, e.g. "View" */
   'aria-label'?: string;
   'aria-labelledby'?: string;
@@ -32,15 +34,24 @@ export interface SegmentedProps<T extends string = string> {
 
 function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTMLDivElement>) {
   const { options, size, className, style } = props;
-  const [value, setValue] = useControllable<T | undefined>(
+  const [rawValue, setRawValue] = useControllable<T | undefined>(
     props.value,
     props.defaultValue ?? options.find((o) => !o.disabled)?.value,
     props.onValueChange as ((v: T | undefined) => void) | undefined,
   );
+  const [pendingValue, setPendingValue] = useState<T | undefined>(undefined);
+  const [isPending, startTransition] = useTransition();
+  const value = props.value !== undefined && pendingValue !== undefined ? pendingValue : rawValue;
   const idx = Math.max(
     0,
     options.findIndex((o) => o.value === value),
   );
+
+  useEffect(() => {
+    if (!isPending && pendingValue !== undefined) {
+      setPendingValue(undefined);
+    }
+  }, [isPending, pendingValue]);
 
   const groupRef = useRef<HTMLDivElement>(null);
   const blobRef = useRef<HTMLSpanElement>(null);
@@ -48,6 +59,12 @@ function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTM
   const bodyRef = useRef<SegBody | null>(null);
   const idxRef = useRef(idx);
   idxRef.current = idx;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const onTransitionSettleRef = useRef(props.onTransitionSettle);
+  onTransitionSettleRef.current = props.onTransitionSettle;
+  const onTabHoverRef = useRef(props.onTabHover);
+  onTabHoverRef.current = props.onTabHover;
   const merged = useMergedRef<HTMLDivElement>(ref, groupRef);
 
   const layoutKey = options.map((o) => `${o.value}:${String(o.label ?? '')}`).join('|');
@@ -59,6 +76,12 @@ function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTM
     if (!group || !blob) return;
     const opts = optRefs.current.slice(0, options.length).filter(Boolean) as HTMLButtonElement[];
     const body = new SegBody(group, blob, opts);
+    body.onLand = (landedIdx) => {
+      const landedOpt = optionsRef.current[landedIdx];
+      if (landedOpt) {
+        onTransitionSettleRef.current?.(landedOpt.value);
+      }
+    };
     bodyRef.current = body;
     let alive = true;
     let lastWidth = -1;
@@ -70,7 +93,11 @@ function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTM
       },
       write: () => {
         if (!alive || !group.isConnected) return;
-        body.setIndex(idxRef.current, false);
+        if (body.settled()) {
+          body.setIndex(idxRef.current, false);
+        } else {
+          body.setIndex(idxRef.current, true);
+        }
         if (body.W > 0 && !group.hasAttribute('data-live')) {
           group.setAttribute('data-live', 'true');
         }
@@ -108,7 +135,21 @@ function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTM
   const choose = (j: number, focus: boolean) => {
     const o = options[j];
     if (!o || o.disabled) return;
-    setValue(o.value);
+    bodyRef.current?.setIndex(j, true);
+    if (props.value !== undefined) {
+      if (onTransitionSettleRef.current) {
+        setPendingValue(undefined);
+      } else {
+        setPendingValue(o.value);
+      }
+    }
+    if (onTransitionSettleRef.current) {
+      setRawValue(o.value);
+    } else {
+      startTransition(() => {
+        setRawValue(o.value);
+      });
+    }
     if (focus) optRefs.current[j]?.focus();
   };
 
@@ -174,6 +215,12 @@ function SegmentedInner<T extends string>(props: SegmentedProps<T>, ref: Ref<HTM
           disabled={o.disabled}
           tabIndex={i === idx ? 0 : -1}
           className={cx(s.so, o.label == null && s.ic)}
+          onPointerEnter={() => {
+            if (!o.disabled) onTabHoverRef.current?.(o.value);
+          }}
+          onFocus={() => {
+            if (!o.disabled) onTabHoverRef.current?.(o.value);
+          }}
           onClick={() => choose(i, false)}
         >
           {o.icon}

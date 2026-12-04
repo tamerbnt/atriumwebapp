@@ -54,6 +54,9 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { ScreenPod } from '../../ui/kinetic';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { WmsTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from './WmsBarcodePrintModal';
 
 type WmsTabId = 'lots' | 'bins_serials' | 'transfers_counts' | 'rules_landed' | 'consignment';
@@ -121,6 +124,8 @@ export const WmsWorkspace: React.FC = () => {
   } = useAtriumActions();
 
   const [activeTab, setActiveTab] = useState<WmsTabId>('lots');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
   const [printTarget, setPrintTarget] = useState<BarcodeLabelTarget | null>(null);
   const [batchPrintTargets, setBatchPrintTargets] = useState<BarcodeLabelTarget[] | null>(null);
 
@@ -467,6 +472,7 @@ export const WmsWorkspace: React.FC = () => {
           <BeadTabs
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as WmsTabId)}
+            onTransitionSettle={tabTransition.notifySettled}
             options={[
               {
                 value: 'lots',
@@ -504,8 +510,13 @@ export const WmsWorkspace: React.FC = () => {
         </div>
       </ScreenPod>
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={displayTab}
+        skeleton={<WmsTabSkeleton subTab={tabTransition.activeTab} />}
+      >
       {/* TAB 1: LOTS & FEFO */}
-      {activeTab === 'lots' && (
+      {displayTab === 'lots' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5 space-y-4">
             <ScreenPod>
@@ -748,7 +759,7 @@ export const WmsWorkspace: React.FC = () => {
       )}
 
       {/* TAB 2: BINS & SERIALS */}
-      {activeTab === 'bins_serials' && (
+      {displayTab === 'bins_serials' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <ScreenPod>
             <form onSubmit={handleCreateBin} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
@@ -899,7 +910,7 @@ export const WmsWorkspace: React.FC = () => {
       )}
 
       {/* TAB 3: TRANSFERS IN TRANSIT & CYCLE COUNTS */}
-      {activeTab === 'transfers_counts' && (
+      {displayTab === 'transfers_counts' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <ScreenPod>
             <form onSubmit={handleCreateTransfer} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
@@ -1071,7 +1082,7 @@ export const WmsWorkspace: React.FC = () => {
       )}
 
       {/* TAB 4: REORDER RULES, UNIT CONVERSIONS & LANDED COST */}
-      {activeTab === 'rules_landed' && (
+      {displayTab === 'rules_landed' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <ScreenPod>
             <form onSubmit={handleCreateReorderRule} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
@@ -1228,7 +1239,7 @@ export const WmsWorkspace: React.FC = () => {
       )}
 
       {/* TAB 5: RETURNABLE PACKAGING / CONSIGNMENT LEDGER */}
-      {activeTab === 'consignment' && (
+      {displayTab === 'consignment' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5">
             <ScreenPod>
@@ -1301,6 +1312,7 @@ export const WmsWorkspace: React.FC = () => {
           </div>
         </div>
       )}
+      </TabTransitionPanel>
 
       <WmsBarcodePrintModal
         isOpen={Boolean(printTarget || (batchPrintTargets && batchPrintTargets.length > 0))}

@@ -42,6 +42,9 @@ import {
 import { t } from '../../../utils/i18n';
 import { centimesToDzd } from '../../../utils/money';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition, useDeferredTabHydration } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { BiAnalyticsTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 type BiSubTab = 'overview' | 'branches' | 'registry' | 'scheduled';
 
@@ -132,6 +135,9 @@ export const BiAnalyticsWorkspace: React.FC = () => {
   } = useAtriumActions();
 
   const [subTab, setSubTab] = useState<BiSubTab>('overview');
+  const tabTransition = useTabTransition(subTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
+  const agingHydrated = useDeferredTabHydration(displayTab, displayTab === 'overview');
   const [preset, setPreset] = useState<BiDateRangePreset>('30d');
   const [customStart, setCustomStart] = useState(() => {
     const d = new Date(Date.now() - 29 * 86_400_000);
@@ -478,6 +484,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
             aria-label="BI Workspace Views"
             value={subTab}
             onValueChange={(v) => setSubTab(v as BiSubTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             options={subTabs.map((st) => ({
               value: st.id,
               label: st.label,
@@ -487,8 +494,13 @@ export const BiAnalyticsWorkspace: React.FC = () => {
         </div>
       </div>
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={displayTab}
+        skeleton={<BiAnalyticsTabSkeleton subTab={tabTransition.activeTab} />}
+      >
       {/* Sub-tab 1: Overview & Aging */}
-      {subTab === 'overview' && (
+      {displayTab === 'overview' && (
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {evaluated.evaluations.map((ev) => {
@@ -570,6 +582,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
           </div>
 
           {/* Receivables Aging Breakdown */}
+          {agingHydrated && (
           <div
             data-sq="panel"
             className="sq-elev-card rounded-2xl p-5 border border-black/[0.07] dark:border-white/10 bg-white/90 dark:bg-[#1E1C1A]/90"
@@ -602,11 +615,12 @@ export const BiAnalyticsWorkspace: React.FC = () => {
               ))}
             </div>
           </div>
+          )}
         </div>
       )}
 
       {/* Sub-tab 2: Branch Comparison */}
-      {subTab === 'branches' && (
+      {displayTab === 'branches' && (
         <div
           data-sq="panel"
           className="sq-elev-card rounded-2xl p-5 border border-black/[0.07] dark:border-white/10 bg-white/90 dark:bg-[#1E1C1A]/90 overflow-x-auto"
@@ -656,7 +670,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
       )}
 
       {/* Sub-tab 3: KPI Registry */}
-      {subTab === 'registry' && (
+      {displayTab === 'registry' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {biDefinitions.map((def) => {
             const draftVal =
@@ -718,7 +732,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
       )}
 
       {/* Sub-tab 4: Scheduled Reports & Immutable Snapshots */}
-      {subTab === 'scheduled' && (
+      {displayTab === 'scheduled' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Builder + Saved Reports */}
           <div
@@ -892,6 +906,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
           </div>
         </div>
       )}
+      </TabTransitionPanel>
     </div>
   );
 };

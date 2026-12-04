@@ -34,6 +34,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline, SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton, BinderTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   KineticEmptyStateMotion,
   ScreenPod,
@@ -86,7 +89,14 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   } = useAtriumActions();
 
   const [viewLayout, setViewLayout] = useState<'kanban' | 'collection'>('kanban');
+  const layoutTransition = useTabTransition(viewLayout, { kind: 'bead' });
+  const displayViewLayout = layoutTransition.settledTab;
   const [collectionViewMode, setCollectionViewMode] = useState<'list' | 'grid'>('list');
+  const collectionTransition = useTabTransition(collectionViewMode, {
+    kind: 'segmented',
+    resetKey: displayViewLayout,
+  });
+  const displayCollectionViewMode = collectionTransition.settledTab;
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [stageFilter, setStageFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -718,6 +728,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           <BeadTabs
             value={viewLayout}
             onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
+            onTransitionSettle={layoutTransition.notifySettled}
             aria-label="Admissions View Mode"
             options={[
               {
@@ -760,6 +771,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           viewMode={collectionViewMode}
           showViewToggle={viewLayout === 'collection'}
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={collectionTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -769,13 +781,30 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           }}
         />
 
-        {viewLayout === 'collection' && (
+        <TabTransitionPanel
+          isSwitching={layoutTransition.isSwitching || (displayViewLayout === 'collection' && collectionTransition.isSwitching)}
+          revealKey={`${layoutTransition.revealKey}|${collectionTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                layoutTransition.activeTab === 'kanban'
+                  ? 'kanban'
+                  : collectionTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+              rowCount={5}
+              cardCount={6}
+            />
+          }
+        >
+        {displayViewLayout === 'collection' && (
           <UniversalDataCollection<EduAdmissionLead>
             hideToolbar
             items={sortedLeads}
             keyExtractor={(l) => l.id}
-            viewMode={collectionViewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={collectionViewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayCollectionViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayCollectionViewMode === 'grid' ? 'grid' : 'list'}
             columns={leadColumns}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
             isOffline={networkMode === 'offline'}
@@ -837,7 +866,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           />
         )}
 
-        {viewLayout === 'kanban' && (
+        {displayViewLayout === 'kanban' && (
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 items-start">
             {stages.map((stage) => {
               const leadsInStage = filteredAdmissions.filter((l) => l.stage === stage.id);
@@ -960,6 +989,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
             })}
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal
@@ -1007,6 +1037,11 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         ]}
         activeTab={inspectorTab}
         onTabChange={(id) => setInspectorTab(id as 'profile' | 'pipeline' | 'notes')}
+        renderTabSkeleton={(tabId) => (
+          <BinderTabSkeleton
+            kind={tabId === 'pipeline' ? 'billing' : tabId === 'notes' ? 'crm360' : 'overview'}
+          />
+        )}
         onSelectItem={(l) => {
           setSelectedLead(l);
           setInspectorTab('profile');

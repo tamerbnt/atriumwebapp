@@ -79,9 +79,17 @@ class MotionSettings {
   stepDown() {
     if (!this.auto) return this.tier;
     if (this.tier === 'full') this.tier = 'lite';
-    else if (this.tier === 'lite') this.tier = 'off';
     else return this.tier;
     this.notify();
+    return this.tier;
+  }
+
+  stepUp() {
+    if (!this.auto || this.isReduced) return this.tier;
+    if (this.tier === 'lite') {
+      this.tier = 'full';
+      this.notify();
+    }
     return this.tier;
   }
 
@@ -205,6 +213,8 @@ class AnimationEngine {
     }
     if (!this.handle) {
       this.last = 0;
+      this.seen = 0;
+      this.slow = 0;
       this.handle = this.sched.request(this.frame);
     }
   }
@@ -228,29 +238,40 @@ class AnimationEngine {
       this.last = 0;
       this.seen = 0;
       this.slow = 0;
+      this.framesInBurst = 0;
     }
   }
 
+  private framesInBurst = 0;
+
   private govern(dt: number) {
     if (dt > 0.25) return; // Ignore large background tab pauses
+    this.framesInBurst++;
+    // Skip first 2 frames of a wake burst so a React tab-mount commit never triggers a false tier drop
+    if (this.framesInBurst <= 2) return;
     this.seen++;
     if (dt > 0.034) this.slow++; // Slower than 30fps
-    if (this.seen >= 45) {
+    if (this.seen >= 60) {
       if (this.slow / this.seen >= 0.8) {
         Motion.stepDown();
+      } else if (this.slow === 0 && Motion.tier === 'lite') {
+        Motion.stepUp();
       }
       this.seen = 0;
       this.slow = 0;
+    } else if (this.seen >= 30 && this.slow === 0 && Motion.tier === 'lite') {
+      Motion.stepUp();
+      this.seen = 0;
     }
   }
 
   private frame = (time: number) => {
     this.handle = this.sched.request(this.frame);
-    const dt = this.last ? (time - this.last) / 1000 : 1 / 60;
+    const dt = this.last ? (time - this.last) / 1000 : 1 / 120;
     this.last = time;
-    this.govern(dt);
+    if (this.last && dt < 0.25) this.govern(dt);
 
-    const clampedDt = Math.min(Math.max(dt, 0), 1 / 20);
+    const clampedDt = Math.min(Math.max(dt, 0.001), 0.033);
 
     for (const body of this.awake) {
       try {
@@ -454,6 +475,8 @@ export class SegmentedBlobController implements SpringBody {
   rad = 9;
   index = 0;
   lastClip = '';
+  private landNotified = true;
+  onLand?: (idx: number) => void;
 
   constructor(group: HTMLElement, blob: HTMLElement, opts: HTMLElement[]) {
     this.group = group;
@@ -512,11 +535,14 @@ export class SegmentedBlobController implements SpringBody {
     }
     this.index = idx;
     if (animate) {
+      this.landNotified = false;
       this.aim();
       wakeBody(this);
     } else {
+      this.landNotified = true;
       this.snap();
       this.render();
+      this.onLand?.(this.index);
     }
   }
 
@@ -524,6 +550,14 @@ export class SegmentedBlobController implements SpringBody {
     this.aim();
     this.L.step(dt);
     this.R.step(dt);
+    if (
+      !this.landNotified &&
+      Math.abs(this.L.x - this.L.t) < 2.5 &&
+      Math.abs(this.R.x - this.R.t) < 2.5
+    ) {
+      this.landNotified = true;
+      this.onLand?.(this.index);
+    }
   }
 
   render() {
@@ -542,13 +576,17 @@ export class SegmentedBlobController implements SpringBody {
   }
 
   settled(): boolean {
-    return this.L.calm() && this.R.calm();
+    return this.L.calm(0.05, 0.25) && this.R.calm(0.05, 0.25);
   }
 
   snap() {
     this.aim();
     this.L.snap();
     this.R.snap();
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.index);
+    }
   }
 
   onWake() {
@@ -557,6 +595,10 @@ export class SegmentedBlobController implements SpringBody {
 
   onSleep() {
     this.blob.style.willChange = '';
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.index);
+    }
   }
 
   isVisible(): boolean {

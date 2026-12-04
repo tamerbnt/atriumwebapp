@@ -1,12 +1,12 @@
 // Atrium "14 · Binder" Liquid Tab Physics Engine
-// Exact 1/240s fixed-step asymmetric edge springs, width-coupled height crouch,
-// 56-node 1D shallow-water ripple wave, hover lean anticipation, arrival bounce,
-// horizontal panel shift (P), and auto-sleeping zero-leak scheduler.
+// Exact original spring constants & wave ripple physics with frame-rate independent
+// analytical spring integration (60-240fps), width-coupled height crouch,
+// hover lean anticipation, arrival bounce, horizontal panel shift (P), and zero-leak loop.
 
 import { Motion } from '../../../utils/atriumSprings';
 
-const DT = 1 / 240;
-const BASE_ZETA = 0.618; // 1 / phi
+const MAX_PDE_DT = 1 / 240;
+const BASE_ZETA = 0.6180339887; // 1 / phi
 const WAVE_NODES = 56;
 const HK = 520; // Leading-edge stiffness
 const TK = 170; // Trailing-edge stiffness
@@ -34,13 +34,43 @@ function makeSpring(x: number, k: number, z?: number): BinderSpring {
 }
 
 function stepSpring(s: BinderSpring, dt: number, zeta: number) {
+  if (dt <= 0) return;
   const z = Motion.isReduced || Motion.tier !== 'full' ? 1 : s.z === null ? zeta : s.z;
-  const c = 2 * z * Math.sqrt(s.k);
-  s.v += (s.k * (s.t - s.x) - c * s.v) * dt;
-  s.x += s.v * dt;
+  const w = Math.sqrt(s.k);
+  const d0 = s.x - s.t;
+  const v0 = s.v;
+  let d: number;
+  let v: number;
+
+  if (z < 1 - 1e-4) {
+    const wd = w * Math.sqrt(1 - z * z);
+    const e = Math.exp(-z * w * dt);
+    const c = Math.cos(wd * dt);
+    const sn = Math.sin(wd * dt);
+    d = e * (d0 * c + ((v0 + z * w * d0) / wd) * sn);
+    v = e * (v0 * c - ((z * w * v0 + w * w * d0) / wd) * sn);
+  } else if (z <= 1 + 1e-4) {
+    const e = Math.exp(-w * dt);
+    const b = v0 + w * d0;
+    d = e * (d0 + b * dt);
+    v = e * (v0 - w * b * dt);
+  } else {
+    const sq = Math.sqrt(z * z - 1);
+    const r1 = w * (-z + sq);
+    const r2 = w * (-z - sq);
+    const c1 = (v0 - r2 * d0) / (r1 - r2);
+    const c2 = d0 - c1;
+    const e1 = Math.exp(r1 * dt);
+    const e2 = Math.exp(r2 * dt);
+    d = c1 * e1 + c2 * e2;
+    v = c1 * r1 * e1 + c2 * r2 * e2;
+  }
+
+  s.x = s.t + d;
+  s.v = v;
 }
 
-function isCalmSpring(s: BinderSpring, posTol = 0.02, velTol = 0.3): boolean {
+function isCalmSpring(s: BinderSpring, posTol = 0.05, velTol = 0.4): boolean {
   return Math.abs(s.t - s.x) < posTol && Math.abs(s.v) < velTol;
 }
 
@@ -78,6 +108,9 @@ export class BinderTabsController {
   private rects: TabRect[] = [];
   private armed = false;
   private prevErr = 0;
+  private waveActive = false;
+  private landNotified = true;
+  onLand?: (idx: number) => void;
 
   private h = new Float32Array(WAVE_NODES);
   private hv = new Float32Array(WAVE_NODES);
@@ -127,8 +160,10 @@ export class BinderTabsController {
     this.tA = tA;
     this.tB = tB;
     this.tC = tC;
-    this.lift = tC.map(() => makeSpring(0, 300, 0.45));
-    this.lastLiftTr = new Array(tC.length).fill('');
+    this.lift = tC.map((_, j) => this.lift[j] ?? makeSpring(0, 300, 0.45));
+    if (this.lastLiftTr.length !== tC.length) {
+      this.lastLiftTr = new Array(tC.length).fill('');
+    }
   }
 
   measure(): boolean {
@@ -161,6 +196,29 @@ export class BinderTabsController {
     this.draw();
   }
 
+  /**
+   * Updates container/tab geometry without cancelling an active transition.
+   */
+  remeasure(preserveActive = true) {
+    if (!this.measure()) return;
+    const g = this.rects[this.idx];
+    if (g) {
+      let lt = g.x;
+      let rt = g.x + g.w;
+      if (this.hov >= 0 && this.hov !== this.idx && this.rects[this.hov]) {
+        const hg = this.rects[this.hov];
+        if (hg.x > g.x) rt += 6;
+        else lt -= 6;
+      }
+      this.L.t = lt;
+      this.R.t = rt;
+    }
+    if (!preserveActive || this.sleep) {
+      this.snap();
+    }
+    this.draw();
+  }
+
   setIndex(nextIdx: number, animate: boolean) {
     const n = this.rects.length;
     if (n === 0) {
@@ -189,11 +247,14 @@ export class BinderTabsController {
       this.P.x = this.dir * 24;
       this.P.v = 0;
       this.P.t = 0;
+      this.landNotified = false;
 
       wakeBinderBody(this);
     } else {
+      this.landNotified = true;
       this.snap();
       this.draw();
+      this.onLand?.(this.idx);
     }
   }
 
@@ -206,7 +267,7 @@ export class BinderTabsController {
   }
 
   private hAt(x: number): number {
-    if (this.W <= 0) return 0;
+    if (this.W <= 0 || !this.waveActive) return 0;
     const c = clamp((x / this.W) * (WAVE_NODES - 1), 0, WAVE_NODES - 1);
     const i = Math.floor(c);
     const fr = c - i;
@@ -217,14 +278,18 @@ export class BinderTabsController {
 
   private poke(x: number, amp: number, width: number) {
     if (this.W <= 0) return;
+    this.waveActive = true;
     const c = (x / this.W) * (WAVE_NODES - 1);
+    const invW = 1 / width;
     for (let i = 0; i < WAVE_NODES; i++) {
-      const d = (i - c) / width;
+      const d = (i - c) * invW;
+      if (Math.abs(d) > 3.5) continue;
       this.hv[i] += amp * Math.exp(-d * d);
     }
   }
 
   tick(dt: number) {
+    if (dt <= 0) return;
     const g = this.rects[this.idx];
     if (!g) return;
 
@@ -251,32 +316,59 @@ export class BinderTabsController {
 
     if (this.armed && this.prevErr * err <= 0 && Math.abs(head.v) > 120) {
       this.armed = false;
-      this.poke(head.x, clamp(Math.abs(head.v) * 0.05, 10, 55), 2.6);
+      this.poke(head.x, clamp(Math.abs(head.v) * 0.05, 10, 55), 2.5);
       if (this.lift[this.idx]) {
         this.lift[this.idx].v += 30;
       }
+      if (!this.landNotified) {
+        this.landNotified = true;
+        this.onLand?.(this.idx);
+      }
+    } else if (!this.landNotified && Math.abs(this.P.x) < 2.5 && isCalmSpring(this.L, 2.5, 25) && isCalmSpring(this.R, 2.5, 25)) {
+      this.landNotified = true;
+      this.onLand?.(this.idx);
     }
     this.prevErr = err;
 
-    if (Math.abs(head.v) > 60 && this.W > 0) {
+    if (Math.abs(head.v) > 80 && this.W > 0) {
+      this.waveActive = true;
       const c = clamp((head.x / this.W) * (WAVE_NODES - 1), 0, WAVE_NODES - 1);
       const k = clamp(head.v, -900, 900) * 0.7 * dt;
       for (let i = 0; i < WAVE_NODES; i++) {
         const d = (i - c) / 3;
+        if (Math.abs(d) > 3.5) continue;
         this.hv[i] += k * 0.12 * Math.exp(-d * d);
       }
     }
 
-    // 56-node 1D shallow-water ripple wave PDE
-    const h = this.h;
-    const hv = this.hv;
-    for (let i = 0; i < WAVE_NODES; i++) {
-      const l = i > 0 ? h[i - 1] : 0;
-      const r = i < WAVE_NODES - 1 ? h[i + 1] : 0;
-      hv[i] += (-150 * h[i] - 6 * hv[i] + 520 * (l + r - 2 * h[i])) * dt;
-    }
-    for (let i = 0; i < WAVE_NODES; i++) {
-      h[i] = clamp(h[i] + hv[i] * dt, -7, 7);
+    // 56-node 1D shallow-water ripple wave PDE (sub-stepped only when active)
+    if (this.waveActive) {
+      const sub = Math.max(1, Math.min(8, Math.ceil(dt / MAX_PDE_DT)));
+      const subDt = dt / sub;
+      const h = this.h;
+      const hv = this.hv;
+      for (let s = 0; s < sub; s++) {
+        for (let i = 0; i < WAVE_NODES; i++) {
+          const l = i > 0 ? h[i - 1] : 0;
+          const r = i < WAVE_NODES - 1 ? h[i + 1] : 0;
+          hv[i] += (-150 * h[i] - 6 * hv[i] + 520 * (l + r - 2 * h[i])) * subDt;
+        }
+        for (let i = 0; i < WAVE_NODES; i++) {
+          h[i] = clamp(h[i] + hv[i] * subDt, -7, 7);
+        }
+      }
+      let active = false;
+      for (let i = 0; i < WAVE_NODES; i++) {
+        if (Math.abs(h[i]) > 0.015 || Math.abs(hv[i]) > 0.08) {
+          active = true;
+          break;
+        }
+      }
+      if (!active) {
+        h.fill(0);
+        hv.fill(0);
+        this.waveActive = false;
+      }
     }
   }
 
@@ -302,22 +394,28 @@ export class BinderTabsController {
       const hb = clamp(base * Math.pow(1 / s, 0.6), base * 0.55, base * 1.12);
       const tt = PY - hb;
 
-      const wy = (x: number) => PY - this.hAt(x) * 0.6;
-      const yt = (x: number) => tt - this.hAt(x);
-
       let d = `M${fmt(rp)} ${fmt(PY)}`;
-      for (let x = rp + 8; x < Lc - f0; x += 8) {
-        d += `L${fmt(x)} ${fmt(wy(x))}`;
-      }
-      d += `L${fmt(Lc - f0)} ${fmt(PY)}Q${fmt(Lc)} ${fmt(PY)} ${fmt(Lc)} ${fmt(PY - f0)}`;
-      d += `V${fmt(tt + r)}A${r} ${r} 0 0 1 ${fmt(Lc + r)} ${fmt(tt)}`;
-      for (let x = Lc + r + 8; x < Rc - r; x += 8) {
-        d += `L${fmt(x)} ${fmt(yt(x))}`;
-      }
-      d += `L${fmt(Rc - r)} ${fmt(tt)}A${r} ${r} 0 0 1 ${fmt(Rc)} ${fmt(tt + r)}`;
-      d += `V${fmt(PY - f0)}Q${fmt(Rc)} ${fmt(PY)} ${fmt(Rc + f0)} ${fmt(PY)}`;
-      for (let x = Rc + f0 + 8; x < W - rp; x += 8) {
-        d += `L${fmt(x)} ${fmt(wy(x))}`;
+      if (this.waveActive) {
+        const wy = (x: number) => PY - this.hAt(x) * 0.6;
+        const yt = (x: number) => tt - this.hAt(x);
+        for (let x = rp + 8; x < Lc - f0; x += 8) {
+          d += `L${fmt(x)} ${fmt(wy(x))}`;
+        }
+        d += `L${fmt(Lc - f0)} ${fmt(PY)}Q${fmt(Lc)} ${fmt(PY)} ${fmt(Lc)} ${fmt(PY - f0)}`;
+        d += `V${fmt(tt + r)}A${r} ${r} 0 0 1 ${fmt(Lc + r)} ${fmt(tt)}`;
+        for (let x = Lc + r + 8; x < Rc - r; x += 8) {
+          d += `L${fmt(x)} ${fmt(yt(x))}`;
+        }
+        d += `L${fmt(Rc - r)} ${fmt(tt)}A${r} ${r} 0 0 1 ${fmt(Rc)} ${fmt(tt + r)}`;
+        d += `V${fmt(PY - f0)}Q${fmt(Rc)} ${fmt(PY)} ${fmt(Rc + f0)} ${fmt(PY)}`;
+        for (let x = Rc + f0 + 8; x < W - rp; x += 8) {
+          d += `L${fmt(x)} ${fmt(wy(x))}`;
+        }
+      } else {
+        d += `H${fmt(Lc - f0)}Q${fmt(Lc)} ${fmt(PY)} ${fmt(Lc)} ${fmt(PY - f0)}`;
+        d += `V${fmt(tt + r)}A${r} ${r} 0 0 1 ${fmt(Lc + r)} ${fmt(tt)}`;
+        d += `H${fmt(Rc - r)}A${r} ${r} 0 0 1 ${fmt(Rc)} ${fmt(tt + r)}`;
+        d += `V${fmt(PY - f0)}Q${fmt(Rc)} ${fmt(PY)} ${fmt(Rc + f0)} ${fmt(PY)}`;
       }
       d += `L${fmt(W - rp)} ${fmt(PY)}A${rp} ${rp} 0 0 1 ${fmt(W)} ${fmt(PY + rp)}`;
       d += `V${fmt(PY + PH - rp)}A${rp} ${rp} 0 0 1 ${fmt(W - rp)} ${fmt(PY + PH)}`;
@@ -335,7 +433,6 @@ export class BinderTabsController {
         this.lyB.style.clipPath = lyBClip;
       }
 
-      // Expand evenodd outer box vertically so upward lift bounce & ripples stay safely punched
       const lyAClip = `path(evenodd,'M0 -8H${fmt(W)}V${fmt(PY + PH + 8)}H0Z${d}')`;
       if (lyAClip !== this.lastLyAClip) {
         this.lastLyAClip = lyAClip;
@@ -345,7 +442,7 @@ export class BinderTabsController {
 
     // Horizontal panel shift (P spring) on connected drawer body
     if (this.panelEl) {
-      const px = Math.abs(this.P.x) < 0.02 ? 0 : this.P.x;
+      const px = Math.abs(this.P.x) < 0.04 ? 0 : this.P.x;
       const op = px === 0 ? 1 : clamp(1 - Math.abs(px) / 26, 0, 1);
       const panelKey = `${fmt(px)}|${fmt(op)}`;
       if (panelKey !== this.lastPanelKey) {
@@ -362,7 +459,7 @@ export class BinderTabsController {
 
     // Vertical arrival bounce per tab
     for (let i = 0; i < this.lift.length; i++) {
-      const ly = Math.abs(this.lift[i].x) < 0.02 ? 0 : this.lift[i].x;
+      const ly = Math.abs(this.lift[i].x) < 0.04 ? 0 : this.lift[i].x;
       const tr = ly === 0 ? '' : `translate3d(0, ${fmt(ly)}px, 0)`;
       if (tr !== this.lastLiftTr[i]) {
         this.lastLiftTr[i] = tr;
@@ -373,20 +470,19 @@ export class BinderTabsController {
   }
 
   settled(): boolean {
-    if (!isCalmSpring(this.L) || !isCalmSpring(this.R) || !isCalmSpring(this.P, 0.02, 0.2)) {
+    if (this.waveActive) return false;
+    if (!isCalmSpring(this.L) || !isCalmSpring(this.R) || !isCalmSpring(this.P, 0.04, 0.3)) {
       return false;
     }
     for (let i = 0; i < this.lift.length; i++) {
-      if (!isCalmSpring(this.lift[i], 0.02, 0.2)) return false;
-    }
-    for (let i = 0; i < WAVE_NODES; i++) {
-      if (Math.abs(this.h[i]) > 0.01 || Math.abs(this.hv[i]) > 0.05) return false;
+      if (!isCalmSpring(this.lift[i], 0.04, 0.3)) return false;
     }
     return true;
   }
 
   snap() {
     this.armed = false;
+    this.waveActive = false;
     this.h.fill(0);
     this.hv.fill(0);
     const g = this.rects[this.idx];
@@ -409,24 +505,30 @@ export class BinderTabsController {
       this.lift[i].t = 0;
       snapSpring(this.lift[i]);
     }
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.idx);
+    }
   }
 
   onWake() {
     if (this.willChangeActive) return;
     this.willChangeActive = true;
-    this.bodyPath.style.willChange = 'd';
+    if (this.panelEl) this.panelEl.style.willChange = 'transform, opacity';
     this.lyA.style.willChange = 'clip-path';
     this.lyB.style.willChange = 'clip-path';
-    if (this.panelEl) this.panelEl.style.willChange = 'transform, opacity';
   }
 
   onSleep() {
+    if (!this.landNotified) {
+      this.landNotified = true;
+      this.onLand?.(this.idx);
+    }
     if (!this.willChangeActive) return;
     this.willChangeActive = false;
-    this.bodyPath.style.willChange = '';
+    if (this.panelEl) this.panelEl.style.willChange = '';
     this.lyA.style.willChange = '';
     this.lyB.style.willChange = '';
-    if (this.panelEl) this.panelEl.style.willChange = '';
   }
 
   dispose() {
@@ -440,30 +542,17 @@ export class BinderTabsController {
 }
 
 // =====================================================================
-// Shared Auto-Sleeping 1/240s Frame Scheduler (0% CPU when idle)
+// Shared Auto-Sleeping Frame-Rate Independent Scheduler (60-240fps)
 // =====================================================================
 const activeBodies = new Set<BinderTabsController>();
 let rafId = 0;
 let lastTime = 0;
-let acc = 0;
 
 function tickLoop(now: number) {
   rafId = requestAnimationFrame(tickLoop);
-  const delta = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+  const rawDelta = lastTime ? (now - lastTime) / 1000 : 1 / 120;
   lastTime = now;
-
-  acc += Math.min(0.05, Math.max(0, delta));
-  let steps = 0;
-  while (acc >= DT && steps < 60) {
-    for (const c of activeBodies) {
-      if (!c.sleep && c.vis && c.wrap.isConnected) {
-        c.tick(DT);
-      }
-    }
-    acc -= DT;
-    steps++;
-  }
-  if (steps === 60) acc = 0;
+  const dt = clamp(rawDelta, 0.001, 0.033);
 
   let anyAwake = false;
   for (const c of activeBodies) {
@@ -474,16 +563,17 @@ function tickLoop(now: number) {
     if (c.sleep) continue;
     if (!c.vis || Motion.isInstant) {
       c.snap();
-      c.draw();
       c.sleep = true;
+      c.draw();
       c.onSleep();
       continue;
     }
+    c.tick(dt);
     c.draw();
     if (c.settled()) {
       c.snap();
-      c.draw();
       c.sleep = true;
+      c.draw();
       c.onSleep();
     } else {
       anyAwake = true;
@@ -494,7 +584,6 @@ function tickLoop(now: number) {
     cancelAnimationFrame(rafId);
     rafId = 0;
     lastTime = 0;
-    acc = 0;
   }
 }
 
@@ -502,8 +591,8 @@ export function wakeBinderBody(c: BinderTabsController) {
   if (!c.wrap.isConnected) return;
   if (Motion.isInstant) {
     c.snap();
-    c.draw();
     c.sleep = true;
+    c.draw();
     return;
   }
   activeBodies.add(c);
@@ -512,8 +601,7 @@ export function wakeBinderBody(c: BinderTabsController) {
     c.onWake();
   }
   if (!rafId && typeof requestAnimationFrame === 'function') {
-    lastTime = performance.now();
-    acc = 0;
+    lastTime = 0;
     rafId = requestAnimationFrame(tickLoop);
   }
 }
@@ -524,6 +612,5 @@ export function unscheduleBinderBody(c: BinderTabsController) {
     cancelAnimationFrame(rafId);
     rafId = 0;
     lastTime = 0;
-    acc = 0;
   }
 }

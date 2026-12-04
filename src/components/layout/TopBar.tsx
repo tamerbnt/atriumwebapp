@@ -69,16 +69,20 @@ import {
   Shield,
   QrCode,
   CheckSquare,
+  GitBranch,
 } from 'lucide-react';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
 import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBranchFromState,
+  selectCurrentCardBrandingFromState,
   selectSelectedMemberFromState,
   selectTerminologyFromState,
   selectUnreadNotificationCountFromState,
   setScreenAction as setScreen,
+  openSettingsTabAction as openSettingsTab,
   selectMemberAction as selectMember,
   setActivePmRoleAction as setActivePmRole,
   setActivePmSubScreenAction as setActivePmSubScreen,
@@ -94,8 +98,8 @@ import {
   setLanguageAction as setLanguage,
   setDensityAction as setDensity,
   setSystemDefaultLanguageAction as setSystemDefaultLanguage,
+  switchFacilityAction as switchFacility,
   switchBusinessAction as switchBusiness,
-  switchBranchAction as switchBranch,
   setNetworkModeAction as setNetworkMode,
   atriumActions,
   useTimerState,
@@ -112,6 +116,9 @@ import { NotificationDropdown } from './NotificationDropdown';
 import { Menu, MenuTriggerProps } from '@/atrium/core';
 import { isSupabaseConfigured as checkSupabaseConfigured } from '../../lib/supabase/client';
 import { LiveButton, LiveIconButton } from '../ui/live';
+import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
+import { BusinessBrandTile } from '../common/BusinessBrandTile';
+import { DEFAULT_ATRIUM_BRAND_HEX } from '../../lib/cards';
 import { canAccessRoute } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
 
@@ -204,6 +211,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
     terminology,
     isSyncing,
     currentBusiness,
+    currentBranch,
+    cardBranding,
+    businesses,
+    branches,
+    businessConfigs,
     currentBusinessId,
     currentBranchId,
     activePmRole,
@@ -237,6 +249,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
       terminology: selectTerminologyFromState(s),
       isSyncing: s.isSyncing,
       currentBusiness: selectCurrentBusinessFromState(s),
+      currentBranch: selectCurrentBranchFromState(s),
+      cardBranding: selectCurrentCardBrandingFromState(s),
+      businesses: s.businesses || [],
+      branches: s.branches || [],
+      businessConfigs: s.businessConfigs || {},
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       activePmRole: s.activePmRole || 'direction',
@@ -296,6 +313,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
+  const [facilityMenuOpen, setFacilityMenuOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
   const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
 
@@ -321,13 +339,28 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const userButtonRef = useRef<HTMLButtonElement>(null);
   const networkMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+  const facilityAnchorRef = useRef<HTMLButtonElement>(null);
 
   // Exclusive toggle handlers: opening one closes all other dropdowns
+  const toggleFacilityMenu = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setFacilityMenuOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setUserMenuOpen(false);
+        setNetworkMenuOpen(false);
+        setNotificationsOpen(false);
+      }
+      return next;
+    });
+  };
+
   const toggleUserMenu = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     setUserMenuOpen((prev) => {
       const next = !prev;
       if (next) {
+        setFacilityMenuOpen(false);
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
       }
@@ -340,6 +373,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     setNetworkMenuOpen((prev) => {
       const next = !prev;
       if (next) {
+        setFacilityMenuOpen(false);
         setUserMenuOpen(false);
         setNotificationsOpen(false);
       }
@@ -352,6 +386,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     setNotificationsOpen((prev) => {
       const next = !prev;
       if (next) {
+        setFacilityMenuOpen(false);
         setUserMenuOpen(false);
         setNetworkMenuOpen(false);
       }
@@ -406,6 +441,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
   // Close dropdowns upon screen navigation
   useEffect(() => {
+    setFacilityMenuOpen(false);
     setUserMenuOpen(false);
     setNetworkMenuOpen(false);
     setNotificationsOpen(false);
@@ -1035,7 +1071,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     <header
       className="w-full h-full flex items-center justify-between gap-[var(--top-gap,8px)] shrink-0 select-none"
     >
-      {/* Left: Mobile Toggle & Working Interactive Breadcrumbs */}
+      {/* Left: Mobile Toggle, Business & Branch Switcher, Interactive Breadcrumbs */}
       <div className="flex items-center gap-[var(--top-gap,8px)] min-w-0 flex-1 relative z-[1]">
         <button
           type="button"
@@ -1046,6 +1082,228 @@ const TopBarInner: React.FC<TopBarProps> = ({
         >
           <MenuIcon size={20} strokeWidth={1.5} />
         </button>
+
+        {/* Business & Branch Switcher */}
+        <div className="relative shrink-0">
+          <LiveButton
+            ref={facilityAnchorRef}
+            shape="capsule"
+            tone={facilityMenuOpen ? 'soft' : 'ghost'}
+            onClick={toggleFacilityMenu}
+            aria-haspopup="menu"
+            aria-expanded={facilityMenuOpen}
+            aria-label={
+              language === 'ar'
+                ? 'تبديل المنشأة والفرع'
+                : language === 'fr'
+                ? 'Changer de commerce ou succursale'
+                : 'Switch business or branch'
+            }
+            className={`!border-transparent !rounded-full !ps-[var(--s1,4px)] !pe-[var(--s2,8px)] !py-[var(--s1,4px)] !h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] gap-[var(--top-gap,8px)] cursor-pointer select-none transition-shadow ${
+              facilityMenuOpen
+                ? 'shadow-[0_2px_10px_rgba(23,19,15,0.09)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                : ''
+            }`}
+          >
+            <BusinessBrandTile
+              size="sm"
+              name={currentBusiness?.displayName || currentBusiness?.name || 'Atrium'}
+              logoUrl={cardBranding.logoUrl || currentBusiness?.logoUrl}
+              accentHex={cardBranding.brandHex}
+              logoHasTransparency={cardBranding.logoHasTransparency}
+            />
+            <span className="flex flex-col text-left rtl:text-right min-w-0 max-w-[125px] sm:max-w-[180px]">
+              <span className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate leading-tight">
+                {currentBusiness?.displayName || currentBusiness?.name}
+              </span>
+              <span className="text-[11px] font-normal text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate leading-tight">
+                {currentBranch?.name || (language === 'ar' ? 'المقر الرئيسي' : language === 'fr' ? 'Siège Principal' : 'Main Branch')}
+              </span>
+            </span>
+            <ChevronDown
+              size={16}
+              strokeWidth={1.5}
+              data-atr-chev=""
+              className="text-[var(--text-2)] dark:text-[var(--text-dark-2)] shrink-0"
+            />
+          </LiveButton>
+
+          <LivePopoverPanel
+            anchor={facilityAnchorRef.current}
+            open={facilityMenuOpen}
+            onRequestClose={() => setFacilityMenuOpen(false)}
+            placement="bottom-start"
+            width={316}
+            aria-label={
+              language === 'ar'
+                ? 'المنشآت والفروع'
+                : language === 'fr'
+                ? 'Vos commerces et succursales'
+                : 'Your businesses & branches'
+            }
+          >
+            <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--text-3)] dark:text-[var(--text-dark-2)]">
+              {language === 'ar' ? 'منشآتك وفروعك' : language === 'fr' ? 'Vos commerces' : 'Your businesses'}
+            </div>
+
+            {businesses.map((biz) => {
+              const bizBranding = businessConfigs?.[biz.id]?.categorySettings?.cardBranding;
+              const bizLogo = bizBranding?.logoUrl ?? biz.logoUrl ?? '';
+              const bizAccent = bizBranding?.brandHex || DEFAULT_ATRIUM_BRAND_HEX;
+              const bizHasTransparency = bizBranding?.logoHasTransparency;
+              const bizName = biz.displayName || biz.name;
+              const bizBranches = branches.filter((br) => br.businessId === biz.id);
+              const isBizActive = biz.id === currentBusinessId;
+              const singleBranch = bizBranches.length <= 1 ? bizBranches[0] : undefined;
+              const branchSubtitle = singleBranch
+                ? singleBranch.address
+                  ? `${singleBranch.name} · ${singleBranch.address}`
+                  : singleBranch.name
+                : `${bizBranches.length} ${language === 'ar' ? 'فروع' : language === 'fr' ? 'succursales' : 'branches'}`;
+
+              return (
+                <div key={biz.id} className="flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isBizActive}
+                    data-atr-item=""
+                    tabIndex={-1}
+                    onClick={() => {
+                      switchBusiness(biz.id);
+                      setFacilityMenuOpen(false);
+                    }}
+                    className={`${popoverClasses.item} ${
+                      isBizActive ? 'bg-[#FDF4F0] dark:bg-[#2E201C]' : ''
+                    }`}
+                  >
+                    <BusinessBrandTile
+                      size="md"
+                      name={bizName}
+                      logoUrl={bizLogo}
+                      accentHex={bizAccent}
+                      logoHasTransparency={bizHasTransparency}
+                    />
+                    <span className={popoverClasses.text}>
+                      <b className="truncate">{bizName}</b>
+                      {branchSubtitle ? <small className="truncate">{branchSubtitle}</small> : null}
+                    </span>
+                    {isBizActive && bizBranches.length <= 1 && (
+                      <Check
+                        size={16}
+                        strokeWidth={2}
+                        className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                      />
+                    )}
+                  </button>
+
+                  {bizBranches.length > 1 && (
+                    <div className="flex flex-col gap-0.5 ps-4">
+                      {bizBranches.map((br) => {
+                        const isBranchActive = br.id === currentBranchId;
+                        return (
+                          <button
+                            key={br.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={isBranchActive}
+                            data-atr-item=""
+                            tabIndex={-1}
+                            onClick={() => {
+                              switchFacility(biz.id, br.id);
+                              setFacilityMenuOpen(false);
+                            }}
+                            className={`${popoverClasses.item} !py-1.5 ${
+                              isBranchActive ? 'bg-[#FDF4F0] dark:bg-[#2E201C]' : ''
+                            }`}
+                          >
+                            <GitBranch
+                              size={14}
+                              strokeWidth={1.6}
+                              className={
+                                isBranchActive
+                                  ? 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0'
+                                  : 'text-[var(--text-3)] shrink-0'
+                              }
+                            />
+                            <span className={popoverClasses.text}>
+                              <b className="truncate !text-[12.5px]">
+                                {br.name}
+                                {br.code ? (
+                                  <span className="ms-1.5 text-[11px] font-normal text-[var(--text-3)]">
+                                    · {br.code}
+                                  </span>
+                                ) : null}
+                              </b>
+                              {br.address ? <small className="truncate">{br.address}</small> : null}
+                            </span>
+                            {isBranchActive && (
+                              <Check
+                                size={15}
+                                strokeWidth={2}
+                                className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <div className={popoverClasses.hr} />
+
+            <button
+              type="button"
+              role="menuitem"
+              data-atr-item=""
+              tabIndex={-1}
+              onClick={() => {
+                setFacilityMenuOpen(false);
+                openOnboarding();
+              }}
+              className={popoverClasses.item}
+            >
+              <Plus size={16} strokeWidth={1.75} className="text-[var(--text-2)] shrink-0" />
+              <span className={popoverClasses.text}>
+                <b>
+                  {language === 'ar'
+                    ? 'إضافة منشأة'
+                    : language === 'fr'
+                    ? 'Ajouter un commerce'
+                    : 'Add business'}
+                </b>
+              </span>
+            </button>
+
+            {canOpenSettings && (
+              <button
+                type="button"
+                role="menuitem"
+                data-atr-item=""
+                tabIndex={-1}
+                onClick={() => {
+                  setFacilityMenuOpen(false);
+                  openSettingsTab('branches_devices');
+                }}
+                className={popoverClasses.item}
+              >
+                <Building2 size={15} strokeWidth={1.6} className="text-[var(--text-2)] shrink-0" />
+                <span className={popoverClasses.text}>
+                  <b>
+                    {language === 'ar'
+                      ? 'إدارة الفروع'
+                      : language === 'fr'
+                      ? 'Gérer les succursales'
+                      : 'Manage branches'}
+                  </b>
+                </span>
+              </button>
+            )}
+          </LivePopoverPanel>
+        </div>
 
         <div className="min-w-0 flex items-center">
           {getBreadcrumb()}
@@ -1070,29 +1328,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
               onOpenCommandPalette();
             }}
           />
-        )}
-
-        {/* Dev-Only Phase 1 Dashboard Component Catalog Trigger */}
-        {import.meta.env.DEV && (
-          <LiveButton
-            shape="capsule"
-            tone={activeScreen === 'chart_catalog' ? 'accent' : 'ghost'}
-            onClick={() =>
-              setScreen(
-                activeScreen === 'chart_catalog' ? 'dashboard' : 'chart_catalog'
-              )
-            }
-            className={`!rounded-full !px-[var(--btn-px,16px)] !h-[var(--top-ctl-h,40px)] t-btn cursor-pointer hidden sm:inline-flex items-center gap-[var(--btn-icon-gap,8px)] ${
-              activeScreen === 'chart_catalog'
-                ? 'shadow-[0_1px_3px_rgba(23,19,15,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'
-                : ''
-            }`}
-            title="Phase 1 Dashboard Component Catalog (Dev only)"
-            aria-label="Toggle dashboard component catalog"
-          >
-            <BarChart2 size={16} strokeWidth={1.5} />
-            <span>Catalog 19</span>
-          </LiveButton>
         )}
 
         {/* Focus Mode / Collapse Header Button */}

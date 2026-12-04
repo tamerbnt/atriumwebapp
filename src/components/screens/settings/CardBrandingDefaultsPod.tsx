@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookmarkPlus,
@@ -50,7 +50,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
     }),
     shallowEqualObjects
   );
-  const { updateBusinessCardBranding } = useAtriumActions();
+  const { updateBusinessCardBranding, updateBusinessIdentity } = useAtriumActions();
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -82,6 +82,21 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
 
   const logoFileRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<CardCanvasPreviewHandle>(null);
+
+  useEffect(() => {
+    const nextHex = normalizeHex(branding.brandHex, DEFAULT_ATRIUM_BRAND_HEX);
+    setBrandHex(nextHex);
+    setHexInput(nextHex);
+    setLogoUrl(branding.logoUrl || '');
+    setLogoHasTransparency(Boolean(branding.logoHasTransparency));
+    setDisplayName(branding.displayName);
+  }, [
+    currentBusiness.id,
+    branding.brandHex,
+    branding.logoUrl,
+    branding.logoHasTransparency,
+    branding.displayName,
+  ]);
 
   const suggestedTpl = useMemo(
     () => getSuggestedTemplateForVertical(currentBusiness.category),
@@ -162,6 +177,9 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
       proofAcknowledgedAt: new Date().toISOString(),
     });
     if (saved) {
+      if (logoUrl !== (currentBusiness.logoUrl || '')) {
+        updateBusinessIdentity({ logoUrl: logoUrl || '' });
+      }
       showToast({
         type: 'success',
         title: L('Card Branding Saved', 'Charte carte enregistrée', 'تم حفظ تصميم البطاقة'),

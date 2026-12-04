@@ -9,6 +9,9 @@ import {
   Save,
   ImagePlus,
   Trash2,
+  Check,
+  Palette,
+  RotateCcw,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -16,6 +19,7 @@ import {
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
+  selectCurrentCardBrandingFromState,
   showToast,
 } from '../../../services/store';
 import {
@@ -38,8 +42,16 @@ import {
 } from '../../../utils/roleCatalog';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { DEFAULT_NEGATIVE_VARIANCE_PIN_THRESHOLD_CENTIMES } from '../../../utils/step6Persistence';
-import { processImageForSiteUpload } from '../../../utils/imageProcessor';
 import { storageService } from '../../../lib/supabase/services/storageService';
+import {
+  DEFAULT_ATRIUM_BRAND_HEX,
+  computeBusinessMonogram,
+  contrastRatio,
+  normalizeHex,
+  pickTextOnBrand,
+  processUploadedLogoFile,
+} from '../../../lib/cards';
+import { BusinessBrandTile } from '../../common/BusinessBrandTile';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -49,6 +61,15 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 const CardBrandingDefaultsPod = React.lazy(() =>
   import('./CardBrandingDefaultsPod').then((m) => ({ default: m.CardBrandingDefaultsPod }))
 );
+
+const DOCUMENT_ACCENT_SWATCHES = [
+  { hex: '#E8643F', label: 'Atrium Terracotta', labelFr: 'Terracotta Atrium', labelAr: 'تيراكوتا أتريوم' },
+  { hex: '#1F6F5C', label: 'Emerald Pine', labelFr: 'Pin émeraude', labelAr: 'أخضر زمردي' },
+  { hex: '#2F4B8A', label: 'Cobalt Indigo', labelFr: 'Indigo cobalt', labelAr: 'أزرق كوبالت' },
+  { hex: '#B7791F', label: 'Ochre Gold', labelFr: 'Or ocre', labelAr: 'ذهبي مغري' },
+  { hex: '#8A3FA8', label: 'Royal Plum', labelFr: 'Prune royale', labelAr: 'بنفسجي ملكي' },
+  { hex: '#F2C94C', label: 'Amber Sun', labelFr: 'Ambre clair', labelAr: 'أصفر عنبري' },
+] as const;
 
 interface SettingsBusinessFiscalTabProps {
   focusSection?: string | null;
@@ -62,6 +83,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const {
     currentBusiness,
     currentBusinessConfig,
+    cardBranding,
     currentBranchId,
     currentUser,
     language,
@@ -70,6 +92,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      cardBranding: selectCurrentCardBrandingFromState(s),
       currentBranchId: s.currentBranchId,
       currentUser: s.currentUser,
       language: s.language,
@@ -77,7 +100,13 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     }),
     shallowEqualObjects
   );
-  const { updateBusinessIdentity, updateBusinessConfig, updateBusinessSize, updateReceiptConfig } = useAtriumActions();
+  const {
+    updateBusinessIdentity,
+    updateBusinessConfig,
+    updateBusinessSize,
+    updateReceiptConfig,
+    updateBusinessCardBranding,
+  } = useAtriumActions();
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -90,12 +119,23 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const businessSizeMeta = getBusinessSizeMeta(currentBusinessSize);
   const standardRolesForSize = getStandardRolesForCategorySize(category, currentBusinessSize);
 
-  // Identity state
+  // Identity & Branding state
   const [bizName, setBizName] = useState(currentBusiness.name || '');
   const [bizDisplayName, setBizDisplayName] = useState(currentBusiness.displayName || currentBusiness.name || '');
   const [bizAddress, setBizAddress] = useState(currentBusiness.address || '');
   const [bizPhone, setBizPhone] = useState(currentBusiness.phone || '');
-  const [bizLogoUrl, setBizLogoUrl] = useState(currentBusiness.logoUrl || '');
+  const [bizLogoUrl, setBizLogoUrl] = useState(cardBranding.logoUrl || currentBusiness.logoUrl || '');
+  const [logoHasTransparency, setLogoHasTransparency] = useState<boolean>(
+    Boolean(cardBranding.logoHasTransparency)
+  );
+  const [accentHex, setAccentHex] = useState<string>(
+    normalizeHex(cardBranding.brandHex, DEFAULT_ATRIUM_BRAND_HEX)
+  );
+  const [hexInput, setHexInput] = useState<string>(
+    normalizeHex(cardBranding.brandHex, DEFAULT_ATRIUM_BRAND_HEX)
+  );
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [isDraggingLogo, setIsDraggingLogo] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
@@ -130,7 +170,12 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setBizDisplayName(currentBusiness.displayName || currentBusiness.name || '');
     setBizAddress(currentBusiness.address || '');
     setBizPhone(currentBusiness.phone || '');
-    setBizLogoUrl(currentBusiness.logoUrl || '');
+    setBizLogoUrl(cardBranding.logoUrl || currentBusiness.logoUrl || '');
+    setLogoHasTransparency(Boolean(cardBranding.logoHasTransparency));
+    const normalizedBrand = normalizeHex(cardBranding.brandHex, DEFAULT_ATRIUM_BRAND_HEX);
+    setAccentHex(normalizedBrand);
+    setHexInput(normalizedBrand);
+    setLogoError(null);
     setCurrency(currentBusinessConfig.currency || 'DZD');
     setDefaultTvaRate(currentBusinessConfig.defaultTvaRate ?? 19);
     setApplyTimbreFiscal(currentBusinessConfig.applyTimbreFiscal ?? true);
@@ -145,7 +190,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     );
     setPosReceipt({ ...receiptConfig });
     setErrors({});
-  }, [currentBusiness.id, currentBusinessConfig.updatedAt]);
+  }, [currentBusiness.id, currentBusinessConfig.updatedAt, cardBranding.brandHex, cardBranding.logoUrl, cardBranding.logoHasTransparency]);
 
   useEffect(() => {
     if (!focusSection) return;
@@ -164,6 +209,15 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     return () => clearTimeout(timer);
   }, [focusSection, onClearFocus]);
 
+  const commitAccentHex = (rawHex: string, persist = true) => {
+    const clean = normalizeHex(rawHex, accentHex);
+    setAccentHex(clean);
+    setHexInput(clean);
+    if (persist && canEdit) {
+      updateBusinessCardBranding({ brandHex: clean });
+    }
+  };
+
   const handleSaveIdentity = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
@@ -179,50 +233,110 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       delete next.bizName;
       return next;
     });
+    const nextDisplay = bizDisplayName.trim() || bizName.trim();
     updateBusinessIdentity({
       name: bizName.trim(),
-      displayName: (bizDisplayName.trim() || bizName.trim()),
+      displayName: nextDisplay,
       address: bizAddress.trim(),
       phone: bizPhone.trim(),
       logoUrl: bizLogoUrl || undefined,
     });
+    updateBusinessCardBranding({
+      brandHex: accentHex,
+      displayName: nextDisplay.slice(0, 40),
+      returnAddress: bizAddress.trim(),
+      returnPhone: bizPhone.trim(),
+      logoUrl: bizLogoUrl || '',
+      logoHasTransparency,
+    });
+  };
+
+  const processLogoUploadFile = async (file: File) => {
+    if (!file || !canEdit) return;
+    setLogoError(null);
+    setIsUploadingLogo(true);
+    try {
+      const processed = await processUploadedLogoFile(file, { minDimensionPx: 256 });
+      if (!processed.ok || !processed.dataUrl) {
+        const errMsg = processed.error || L('Invalid logo file.', 'Logo invalide.', 'ملف شعار غير صالح.');
+        setLogoError(errMsg);
+        showToast({
+          type: 'error',
+          title: L('Invalid Logo Image', 'Logo invalide', 'صورة الشعار غير صالحة'),
+          message: errMsg,
+        });
+        return;
+      }
+
+      let resolvedUrl = processed.dataUrl;
+      try {
+        const blobRes = await fetch(processed.dataUrl);
+        const cleanBlob = await blobRes.blob();
+        const ext = processed.mime === 'image/svg+xml' ? 'svg' : 'png';
+        const cleanFile = new File([cleanBlob], `logo.${ext}`, {
+          type: processed.mime || 'image/png',
+        });
+        const uploaded = await storageService.uploadScopedFile({
+          bucket: 'site-assets',
+          file: cleanFile,
+          accountId: currentBusiness.accountId,
+          businessId: currentBusiness.id,
+          branchId: currentBranchId,
+          prefix: 'logo',
+        });
+        if (uploaded.publicUrl) {
+          resolvedUrl = uploaded.publicUrl;
+        }
+      } catch {
+        // Offline / local preview safe: keep sanitized data URL
+      }
+
+      const nextHasTransparency = Boolean(processed.hasTransparency);
+      setBizLogoUrl(resolvedUrl);
+      setLogoHasTransparency(nextHasTransparency);
+
+      const nextDisplay = bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName;
+      updateBusinessIdentity({
+        name: bizName.trim() || currentBusiness.name,
+        displayName: nextDisplay,
+        address: bizAddress.trim(),
+        phone: bizPhone.trim(),
+        logoUrl: resolvedUrl,
+      });
+      updateBusinessCardBranding({
+        logoUrl: resolvedUrl,
+        logoHasTransparency: nextHasTransparency,
+      });
+    } finally {
+      setIsUploadingLogo(false);
+    }
   };
 
   const handleLogoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file || !canEdit) return;
-    setIsUploadingLogo(true);
-    try {
-      const processed = await processImageForSiteUpload(file, { maxWidth: 512, maxHeight: 512 });
-      if (!processed.ok) {
-        showToast({
-          type: 'error',
-          title: L('Invalid Logo Image', 'Logo invalide', 'صورة الشعار غير صالحة'),
-          message: processed.error,
-        });
-        return;
-      }
-      const uploaded = await storageService.uploadScopedFile({
-        bucket: 'site-assets',
-        file: processed.result.file,
-        accountId: currentBusiness.accountId,
-        businessId: currentBusiness.id,
-        branchId: currentBranchId,
-        prefix: 'logo',
-      });
-      const resolvedUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
-      setBizLogoUrl(resolvedUrl);
-      updateBusinessIdentity({
-        name: bizName.trim() || currentBusiness.name,
-        displayName: bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName,
-        address: bizAddress.trim(),
-        phone: bizPhone.trim(),
-        logoUrl: resolvedUrl,
-      });
-    } finally {
-      setIsUploadingLogo(false);
+    if (file) {
+      await processLogoUploadFile(file);
     }
+  };
+
+  const handleRemoveLogo = () => {
+    if (!canEdit) return;
+    setBizLogoUrl('');
+    setLogoHasTransparency(false);
+    setLogoError(null);
+    const nextDisplay = bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName;
+    updateBusinessIdentity({
+      name: bizName.trim() || currentBusiness.name,
+      displayName: nextDisplay,
+      address: bizAddress.trim(),
+      phone: bizPhone.trim(),
+      logoUrl: '',
+    });
+    updateBusinessCardBranding({
+      logoUrl: '',
+      logoHasTransparency: false,
+    });
   };
 
   const handleSaveFiscalAndRules = (e: React.FormEvent) => {
@@ -259,6 +373,14 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   };
 
   const licenseLabel = getDefaultFiscalLicenseLabel(category, language);
+  const previewBrandName = bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName || currentBusiness.name || 'Atrium';
+  const monogramPreview = computeBusinessMonogram(previewBrandName);
+  const paperContrast = contrastRatio(accentHex, '#FFFFFF');
+  const paperContrastFormatted = isFr
+    ? paperContrast.toFixed(1).replace('.', ',')
+    : paperContrast.toFixed(1);
+  const isAccentReadableOnPaper = paperContrast >= 3.0;
+  const tileForeground = pickTextOnBrand(accentHex);
 
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
@@ -279,7 +401,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </div>
       )}
 
-      {/* Card 1: Business Identity */}
+      {/* Card 1: Business Identity, Logo & Document Accent */}
       <form
         ref={identityRef}
         onSubmit={handleSaveIdentity}
@@ -303,13 +425,13 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
                 <h3 className="t-pod text-[var(--text-1)]">
-                  {L('Business Identity & Headquarters', 'Identité Commerciale & Siège', 'هوية المنشأة والمقر الرئيسي')}
+                  {L('Business Identity & Logo', 'Identité du Commerce & Logo', 'هوية المنشأة والشعار')}
                 </h3>
                 <p className="t-cap text-[var(--text-2)]">
                   {L(
-                    'Displayed on invoices, quittances, ordonnances, and thermal receipts.',
-                    'Affichée sur vos factures, quittances, ordonnances et tickets.',
-                    'تظهر في الفواتير والوصولات والوصفات والتذاكر.'
+                    'Displayed in the navigation shell, invoices, quittances, ordonnances, and receipts.',
+                    'Affichée dans la barre latérale, le sélecteur, vos factures, quittances et tickets.',
+                    'تظهر في الشريط الجانبي والعلوي، والفواتير والوصولات والتذاكر.'
                   )}
                 </p>
               </div>
@@ -323,152 +445,404 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]"
+            className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] grid grid-cols-1 xl:grid-cols-12 gap-5"
           >
-            <LabelInput
-              label={L('Legal / Registered Name', 'Raison sociale / Nom officiel', 'الاسم القانوني للمنشأة')}
-              value={bizName}
-              disabled={!canEdit}
-              onChange={setBizName}
-              error={errors.bizName}
-            />
-
-            <LabelInput
-              label={L('Commercial Display Name', 'Nom d’enseigne affiché', 'الاسم التجاري المعروض')}
-              value={bizDisplayName}
-              disabled={!canEdit}
-              onChange={setBizDisplayName}
-            />
-
-            <LabelInput
-              label={L('Headquarters Address', 'Adresse du siège social', 'عنوان المقر')}
-              value={bizAddress}
-              disabled={!canEdit}
-              onChange={setBizAddress}
-              placeholder="14 Rue Didouche Mourad, Alger"
-            />
-
-            <LabelInput
-              type="tel"
-              label={L('Business Phone', 'Téléphone principal', 'هاتف التواصل')}
-              value={bizPhone}
-              disabled={!canEdit}
-              onChange={setBizPhone}
-              placeholder="+213 550 00 00 00"
-            />
-
-            {/* Synchronized Business Size / Team Scale Selector */}
-            <div
-              data-testid="settings-business-size-section"
-              className="md:col-span-2 pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)]">
-                <div className="flex flex-col gap-[2px]">
-                  <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
-                    {L('Business Size & Team Structure', 'Taille de l’Entreprise & Structure', 'حجم المنشأة وهيكل الفريق')}
-                  </div>
-                  <div className="t-cap text-[var(--text-2)] tabular-nums">
-                    {businessSizeMeta.headcountRange[langKey]} · {standardRolesForSize.length}{' '}
-                    {L('standard roles enabled in Add Staff & RBAC', 'rôles standard activés dans Équipe & RBAC', 'أدوار قياسية مفعّلة في الفريق والصلاحيات')}
-                  </div>
-                </div>
-                <LiveSegmentedControl
-                  size="sm"
-                  aria-label={L('Business Size', 'Taille entreprise', 'حجم المنشأة')}
-                  value={currentBusinessSize}
-                  onValueChange={(val) => {
-                    if (!canEdit) return;
-                    updateBusinessSize(val as BusinessSize);
-                  }}
-                  options={BUSINESS_SIZE_TIERS.map((tier) => ({
-                    value: tier.id,
-                    label:
-                      tier.id === 'solo'
-                        ? L('Solo (1)', 'Solo (1)', 'فردي (1)')
-                        : tier.id === 'small'
-                        ? L('Small (2–5)', 'Petite (2–5)', 'صغيرة (2–5)')
-                        : tier.id === 'mid'
-                        ? L('Mid (6–20)', 'PME (6–20)', 'متوسطة (6–20)')
-                        : L('Large (20+)', 'Grande (20+)', 'كبرى (20+)'),
-                    disabled: !canEdit,
-                  }))}
-                />
-              </div>
-              <p className="t-cap text-[var(--text-2)]">
-                {businessSizeMeta.subtitle[langKey]}{' '}
-                {L(
-                  'Existing custom RBAC overrides and assigned staff roles are always preserved.',
-                  'Vos permissions RBAC personnalisées et rôles déjà attribués sont toujours conservés.',
-                  'يتم الاحتفاظ بجميع التعديلات المخصصة للصلاحيات وأدوار الموظفين الحاليين.'
-                )}
-              </p>
-            </div>
-
-            <div className="md:col-span-2 pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-              <div className="flex items-center gap-[var(--s3,12px)]">
-                <div className="w-12 h-12 rounded-xl border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#191716] overflow-hidden flex items-center justify-center shrink-0">
-                  {bizLogoUrl ? (
-                    <img src={bizLogoUrl} alt={bizDisplayName || bizName} className="w-full h-full object-contain p-1" />
-                  ) : (
-                    <Building2 size={20} className="text-[var(--text-3)]" />
-                  )}
-                </div>
-                <div>
-                  <div className="t-small font-semibold text-[var(--text-1)]">
-                    {L('Business Logo (Invoices & Public Website)', 'Logo de l’entreprise (Factures & Site public)', 'شعار المنشأة (الفواتير والموقع)')}
-                  </div>
-                  <div className="t-cap text-[var(--text-2)]">
-                    {L(
-                      'Automatically resized to 512px WebP/PNG. Synced directly to your website header.',
-                      'Redimensionné automatiquement (512px). Synchronisé avec votre site public.',
-                      'يُضبط تلقائياً بمقاس 512 بكسل ويُزامن مع موقعك العام.'
+            {/* Left column: Dashed Logo Dropzone + Monogram + Inputs + Accent Swatches + Size */}
+            <div className="xl:col-span-8 flex flex-col gap-[var(--s4,16px)]">
+              {/* Dashed Logo Upload Dropzone */}
+              <div
+                onDragOver={(e) => {
+                  if (!canEdit) return;
+                  e.preventDefault();
+                  setIsDraggingLogo(true);
+                }}
+                onDragLeave={() => setIsDraggingLogo(false)}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  setIsDraggingLogo(false);
+                  if (!canEdit) return;
+                  const dropped = e.dataTransfer.files?.[0];
+                  if (dropped) {
+                    await processLogoUploadFile(dropped);
+                  }
+                }}
+                className={`rounded-2xl border-2 border-dashed p-3.5 sm:p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isDraggingLogo
+                    ? 'border-[var(--brand-fill)] bg-[#FDF4F0] dark:bg-[#2E201C]'
+                    : 'border-[rgba(23,19,15,0.16)] dark:border-white/15 bg-[#FAF7F3] dark:bg-[#191716]'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <BusinessBrandTile
+                    size="lg"
+                    name={previewBrandName}
+                    logoUrl={bizLogoUrl}
+                    accentHex={accentHex}
+                    logoHasTransparency={logoHasTransparency}
+                  />
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <div className="t-small font-semibold text-[var(--text-1)]">
+                      {L('Logo', 'Logo', 'الشعار')}
+                    </div>
+                    <div className="t-cap text-[var(--text-2)]">
+                      {L(
+                        'PNG or SVG, transparent background, 256 px minimum.',
+                        'PNG ou SVG, fond transparent, 256 px minimum.',
+                        'PNG أو SVG، خلفية شفافة، 256 بكسل كحد أدنى.'
+                      )}
+                    </div>
+                    {bizLogoUrl && !logoHasTransparency && (
+                      <div className="t-cap text-amber-700 dark:text-amber-300">
+                        {L(
+                          'Opaque background detected — PNG/SVG with transparency blends best on the accent tile.',
+                          'Fond opaque détecté — un PNG/SVG transparent s’intègre mieux sur la tuile d’accent.',
+                          'تم اكتشاف خلفية غير شفافة — يُفضل PNG/SVG بخلفية شفافة.'
+                        )}
+                      </div>
+                    )}
+                    {logoError && (
+                      <div className="t-cap text-rose-600 dark:text-rose-400 font-medium flex items-center gap-1 pt-0.5">
+                        <AlertTriangle size={12} className="shrink-0" />
+                        <span>{logoError}</span>
+                      </div>
                     )}
                   </div>
                 </div>
-              </div>
-              {canEdit && (
-                <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-                  <input
-                    ref={logoInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleLogoFileSelected}
-                    className="hidden"
-                  />
-                  <AtriumButton
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={isUploadingLogo}
-                    onClick={() => logoInputRef.current?.click()}
-                    icon={<ImagePlus size={15} strokeWidth={1.5} />}
-                  >
-                    {isUploadingLogo
-                      ? L('Processing…', 'Traitement…', 'جارٍ المعالجة…')
-                      : L('Upload Logo', 'Importer Logo', 'رفع الشعار')}
-                  </AtriumButton>
-                  {bizLogoUrl && (
+
+                {canEdit && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/png,image/svg+xml,image/webp,image/jpeg"
+                      onChange={handleLogoFileSelected}
+                      className="hidden"
+                    />
                     <AtriumButton
                       type="button"
                       size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setBizLogoUrl('');
-                        updateBusinessIdentity({
-                          name: bizName.trim() || currentBusiness.name,
-                          displayName: bizDisplayName.trim() || bizName.trim() || currentBusiness.displayName,
-                          address: bizAddress.trim(),
-                          phone: bizPhone.trim(),
-                          logoUrl: '',
-                        });
-                      }}
-                      icon={<Trash2 size={14} strokeWidth={1.5} />}
+                      variant="secondary"
+                      disabled={isUploadingLogo}
+                      onClick={() => logoInputRef.current?.click()}
+                      icon={<ImagePlus size={15} strokeWidth={1.5} />}
                     >
-                      {L('Remove', 'Retirer', 'إزالة')}
+                      {isUploadingLogo
+                        ? L('Validating…', 'Validation…', 'جارٍ الفحص…')
+                        : bizLogoUrl
+                        ? L('Change Logo', 'Changer', 'تغيير')
+                        : L('Upload Logo', 'Importer Logo', 'رفع الشعار')}
                     </AtriumButton>
+                    {bizLogoUrl && (
+                      <AtriumButton
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={handleRemoveLogo}
+                        icon={<Trash2 size={14} strokeWidth={1.5} />}
+                      >
+                        {L('Remove', 'Retirer', 'إزالة')}
+                      </AtriumButton>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Automatic 2-letter Monogram Fallback Preview */}
+              <div className="flex items-center gap-3 px-1">
+                <BusinessBrandTile
+                  size="md"
+                  forceMonogram
+                  name={previewBrandName}
+                  accentHex={accentHex}
+                />
+                <span className="t-cap text-[var(--text-2)]">
+                  {L(
+                    `Without a logo: a "${monogramPreview}" monogram is generated automatically from the business name.`,
+                    `Sans logo : un monogramme (« ${monogramPreview} ») est généré à partir du nom.`,
+                    `بدون شعار: يتم إنشاء أحرف مختصرة (« ${monogramPreview} ») تلقائياً من الاسم.`
+                  )}
+                </span>
+              </div>
+
+              {/* Core Identity Inputs */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]">
+                <LabelInput
+                  label={L('Legal / Registered Name', 'Raison sociale / Nom officiel', 'الاسم القانوني للمنشأة')}
+                  value={bizName}
+                  disabled={!canEdit}
+                  onChange={setBizName}
+                  error={errors.bizName}
+                />
+
+                <LabelInput
+                  label={L('Commercial Display Name', 'Nom commercial', 'الاسم التجاري المعروض')}
+                  value={bizDisplayName}
+                  disabled={!canEdit}
+                  onChange={setBizDisplayName}
+                />
+
+                <LabelInput
+                  label={L('Headquarters Address', 'Adresse du siège social', 'عنوان المقر')}
+                  value={bizAddress}
+                  disabled={!canEdit}
+                  onChange={setBizAddress}
+                  placeholder="14 Rue Didouche Mourad, Alger"
+                />
+
+                <LabelInput
+                  type="tel"
+                  label={L('Business Phone', 'Téléphone', 'هاتف التواصل')}
+                  value={bizPhone}
+                  disabled={!canEdit}
+                  onChange={setBizPhone}
+                  placeholder="+213 550 00 00 00"
+                />
+              </div>
+
+              {/* Document Accent Color Picker + Paper Contrast Guard */}
+              <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="t-small font-semibold text-[var(--text-1)] inline-flex items-center gap-1.5">
+                    <Palette size={15} className="text-[var(--brand-text)]" />
+                    {L('Document & Tile Accent Color', "Couleur d'accent des documents", 'لون التمييز للمستندات والهوية')}
+                  </span>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => commitAccentHex(DEFAULT_ATRIUM_BRAND_HEX, true)}
+                      className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer"
+                    >
+                      <RotateCcw size={12} />
+                      {L('Atrium Orange', 'Orange Atrium', 'البرتقالي الافتراضي')}
+                    </button>
                   )}
                 </div>
-              )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {DOCUMENT_ACCENT_SWATCHES.map((sw) => {
+                    const active = sw.hex.toUpperCase() === accentHex.toUpperCase();
+                    const swText = pickTextOnBrand(sw.hex).textHex;
+                    return (
+                      <button
+                        key={sw.hex}
+                        type="button"
+                        disabled={!canEdit}
+                        onClick={() => commitAccentHex(sw.hex, true)}
+                        title={isAr ? sw.labelAr : isFr ? sw.labelFr : sw.label}
+                        aria-label={isAr ? sw.labelAr : isFr ? sw.labelFr : sw.label}
+                        className={`w-8 h-8 rounded-[10px] transition-transform cursor-pointer flex items-center justify-center ${
+                          active
+                            ? 'scale-105 ring-2 ring-offset-2 ring-[#17130F] dark:ring-white dark:ring-offset-[#22201E]'
+                            : 'ring-1 ring-black/15 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: sw.hex, color: swText }}
+                      >
+                        {active && <Check size={14} strokeWidth={2.4} />}
+                      </button>
+                    );
+                  })}
+
+                  <input
+                    type="color"
+                    aria-label={L('Custom accent color', "Couleur d'accent personnalisée", 'اختيار لون مخصص')}
+                    disabled={!canEdit}
+                    value={accentHex}
+                    onInput={(e) => {
+                      const next = normalizeHex((e.target as HTMLInputElement).value, accentHex);
+                      setAccentHex(next);
+                      setHexInput(next);
+                    }}
+                    onChange={(e) => commitAccentHex(e.target.value, true)}
+                    className="w-9 h-8 rounded-[8px] border border-[var(--atr-divider)] cursor-pointer bg-transparent p-0"
+                  />
+
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={hexInput}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setHexInput(v);
+                      if (/^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+                        commitAccentHex(v, true);
+                      }
+                    }}
+                    onBlur={() => commitAccentHex(hexInput, true)}
+                    maxLength={7}
+                    aria-label="Document Accent Hex"
+                    className="w-24 px-2.5 py-1.5 rounded-[10px] border border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#191716] font-mono t-cap uppercase text-[var(--text-1)]"
+                  />
+                </div>
+
+                {/* Paper Contrast & Adaptive Tile Foreground Indicator */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAccentReadableOnPaper ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 t-cap font-semibold tabular-nums">
+                      <CheckCircle2 size={13} className="shrink-0" />
+                      {L(
+                        `Readable accent on paper · ${paperContrastFormatted}:1`,
+                        `Accent lisible sur papier · ${paperContrastFormatted}:1`,
+                        `لون واضح على الورق · ${paperContrastFormatted}:1`
+                      )}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-800/40 t-cap font-semibold tabular-nums">
+                      <AlertTriangle size={13} className="shrink-0" />
+                      {L(
+                        `Light accent on paper (${paperContrastFormatted}:1) · Tile text adapted automatically`,
+                        `Accent clair sur papier (${paperContrastFormatted}:1) · Texte sur la tuile adapté`,
+                        `لون فاتح على الورق (${paperContrastFormatted}:1) · تم تكييف نص الشارة تلقائياً`
+                      )}
+                    </span>
+                  )}
+
+                  <span
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] t-cap font-semibold border border-black/10 tabular-nums"
+                    style={{ backgroundColor: accentHex, color: tileForeground.textHex }}
+                  >
+                    {monogramPreview} · {tileForeground.ratio.toFixed(1)}:1
+                  </span>
+                </div>
+              </div>
+
+              {/* Synchronized Business Size / Team Scale Selector */}
+              <div
+                data-testid="settings-business-size-section"
+                className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)]">
+                  <div className="flex flex-col gap-[2px]">
+                    <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                      {L('Business Size & Team Structure', 'Taille de l’Entreprise & Structure', 'حجم المنشأة وهيكل الفريق')}
+                    </div>
+                    <div className="t-cap text-[var(--text-2)] tabular-nums">
+                      {businessSizeMeta.headcountRange[langKey]} · {standardRolesForSize.length}{' '}
+                      {L('standard roles enabled in Add Staff & RBAC', 'rôles standard activés dans Équipe & RBAC', 'أدوار قياسية مفعّلة في الفريق والصلاحيات')}
+                    </div>
+                  </div>
+                  <LiveSegmentedControl
+                    size="sm"
+                    aria-label={L('Business Size', 'Taille entreprise', 'حجم المنشأة')}
+                    value={currentBusinessSize}
+                    onValueChange={(val) => {
+                      if (!canEdit) return;
+                      updateBusinessSize(val as BusinessSize);
+                    }}
+                    options={BUSINESS_SIZE_TIERS.map((tier) => ({
+                      value: tier.id,
+                      label:
+                        tier.id === 'solo'
+                          ? L('Solo (1)', 'Solo (1)', 'فردي (1)')
+                          : tier.id === 'small'
+                          ? L('Small (2–5)', 'Petite (2–5)', 'صغيرة (2–5)')
+                          : tier.id === 'mid'
+                          ? L('Mid (6–20)', 'PME (6–20)', 'متوسطة (6–20)')
+                          : L('Large (20+)', 'Grande (20+)', 'كبرى (20+)'),
+                      disabled: !canEdit,
+                    }))}
+                  />
+                </div>
+                <p className="t-cap text-[var(--text-2)]">
+                  {businessSizeMeta.subtitle[langKey]}{' '}
+                  {L(
+                    'Existing custom RBAC overrides and assigned staff roles are always preserved.',
+                    'Vos permissions RBAC personnalisées et rôles déjà attribués sont toujours conservés.',
+                    'يتم الاحتفاظ بجميع التعديلات المخصصة للصلاحيات وأدوار الموظفين الحاليين.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {/* Right column: Identity Rules Summary */}
+            <div className="xl:col-span-4 rounded-2xl bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)] p-4 flex flex-col justify-between gap-4">
+              <div className="flex flex-col gap-3">
+                <div className="t-cap font-bold tracking-[0.08em] uppercase text-[var(--text-2)]">
+                  {L('Identity Rules', "Règles d'identité", 'قواعد الهوية')}
+                </div>
+                <ul className="m-0 p-0 list-none flex flex-col gap-2.5 t-cap text-[var(--text-2)] leading-relaxed">
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span>
+                      <strong className="text-[var(--text-1)] font-semibold">
+                        {L('Atrium = the platform.', 'Atrium = la plateforme.', 'أتريوم = المنصة.')}
+                      </strong>{' '}
+                      {L(
+                        'The Atrium mark stays at the top of the rail and in a discreet footer line on documents.',
+                        'Le cadre reste en haut du rail, et en une ligne discrète au pied des documents.',
+                        'يبقى شعار أتريوم أعلى الشريط وفي سطر هادئ أسفل المستندات.'
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span>
+                      <strong className="text-[var(--text-1)] font-semibold">
+                        {L('Business = top-left.', 'Le commerce = en haut à gauche.', 'المنشأة = أعلى اليسار.')}
+                      </strong>{' '}
+                      {L(
+                        'Tile + name appear beneath Atrium in the rail and switcher, never larger than the Atrium mark.',
+                        'Tuile + nom dans le rail et le sélecteur, jamais plus grande que le cadre Atrium dans le shell.',
+                        'الشارة والاسم يظهران تحت شعار المنصة ولا يتجاوزان حجمه.'
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span>
+                      <strong className="text-[var(--text-1)] font-semibold">
+                        {L('Business accent', "L'accent du commerce", 'لون تمييز المنشأة')}
+                      </strong>{' '}
+                      {L(
+                        'is used for rules, stamps, and total frames—never for body copy.',
+                        'sert aux filets, tampons et cadre du total, jamais au texte courant.',
+                        'يُستخدم للخطوط والأختام وإطار الإجمالي، وليس للنصوص العادية.'
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span>
+                      <strong className="text-[var(--text-1)] font-semibold">
+                        {L('Verified contrast:', 'Contraste vérifié :', 'تباين مضمون:')}
+                      </strong>{' '}
+                      {L(
+                        'a too-light accent is flagged, and text over the accent tile adapts automatically.',
+                        'un accent trop clair est signalé, et le texte sur l’accent s’adapte.',
+                        'يُنبَّه إلى اللون الفاتح جداً ويتكيف نص الشارة تلقائياً.'
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span>
+                      <strong className="text-[var(--text-1)] font-semibold">
+                        {L('Without a logo:', 'Sans logo :', 'بدون شعار:')}
+                      </strong>{' '}
+                      {L(
+                        'two-letter monogram rendered on the accent tile.',
+                        'monogramme (initiales) sur l’accent.',
+                        'أحرف مختصرة على خلفية لون التمييز.'
+                      )}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="rounded-xl bg-[#151413] text-white p-3 flex items-center gap-2.5">
+                <BusinessBrandTile
+                  size="sm"
+                  name={previewBrandName}
+                  logoUrl={bizLogoUrl}
+                  accentHex={accentHex}
+                  logoHasTransparency={logoHasTransparency}
+                />
+                <div className="min-w-0 flex flex-col">
+                  <span className="t-small font-semibold truncate text-white">{previewBrandName}</span>
+                  <span className="text-[11px] text-white/65 truncate">
+                    {L('Rail & switcher preview', 'Aperçu rail & sélecteur', 'معاينة الشريط الجانبي والعلوي')}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
