@@ -179,8 +179,18 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
 
   const handleQuickSelectStaff = (stf: StaffMember) => {
     if (lockStatus.isLocked) return;
-    const pin = stf.pinCode || '1234';
-    attemptPinUnlock(pin);
+    if (stf.pinCode) {
+      attemptPinUnlock(stf.pinCode);
+      return;
+    }
+    setPinInput('');
+    setError(
+      language === 'ar'
+        ? 'أدخل رمز PIN المكون من 4 أرقام أدناه للمتابعة'
+        : language === 'fr'
+        ? 'Saisissez votre code PIN à 4 chiffres ci-dessous'
+        : 'Enter your 4-digit PIN below to switch'
+    );
   };
 
   return (
@@ -374,7 +384,13 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                           </div>
                         </div>
                         <div className="t-small text-[var(--brand-on-dark,#FF8F63)] tabular-nums shrink-0">
-                          PIN: {stf.pinCode || '1234'}
+                          {stf.pinCode
+                            ? 'PIN ••••'
+                            : language === 'ar'
+                            ? 'أدخل PIN'
+                            : language === 'fr'
+                            ? 'PIN requis'
+                            : 'Enter PIN'}
                         </div>
                       </button>
                     );

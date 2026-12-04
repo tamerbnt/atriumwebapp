@@ -3723,12 +3723,19 @@ async function issueActingStaffTokenFromServer(params: {
   role: string;
   roleRank: number;
   verifiedPinMatch: boolean;
+  pin?: string;
 }) {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
   try {
+    const supabaseClient = getSupabaseClient();
+    const sessionRes = supabaseClient ? await supabaseClient.auth.getSession().catch(() => null) : null;
+    const accessToken = sessionRes?.data?.session?.access_token;
     const resp = await fetch('/api/staff/pin-unlock', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
       body: JSON.stringify(params),
     });
     const data = (await resp.json().catch(() => ({}))) as {
@@ -3807,6 +3814,7 @@ export function loginWithPinAction(pin: string) {
       role: staffMatch.role,
       roleRank: staffMatch.roleRank,
       verifiedPinMatch: true,
+      pin: cleanPin,
     });
     return { success: true, user };
   }
@@ -3840,6 +3848,7 @@ export function loginWithPinAction(pin: string) {
       role: ownerUser.role,
       roleRank: ownerUser.roleRank,
       verifiedPinMatch: true,
+      pin: cleanPin,
     });
     return { success: true, user: ownerUser };
   }
@@ -3853,7 +3862,12 @@ export function loginWithPinAction(pin: string) {
     roleRank: 1,
     verifiedPinMatch: false,
   });
-  return { success: false, message: 'Invalid 4-digit PIN code. (Try 1234 for Owner, 5566 for Manager, 9988 for Cashier)' };
+  return {
+    success: false,
+    message: isDemoModeEnabled()
+      ? 'Invalid 4-digit PIN code. (Demo PINs: 1234 Owner, 5566 Manager, 9988 Cashier)'
+      : 'Invalid 4-digit PIN code.',
+  };
 }
 
 export { getCategoryTerminology };

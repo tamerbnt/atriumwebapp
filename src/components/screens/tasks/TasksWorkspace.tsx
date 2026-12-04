@@ -118,6 +118,10 @@ export const TasksWorkspace: React.FC = () => {
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -142,6 +146,10 @@ export const TasksWorkspace: React.FC = () => {
       activeAppointmentRole: s.activeAppointmentRole,
       activePosRole: s.activePosRole,
       activeEducationRole: s.activeEducationRole,
+      activeTradingRole: s.activeTradingRole,
+      activeMedicalRole: s.activeMedicalRole,
+      activeRentalRole: s.activeRentalRole,
+      activeFreelanceRole: s.activeFreelanceRole,
     }),
     shallowEqualObjects
   );
@@ -171,6 +179,10 @@ export const TasksWorkspace: React.FC = () => {
       activeAppointmentRole,
       activePosRole,
       activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
       rbacMatrix: rbacPermissions.filter(
         (r) => r.businessId === currentBusiness.id && !r.deletedAt
       ),
@@ -190,6 +202,10 @@ export const TasksWorkspace: React.FC = () => {
       activeAppointmentRole,
       activePosRole,
       activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
       rbacPermissions,
     ]
   );

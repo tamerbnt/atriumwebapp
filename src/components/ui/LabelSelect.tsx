@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Search, X } from 'lucide-react';
 import { useAtriumSelector } from '../../services/store';
 import { enqueueLabelWrite, cancelLabelGeometryTask } from './labelGeometryQueue';
 import { squircleNotchedRingPaths, squirclePath } from '@/atrium/motion/shapes';
@@ -26,6 +26,11 @@ export interface LabelSelectProps {
   label?: string;
   value?: string | number;
   options: (SelectOption | string)[];
+  advancedOptions?: (SelectOption | string)[];
+  advancedToggleLabel?: string;
+  advancedCollapseLabel?: string;
+  advancedSectionLabel?: string;
+  defaultAdvancedExpanded?: boolean;
   onChange: (val: string) => void;
   placeholder?: string;
   searchable?: boolean;
@@ -64,6 +69,11 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   label: explicitLabel,
   value: controlledValue,
   options,
+  advancedOptions = [],
+  advancedToggleLabel,
+  advancedCollapseLabel,
+  advancedSectionLabel,
+  defaultAdvancedExpanded = false,
   onChange,
   placeholder,
   searchable = false,
@@ -89,6 +99,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [advancedExpanded, setAdvancedExpanded] = useState(Boolean(defaultAdvancedExpanded));
 
   const generatedId = `lbs-${useId().replace(/:/g, '')}`;
   const id = customId || generatedId;
@@ -105,14 +116,61 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
     [options]
   );
 
-  const selectedOption = normalizedOptions.find(
-    (opt) => String(opt.value) === String(controlledValue) && String(controlledValue ?? '') !== ''
+  const normalizedAdvancedOptions: SelectOption[] = useMemo(
+    () =>
+      (advancedOptions || []).map((opt) => {
+        if (typeof opt === 'string' || typeof opt === 'number') {
+          return { value: opt, label: String(opt) };
+        }
+        return opt;
+      }),
+    [advancedOptions]
   );
+
+  const isSelectedInAdvanced = useMemo(
+    () =>
+      normalizedAdvancedOptions.some(
+        (opt) => String(opt.value) === String(controlledValue) && String(controlledValue ?? '') !== ''
+      ),
+    [normalizedAdvancedOptions, controlledValue]
+  );
+
+  useEffect(() => {
+    if (defaultAdvancedExpanded || isSelectedInAdvanced) {
+      setAdvancedExpanded(true);
+    }
+  }, [defaultAdvancedExpanded, isSelectedInAdvanced]);
+
+  const selectedOption =
+    normalizedOptions.find(
+      (opt) => String(opt.value) === String(controlledValue) && String(controlledValue ?? '') !== ''
+    ) ||
+    normalizedAdvancedOptions.find(
+      (opt) => String(opt.value) === String(controlledValue) && String(controlledValue ?? '') !== ''
+    );
 
   const language = useAtriumSelector((s) => s.language);
   const defaultPlaceholder = language === 'ar' ? 'اختر...' : language === 'fr' ? 'Sélectionner...' : 'Select...';
   const defaultSearchPlaceholder = language === 'ar' ? 'بحث في الخيارات...' : language === 'fr' ? 'Rechercher...' : 'Search options...';
   const noOptionsText = language === 'ar' ? 'لا توجد خيارات مطابقة' : language === 'fr' ? 'Aucune option trouvée' : 'No options found';
+  const defaultAdvancedToggleText =
+    language === 'ar'
+      ? 'الأدوار المتقدمة والتخصصات'
+      : language === 'fr'
+      ? 'Rôles avancés & spécialistes'
+      : 'Advanced roles';
+  const defaultAdvancedCollapseText =
+    language === 'ar'
+      ? 'إخفاء الأدوار المتقدمة'
+      : language === 'fr'
+      ? 'Masquer les rôles avancés'
+      : 'Hide advanced roles';
+  const defaultAdvancedSectionText =
+    language === 'ar'
+      ? 'أدوار متقدمة ومتخصصة'
+      : language === 'fr'
+      ? 'Rôles avancés & spécialistes'
+      : 'Advanced & Specialist Roles';
 
   const hasArabic = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(label);
   const isRtl =
@@ -123,7 +181,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
   const H = height;
   const r = clamp(corner, 0, H / 2);
   const up = isOpen || selectedOption !== undefined;
-  const showSearch = searchable || normalizedOptions.length >= 6;
+  const showSearch = searchable || normalizedOptions.length + normalizedAdvancedOptions.length >= 6;
   const initialW = Math.max(80, typeof width === 'number' ? width : 240);
   const lastGeomRef = useRef<{ W: number; lw: number }>({ W: initialW, lw: 48 });
   const measuredBoxWRef = useRef<number>(0);
@@ -210,15 +268,34 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
     }
   }, [isOpen, showSearch]);
 
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+
   const filteredOptions = useMemo(() => {
-    if (!searchQuery.trim()) return normalizedOptions;
-    const q = searchQuery.toLowerCase();
+    if (!trimmedQuery) return normalizedOptions;
     return normalizedOptions.filter(
       (opt) =>
-        opt.label.toLowerCase().includes(q) ||
-        (opt.sublabel && opt.sublabel.toLowerCase().includes(q))
+        opt.label.toLowerCase().includes(trimmedQuery) ||
+        String(opt.value).toLowerCase().includes(trimmedQuery) ||
+        (opt.sublabel && opt.sublabel.toLowerCase().includes(trimmedQuery))
     );
-  }, [normalizedOptions, searchQuery]);
+  }, [normalizedOptions, trimmedQuery]);
+
+  const filteredAdvancedOptions = useMemo(() => {
+    if (!trimmedQuery) return normalizedAdvancedOptions;
+    return normalizedAdvancedOptions.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(trimmedQuery) ||
+        String(opt.value).toLowerCase().includes(trimmedQuery) ||
+        (opt.sublabel && opt.sublabel.toLowerCase().includes(trimmedQuery))
+    );
+  }, [normalizedAdvancedOptions, trimmedQuery]);
+
+  // Searching automatically reveals matching advanced options
+  const showAdvancedGroup =
+    normalizedAdvancedOptions.length > 0 && (advancedExpanded || Boolean(trimmedQuery));
+
+  const visibleCombinedCount =
+    filteredOptions.length + (showAdvancedGroup ? filteredAdvancedOptions.length : 0);
 
   const handleClose = () => {
     setIsOpen(false);
@@ -250,6 +327,33 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
       </span>
     ));
   }, [label, hasArabic, isRtl]);
+
+  const renderOptionButton = (opt: SelectOption) => {
+    const isSelected =
+      String(opt.value) === String(controlledValue) && String(controlledValue ?? '') !== '';
+    const desc = opt.sublabel ?? opt.tooltip;
+    return (
+      <button
+        key={String(opt.value)}
+        type="button"
+        role="option"
+        aria-selected={isSelected}
+        data-atr-item=""
+        tabIndex={-1}
+        disabled={opt.disabled}
+        title={opt.tooltip || opt.sublabel || opt.label}
+        className={popoverClasses.item}
+        onClick={() => handleSelect(opt.value)}
+      >
+        {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+        <span className={popoverClasses.text}>
+          <b>{opt.label}</b>
+          {desc && <small>{desc}</small>}
+        </span>
+        {isSelected && <i className={popoverClasses.mark} aria-hidden="true" />}
+      </button>
+    );
+  };
 
   return (
     <div
@@ -370,7 +474,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
           placement={isRtl ? 'bottom-end' : 'bottom-start'}
           width="anchor"
           focus={showSearch ? null : 'selected'}
-          className="max-h-[min(55vh,320px)]"
+          className="max-h-[min(55vh,340px)]"
           onRequestClose={handleClose}
         >
           {showSearch && (
@@ -386,9 +490,14 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && filteredOptions.length > 0 && !filteredOptions[0].disabled) {
-                      e.preventDefault();
-                      handleSelect(filteredOptions[0].value);
+                    if (e.key === 'Enter') {
+                      const firstMatch =
+                        filteredOptions.find((o) => !o.disabled) ||
+                        (showAdvancedGroup ? filteredAdvancedOptions.find((o) => !o.disabled) : undefined);
+                      if (firstMatch) {
+                        e.preventDefault();
+                        handleSelect(firstMatch.value);
+                      }
                     }
                   }}
                   placeholder={defaultSearchPlaceholder}
@@ -409,37 +518,64 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
             </div>
           )}
 
-          {filteredOptions.length === 0 ? (
+          {visibleCombinedCount === 0 ? (
             <div className="px-3 py-3 text-center t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
               {noOptionsText}
             </div>
           ) : (
-            filteredOptions.map((opt) => {
-              const isSelected =
-                String(opt.value) === String(controlledValue) && String(controlledValue ?? '') !== '';
-              const desc = opt.sublabel ?? opt.tooltip;
-              return (
-                <button
-                  key={String(opt.value)}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  data-atr-item=""
-                  tabIndex={-1}
-                  disabled={opt.disabled}
-                  title={opt.tooltip || opt.sublabel || opt.label}
-                  className={popoverClasses.item}
-                  onClick={() => handleSelect(opt.value)}
-                >
-                  {opt.icon && <span className="shrink-0">{opt.icon}</span>}
-                  <span className={popoverClasses.text}>
-                    <b>{opt.label}</b>
-                    {desc && <small>{desc}</small>}
-                  </span>
-                  {isSelected && <i className={popoverClasses.mark} aria-hidden="true" />}
-                </button>
-              );
-            })
+            <>
+              {filteredOptions.map(renderOptionButton)}
+
+              {showAdvancedGroup && filteredAdvancedOptions.length > 0 && (
+                <>
+                  {filteredOptions.length > 0 && <div className={popoverClasses.hr} role="separator" />}
+                  <div className={popoverClasses.header}>
+                    {advancedSectionLabel || defaultAdvancedSectionText}
+                  </div>
+                  {filteredAdvancedOptions.map(renderOptionButton)}
+                </>
+              )}
+            </>
+          )}
+
+          {normalizedAdvancedOptions.length > 0 && !trimmedQuery && (
+            <>
+              <div className={popoverClasses.hr} role="separator" />
+              <button
+                type="button"
+                data-atr-item=""
+                data-testid="labelselect-advanced-toggle"
+                tabIndex={-1}
+                aria-expanded={advancedExpanded}
+                className={popoverClasses.item}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setAdvancedExpanded((prev) => !prev);
+                }}
+              >
+                <span className="shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                  {advancedExpanded ? <ChevronUp size={15} /> : <Plus size={15} />}
+                </span>
+                <span className={popoverClasses.text}>
+                  <b>
+                    {advancedExpanded
+                      ? advancedCollapseLabel || defaultAdvancedCollapseText
+                      : advancedToggleLabel || defaultAdvancedToggleText}
+                  </b>
+                  {!advancedExpanded && (
+                    <small className="tabular-nums">
+                      {normalizedAdvancedOptions.length}{' '}
+                      {language === 'ar'
+                        ? 'أدوار متخصصة'
+                        : language === 'fr'
+                        ? 'rôles supplémentaires'
+                        : 'specialist roles'}
+                    </small>
+                  )}
+                </span>
+              </button>
+            </>
           )}
         </LivePopoverPanel>
       </div>

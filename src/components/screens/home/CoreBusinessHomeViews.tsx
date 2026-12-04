@@ -856,8 +856,9 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
 // ============================================================================
 export const VenueHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
-  const { currency, branchName, units, bookings, renters, deposits } = useAtriumSelector(
+  const { role, currency, branchName, units, bookings, renters, deposits } = useAtriumSelector(
     (s) => ({
+      role: s.activeRentalRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Espaces',
       units: selectCurrentRentableUnitsFromState(s),
@@ -950,7 +951,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
 
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
       testId="home-venue"
@@ -1061,7 +1062,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
 
       <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
 
-      <HomeSetupPod roleKey="owner" />
+      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -1072,6 +1073,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
 export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
   const {
+    role,
     currency,
     branchName,
     clients,
@@ -1082,6 +1084,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
     expenses,
   } = useAtriumSelector(
     (s) => ({
+      role: s.activeFreelanceRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'EUR',
       branchName: selectCurrentBranchFromState(s)?.name || 'Studio Solo',
       clients: selectCurrentFreelanceClientsFromState(s),
@@ -1197,7 +1200,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
 
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
       testId="home-freelance"
@@ -1326,7 +1329,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
 
       <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
 
-      <HomeSetupPod roleKey="owner" />
+      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };
@@ -1337,6 +1340,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
 export const TradingHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
   const {
+    role,
     currency,
     branchName,
     salesDocs,
@@ -1346,6 +1350,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
     products,
   } = useAtriumSelector(
     (s) => ({
+      role: s.activeTradingRole || 'gerant',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Négoce',
       salesDocs: selectCurrentCommercialDocsFromState(s),
@@ -1446,7 +1451,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
 
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="trading_dashboard"
       testId="home-trading"
@@ -1557,7 +1562,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
 
       <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
 
-      <HomeSetupPod roleKey="owner" />
+      <HomeSetupPod roleKey={role} />
     </HomeShell>
   );
 };

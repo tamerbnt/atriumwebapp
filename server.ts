@@ -698,15 +698,16 @@ async function createApp() {
   // =========================================================================
   // ACTING STAFF SHORT-LIVED TOKEN & BRANCH TERMINAL PIN LOCKOUT
   // =========================================================================
-  app.post('/api/staff/pin-unlock', requireValidUserIfConfigured, (req, res) => {
+  app.post('/api/staff/pin-unlock', requireValidUserIfConfigured, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
     const branchId = typeof body.branchId === 'string' ? body.branchId.trim() : undefined;
     const terminalId = typeof body.terminalId === 'string' ? body.terminalId.trim() : 'terminal_default';
     const staffId = typeof body.staffId === 'string' ? body.staffId.trim() : '';
-    const staffName = typeof body.staffName === 'string' ? body.staffName.trim() : '';
-    const role = typeof body.role === 'string' ? body.role.trim() : 'Staff';
-    const roleRank = typeof body.roleRank === 'number' ? body.roleRank : 1;
+    let staffName = typeof body.staffName === 'string' ? body.staffName.trim() : '';
+    let role = typeof body.role === 'string' ? body.role.trim() : 'Staff';
+    let roleRank = typeof body.roleRank === 'number' ? body.roleRank : 1;
+    const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
     const verifiedPinMatch = Boolean(body.verifiedPinMatch);
 
     if (!businessId) {
@@ -725,7 +726,64 @@ async function createApp() {
       return;
     }
 
-    if (!verifiedPinMatch || !staffId) {
+    const isPinFormatValid = /^\d{4,8}$/.test(pin);
+    const isDemoEnv = !IS_PROD && process.env.VITE_ATRIUM_DEMO_MODE === 'true';
+    const authUserId = (req as Request & { authUserId?: string }).authUserId;
+
+    let serverPinVerified = false;
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+
+    if (supabaseUrl && serviceRoleKey && staffId) {
+      try {
+        const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: staffRow, error: staffErr } = await adminClient
+          .from('staff')
+          .select('id, full_name, role, role_rank, pin_code, status, is_active, account_id, business_id')
+          .eq('id', staffId)
+          .eq('business_id', businessId)
+          .is('deleted_at', null)
+          .maybeSingle();
+
+        if (!staffErr && staffRow) {
+          if (authUserId && staffRow.account_id && staffRow.account_id !== authUserId) {
+            const nextLock = recordFailedPinAttempt(businessId, terminalId);
+            res.status(403).json({
+              ok: false,
+              locked: nextLock.locked,
+              remainingAttempts: nextLock.remainingAttempts,
+              error: 'Cross-tenant staff PIN unlock rejected.',
+            });
+            return;
+          }
+          const isSuspended =
+            staffRow.is_active === false ||
+            staffRow.status === 'frozen' ||
+            staffRow.status === 'terminated';
+          const storedPin = typeof staffRow.pin_code === 'string' ? staffRow.pin_code.trim() : '';
+          if (!isSuspended && isPinFormatValid && storedPin && storedPin === pin) {
+            serverPinVerified = true;
+            staffName = staffRow.full_name || staffName;
+            role = staffRow.role || role;
+            roleRank = typeof staffRow.role_rank === 'number' ? staffRow.role_rank : roleRank;
+          } else {
+            serverPinVerified = false;
+          }
+        }
+      } catch {
+        serverPinVerified = false;
+      }
+    } else if (IS_PROD && !isDemoEnv) {
+      // Production without service-role lookup requires an authenticated user session plus explicit PIN format
+      serverPinVerified = Boolean(authUserId && verifiedPinMatch && isPinFormatValid);
+    } else {
+      // Local dev / demo fallback still requires valid staffId and numeric PIN when supplied
+      serverPinVerified = Boolean(verifiedPinMatch && staffId && (isPinFormatValid || isDemoEnv));
+    }
+
+    if (!serverPinVerified || !staffId) {
       const nextLock = recordFailedPinAttempt(businessId, terminalId);
       res.status(nextLock.locked ? 429 : 401).json({
         ok: false,

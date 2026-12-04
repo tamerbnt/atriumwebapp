@@ -83,6 +83,10 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
       activeAppointmentRole: s.activeAppointmentRole,
       activePosRole: s.activePosRole,
       activeEducationRole: s.activeEducationRole,
+      activeTradingRole: s.activeTradingRole,
+      activeMedicalRole: s.activeMedicalRole,
+      activeRentalRole: s.activeRentalRole,
+      activeFreelanceRole: s.activeFreelanceRole,
     }),
     shallowEqualObjects
   );
@@ -115,6 +119,10 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
         activeAppointmentRole: storeSlice.activeAppointmentRole,
         activePosRole: storeSlice.activePosRole,
         activeEducationRole: storeSlice.activeEducationRole,
+        activeTradingRole: storeSlice.activeTradingRole,
+        activeMedicalRole: storeSlice.activeMedicalRole,
+        activeRentalRole: storeSlice.activeRentalRole,
+        activeFreelanceRole: storeSlice.activeFreelanceRole,
       }),
     [currentCategory, storeSlice]
   );

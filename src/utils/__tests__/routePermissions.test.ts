@@ -85,28 +85,26 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     expect(frlOwner).toEqual(new Set(['home', 'dashboard', 'analytics', 'members', 'registrations', 'scheduler', 'shop', 'finance', 'history', 'staff', 'settings']));
 
     const frlStaff = new Set(getAllowedRoutesForCategoryRole('freelance_solo', { currentUser: { role: 'Assistant', roleRank: 2 } }));
-    expect(frlStaff).toEqual(new Set(['home', 'dashboard', 'analytics', 'members', 'registrations', 'scheduler', 'shop', 'finance']));
+    expect(frlStaff).toEqual(new Set(['home', 'scheduler', 'analytics']));
 
     // 2. Rental Booking (Owner & Staff)
     const rentalOwner = new Set(getAllowedRoutesForCategoryRole('rental_booking', { currentUser: { role: 'Owner', roleRank: 8 } }));
     expect(rentalOwner).toEqual(new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'finance', 'analytics', 'history', 'staff', 'settings']));
 
     const rentalReception = new Set(getAllowedRoutesForCategoryRole('rental_booking', { currentUser: { role: 'Reception', roleRank: 2 } }));
-    expect(rentalReception).toEqual(new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members', 'finance', 'analytics']));
+    expect(rentalReception).toEqual(new Set(['home', 'dashboard', 'scheduler', 'registrations', 'shop', 'members']));
 
     // 3. Medical Clinic (Owner, Doctor, Nurse)
     const medDoctor = new Set(getAllowedRoutesForCategoryRole('medical_clinic', { currentUser: { role: 'Doctor', roleRank: 4 } }));
     expect(medDoctor).toEqual(new Set(['home', 'dashboard', 'scheduler', 'agenda', 'members', 'shop', 'registrations', 'finance', 'staff']));
 
     const medNurse = new Set(getAllowedRoutesForCategoryRole('medical_clinic', { currentUser: { role: 'Infirmier', roleRank: 2 } }));
-    expect(medNurse).toEqual(new Set(['home', 'dashboard', 'scheduler', 'agenda', 'members', 'shop', 'registrations', 'finance']));
+    expect(medNurse).toEqual(new Set(['home', 'scheduler', 'agenda', 'members']));
 
-    // 4. Trading Commercial (Owner & Cashier)
+    // 4. Trading Commercial (Owner & Sales Representative / Cashier alias)
     const tradingCashier = new Set(getAllowedRoutesForCategoryRole('trading_commercial', { currentUser: { role: 'Cashier', roleRank: 2 } }));
     expect(tradingCashier).toEqual(new Set([
-      'home', 'dashboard', 'trading_dashboard', 'trading_sales', 'registrations', 'trading_purchases',
-      'scheduler', 'trading_inventory', 'shop', 'trading_directory', 'members', 'trading_catalog',
-      'trading_finance', 'finance', 'analytics',
+      'home', 'trading_dashboard', 'trading_sales', 'trading_inventory', 'trading_directory', 'trading_catalog',
     ]));
 
     // 5. All 6 Project Milestone roles
@@ -185,7 +183,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('real_estate', { activeRealEstateRole: 'negociateur' }))).toEqual(
-      new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'members', 'clients', 'registrations'])
+      new Set(['home', 'dashboard', 'realestate_mandates', 'shop', 'members', 'clients', 'scheduler', 'registrations'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('real_estate', { activeRealEstateRole: 'gestionnaire_locatif' }))).toEqual(
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance'])
@@ -214,7 +212,7 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'registrations', 'finance', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('legal_accounting', { activeLegalRole: 'secretaire_caisse' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'members', 'clients', 'scheduler', 'registrations', 'settings'])
+      new Set(['home', 'dashboard', 'finance', 'members', 'clients', 'scheduler', 'settings'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('logistics_delivery', { activeLogisticsRole: 'gerant' }))).toEqual(
@@ -240,23 +238,23 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'metreur' }))
     );
     expect(new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'chef_chantier' }))).toEqual(
-      new Set(['home', 'dashboard', 'scheduler', 'members', 'registrations', 'shop', 'finance', 'staff'])
+      new Set(['home', 'dashboard', 'scheduler', 'members', 'registrations', 'shop', 'staff'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('construction_contractor', { activeContractorRole: 'comptable' }))).toEqual(
-      new Set(['home', 'dashboard', 'finance', 'scheduler', 'shop', 'members', 'clients'])
+      new Set(['home', 'dashboard', 'finance', 'scheduler', 'shop', 'members', 'clients', 'history'])
     );
 
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'gerant' }))).toEqual(
       new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'shop', 'registrations', 'finance', 'history', 'staff', 'settings'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'chef_culture' }))).toEqual(
-      new Set(['home', 'members', 'clients', 'scheduler', 'shop', 'staff'])
+      new Set(['home', 'dashboard', 'members', 'clients', 'scheduler', 'shop', 'staff'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'zootechnicien' }))).toEqual(
-      new Set(['home', 'registrations'])
+      new Set(['home', 'dashboard', 'registrations'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'magasinier' }))).toEqual(
-      new Set(['home', 'finance', 'shop', 'clients'])
+      new Set(['home', 'shop', 'clients'])
     );
     expect(new Set(getAllowedRoutesForCategoryRole('agriculture_farming', { activeAgriRole: 'comptable_agricole' }))).toEqual(
       new Set(['home', 'dashboard', 'finance', 'history', 'shop', 'members', 'clients', 'scheduler'])
@@ -344,8 +342,8 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
     // 5.2: auto_garage magasinier Réceptions (finance) removed
     expect(canAccessRoute('auto_garage', { activeGarageRole: 'magasinier' }, 'finance')).toBe(false);
 
-    // 5.3: secretaire_caisse retains Vault (registrations, filing-only) and preferences-scoped Settings
-    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'registrations')).toBe(true);
+    // 5.3: secretaire_caisse sealed Vault (registrations) is restricted by default and keeps preferences-scoped Settings
+    expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'registrations')).toBe(false);
     expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, 'settings')).toBe(true);
     expect(getEffectivePermissionContext('legal_accounting', { activeLegalRole: 'secretaire_caisse' }).isExecutive).toBe(false);
 
@@ -588,6 +586,26 @@ describe('Section 5 Routing, Roles & Access Control Matrix', () => {
       for (const id of staffIds) {
         expect(canAccessRoute(sc.category, sc.state, id)).toBe(true);
       }
+    }
+
+    // Secretaire Caisse must not show 'registrations' in Sidebar, matching routePermissions
+    const legalCatStart = sidebarSrc.indexOf("category === 'legal_accounting'");
+    const secStart = sidebarSrc.indexOf("activeLegalRole === 'secretaire_caisse'", legalCatStart);
+    const secEnd = sidebarSrc.indexOf('} else {', secStart);
+    const secIds = [...sidebarSrc.slice(secStart, secEnd).matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+    expect(secIds).not.toContain('registrations');
+    for (const id of secIds) {
+      expect(canAccessRoute('legal_accounting', { activeLegalRole: 'secretaire_caisse' }, id)).toBe(true);
+    }
+
+    // Chef Chantier must not show 'finance' in Sidebar, matching routePermissions
+    const constCatStart = sidebarSrc.indexOf("category === 'construction_contractor'");
+    const chefStart = sidebarSrc.indexOf("activeContractorRole === 'chef_chantier'", constCatStart);
+    const chefEnd = sidebarSrc.indexOf('} else if', chefStart);
+    const chefIds = [...sidebarSrc.slice(chefStart, chefEnd).matchAll(/id:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+    expect(chefIds).not.toContain('finance');
+    for (const id of chefIds) {
+      expect(canAccessRoute('construction_contractor', { activeContractorRole: 'chef_chantier' }, id)).toBe(true);
     }
   });
 });

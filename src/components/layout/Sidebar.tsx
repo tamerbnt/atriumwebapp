@@ -109,6 +109,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
     currentUser,
     currentBusinessId,
     accountId,
@@ -134,6 +138,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
       activeAppointmentRole: s.activeAppointmentRole || 'owner',
       activePosRole: s.activePosRole || 'owner',
       activeEducationRole: s.activeEducationRole || 'owner',
+      activeTradingRole: s.activeTradingRole || 'gerant',
+      activeMedicalRole: s.activeMedicalRole || 'medecin_chef',
+      activeRentalRole: s.activeRentalRole || 'owner',
+      activeFreelanceRole: s.activeFreelanceRole || 'owner',
       currentUser: s.currentUser,
       language: s.language,
     }),
@@ -173,7 +181,15 @@ const SidebarInner: React.FC<SidebarProps> = ({
     }>;
 
   if (category === 'project_milestone') {
-    if (activePmRole === 'direction') {
+    const pmRoleKey = activePmRole as string;
+    if (
+      pmRoleKey === 'direction' ||
+      pmRoleKey === 'owner' ||
+      pmRoleKey === 'gerant' ||
+      pmRoleKey === 'directeur_general' ||
+      pmRoleKey === 'admin' ||
+      pmRoleKey === 'agency_director'
+    ) {
       items = [
         {
           id: 'pm_dir_dashboard',
@@ -344,6 +360,100 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <DoorOpen size={19} />,
           title: t('nav_pm_rh_walkin', language),
           label: t('nav_pm_rh_walkin', language),
+        },
+      ];
+    } else if (activePmRole === 'account_director') {
+      items = [
+        {
+          id: 'pm_dir_dashboard',
+          icon: <TrendingUp size={19} />,
+          title: t('nav_pm_dir_dashboard', language),
+          label: dashboardLabel,
+        },
+        {
+          id: 'pm_dir_new_project',
+          icon: <FileText size={19} />,
+          title: t('nav_pm_dir_specs', language),
+          label: t('nav_pm_dir_specs', language),
+        },
+        {
+          id: 'pm_dir_projects',
+          icon: <Kanban size={19} />,
+          title: t('nav_pm_dir_projects', language),
+          label: t('nav_pm_dir_projects', language),
+        },
+        {
+          id: 'pm_dir_reports',
+          icon: <BarChart2 size={19} />,
+          title: t('nav_pm_dir_reports', language),
+          label: t('nav_pm_dir_reports', language),
+        },
+        {
+          id: 'pm_cp_projects',
+          icon: <Layers size={19} />,
+          title: t('nav_pm_cp_projects', language),
+          label: t('nav_pm_cp_projects', language),
+        },
+        {
+          id: 'pm_cp_files',
+          icon: <FileCheck size={19} />,
+          title: isNonPrintProjectTrade
+            ? t('pm_depth_nav_deliverables', language)
+            : t('nav_pm_cp_files', language),
+          label: isNonPrintProjectTrade
+            ? t('pm_depth_nav_deliverables', language)
+            : t('nav_pm_cp_files', language),
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+        },
+      ];
+    } else if (activePmRole === 'cfo_auditor') {
+      items = [
+        {
+          id: 'pm_dir_approvals',
+          icon: <ShieldCheck size={19} />,
+          title: t('nav_pm_dir_approvals', language),
+          label: t('nav_pm_dir_approvals', language),
+        },
+        {
+          id: 'pm_dir_reports',
+          icon: <BarChart2 size={19} />,
+          title: t('nav_pm_dir_reports', language),
+          label: t('nav_pm_dir_reports', language),
+        },
+        {
+          id: 'pm_compta_payroll',
+          icon: <Wallet size={19} />,
+          title: t('nav_pm_compta_payroll', language),
+          label: t('nav_pm_compta_payroll', language),
+        },
+        {
+          id: 'pm_compta_ccp',
+          icon: <CreditCard size={19} />,
+          title: t('nav_pm_compta_ccp', language),
+          label: t('nav_pm_compta_ccp', language),
+        },
+        {
+          id: 'pm_compta_expenses',
+          icon: <Receipt size={19} />,
+          title: t('nav_pm_compta_expenses', language),
+          label: t('nav_pm_compta_expenses', language),
+        },
+        {
+          id: 'pm_compta_stock',
+          icon: <Boxes size={19} />,
+          title: t('nav_pm_compta_stock', language),
+          label: t('nav_pm_compta_stock', language),
+        },
+        {
+          id: 'history',
+          icon: <History size={19} />,
+          title: t('nav_history', language),
+          label: t('nav_history', language),
         },
       ];
     } else {
@@ -1198,14 +1308,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
         {
           id: 'clients',
           icon: <Users size={19} />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'B2B Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'B2B Clients',
-        },
-        {
-          id: 'clients',
-          icon: <Users size={19} />,
-          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
-          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients' : 'Clients',
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
         },
         {
           id: 'finance',
@@ -1298,6 +1402,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: language === 'ar' ? 'التصنيع' : language === 'fr' ? 'Production' : 'Orders',
         },
         {
+          id: 'registrations',
+          icon: <ClipboardList size={19} />,
+          title: language === 'ar' ? 'الأوامر' : language === 'fr' ? 'Ordres OF' : 'Run Queue',
+          label: language === 'ar' ? 'الأوامر' : language === 'fr' ? 'Ordres OF' : 'Run Queue',
+        },
+        {
           id: 'shop',
           icon: <Layers size={19} />,
           title: language === 'ar' ? 'الوصفات' : language === 'fr' ? 'Recettes' : 'Recipes',
@@ -1308,6 +1418,12 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Boxes size={19} />,
           title: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
           label: language === 'ar' ? 'المواد' : language === 'fr' ? 'Matières' : 'Materials',
+        },
+        {
+          id: 'clients',
+          icon: <Users size={19} />,
+          title: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
+          label: language === 'ar' ? 'العملاء' : language === 'fr' ? 'Clients B2B' : 'Clients',
         },
         {
           id: 'finance',
@@ -1457,12 +1573,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Calendar size={19} />,
           title: language === 'ar' ? 'التبليغ' : language === 'fr' ? 'Courrier' : 'Service Log',
           label: language === 'ar' ? 'التبليغ' : language === 'fr' ? 'Courrier' : 'Service Log',
-        },
-        {
-          id: 'registrations',
-          icon: <FileText size={19} />,
-          title: language === 'ar' ? 'الإيداع' : language === 'fr' ? 'Dépôts' : 'Filing',
-          label: language === 'ar' ? 'الإيداع' : language === 'fr' ? 'Dépôts' : 'Filing',
         },
         {
           id: 'finance',
@@ -1792,12 +1902,6 @@ const SidebarInner: React.FC<SidebarProps> = ({
           title: language === 'ar' ? 'الخرسانة' : language === 'fr' ? 'Béton' : 'Concrete',
           label: language === 'ar' ? 'الخرسانة' : language === 'fr' ? 'Béton' : 'Concrete',
         },
-        {
-          id: 'finance',
-          icon: <Scale size={19} />,
-          title: language === 'ar' ? 'المعدات' : language === 'fr' ? 'Engins' : 'Equipment',
-          label: language === 'ar' ? 'المعدات' : language === 'fr' ? 'Engins' : 'Equipment',
-        },
       ];
     } else if (activeContractorRole === 'metreur' || activeContractorRole === 'daf_metreur') {
       items = [
@@ -1875,6 +1979,18 @@ const SidebarInner: React.FC<SidebarProps> = ({
           icon: <Receipt size={19} />,
           title: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Petty Cash',
           label: language === 'ar' ? 'الصندوق' : language === 'fr' ? 'Caisse' : 'Petty Cash',
+        },
+        {
+          id: 'registrations',
+          icon: <HardHat size={19} />,
+          title: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
+          label: language === 'ar' ? 'الورشات' : language === 'fr' ? 'Chantiers' : 'Sites',
+        },
+        {
+          id: 'history',
+          icon: <History size={19} />,
+          title: t('nav_history', language),
+          label: t('nav_history', language),
         },
       ];
     }
@@ -2127,6 +2243,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
     rbacMatrix,
   };
 
@@ -2224,6 +2344,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
      activeManufacturingRole, activeLegalRole, activeLogisticsRole,
      activeContractorRole, activeAgriRole, activeMembershipRole,
      activeAppointmentRole, activePosRole, activeEducationRole,
+     activeTradingRole, activeMedicalRole, activeRentalRole, activeFreelanceRole,
      currentUser, language, terminology, t, isNonPrintProjectTrade]);
 
   // Preload screen chunks for the current category during browser idle time
@@ -2274,7 +2395,21 @@ const SidebarInner: React.FC<SidebarProps> = ({
     category === 'project_milestone' ? (
       <div className="flex flex-col items-center gap-[var(--s1,4px)] px-[var(--s2,8px)]">
         <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--brand-fill)] text-white flex items-center justify-center font-semibold t-small shrink-0 shadow-xs">
-          {activePmRole === 'direction' ? 'D' : activePmRole === 'chef_projet' ? 'Y' : activePmRole === 'crea' ? 'M' : activePmRole === 'superviseur' ? 'S' : activePmRole === 'rh' ? 'R' : 'N'}
+          {activePmRole === 'direction'
+            ? 'D'
+            : activePmRole === 'chef_projet'
+            ? 'Y'
+            : activePmRole === 'crea'
+            ? 'M'
+            : activePmRole === 'superviseur'
+            ? 'S'
+            : activePmRole === 'rh'
+            ? 'R'
+            : activePmRole === 'account_director'
+            ? 'A'
+            : activePmRole === 'cfo_auditor'
+            ? 'F'
+            : 'N'}
         </div>
         <span className="t-cap text-white/75 truncate">
           Atrium

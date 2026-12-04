@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Lock, X, Delete, Check } from 'lucide-react';
-import { useAtriumSelector } from '../../services/store';
+import { Lock, X, Delete } from 'lucide-react';
+import {
+  selectCurrentBusinessFromState,
+  selectCurrentStaffFromState,
+  shallowEqualObjects,
+  useAtriumSelector,
+} from '../../services/store';
+import { isDemoModeEnabled } from '../../lib/supabase/tenantContext';
+import { resolveRoleRank } from '../../utils/roleCatalog';
+import { normalizeBusinessCategory } from '../../utils/staffRules';
 import { Button, LiquidButton } from '@/atrium/core';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 
@@ -19,9 +27,17 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
   onSuccess,
   title,
   description,
-  expectedPin = '1234',
+  expectedPin,
 }) => {
-  const language = useAtriumSelector((s) => s.language);
+  const { language, staff, currentUser, currentBusiness } = useAtriumSelector(
+    (s) => ({
+      language: s.language,
+      staff: selectCurrentStaffFromState(s),
+      currentUser: s.currentUser,
+      currentBusiness: selectCurrentBusinessFromState(s),
+    }),
+    shallowEqualObjects
+  );
   const [pin, setPin] = useState('');
   const [isError, setIsError] = useState(false);
   const [shake, setShake] = useState(false);
@@ -45,10 +61,10 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
     : 'Owner PIN Verification';
 
   const defaultDesc = isRtl
-    ? 'أدخل رمز PIN المكون من 4 أرقام لتفعيل صلاحيات المدير المالي والإداري (الافتراضي: 1234)'
+    ? 'أدخل رمز PIN المكون من 4 أرقام لتأكيد صلاحية المدير أو المشرف'
     : language === 'fr'
-    ? 'Saisissez votre code PIN à 4 chiffres pour accéder au mode Gérant (Par défaut: 1234)'
-    : 'Enter your 4-digit PIN to elevate to Owner mode (Default: 1234)';
+    ? 'Saisissez le code PIN à 4 chiffres d’un gérant ou superviseur autorisé'
+    : 'Enter an authorized manager or owner 4-digit PIN to continue';
 
   const handleDigit = (digit: string) => {
     if (pin.length >= 4) return;
@@ -72,7 +88,40 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
   };
 
   const validatePin = (inputToValidate: string) => {
-    if (inputToValidate === expectedPin || inputToValidate === '1234' || inputToValidate === '0000') {
+    const clean = inputToValidate.trim();
+    const category = normalizeBusinessCategory(currentBusiness?.category);
+    let isValid = false;
+
+    if (expectedPin && expectedPin.trim()) {
+      isValid = clean === expectedPin.trim();
+    } else {
+      const matchingStaff = staff.find(
+        (s) =>
+          s.pinCode === clean &&
+          s.status !== 'frozen' &&
+          s.status !== 'terminated' &&
+          Math.max(Number(s.roleRank || 0), resolveRoleRank(category, s.role)) >= 4
+      );
+      const matchingCurrentUser =
+        Boolean(currentUser?.pinCode) &&
+        currentUser?.pinCode === clean &&
+        Math.max(
+          Number(currentUser?.roleRank || 0),
+          resolveRoleRank(category, currentUser?.role)
+        ) >= 4;
+
+      const hasCustomExecutivePin = staff.some(
+        (s) =>
+          Math.max(Number(s.roleRank || 0), resolveRoleRank(category, s.role)) >= 8 &&
+          Boolean(s.pinCode) &&
+          s.pinCode !== '1234'
+      );
+      const demoFallback = isDemoModeEnabled() && !hasCustomExecutivePin && clean === '1234';
+
+      isValid = Boolean(matchingStaff || matchingCurrentUser || demoFallback);
+    }
+
+    if (isValid) {
       onSuccess();
       onClose();
     } else {
@@ -178,10 +227,10 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
           {isError && (
             <p className="t-small text-rose-500 animate-in fade-in">
               {isRtl
-                ? 'رمز PIN غير صحيح. جرب 1234 أو 0000'
+                ? 'رمز PIN غير صحيح أو غير مصرح له'
                 : language === 'fr'
-                ? 'Code PIN incorrect (Essayer 1234 ou 0000)'
-                : 'Incorrect PIN code (Try 1234 or 0000)'}
+                ? 'Code PIN incorrect ou niveau d’autorisation insuffisant'
+                : 'Incorrect PIN code or insufficient authorization rank'}
             </p>
           )}
 

@@ -110,6 +110,37 @@ export function getBusinessSizeMeta(size: BusinessSize): BusinessSizeTierMeta {
   return BUSINESS_SIZE_TIERS.find((t) => t.id === size) || BUSINESS_SIZE_TIERS[1];
 }
 
+export function isKnownBusinessCategory(category: BusinessCategory | string | undefined): boolean {
+  const c = (category || '').toString().trim();
+  switch (c) {
+    case 'legal_firm':
+    case 'legal_notary':
+    case 'logistics_courier':
+    case 'contractor_construction':
+    case 'pos_retail':
+    case 'agriculture_livestock':
+    case 'membership_session':
+    case 'appointment_service':
+    case 'pos_inventory':
+    case 'project_milestone':
+    case 'rental_booking':
+    case 'education_cohort':
+    case 'freelance_solo':
+    case 'trading_commercial':
+    case 'medical_clinic':
+    case 'auto_garage':
+    case 'real_estate':
+    case 'manufacturing_production':
+    case 'legal_accounting':
+    case 'logistics_delivery':
+    case 'construction_contractor':
+    case 'agriculture_farming':
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function normalizeCategoryKey(category: BusinessCategory | string | undefined): BusinessCategory {
   const c = (category || '').toString().trim();
   switch (c) {
@@ -200,7 +231,7 @@ const MEMBERSHIP_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'members', 'scheduler', 'shop', 'tasks', 'website', 'preferences'],
     label: { en: 'Front Desk & Check-In', fr: 'Accueil & Tourniquet', ar: 'الاستقبال والدخول' },
     description: { en: 'Check-in kiosk, member lookup, class booking & shop counter', fr: 'Borne accueil, adhérents, planning et boutique comptoir', ar: 'استقبال الأعضاء، تسجيل الحضور والمبيعات البسيطة' },
-    aliases: ['staff', 'reception', 'receptionist'],
+    aliases: ['reception', 'receptionist'],
   },
   {
     key: 'coach',
@@ -401,7 +432,7 @@ const POS_ROLES: RoleDefinition[] = [
     allowedScreens: ['home', 'dashboard', 'shop', 'registrations', 'members', 'clients', 'finance', 'tasks', 'preferences'],
     label: { en: 'Cashier', fr: 'Caissier', ar: 'أمين الصندوق' },
     description: { en: 'Register sales, orders, customer lookup & X/Z shift close', fr: 'Encaissements comptoir, commandes, clients et clôture X/Z', ar: 'إجراء المبيعات والطلبات وإغلاق الوردية' },
-    aliases: ['staff', 'caisse'],
+    aliases: ['caisse'],
   },
   {
     key: 'waiter',
@@ -771,7 +802,7 @@ const EDUCATION_ROLES: RoleDefinition[] = [
     rank: 2,
     switcherRole: 'instructor',
     staffRoleValue: 'instructor',
-    allowedScreens: ['home', 'analytics', 'scheduler', 'members', 'shop', 'tasks', 'preferences'],
+    allowedScreens: ['home', 'dashboard', 'analytics', 'scheduler', 'members', 'shop', 'tasks', 'preferences'],
     label: { en: 'Instructor / Teacher', fr: 'Enseignant / Formateur', ar: 'أستاذ / مكون' },
     description: { en: 'Roll-call attendance kiosk, timetable, grades (tuition hidden)', fr: 'Feuille de présence, emploi du temps et notes (sans scolarité)', ar: 'تسجيل الحضور والجدول الزمني والنقاط' },
     aliases: ['staff', 'teacher', 'coach', 'trainer'],

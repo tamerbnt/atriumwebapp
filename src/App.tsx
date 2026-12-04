@@ -315,6 +315,10 @@ export default function App() {
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
     rbacPermissions,
     securityPolicyByBusiness,
     sessionLockState,
@@ -334,6 +338,10 @@ export default function App() {
       activeAppointmentRole: s.activeAppointmentRole,
       activePosRole: s.activePosRole,
       activeEducationRole: s.activeEducationRole,
+      activeTradingRole: s.activeTradingRole,
+      activeMedicalRole: s.activeMedicalRole,
+      activeRentalRole: s.activeRentalRole,
+      activeFreelanceRole: s.activeFreelanceRole,
       rbacPermissions: s.rbacPermissions,
       securityPolicyByBusiness: s.securityPolicyByBusiness,
       sessionLockState: s.sessionLockState,
@@ -632,6 +640,10 @@ export default function App() {
       activeAppointmentRole,
       activePosRole,
       activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
       rbacMatrix: currentRbacMatrix,
     }),
     [
@@ -651,6 +663,10 @@ export default function App() {
       activeAppointmentRole,
       activePosRole,
       activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
       currentRbacMatrix,
     ]
   );
@@ -1113,7 +1129,9 @@ export default function App() {
         case 'shop':
           return <ProjectComptaView initialTab="payroll" />;
         case 'history':
-          return activePmRole === 'direction' ? (
+          return permissionCtx.isExecutive ||
+            activePmRole === 'direction' ||
+            activePmRole === 'cfo_auditor' ? (
             <ProjectHistoryView />
           ) : (
             renderRestrictedFallback()
@@ -1348,10 +1366,13 @@ export default function App() {
         case 'finance':
           return <RealEstateFinanceView />;
         case 'history':
-          return activeRealEstateRole !== 'direction' ? (
-            renderRestrictedFallback()
-          ) : (
+          return permissionCtx.isExecutive ||
+            activeRealEstateRole === 'direction' ||
+            activeRealEstateRole === 'branch_director' ||
+            activeRealEstateRole === 'compliance_notary_auditor' ? (
             <RealEstateHistoryView />
+          ) : (
+            renderRestrictedFallback()
           );
         default:
           return renderRestrictedFallback();
@@ -1455,8 +1476,6 @@ export default function App() {
             return <LegalClientsView />;
           case 'scheduler':
             return <LegalHearingsView />;
-          case 'registrations':
-            return <LegalVaultView />;
           default:
             return renderRestrictedFallback();
         }
@@ -1601,8 +1620,6 @@ export default function App() {
             return <ContractorSitesView />;
           case 'shop':
             return <ContractorBoqView />;
-          case 'finance':
-            return <ContractorBillingView />;
           default:
             return renderRestrictedFallback();
         }
@@ -1622,7 +1639,10 @@ export default function App() {
         case 'finance':
           return <ContractorBillingView />;
         case 'history':
-          return activeContractorRole === 'gerant' ? (
+          return permissionCtx.isExecutive ||
+            activeContractorRole === 'gerant' ||
+            activeContractorRole === 'directeur_travaux' ||
+            activeContractorRole === 'comptable' ? (
             <ContractorHistoryView />
           ) : (
             renderRestrictedFallback()
@@ -1974,6 +1994,10 @@ export default function App() {
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
     handleOpenAddMember,
     handleOpenEditMember,
     handleOpenVoucherModal,

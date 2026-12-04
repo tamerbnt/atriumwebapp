@@ -310,6 +310,7 @@ export interface StaffMember {
   status?: StaffLifecycleStatus;
   hireDate: string;
   terminationDate?: string;
+  deletedAt?: string;
   vacationUntil?: string;
   salary: number;
   paymentDay: number; // 1-31

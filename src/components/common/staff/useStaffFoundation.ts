@@ -56,6 +56,10 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
       activeAppointmentRole: s.activeAppointmentRole,
       activePosRole: s.activePosRole,
       activeEducationRole: s.activeEducationRole,
+      activeTradingRole: s.activeTradingRole,
+      activeMedicalRole: s.activeMedicalRole,
+      activeRentalRole: s.activeRentalRole,
+      activeFreelanceRole: s.activeFreelanceRole,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
@@ -108,6 +112,10 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
     activeAppointmentRole,
     activePosRole,
     activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
     isSyncing,
     networkMode,
   } = storeSlice;
@@ -134,6 +142,10 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
         activeAppointmentRole,
         activePosRole,
         activeEducationRole,
+        activeTradingRole,
+        activeMedicalRole,
+        activeRentalRole,
+        activeFreelanceRole,
       }),
     [
       category,
@@ -150,6 +162,10 @@ export function useStaffFoundation({ category }: UseStaffFoundationOptions) {
       activeAppointmentRole,
       activePosRole,
       activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
     ]
   );
 

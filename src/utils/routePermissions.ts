@@ -5,7 +5,7 @@ import {
   normalizeBusinessCategory,
   normalizeOperationalRole,
 } from './staffRules';
-import { getRoleDefinition, getAllRolesForCategory } from './roleCatalog';
+import { getRoleDefinition, getAllRolesForCategory, isKnownBusinessCategory } from './roleCatalog';
 import { can as rbacCan, mapScreenToRbacResource, normalizeRbacRole } from './rbacEngine';
 import { auditService } from '../lib/supabase/services/auditService';
 import { isPhase2_5Enabled } from '../config/featureFlags';
@@ -124,7 +124,7 @@ export function getEffectivePermissionContext(
     EXECUTIVE_ROLES.has(normalizedRole) ||
     Boolean(roleDef?.isExecutive) ||
     (roleRank >= 8 &&
-      (!roleDef || roleDef.isExecutive) &&
+      (!roleDef || Boolean(roleDef.isExecutive)) &&
       (!state.activeMembershipRole || state.activeMembershipRole === 'owner') &&
       (!state.activeAppointmentRole || state.activeAppointmentRole === 'owner') &&
       (!state.activePosRole || state.activePosRole === 'owner') &&
@@ -204,6 +204,7 @@ export function canAccessRoute(
   const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
 
   if (targetScreen === 'home') return true;
+  if (!isKnownBusinessCategory(category)) return false;
   if (targetScreen === 'chart_catalog') return Boolean(options?.isDev);
 
   if (targetScreen === 'preferences') {
@@ -301,13 +302,34 @@ export function canAccessRoute(
   if (targetScreen === 'website') {
     if (!isPhase2_5Enabled()) return false;
     if (roleDef?.websiteMode === 'inbox' || roleDef?.websiteMode === 'full') return true;
-    // Preserve legacy generic 'staff' inbox access in education_cohort when no specialized sub-role was selected
-    if (ctx.category === 'education_cohort' && ctx.normalizedRole === 'staff') return true;
+    // Preserve legacy generic 'staff' inbox access in education_cohort and membership_session
+    if (
+      (ctx.category === 'education_cohort' || ctx.category === 'membership_session') &&
+      ctx.normalizedRole === 'staff'
+    ) {
+      return true;
+    }
     return false;
   }
 
   // Legacy 'staff' aliases for dual-role switchers in tests/legacy snapshots:
   if (ctx.normalizedRole === 'staff' && !roleDef) {
+    if (ctx.category === 'membership_session') {
+      return ['home', 'dashboard', 'members', 'tasks', 'preferences'].includes(targetScreen);
+    }
+    if (ctx.category === 'pos_inventory') {
+      return [
+        'home',
+        'dashboard',
+        'shop',
+        'scheduler',
+        'registrations',
+        'members',
+        'clients',
+        'tasks',
+        'preferences',
+      ].includes(targetScreen);
+    }
     return false;
   }
 

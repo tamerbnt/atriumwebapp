@@ -30,13 +30,23 @@ import {
   BusinessCategory,
 } from '../../types/index';
 import {
+  selectCurrentBusinessConfigFromState,
   selectCurrentStaffFromState,
   shallowEqualObjects,
   useAtriumActions,
   useAtriumSelector,
 } from '../../services/store';
-import { validateStaffCredentials, normalizePhone } from '../../utils/staffRules';
+import { validateStaffCredentials } from '../../utils/staffRules';
 import { calculateCcpKey } from '../../utils/logisticsRules';
+import {
+  getAdvancedRolesForCategorySize,
+  getDefaultRoleForCategorySize,
+  getRoleDefinition,
+  getStandardRolesForCategorySize,
+  normalizeCategoryKey,
+  resolveBusinessSize,
+  resolveRoleRank,
+} from '../../utils/roleCatalog';
 
 interface StaffModalProps {
   isOpen: boolean;
@@ -52,16 +62,34 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   currentCategory,
 }) => {
   const { createStaffMember, updateStaffMember } = useAtriumActions();
-  const { existingStaff, language, currentUser } = useAtriumSelector(
+  const {
+    existingStaff,
+    language,
+    currentUser,
+    currentBusinessConfig,
+    currentBusinessId,
+    currentBranchId,
+    branches,
+  } = useAtriumSelector(
     (s) => ({
       existingStaff: selectCurrentStaffFromState(s),
       language: s.language,
       currentUser: s.currentUser,
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+      currentBusinessId: s.currentBusinessId,
+      currentBranchId: s.currentBranchId,
+      branches: s.branches,
     }),
     shallowEqualObjects
   );
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const langKey = (isAr ? 'ar' : isEn ? 'en' : 'fr') as 'en' | 'fr' | 'ar';
+  const canonicalCategory = normalizeCategoryKey(currentCategory);
+  const businessSize = resolveBusinessSize(currentBusinessConfig, canonicalCategory);
+  const activeBranches = (branches || []).filter(
+    (b) => (!currentBusinessId || b.businessId === currentBusinessId) && b.isActive !== false
+  );
 
   // Base Form State
   const [fullName, setFullName] = useState('');
@@ -72,6 +100,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [address, setAddress] = useState('');
   const [role, setRole] = useState<StaffRole>('Staff');
+  const [branchId, setBranchId] = useState<string>('');
   const [cardId, setCardId] = useState('');
 
   // Advanced / Contractual State
@@ -114,7 +143,9 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setAge(staffToEdit.age ?? '');
       setGender(staffToEdit.gender || 'male');
       setAddress(staffToEdit.address || '');
-      setRole(staffToEdit.role || 'Staff');
+      const matchedDef = getRoleDefinition(canonicalCategory, staffToEdit.role);
+      setRole((matchedDef?.staffRoleValue || staffToEdit.role || 'Staff') as StaffRole);
+      setBranchId(staffToEdit.branchId || currentBranchId || activeBranches[0]?.id || '');
       setCardId(staffToEdit.cardId || '');
 
       setSalary(staffToEdit.salary ?? 75000);
@@ -155,7 +186,8 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       );
       setShowAdvanced(true);
     } else {
-      // Default creation state
+      // Default creation state driven by unified (category, businessSize) registry
+      const defaultRoleDef = getDefaultRoleForCategorySize(canonicalCategory, businessSize, true);
       setFullName('');
       setEmail('');
       setPassword('');
@@ -163,8 +195,9 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setAge('');
       setGender('male');
       setAddress('');
-      setRole(getDefaultRoleForCategory(currentCategory));
-      setCardId(generateBadgeCode(currentCategory));
+      setRole((defaultRoleDef?.staffRoleValue || 'Staff') as StaffRole);
+      setBranchId(currentBranchId || activeBranches[0]?.id || '');
+      setCardId(generateBadgeCode(canonicalCategory));
 
       setSalary(75000);
       setPaymentDay(28);
@@ -188,7 +221,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       setShowAdvanced(false);
     }
     setErrors({});
-  }, [staffToEdit, isOpen, currentCategory]);
+  }, [staffToEdit, isOpen, canonicalCategory, businessSize, currentBranchId]);
 
   // Auto calculate CCP key on ccpNumber change
   const handleCcpNumberChange = (val: string) => {
@@ -205,8 +238,13 @@ export const StaffModal: React.FC<StaffModalProps> = ({
   };
 
   const handleGenerateBadge = () => {
-    setCardId(generateBadgeCode(currentCategory));
+    setCardId(generateBadgeCode(canonicalCategory));
   };
+
+  const selectedRoleDef = getRoleDefinition(canonicalCategory, role);
+  const showBranchAssignment =
+    activeBranches.length > 1 &&
+    (Boolean(selectedRoleDef?.isBranchScoped) || Boolean(staffToEdit?.branchId));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -221,7 +259,13 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       gender,
       address: address.trim(),
       role,
-      roleRank: getRoleRank(role),
+      roleRank: resolveRoleRank(canonicalCategory, role),
+      branchId: showBranchAssignment ? branchId || activeBranches[0]?.id : staffToEdit?.branchId,
+      accessScope: selectedRoleDef?.isBranchScoped
+        ? 'branch'
+        : selectedRoleDef?.isExecutive
+        ? 'global'
+        : staffToEdit?.accessScope,
       cardId: cardId.trim(),
       salary: Number(salary) || 0,
       paymentDay: Number(paymentDay) || 28,
@@ -238,7 +282,7 @@ export const StaffModal: React.FC<StaffModalProps> = ({
       emergencyContactName: emergencyContactName.trim(),
       emergencyContactPhone: emergencyContactPhone.trim(),
       medicalNotes: medicalNotes.trim(),
-      categoryProperties: buildCategoryProperties(currentCategory, regulatoryNumber, categorySpecialty),
+      categoryProperties: buildCategoryProperties(canonicalCategory, regulatoryNumber, categorySpecialty),
     };
 
     // Run deep validation
@@ -269,7 +313,33 @@ export const StaffModal: React.FC<StaffModalProps> = ({
     }
   };
 
-  const categoryRoles = getRolesForCategory(currentCategory, isAr, isEn);
+  const standardDefs = getStandardRolesForCategorySize(canonicalCategory, businessSize);
+  const advancedDefs = getAdvancedRolesForCategorySize(canonicalCategory, businessSize);
+
+  const toSelectOption = (def: (typeof standardDefs)[number]): SelectOption => ({
+    value: def.staffRoleValue,
+    label: def.label[langKey] || def.label.en,
+    sublabel: def.description[langKey] || def.description.en,
+  });
+
+  const standardRoleOptions: SelectOption[] = standardDefs.map(toSelectOption);
+  const advancedRoleOptions: SelectOption[] = advancedDefs.map(toSelectOption);
+
+  // Retain unmapped legacy role cleanly when editing so field never renders blank
+  if (
+    role &&
+    !standardRoleOptions.some((o) => String(o.value).toLowerCase() === String(role).toLowerCase()) &&
+    !advancedRoleOptions.some((o) => String(o.value).toLowerCase() === String(role).toLowerCase())
+  ) {
+    standardRoleOptions.unshift({
+      value: role,
+      label: selectedRoleDef ? selectedRoleDef.label[langKey] || selectedRoleDef.label.en : String(role),
+    });
+  }
+
+  const isRoleInAdvanced = advancedRoleOptions.some(
+    (o) => String(o.value).toLowerCase() === String(role).toLowerCase()
+  );
 
   return (
     <Modal
@@ -321,15 +391,34 @@ export const StaffModal: React.FC<StaffModalProps> = ({
               {errors.fullName && <p className="t-cap text-red-500">{errors.fullName}</p>}
             </div>
 
-            <div>
+            <div className="flex flex-col gap-[var(--s1)]">
               <LabelSelect
                 field={isAr ? 'الدور' : isEn ? 'Role' : 'Rôle'}
                 value={role}
-                options={categoryRoles}
+                options={standardRoleOptions}
+                advancedOptions={advancedRoleOptions}
+                defaultAdvancedExpanded={isRoleInAdvanced}
+                searchable
                 onChange={(val) => setRole(val as StaffRole)}
                 prefix={<Shield size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
               />
             </div>
+
+            {showBranchAssignment && (
+              <div className="md:col-span-2">
+                <LabelSelect
+                  field={isAr ? 'الفرع / الموقع المعيّن' : isEn ? 'Assigned Branch' : 'Agence / Site assigné'}
+                  value={branchId}
+                  options={activeBranches.map((b) => ({
+                    value: b.id,
+                    label: b.name,
+                    sublabel: b.code || b.address,
+                  }))}
+                  onChange={(val) => setBranchId(val)}
+                  prefix={<Building size={16} strokeWidth={1.5} className="text-[var(--text-3)]" />}
+                />
+              </div>
+            )}
 
             <div className="flex flex-col gap-[var(--s1)]">
               <LabelInput
@@ -748,6 +837,7 @@ function generateRandomPin(): string {
 }
 
 function generateBadgeCode(category: string): string {
+  const canonical = normalizeCategoryKey(category);
   const prefixMap: Record<string, string> = {
     membership_session: 'GYM',
     appointment_service: 'SALON',
@@ -757,179 +847,28 @@ function generateBadgeCode(category: string): string {
     construction_contractor: 'BTP',
     logistics_delivery: 'LOG',
     manufacturing_production: 'MFG',
-    agriculture_livestock: 'AGR',
+    agriculture_farming: 'AGR',
     real_estate: 'IMM',
     trading_commercial: 'TRD',
     education_cohort: 'EDU',
-    legal_notary: 'LEG',
+    legal_accounting: 'LEG',
     project_milestone: 'AGY',
     rental_booking: 'VEN',
     freelance_solo: 'SOLO',
   };
-  const prefix = prefixMap[category] || 'STF';
+  const prefix = prefixMap[canonical] || 'STF';
   const rand = Math.floor(10000 + Math.random() * 90000);
   return `RFID-${prefix}-${rand}`;
 }
 
-function getDefaultRoleForCategory(category: string): StaffRole {
-  switch (category) {
-    case 'medical_clinic':
-      return 'Doctor';
-    case 'auto_garage':
-      return 'Technician';
-    case 'construction_contractor':
-      return 'ChefChantier';
-    case 'logistics_delivery':
-      return 'Dispatcher';
-    case 'manufacturing_production':
-      return 'Staff';
-    case 'agriculture_livestock':
-      return 'ChefCulture';
-    case 'real_estate':
-      return 'Director';
-    case 'trading_commercial':
-      return 'Cashier';
-    case 'education_cohort':
-      return 'Technician';
-    case 'legal_notary':
-      return 'Associate';
-    case 'appointment_service':
-      return 'Stylist';
-    case 'pos_inventory':
-      return 'Cashier';
-    default:
-      return 'Staff';
-  }
-}
-
-function getRoleRank(role: string): number {
-  const lower = role.toLowerCase();
-  if (lower.includes('owner') || lower.includes('gerant') || lower.includes('directeur_general')) return 8;
-  if (lower.includes('doctor') || lower.includes('medecin') || lower.includes('conducteur') || lower.includes('partner') || lower.includes('director')) return 4;
-  if (lower.includes('manager') || lower.includes('chefatelier') || lower.includes('dispatcher') || lower.includes('chefculture') || lower.includes('projectmanager')) return 3;
-  if (lower.includes('cashier') || lower.includes('chefchantier') || lower.includes('stylist')) return 2;
-  return 1;
-}
-
-function getRolesForCategory(category: string, isAr: boolean, isEn: boolean): SelectOption[] {
-  const tr = (ar: string, en: string, fr: string) => (isAr ? ar : isEn ? en : fr);
-  switch (category) {
-    case 'medical_clinic':
-      return [
-        { value: 'MedecinChef', label: tr('رئيس الأطباء', 'Chief Doctor', 'Médecin Chef') },
-        { value: 'Doctor', label: tr('طبيب', 'Doctor', 'Médecin') },
-        { value: 'Manager', label: tr('مدير صحة', 'Health Manager', 'Cadre Santé') },
-        { value: 'Technician', label: tr('ممرض / مخبري', 'Nurse / Lab', 'Infirmier / Labo') },
-        { value: 'Staff', label: tr('سكرتارية طبية', 'Reception', 'Secrétaire') },
-      ];
-    case 'auto_garage':
-      return [
-        { value: 'Owner', label: tr('مدير الورشة', 'Shop Owner', 'Gérant') },
-        { value: 'ChefAtelier', label: tr('رئيس الورشة', 'Head Mechanic', 'Chef Atelier') },
-        { value: 'Technician', label: tr('فني تشخيص', 'Diagnostic Tech', 'Technicien Diag') },
-        { value: 'Staff', label: tr('هيكل وطلاء', 'Body & Paint', 'Carrossier') },
-        { value: 'Cashier', label: tr('استقبال ودفع', 'Front Desk', 'Réceptionnaire') },
-      ];
-    case 'construction_contractor':
-      return [
-        { value: 'Owner', label: tr('المدير العام', 'Director', 'Directeur') },
-        { value: 'ConducteurTravaux', label: tr('مهندس أشغال', 'Site Lead', 'Conducteur Travaux') },
-        { value: 'ChefChantier', label: tr('رئيس ورشة', 'Site Chief', 'Chef Chantier') },
-        { value: 'Technician', label: tr('مهندس / مساح', 'Engineer', 'Ingénieur / Métreur') },
-        { value: 'Staff', label: tr('عامل مؤهل', 'Field Worker', 'Ouvrier') },
-      ];
-    case 'logistics_delivery':
-      return [
-        { value: 'Owner', label: tr('مدير النقل', 'Logistics Lead', 'Directeur') },
-        { value: 'Dispatcher', label: tr('منسق رحلات', 'Dispatcher', 'Dispatcheur') },
-        { value: 'Manager', label: tr('مسؤول الأسطول', 'Fleet Manager', 'Resp. Flotte') },
-        { value: 'Technician', label: tr('سائق موزع', 'Driver', 'Chauffeur') },
-        { value: 'Staff', label: tr('أمين مخزن', 'Dock Staff', 'Magasinier') },
-      ];
-    case 'manufacturing_production':
-      return [
-        { value: 'Owner', label: tr('مدير المصنع', 'Plant Owner', 'Directeur') },
-        { value: 'ProductionManager', label: tr('مدير الإنتاج', 'Prod. Manager', 'Resp. Production') },
-        { value: 'Technician', label: tr('مشغل آلة', 'Machine Op', 'Opérateur') },
-        { value: 'Staff', label: tr('مراقب جودة', 'Quality Check', 'Contrôle Qualité') },
-      ];
-    case 'agriculture_livestock':
-      return [
-        { value: 'Owner', label: tr('صاحب المزرعة', 'Farm Owner', 'Exploitant') },
-        { value: 'ChefCulture', label: tr('رئيس مزرعة', 'Agronomist', 'Chef Culture') },
-        { value: 'Technician', label: tr('تقني ري', 'Machinery Tech', 'Technicien') },
-        { value: 'Staff', label: tr('عامل فلاحي', 'Farm Worker', 'Ouvrier') },
-      ];
-    case 'real_estate':
-      return [
-        { value: 'Owner', label: tr('مدير الوكالة', 'Agency Owner', 'Directeur') },
-        { value: 'Director', label: tr('مستشار عقاري', 'Broker', 'Négociateur') },
-        { value: 'Manager', label: tr('مدير الإيجار', 'Lease Manager', 'Gestionnaire') },
-        { value: 'Staff', label: tr('مساعد تجاري', 'Assistant', 'Assistant') },
-      ];
-    case 'trading_commercial':
-      return [
-        { value: 'Owner', label: tr('المدير العام', 'Owner', 'Gérant') },
-        { value: 'DirecteurCommercial', label: tr('مدير المبيعات', 'Sales Lead', 'Dir. Commercial') },
-        { value: 'Manager', label: tr('مسؤول المخزن', 'Depot Lead', 'Resp. Dépôt') },
-        { value: 'Cashier', label: tr('أمين الصندوق', 'Cashier', 'Caissier') },
-        { value: 'Staff', label: tr('مندوب مبيعات', 'Sales Rep', 'Commercial') },
-      ];
-    case 'education_cohort':
-      return [
-        { value: 'Owner', label: tr('مدير المعهد', 'Director', 'Directeur') },
-        { value: 'Technician', label: tr('أستاذ / مكون', 'Instructor', 'Formateur') },
-        { value: 'Manager', label: tr('منسق تعليمي', 'Coordinator', 'Coordinateur') },
-        { value: 'Staff', label: tr('أمانة المعهد', 'Admin Desk', 'Secrétariat') },
-      ];
-    case 'legal_notary':
-      return [
-        { value: 'Owner', label: tr('محامي / موثق', 'Lead Counsel', 'Titulaire') },
-        { value: 'Partner', label: tr('شريك', 'Partner', 'Associé') },
-        { value: 'Associate', label: tr('متعاون', 'Associate', 'Collaborateur') },
-        { value: 'Staff', label: tr('أمانة قانونية', 'Legal Clerk', 'Secrétaire') },
-      ];
-    case 'project_milestone':
-      return [
-        { value: 'Owner', label: tr('مدير الوكالة', 'Agency Lead', 'Directeur') },
-        { value: 'ProjectManager', label: tr('مدير مشاريع', 'Project Lead', 'Chef Projet') },
-        { value: 'Creative', label: tr('مصمم إبداعي', 'Art Director', 'Dir. Artistique') },
-        { value: 'Staff', label: tr('عضو فريق', 'Team Staff', 'Opérateur') },
-      ];
-    case 'appointment_service':
-      return [
-        { value: 'Owner', label: tr('مدير الصالون', 'Salon Owner', 'Gérant') },
-        { value: 'Stylist', label: tr('مصفف شعر', 'Stylist', 'Styliste') },
-        { value: 'Technician', label: tr('تجميل وعناية', 'Esthetician', 'Esthéticienne') },
-        { value: 'Staff', label: tr('مساعد', 'Assistant', 'Assistant') },
-      ];
-    case 'pos_inventory':
-      return [
-        { value: 'Owner', label: tr('صاحب المتجر', 'Shop Owner', 'Gérant') },
-        { value: 'Manager', label: tr('مدير المتجر', 'Store Lead', 'Responsable') },
-        { value: 'Cashier', label: tr('أمين الصندوق', 'Cashier', 'Caissier') },
-        { value: 'Staff', label: tr('أمين المخزن', 'Stock Clerk', 'Gestionnaire Stock') },
-      ];
-    case 'membership_session':
-    default:
-      return [
-        { value: 'Owner', label: tr('مدير النادي', 'Club Owner', 'Directeur') },
-        { value: 'Manager', label: tr('مدير العمليات', 'Manager', 'Responsable') },
-        { value: 'Technician', label: tr('مدرب رياضي', 'Coach', 'Coach Sportif') },
-        { value: 'Cashier', label: tr('استقبال', 'Front Desk', 'Réceptionniste') },
-        { value: 'Staff', label: tr('صيانة', 'Maintenance', 'Maintenance') },
-      ];
-  }
-}
-
-function getCategoryPropertiesTitle(category: string, isAr: boolean, isEn: boolean): string {
+function getCategoryPropertiesTitle(_category: string, isAr: boolean, isEn: boolean): string {
   if (isAr) return 'البيانات المهنية';
   if (isEn) return 'Role Details';
   return 'Détails Métier';
 }
 
 function getCategoryRegulatoryLabel(category: string, isAr: boolean, isEn: boolean): string {
-  switch (category) {
+  switch (normalizeCategoryKey(category)) {
     case 'medical_clinic':
       return isAr ? 'رقم المجلس' : isEn ? 'Medical ID' : 'N° Ordre';
     case 'construction_contractor':
@@ -938,7 +877,7 @@ function getCategoryRegulatoryLabel(category: string, isAr: boolean, isEn: boole
       return isAr ? 'صنف الرخصة' : isEn ? 'License Class' : 'Catégorie Permis';
     case 'real_estate':
       return isAr ? 'البطاقة المهنية' : isEn ? 'Broker ID' : 'Carte Pro';
-    case 'legal_notary':
+    case 'legal_accounting':
       return isAr ? 'رقم النقابة' : isEn ? 'Bar Number' : 'N° Barreau';
     default:
       return isAr ? 'الترخيص المهني' : isEn ? 'License ID' : 'Agrément Pro';
@@ -946,7 +885,7 @@ function getCategoryRegulatoryLabel(category: string, isAr: boolean, isEn: boole
 }
 
 function getCategoryRegulatoryPlaceholder(category: string): string {
-  switch (category) {
+  switch (normalizeCategoryKey(category)) {
     case 'medical_clinic':
       return 'CNOM-16/48201';
     case 'construction_contractor':
@@ -955,7 +894,7 @@ function getCategoryRegulatoryPlaceholder(category: string): string {
       return 'Permis EC';
     case 'real_estate':
       return 'CPI-16-04289';
-    case 'legal_notary':
+    case 'legal_accounting':
       return 'BAR-2012';
     default:
       return 'REF-001';
@@ -963,7 +902,7 @@ function getCategoryRegulatoryPlaceholder(category: string): string {
 }
 
 function getCategoryStationLabel(category: string, isAr: boolean, isEn: boolean): string {
-  switch (category) {
+  switch (normalizeCategoryKey(category)) {
     case 'medical_clinic':
       return isAr ? 'التخصص' : isEn ? 'Specialty' : 'Spécialité';
     case 'auto_garage':
@@ -974,7 +913,7 @@ function getCategoryStationLabel(category: string, isAr: boolean, isEn: boolean)
       return isAr ? 'لوحة المركبة' : isEn ? 'Vehicle Plate' : 'Matricule Véhicule';
     case 'manufacturing_production':
       return isAr ? 'محطة العمل' : isEn ? 'Workstation' : 'Poste Travail';
-    case 'agriculture_livestock':
+    case 'agriculture_farming':
       return isAr ? 'القطعة' : isEn ? 'Parcel' : 'Parcelle';
     default:
       return isAr ? 'المحطة' : isEn ? 'Station' : 'Poste';
@@ -982,7 +921,7 @@ function getCategoryStationLabel(category: string, isAr: boolean, isEn: boolean)
 }
 
 function getCategoryStationPlaceholder(category: string): string {
-  switch (category) {
+  switch (normalizeCategoryKey(category)) {
     case 'medical_clinic':
       return 'Pédiatrie';
     case 'auto_garage':
@@ -993,7 +932,7 @@ function getCategoryStationPlaceholder(category: string): string {
       return '00456-126-16';
     case 'manufacturing_production':
       return 'CNC-01';
-    case 'agriculture_livestock':
+    case 'agriculture_farming':
       return 'Parcelle A4';
     default:
       return 'Station 1';
@@ -1001,27 +940,28 @@ function getCategoryStationPlaceholder(category: string): string {
 }
 
 function buildCategoryProperties(category: string, reg: string, spec: string) {
+  const canonical = normalizeCategoryKey(category);
   const result: any = {};
-  if (category === 'medical_clinic') {
+  if (canonical === 'medical_clinic') {
     result.orderRegistrationNumber = reg;
     result.medicalSpecialty = spec;
     result.canPrescribe = true;
-  } else if (category === 'construction_contractor') {
+  } else if (canonical === 'construction_contractor') {
     result.cacobatphCardNumber = reg;
     result.assignedChantierId = spec;
-  } else if (category === 'logistics_delivery') {
+  } else if (canonical === 'logistics_delivery') {
     result.drivingLicenseCategory = reg;
     result.assignedVehiclePlate = spec;
-  } else if (category === 'manufacturing_production') {
+  } else if (canonical === 'manufacturing_production') {
     result.assignedWorkstationId = spec;
     result.machineSafetyClearance = true;
-  } else if (category === 'auto_garage') {
+  } else if (canonical === 'auto_garage') {
     result.assignedBayId = spec;
     result.technicalSpecialty = reg;
-  } else if (category === 'real_estate') {
+  } else if (canonical === 'real_estate') {
     result.carteProfessionnelleNumber = reg;
     result.canSignMandates = true;
-  } else if (category === 'legal_notary') {
+  } else if (canonical === 'legal_accounting') {
     result.barAssociationNumber = reg;
     result.swornClerkClearance = true;
   }

@@ -59,8 +59,9 @@ import {
 // ============================================================================
 export const MedicalHomeView: React.FC<HomeViewProps> = () => {
   const { language } = useTranslation();
-  const { currency, branchName } = useAtriumSelector(
+  const { role, currency, branchName } = useAtriumSelector(
     (s) => ({
+      role: s.activeMedicalRole || 'medecin_chef',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Clinique',
     }),
@@ -205,7 +206,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
 
   return (
     <HomeShell
-      roleKey="owner"
+      roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
       testId="home-medical"
@@ -339,7 +340,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
       <HomeLiveHistoryPod events={historique.events} filters={historique.filters} />
 
       <HomeSetupPod
-        roleKey="owner"
+        roleKey={role}
         setupOverrides={{ medicalConsultations: consultations }}
       />
     </HomeShell>
