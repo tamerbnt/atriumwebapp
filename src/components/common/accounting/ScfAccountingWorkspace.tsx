@@ -641,7 +641,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               {filteredEntries.map((entry) => {
                 const isExpanded = expandedEntryId === entry.id;
                 return (
-                  <div key={entry.id} className="bg-white dark:bg-[#262422]">
+                  <div key={entry.id} className="atr-cv-auto bg-white dark:bg-[#262422]">
                     <div
                       onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
                       className="p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer"
@@ -907,7 +907,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                   </tr>
                 ) : (
                   trialBalance.rows.map((r) => (
-                    <tr key={r.accountCode} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+                    <tr key={r.accountCode} className="atr-cv-auto hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
                       <td className="p-2.5 font-mono font-semibold text-black dark:text-white">{r.accountCode}</td>
                       <td className="p-2.5 text-black dark:text-white">{r.accountLabel}</td>
                       <td className="p-2.5 text-end">{formatMoney(centimesToDzd(r.totalDebitCentimes), language)}</td>
@@ -996,7 +996,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                   </tr>
                 ) : (
                   generalLedger.rows.map((r) => (
-                    <tr key={r.lineId}>
+                    <tr key={r.lineId} className="atr-cv-auto">
                       <td className="p-2.5">{r.entryDate}</td>
                       <td className="p-2.5 font-mono font-semibold">{r.entryNumber}</td>
                       <td className="p-2.5 font-mono">{r.pieceRef}</td>
@@ -1079,7 +1079,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               </div>
             ) : (
               bankRecon.lines.map((row) => (
-                <div key={row.lineId} className="p-3 flex flex-wrap items-center justify-between gap-3 tabular-nums">
+                <div key={row.lineId} className="atr-cv-auto p-3 flex flex-wrap items-center justify-between gap-3 tabular-nums">
                   <div className="flex items-center gap-3 min-w-0">
                     <input
                       type="checkbox"

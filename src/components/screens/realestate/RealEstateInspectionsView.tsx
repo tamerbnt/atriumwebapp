@@ -34,6 +34,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { BonDeVisiteModal } from './BonDeVisiteModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -80,6 +83,10 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
   const [impressionFilter, setImpressionFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+
+  const tabTransition = useTabTransition(mainTab, { kind: 'bead' });
+  const displayMainTab = tabTransition.settledTab;
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -662,6 +669,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
       <BeadTabs
         value={mainTab}
         onValueChange={(v) => setMainTab(v as 'inspections' | 'visits')}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label="Mode Mémorial"
         options={[
           { value: 'inspections', label: isAr ? 'محاضر تسليم الأماكن' : 'États des Lieux', count: inspections.length },
@@ -700,24 +708,29 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         }}
       />
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+      >
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            mainTab === 'inspections'
+            displayMainTab === 'inspections'
               ? isAr ? 'محاضر تسليم واستلام الأماكن' : "Registre des États des Lieux d'Entrée & Sortie"
               : isAr ? 'وصولات المعاينة الرقمية' : 'Bons de Visite Numériques & GPS'
           }
-          liveRegionText={`${mainTab === 'inspections' ? sortedInspections.length : filteredVisits.length}`}
+          liveRegionText={`${displayMainTab === 'inspections' ? sortedInspections.length : filteredVisits.length}`}
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={
-            mainTab === 'inspections'
+            displayMainTab === 'inspections'
               ? isAr ? 'بحث بالعقار، الخبير المعاين...' : 'Rechercher bien, inspecteur, notes...'
               : isAr ? 'بحث بالمشتري، العقار، المفاوض...' : 'Rechercher visiteur, bien, négociateur...'
           }
           statusOptions={
-            mainTab === 'inspections'
+            displayMainTab === 'inspections'
               ? [
                   { value: 'all', label: isAr ? 'الكل' : 'Tous', count: inspections.length },
                   { value: 'entry', label: isAr ? 'دخول' : 'Entrant', count: entryCount },
@@ -730,8 +743,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                   { value: 'NeedsNegotiation', label: 'Négo.', count: visits.filter((v) => v.clientImpression === 'NeedsNegotiation').length },
                 ]
           }
-          statusValue={mainTab === 'inspections' ? filterType : impressionFilter}
-          onStatusChange={mainTab === 'inspections' ? setFilterType : setImpressionFilter}
+          statusValue={displayMainTab === 'inspections' ? filterType : impressionFilter}
+          onStatusChange={displayMainTab === 'inspections' ? setFilterType : setImpressionFilter}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -739,18 +752,24 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {mainTab === 'inspections' ? (
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
+        {displayMainTab === 'inspections' ? (
           <UniversalDataCollection
             hideToolbar
             items={sortedInspections}
             keyExtractor={(insp) => insp.id}
             defaultViewMode="list"
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
             columns={inspectionColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -863,7 +882,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             items={filteredVisits}
             keyExtractor={(v) => v.id}
             defaultViewMode="list"
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
             columns={visitColumns}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
@@ -933,7 +952,9 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             hasActiveFilters={hasAnyFilters}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

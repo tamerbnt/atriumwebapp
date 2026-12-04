@@ -677,7 +677,7 @@ export const WmsWorkspace: React.FC = () => {
               ) : (
                 <div className="divide-y divide-[var(--atr-divider)]">
                   {fefoSortedLots.map((lot) => (
-                    <div key={lot.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div key={lot.id} className="atr-cv-auto py-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="font-semibold t-small text-black dark:text-white truncate">
                           {lot.productName} · <span className="font-mono">{lot.lotNumber}</span>
@@ -804,7 +804,7 @@ export const WmsWorkspace: React.FC = () => {
             </form>
             <div className="pt-3 divide-y divide-[var(--atr-divider)]">
               {bins.map((b) => (
-                <div key={b.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                <div key={b.id} className="atr-cv-auto py-2 flex items-center justify-between gap-2 text-xs">
                   <div>
                     <span className="font-mono font-semibold">{b.code} — {b.name}</span>
                     <span className="ml-2 text-black/60 dark:text-white/60">{b.zone || '-'}</span>
@@ -866,7 +866,7 @@ export const WmsWorkspace: React.FC = () => {
             </form>
             <div className="pt-3 divide-y divide-[var(--atr-divider)]">
               {serials.map((sn) => (
-                <div key={sn.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div key={sn.id} className="atr-cv-auto py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
                     <div className="font-mono font-semibold">{sn.serialNumber}</div>
                     <div className="text-black/60 dark:text-white/60">{sn.productName} · {sn.status}</div>

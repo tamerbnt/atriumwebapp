@@ -60,6 +60,9 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonSchedulerView } from '../../ui/skeleton/StructuralSkeletons';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { MembershipCourtsPanel } from './MembershipCourtsPanel';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export const MembershipSchedulerView: React.FC = React.memo(() => {
   const {
@@ -113,8 +116,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   });
 
   const [schedulerSectionMode, setSchedulerSectionMode] = useState<'classes' | 'courts'>('classes');
+  const sectionTransition = useTabTransition(schedulerSectionMode, { kind: 'bead' });
+  const displaySectionMode = sectionTransition.settledTab;
   const [viewMode, setViewMode] = useState<'calendar' | 'list' | 'grid'>('calendar');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [selectedDay, setSelectedDay] = useState<number>(1);
+  const dayTransition = useTabTransition(String(selectedDay), { kind: 'bead' });
   const [dayFilter, setDayFilter] = useState<string>('All');
   const [availabilityFilter, setAvailabilityFilter] = useState<'All' | 'Open' | 'Full'>('All');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -609,6 +617,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             variant="compact"
             value={String(selectedDay)}
             onValueChange={(v) => setSelectedDay(Number(v))}
+            onTransitionSettle={dayTransition.notifySettled}
             aria-label={isAr ? 'أيام الأسبوع' : isEn ? 'Weekdays' : 'Jours de la semaine'}
             options={days.map((d) => ({
               value: String(d.id),
@@ -622,6 +631,11 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         </span>
       </div>
 
+      <TabTransitionPanel
+        isSwitching={dayTransition.isSwitching}
+        revealKey={dayTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="collection_grid" />}
+      >
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {currentDayEvents.length === 0 ? (
           <div className="col-span-full min-h-[330px] flex flex-col">
@@ -716,6 +730,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           })
         )}
       </div>
+      </TabTransitionPanel>
     </div>
   );
 
@@ -764,6 +779,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       <BeadTabs
         value={schedulerSectionMode}
         onValueChange={(v) => setSchedulerSectionMode(v as 'classes' | 'courts')}
+        onTransitionSettle={sectionTransition.notifySettled}
         aria-label={isAr ? 'أقسام الجدول' : isEn ? 'Schedule Sections' : 'Sections planning'}
         options={[
           {
@@ -778,7 +794,24 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         ]}
       />
 
-      {schedulerSectionMode === 'courts' ? (
+      <TabTransitionPanel
+        isSwitching={sectionTransition.isSwitching}
+        revealKey={sectionTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              schedulerSectionMode === 'courts'
+                ? 'scheduler'
+                : viewMode === 'calendar'
+                ? 'scheduler'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displaySectionMode === 'courts' ? (
         <MembershipCourtsPanel language={language} />
       ) : (
         <ScreenPod>
@@ -806,6 +839,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           viewMode={viewMode}
           showCalendarToggle
           onViewModeChange={(m) => setViewMode(m)}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           extraTrailingControls={
             <button
@@ -821,10 +855,25 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewMode === 'calendar'
+                  ? 'scheduler'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<ScheduleEvent>
           items={sortedCollectionEvents}
           keyExtractor={(e) => e.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           hideToolbar
           showCalendarToggle
           openItemId={selectedEvent?.id ?? null}
@@ -877,8 +926,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || availabilityFilter !== 'All' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

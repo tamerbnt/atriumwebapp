@@ -37,6 +37,9 @@ import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { CpcaDeadlineModal } from '../../modals/CpcaDeadlineModal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -125,7 +128,11 @@ export const LegalHearingsView: React.FC<any> = () => {
   const [codeFilter, setCodeFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [hybridView, setHybridView] = useState<'docket' | 'register'>('docket');
+  const hybridTransition = useTabTransition(hybridView, { kind: 'bead' });
+  const displayHybridView = hybridTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -838,6 +845,7 @@ export const LegalHearingsView: React.FC<any> = () => {
           <BeadTabs
             value={hybridView}
             onValueChange={(val) => setHybridView(val as 'docket' | 'register')}
+            onTransitionSettle={hybridTransition.notifySettled}
             aria-label={isAr ? 'عرض الجلسات' : isEn ? 'Hearings Layout' : 'Mode d’affichage des audiences'}
             options={[
               {
@@ -888,12 +896,31 @@ export const LegalHearingsView: React.FC<any> = () => {
           showViewToggle={hybridView === 'register'}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {hybridView === 'docket' ? (
+        <TabTransitionPanel
+          isSwitching={
+            hybridTransition.isSwitching ||
+            (displayHybridView === 'register' && viewTransition.isSwitching)
+          }
+          revealKey={`${hybridTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                hybridView === 'docket'
+                  ? 'timeline'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {displayHybridView === 'docket' ? (
           <div className="space-y-5">
             {Object.keys(hearingsByDate).length === 0 ? (
               <KineticEmptyStateMotion motionKey="legal-docket-empty">
@@ -1029,8 +1056,8 @@ export const LegalHearingsView: React.FC<any> = () => {
             items={filteredHearings}
             keyExtractor={(h) => h.id}
             columns={hearingColumns}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             onBulkDelete={(ids) => {
@@ -1094,6 +1121,7 @@ export const LegalHearingsView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

@@ -41,6 +41,9 @@ import { EduStudent, AttendanceStatus } from '../../../types';
 import { localizeStatus } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   KineticEmptyStateMotion,
   ScreenHeaderBar,
@@ -95,10 +98,14 @@ export const EducationAttendanceView: React.FC = () => {
   const { recordEduGrade, batchRecordAttendance, retryCloudSync } = useAtriumActions();
 
   const [activeTab, setActiveTab] = useState<ModeKey>('attendance');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
   const [selectedCohortId, setSelectedCohortId] = useState<string>(eduCohorts[0]?.id || 'all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -856,6 +863,7 @@ export const EducationAttendanceView: React.FC = () => {
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val as ModeKey)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label="Attendance or Gradebook Mode"
             options={[
               { value: 'attendance', label: t('edu_tab_rollcall') },
@@ -878,6 +886,7 @@ export const EducationAttendanceView: React.FC = () => {
           viewMode={viewMode}
           showViewToggle
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -887,14 +896,23 @@ export const EducationAttendanceView: React.FC = () => {
           }}
         />
 
-        {activeTab === 'attendance' ? (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
+        {displayTab === 'attendance' ? (
           <UniversalDataCollection<EduStudent>
             hideToolbar
             items={sortedStudents}
             columns={studentColumns}
             keyExtractor={(st) => st.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
             isOffline={networkMode === 'offline'}
             isTimedOut={isSyncTimeout}
@@ -942,8 +960,8 @@ export const EducationAttendanceView: React.FC = () => {
             hideToolbar
             items={sortedStudents}
             keyExtractor={(st) => st.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
             isOffline={networkMode === 'offline'}
             isTimedOut={isSyncTimeout}
@@ -1116,6 +1134,7 @@ export const EducationAttendanceView: React.FC = () => {
             }}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

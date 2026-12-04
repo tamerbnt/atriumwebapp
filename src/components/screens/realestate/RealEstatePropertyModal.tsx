@@ -17,6 +17,9 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { calculateTitleStrengthScore } from '../../../utils/realEstateRules';
 import { evaluatePortalReadiness } from '../../../utils/realEstateDepth';
 import { KineticModalShell } from '../../ui/kinetic';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 interface RealEstatePropertyModalProps {
   isOpen: boolean;
@@ -37,6 +40,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
     shallowEqualObjects
   );
   const [activeTab, setActiveTab] = useState('general');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead', resetKey: isOpen });
+  const displayTab = tabTransition.settledTab;
   const [title, setTitle] = useState(propertyToEdit?.title || '');
   const [propertyType, setPropertyType] = useState<RealEstateProperty['propertyType']>(propertyToEdit?.propertyType || 'Apartment');
   const [listingType, setListingType] = useState<RealEstateProperty['listingType']>(propertyToEdit?.listingType || 'Rental');
@@ -237,6 +242,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
             variant="compact"
             value={activeTab}
             onValueChange={setActiveTab}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label="Sections du bien"
             options={[
               { value: 'general', label: '1. Descriptif' },
@@ -256,7 +262,12 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
           />
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {activeTab === 'general' && (
+          <TabTransitionPanel
+            isSwitching={tabTransition.isSwitching}
+            revealKey={tabTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset="form_cards" />}
+          >
+          {displayTab === 'general' && (
             <>
               <LabelInput label="Titre Commercial de l'Annonce" value={title} onChange={setTitle} placeholder="Ex: Appartement F4 Haut Standing Hydra" required />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -303,7 +314,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
             </>
           )}
 
-          {activeTab === 'cadastre' && (
+          {displayTab === 'cadastre' && (
             <>
               <div data-sq="card" data-sq-border="none" className="p-4 bg-[#FDF4F0] dark:bg-[#2B2825] flex items-center justify-between">
                 <div>
@@ -375,7 +386,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
             </>
           )}
 
-          {activeTab === 'media' && (
+          {displayTab === 'media' && (
             <>
               <div data-sq="card" data-sq-border="none" className="p-4 bg-[#FDF4F0] dark:bg-[#2B2825] flex items-center justify-between">
                 <div>
@@ -469,6 +480,7 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
               </div>
             </>
           )}
+          </TabTransitionPanel>
 
           <div className="flex items-center justify-between pt-4 border-t border-[var(--atr-divider)]">
             {activeTab === 'general' ? (

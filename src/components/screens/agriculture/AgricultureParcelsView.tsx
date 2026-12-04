@@ -38,6 +38,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -104,6 +107,8 @@ export const AgricultureParcelsView: React.FC = () => {
   } = useAgricultureData();
 
   const [activeSection, setActiveSection] = useState<'parcelles' | 'irrigation' | 'profitability'>('parcelles');
+  const sectionTransition = useTabTransition(activeSection, { kind: 'bead' });
+  const displaySection = sectionTransition.settledTab;
   const [irrParcelId, setIrrParcelId] = useState<string>(() => parcels[0]?.id || 'parc_01');
   const [irrCycleId, setIrrCycleId] = useState<string>('');
   const [irrPumpFlow, setIrrPumpFlow] = useState<string>('35');
@@ -117,6 +122,8 @@ export const AgricultureParcelsView: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -811,6 +818,7 @@ export const AgricultureParcelsView: React.FC = () => {
             onValueChange={(val) =>
               setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
             }
+            onTransitionSettle={sectionTransition.notifySettled}
             aria-label={isAr ? 'أقسام القطع الفلاحية' : isEn ? 'Parcels Sections' : 'Sections Parcelles'}
             options={[
               {
@@ -890,20 +898,38 @@ export const AgricultureParcelsView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={activeSection === 'parcelles'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {activeSection === 'parcelles' ? (
+        <TabTransitionPanel
+          isSwitching={sectionTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${sectionTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                activeSection === 'irrigation'
+                  ? 'split_workspace'
+                  : activeSection === 'profitability'
+                  ? 'collection_grid'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {displaySection === 'parcelles' ? (
           <UniversalDataCollection<AgriParcel>
             hideToolbar
             items={sortedParcels}
             columns={columns}
             keyExtractor={(p) => p.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
@@ -977,7 +1003,7 @@ export const AgricultureParcelsView: React.FC = () => {
               },
             ]}
           />
-        ) : activeSection === 'irrigation' ? (
+        ) : displaySection === 'irrigation' ? (
           <div className="space-y-5">
             {/* ANRH Quota Bars */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1279,6 +1305,7 @@ export const AgricultureParcelsView: React.FC = () => {
             </div>
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

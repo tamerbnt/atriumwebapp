@@ -71,6 +71,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonFinanceAudit } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import {
   ScreenHeaderBar,
@@ -258,6 +261,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   const expenseFilterRef = useRef<HTMLButtonElement | null>(null);
   const [selectedExpenseIds, setSelectedExpenseIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedExpenseIds, setPinnedExpenseIds] = useState<Set<string>>(() => new Set<string>());
+
   const [inspectedExpense, setInspectedExpense] = useState<PMExpense | null>(null);
   const [expenseOpenerEl, setExpenseOpenerEl] = useState<HTMLElement | null>(null);
 
@@ -271,6 +275,12 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   const [pinnedStockIds, setPinnedStockIds] = useState<Set<string>>(() => new Set<string>());
   const [inspectedStock, setInspectedStock] = useState<PMEquipmentStock | null>(null);
   const [stockOpenerEl, setStockOpenerEl] = useState<HTMLElement | null>(null);
+
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
+  const ccpViewTransition = useTabTransition(ccpViewMode, { kind: 'segmented' });
+  const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented' });
+  const stockViewTransition = useTabTransition(stockViewMode, { kind: 'segmented' });
 
   const filteredSlips = useMemo(() => {
     const q = ccpSearch.toLowerCase().trim();
@@ -1037,6 +1047,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label="Project Compta Sub-Tabs"
             options={[
               {
@@ -1067,7 +1078,30 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             ]}
           />
 
-          {activeTab === 'payroll' && (
+          <TabTransitionPanel
+            isSwitching={tabTransition.isSwitching}
+            revealKey={tabTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={
+                  activeTab === 'ccp'
+                    ? ccpViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : activeTab === 'expenses'
+                    ? expenseViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : activeTab === 'stock'
+                    ? stockViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : 'finance_ledger'
+                }
+              />
+            }
+          >
+          {displayTab === 'payroll' && (
             <div className="space-y-4">
               <div className="sq-elev-card">
                 <div
@@ -1167,7 +1201,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
             </div>
           )}
 
-          {activeTab === 'ccp' && (
+          {displayTab === 'ccp' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'حوالات CCP SFP 01' : isEn ? 'CCP Slips Registry' : 'Registre Bordereaux CCP'}
@@ -1202,6 +1236,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 onToggleFilterModal={() => setIsCcpFilterOpen((p) => !p)}
                 viewMode={ccpViewMode}
                 onViewModeChange={setCcpViewMode}
+                onViewTransitionSettle={ccpViewTransition.notifySettled}
                 onExport={handleExportCcpCsv}
                 activeChips={
                   ccpPrintFilter !== 'all'
@@ -1220,12 +1255,17 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={ccpViewTransition.isSwitching}
+                revealKey={ccpViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={ccpViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMCcpSlip>
                 hideToolbar
                 items={sortedSlips}
                 keyExtractor={(s) => s.id}
-                viewMode={ccpViewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={ccpViewMode}
+                viewMode={ccpViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={ccpViewTransition.settledTab}
                 columns={ccpColumns}
                 sortBy={slipSortBy}
                 sortDirection={slipSortDir}
@@ -1307,10 +1347,11 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'expenses' && (
+          {displayTab === 'expenses' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'مصاريف وفواتير الميدان' : isEn ? 'Expense Reimbursements' : 'Remboursements & Factures Terrain'}
@@ -1344,18 +1385,24 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 onToggleFilterModal={() => setIsExpenseFilterOpen((p) => !p)}
                 viewMode={expenseViewMode}
                 onViewModeChange={setExpenseViewMode}
+                onViewTransitionSettle={expenseViewTransition.notifySettled}
                 onResetAllFilters={() => {
                   setExpenseSearch('');
                   setExpenseStatusFilter('all');
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={expenseViewTransition.isSwitching}
+                revealKey={expenseViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={expenseViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMExpense>
                 hideToolbar
                 items={filteredExpenses}
                 keyExtractor={(e) => e.id}
-                viewMode={expenseViewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={expenseViewMode}
+                viewMode={expenseViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={expenseViewTransition.settledTab}
                 columns={expenseColumns}
                 selectedIds={selectedExpenseIds}
                 onSelectionChange={setSelectedExpenseIds}
@@ -1493,10 +1540,11 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   );
                 }}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'stock' && (
+          {displayTab === 'stock' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'جرد العتاد والأصول' : isEn ? 'Agency Equipment Stock' : 'Inventaire Stock & Immobilisations'}
@@ -1525,18 +1573,24 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 onToggleFilterModal={() => setIsStockFilterOpen((p) => !p)}
                 viewMode={stockViewMode}
                 onViewModeChange={setStockViewMode}
+                onViewTransitionSettle={stockViewTransition.notifySettled}
                 onResetAllFilters={() => {
                   setStockSearch('');
                   setStockCategoryFilter('all');
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={stockViewTransition.isSwitching}
+                revealKey={stockViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={stockViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMEquipmentStock>
                 hideToolbar
                 items={filteredStock}
                 keyExtractor={(eq) => eq.id}
-                viewMode={stockViewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={stockViewMode}
+                viewMode={stockViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={stockViewTransition.settledTab}
                 columns={stockColumns}
                 selectedIds={selectedStockIds}
                 onSelectionChange={setSelectedStockIds}
@@ -1631,10 +1685,11 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'receivables' && (
+          {displayTab === 'receivables' && (
             <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {pmProjects.map((proj) => {
@@ -1780,6 +1835,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               )}
             </div>
           )}
+          </TabTransitionPanel>
         </div>
       </ScreenPod>
 

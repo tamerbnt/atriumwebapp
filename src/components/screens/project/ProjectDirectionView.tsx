@@ -87,6 +87,9 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { SkeletonDashboardProject } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -316,6 +319,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       : activePmSubScreen === 'projects' || initialTab === 'projects'
       ? 'projects'
       : 'dashboard';
+  const screenTransition = useTabTransition(currentScreen, { kind: 'bead' });
+  const displayScreen = screenTransition.activeTab;
 
   const { filters: dashFilters, makeFilter: makeDashFilter } = useCardFilters({
     budget: '30d',
@@ -379,6 +384,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const [projectClientFilter, setProjectClientFilter] = useState('All');
   const [projectMarginFilter, setProjectMarginFilter] = useState('All');
   const [projectViewMode, setProjectViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const projectViewTransition = useTabTransition(projectViewMode, { kind: 'segment' });
+  const displayProjectViewMode = projectViewTransition.activeTab;
   const [isProjectFilterOpen, setIsProjectFilterOpen] = useState(false);
   const projectFilterBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -1273,6 +1280,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       <BeadTabs
         value={currentScreen}
         onValueChange={(val) => setActivePmSubScreen(val)}
+        onTransitionSettle={screenTransition.notifySettled}
         aria-label={localizeText(language, 'Navigation Direction', 'Direction Navigation', 'تنقل الإدارة')}
         options={[
           {
@@ -1323,7 +1331,32 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         ]}
       />
 
-      {currentScreen === 'dashboard' && (
+      <TabTransitionPanel
+        isSwitching={screenTransition.isSwitching}
+        revealKey={screenTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              currentScreen === 'dashboard' || currentScreen === 'reports'
+                ? 'analytics_charts'
+                : currentScreen === 'gantt'
+                ? 'timeline'
+                : currentScreen === 'billing'
+                ? 'finance_ledger'
+                : currentScreen === 'timesheets'
+                ? 'scheduler'
+                : currentScreen === 'new_project'
+                ? 'form_cards'
+                : currentScreen === 'approvals'
+                ? 'checklist_audit'
+                : projectViewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayScreen === 'dashboard' && (
         <DashboardBentoFrame theme={theme} isRtl={isRtl} data-testid="project-dashboard">
           <DashboardHeader
             onExportReport={handleExportAuditCsv}
@@ -1571,7 +1604,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         </DashboardBentoFrame>
       )}
 
-      {currentScreen === 'projects' && (
+      {displayScreen === 'projects' && (
         <>
           <ScreenKpiBanner
             heading={localizeText(
@@ -1686,18 +1719,24 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               onToggleFilterModal={() => setIsProjectFilterOpen((prev) => !prev)}
               viewMode={projectViewMode}
               onViewModeChange={setProjectViewMode}
+              onViewTransitionSettle={projectViewTransition.notifySettled}
               showViewToggle
               onExport={handleExportProjectsCsv}
               activeChips={activeChips}
               onResetAllFilters={resetProjectFilters}
             />
 
+            <TabTransitionPanel
+              isSwitching={projectViewTransition.isSwitching}
+              revealKey={projectViewTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset={projectViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+            >
             <UniversalDataCollection<PMProject>
               hideToolbar
               items={sortedProjects}
               keyExtractor={(p) => p.id}
-              viewMode={projectViewMode === 'grid' ? 'grid' : 'list'}
-              defaultViewMode={projectViewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayProjectViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode={displayProjectViewMode === 'grid' ? 'grid' : 'list'}
               columns={projectColumns}
               sortBy={projectSortBy}
               sortDirection={projectSortDir}
@@ -1824,6 +1863,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 );
               }}
             />
+            </TabTransitionPanel>
           </ScreenPod>
 
           <KineticFilterModal
@@ -2131,7 +2171,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         </>
       )}
 
-      {currentScreen === 'new_project' && (
+      {displayScreen === 'new_project' && (
         <ScreenPod>
           <div className="sq-elev-card max-w-4xl mx-auto">
             <div
@@ -2359,7 +2399,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         </ScreenPod>
       )}
 
-      {currentScreen === 'approvals' && (
+      {displayScreen === 'approvals' && (
         <ScreenPod>
           <div className="sq-elev-card">
             <div
@@ -2612,7 +2652,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         </ScreenPod>
       )}
 
-      {currentScreen === 'reports' && (
+      {displayScreen === 'reports' && (
         <ScreenPod>
           <div className="sq-elev-card">
             <div
@@ -2957,7 +2997,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         </ScreenPod>
       )}
 
-      {currentScreen === 'gantt' && (
+      {displayScreen === 'gantt' && (
         <ProjectGanttPanel
           projects={pmProjects}
           milestones={pmMilestones}
@@ -2966,7 +3006,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         />
       )}
 
-      {currentScreen === 'billing' && (
+      {displayScreen === 'billing' && (
         <ProjectBillingPortalPanel
           projects={pmProjects}
           milestones={pmMilestones}
@@ -2975,7 +3015,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         />
       )}
 
-      {currentScreen === 'timesheets' && (
+      {displayScreen === 'timesheets' && (
         <ProjectTimesheetsPanel
           accountId={account?.id || ''}
           branchId={currentBranchId || currentBranch?.id || ''}
@@ -2990,6 +3030,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           onDeleteTimesheet={deletePmTimesheet}
         />
       )}
+      </TabTransitionPanel>
 
       <KineticModalShell
         isOpen={Boolean(selectedReceiptUrl)}

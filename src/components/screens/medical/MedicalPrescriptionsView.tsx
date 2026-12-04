@@ -46,6 +46,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { MedicalOrdonnancePersonalizerModal } from './MedicalOrdonnancePersonalizerModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -116,11 +119,15 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   } = useMedicalData();
 
   const [activeMainTab, setActiveMainTab] = useState<'prescriptions' | 'ngap'>('prescriptions');
+  const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
+  const displayMainTab = mainTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'recent' | 'multi'>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [doctorFilter, setDoctorFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('prescriptionDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -129,6 +136,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const [pinnedNgapCodes, setPinnedNgapCodes] = useState<Set<string>>(() => new Set<string>());
   const [ngapSearch, setNgapSearch] = useState('');
   const [ngapViewMode, setNgapViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const ngapViewTransition = useTabTransition(ngapViewMode, { kind: 'segmented' });
+  const displayNgapViewMode = ngapViewTransition.settledTab;
   const [inspectedRx, setInspectedRx] = useState<MedicalPrescription | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const [activeTab, setActiveTab] = useState<string>('posologie');
@@ -723,6 +732,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
       <BeadTabs
         value={activeMainTab}
         onValueChange={(val) => setActiveMainTab(val as 'prescriptions' | 'ngap')}
+        onTransitionSettle={mainTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام الوصفات' : 'Sections Ordonnances'}
         options={[
           {
@@ -736,7 +746,24 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         ]}
       />
 
-      {activeMainTab === 'ngap' ? (
+      <TabTransitionPanel
+        isSwitching={mainTabTransition.isSwitching}
+        revealKey={mainTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeMainTab === 'ngap'
+                ? ngapViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayMainTab === 'ngap' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div>
@@ -765,6 +792,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               }
               viewMode={ngapViewMode}
               onViewModeChange={setNgapViewMode}
+              onViewTransitionSettle={ngapViewTransition.notifySettled}
               showViewToggle
               onExport={() => {
                 const headers = ['Code NGAP', 'Libellé', 'Catégorie', 'Tarif Conv. (DA)', 'Part CNAS (80%)', 'Ticket Mod. (DA)', 'Consommables'];
@@ -783,12 +811,21 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               onResetAllFilters={() => setNgapSearch('')}
             />
 
+            <TabTransitionPanel
+              isSwitching={ngapViewTransition.isSwitching}
+              revealKey={ngapViewTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={ngapViewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
             <UniversalDataCollection
               hideToolbar
               items={sortedNgapActs}
               keyExtractor={(act) => act.code}
-              viewMode={ngapViewMode === 'grid' ? 'grid' : 'list'}
-              defaultViewMode={ngapViewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayNgapViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode={displayNgapViewMode === 'grid' ? 'grid' : 'list'}
               isPinned={(act) => pinnedNgapCodes.has(act.code)}
               onTogglePin={(act) => handleTogglePinNgap(act.code)}
               columns={[
@@ -923,6 +960,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               onResetFilters={() => setNgapSearch('')}
               hasActiveFilters={ngapSearch.trim().length > 0}
             />
+            </TabTransitionPanel>
           </div>
         </ScreenPod>
       ) : (
@@ -1002,18 +1040,28 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
+              onViewTransitionSettle={viewTransition.notifySettled}
               showViewToggle
               onExport={handleExportCSV}
               activeChips={activeChips}
               onResetAllFilters={handleResetFilters}
             />
 
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
             <UniversalDataCollection
               hideToolbar
               items={sortedPrescriptions}
               keyExtractor={(rx) => rx.id}
-              viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-              defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
               columns={columns}
               sortBy={sortBy}
               sortDirection={sortDir}
@@ -1095,7 +1143,11 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               onResetFilters={handleResetFilters}
               hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
             />
+            </TabTransitionPanel>
           </ScreenPod>
+        </>
+      )}
+      </TabTransitionPanel>
 
           <KineticFilterModal
             isOpen={isFilterModalOpen}

@@ -15,6 +15,9 @@ import { CollectionEmptyState } from './CollectionEmptyState';
 import { KebabMenuItem } from './CollectionKebabMenu';
 import { SkeletonTable, SkeletonCardGrid } from '../skeleton/StructuralSkeletons';
 import { SkeletonText, SkeletonBox } from '../skeleton/SkeletonPrimitives';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import {
   useAtriumSelector,
@@ -414,6 +417,11 @@ export function UniversalDataCollection<T>({
   );
 
   const viewMode = controlledViewMode !== undefined ? controlledViewMode : internalViewMode;
+  const viewTransition = useTabTransition(viewMode, {
+    kind: 'segmented',
+    enabled: !hideToolbar,
+  });
+  const displayViewMode = hideToolbar ? viewMode : viewTransition.settledTab;
   const setViewMode = useCallback(
     (mode: 'list' | 'grid' | 'calendar') => {
       setInternalViewMode(mode);
@@ -1245,6 +1253,7 @@ export function UniversalDataCollection<T>({
           onToggleFilterModal={onToggleFilterModal}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={showViewToggle}
           showCalendarToggle={showCalendarToggle}
           onExport={handleToolbarExport}
@@ -1254,9 +1263,26 @@ export function UniversalDataCollection<T>({
         />
       )}
 
-      {viewMode === 'calendar' && renderCalendarView ? (
+      <TabTransitionPanel
+        isSwitching={!hideToolbar && viewTransition.isSwitching}
+        revealKey={viewTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              viewTransition.activeTab === 'grid'
+                ? 'collection_grid'
+                : viewTransition.activeTab === 'calendar'
+                ? 'timeline'
+                : 'collection_table'
+            }
+            rowCount={Math.min(6, Math.max(3, actualItems.length || 5))}
+            cardCount={Math.min(6, Math.max(3, actualItems.length || 6))}
+          />
+        }
+      >
+      {displayViewMode === 'calendar' && renderCalendarView ? (
         <div className="w-full">{renderCalendarView()}</div>
-      ) : renderRow && viewMode === 'list' ? (
+      ) : renderRow && displayViewMode === 'list' ? (
         actualItems.length === 0 ? (
           <div className="w-full min-h-[350px] flex flex-col">
             <CollectionEmptyState
@@ -1297,7 +1323,7 @@ export function UniversalDataCollection<T>({
           keyExtractor={stableKeyExtractor}
           columns={kineticHeaders}
           getRowData={getRowData}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           filterKey={filterKey}
           expandedIds={expandedIds}
           selectedIds={effectiveSelectedIds}
@@ -1342,6 +1368,7 @@ export function UniversalDataCollection<T>({
           getDetailActions={getDetailActions}
         />
       )}
+      </TabTransitionPanel>
 
       {isLoadingMore && (
         <div className="w-full flex flex-col gap-[var(--row-gap,8px)]" aria-busy="true">

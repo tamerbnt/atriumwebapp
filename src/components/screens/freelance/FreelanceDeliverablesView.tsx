@@ -66,6 +66,9 @@ import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { TranslationKey } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -170,6 +173,8 @@ export const FreelanceDeliverablesView: React.FC = () => {
   } = useAtriumActions();
 
   const [workspaceTab, setWorkspaceTab] = useState<'deliverables' | 'translator' | 'photo'>('deliverables');
+  const workspaceTransition = useTabTransition(workspaceTab, { kind: 'bead' });
+  const displayWorkspaceTab = workspaceTransition.settledTab;
   const [isNewTranslationOpen, setIsNewTranslationOpen] = useState(false);
   const [isNewShootOpen, setIsNewShootOpen] = useState(false);
 
@@ -197,7 +202,11 @@ export const FreelanceDeliverablesView: React.FC = () => {
   const [phGalleryUrl, setPhGalleryUrl] = useState('');
 
   const [viewLayout, setViewLayout] = useState<'kanban' | 'collection'>('kanban');
+  const layoutTransition = useTabTransition(viewLayout, { kind: 'bead' });
+  const displayViewLayout = layoutTransition.settledTab;
   const [collectionViewMode, setCollectionViewMode] = useState<'list' | 'grid'>('list');
+  const collectionViewTransition = useTabTransition(collectionViewMode, { kind: 'segmented' });
+  const displayCollectionViewMode = collectionViewTransition.settledTab;
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [stageFilter, setStageFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
@@ -1015,7 +1024,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
         icon={
           workspaceTab === 'translator' ? (
             <Languages size={22} />
-          ) : workspaceTab === 'photo' ? (
+          ) : displayWorkspaceTab === 'photo' ? (
             <Camera size={22} />
           ) : (
             <Kanban size={22} />
@@ -1085,6 +1094,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
         onValueChange={(val) =>
           setWorkspaceTab(val as 'deliverables' | 'translator' | 'photo')
         }
+        onTransitionSettle={workspaceTransition.notifySettled}
         aria-label={t('free_deliv_title', language)}
         options={[
           { value: 'deliverables', label: t('free_depth_tab_deliverables', language) },
@@ -1093,7 +1103,16 @@ export const FreelanceDeliverablesView: React.FC = () => {
         ]}
       />
 
-      {workspaceTab === 'translator' ? (
+      <TabTransitionPanel
+        isSwitching={workspaceTransition.isSwitching}
+        revealKey={workspaceTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={workspaceTab === 'deliverables' ? 'kanban' : 'collection_grid'}
+          />
+        }
+      >
+      {displayWorkspaceTab === 'translator' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1445,6 +1464,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
           <BeadTabs
             value={viewLayout}
             onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
+            onTransitionSettle={layoutTransition.notifySettled}
             aria-label="Deliverable layout"
             options={[
               { value: 'kanban', label: isAr ? 'كانبان' : 'Kanban' },
@@ -1470,6 +1490,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
           showViewToggle={viewLayout === 'collection'}
           viewMode={collectionViewMode}
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={collectionViewTransition.notifySettled}
           extraTrailingControls={
             selectedProjectId !== 'all' ? (
               <button
@@ -1571,6 +1592,24 @@ export const FreelanceDeliverablesView: React.FC = () => {
           </div>
         )}
 
+        <TabTransitionPanel
+          isSwitching={
+            layoutTransition.isSwitching ||
+            (displayViewLayout === 'collection' && collectionViewTransition.isSwitching)
+          }
+          revealKey={`${layoutTransition.revealKey}-${collectionViewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewLayout === 'kanban'
+                  ? 'kanban'
+                  : collectionViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         {freelanceProjects.length === 0 ? (
           <KineticEmptyStateMotion motionKey="free-deliv-empty">
             <EmptyState
@@ -1586,13 +1625,13 @@ export const FreelanceDeliverablesView: React.FC = () => {
               width={500}
             />
           </KineticEmptyStateMotion>
-        ) : viewLayout === 'collection' ? (
+        ) : displayViewLayout === 'collection' ? (
           <UniversalDataCollection<FlatDeliverableItem>
             hideToolbar
             items={sortedDeliverables}
             keyExtractor={(item) => item.id}
-            viewMode={collectionViewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={collectionViewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayCollectionViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayCollectionViewMode === 'grid' ? 'grid' : 'list'}
             columns={deliverableColumns}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
             isOffline={networkMode === 'offline'}
@@ -1846,7 +1885,11 @@ export const FreelanceDeliverablesView: React.FC = () => {
             })}
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
+      </>
+      )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

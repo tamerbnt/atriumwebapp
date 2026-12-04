@@ -40,6 +40,9 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline, SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -157,6 +160,8 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       : activePmSubScreen === 'demandes' || initialTab === 'demandes'
       ? 'demandes'
       : 'kanban';
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.activeTab;
 
   const setActiveTab = useCallback(
     (tab: string) => {
@@ -185,6 +190,8 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
   const [formatFilter, setFormatFilter] = useState('All');
   const [colorFilter, setColorFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -831,6 +838,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       <BeadTabs
         value={activeTab}
         onValueChange={setActiveTab}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label="Project Crea Tabs"
         options={[
           {
@@ -905,7 +913,24 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         }}
       />
 
-      {activeTab === 'kanban' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'kanban'
+                ? 'kanban'
+                : activeTab === 'production'
+                ? viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'form_cards'
+            }
+          />
+        }
+      >
+      {displayTab === 'kanban' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
@@ -1083,7 +1108,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         </ScreenPod>
       )}
 
-      {activeTab === 'production' && (
+      {displayTab === 'production' && (
         <>
           <ScreenPod>
             <ScreenCollectionToolbar
@@ -1121,18 +1146,24 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
               onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
+              onViewTransitionSettle={viewTransition.notifySettled}
               showViewToggle
               onExport={handleExportBatCsv}
               activeChips={activeChips}
               onResetAllFilters={resetFilters}
             />
 
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+            >
             <UniversalDataCollection<PMBatDeliverable>
               hideToolbar
               items={sortedDeliverables}
               keyExtractor={(b) => b.id}
-              viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-              defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
               columns={batColumns}
               sortBy={batSortBy}
               sortDirection={batSortDir}
@@ -1230,6 +1261,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 </div>
               )}
             />
+            </TabTransitionPanel>
           </ScreenPod>
 
           <KineticFilterModal
@@ -1246,7 +1278,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         </>
       )}
 
-      {activeTab === 'upload' && (
+      {displayTab === 'upload' && (
         <ScreenPod>
           <div className="sq-elev-card max-w-3xl mx-auto">
             <div
@@ -1460,7 +1492,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         </ScreenPod>
       )}
 
-      {activeTab === 'briefs' && (
+      {displayTab === 'briefs' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
@@ -1492,6 +1524,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
           </div>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticSlideOverInspector<PMBatDeliverable>
         isOpen={Boolean(activeInspectedBat)}

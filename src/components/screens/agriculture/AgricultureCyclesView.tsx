@@ -31,6 +31,9 @@ import { formatMoney } from '../../../utils/rules';
 import { evaluateDarSafety } from '../../../utils/agriRules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -95,6 +98,8 @@ export const AgricultureCyclesView: React.FC = () => {
   } = useAgricultureData();
 
   const [activeTabMode, setActiveTabMode] = useState<'cycles' | 'treatments' | 'pnl'>('cycles');
+  const tabTransition = useTabTransition(activeTabMode, { kind: 'bead' });
+  const displayTabMode = tabTransition.settledTab;
   const [allocStockId, setAllocStockId] = useState<string>(() => stockItems[0]?.id || 'stk_01');
   const [allocCycleId, setAllocCycleId] = useState<string>(() => cropCycles[0]?.id || 'cycle_01');
   const [allocQty, setAllocQty] = useState<string>('5');
@@ -104,6 +109,8 @@ export const AgricultureCyclesView: React.FC = () => {
   const [phaseFilter, setPhaseFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1112,6 +1119,7 @@ export const AgricultureCyclesView: React.FC = () => {
               setSelectedIds(new Set<string>());
               setActiveTabMode(val as 'cycles' | 'treatments' | 'pnl');
             }}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={isAr ? 'أقسام الدورات الزراعية' : 'Sections Cycles & Phyto'}
             options={[
               {
@@ -1187,20 +1195,36 @@ export const AgricultureCyclesView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={activeTabMode !== 'pnl'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {activeTabMode === 'cycles' ? (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                activeTabMode === 'pnl'
+                  ? 'collection_grid'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {displayTabMode === 'cycles' ? (
           <UniversalDataCollection<AgriCropCycle>
             hideToolbar
             items={sortedCycles}
             columns={cycleColumns}
             keyExtractor={(c) => c.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
@@ -1267,14 +1291,14 @@ export const AgricultureCyclesView: React.FC = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
-        ) : activeTabMode === 'treatments' ? (
+        ) : displayTabMode === 'treatments' ? (
           <UniversalDataCollection<AgriTreatmentLog>
             hideToolbar
             items={sortedTreatments}
             columns={treatmentColumns}
             keyExtractor={(t) => t.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
@@ -1527,6 +1551,7 @@ export const AgricultureCyclesView: React.FC = () => {
             )}
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

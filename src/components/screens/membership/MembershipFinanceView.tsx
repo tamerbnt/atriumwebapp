@@ -60,6 +60,9 @@ import {
 } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 interface MembershipTransaction {
   id: string;
@@ -106,6 +109,8 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
 
   const { retryCloudSync, updateMember, runReminderEngineScan } = useAtriumActions();
   const [financeMode, setFinanceMode] = useState<'transactions' | 'scf'>('transactions');
+  const financeModeTransition = useTabTransition(financeMode, { kind: 'bead' });
+  const displayFinanceMode = financeModeTransition.settledTab;
   const pendingScfFailuresCount = useMemo(
     () => scfPostingFailures.filter((f) => f.status === 'pending').length,
     [scfPostingFailures]
@@ -122,6 +127,8 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
   const [statusFilter, setStatusFilter] = useState<'All' | 'Settled' | 'Pending'>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(() => new Set());
   const [pinnedTxIds, setPinnedTxIds] = useState<Set<string>>(() => new Set());
@@ -718,6 +725,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         <BeadTabs
           value={financeMode}
           onValueChange={(val) => setFinanceMode(val as 'transactions' | 'scf')}
+          onTransitionSettle={financeModeTransition.notifySettled}
           aria-label={isAr ? 'أقسام المالية' : isEn ? 'Finance Sections' : 'Sections Finances'}
           options={[
             {
@@ -735,7 +743,22 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         />
       )}
 
-      {isPhase2_5Enabled() && financeMode === 'scf' ? (
+      <TabTransitionPanel
+        isSwitching={financeModeTransition.isSwitching}
+        revealKey={financeModeTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              financeMode === 'scf'
+                ? 'finance_ledger'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {isPhase2_5Enabled() && displayFinanceMode === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="membership_session" />
       ) : (
         <>
@@ -815,16 +838,26 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<MembershipTransaction>
           data={sortedTransactions}
           columns={columns}
           keyExtractor={(tx) => tx.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           hideToolbar
           openItemId={selectedTx?.id ?? null}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -878,6 +911,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal
@@ -1097,6 +1131,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
       )}
         </>
       )}
+      </TabTransitionPanel>
 
       {isPhase2_5Enabled() && (
         <>

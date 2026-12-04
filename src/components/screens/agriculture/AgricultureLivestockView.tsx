@@ -67,6 +67,9 @@ import {
 import { formatMoney } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -147,6 +150,10 @@ export const AgricultureLivestockView: React.FC = () => {
   const [activeTabMode, setActiveTabMode] = useState<
     'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
   >('cheptel');
+  const tabTransition = useTabTransition(activeTabMode, { kind: 'bead' });
+  const displayTabMode = tabTransition.settledTab;
+  const tradeModeTransition = useTabTransition(activeTradeMode, { kind: 'bead' });
+  const displayTradeMode = tradeModeTransition.settledTab;
   const [healthTitle, setHealthTitle] = useState('');
   const [healthEventType, setHealthEventType] =
     useState<AgriHerdHealthEvent['eventType']>('vaccination');
@@ -181,6 +188,8 @@ export const AgricultureLivestockView: React.FC = () => {
   const [healthFilter, setHealthFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1478,6 +1487,7 @@ export const AgricultureLivestockView: React.FC = () => {
                 val as 'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
               );
             }}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={isAr ? 'أقسام الثروة الحيوانية' : 'Sections Élevage'}
             options={[
               {
@@ -1578,19 +1588,36 @@ export const AgricultureLivestockView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {activeTabMode === 'cheptel' ? (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                activeTabMode === 'health' ||
+                activeTabMode === 'cold_storage' ||
+                activeTabMode === 'multi_trade' ||
+                viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {displayTabMode === 'cheptel' ? (
           <UniversalDataCollection<AgriLivestock>
             hideToolbar
             items={sortedAnimals}
             columns={animalColumns}
             keyExtractor={(a) => a.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             bulkCustomActions={[
@@ -1690,8 +1717,8 @@ export const AgricultureLivestockView: React.FC = () => {
             items={sortedMilking}
             columns={milkingColumns}
             keyExtractor={(m) => m.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             onBulkDelete={(ids) => {
@@ -1757,7 +1784,7 @@ export const AgricultureLivestockView: React.FC = () => {
           />
         )}
 
-        {activeTabMode === 'health' && (
+        {displayTabMode === 'health' && (
           <div className="space-y-4">
             <div
               data-sq="card"
@@ -1931,7 +1958,7 @@ export const AgricultureLivestockView: React.FC = () => {
           </div>
         )}
 
-        {activeTabMode === 'cold_storage' && (
+        {displayTabMode === 'cold_storage' && (
           <div className="space-y-4">
             <div
               data-sq="card"
@@ -2109,7 +2136,7 @@ export const AgricultureLivestockView: React.FC = () => {
           </div>
         )}
 
-        {activeTabMode === 'multi_trade' && (
+        {displayTabMode === 'multi_trade' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
@@ -2117,6 +2144,7 @@ export const AgricultureLivestockView: React.FC = () => {
                   variant="compact"
                   value={activeTradeMode}
                   onValueChange={(v) => setActiveTradeMode(v as typeof activeTradeMode)}
+                  onTransitionSettle={tradeModeTransition.notifySettled}
                   aria-label={t('agri_depth_tab_multi_trade', language)}
                   options={[
                     { value: 'poultry', label: isAr ? 'دواجن' : 'Aviculture' },
@@ -2207,10 +2235,15 @@ export const AgricultureLivestockView: React.FC = () => {
               </div>
             </div>
 
+            <TabTransitionPanel
+              isSwitching={tradeModeTransition.isSwitching}
+              revealKey={tradeModeTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset="collection_grid" />}
+            >
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {tradeBatches
                 .filter((b) =>
-                  activeTradeMode === 'dairy_cattle' ? true : b.tradeMode === activeTradeMode
+                  displayTradeMode === 'dairy_cattle' ? true : b.tradeMode === displayTradeMode
                 )
                 .map((batch) => {
                   const kpi = summarizeTradeBatchKpi(batch);
@@ -2251,8 +2284,10 @@ export const AgricultureLivestockView: React.FC = () => {
                   );
                 })}
             </div>
+            </TabTransitionPanel>
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

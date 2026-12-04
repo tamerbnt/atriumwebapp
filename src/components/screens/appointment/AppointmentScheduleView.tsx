@@ -44,6 +44,9 @@ import {
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCalendarTimeline } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -138,6 +141,8 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
   const isEn = language === 'en';
 
   const [scheduleTab, setScheduleTab] = useState<'appointments' | 'hammam'>('appointments');
+  const scheduleTabTransition = useTabTransition(scheduleTab, { kind: 'bead' });
+  const displayScheduleTab = scheduleTabTransition.settledTab;
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [sharePopoverOpen, setSharePopoverOpen] = useState(false);
 
@@ -147,6 +152,8 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'calendar' | 'list' | 'grid'>('calendar');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -642,6 +649,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
       <BeadTabs
         value={scheduleTab}
         onValueChange={(v) => setScheduleTab(v as 'appointments' | 'hammam')}
+        onTransitionSettle={scheduleTabTransition.notifySettled}
         aria-label={isEn ? 'Schedule Mode' : 'Mode planning'}
         options={[
           { value: 'appointments', label: isAr ? 'المواعيد' : isEn ? 'Appointments' : 'Rendez-vous' },
@@ -714,7 +722,12 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         }}
       />
 
-      {scheduleTab === 'hammam' ? (
+      <TabTransitionPanel
+        isSwitching={scheduleTabTransition.isSwitching}
+        revealKey={scheduleTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={scheduleTab === 'hammam' ? 'split_workspace' : 'timeline'} />}
+      >
+      {displayScheduleTab === 'hammam' ? (
         <SalonHammamPanel />
       ) : (
       <ScreenPod>
@@ -740,6 +753,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           viewMode={viewMode}
           showCalendarToggle
           onViewModeChange={(m) => setViewMode(m)}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           extraTrailingControls={
             <div className="sq-elev-card">
@@ -790,6 +804,21 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewMode === 'calendar'
+                  ? 'timeline'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<Appointment>
           items={sortedDayAppointments}
           columns={appointmentColumns}
@@ -797,7 +826,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
           keyExtractor={(apt) => apt.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           hideToolbar
           showCalendarToggle
           openItemId={inspectingApt?.id ?? null}
@@ -1029,8 +1058,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

@@ -27,7 +27,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { CommercialDocPrintModal } from './CommercialDocPrintModal';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -88,6 +91,8 @@ export const TradingPurchasesView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const [sortBy, setSortBy] = useState<string>('orderDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
@@ -205,7 +210,7 @@ export const TradingPurchasesView: React.FC = () => {
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return purchaseDocs.filter((p) => {
-      if (activeTab !== 'all' && p.type !== activeTab) return false;
+      if (tabTransition.settledTab !== 'all' && p.type !== tabTransition.settledTab) return false;
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
@@ -223,7 +228,7 @@ export const TradingPurchasesView: React.FC = () => {
       }
       return true;
     });
-  }, [purchaseDocs, activeTab, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [purchaseDocs, tabTransition.settledTab, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedDocs = useMemo(() => {
     return [...filteredDocs].sort((a, b) => {
@@ -595,6 +600,7 @@ export const TradingPurchasesView: React.FC = () => {
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val as PurchaseTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={t('trading_purchases_docs_register', 'Registre des Achats')}
             options={[
               { value: 'all', label: t('trading_purchases_tab_all', 'Toutes'), count: tabCounts.all },
@@ -623,6 +629,7 @@ export const TradingPurchasesView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -633,11 +640,16 @@ export const TradingPurchasesView: React.FC = () => {
           }}
         />
 
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<PurchaseDocument>
           hideToolbar
           items={sortedDocs}
           keyExtractor={(d) => d.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           defaultViewMode="list"
           columns={columns}
           sortBy={sortBy}
@@ -737,6 +749,7 @@ export const TradingPurchasesView: React.FC = () => {
               : "Créez votre première commande d'achat fournisseur en cliquant sur le bouton ci-dessus."
           }
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

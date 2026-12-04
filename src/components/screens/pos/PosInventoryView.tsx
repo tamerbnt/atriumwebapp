@@ -51,6 +51,9 @@ import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -137,11 +140,15 @@ export const PosInventoryView: React.FC<any> = () => {
   const [barcodePrintTarget, setBarcodePrintTarget] = useState<BarcodeLabelTarget | null>(null);
   const [barcodePrintTargets, setBarcodePrintTargets] = useState<BarcodeLabelTarget[] | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<'inventory' | 'purchases' | 'wms'>('inventory');
+  const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
+  const displaySubTab = subTabTransition.activeTab;
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [stockStatusFilter, setStockStatusFilter] = useState<'all' | 'low' | 'out'>('all');
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(() => new Set<string>());
@@ -1118,6 +1125,7 @@ export const PosInventoryView: React.FC<any> = () => {
         <BeadTabs
           value={activeSubTab}
           onValueChange={(val) => setActiveSubTab(val as 'inventory' | 'purchases' | 'wms')}
+          onTransitionSettle={subTabTransition.notifySettled}
           aria-label="POS Inventory Section Switcher"
           options={[
             {
@@ -1137,9 +1145,24 @@ export const PosInventoryView: React.FC<any> = () => {
         />
       )}
 
-      {!isStaff && isPhase2_5Enabled() && activeSubTab === 'wms' ? (
+      <TabTransitionPanel
+        isSwitching={subTabTransition.isSwitching}
+        revealKey={subTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSubTab === 'wms'
+                ? 'kanban'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {!isStaff && isPhase2_5Enabled() && displaySubTab === 'wms' ? (
         <WmsWorkspace />
-      ) : isStaff || activeSubTab === 'inventory' ? (
+      ) : isStaff || displaySubTab === 'inventory' ? (
         <>
           <ScreenKpiBanner
             heading={isAr ? 'تقييم المخزون ومؤشرات النواقص' : isEn ? 'Inventory Valuation & Stock Alerts' : 'Valorisation Stock & Alertes Réassort'}
@@ -1189,15 +1212,21 @@ export const PosInventoryView: React.FC<any> = () => {
               onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
               viewMode={viewMode}
               onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={viewTransition.notifySettled}
               onExport={handleExportInventoryCSV}
               activeChips={activeChips}
               onResetAllFilters={handleResetFilters}
             />
 
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+            >
             <UniversalDataCollection<Product>
               items={sortedInventory}
               keyExtractor={(p) => p.id}
-              viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
               defaultViewMode="list"
               hideToolbar
               openItemId={inspectingProduct?.id ?? null}
@@ -1377,6 +1406,7 @@ export const PosInventoryView: React.FC<any> = () => {
               onResetFilters={handleResetFilters}
               hasActiveFilters={hasActiveAdvancedFilters || stockStatusFilter !== 'all' || searchQuery.trim().length > 0}
             />
+            </TabTransitionPanel>
           </ScreenPod>
         </>
       ) : (
@@ -1424,6 +1454,7 @@ export const PosInventoryView: React.FC<any> = () => {
               onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
               viewMode={viewMode}
               onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={viewTransition.notifySettled}
               extraTrailingControls={
                 <AtriumButton
                   variant="outline"
@@ -1438,11 +1469,16 @@ export const PosInventoryView: React.FC<any> = () => {
               onResetAllFilters={handleResetFilters}
             />
 
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+            >
             <UniversalDataCollection<PurchaseDocument>
               items={filteredPurchases}
               columns={purchaseColumns}
               keyExtractor={(p) => p.id}
-              viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
               defaultViewMode="list"
               hideToolbar
               openItemId={inspectingPurchase?.id ?? null}
@@ -1531,6 +1567,7 @@ export const PosInventoryView: React.FC<any> = () => {
               primaryActionLabel={isAr ? 'إنشاء طلبية' : 'Nouvelle Commande'}
               onAddFirstItem={handleOpenNewRetailPo}
             />
+            </TabTransitionPanel>
 
             <div
               data-sq="card"
@@ -1581,6 +1618,7 @@ export const PosInventoryView: React.FC<any> = () => {
           </ScreenPod>
         </>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

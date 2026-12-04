@@ -51,6 +51,9 @@ import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -117,6 +120,8 @@ export const LegalTrustView: React.FC<any> = () => {
   const [legalScfViewMode, setLegalScfViewMode] = useState<'shared_scf' | 'cabinet_journal'>(
     isPhase2_5Enabled() ? 'shared_scf' : 'cabinet_journal'
   );
+  const scfTabTransition = useTabTransition(legalScfViewMode, { kind: 'bead' });
+  const displayScfViewMode = scfTabTransition.settledTab;
   const pendingScfFailuresCount = useMemo(
     () => scfPostingFailures.filter((f) => f.status === 'pending').length,
     [scfPostingFailures]
@@ -162,6 +167,8 @@ export const LegalTrustView: React.FC<any> = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
@@ -1293,6 +1300,7 @@ export const LegalTrustView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={() => {
               downloadCsvSafe(
                 'atrium-notary-escrow.csv',
@@ -1312,12 +1320,21 @@ export const LegalTrustView: React.FC<any> = () => {
             onResetAllFilters={resetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<EscrowAccount>
             hideToolbar
             items={filteredEscrows}
             keyExtractor={(a) => a.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={escrowColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1368,6 +1385,7 @@ export const LegalTrustView: React.FC<any> = () => {
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
+          </TabTransitionPanel>
         </ScreenPod>
 
         <KineticFilterModal
@@ -1802,6 +1820,7 @@ export const LegalTrustView: React.FC<any> = () => {
           <BeadTabs
             value={legalScfViewMode}
             onValueChange={(val) => setLegalScfViewMode(val as 'shared_scf' | 'cabinet_journal')}
+            onTransitionSettle={scfTabTransition.notifySettled}
             aria-label={isAr ? 'أقسام المحاسبة القانونية' : isEn ? 'Legal Accounting Mode' : 'Mode Comptable Cabinet'}
             options={[
               {
@@ -1827,7 +1846,22 @@ export const LegalTrustView: React.FC<any> = () => {
           />
         )}
 
-        {isPhase2_5Enabled() && legalScfViewMode === 'shared_scf' ? (
+        <TabTransitionPanel
+          isSwitching={scfTabTransition.isSwitching}
+          revealKey={scfTabTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                legalScfViewMode === 'shared_scf'
+                  ? 'finance_ledger'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {isPhase2_5Enabled() && displayScfViewMode === 'shared_scf' ? (
           <ScfAccountingWorkspace sourceVerticalFilter="legal_accounting" compactHeader />
         ) : (
           <>
@@ -1896,6 +1930,7 @@ export const LegalTrustView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={() => {
               downloadCsvSafe(
                 'atrium-scf-ledger.csv',
@@ -1917,12 +1952,21 @@ export const LegalTrustView: React.FC<any> = () => {
             onResetAllFilters={resetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<SCFJournalEntry>
             hideToolbar
             items={filteredEntries}
             keyExtractor={(e) => e.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={scfColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1955,9 +1999,11 @@ export const LegalTrustView: React.FC<any> = () => {
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
+          </TabTransitionPanel>
         </ScreenPod>
           </>
         )}
+        </TabTransitionPanel>
 
         <KineticFilterModal
           isOpen={isFilterModalOpen}
@@ -2407,6 +2453,7 @@ export const LegalTrustView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={() => {
               downloadCsvSafe(
                 'atrium-cash-receipts.csv',
@@ -2428,12 +2475,21 @@ export const LegalTrustView: React.FC<any> = () => {
             onResetAllFilters={resetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<CashReceipt>
             hideToolbar
             items={filteredReceipts}
             keyExtractor={(r) => r.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={receiptColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -2466,6 +2522,7 @@ export const LegalTrustView: React.FC<any> = () => {
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
+          </TabTransitionPanel>
         </ScreenPod>
 
         <KineticFilterModal
@@ -2944,6 +3001,7 @@ export const LegalTrustView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={() => {
             downloadCsvSafe(
               'atrium-carpa-trust.csv',
@@ -2963,12 +3021,21 @@ export const LegalTrustView: React.FC<any> = () => {
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<LegalMatter>
           hideToolbar
           items={filteredCarpaMatters}
           keyExtractor={(m) => m.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={carpaColumns}
           sortBy={sortBy}
           sortDirection={sortDir}
@@ -3019,6 +3086,7 @@ export const LegalTrustView: React.FC<any> = () => {
           hasActiveFilters={hasAnyFilters}
           onResetFilters={resetAllFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

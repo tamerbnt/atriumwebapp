@@ -42,6 +42,9 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -105,6 +108,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   } = useGarageData();
 
   const [activeMode, setActiveMode] = useState<'vehicles' | 'tires'>('vehicles');
+  const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
+  const displayMode = modeTransition.settledTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterSegment, setFilterSegment] = useState<string>('All');
@@ -112,6 +117,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   const [brandFilter, setBrandFilter] = useState<string>('All');
   const [fuelFilter, setFuelFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -730,6 +737,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
       <BeadTabs
         value={activeMode}
         onValueChange={(val) => setActiveMode(val as 'vehicles' | 'tires')}
+        onTransitionSettle={modeTransition.notifySettled}
         aria-label="Vehicles View Switcher"
         options={[
           {
@@ -776,7 +784,20 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         }}
       />
 
-      {activeMode === 'tires' ? (
+      <TabTransitionPanel
+        isSwitching={modeTransition.isSwitching}
+        revealKey={modeTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeMode === 'tires' || viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayMode === 'tires' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -890,18 +911,28 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedVehicles}
           keyExtractor={(v) => v.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode}
           columns={columns}
           sortBy={sortBy}
           sortDirection={sortDir}
@@ -963,8 +994,10 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
             },
           ]}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

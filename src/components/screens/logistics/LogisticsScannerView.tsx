@@ -39,6 +39,9 @@ import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/
 import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   KineticEmptyStateMotion,
   ScreenHeaderBar,
@@ -112,6 +115,8 @@ export const LogisticsScannerView: React.FC = () => {
     useLogisticsData();
 
   const [scanMode, setScanMode] = useState<'Intake' | 'Bagging' | 'Unbagging'>('Bagging');
+  const scanModeTransition = useTabTransition(scanMode, { kind: 'bead' });
+  const displayScanMode = scanModeTransition.settledTab;
   const [selectedBagId, setSelectedBagId] = useState<string>(bags[0]?.id || 'bag_01');
   const [scannedCode, setScannedCode] = useState('');
   const [allowDuplicateOverride, setAllowDuplicateOverride] = useState(false);
@@ -125,6 +130,8 @@ export const LogisticsScannerView: React.FC = () => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [sortBy, setSortBy] = useState<string>('code');
@@ -718,6 +725,7 @@ export const LogisticsScannerView: React.FC = () => {
       <BeadTabs
         value={scanMode}
         onValueChange={(v) => setScanMode(v as 'Bagging' | 'Intake' | 'Unbagging')}
+        onTransitionSettle={scanModeTransition.notifySettled}
         aria-label={isAr ? 'وضع المسح' : 'Mode Scanner'}
         options={[
           { value: 'Bagging', label: isAr ? 'تعبئة الأكياس' : 'Sacs-Navette' },
@@ -757,7 +765,13 @@ export const LogisticsScannerView: React.FC = () => {
 
       <ScreenPod>
         <div className="space-y-4">
-          {scanMode === 'Bagging' && activeBag && (
+          {(scanMode === 'Bagging' || displayScanMode === 'Bagging') && activeBag && (
+            <TabTransitionPanel
+              isSwitching={scanModeTransition.isSwitching}
+              revealKey={scanModeTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset="scanner_intake" />}
+            >
+            {displayScanMode === 'Bagging' && (
             <div className="sq-elev-card">
             <div
               data-sq="card"
@@ -820,6 +834,8 @@ export const LogisticsScannerView: React.FC = () => {
               </div>
             </div>
             </div>
+            )}
+            </TabTransitionPanel>
           )}
 
           <form onSubmit={handleScanSubmit} className="space-y-2">
@@ -961,15 +977,25 @@ export const LogisticsScannerView: React.FC = () => {
               onResetAllFilters={resetAllFilters}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
+              onViewTransitionSettle={viewTransition.notifySettled}
               onExport={handleExportQuai}
             />
 
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
             <UniversalDataCollection<LogisticsShipment>
               hideToolbar
               items={sortedShipments}
               keyExtractor={(s) => s.id}
-              viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-              defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
               columns={columns}
               sortBy={sortBy}
               sortDirection={sortDir}
@@ -1030,6 +1056,7 @@ export const LogisticsScannerView: React.FC = () => {
               onResetFilters={resetAllFilters}
               hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
             />
+            </TabTransitionPanel>
           </ScreenPod>
         </div>
       </div>

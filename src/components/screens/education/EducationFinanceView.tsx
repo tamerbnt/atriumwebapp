@@ -48,7 +48,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -111,6 +114,8 @@ export const EducationFinanceView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -876,6 +881,7 @@ export const EducationFinanceView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -885,6 +891,15 @@ export const EducationFinanceView: React.FC = () => {
           }}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<EduEnrollment>
           hideToolbar
           items={sortedEnrollments}
@@ -901,8 +916,8 @@ export const EducationFinanceView: React.FC = () => {
               return next;
             });
           }}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={columns}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
           isOffline={networkMode === 'offline'}
@@ -931,6 +946,7 @@ export const EducationFinanceView: React.FC = () => {
           getDetailActions={getEnrollmentDetailActions}
           onEdit={(enr) => handleOpenPayment(enr, 0)}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

@@ -33,6 +33,9 @@ import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { aggregateDriverPayrollSummaries } from '../../../utils/logisticsDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -112,11 +115,15 @@ export const LogisticsCodView: React.FC<any> = () => {
   const [receiptShipment, setReceiptShipment] = useState<LogisticsShipment | null>(null);
   const [trackingShipment, setTrackingShipment] = useState<LogisticsShipment | null>(null);
   const [activeTab, setActiveTab] = useState<string>('shipments');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [settlementFilter, setSettlementFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -127,8 +134,12 @@ export const LogisticsCodView: React.FC<any> = () => {
   const [pinnedRemittanceIds, setPinnedRemittanceIds] = useState<Set<string>>(() => new Set<string>());
   const [dischargeSearchQuery, setDischargeSearchQuery] = useState('');
   const [dischargeViewMode, setDischargeViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const dischargeViewTransition = useTabTransition(dischargeViewMode, { kind: 'segmented' });
+  const displayDischargeViewMode = dischargeViewTransition.settledTab;
   const [remittanceSearchQuery, setRemittanceSearchQuery] = useState('');
   const [remittanceViewMode, setRemittanceViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const remittanceViewTransition = useTabTransition(remittanceViewMode, { kind: 'segmented' });
+  const displayRemittanceViewMode = remittanceViewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('trackingCode');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -769,6 +780,7 @@ export const LogisticsCodView: React.FC<any> = () => {
       <BeadTabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val)}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label={isAr ? 'أقسام التحصيل COD' : isEn ? 'COD Sections' : 'Sections COD'}
         options={[
           {
@@ -803,7 +815,28 @@ export const LogisticsCodView: React.FC<any> = () => {
         ]}
       />
 
-      {activeTab === 'shipments' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'driver_payroll'
+                ? 'collection_grid'
+                : activeTab === 'operations'
+                ? 'split_workspace'
+                : activeTab === 'shipments' && viewMode === 'grid'
+                ? 'collection_grid'
+                : activeTab === 'discharges' && dischargeViewMode === 'grid'
+                ? 'collection_grid'
+                : activeTab === 'remittances' && remittanceViewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayTab === 'shipments' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={isAr ? 'طرود جاهزة لتسوية المستحقات' : 'Colis Livrés & Encaissements'}
@@ -828,17 +861,27 @@ export const LogisticsCodView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={handleExportCsv}
             activeChips={activeChips}
             onResetAllFilters={resetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<LogisticsShipment>
             hideToolbar
             items={sortedShipments}
             keyExtractor={(s) => s.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={columns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -913,10 +956,11 @@ export const LogisticsCodView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {activeTab === 'discharges' && (
+      {displayTab === 'discharges' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={
@@ -931,16 +975,26 @@ export const LogisticsCodView: React.FC<any> = () => {
             searchPlaceholder={isAr ? 'بحث برقم التبرئة أو السائق...' : 'Rechercher N° décharge, chauffeur...'}
             viewMode={dischargeViewMode}
             onViewModeChange={setDischargeViewMode}
+            onViewTransitionSettle={dischargeViewTransition.notifySettled}
             showViewToggle
             onResetAllFilters={() => setDischargeSearchQuery('')}
           />
 
+          <TabTransitionPanel
+            isSwitching={dischargeViewTransition.isSwitching}
+            revealKey={dischargeViewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={dischargeViewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             hideToolbar
             items={sortedDischarges}
             keyExtractor={(d) => d.id}
-            viewMode={dischargeViewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={dischargeViewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayDischargeViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayDischargeViewMode === 'grid' ? 'grid' : 'list'}
             isPinned={(d) => pinnedDischargeIds.has(d.id)}
             onTogglePin={(d) => handleTogglePinDischarge(d.id)}
             columns={[
@@ -1077,10 +1131,11 @@ export const LogisticsCodView: React.FC<any> = () => {
             onResetFilters={() => setDischargeSearchQuery('')}
             hasActiveFilters={dischargeSearchQuery.trim().length > 0}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {activeTab === 'remittances' && (
+      {displayTab === 'remittances' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={
@@ -1095,6 +1150,7 @@ export const LogisticsCodView: React.FC<any> = () => {
             searchPlaceholder={isAr ? 'بحث برقم الدفعة أو التاجر أو CCP...' : 'Rechercher lot, commerçant, CCP...'}
             viewMode={remittanceViewMode}
             onViewModeChange={setRemittanceViewMode}
+            onViewTransitionSettle={remittanceViewTransition.notifySettled}
             showViewToggle
             extraTrailingControls={
               <AtriumButton
@@ -1109,12 +1165,21 @@ export const LogisticsCodView: React.FC<any> = () => {
             onResetAllFilters={() => setRemittanceSearchQuery('')}
           />
 
+          <TabTransitionPanel
+            isSwitching={remittanceViewTransition.isSwitching}
+            revealKey={remittanceViewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={remittanceViewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             hideToolbar
             items={sortedRemittances}
             keyExtractor={(r) => r.id}
-            viewMode={remittanceViewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={remittanceViewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayRemittanceViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayRemittanceViewMode === 'grid' ? 'grid' : 'list'}
             isPinned={(r) => pinnedRemittanceIds.has(r.id)}
             onTogglePin={(r) => handleTogglePinRemittance(r.id)}
             columns={[
@@ -1248,10 +1313,11 @@ export const LogisticsCodView: React.FC<any> = () => {
             onResetFilters={() => setRemittanceSearchQuery('')}
             hasActiveFilters={remittanceSearchQuery.trim().length > 0}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {activeTab === 'driver_payroll' && (
+      {displayTab === 'driver_payroll' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <div>
@@ -1382,7 +1448,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {activeTab === 'operations' && (
+      {displayTab === 'operations' && (
         <LogisticsOperationsPanel
           language={language}
           shipments={shipments}
@@ -1405,6 +1471,7 @@ export const LogisticsCodView: React.FC<any> = () => {
           onAddTowingDispatch={addTowingDispatch}
         />
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

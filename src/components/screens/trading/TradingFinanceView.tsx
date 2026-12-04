@@ -31,7 +31,10 @@ import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWor
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -113,6 +116,8 @@ export const TradingFinanceView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const tabTransition = useTabTransition(financeMode, { kind: 'bead', enabled: isPhase2_5Enabled() });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
@@ -549,6 +554,7 @@ export const TradingFinanceView: React.FC = () => {
         <BeadTabs
           value={financeMode}
           onValueChange={(val) => setFinanceMode(val as 'receivables' | 'scf')}
+          onTransitionSettle={tabTransition.notifySettled}
           aria-label={isAr ? 'أقسام المالية' : isEn ? 'Finance Sections' : 'Sections Finance'}
           options={[
             {
@@ -564,7 +570,12 @@ export const TradingFinanceView: React.FC = () => {
         />
       )}
 
-      {isPhase2_5Enabled() && financeMode === 'scf' ? (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="finance_ledger" />}
+      >
+      {isPhase2_5Enabled() && tabTransition.settledTab === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="trading_commercial" />
       ) : (
         <>
@@ -737,6 +748,7 @@ export const TradingFinanceView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -747,11 +759,16 @@ export const TradingFinanceView: React.FC = () => {
           }}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<CommercialDocument>
           hideToolbar
           items={filteredInvoices}
           keyExtractor={(inv) => inv.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           defaultViewMode="list"
           columns={columns}
           sortBy={sortBy}
@@ -839,6 +856,7 @@ export const TradingFinanceView: React.FC = () => {
               : 'Toutes les factures sont soldées ou aucun résultat ne correspond à votre filtre.'
           }
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       {retentionDocs.length > 0 && (
@@ -907,6 +925,7 @@ export const TradingFinanceView: React.FC = () => {
       )}
         </>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback, useMemo } from 'react';
 import {
   Settings,
   Building2,
@@ -76,16 +76,60 @@ import { SkeletonSettingsView } from '../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, preloadTabModule } from '../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../ui/skeleton/TabTransitionPanel';
 import { SettingsTabSkeleton } from '../ui/skeleton/TabSkeletons';
-import { SettingsBusinessFiscalTab } from './settings/SettingsBusinessFiscalTab';
-import { SettingsFormulesTab } from './settings/SettingsFormulesTab';
-import { SettingsReferenceRatesTab } from './settings/SettingsReferenceRatesTab';
-import { AutoIdPeripheralsPod } from './settings/AutoIdPeripheralsPod';
-import { ReminderEngineWorkspace } from '../common/reminders/ReminderEngineWorkspace';
-import { DataImportWorkspace } from '../common/import/DataImportWorkspace';
-import { SecurityRbacWorkspace } from '../common/security/SecurityRbacWorkspace';
-import { PlatformGovernanceWorkspace } from '../common/platform/PlatformGovernanceWorkspace';
-import { PayrollMigrationDryRunPanel } from '../common/staff/PayrollMigrationDryRunPanel';
-import { NotificationsPwaTab } from './settings/NotificationsPwaTab';
+const loadSettingsBusinessFiscalTab = () => import('./settings/SettingsBusinessFiscalTab');
+const loadSettingsFormulesTab = () => import('./settings/SettingsFormulesTab');
+const loadSettingsReferenceRatesTab = () => import('./settings/SettingsReferenceRatesTab');
+const loadAutoIdPeripheralsPod = () => import('./settings/AutoIdPeripheralsPod');
+const loadReminderEngineWorkspace = () => import('../common/reminders/ReminderEngineWorkspace');
+const loadDataImportWorkspace = () => import('../common/import/DataImportWorkspace');
+const loadSecurityRbacWorkspace = () => import('../common/security/SecurityRbacWorkspace');
+const loadPlatformGovernanceWorkspace = () => import('../common/platform/PlatformGovernanceWorkspace');
+const loadPayrollMigrationDryRunPanel = () => import('../common/staff/PayrollMigrationDryRunPanel');
+const loadNotificationsPwaTab = () => import('./settings/NotificationsPwaTab');
+
+const SettingsBusinessFiscalTab = React.lazy(() =>
+  loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
+);
+const SettingsFormulesTab = React.lazy(() =>
+  loadSettingsFormulesTab().then((m) => ({ default: m.SettingsFormulesTab }))
+);
+const SettingsReferenceRatesTab = React.lazy(() =>
+  loadSettingsReferenceRatesTab().then((m) => ({ default: m.SettingsReferenceRatesTab }))
+);
+const AutoIdPeripheralsPod = React.lazy(() =>
+  loadAutoIdPeripheralsPod().then((m) => ({ default: m.AutoIdPeripheralsPod }))
+);
+const ReminderEngineWorkspace = React.lazy(() =>
+  loadReminderEngineWorkspace().then((m) => ({ default: m.ReminderEngineWorkspace }))
+);
+const DataImportWorkspace = React.lazy(() =>
+  loadDataImportWorkspace().then((m) => ({ default: m.DataImportWorkspace }))
+);
+const SecurityRbacWorkspace = React.lazy(() =>
+  loadSecurityRbacWorkspace().then((m) => ({ default: m.SecurityRbacWorkspace }))
+);
+const PlatformGovernanceWorkspace = React.lazy(() =>
+  loadPlatformGovernanceWorkspace().then((m) => ({ default: m.PlatformGovernanceWorkspace }))
+);
+const PayrollMigrationDryRunPanel = React.lazy(() =>
+  loadPayrollMigrationDryRunPanel().then((m) => ({ default: m.PayrollMigrationDryRunPanel }))
+);
+const NotificationsPwaTab = React.lazy(() =>
+  loadNotificationsPwaTab().then((m) => ({ default: m.NotificationsPwaTab }))
+);
+
+const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>>> = {
+  business_fiscal: loadSettingsBusinessFiscalTab,
+  formules: loadSettingsFormulesTab,
+  reference_rates: loadSettingsReferenceRatesTab,
+  reminders: loadReminderEngineWorkspace,
+  notifications_pwa: loadNotificationsPwaTab,
+  data_import: loadDataImportWorkspace,
+  security_rbac: loadSecurityRbacWorkspace,
+  platform_governance: loadPlatformGovernanceWorkspace,
+  cloud_backup: loadPayrollMigrationDryRunPanel,
+  branches_devices: loadAutoIdPeripheralsPod,
+};
 import {
   getEffectivePermissionContext,
   isLaw1807OnlySettingsRole,
@@ -335,6 +379,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     clearSettingsFocusSection,
     restoreSetupBanner,
   } = useAtriumActions();
+
+  const handleSettingsTabChange = useCallback(
+    (val: string) => {
+      setSettingsTab(val as SettingsTabId);
+    },
+    [setSettingsTab]
+  );
+
+  const handleSettingsTabHover = useCallback((val: string) => {
+    const loader = SETTINGS_TAB_LOADERS[val as SettingsTabId];
+    if (loader) preloadTabModule(loader);
+    if (val === 'business_fiscal') {
+      preloadTabModule(() => import('./settings/CardBrandingDefaultsPod'));
+    }
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
@@ -679,13 +738,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         return (
           <BeadTabs
             value={effectiveTab}
-            onValueChange={(val) => setSettingsTab(val as SettingsTabId)}
+            onValueChange={handleSettingsTabChange}
             onTransitionSettle={tabTransition.notifySettled}
-            onTabHover={(val) => {
-              if (val === 'business_fiscal') {
-                preloadTabModule(() => import('./settings/CardBrandingDefaultsPod'));
-              }
-            }}
+            onTabHover={handleSettingsTabHover}
             aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
             options={visibleTabs.map((tab) => ({
               value: tab.id,

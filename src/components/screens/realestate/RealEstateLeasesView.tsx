@@ -34,6 +34,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
@@ -97,6 +100,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
   const [frequencyFilter, setFrequencyFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -659,18 +663,24 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedLeases}
           columns={columns}
           keyExtractor={(l) => l.id}
           defaultViewMode="list"
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
           onBulkDelete={handleBulkDelete}
@@ -776,6 +786,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

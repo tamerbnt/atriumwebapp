@@ -33,6 +33,9 @@ import { TransportManifestPrintModal } from './TransportManifestPrintModal';
 import { CourierDischargeModal } from './CourierDischargeModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -90,6 +93,8 @@ export const LogisticsManifestsView: React.FC<any> = () => {
   const [filterStatus, setFilterStatus] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -754,18 +759,34 @@ export const LogisticsManifestsView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : viewTransition.activeTab === 'calendar'
+                  ? 'timeline'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<LogisticsManifest>
           hideToolbar
           items={sortedManifests}
           columns={columns}
           keyExtractor={(m) => m.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
           bulkSecondaryAction={{
@@ -877,6 +898,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
             },
           ]}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

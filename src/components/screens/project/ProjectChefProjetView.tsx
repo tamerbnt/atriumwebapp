@@ -78,6 +78,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
@@ -388,6 +391,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   const [purchaseSuccessMessage, setPurchaseSuccessMessage] = useState<string | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [sharePrintOrder, setSharePrintOrder] = useState<PMPrintOrder | null>(null);
+
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
+  const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented' });
+  const ordersViewTransition = useTabTransition(ordersViewMode, { kind: 'segmented' });
+  const batViewTransition = useTabTransition(batViewMode, { kind: 'segmented' });
+  const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented' });
 
   const selectedProject: PMProject | undefined = currentSelectedProject;
 
@@ -1507,6 +1517,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label="Project Chef de Projet Sections"
             options={[
               {
@@ -1570,7 +1581,38 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             ]}
           />
 
-          {activeTab === 'gantt' && (
+          <TabTransitionPanel
+            isSwitching={tabTransition.isSwitching}
+            revealKey={tabTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={
+                  activeTab === 'gantt'
+                    ? 'timeline'
+                    : activeTab === 'billing'
+                    ? 'finance_ledger'
+                    : activeTab === 'timesheets'
+                    ? 'collection_table'
+                    : activeTab === 'portfolio'
+                    ? 'collection_grid'
+                    : activeTab === 'catalog'
+                    ? catalogViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : activeTab === 'orders'
+                    ? ordersViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : activeTab === 'bat'
+                    ? batViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : 'split_workspace'
+                }
+              />
+            }
+          >
+          {displayTab === 'gantt' && (
             <ProjectGanttPanel
               projects={pmProjects}
               milestones={pmMilestones}
@@ -1581,7 +1623,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             />
           )}
 
-          {activeTab === 'billing' && (
+          {displayTab === 'billing' && (
             <ProjectBillingPortalPanel
               projects={pmProjects}
               milestones={pmMilestones}
@@ -1592,7 +1634,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             />
           )}
 
-          {activeTab === 'timesheets' && (
+          {displayTab === 'timesheets' && (
             <ProjectTimesheetsPanel
               accountId={account?.id || ''}
               branchId={currentBranch?.id || ''}
@@ -1608,7 +1650,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             />
           )}
 
-          {activeTab === 'portfolio' && (
+          {displayTab === 'portfolio' && (
             <div className="space-y-5">
               {selectedProjectProfitability && selectedProjectProfitability.alertLevel !== 'ok' && (
                 <div
@@ -1778,7 +1820,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             </div>
           )}
 
-          {activeTab === 'catalog' && (
+          {displayTab === 'catalog' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'كتالوج الدعائم والمواد POSM' : isEn ? 'POSM & Print Catalog' : 'Catalogue POSM & PLV'}
@@ -1805,6 +1847,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 onToggleFilterModal={() => setIsCatalogFilterOpen((p) => !p)}
                 viewMode={catalogViewMode}
                 onViewModeChange={setCatalogViewMode}
+                onViewTransitionSettle={catalogViewTransition.notifySettled}
                 activeChips={
                   catalogCategory !== 'all'
                     ? [{ key: 'cat', label: catalogCategory, onRemove: () => setCatalogCategory('all') }]
@@ -1816,12 +1859,17 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={catalogViewTransition.isSwitching}
+                revealKey={catalogViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={catalogViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMCollateralItem>
                 hideToolbar
                 items={filteredCatalog}
                 keyExtractor={(i) => i.id}
-                viewMode={catalogViewMode === 'list' ? 'list' : 'grid'}
-                defaultViewMode={catalogViewMode}
+                viewMode={catalogViewTransition.settledTab === 'list' ? 'list' : 'grid'}
+                defaultViewMode={catalogViewTransition.settledTab}
                 columns={catalogColumns}
                 openItemId={inspectedCatalog?.id || null}
                 onItemClick={(item, el) => {
@@ -1901,10 +1949,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'orders' && (
+          {displayTab === 'orders' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'سجل أوامر الطباعة' : isEn ? 'Print Orders Registry' : 'Registre Commandes Print'}
@@ -1931,6 +1980,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 onToggleFilterModal={() => setIsOrdersFilterOpen((p) => !p)}
                 viewMode={ordersViewMode}
                 onViewModeChange={setOrdersViewMode}
+                onViewTransitionSettle={ordersViewTransition.notifySettled}
                 onExport={handleExportOrdersCsv}
                 activeChips={
                   ordersStatusFilter !== 'all'
@@ -1949,12 +1999,17 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={ordersViewTransition.isSwitching}
+                revealKey={ordersViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={ordersViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMPrintOrder>
                 hideToolbar
                 items={sortedOrders}
                 keyExtractor={(o) => o.id}
-                viewMode={ordersViewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={ordersViewMode}
+                viewMode={ordersViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={ordersViewTransition.settledTab}
                 columns={orderColumns}
                 sortBy={ordersSortBy}
                 sortDirection={ordersSortDir}
@@ -2045,10 +2100,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'bat' && (
+          {displayTab === 'bat' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'مراجعة ملفات BAT' : isEn ? 'Artwork Proofing (BAT)' : 'Revue & Validation BAT'}
@@ -2085,6 +2141,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 onToggleFilterModal={() => setIsBatFilterOpen((p) => !p)}
                 viewMode={batViewMode}
                 onViewModeChange={setBatViewMode}
+                onViewTransitionSettle={batViewTransition.notifySettled}
                 activeChips={
                   batStatusFilter !== 'all'
                     ? [
@@ -2105,12 +2162,17 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={batViewTransition.isSwitching}
+                revealKey={batViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={batViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMBatDeliverable>
                 hideToolbar
                 items={filteredBats}
                 keyExtractor={(b) => b.id}
-                viewMode={batViewMode === 'list' ? 'list' : 'grid'}
-                defaultViewMode={batViewMode}
+                viewMode={batViewTransition.settledTab === 'list' ? 'list' : 'grid'}
+                defaultViewMode={batViewTransition.settledTab}
                 columns={batColumns}
                 selectedIds={selectedBatIds}
                 onSelectionChange={setSelectedBatIds}
@@ -2262,10 +2324,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   );
                 }}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'expenses' && (
+          {displayTab === 'expenses' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-7 space-y-4">
                 <ScreenCollectionToolbar
@@ -2279,13 +2342,19 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   }
                   viewMode={expenseViewMode}
                   onViewModeChange={setExpenseViewMode}
+                  onViewTransitionSettle={expenseViewTransition.notifySettled}
                 />
+                <TabTransitionPanel
+                  isSwitching={expenseViewTransition.isSwitching}
+                  revealKey={expenseViewTransition.revealKey}
+                  skeleton={<VerticalTabSkeleton preset={expenseViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+                >
                 <UniversalDataCollection<PMExpense>
                   hideToolbar
                   items={filteredProjectExpenses}
                   keyExtractor={(e) => e.id}
-                  viewMode={expenseViewMode === 'grid' ? 'grid' : 'list'}
-                  defaultViewMode={expenseViewMode}
+                  viewMode={expenseViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                  defaultViewMode={expenseViewTransition.settledTab}
                   columns={expenseColumns}
                   selectedIds={selectedExpenseIds}
                   onSelectionChange={setSelectedExpenseIds}
@@ -2358,6 +2427,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     );
                   }}
                 />
+                </TabTransitionPanel>
               </div>
 
               <div className="lg:col-span-5 sq-elev-card self-start">
@@ -2491,6 +2561,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               </div>
             </div>
           )}
+          </TabTransitionPanel>
         </div>
       </ScreenPod>
 

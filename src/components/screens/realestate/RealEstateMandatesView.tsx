@@ -29,6 +29,9 @@ import {
 import { runUndoBatch } from '../../../services/undoEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -75,6 +78,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
   const [listingFilter, setListingFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -557,17 +561,23 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedMandates}
           keyExtractor={(m) => m.id}
           defaultViewMode="list"
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           columns={columns}
           sortBy={sortBy}
           sortDirection={sortDir}
@@ -703,6 +713,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

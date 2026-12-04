@@ -31,6 +31,9 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export interface RealEstateTradeModesPanelProps {
   properties: RealEstateProperty[];
@@ -83,6 +86,8 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const [modeTab, setModeTab] = useState<'syndic' | 'vefa' | 'student' | 'vacation'>('syndic');
+  const tabTransition = useTabTransition(modeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
 
   // Syndic state
   const [bldgName, setBldgName] = useState('');
@@ -356,6 +361,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
             variant="compact"
             value={modeTab}
             onValueChange={(v) => setModeTab(v as typeof modeTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={L('Specialized Real Estate Trade Modes', 'Modes Métiers Spécialisés', 'أنماط النشاط العقاري المتخصصة')}
             options={tabs.map((tb) => ({
               value: tb.id,
@@ -365,7 +371,12 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
           />
         </div>
 
-        {modeTab === 'syndic' && (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching}
+          revealKey={tabTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="form_cards" />}
+        >
+        {displayTab === 'syndic' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <form onSubmit={handleCreateSyndicCall} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
               <h3 className="t-label font-semibold text-black dark:text-white">{L('Issue Tantièmes Fund Call', 'Appel de Fonds par Tantièmes', 'إصدار استدعاء أموال')}</h3>
@@ -420,7 +431,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
           </div>
         )}
 
-        {modeTab === 'vefa' && (
+        {displayTab === 'vefa' && (
           <form onSubmit={handleCreateVefaLot} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
             <h3 className="t-label font-semibold text-black dark:text-white">{L('VEFA Program Lot & 100% Milestone Guard', 'Lot VEFA & Échéancier 100% Loi 11-04', 'وحدة VEFA ومراحل الدفع')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -450,7 +461,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
           </form>
         )}
 
-        {modeTab === 'student' && (
+        {displayTab === 'student' && (
           <form onSubmit={handleSaveBed} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
             <h3 className="t-label font-semibold text-black dark:text-white">{L('Student Housing Bed & Semester Deposit', 'Lit Résidence Étudiante & Caution Semestrielle', 'أسرة الإقامة الطلابية')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -481,7 +492,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
           </form>
         )}
 
-        {modeTab === 'vacation' && (
+        {displayTab === 'vacation' && (
           <form onSubmit={handleSaveVacation} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
             <h3 className="t-label font-semibold text-black dark:text-white">{L('Vacation Rental Booking (Overlap Guarded)', 'Réservation Saisonnière (Contrôle Chevauchement)', 'الحجز الموسمي (منع التداخل)')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -517,6 +528,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
             )}
           </form>
         )}
+        </TabTransitionPanel>
       </div>
     </ScreenPod>
   );

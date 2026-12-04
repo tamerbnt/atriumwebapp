@@ -43,6 +43,9 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -119,10 +122,14 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   } = useGarageData();
 
   const [activePartsTab, setActivePartsTab] = useState<'catalog' | 'purchasing' | 'warranties'>('catalog');
+  const partsTabTransition = useTabTransition(activePartsTab, { kind: 'bead' });
+  const displayPartsTab = partsTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -779,6 +786,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       <BeadTabs
         value={activePartsTab}
         onValueChange={(v) => setActivePartsTab(v as 'catalog' | 'purchasing' | 'warranties')}
+        onTransitionSettle={partsTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام قطع الغيار' : isEn ? 'Parts Sections' : 'Sections Pièces & Achats'}
         options={[
           { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue', count: parts.length },
@@ -820,8 +828,23 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         }}
       />
 
-      {activePartsTab !== 'catalog' ? (
-        <AutoGaragePurchasingPanel mode={activePartsTab} language={language} />
+      <TabTransitionPanel
+        isSwitching={partsTabTransition.isSwitching}
+        revealKey={partsTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activePartsTab === 'catalog'
+                ? viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayPartsTab !== 'catalog' ? (
+        <AutoGaragePurchasingPanel mode={displayPartsTab} language={language} />
       ) : (
       <ScreenPod>
         <ScreenCollectionToolbar
@@ -847,19 +870,29 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={handleResetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedParts}
           columns={columns}
           keyExtractor={(p) => p.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode}
           sortBy={sortBy}
           sortDirection={sortDir}
           onSortChange={(field, dir) => {
@@ -962,8 +995,10 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             },
           ]}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

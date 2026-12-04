@@ -50,6 +50,9 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export const SettingsFormulesTab: React.FC = () => {
   const {
@@ -119,6 +122,8 @@ export const SettingsFormulesTab: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'archived'>('all');
+  const statusTransition = useTabTransition(statusFilter, { kind: 'segmented' });
+  const displayStatusFilter = statusTransition.settledTab;
   const [blockedArchiveTarget, setBlockedArchiveTarget] = useState<{
     id: string;
     name: string;
@@ -350,12 +355,12 @@ export const SettingsFormulesTab: React.FC = () => {
   const filteredPlans = useMemo(
     () =>
       plans.filter((p) => {
-        if (statusFilter === 'active' && !p.isActive) return false;
-        if (statusFilter === 'archived' && p.isActive) return false;
+        if (displayStatusFilter === 'active' && !p.isActive) return false;
+        if (displayStatusFilter === 'archived' && p.isActive) return false;
         if (!q) return true;
         return p.name.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
       }),
-    [plans, statusFilter, q]
+    [plans, displayStatusFilter, q]
   );
 
   const filteredServices = useMemo(
@@ -370,8 +375,8 @@ export const SettingsFormulesTab: React.FC = () => {
   const filteredFormules = useMemo(
     () =>
       currentCategoryFormules.filter((f) => {
-        if (statusFilter === 'active' && !f.isActive) return false;
-        if (statusFilter === 'archived' && f.isActive) return false;
+        if (displayStatusFilter === 'active' && !f.isActive) return false;
+        if (displayStatusFilter === 'archived' && f.isActive) return false;
         if (!q) return true;
         return (
           f.name.toLowerCase().includes(q) ||
@@ -379,7 +384,7 @@ export const SettingsFormulesTab: React.FC = () => {
           (f.description || '').toLowerCase().includes(q)
         );
       }),
-    [currentCategoryFormules, statusFilter, q]
+    [currentCategoryFormules, displayStatusFilter, q]
   );
 
   const titleText = isAr ? descriptor.titleAr : isFr ? descriptor.titleFr : descriptor.titleEn;
@@ -595,6 +600,7 @@ export const SettingsFormulesTab: React.FC = () => {
                 size="md"
                 value={statusFilter}
                 onValueChange={(val) => setStatusFilter(val as 'all' | 'active' | 'archived')}
+                onTransitionSettle={statusTransition.notifySettled}
                 aria-label={L('Status filter', 'Filtre statut', 'تصفية الحالة')}
                 options={[
                   { value: 'all', label: L('All', 'Toutes', 'الكل') },
@@ -606,6 +612,11 @@ export const SettingsFormulesTab: React.FC = () => {
           </div>
 
           {/* Items List */}
+          <TabTransitionPanel
+            isSwitching={statusTransition.isSwitching}
+            revealKey={statusTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset="collection_grid" />}
+          >
           <div className="flex flex-col gap-[var(--row-gap,8px)]">
             {descriptor.mode === 'gym_plans' &&
               (filteredPlans.length === 0 ? (
@@ -829,6 +840,7 @@ export const SettingsFormulesTab: React.FC = () => {
                 ))
               ))}
           </div>
+          </TabTransitionPanel>
         </div>
       </div>
 

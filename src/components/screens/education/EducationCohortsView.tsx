@@ -33,7 +33,10 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   KineticEmptyStateMotion,
   ScreenHeaderBar,
@@ -100,6 +103,8 @@ export const EducationCohortsView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [selectedCohort, setSelectedCohort] = useState<EduCohort | null>(null);
@@ -682,6 +687,7 @@ export const EducationCohortsView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -692,12 +698,21 @@ export const EducationCohortsView: React.FC = () => {
           }}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<EduCohort>
           hideToolbar
           items={sortedCohorts}
           keyExtractor={(c) => c.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={cohortColumns}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
           isOffline={networkMode === 'offline'}
@@ -789,6 +804,7 @@ export const EducationCohortsView: React.FC = () => {
           primaryActionLabel={t('edu_modal_add_cohort')}
           onAddFirstItem={() => setIsAddCohortModalOpen(true)}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

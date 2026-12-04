@@ -49,6 +49,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -134,10 +137,14 @@ export const ContractorSitesView: React.FC = () => {
   } = useContractorData();
 
   const [siteWorkspaceTab, setSiteWorkspaceTab] = useState<'sites' | 'tenders' | 'guarantees' | 'quick_trades'>('sites');
+  const siteTabTransition = useTabTransition(siteWorkspaceTab, { kind: 'bead' });
+  const displaySiteTab = siteTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1117,6 +1124,7 @@ export const ContractorSitesView: React.FC = () => {
       <BeadTabs
         value={siteWorkspaceTab}
         onValueChange={(v) => setSiteWorkspaceTab(v as typeof siteWorkspaceTab)}
+        onTransitionSettle={siteTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام المشاريع' : isEn ? 'Sites Sections' : 'Sections Chantiers'}
         options={[
           { value: 'sites', label: isAr ? 'الورشات والتكاليف' : isEn ? 'Sites & Costing' : 'Chantiers & Coûts', count: projects.length },
@@ -1126,7 +1134,22 @@ export const ContractorSitesView: React.FC = () => {
         ]}
       />
 
-      {siteWorkspaceTab === 'tenders' && (
+      <TabTransitionPanel
+        isSwitching={siteTabTransition.isSwitching}
+        revealKey={siteTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              siteWorkspaceTab === 'sites'
+                ? 'collection_table'
+                : siteWorkspaceTab === 'quick_trades'
+                ? 'collection_grid'
+                : 'split_workspace'
+            }
+          />
+        }
+      >
+      {displaySiteTab === 'tenders' && (
         <ScreenPod>
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
@@ -1206,7 +1229,7 @@ export const ContractorSitesView: React.FC = () => {
         </ScreenPod>
       )}
 
-      {siteWorkspaceTab === 'guarantees' && (
+      {displaySiteTab === 'guarantees' && (
         <ScreenPod>
           <div className="p-4 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1287,7 +1310,7 @@ export const ContractorSitesView: React.FC = () => {
         </ScreenPod>
       )}
 
-      {siteWorkspaceTab === 'quick_trades' && (
+      {displaySiteTab === 'quick_trades' && (
         <ScreenPod>
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
@@ -1344,7 +1367,7 @@ export const ContractorSitesView: React.FC = () => {
         </ScreenPod>
       )}
 
-      {siteWorkspaceTab === 'sites' && (
+      {displaySiteTab === 'sites' && (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
@@ -1379,18 +1402,28 @@ export const ContractorSitesView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<ContractorProject>
           hideToolbar
           items={sortedProjects}
           columns={columns}
           keyExtractor={(p) => p.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
           bulkSecondaryAction={{
@@ -1479,8 +1512,10 @@ export const ContractorSitesView: React.FC = () => {
             },
           ]}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

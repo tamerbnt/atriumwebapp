@@ -38,6 +38,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -106,6 +109,8 @@ export const FreelanceTimeTrackerView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [clientFilter, setClientFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1126,6 +1131,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           extraTrailingControls={
             unbilledLogs.length > 0 ? (
               <button
@@ -1203,12 +1209,25 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           </div>
         )}
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<TimeLogEntry>
           hideToolbar
           items={sortedLogs}
           keyExtractor={(entry) => entry.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={timeLogColumns}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
           isOffline={networkMode === 'offline'}
@@ -1258,6 +1277,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           primaryActionLabel={t('free_time_btn_manual', language)}
           onAddFirstItem={handleOpenManualModal}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

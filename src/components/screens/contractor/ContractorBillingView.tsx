@@ -41,7 +41,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { ContractorDecomptePrintModal } from './ContractorDecomptePrintModal';
 import { CacobatphDossierModal } from './CacobatphDossierModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -118,6 +121,11 @@ export const ContractorBillingView: React.FC<any> = () => {
   const [billingStatus, setBillingStatus] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, {
+    kind: 'segmented',
+    enabled: billingSection === 'dgps',
+  });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -947,6 +955,7 @@ export const ContractorBillingView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           extraTrailingControls={
             <div className="w-52">
@@ -961,13 +970,28 @@ export const ContractorBillingView: React.FC<any> = () => {
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : viewTransition.activeTab === 'calendar'
+                  ? 'timeline'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<ContractorDgp>
           hideToolbar
           items={sortedDgps}
           columns={columns}
           keyExtractor={(d) => d.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode}
           sortBy={sortBy}
           sortDirection={sortDir}
           onSortChange={(key, dir) => {
@@ -1008,6 +1032,7 @@ export const ContractorBillingView: React.FC<any> = () => {
           onResetFilters={resetAllFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
 

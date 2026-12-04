@@ -48,7 +48,10 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -123,6 +126,9 @@ export const TradingSalesView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const salesTabTransition = useTabTransition(salesMode, { kind: 'bead' });
+  const docTabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -204,7 +210,7 @@ export const TradingSalesView: React.FC = () => {
   const filteredDocs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return commercialDocs.filter((doc) => {
-      if (activeTab !== 'all' && doc.type !== activeTab) return false;
+      if (docTabTransition.settledTab !== 'all' && doc.type !== docTabTransition.settledTab) return false;
       if (statusFilter !== 'all' && doc.status !== statusFilter) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(doc, branchesById, currentBranch, language).name;
@@ -219,7 +225,7 @@ export const TradingSalesView: React.FC = () => {
       }
       return true;
     });
-  }, [commercialDocs, activeTab, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [commercialDocs, docTabTransition.settledTab, statusFilter, branchFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedDocs = useMemo(() => {
     return [...filteredDocs].sort((a, b) => {
@@ -739,6 +745,7 @@ export const TradingSalesView: React.FC = () => {
       <BeadTabs
         value={salesMode}
         onValueChange={(val) => setSalesMode(val as 'documents' | 'rounds')}
+        onTransitionSettle={salesTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام المبيعات' : isEn ? 'Sales Sections' : 'Sections Ventes'}
         options={[
           {
@@ -754,7 +761,12 @@ export const TradingSalesView: React.FC = () => {
         ]}
       />
 
-      {salesMode === 'rounds' ? (
+      <TabTransitionPanel
+        isSwitching={salesTabTransition.isSwitching}
+        revealKey={salesTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={salesMode === 'rounds' ? 'collection_table' : 'finance_ledger'} />}
+      >
+      {salesTabTransition.settledTab === 'rounds' ? (
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
@@ -887,6 +899,7 @@ export const TradingSalesView: React.FC = () => {
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val as TabKey)}
+            onTransitionSettle={docTabTransition.notifySettled}
             aria-label={t('trading_sales_docs_register', 'Registre des Ventes')}
             options={[
               { value: 'all', label: t('trading_doc_all', 'Toutes'), count: tabCounts.all },
@@ -913,6 +926,7 @@ export const TradingSalesView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -923,11 +937,16 @@ export const TradingSalesView: React.FC = () => {
           }}
         />
 
+        <TabTransitionPanel
+          isSwitching={docTabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${docTabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<CommercialDocument>
           hideToolbar
           items={sortedDocs}
           keyExtractor={(d) => d.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           defaultViewMode="list"
           columns={columns}
           sortBy={sortBy}
@@ -1122,6 +1141,7 @@ export const TradingSalesView: React.FC = () => {
               : 'Créez votre premier devis, bon de livraison ou facture fiscale.'
           }
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal
@@ -1266,7 +1286,7 @@ export const TradingSalesView: React.FC = () => {
         }}
       />
 
-      {salesMode === 'documents' && unifiedDocuments.length > 0 && (
+      {salesTabTransition.settledTab === 'documents' && unifiedDocuments.length > 0 && (
         <ScreenPod>
           <div className="flex items-center justify-between mb-3">
             <span className="t-label font-semibold text-black dark:text-white">
@@ -1328,6 +1348,7 @@ export const TradingSalesView: React.FC = () => {
       )}
         </>
       )}
+      </TabTransitionPanel>
 
       {/* Partial Conversion Modal */}
       <KineticModalShell

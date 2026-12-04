@@ -46,6 +46,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -135,7 +138,11 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
   const [clientTypeFilter, setClientTypeFilter] = useState<string>('All');
 
   const [displayMode, setDisplayMode] = useState<'kanban' | 'collection'>(isMechanicRole ? 'kanban' : 'collection');
+  const displayModeTransition = useTabTransition(displayMode, { kind: 'bead' });
+  const settledDisplayMode = displayModeTransition.settledTab;
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -967,6 +974,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
           <BeadTabs
             value={displayMode}
             onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
+            onTransitionSettle={displayModeTransition.notifySettled}
             aria-label="Garage View Mode"
             options={[
               {
@@ -1014,13 +1022,32 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={displayMode === 'collection'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={handleResetAllFilters}
         />
 
-        {displayMode === 'kanban' ? (
+        <TabTransitionPanel
+          isSwitching={
+            displayModeTransition.isSwitching ||
+            (settledDisplayMode === 'collection' && viewTransition.isSwitching)
+          }
+          revealKey={`${displayModeTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                displayMode === 'kanban'
+                  ? 'kanban'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {settledDisplayMode === 'kanban' ? (
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-start mt-4">
             {KANBAN_COLUMNS.map((col) => {
               const colOrders = sortedOrders.filter((o) => o.status === col.id);
@@ -1116,8 +1143,8 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             items={sortedOrders}
             columns={columns}
             keyExtractor={(o) => o.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             sortBy={sortBy}
             sortDirection={sortDir}
             onSortChange={(col, dir) => {
@@ -1222,6 +1249,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             ]}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

@@ -49,6 +49,9 @@ import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -147,6 +150,8 @@ export const AgricultureHarvestView: React.FC = () => {
   }, []);
 
   const [activeMode, setActiveMode] = useState<'tickets' | 'pointage' | 'stock'>('tickets');
+  const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
+  const displayMode = modeTransition.settledTab;
   const [stockSearch, setStockSearch] = useState('');
   const [newStockName, setNewStockName] = useState('');
   const [newStockCategory, setNewStockCategory] = useState<AgriStockItem['category']>('Engrais');
@@ -168,6 +173,8 @@ export const AgricultureHarvestView: React.FC = () => {
   const [filterParcel, setFilterParcel] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1167,6 +1174,7 @@ export const AgricultureHarvestView: React.FC = () => {
           <BeadTabs
             value={activeMode}
             onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock')}
+            onTransitionSettle={modeTransition.notifySettled}
             aria-label={isAr ? 'أقسام الجني' : 'Sections Récolte'}
             options={[
               {
@@ -1241,20 +1249,38 @@ export const AgricultureHarvestView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={activeMode === 'tickets'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
-        {activeMode === 'tickets' ? (
+        <TabTransitionPanel
+          isSwitching={modeTransition.isSwitching || (displayMode === 'tickets' && viewTransition.isSwitching)}
+          revealKey={`${modeTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                activeMode === 'pointage'
+                  ? 'collection_grid'
+                  : activeMode === 'stock'
+                  ? 'split_workspace'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {displayMode === 'tickets' ? (
           <UniversalDataCollection<AgriHarvestTicket>
             hideToolbar
             items={sortedTickets}
             columns={columns}
             keyExtractor={(t) => t.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
             bulkSecondaryAction={{
@@ -1529,7 +1555,7 @@ export const AgricultureHarvestView: React.FC = () => {
           </div>
         )}
 
-        {activeMode === 'stock' && (
+        {displayMode === 'stock' && (
           <div className="space-y-4">
             <div
               data-sq="card"
@@ -1754,6 +1780,7 @@ export const AgricultureHarvestView: React.FC = () => {
             )}
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

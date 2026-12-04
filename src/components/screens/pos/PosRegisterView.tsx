@@ -100,6 +100,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, useRetainedModalValue } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonPosRegister } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -236,6 +239,10 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   );
 
   const [activeTab, setActiveTab] = useState<'register' | 'parked' | 'floor_kds' | 'receipt_settings' | 'inventory'>(initialTab);
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.activeTab;
+  const subRoleTransition = useTabTransition(activePosSubRole, { kind: 'segment' });
+  const displaySubRole = subRoleTransition.activeTab;
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
@@ -259,6 +266,8 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   const [orderDiscountValue, setOrderDiscountValue] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [isCustomItemModalOpen, setIsCustomItemModalOpen] = useState(false);
@@ -1747,6 +1756,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
               size="sm"
               value={activePosSubRole}
               onValueChange={(val) => setActivePosSubRole(val as PosSubRole)}
+              onTransitionSettle={subRoleTransition.notifySettled}
               options={[
                 { value: 'waiter', label: isAr ? 'نادل' : isEn ? 'Waiter' : 'Serveur' },
                 { value: 'cashier', label: isAr ? 'كاشير' : isEn ? 'Cashier' : 'Caissier' },
@@ -1780,6 +1790,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
       <BeadTabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as any)}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label="POS Register Mode Tabs"
         options={[
           {
@@ -1840,7 +1851,26 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         }}
       />
 
-      {activeTab === 'register' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'register'
+                ? 'kiosk'
+                : activeTab === 'floor_kds'
+                ? 'kanban'
+                : activeTab === 'receipt_settings'
+                ? 'form_cards'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayTab === 'register' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 xl:col-span-8 space-y-4">
             <ScreenPod>
@@ -1900,11 +1930,17 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                 onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
                 viewMode={viewMode}
                 onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+                onViewTransitionSettle={viewTransition.notifySettled}
                 onExport={handleExportInventoryCSV}
                 activeChips={activeChips}
                 onResetAllFilters={handleResetFilters}
               />
 
+              <TabTransitionPanel
+                isSwitching={viewTransition.isSwitching}
+                revealKey={viewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               {products.length === 0 ? (
                 <KineticEmptyStateMotion motionKey="pos-reg-inv-empty">
                   <EmptyState
@@ -1920,7 +1956,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                   items={sortedInventory}
                   keyExtractor={(p) => p.id}
                   defaultViewMode="grid"
-                  viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+                  viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
                   hideToolbar
                   openItemId={inspectingProduct?.id ?? null}
                   columns={registerProductColumns}
@@ -2011,6 +2047,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
                   ]}
                 />
               )}
+              </TabTransitionPanel>
             </ScreenPod>
           </div>
 
@@ -2332,11 +2369,16 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         </div>
       )}
 
-      {activeTab === 'floor_kds' && (
+      {displayTab === 'floor_kds' && (
+        <TabTransitionPanel
+          isSwitching={subRoleTransition.isSwitching}
+          revealKey={subRoleTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="kanban" />}
+        >
         <PosTablesKdsPanel
           floorTables={posFloorTables}
           kitchenOrders={posKitchenOrders}
-          activeSubRole={activePosSubRole}
+          activeSubRole={displaySubRole}
           selectedTableId={selectedTableId}
           onSelectTableForRegister={handleSelectTableForRegister}
           onUpsertFloorTable={upsertPosFloorTable}
@@ -2349,9 +2391,10 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
           }}
           onVoidKitchenOrder={voidPosKitchenOrder}
         />
+        </TabTransitionPanel>
       )}
 
-      {activeTab === 'parked' && (
+      {displayTab === 'parked' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={t('shop_held_orders_title', { count: parkedOrders.length })}
@@ -2362,13 +2405,19 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
             searchPlaceholder="Rechercher ticket en pause..."
             viewMode={viewMode}
             onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+          >
           <UniversalDataCollection<ParkedOrder>
             items={parkedOrders}
             keyExtractor={(po) => po.id}
             defaultViewMode="list"
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             hideToolbar
             openItemId={inspectingParked?.id ?? null}
             columns={parkedOrderColumns}
@@ -2442,10 +2491,11 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
             emptyTitle={t('shop_no_held_title')}
             emptyDescription={t('shop_no_held_desc')}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {activeTab === 'inventory' && (
+      {displayTab === 'inventory' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={isAr ? 'المخزون السريع' : 'Inventaire Rapide'}
@@ -2463,6 +2513,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
             onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
             viewMode={viewMode}
             onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={handleExportInventoryCSV}
             extraTrailingControls={
               <AtriumButton variant="primary" size="sm" onClick={handleOpenAddProduct} icon={<Plus size={14} />}>
@@ -2472,11 +2523,16 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
             activeChips={activeChips}
             onResetAllFilters={handleResetFilters}
           />
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+          >
           <UniversalDataCollection<Product>
             items={sortedInventory}
             keyExtractor={(p) => p.id}
             defaultViewMode="list"
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             hideToolbar
             columns={productColumns}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -2578,6 +2634,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
             primaryActionLabel={t('shop_add_product')}
             onAddFirstItem={handleOpenAddProduct}
           />
+          </TabTransitionPanel>
           {stockMovements.length > 0 && (
             <div
               data-sq="card"
@@ -2621,7 +2678,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         </ScreenPod>
       )}
 
-      {activeTab === 'receipt_settings' && (
+      {displayTab === 'receipt_settings' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
@@ -2896,6 +2953,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
           </div>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

@@ -35,9 +35,16 @@ import {
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { AccessRestrictedView } from '../../common/AccessRestrictedView';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export const MembershipStaffView: React.FC<any> = () => {
   const foundation = useStaffFoundation({ category: 'membership_session' });
+  const subTabTransition = useTabTransition(foundation.activeSubTab, { kind: 'bead' });
+  const displaySubTab = subTabTransition.settledTab;
+  const viewTransition = useTabTransition(foundation.viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const { isAr, isEn, language } = foundation;
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);
   const branchesById = useMemo(() => buildBranchesByIdMap(foundation.branches), [foundation.branches]);
@@ -366,6 +373,7 @@ export const MembershipStaffView: React.FC<any> = () => {
       <BeadTabs
         value={foundation.activeSubTab}
         onValueChange={(val) => foundation.setActiveSubTab(val as any)}
+        onTransitionSettle={subTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام الموظفين' : isEn ? 'Staff Sections' : 'Sections Équipe'}
         options={[
           {
@@ -397,7 +405,24 @@ export const MembershipStaffView: React.FC<any> = () => {
         ]}
       />
 
-      {foundation.activeSubTab === 'directory' && (
+      <TabTransitionPanel
+        isSwitching={subTabTransition.isSwitching}
+        revealKey={subTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              foundation.activeSubTab === 'payroll'
+                ? 'finance_ledger'
+                : foundation.activeSubTab === 'attendance'
+                ? 'checklist_audit'
+                : foundation.viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displaySubTab === 'directory' && (
         <ScreenPod>
           <StaffActionToolbar
             title={
@@ -413,6 +438,7 @@ export const MembershipStaffView: React.FC<any> = () => {
             onStatusFilterChange={foundation.setStatusFilter}
             viewMode={foundation.viewMode}
             onViewModeChange={foundation.setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onOpenCreate={foundation.handleOpenCreate}
             onOpenPointage={() => foundation.setIsPointageScannerOpen(true)}
             canCreate={foundation.canCreate}
@@ -435,6 +461,15 @@ export const MembershipStaffView: React.FC<any> = () => {
             frozenCount={foundation.frozenCount}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={foundation.viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             items={foundation.filteredStaff}
             columns={columns}
@@ -442,7 +477,7 @@ export const MembershipStaffView: React.FC<any> = () => {
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
             keyExtractor={(item) => item.id}
-            viewMode={foundation.viewMode}
+            viewMode={displayViewMode}
             hideToolbar
             openItemId={foundation.isDrawerOpen ? foundation.drawerStaff?.id ?? null : null}
             selectedIds={foundation.selectedStaffIds}
@@ -478,10 +513,11 @@ export const MembershipStaffView: React.FC<any> = () => {
               },
             ]}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {foundation.activeSubTab === 'attendance' && (
+      {displaySubTab === 'attendance' && (
         <ScreenPod>
           <StaffAttendanceSubView
             staffList={foundation.facilityStaff}
@@ -495,7 +531,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {foundation.activeSubTab === 'payroll' && (
+      {displaySubTab === 'payroll' && (
         <div className="space-y-6 pb-16">
           <ScreenPod>
             <StaffPayrollSubView
@@ -524,7 +560,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         </div>
       )}
 
-      {foundation.activeSubTab === 'history' && (
+      {displaySubTab === 'history' && (
         <ScreenPod>
           <StaffHistorySubView
             staffList={foundation.facilityStaff}
@@ -535,6 +571,7 @@ export const MembershipStaffView: React.FC<any> = () => {
           />
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <StaffInspectorDrawer
         staff={foundation.drawerStaff}

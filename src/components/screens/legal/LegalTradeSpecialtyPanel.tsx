@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { showToast } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
 import {
@@ -100,6 +103,8 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
       ? 'carpa'
       : 'bailiff';
   const [tab, setTab] = useState<'g50' | 'bailiff' | 'arbitration' | 'carpa'>(defaultTab);
+  const tabTransition = useTabTransition(tab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
 
   // G50 Multi-client book form
   const [g50ClientName, setG50ClientName] = useState('');
@@ -318,6 +323,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
             variant="compact"
             value={tab}
             onValueChange={(val) => setTab(val as typeof tab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={language === 'ar' ? 'التخصصات القانونية' : 'Spécialités Juridiques'}
             options={[
               { value: 'g50', icon: <Calculator size={13} />, label: t('legal_depth_tab_g50', language) },
@@ -337,7 +343,16 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
       </div>
 
-      {tab === 'g50' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={tab === 'carpa' ? 'split_workspace' : 'form_cards'}
+          />
+        }
+      >
+      {displayTab === 'g50' && (
         <div className="space-y-4">
           <form onSubmit={handleSaveG50} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <input
@@ -450,7 +465,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
       )}
 
-      {tab === 'bailiff' && (
+      {displayTab === 'bailiff' && (
         <div className="space-y-4">
           <form onSubmit={handleSaveBailiffAct} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <select
@@ -545,7 +560,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
       )}
 
-      {tab === 'arbitration' && (
+      {displayTab === 'arbitration' && (
         <div className="space-y-4">
           <form onSubmit={handleSaveArbitration} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
             <input
@@ -645,7 +660,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
         </div>
       )}
 
-      {tab === 'carpa' && (
+      {displayTab === 'carpa' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* CARPA Bank Statement Reconciliation & Escrow PIN Hash Setup */}
           <div className="space-y-3">
@@ -779,6 +794,7 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
           </div>
         </div>
       )}
+      </TabTransitionPanel>
     </div>
   );
 };

@@ -18,6 +18,9 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { EmptyState } from '../../../atrium/components/EmptyState';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 const HAMMAM_CABINS = [
   { id: 'Hammam Émeraude', label: 'Hammam Émeraude', defaultCap: 6 },
@@ -47,6 +50,8 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
   const isEn = language === 'en';
 
   const [cabinFilter, setCabinFilter] = useState('All');
+  const cabinTransition = useTabTransition(cabinFilter, { kind: 'segmented' });
+  const displayCabinFilter = cabinTransition.settledTab;
   const [cabinName, setCabinName] = useState(HAMMAM_CABINS[0].id);
   const [genderBlock, setGenderBlock] = useState<HammamGenderBlock>('women');
   const [selectedClientId, setSelectedClientId] = useState('');
@@ -90,8 +95,8 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
   );
 
   const filteredSessions = useMemo(
-    () => hammamSessions.filter((s) => cabinFilter === 'All' || s.cabinName === cabinFilter),
-    [hammamSessions, cabinFilter]
+    () => hammamSessions.filter((s) => displayCabinFilter === 'All' || s.cabinName === displayCabinFilter),
+    [hammamSessions, displayCabinFilter]
   );
 
   const handleToggleAddon = (addonId: string) => {
@@ -414,6 +419,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
             size="sm"
             value={cabinFilter}
             onValueChange={setCabinFilter}
+            onTransitionSettle={cabinTransition.notifySettled}
             aria-label={isEn ? 'Filter cabin' : 'Filtrer cabine'}
             options={[
               { value: 'All', label: isEn ? 'All' : 'Toutes' },
@@ -422,6 +428,11 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
           />
         </div>
 
+        <TabTransitionPanel
+          isSwitching={cabinTransition.isSwitching}
+          revealKey={cabinTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset="collection_grid" />}
+        >
         {filteredSessions.length === 0 ? (
           <EmptyState
             variant="compact"
@@ -510,6 +521,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
             ))}
           </div>
         )}
+        </TabTransitionPanel>
       </div>
     </div>
   );

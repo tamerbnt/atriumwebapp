@@ -50,7 +50,10 @@ import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -134,6 +137,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
     const [branchFilter, setBranchFilter] = useState('All');
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+    const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+    const displayViewMode = viewTransition.settledTab;
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [sortBy, setSortBy] = useState('name');
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -839,11 +844,21 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
             viewMode={viewMode}
             onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={handleExportCSV}
             activeChips={activeChips}
             onResetAllFilters={handleResetFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<Member>
             items={sortedClients}
             columns={columns}
@@ -851,7 +866,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
             keyExtractor={(c) => c.id}
-            viewMode={viewMode}
+            viewMode={displayViewMode}
             hideToolbar
             openItemId={inspectingClient?.id ?? null}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -911,6 +926,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             onResetFilters={handleResetFilters}
             hasActiveFilters={hasActiveAdvancedFilters || segmentFilter !== 'all' || searchQuery.trim().length > 0}
           />
+          </TabTransitionPanel>
         </ScreenPod>
 
         <KineticFilterModal

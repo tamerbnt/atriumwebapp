@@ -68,6 +68,9 @@ import {
   SkeletonTable,
 } from '../../ui/skeleton/StructuralSkeletons';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition, preloadTabModule } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import {
   selectCurrentBranchFromState,
@@ -99,15 +102,34 @@ import { isWebsiteScopedToInboxOnly } from '../../../utils/routePermissions';
 import { centimesToDzd } from '../../../utils/money';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { WebsitePreviewStudio } from './WebsitePreviewStudio';
+const loadWebsitePreviewStudio = () => import('./WebsitePreviewStudio');
+const loadWebsiteMembershipInscriptionsPanel = () => import('./WebsiteMembershipInscriptionsPanel');
+const loadWebsiteEducationAdmissionsPanel = () => import('./WebsiteEducationAdmissionsPanel');
+const loadWebsiteProjectTalentSignupPanel = () => import('./WebsiteProjectTalentSignupPanel');
+
+const WebsitePreviewStudio = React.lazy(() =>
+  loadWebsitePreviewStudio().then((m) => ({ default: m.WebsitePreviewStudio }))
+);
 import {
   CatalogItemSlideOverInspector,
   PreviewSlideOverInspector,
   SubmissionSlideOverInspector,
 } from './WebsiteSlideOverInspectors';
-import { WebsiteMembershipInscriptionsPanel } from './WebsiteMembershipInscriptionsPanel';
-import { WebsiteEducationAdmissionsPanel } from './WebsiteEducationAdmissionsPanel';
-import { WebsiteProjectTalentSignupPanel } from './WebsiteProjectTalentSignupPanel';
+const WebsiteMembershipInscriptionsPanel = React.lazy(() =>
+  loadWebsiteMembershipInscriptionsPanel().then((m) => ({
+    default: m.WebsiteMembershipInscriptionsPanel,
+  }))
+);
+const WebsiteEducationAdmissionsPanel = React.lazy(() =>
+  loadWebsiteEducationAdmissionsPanel().then((m) => ({
+    default: m.WebsiteEducationAdmissionsPanel,
+  }))
+);
+const WebsiteProjectTalentSignupPanel = React.lazy(() =>
+  loadWebsiteProjectTalentSignupPanel().then((m) => ({
+    default: m.WebsiteProjectTalentSignupPanel,
+  }))
+);
 import type {
   BusinessCategory,
   BusinessSiteRecord,
@@ -249,6 +271,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   // Core state
   const [activeTab, setActiveTab] = useState<WebsiteTabId>(isScopedInboxOnly ? 'inbox' : 'overview');
   const [inboxOfferingFilter, setInboxOfferingFilter] = useState<string>('all');
+  const inboxOfferingTransition = useTabTransition(inboxOfferingFilter, { kind: 'segmented' });
+  const displayInboxOffering = inboxOfferingTransition.settledTab;
   const [site, setSite] = useState<BusinessSiteRecord | null>(null);
   const [submissions, setSubmissions] = useState<SiteSubmissionRecord[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -272,6 +296,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   }, [isScopedInboxOnly, activeTab, websitePreferredTab, websitePreferredInboxType]);
 
   const effectiveTab: WebsiteTabId = isScopedInboxOnly ? 'inbox' : activeTab;
+  const tabTransition = useTabTransition(effectiveTab, {
+    kind: 'bead',
+    resetKey: isScopedInboxOnly,
+  });
+  const displayTab = tabTransition.settledTab;
 
   // Inbox collection state (Membership Clients parity)
   const [inboxSearch, setInboxSearch] = useState('');
@@ -281,6 +310,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [deliveryFilter, setDeliveryFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [inboxViewMode, setInboxViewMode] = useState<'list' | 'grid'>('list');
+  const inboxViewTransition = useTabTransition(inboxViewMode, { kind: 'segmented' });
+  const displayInboxViewMode = inboxViewTransition.settledTab;
   const [inboxSortBy, setInboxSortBy] = useState<string>('date');
   const [inboxSortDir, setInboxSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedSubmissionIds, setSelectedSubmissionIds] = useState<Set<string>>(() => new Set());
@@ -294,6 +325,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [catalogSourceFilter, setCatalogSourceFilter] = useState<string>('all');
   const [catalogStockFilter, setCatalogStockFilter] = useState<string>('all');
   const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid'>('list');
+  const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented' });
+  const displayCatalogViewMode = catalogViewTransition.settledTab;
   const [catalogSortBy, setCatalogSortBy] = useState<string>('title');
   const [catalogSortDir, setCatalogSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedCatalogIds, setSelectedCatalogIds] = useState<Set<string>>(() => new Set());
@@ -973,28 +1006,28 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
   const filteredInboxCatalogItems = useMemo(() => {
     if (!site) return [];
-    if (inboxOfferingFilter === 'services') {
+    if (displayInboxOffering === 'services') {
       return site.catalogItems.filter(
         (c) => c.itemKind === 'service' || c.sourceTable === 'services'
       );
     }
-    if (inboxOfferingFilter === 'products') {
+    if (displayInboxOffering === 'products') {
       return site.catalogItems.filter(
         (c) => c.itemKind === 'product' || c.sourceTable === 'products'
       );
     }
-    if (inboxOfferingFilter === 'courses') {
+    if (displayInboxOffering === 'courses') {
       return site.catalogItems.filter(
         (c) => c.itemKind === 'course' || c.sourceTable === 'edu_courses'
       );
     }
-    if (inboxOfferingFilter === 'materials') {
+    if (displayInboxOffering === 'materials') {
       return site.catalogItems.filter(
         (c) => c.sourceTable === 'products' || c.itemKind === 'product' || c.itemKind === 'service'
       );
     }
     return [];
-  }, [site, inboxOfferingFilter]);
+  }, [site, displayInboxOffering]);
 
   const filteredSubmissions = useMemo(() => {
     const q = deferredInboxSearch.trim().toLowerCase();
@@ -1003,23 +1036,23 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       if (kindFilter !== 'all' && s.kind !== kindFilter) return false;
       if (deliveryFilter !== 'all' && s.deliveryMode !== deliveryFilter) return false;
       if (paymentFilter !== 'all' && s.paymentMethod !== paymentFilter) return false;
-      if (supportsInscriptionsMerge && inboxOfferingFilter !== 'all' && inboxOfferingFilter !== 'web') {
+      if (supportsInscriptionsMerge && displayInboxOffering !== 'all' && displayInboxOffering !== 'web') {
         const payloadType = (s.payload as Record<string, unknown> | undefined)?.signupType;
-        if (inboxOfferingFilter === 'services') {
+        if (displayInboxOffering === 'services') {
           if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'services')) return false;
-        } else if (inboxOfferingFilter === 'products') {
+        } else if (displayInboxOffering === 'products') {
           if (s.kind !== 'order' && !s.items.some((i) => i.sourceTable === 'products')) return false;
-        } else if (inboxOfferingFilter === 'plans') {
+        } else if (displayInboxOffering === 'plans') {
           if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'gym_plans') && s.kind !== 'callback') {
             return false;
           }
-        } else if (inboxOfferingFilter === 'courses') {
+        } else if (displayInboxOffering === 'courses') {
           if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'edu_courses')) return false;
-        } else if (inboxOfferingFilter === 'talents') {
+        } else if (displayInboxOffering === 'talents') {
           if (payloadType !== 'talent' && s.kind !== 'callback') return false;
-        } else if (inboxOfferingFilter === 'briefs') {
+        } else if (displayInboxOffering === 'briefs') {
           if (payloadType === 'talent') return false;
-        } else if (inboxOfferingFilter === 'materials') {
+        } else if (displayInboxOffering === 'materials') {
           if (
             s.kind !== 'quote' &&
             s.kind !== 'order' &&
@@ -1052,7 +1085,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     deliveryFilter,
     paymentFilter,
     supportsInscriptionsMerge,
-    inboxOfferingFilter,
+    displayInboxOffering,
     inboxSortBy,
     inboxSortDir,
   ]);
@@ -1607,6 +1640,16 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
             value={effectiveTab}
             onValueChange={(v) => setActiveTab(v as WebsiteTabId)}
+            onTransitionSettle={tabTransition.notifySettled}
+            onTabHover={(v) => {
+              if (v === 'overview' || v === 'design') {
+                preloadTabModule(loadWebsitePreviewStudio);
+              } else if (v === 'inbox') {
+                preloadTabModule(loadWebsiteMembershipInscriptionsPanel);
+                preloadTabModule(loadWebsiteEducationAdmissionsPanel);
+                preloadTabModule(loadWebsiteProjectTalentSignupPanel);
+              }
+            }}
             options={[
               {
                 value: 'overview',
@@ -1659,6 +1702,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           </span>
         </div>
       )}
+      </TabTransitionPanel>
 
       {!isScopedInboxOnly && hasUnpublishedChanges && site.status === 'published' && (
         <div
@@ -1758,8 +1802,13 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         }
       />
 
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<WebsiteStudioTabSkeleton tab={tabTransition.activeTab} />}
+      >
       {/* 3. TAB 1: OVERVIEW & LINK (CREATIVE PREVIEW STUDIO + QR POD) */}
-      {effectiveTab === 'overview' && (
+      {displayTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           <div className="lg:col-span-2">
             <WebsitePreviewStudio
@@ -1933,7 +1982,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       )}
 
       {/* 4. TAB 2: DESIGN & FR/AR + LIVE SIDE-BY-SIDE STUDIO */}
-      {effectiveTab === 'design' && (
+      {displayTab === 'design' && (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
           <ScreenPod className="gap-4">
             <div className="flex items-center justify-between px-1">
@@ -2170,7 +2219,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       )}
 
       {/* 5. TAB 3: CATALOG & PHOTO SHOWCASE (100% KINETIC STAGE PARITY) */}
-      {effectiveTab === 'catalog' && (
+      {displayTab === 'catalog' && (
         <div className="flex flex-col gap-5">
           <ScreenPod podRole="list">
             <ScreenCollectionToolbar
@@ -2198,6 +2247,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               onToggleFilterModal={() => setIsCatalogFilterModalOpen((p) => !p)}
               viewMode={catalogViewMode}
               onViewModeChange={(m) => setCatalogViewMode(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={catalogViewTransition.notifySettled}
               showViewToggle
               onExport={handleExportCatalogCsv}
               activeChips={catalogFilterChips}
@@ -2236,13 +2286,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               sections={catalogFilterSections}
             />
 
-            {mountStage ? (
+            {catalogViewTransition.isSwitching ? (
+              <WebsiteStudioTabSkeleton tab="catalog" />
+            ) : mountStage ? (
               <KineticCollectionStage<SiteCatalogItem>
                 items={filteredCatalog}
                 keyExtractor={extractCatalogItemId}
                 columns={catalogColumns}
                 getRowData={getCatalogRowData}
-                viewMode={catalogViewMode}
+                viewMode={displayCatalogViewMode}
                 filterKey={`${catalogVisFilter}|${catalogSourceFilter}|${catalogStockFilter}|${deferredCatalogSearch}|${catalogSortBy}|${catalogSortDir}`}
                 expandedIds={expandedCatalogIds}
                 selectedIds={selectedCatalogIds}
@@ -2510,7 +2562,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       )}
 
       {/* 6. TAB 4: BOITE DEMANDES & INSCRIPTIONS / INBOX */}
-      {effectiveTab === 'inbox' && (
+      {displayTab === 'inbox' && (
         <div className="space-y-5">
           {supportsInscriptionsMerge && inboxOfferingOptions.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -2519,6 +2571,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   size="md"
                   value={inboxOfferingFilter}
                   onValueChange={setInboxOfferingFilter}
+                  onTransitionSettle={inboxOfferingTransition.notifySettled}
                   options={inboxOfferingOptions}
                   aria-label={L('Filter Requests & Offerings', 'Filtrer par type d’offre', 'تصفية حسب النوع')}
                 />
@@ -2537,21 +2590,26 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             </div>
           )}
 
+          <TabTransitionPanel
+            isSwitching={inboxOfferingTransition.isSwitching}
+            revealKey={inboxOfferingTransition.revealKey}
+            skeleton={<WebsiteStudioTabSkeleton subTab="catalog" />}
+          >
           {/* Offering Breakdown Pod when user picks Services / Products / Courses / Equipment */}
           {supportsInscriptionsMerge &&
-            (inboxOfferingFilter === 'services' ||
-              inboxOfferingFilter === 'products' ||
-              inboxOfferingFilter === 'courses' ||
-              inboxOfferingFilter === 'materials') && (
+            (displayInboxOffering === 'services' ||
+              displayInboxOffering === 'products' ||
+              displayInboxOffering === 'courses' ||
+              displayInboxOffering === 'materials') && (
               <ScreenPod>
                 <div className="flex items-center justify-between gap-2 px-1">
                   <div>
                     <h3 className="t-pod text-[var(--text-1)] dark:text-white">
-                      {inboxOfferingFilter === 'services'
+                      {displayInboxOffering === 'services'
                         ? L('Published Services & Coaching', 'Services & Coaching en ligne', 'الخدمات وبرامج التدريب')
-                        : inboxOfferingFilter === 'products'
+                        : displayInboxOffering === 'products'
                         ? L('Products & Gear Offerings', 'Produits & Matériel en vitrine', 'المنتجات والمعدات')
-                        : inboxOfferingFilter === 'courses'
+                        : displayInboxOffering === 'courses'
                         ? L('Courses & Training Programs', 'Cours & Formations publiés', 'الدورات والتكوينات')
                         : L('Equipment & Activation Gear (PLV)', 'Matériel & Équipements PLV', 'المعدات والتجهيزات')}
                     </h3>
@@ -2637,19 +2695,20 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
           {/* Integrated Vertical Inscriptions Panels */}
           {category === 'membership_session' &&
-            (inboxOfferingFilter === 'all' || inboxOfferingFilter === 'plans') && (
+            (displayInboxOffering === 'all' || displayInboxOffering === 'plans') && (
               <WebsiteMembershipInscriptionsPanel onAddLead={onAddLead} />
             )}
 
           {category === 'education_cohort' &&
-            (inboxOfferingFilter === 'all' || inboxOfferingFilter === 'admissions') && (
+            (displayInboxOffering === 'all' || displayInboxOffering === 'admissions') && (
               <WebsiteEducationAdmissionsPanel />
             )}
 
           {category === 'project_milestone' &&
-            (inboxOfferingFilter === 'all' || inboxOfferingFilter === 'talents') && (
+            (displayInboxOffering === 'all' || displayInboxOffering === 'talents') && (
               <WebsiteProjectTalentSignupPanel />
             )}
+          </TabTransitionPanel>
 
           {/* Website Online Submissions Inbox */}
           <ScreenPod podRole="list">
@@ -2689,6 +2748,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               onToggleFilterModal={() => setIsInboxFilterModalOpen((p) => !p)}
               viewMode={inboxViewMode}
               onViewModeChange={(m) => setInboxViewMode(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={inboxViewTransition.notifySettled}
               showViewToggle
               onExport={handleExportInboxCsv}
               activeChips={inboxFilterChips}
@@ -2718,13 +2778,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               sections={inboxFilterSections}
             />
 
-            {mountStage ? (
+            {inboxViewTransition.isSwitching ? (
+              <WebsiteStudioTabSkeleton tab="inbox" />
+            ) : mountStage ? (
               <KineticCollectionStage<SiteSubmissionRecord>
                 items={filteredSubmissions}
                 keyExtractor={extractSubmissionId}
                 columns={inboxColumns}
                 getRowData={getSubmissionRowData}
-                viewMode={inboxViewMode}
+                viewMode={displayInboxViewMode}
                 filterKey={`${inboxOfferingFilter}|${statusFilter}|${kindFilter}|${deliveryFilter}|${paymentFilter}|${deferredInboxSearch}|${inboxSortBy}|${inboxSortDir}`}
                 expandedIds={expandedSubmissionIds}
                 selectedIds={selectedSubmissionIds}
@@ -2902,7 +2964,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       )}
 
       {/* 7. TAB 5: ANALYTICS STUDIO */}
-      {effectiveTab === 'analytics' && (
+      {displayTab === 'analytics' && (
         <div className="flex flex-col gap-4">
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">

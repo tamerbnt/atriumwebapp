@@ -18,7 +18,10 @@ import { StaffInspectorDrawer } from '../StaffInspectorDrawer';
 import { StaffMember, BusinessCategory } from '../../../types/index';
 import { useStaffFoundation } from './useStaffFoundation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { formatMoney } from '../../../utils/rules';
 import { AccessRestrictedView } from '../AccessRestrictedView';
 import {
@@ -76,6 +79,9 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
     isLoading: foundation.isSyncing || foundation.networkMode === 'force_skeleton',
     hasCachedData: foundation.facilityStaff.length > 0,
   });
+
+  const viewTransition = useTabTransition(foundation.viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const getStaffStatusMeta = useCallback(
     (status?: string): { label: string; variant: KineticRowData['statusVariant'] } => {
@@ -344,6 +350,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           onStatusFilterChange={foundation.setStatusFilter}
           viewMode={foundation.viewMode}
           onViewModeChange={foundation.setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onOpenCreate={foundation.handleOpenCreate}
           onOpenPointage={() => foundation.setIsPointageScannerOpen(true)}
           canCreate={foundation.canCreate}
@@ -366,11 +373,20 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
           frozenCount={foundation.frozenCount}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection
           data={foundation.filteredStaff}
           columns={columns}
           keyExtractor={(item) => item.id}
-          viewMode={foundation.viewMode}
+          viewMode={displayViewMode}
           hideToolbar
           openItemId={foundation.isDrawerOpen ? foundation.drawerStaff?.id ?? null : null}
           selectedIds={foundation.selectedStaffIds}
@@ -419,6 +435,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
             },
           ]}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <StaffInspectorDrawer

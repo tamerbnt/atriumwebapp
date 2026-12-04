@@ -32,6 +32,9 @@ import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -96,13 +99,19 @@ export const MedicalQueueView: React.FC<any> = () => {
   } = useMedicalData();
 
   const [activeSubView, setActiveSubView] = useState<'queue' | 'agenda'>('queue');
+  const subViewTransition = useTabTransition(activeSubView, { kind: 'bead' });
+  const displaySubView = subViewTransition.settledTab;
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [urgencyFilter, setUrgencyFilter] = useState<string>('All');
   const [displayLayout, setDisplayLayout] = useState<'collection' | 'visual_queue'>('collection');
+  const layoutTransition = useTabTransition(displayLayout, { kind: 'bead' });
+  const settledDisplayLayout = layoutTransition.settledTab;
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -556,6 +565,7 @@ export const MedicalQueueView: React.FC<any> = () => {
       <BeadTabs
         value={activeSubView}
         onValueChange={(val) => setActiveSubView(val as 'queue' | 'agenda')}
+        onTransitionSettle={subViewTransition.notifySettled}
         aria-label={isAr ? 'أقسام الانتظار' : 'Sections Attente'}
         options={[
           {
@@ -571,7 +581,22 @@ export const MedicalQueueView: React.FC<any> = () => {
         ]}
       />
 
-      {activeSubView === 'agenda' ? (
+      <TabTransitionPanel
+        isSwitching={subViewTransition.isSwitching}
+        revealKey={subViewTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSubView === 'agenda'
+                ? 'scheduler'
+                : displayLayout === 'visual_queue' || viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displaySubView === 'agenda' ? (
         <MedicalAgendaView />
       ) : (
         <>
@@ -615,6 +640,7 @@ export const MedicalQueueView: React.FC<any> = () => {
               <BeadTabs
                 value={displayLayout}
                 onValueChange={(val) => setDisplayLayout(val as 'collection' | 'visual_queue')}
+                onTransitionSettle={layoutTransition.notifySettled}
                 aria-label={isAr ? 'طريقة عرض قائمة الانتظار' : 'Affichage File de Triage'}
                 options={[
                   {
@@ -670,19 +696,36 @@ export const MedicalQueueView: React.FC<any> = () => {
               onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
+              onViewTransitionSettle={viewTransition.notifySettled}
               showViewToggle={displayLayout === 'collection'}
               onExport={handleExportCsv}
               activeChips={activeChips}
               onResetAllFilters={handleResetFilters}
             />
 
-            {displayLayout === 'collection' ? (
+            <TabTransitionPanel
+              isSwitching={
+                layoutTransition.isSwitching ||
+                (settledDisplayLayout === 'collection' && viewTransition.isSwitching)
+              }
+              revealKey={`${layoutTransition.revealKey}-${viewTransition.revealKey}`}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={
+                    displayLayout === 'visual_queue' || viewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                  }
+                />
+              }
+            >
+            {settledDisplayLayout === 'collection' ? (
               <UniversalDataCollection
                 hideToolbar
                 items={sortedConsultations}
                 keyExtractor={(c) => c.id}
-                viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+                viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
                 columns={columns}
                 sortBy={sortBy}
                 sortDirection={sortDir}
@@ -891,6 +934,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                 ))}
               </div>
             )}
+            </TabTransitionPanel>
           </ScreenPod>
 
           <KineticFilterModal
@@ -1152,6 +1196,7 @@ export const MedicalQueueView: React.FC<any> = () => {
           />
         </>
       )}
+      </TabTransitionPanel>
 
       <MedicalConsultationModal
         isOpen={isConsultModalOpen}

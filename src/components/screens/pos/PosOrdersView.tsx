@@ -60,6 +60,9 @@ import { LabelInput } from '../../ui/LabelInput';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -151,6 +154,8 @@ export const PosOrdersView: React.FC = () => {
 
   const isOpticalTrade = currentBusinessConfig.onboardingContext?.selectedTradeId === 'trade_optical_store';
   const [activeSubTab, setActiveSubTab] = useState<'sales' | 'parked' | 'carnet' | 'optical'>('sales');
+  const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
+  const displaySubTab = subTabTransition.activeTab;
   const [saleToVoidWithPin, setSaleToVoidWithPin] = useState<Sale | null>(null);
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7days' | 'month'>('all');
   const [tenderFilter, setTenderFilter] = useState<string>('all');
@@ -158,6 +163,8 @@ export const PosOrdersView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -829,6 +836,7 @@ export const PosOrdersView: React.FC = () => {
       <BeadTabs
         value={activeSubTab}
         onValueChange={(val) => setActiveSubTab(val as 'sales' | 'parked' | 'carnet' | 'optical')}
+        onTransitionSettle={subTabTransition.notifySettled}
         aria-label="Orders Mode Switcher"
         options={[
           {
@@ -897,9 +905,26 @@ export const PosOrdersView: React.FC = () => {
         }}
       />
 
-      {activeSubTab === 'carnet' || activeSubTab === 'optical' ? (
+      <TabTransitionPanel
+        isSwitching={subTabTransition.isSwitching}
+        revealKey={subTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSubTab === 'carnet'
+                ? 'finance_ledger'
+                : activeSubTab === 'optical'
+                ? 'form_cards'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displaySubTab === 'carnet' || displaySubTab === 'optical' ? (
         <PosCarnetOpticalPanel
-          mode={activeSubTab}
+          mode={displaySubTab}
           entries={posCustomerCreditEntries}
           prescriptions={posOpticalPrescriptions}
           members={members}
@@ -910,12 +935,12 @@ export const PosOrdersView: React.FC = () => {
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            activeSubTab === 'sales'
+            displaySubTab === 'sales'
               ? isAr ? 'سجل تذاكر المبيعات' : isEn ? 'Sales Ledger' : 'Grand Livre des Encaissements'
               : isAr ? 'التذاكر المعلقة' : isEn ? 'Parked Carts' : 'Paniers Mis en Pause'
           }
           liveRegionText={
-            activeSubTab === 'sales'
+            displaySubTab === 'sales'
               ? `${sortedSales.length} tickets`
               : `${sortedParkedOrders.length} tickets en pause`
           }
@@ -923,7 +948,7 @@ export const PosOrdersView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={isAr ? 'بحث برقم الوصل، الزبون أو الفرع...' : 'Filtrer N° ticket, client, branche...'}
-          statusOptions={activeSubTab === 'sales' ? statusOptions : undefined}
+          statusOptions={displaySubTab === 'sales' ? statusOptions : undefined}
           statusValue={statusFilter}
           onStatusChange={(val) => setStatusFilter(val as SalesStatusFilter)}
           hasActiveAdvancedFilters={hasActiveAdvancedFilters}
@@ -933,17 +958,23 @@ export const PosOrdersView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
-        {activeSubTab === 'sales' ? (
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
+        {displaySubTab === 'sales' ? (
           <UniversalDataCollection<Sale>
             items={sortedSales}
             columns={salesColumns}
             keyExtractor={(s) => s.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             defaultViewMode="list"
             hideToolbar
             openItemId={inspectingSale?.id ?? null}
@@ -1212,7 +1243,7 @@ export const PosOrdersView: React.FC = () => {
             items={sortedParkedOrders}
             columns={parkedColumns}
             keyExtractor={(po) => po.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             defaultViewMode="list"
             hideToolbar
             openItemId={inspectingParked?.id ?? null}
@@ -1339,8 +1370,10 @@ export const PosOrdersView: React.FC = () => {
             emptyDescription={isAr ? 'جميع الطلبات تمت معالجتها.' : 'Tous les encaissements ont été finalisés.'}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

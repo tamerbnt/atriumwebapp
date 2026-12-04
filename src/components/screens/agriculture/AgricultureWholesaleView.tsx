@@ -31,7 +31,10 @@ import { useAgricultureData } from './agricultureData';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -94,6 +97,8 @@ export const AgricultureWholesaleView: React.FC = () => {
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -914,18 +919,34 @@ export const AgricultureWholesaleView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : viewTransition.activeTab === 'calendar'
+                  ? 'timeline'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<AgriHarvestTicket>
           hideToolbar
           items={sortedTickets}
           columns={columns}
           keyExtractor={(t) => t.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode}
           selectedIds={selectedIds}
           onSelectionChange={setSelectedIds}
           bulkSecondaryAction={{
@@ -1009,6 +1030,7 @@ export const AgricultureWholesaleView: React.FC = () => {
             ];
           }}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

@@ -48,7 +48,10 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -141,6 +144,9 @@ export const VenueInventoryView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
+  const tabTransition = useTabTransition(activeWorkspaceTab, { kind: 'bead' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayTab = tabTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -854,6 +860,7 @@ export const VenueInventoryView: React.FC = () => {
       <BeadTabs
         value={activeWorkspaceTab}
         onValueChange={(v) => setActiveWorkspaceTab(v as typeof activeWorkspaceTab)}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label={isAr ? 'أقسام الأصول' : isFr ? 'Modes de location' : 'Rental workspace modes'}
         options={[
           { value: 'catalog', label: t('venue_depth_tab_catalog') },
@@ -864,7 +871,24 @@ export const VenueInventoryView: React.FC = () => {
         ]}
       />
 
-      {activeWorkspaceTab === 'catalog' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeWorkspaceTab === 'catalog'
+                ? viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : activeWorkspaceTab === 'rules'
+                ? 'form_cards'
+                : 'collection_grid'
+            }
+          />
+        }
+      >
+      {displayTab === 'catalog' && (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
@@ -900,17 +924,23 @@ export const VenueInventoryView: React.FC = () => {
           onViewModeChange={(m: 'list' | 'grid' | 'calendar') => {
             if (m === 'list' || m === 'grid') setViewMode(m);
           }}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           onExport={handleExportUnitsCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<RentableUnit>
           hideToolbar
           items={sortedUnits}
           keyExtractor={(u) => u.id}
-          viewMode={viewMode}
+          viewMode={viewTransition.settledTab}
           defaultViewMode="grid"
           columns={unitColumns}
           sortBy={unitSortBy}
@@ -1099,10 +1129,11 @@ export const VenueInventoryView: React.FC = () => {
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
 
-      {activeWorkspaceTab === 'fleet' && (() => {
+      {displayTab === 'fleet' && (() => {
         const vehicleUnits = rentableUnits.filter((u) => resolveUnitRentalMode(u) === 'vehicle');
         const alerts = evaluateVehicleFleetAlerts(rentableUnits);
         return (
@@ -1249,7 +1280,7 @@ export const VenueInventoryView: React.FC = () => {
         );
       })()}
 
-      {activeWorkspaceTab === 'gear' && (() => {
+      {displayTab === 'gear' && (() => {
         const gearUnits = rentableUnits.filter((u) => resolveUnitRentalMode(u) === 'gear');
         return (
           <ScreenPod>
@@ -1321,7 +1352,7 @@ export const VenueInventoryView: React.FC = () => {
         );
       })()}
 
-      {activeWorkspaceTab === 'coworking' && (
+      {displayTab === 'coworking' && (
         <ScreenPod>
           <div className="p-6 space-y-6 pb-16">
             <h3 className="t-pod font-semibold text-black dark:text-white">
@@ -1408,8 +1439,9 @@ export const VenueInventoryView: React.FC = () => {
           </div>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
-      {activeWorkspaceTab === 'rules' && (
+      {displayTab === 'rules' && (
         <ScreenPod>
           <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pb-16">
             <div className="space-y-4">

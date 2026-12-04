@@ -34,7 +34,10 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCalendarTimeline } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -96,6 +99,8 @@ export const VenueTimelineView: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('calendar');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -839,7 +844,7 @@ export const VenueTimelineView: React.FC = () => {
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            viewMode === 'calendar'
+            displayViewMode === 'calendar'
               ? isAr
                 ? 'الجدول الزمني للقاعات'
                 : isFr
@@ -851,7 +856,7 @@ export const VenueTimelineView: React.FC = () => {
               ? 'Liste des Sessions'
               : 'Scheduled Sessions'
           }
-          liveRegionText={`${viewMode === 'calendar' ? filteredUnits.length : sortedBookings.length}`}
+          liveRegionText={`${displayViewMode === 'calendar' ? filteredUnits.length : sortedBookings.length}`}
           language={language}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -874,6 +879,7 @@ export const VenueTimelineView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={(m: 'list' | 'grid' | 'calendar') => setViewMode(m)}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           showCalendarToggle
           onExport={handleExportTimelineCSV}
@@ -881,11 +887,26 @@ export const VenueTimelineView: React.FC = () => {
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewMode === 'calendar'
+                  ? 'timeline'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<RentalBooking>
           hideToolbar
           items={sortedBookings}
           keyExtractor={(b) => b.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           defaultViewMode="calendar"
           renderCalendarView={renderCalendarMatrix}
           columns={timelineColumns}
@@ -1018,6 +1039,7 @@ export const VenueTimelineView: React.FC = () => {
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

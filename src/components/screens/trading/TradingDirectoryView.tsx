@@ -33,7 +33,10 @@ import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   KineticEmptyStateMotion,
@@ -96,6 +99,9 @@ export const TradingDirectoryView: React.FC = () => {
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const tabTransition = useTabTransition(mode, { kind: 'bead' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayMode = tabTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('company');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -666,6 +672,7 @@ export const TradingDirectoryView: React.FC = () => {
               setSelectedEntity(null);
               setSelectedEntityIds(new Set<string>());
             }}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={t('trading_directory_sections', isAr ? 'أقسام الدليل' : isEn ? 'Directory Sections' : 'Sections annuaire')}
             options={[
               { value: 'clients', label: isAr ? 'العملاء' : 'Clients', count: b2bClients.length },
@@ -676,12 +683,12 @@ export const TradingDirectoryView: React.FC = () => {
 
         <ScreenCollectionToolbar
           title={
-            mode === 'clients'
+            displayMode === 'clients'
               ? t('trading_directory_clients_title', 'Portefeuille Clients')
               : t('trading_directory_suppliers_title', 'Fournisseurs Référencés')
           }
           liveRegionText={
-            mode === 'clients' ? `${filteredClients.length} clients` : `${filteredSuppliers.length} fournisseurs`
+            displayMode === 'clients' ? `${filteredClients.length} clients` : `${filteredSuppliers.length} fournisseurs`
           }
           language={language}
           searchQuery={searchQuery}
@@ -696,6 +703,7 @@ export const TradingDirectoryView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -705,12 +713,17 @@ export const TradingDirectoryView: React.FC = () => {
           }}
         />
 
-        {mode === 'clients' ? (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
+        {displayMode === 'clients' ? (
           <UniversalDataCollection<B2bClient>
             hideToolbar
             items={filteredClients}
             keyExtractor={(c) => c.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
             defaultViewMode="list"
             columns={clientColumns}
             sortBy={sortBy}
@@ -905,7 +918,7 @@ export const TradingDirectoryView: React.FC = () => {
             hideToolbar
             items={filteredSuppliers}
             keyExtractor={(s) => s.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
             defaultViewMode="list"
             columns={supplierColumns}
             selectedIds={selectedEntityIds}
@@ -1069,6 +1082,7 @@ export const TradingDirectoryView: React.FC = () => {
             emptyDescription={isAr ? 'أضف أول مورد.' : 'Ajoutez votre premier fournisseur.'}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

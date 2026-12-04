@@ -20,6 +20,9 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 interface MedicalLabViewerModalProps {
   isOpen: boolean;
@@ -36,6 +39,11 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 	const patient = useRetainedModalValue(isOpen ? rawPatient : null);
 	const patientLabs = patient ? labRecords.filter((l: any) => l.patientId === patient.id) : [];
 	const [activeTab, setActiveTab] = React.useState("list");
+	const tabTransition = useTabTransition(activeTab, {
+		kind: "bead",
+		resetKey: `${isOpen}-${rawPatient?.id ?? ""}`,
+	});
+	const displayTab = tabTransition.settledTab;
 	const [testCategory, setTestCategory] = React.useState("Biochimie Sanguine");
 	const [doctorId, setDoctorId] = React.useState(practitioners[0]?.id || "");
 	const [glycemieVal, setGlycemieVal] = React.useState("1.15");
@@ -132,6 +140,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
   variant="compact"
   value={activeTab}
   onChange={setActiveTab}
+  onTransitionSettle={tabTransition.notifySettled}
   aria-label="Sections du bilan"
   options={[
     { value: "list", label: "Bilans", count: patientLabs.length },
@@ -140,7 +149,12 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 />
 </div>
 <div className="p-6 overflow-y-auto flex-1">
-{activeTab === "list" ? patientLabs.length > 0 ? /* @__PURE__ */ <div className="space-y-4">
+<TabTransitionPanel
+  isSwitching={tabTransition.isSwitching}
+  revealKey={tabTransition.revealKey}
+  skeleton={<VerticalTabSkeleton preset={activeTab === "create" ? "form_cards" : "collection_table"} />}
+>
+{displayTab === "list" ? patientLabs.length > 0 ? /* @__PURE__ */ <div className="space-y-4">
 {patientLabs.map((lab: any) => /* @__PURE__ */ <div key={lab.id} data-sq="card" data-sq-border="solid" className="p-5 bg-[#F3EDE7] dark:bg-[#191716] space-y-3">
 <div className="flex items-center justify-between">
 <div className="flex items-center gap-2">
@@ -243,6 +257,7 @@ Rapport d'Imagerie (
 <Button tone="accent" size={40} type="submit" leading={<CheckCircle2 size={16} />}>Enregistrer le Bilan</Button>
 </div>
 </form>}
+</TabTransitionPanel>
 </div>
 				</div>
 			)}

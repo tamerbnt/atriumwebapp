@@ -39,7 +39,10 @@ import { LabelTextarea } from '../../ui/LabelTextarea';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -123,6 +126,7 @@ export const VenueRentersView: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -684,17 +688,23 @@ export const VenueRentersView: React.FC = () => {
           onViewModeChange={(m: 'list' | 'grid' | 'calendar') => {
             if (m === 'list' || m === 'grid') setViewMode(m);
           }}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<RentalRenter>
           hideToolbar
           items={sortedRenters}
           keyExtractor={(r) => r.id}
-          viewMode={viewMode}
+          viewMode={viewTransition.settledTab}
           defaultViewMode="list"
           columns={renterColumns}
           sortBy={renterSortBy}
@@ -833,6 +843,7 @@ export const VenueRentersView: React.FC = () => {
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

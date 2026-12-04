@@ -29,6 +29,9 @@ import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -97,6 +100,8 @@ export const LegalMattersView: React.FC<any> = () => {
   const [kpiStatusFilter, setKpiStatusFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1081,18 +1086,34 @@ export const LegalMattersView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : viewTransition.activeTab === 'calendar'
+                  ? 'timeline'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         {isNotary ? (
           <UniversalDataCollection<NotaryDeed>
             hideToolbar
             items={filteredDeeds}
             keyExtractor={(d) => d.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={notaryColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1144,8 +1165,8 @@ export const LegalMattersView: React.FC<any> = () => {
             hideToolbar
             items={filteredMatters}
             keyExtractor={(m) => m.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={matterColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1220,6 +1241,7 @@ export const LegalMattersView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

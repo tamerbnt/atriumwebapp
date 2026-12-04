@@ -43,6 +43,9 @@ import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import {
   ScreenHeaderBar,
@@ -247,6 +250,12 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
   const [staffingViewMode, setStaffingViewMode] = useState<'list' | 'grid' | 'calendar'>('grid');
   const [inspectedTalent, setInspectedTalent] = useState<PMTalent | null>(null);
   const [talentOpenerEl, setTalentOpenerEl] = useState<HTMLElement | null>(null);
+
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
+  const missionsViewTransition = useTabTransition(missionsViewMode, { kind: 'segmented' });
+  const attendanceViewTransition = useTabTransition(attendanceViewMode, { kind: 'segmented' });
+  const staffingViewTransition = useTabTransition(staffingViewMode, { kind: 'segmented' });
 
   const selectedMission = useMemo(
     () => pmMissions.find((m) => m.id === selectedMissionId) || pmMissions[0],
@@ -1040,6 +1049,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label="Project Superviseur Sub-Tabs"
             options={[
               {
@@ -1064,7 +1074,30 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
             ]}
           />
 
-          {activeTab === 'missions' && (
+          <TabTransitionPanel
+            isSwitching={tabTransition.isSwitching}
+            revealKey={tabTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={
+                  activeTab === 'missions'
+                    ? missionsViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : activeTab === 'attendance'
+                    ? attendanceViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : activeTab === 'staffing'
+                    ? staffingViewMode === 'grid'
+                      ? 'collection_grid'
+                      : 'collection_table'
+                    : 'form_cards'
+                }
+              />
+            }
+          >
+          {displayTab === 'missions' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'جدول المهام الميدانية' : isEn ? 'Field Missions Registry' : 'Registre des Missions Terrain'}
@@ -1091,6 +1124,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 onToggleFilterModal={() => setIsMissionsFilterOpen((p) => !p)}
                 viewMode={missionsViewMode}
                 onViewModeChange={setMissionsViewMode}
+                onViewTransitionSettle={missionsViewTransition.notifySettled}
                 onExport={handleExportMissionsCsv}
                 activeChips={
                   wilayaFilter !== 'all'
@@ -1103,12 +1137,17 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={missionsViewTransition.isSwitching}
+                revealKey={missionsViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={missionsViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMMission>
                 hideToolbar
                 items={filteredMissions}
                 keyExtractor={(m) => m.id}
-                viewMode={missionsViewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={missionsViewMode}
+                viewMode={missionsViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={missionsViewTransition.settledTab}
                 columns={missionColumns}
                 selectedIds={selectedMissionIds}
                 onSelectionChange={setSelectedMissionIds}
@@ -1190,10 +1229,11 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'attendance' && (
+          {displayTab === 'attendance' && (
             <div className="space-y-4">
               <div className="sq-elev-card">
                 <div
@@ -1294,18 +1334,24 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 onToggleFilterModal={() => setIsAttendanceFilterOpen((p) => !p)}
                 viewMode={attendanceViewMode}
                 onViewModeChange={setAttendanceViewMode}
+                onViewTransitionSettle={attendanceViewTransition.notifySettled}
                 onResetAllFilters={() => {
                   setAttendanceSearch('');
                   setAttendanceStatusFilter('all');
                 }}
               />
 
+              <TabTransitionPanel
+                isSwitching={attendanceViewTransition.isSwitching}
+                revealKey={attendanceViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={attendanceViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMAttendance>
                 hideToolbar
                 items={filteredAttendances}
                 keyExtractor={(a) => a.id}
-                viewMode={attendanceViewMode === 'grid' ? 'grid' : 'list'}
-                defaultViewMode={attendanceViewMode}
+                viewMode={attendanceViewTransition.settledTab === 'grid' ? 'grid' : 'list'}
+                defaultViewMode={attendanceViewTransition.settledTab}
                 columns={attendanceColumns}
                 selectedIds={selectedAttendanceIds}
                 onSelectionChange={setSelectedAttendanceIds}
@@ -1413,10 +1459,11 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'staffing' && (
+          {displayTab === 'staffing' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
                 title={isAr ? 'دليل المنشطين' : isEn ? 'Field Promoters Directory' : 'Répertoire des Animateurs'}
@@ -1439,14 +1486,20 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 onStatusChange={(val) => setRequireVehicle(val === 'vehicle')}
                 viewMode={staffingViewMode}
                 onViewModeChange={setStaffingViewMode}
+                onViewTransitionSettle={staffingViewTransition.notifySettled}
               />
 
+              <TabTransitionPanel
+                isSwitching={staffingViewTransition.isSwitching}
+                revealKey={staffingViewTransition.revealKey}
+                skeleton={<VerticalTabSkeleton preset={staffingViewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+              >
               <UniversalDataCollection<PMTalent>
                 hideToolbar
                 items={filteredTalents}
                 keyExtractor={(tal) => tal.id}
-                viewMode={staffingViewMode === 'list' ? 'list' : 'grid'}
-                defaultViewMode={staffingViewMode}
+                viewMode={staffingViewTransition.settledTab === 'list' ? 'list' : 'grid'}
+                defaultViewMode={staffingViewTransition.settledTab}
                 columns={talentColumns}
                 openItemId={inspectedTalent?.id || null}
                 onItemClick={(tal, el) => {
@@ -1506,10 +1559,11 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   </div>
                 )}
               />
+              </TabTransitionPanel>
             </div>
           )}
 
-          {activeTab === 'expense' && (
+          {displayTab === 'expense' && (
             <div className="sq-elev-card max-w-xl mx-auto">
               <div
                 data-sq="card"
@@ -1628,6 +1682,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
               </div>
             </div>
           )}
+          </TabTransitionPanel>
         </div>
       </ScreenPod>
 

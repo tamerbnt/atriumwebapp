@@ -46,6 +46,9 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonFinanceAudit } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -182,6 +185,8 @@ export const PosFinanceView: React.FC = () => {
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -887,15 +892,21 @@ export const PosFinanceView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportExpensesCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<PosExpense>
           items={sortedExpenses}
           keyExtractor={(e) => e.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           defaultViewMode="list"
           hideToolbar
           openItemId={inspectingExpense?.id ?? null}
@@ -1009,6 +1020,7 @@ export const PosFinanceView: React.FC = () => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || methodFilter !== 'all' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

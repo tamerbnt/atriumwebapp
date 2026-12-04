@@ -46,6 +46,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -127,6 +130,10 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
   const [listingFilter, setListingFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+
+  const tabTransition = useTabTransition(workspaceMode, { kind: 'bead' });
+  const displayMode = tabTransition.settledTab;
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -710,6 +717,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
       <BeadTabs
         value={workspaceMode}
         onValueChange={(v) => setWorkspaceMode(v as 'portfolio' | 'matching' | 'pipeline' | 'maintenance' | 'trades')}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label={isAr ? 'أقسام العقارات' : isEn ? 'Real Estate Sections' : 'Sections Immobilier'}
         options={[
           { value: 'portfolio', label: isAr ? 'محفظة العقارات' : isEn ? 'Portfolio' : 'Portefeuille Biens' },
@@ -720,7 +728,28 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         ]}
       />
 
-      {workspaceMode === 'matching' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              workspaceMode === 'portfolio'
+                ? viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : workspaceMode === 'matching'
+                ? 'split_workspace'
+                : workspaceMode === 'pipeline'
+                ? 'kanban'
+                : workspaceMode === 'maintenance'
+                ? 'collection_table'
+                : 'form_cards'
+            }
+          />
+        }
+      >
+      {displayMode === 'matching' && (
         <RealEstateBuyerMatchPanel
           properties={properties}
           buyers={buyers}
@@ -728,7 +757,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         />
       )}
 
-      {workspaceMode === 'pipeline' && (
+      {displayMode === 'pipeline' && (
         <RealEstateSalesPipelinePanel
           saleDeals={saleDeals}
           properties={properties}
@@ -739,7 +768,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         />
       )}
 
-      {workspaceMode === 'maintenance' && (
+      {displayMode === 'maintenance' && (
         <RealEstateMaintenancePanel
           tickets={maintenanceTickets}
           properties={properties}
@@ -750,7 +779,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         />
       )}
 
-      {workspaceMode === 'trades' && (
+      {displayMode === 'trades' && (
         <RealEstateTradeModesPanel
           properties={properties}
           syndicBuildings={syndicBuildings}
@@ -770,7 +799,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         />
       )}
 
-      {workspaceMode === 'portfolio' && (
+      {displayMode === 'portfolio' && (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={isAr ? 'دليل العقارات' : isEn ? 'Property Portfolio' : 'Inventaire Immobilier'}
@@ -793,17 +822,23 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedProperties}
           keyExtractor={(p) => p.id}
           defaultViewMode="list"
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           columns={columns}
           sortBy={sortBy}
           sortDirection={sortDir}
@@ -896,8 +931,10 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

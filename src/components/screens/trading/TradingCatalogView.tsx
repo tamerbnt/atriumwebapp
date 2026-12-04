@@ -26,7 +26,10 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -101,6 +104,9 @@ export const TradingCatalogView: React.FC = () => {
   const [tvaFilter, setTvaFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayTab = tabTransition.settledTab;
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -198,8 +204,8 @@ export const TradingCatalogView: React.FC = () => {
         p.category?.toLowerCase().includes('service') ||
         p.category?.toLowerCase().includes('prestation') ||
         p.unit === 'forfait';
-      if (activeTab === 'services' && !isSrv) return false;
-      if (activeTab === 'products' && isSrv) return false;
+      if (displayTab === 'services' && !isSrv) return false;
+      if (displayTab === 'products' && isSrv) return false;
       if (branchFilter !== 'All') {
         const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
         if (bName !== branchFilter) return false;
@@ -218,7 +224,7 @@ export const TradingCatalogView: React.FC = () => {
       }
       return true;
     });
-  }, [products, activeTab, branchFilter, tvaFilter, searchQuery, branchesById, currentBranch, language]);
+  }, [products, displayTab, branchFilter, tvaFilter, searchQuery, branchesById, currentBranch, language]);
 
   const sortedItems = useMemo(() => {
     return [...filteredItems].sort((a, b) => {
@@ -518,7 +524,7 @@ export const TradingCatalogView: React.FC = () => {
           </span>
         ),
       },
-      ...(activeTab === 'products'
+      ...(displayTab === 'products'
         ? [
             {
               key: 'stock',
@@ -570,7 +576,7 @@ export const TradingCatalogView: React.FC = () => {
         ),
       },
     ],
-    [activeTab, isAr, isEn, branchesById, currentBranch, language, t, handleEdit, deleteProduct, selectedProduct?.id]
+    [displayTab, isAr, isEn, branchesById, currentBranch, language, t, handleEdit, deleteProduct, selectedProduct?.id]
   );
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
@@ -664,6 +670,7 @@ export const TradingCatalogView: React.FC = () => {
           <BeadTabs
             value={activeTab}
             onValueChange={(val) => setActiveTab(val as CatalogTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={t('trading_catalog_sections', isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
             options={[
               { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
@@ -675,14 +682,14 @@ export const TradingCatalogView: React.FC = () => {
 
         <ScreenCollectionToolbar
           title={
-            activeTab === 'pricelists'
+            displayTab === 'pricelists'
               ? t('trading_catalog_pricelists_title', isAr ? 'قوائم الأسعار والخصومات' : isEn ? 'Tier Price Lists' : 'Grilles Tarifaires & Paliers')
-              : activeTab === 'products'
+              : displayTab === 'products'
               ? t('trading_catalog_articles_title', 'Articles de Négoce')
               : t('trading_catalog_services_title', 'Prestations & Forfaits')
           }
           liveRegionText={
-            activeTab === 'pricelists'
+            displayTab === 'pricelists'
               ? `${tradingPriceLists.length} ${isAr ? 'قوائم' : isEn ? 'lists' : 'grilles'}`
               : `${sortedItems.length} ${isAr ? 'مرجع' : 'références'}`
           }
@@ -697,6 +704,7 @@ export const TradingCatalogView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -706,7 +714,22 @@ export const TradingCatalogView: React.FC = () => {
           }}
         />
 
-        {activeTab === 'pricelists' ? (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                activeTab === 'pricelists'
+                  ? 'collection_table'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {displayTab === 'pricelists' ? (
           <div className="pt-4">
             {tradingPriceLists.length === 0 ? (
               <div data-sq="card" data-sq-border="solid" className="p-8 text-center space-y-3 bg-[#FAF7F4] dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
@@ -785,7 +808,7 @@ export const TradingCatalogView: React.FC = () => {
           hideToolbar
           items={sortedItems}
           keyExtractor={(p) => p.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
           defaultViewMode="list"
           columns={columns}
           sortBy={sortBy}
@@ -926,6 +949,7 @@ export const TradingCatalogView: React.FC = () => {
           emptyTitle="Aucun article trouvé"
         />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

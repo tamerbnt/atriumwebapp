@@ -6,6 +6,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { SegmentedOption } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
   ScreenHeaderBar,
@@ -159,6 +162,11 @@ export function VerticalHistoryScaffold<T>({
   );
 
   const isAnnulationsTab = statusValue === 'annulations' || sectionTab === 'annulations';
+  const activeHistoryTab: 'history' | 'annulations' = isAnnulationsTab ? 'annulations' : 'history';
+  const tabTransition = useTabTransition(activeHistoryTab, { kind: 'bead' });
+  const displayHistoryTab = tabTransition.settledTab;
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -201,7 +209,7 @@ export function VerticalHistoryScaffold<T>({
       <ScreenPod>
         <div className="mb-4">
           <BeadTabs
-            value={isAnnulationsTab ? 'annulations' : 'history'}
+            value={activeHistoryTab}
             onValueChange={(val) => {
               const next = val as 'history' | 'annulations';
               setSectionTab(next);
@@ -209,6 +217,7 @@ export function VerticalHistoryScaffold<T>({
                 onStatusChange(String(statusOptions[0]?.value ?? 'all'));
               }
             }}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={title}
             options={[
               {
@@ -246,6 +255,7 @@ export function VerticalHistoryScaffold<T>({
           }
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={!isAnnulationsTab}
           onExport={!isAnnulationsTab ? onExportCsv : undefined}
           activeChips={isAnnulationsTab ? [] : activeChips}
@@ -259,7 +269,27 @@ export function VerticalHistoryScaffold<T>({
           }
         />
 
-        {isAnnulationsTab ? (
+        <TabTransitionPanel
+          isSwitching={
+            tabTransition.isSwitching ||
+            (displayHistoryTab === 'history' && viewTransition.isSwitching)
+          }
+          revealKey={`${tabTransition.revealKey}|${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                tabTransition.activeTab === 'annulations'
+                  ? 'collection_table'
+                  : viewTransition.activeTab === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+              rowCount={6}
+              cardCount={6}
+            />
+          }
+        >
+        {displayHistoryTab === 'annulations' ? (
           <EmbeddedUndoHistoryPanel
             businessId={businessId}
             branchId={branchId}
@@ -272,7 +302,7 @@ export function VerticalHistoryScaffold<T>({
           <UniversalDataCollection<T>
             items={items}
             keyExtractor={keyExtractor}
-            viewMode={viewMode}
+            viewMode={displayViewMode}
             pageSize={50}
             hideToolbar
             openItemId={selectedItem ? keyExtractor(selectedItem) : null}
@@ -311,6 +341,7 @@ export function VerticalHistoryScaffold<T>({
             }
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       {filterSections.length > 0 && (

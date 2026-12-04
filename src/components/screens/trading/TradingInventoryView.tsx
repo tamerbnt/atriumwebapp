@@ -32,7 +32,10 @@ import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/au
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   KineticEmptyStateMotion,
@@ -97,6 +100,9 @@ export const TradingInventoryView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const tabTransition = useTabTransition(subTab, { kind: 'bead' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayTab = tabTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -785,6 +791,7 @@ export const TradingInventoryView: React.FC = () => {
           <BeadTabs
             value={subTab}
             onValueChange={(val) => setSubTab(val as InventoryViewTab)}
+            onTransitionSettle={tabTransition.notifySettled}
             aria-label={t('trading_inventory_sections', isAr ? 'أقسام المخزون' : isEn ? 'Inventory Sections' : 'Sections de stock')}
             options={[
               { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
@@ -796,16 +803,16 @@ export const TradingInventoryView: React.FC = () => {
 
         <ScreenCollectionToolbar
           title={
-            subTab === 'stock_state'
+            displayTab === 'stock_state'
               ? t('trading_inventory_tab_state', 'État des Stocks')
-              : subTab === 'vouchers'
+              : displayTab === 'vouchers'
               ? t('trading_inventory_tab_vouchers', 'Bons de Mouvements')
               : t('phase2_wms_tab_title', isAr ? 'المستودع والدفعات WMS' : isEn ? 'WMS & FEFO Lots' : 'Entrepôt WMS & Lots FEFO')
           }
           liveRegionText={
-            subTab === 'stock_state'
+            displayTab === 'stock_state'
               ? `${sortedProducts.length} SKUs`
-              : subTab === 'vouchers'
+              : displayTab === 'vouchers'
               ? `${filteredVouchers.length} bons`
               : 'WMS'
           }
@@ -820,6 +827,7 @@ export const TradingInventoryView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -830,16 +838,31 @@ export const TradingInventoryView: React.FC = () => {
           }}
         />
 
-        {isPhase2_5Enabled() && subTab === 'wms' ? (
+        <TabTransitionPanel
+          isSwitching={tabTransition.isSwitching || viewTransition.isSwitching}
+          revealKey={`${tabTransition.revealKey}-${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                subTab === 'wms'
+                  ? 'split_workspace'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {isPhase2_5Enabled() && displayTab === 'wms' ? (
           <div className="pt-4">
             <WmsWorkspace />
           </div>
-        ) : subTab === 'stock_state' ? (
+        ) : displayTab === 'stock_state' ? (
           <UniversalDataCollection<Product>
             hideToolbar
             items={sortedProducts}
             keyExtractor={(p) => p.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
             defaultViewMode="list"
             columns={stockColumns}
             sortBy={sortBy}
@@ -972,7 +995,7 @@ export const TradingInventoryView: React.FC = () => {
             hideToolbar
             items={filteredVouchers}
             keyExtractor={(v) => v.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={viewTransition.settledTab === 'grid' ? 'grid' : 'list'}
             defaultViewMode="list"
             columns={voucherColumns}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -1038,6 +1061,7 @@ export const TradingInventoryView: React.FC = () => {
             }
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

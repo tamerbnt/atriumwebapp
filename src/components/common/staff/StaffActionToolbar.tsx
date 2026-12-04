@@ -16,6 +16,7 @@ interface StaffActionToolbarProps {
   onStatusFilterChange: (status: 'all' | StaffLifecycleStatus) => void;
   viewMode: 'list' | 'grid';
   onViewModeChange: (mode: 'list' | 'grid') => void;
+  onViewTransitionSettle?: (val: string) => void;
   onOpenCreate?: () => void;
   onOpenPointage: () => void;
   canCreate?: boolean;
@@ -46,6 +47,7 @@ export const StaffActionToolbar: React.FC<StaffActionToolbarProps> = React.memo(
   onStatusFilterChange,
   viewMode,
   onViewModeChange,
+  onViewTransitionSettle,
   onOpenPointage,
   language,
   branchFilter = 'All',
@@ -257,6 +259,7 @@ export const StaffActionToolbar: React.FC<StaffActionToolbarProps> = React.memo(
         onToggleFilterModal={toggleFilter}
         viewMode={viewMode}
         onViewModeChange={(m) => onViewModeChange(m === 'grid' ? 'grid' : 'list')}
+        onViewTransitionSettle={onViewTransitionSettle}
         onExport={onExportCsv}
         extraTrailingControls={pointageTrigger}
         activeChips={activeChips}

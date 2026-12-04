@@ -30,6 +30,9 @@ import { Button } from '@/atrium/core';
 import { formatMoney } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -106,11 +109,15 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
   const isEn = language === 'en';
 
   const [serviceTab, setServiceTab] = useState<'catalog' | 'packages' | 'consent'>('catalog');
+  const serviceTabTransition = useTabTransition(serviceTab, { kind: 'bead' });
+  const displayServiceTab = serviceTabTransition.settledTab;
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [tierFilter, setTierFilter] = useState<'All' | 'Hair' | 'Premium'>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [selectedServiceIds, setSelectedServiceIds] = useState<Set<string>>(() => new Set());
@@ -656,6 +663,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
       <BeadTabs
         value={serviceTab}
         onValueChange={(v) => setServiceTab(v as 'catalog' | 'packages' | 'consent')}
+        onTransitionSettle={serviceTabTransition.notifySettled}
         aria-label={isEn ? 'Services View Mode' : 'Onglet Soins'}
         options={[
           { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Services Catalog' : 'Catalogue Soins' },
@@ -695,9 +703,14 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
         }}
       />
 
-      {serviceTab === 'packages' ? (
+      <TabTransitionPanel
+        isSwitching={serviceTabTransition.isSwitching}
+        revealKey={serviceTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={serviceTab === 'catalog' ? 'collection_table' : 'collection_grid'} />}
+      >
+      {displayServiceTab === 'packages' ? (
         <SalonPackagesConsentPanel mode="packages" />
-      ) : serviceTab === 'consent' ? (
+      ) : displayServiceTab === 'consent' ? (
         <SalonPackagesConsentPanel mode="consent" />
       ) : (
       <>
@@ -721,11 +734,17 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+        >
         <UniversalDataCollection<ServiceItem>
           items={sortedServices}
           columns={columns}
@@ -733,7 +752,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
           getFanActions={getFanActions}
           getDetailActions={getDetailActions}
           keyExtractor={(s) => s.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           hideToolbar
           openItemId={inspectingService?.id ?? null}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -780,9 +799,11 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || tierFilter !== 'All' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       </>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

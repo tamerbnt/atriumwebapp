@@ -19,7 +19,10 @@ import { Appointment } from '../../../types/index';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { useUndoHistory } from '../../../services/undoEngine';
 import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
 import {
@@ -93,6 +96,11 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   const [statusFilter, setStatusFilter] = useState<'All' | 'Completed' | 'Active' | 'Annulations'>('All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, {
+    kind: 'segmented',
+    enabled: statusFilter !== 'Annulations',
+  });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [selectedHistoryIds, setSelectedHistoryIds] = useState<Set<string>>(() => new Set());
@@ -529,6 +537,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           onToggleFilterModal={statusFilter === 'Annulations' ? undefined : () => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={statusFilter !== 'Annulations'}
           onExport={statusFilter === 'Annulations' ? undefined : handleExportCSV}
           activeChips={statusFilter === 'Annulations' ? [] : activeChips}
@@ -545,6 +554,15 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
             onExternalSearchChange={setSearchQuery}
           />
         ) : (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<Appointment>
             items={sortedAppointments}
             columns={columns}
@@ -552,7 +570,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
             keyExtractor={(a) => a.id}
-            viewMode={viewMode}
+            viewMode={displayViewMode}
             hideToolbar
             openItemId={receiptAppointment?.id ?? null}
             isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -599,6 +617,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
             onResetFilters={handleResetFilters}
             hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
           />
+          </TabTransitionPanel>
         )}
       </ScreenPod>
 

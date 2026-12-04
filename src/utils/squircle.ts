@@ -468,7 +468,7 @@ interface PendingWrite {
   strokePathStr: string;
 }
 
-const SQUIRCLE_FRAME_BUDGET_MS = 2.2;
+const SQUIRCLE_FRAME_BUDGET_MS = 1.8;
 const SQUIRCLE_MIN_BATCH = 3;
 
 function flushDirtyQueue(): void {

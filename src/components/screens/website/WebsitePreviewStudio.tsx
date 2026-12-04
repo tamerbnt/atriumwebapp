@@ -27,6 +27,9 @@ import {
 import { Button, Segmented } from '@/atrium/core';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, ScreenPod } from '../../ui/kinetic';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   extractConfiguredSocialLinks,
   getCategoryWebsiteTemplate,
@@ -113,9 +116,11 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const deviceTransition = useTabTransition(device, { kind: 'segmented' });
   const [previewLang, setPreviewLang] = useState<'fr' | 'ar'>(
     site.defaultLang === 'ar' ? 'ar' : 'fr'
   );
+  const previewLangTransition = useTabTransition(previewLang, { kind: 'segmented' });
   const [previewTheme, setPreviewTheme] = useState<'light' | 'dark'>('light');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategoryTag, setActiveCategoryTag] = useState<string>('all');
@@ -325,6 +330,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
             size="sm"
             value={device}
             onValueChange={(v) => setDevice(v as 'desktop' | 'tablet' | 'mobile')}
+            onTransitionSettle={deviceTransition.notifySettled}
             options={[
               { value: 'desktop', icon: <Monitor size={14} />, label: L('Desktop', 'Bureau', 'حاسوب') },
               { value: 'tablet', icon: <Tablet size={14} />, label: L('Tablet', 'Tablette', 'لوحي') },
@@ -337,6 +343,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
             size="sm"
             value={previewLang}
             onValueChange={(v) => setPreviewLang(v as 'fr' | 'ar')}
+            onTransitionSettle={previewLangTransition.notifySettled}
             options={[
               { value: 'fr', label: 'FR' },
               { value: 'ar', label: 'AR' },
@@ -367,6 +374,11 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
         </div>
       </div>
 
+      <TabTransitionPanel
+        isSwitching={deviceTransition.isSwitching || previewLangTransition.isSwitching}
+        revealKey={`${deviceTransition.revealKey}-${previewLangTransition.revealKey}`}
+        skeleton={<WebsiteStudioTabSkeleton subTab="design" />}
+      >
       {/* Morphing Architectural Viewport Frame */}
       <div className="w-full flex justify-center py-1">
         <div
@@ -1297,6 +1309,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           )}
         </div>
       </div>
+      </TabTransitionPanel>
     </ScreenPod>
   );
 });

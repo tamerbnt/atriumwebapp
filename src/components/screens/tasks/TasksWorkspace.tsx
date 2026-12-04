@@ -55,6 +55,9 @@ import {
   SkeletonCardGrid,
 } from '../../ui/skeleton/StructuralSkeletons';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { TasksTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
 import {
@@ -229,6 +232,10 @@ export const TasksWorkspace: React.FC = () => {
 
   // View & Collection state (100% Membership Clients pattern)
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.settledTab;
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [priorityFilter, setPriorityFilter] = useState<string>('All');
@@ -248,6 +255,8 @@ export const TasksWorkspace: React.FC = () => {
   const [ruleSearch, setRuleSearch] = useState('');
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'All' | 'Enabled' | 'Paused'>('All');
   const [ruleViewMode, setRuleViewMode] = useState<'list' | 'grid'>('list');
+  const ruleViewTransition = useTabTransition(ruleViewMode, { kind: 'segmented' });
+  const displayRuleViewMode = ruleViewTransition.settledTab;
   const [selectedRuleIds, setSelectedRuleIds] = useState<Set<string>>(() => new Set());
   const [expandedRuleIds, setExpandedRuleIds] = useState<Set<string>>(() => new Set());
   const [detailRuleId, setDetailRuleId] = useState<string | null>(null);
@@ -1583,6 +1592,7 @@ export const TasksWorkspace: React.FC = () => {
           setSelectedTaskIds(new Set());
           setStatusFilter('All');
         }}
+        onTransitionSettle={tabTransition.notifySettled}
         options={[
           {
             value: 'my_day',
@@ -1651,13 +1661,18 @@ export const TasksWorkspace: React.FC = () => {
       />
 
       {/* Main Content Stage */}
-      {activeTab !== 'automations' ? (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={<TasksTabSkeleton tab={tabTransition.activeTab} viewMode={viewMode} />}
+      >
+      {displayTab !== 'automations' ? (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={
-              activeTab === 'my_day'
+              displayTab === 'my_day'
                 ? L('My Day Focus', 'Tâches du jour', 'مهام اليوم')
-                : activeTab === 'routines'
+                : displayTab === 'routines'
                 ? L('Daily Routine Checklists', 'Routines quotidiennes', 'قوائم الروتين اليومي')
                 : L('Team Task Directory', 'Répertoire d’équipe', 'سجل مهام الفريق')
             }
@@ -1676,12 +1691,13 @@ export const TasksWorkspace: React.FC = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
             viewMode={viewMode}
             onViewModeChange={(mode) => setViewMode(mode)}
+            onViewTransitionSettle={viewTransition.notifySettled}
             showViewToggle
             showCalendarToggle
             onExport={handleExportTasksCsv}
             exportTooltip={L('Export tasks CSV', 'Exporter les tâches en CSV', 'تصدير CSV')}
             extraTrailingControls={
-              activeTab === 'routines' ? (
+              displayTab === 'routines' ? (
                 <button
                   type="button"
                   data-no-liquid="true"
@@ -1715,7 +1731,12 @@ export const TasksWorkspace: React.FC = () => {
             onResetAllFilters={handleResetFilters}
           />
 
-          {viewMode === 'calendar' ? (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={<TasksTabSkeleton tab={displayTab} viewMode={viewTransition.activeTab} />}
+          >
+          {displayViewMode === 'calendar' ? (
             <TaskCalendarPod
               tasks={filteredTasks}
               staffList={staffList}
@@ -1737,8 +1758,8 @@ export const TasksWorkspace: React.FC = () => {
               keyExtractor={(t) => t.id}
               columns={taskColumns}
               getRowData={getTaskRowData}
-              viewMode={viewMode}
-              filterKey={`${activeTab}|${deferredStatus}|${deferredPriority}|${deferredAssignee}|${deferredKind}|${alertsOnly}|${deferredSearch}`}
+              viewMode={displayViewMode}
+              filterKey={`${displayTab}|${deferredStatus}|${deferredPriority}|${deferredAssignee}|${deferredKind}|${alertsOnly}|${deferredSearch}`}
               expandedIds={expandedTaskIds}
               selectedIds={selectedTaskIds}
               pinnedIds={pinnedTaskIds}
@@ -1786,6 +1807,7 @@ export const TasksWorkspace: React.FC = () => {
           ) : (
             <SkeletonCardGrid count={6} />
           )}
+          </TabTransitionPanel>
         </ScreenPod>
       ) : (
         /* TAB 4: AUTOMATION RULES IN KINETIC COLLECTION STAGE */
@@ -1806,6 +1828,7 @@ export const TasksWorkspace: React.FC = () => {
             onStatusChange={(v) => setRuleStatusFilter(v as 'All' | 'Enabled' | 'Paused')}
             viewMode={ruleViewMode}
             onViewModeChange={(m) => setRuleViewMode(m === 'grid' ? 'grid' : 'list')}
+            onViewTransitionSettle={ruleViewTransition.notifySettled}
             showViewToggle
             onExport={() => {
               downloadCsvSafe(
@@ -1824,13 +1847,18 @@ export const TasksWorkspace: React.FC = () => {
             }}
           />
 
+          <TabTransitionPanel
+            isSwitching={ruleViewTransition.isSwitching}
+            revealKey={ruleViewTransition.revealKey}
+            skeleton={<TasksTabSkeleton tab="my_day" viewMode={ruleViewTransition.activeTab} />}
+          >
           {mountStage ? (
             <KineticCollectionStage<AutomationRule>
               items={filteredRules}
               keyExtractor={(r) => r.id}
               columns={ruleColumns}
               getRowData={getRuleRowData}
-              viewMode={ruleViewMode}
+              viewMode={displayRuleViewMode}
               filterKey={`rules|${ruleStatusFilter}|${ruleSearch}`}
               expandedIds={expandedRuleIds}
               selectedIds={selectedRuleIds}
@@ -1933,8 +1961,10 @@ export const TasksWorkspace: React.FC = () => {
           ) : (
             <SkeletonTable rowCount={4} showHeaderControls={false} />
           )}
+          </TabTransitionPanel>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       {/* Filter Modal */}
       <KineticFilterModal

@@ -38,6 +38,7 @@ export interface ScreenCollectionToolbarProps {
   onToggleFilterModal?: () => void;
   viewMode: 'list' | 'grid' | 'calendar';
   onViewModeChange: (mode: 'list' | 'grid' | 'calendar') => void;
+  onViewTransitionSettle?: (val: string) => void;
   showViewToggle?: boolean;
   showCalendarToggle?: boolean;
   showRowSizeToggle?: boolean;
@@ -72,6 +73,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
   onToggleFilterModal,
   viewMode,
   onViewModeChange,
+  onViewTransitionSettle,
   showViewToggle = true,
   showCalendarToggle = false,
   showRowSizeToggle = true,
@@ -315,6 +317,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                 options={viewSwitcherOptions}
                 value={viewMode}
                 onValueChange={(val) => onViewModeChange(val as 'list' | 'grid' | 'calendar')}
+                onTransitionSettle={onViewTransitionSettle}
                 aria-label="View Switcher"
               />
             )}

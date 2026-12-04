@@ -53,7 +53,10 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -154,6 +157,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
   const [unitTypeFilter, setUnitTypeFilter] = useState<string>('All');
   const [internalViewMode, setInternalViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const effectiveViewMode = controlledViewMode ?? internalViewMode;
+  const viewTransition = useTabTransition(effectiveViewMode, { kind: 'segmented' });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -803,6 +807,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             else if (m === 'calendar' && onSwitchToTimeline) onSwitchToTimeline();
             else setInternalViewMode(m);
           }}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={showViewToggle}
           showCalendarToggle={!!onSwitchToTimeline}
           onExport={handleExportBookingsCSV}
@@ -810,11 +815,26 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                effectiveViewMode === 'calendar'
+                  ? 'timeline'
+                  : effectiveViewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<RentalBooking>
           hideToolbar
           items={sortedBookings}
           keyExtractor={(b) => b.id}
-          viewMode={effectiveViewMode}
+          viewMode={viewTransition.settledTab}
           defaultViewMode="list"
           columns={bookingColumns}
           sortBy={bookingSortBy}
@@ -1018,6 +1038,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
           onResetFilters={handleResetFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

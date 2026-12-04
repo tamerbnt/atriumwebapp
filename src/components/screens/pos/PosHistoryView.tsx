@@ -12,6 +12,9 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { useUndoHistory } from '../../../services/undoEngine';
 import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
 import {
@@ -83,6 +86,8 @@ export const PosHistoryView: React.FC = () => {
   const [directionFilter, setDirectionFilter] = useState<'all' | 'in' | 'out'>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [selectedMovementIds, setSelectedMovementIds] = useState<Set<string>>(() => new Set<string>());
@@ -485,6 +490,7 @@ export const PosHistoryView: React.FC = () => {
           onToggleFilterModal={movementTypeFilter === 'annulations' ? undefined : () => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={movementTypeFilter !== 'annulations'}
           onExport={movementTypeFilter === 'annulations' ? undefined : handleExportMovementsCSV}
           activeChips={movementTypeFilter === 'annulations' ? [] : activeChips}
@@ -501,10 +507,15 @@ export const PosHistoryView: React.FC = () => {
             onExternalSearchChange={setSearchQuery}
           />
         ) : (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+          >
           <UniversalDataCollection<StockMovement>
           items={sortedMovements}
           keyExtractor={(m) => m.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           defaultViewMode="list"
           pageSize={50}
           hideToolbar
@@ -616,6 +627,7 @@ export const PosHistoryView: React.FC = () => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || directionFilter !== 'all' || movementTypeFilter !== 'all' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
         )}
       </ScreenPod>
 

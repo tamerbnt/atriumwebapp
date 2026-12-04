@@ -58,6 +58,9 @@ import {
 } from '../../../utils/contractorDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -136,10 +139,14 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   } = useContractorData();
 
   const [activeSection, setActiveSection] = useState<'logs' | 'concrete' | 'equipment' | 'hse' | 'materials' | 'payroll'>('logs');
+  const sectionTransition = useTabTransition(activeSection, { kind: 'bead' });
+  const displaySection = sectionTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [weatherFilter, setWeatherFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -149,6 +156,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [pinnedEquipmentIds, setPinnedEquipmentIds] = useState<Set<string>>(() => new Set<string>());
   const [eqSearchQuery, setEqSearchQuery] = useState('');
   const [eqViewMode, setEqViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const eqViewTransition = useTabTransition(eqViewMode, { kind: 'segmented' });
+  const displayEqViewMode = eqViewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
@@ -1164,6 +1173,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       <BeadTabs
         value={activeSection}
         onValueChange={(v) => setActiveSection(v as typeof activeSection)}
+        onTransitionSettle={sectionTransition.notifySettled}
         aria-label={isAr ? 'أقسام متابعة الورشة' : 'Sections Suivi Chantier'}
         options={[
           {
@@ -1205,7 +1215,24 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         ]}
       />
 
-      {activeSection === 'logs' && (
+      <TabTransitionPanel
+        isSwitching={sectionTransition.isSwitching}
+        revealKey={sectionTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSection === 'concrete'
+                ? 'collection_grid'
+                : activeSection === 'materials'
+                ? 'split_workspace'
+                : activeSection === 'hse' || activeSection === 'payroll'
+                ? 'form_cards'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displaySection === 'logs' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={
@@ -1240,17 +1267,27 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={handleExportLogs}
             activeChips={activeChips}
             onResetAllFilters={resetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<ContractorDailyLog>
             hideToolbar
             items={sortedLogs}
             keyExtractor={(log) => log.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             columns={columns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1312,10 +1349,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {activeSection === 'concrete' && (
+      {displaySection === 'concrete' && (
         <div
           data-sq="panel"
           data-sq-border="solid"
@@ -1492,7 +1530,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         </div>
       )}
 
-      {activeSection === 'hse' && (
+      {displaySection === 'hse' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
             <div className="flex items-center justify-between">
@@ -1530,7 +1568,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {activeSection === 'materials' && (
+      {displaySection === 'materials' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
             <h2 className="t-label font-semibold text-black dark:text-white">
@@ -1590,7 +1628,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {activeSection === 'payroll' && (
+      {displaySection === 'payroll' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
             <h2 className="t-label font-semibold text-black dark:text-white">
@@ -1629,7 +1667,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {activeSection === 'equipment' && (
+      {displaySection === 'equipment' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={
@@ -1646,6 +1684,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             }
             viewMode={eqViewMode}
             onViewModeChange={setEqViewMode}
+            onViewTransitionSettle={eqViewTransition.notifySettled}
             showViewToggle
             onExport={handleExportEquipment}
             extraTrailingControls={
@@ -1661,12 +1700,21 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             onResetAllFilters={() => setEqSearchQuery('')}
           />
 
+          <TabTransitionPanel
+            isSwitching={eqViewTransition.isSwitching}
+            revealKey={eqViewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={eqViewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             hideToolbar
             items={sortedEquipmentLogs}
             keyExtractor={(log) => log.id}
-            viewMode={eqViewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={eqViewMode === 'grid' ? 'grid' : 'list'}
+            viewMode={displayEqViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayEqViewMode === 'grid' ? 'grid' : 'list'}
             isPinned={(log) => pinnedEquipmentIds.has(log.id)}
             onTogglePin={(log) => handleTogglePinEquipment(log.id)}
             columns={[
@@ -1823,8 +1871,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             onResetFilters={() => setEqSearchQuery('')}
             hasActiveFilters={eqSearchQuery.trim().length > 0}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

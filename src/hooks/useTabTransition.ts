@@ -25,6 +25,8 @@ export interface TabTransitionState<T extends string> {
   isSwitching: boolean;
   /** Stable callback to wire into BeadTabs / BinderTabs / Segmented `onTransitionSettle` */
   notifySettled: (settledValue?: string) => void;
+  /** Settled tab key for TabTransitionPanel reveal animation */
+  revealKey: string;
 }
 
 const DEFAULT_WINDOWS: Record<TabTransitionKind, { min: number; max: number }> = {
@@ -154,6 +156,7 @@ export function useTabTransition<T extends string>(
     settledTab: effectiveSettled,
     isSwitching,
     notifySettled,
+    revealKey: effectiveSettled,
   };
 }
 

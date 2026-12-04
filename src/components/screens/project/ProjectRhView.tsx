@@ -40,6 +40,9 @@ import {
 } from 'lucide-react';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -177,6 +180,8 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       : activePmSubScreen === 'walkin' || initialTab === 'walkin'
       ? 'walkin'
       : 'talents';
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
+  const displayTab = tabTransition.activeTab;
 
   const setActiveTab = useCallback(
     (tab: string) => {
@@ -190,6 +195,8 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [mobilityFilter, setMobilityFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -819,6 +826,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       <BeadTabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val)}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label={isAr ? 'أقسام الموارد البشرية' : isEn ? 'HR Tabs' : 'Onglets RH'}
         options={[
           {
@@ -878,7 +886,22 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         }}
       />
 
-      {activeTab === 'talents' && (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeTab === 'talents'
+                ? viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'form_cards'
+            }
+          />
+        }
+      >
+      {displayTab === 'talents' && (
         <>
           <ScreenPod>
             <ScreenCollectionToolbar
@@ -906,18 +929,24 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
               viewMode={viewMode}
               onViewModeChange={setViewMode}
+              onViewTransitionSettle={viewTransition.notifySettled}
               showViewToggle
               onExport={handleExportTalents}
               activeChips={activeChips}
               onResetAllFilters={resetFilters}
             />
 
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+            >
             <UniversalDataCollection<PMTalent>
               hideToolbar
               items={sortedTalents}
               keyExtractor={(item) => item.id}
-              viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-              defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+              viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+              defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
               columns={talentColumns}
               sortBy={talentSortBy}
               sortDirection={talentSortDir}
@@ -1007,6 +1036,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                 </div>
               )}
             />
+            </TabTransitionPanel>
           </ScreenPod>
 
           <KineticFilterModal
@@ -1023,7 +1053,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         </>
       )}
 
-      {activeTab === 'dossier' && (
+      {displayTab === 'dossier' && (
         <ScreenPod>
           <div className="flex items-center justify-end px-1">
             <ListAdvancedMenuButton language={language} />
@@ -1220,7 +1250,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         </ScreenPod>
       )}
 
-      {activeTab === 'walkin' && (
+      {displayTab === 'walkin' && (
         <ScreenPod>
           <div className="sq-elev-card max-w-2xl mx-auto">
             <div
@@ -1419,6 +1449,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
           </div>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticSlideOverInspector<PMTalent>
         isOpen={Boolean(activeInspectedTalent)}

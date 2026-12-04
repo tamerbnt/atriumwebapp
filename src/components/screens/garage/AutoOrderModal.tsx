@@ -29,6 +29,9 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 interface AutoOrderModalProps {
   isOpen: boolean;
@@ -65,6 +68,8 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   );
 
   const [activeTab, setActiveTab] = React.useState('intake');
+  const tabTransition = useTabTransition(activeTab, { kind: 'bead', resetKey: isOpen });
+  const displayTab = tabTransition.settledTab;
   const [selectedVehicleId, setSelectedVehicleId] = React.useState(vehicles[0]?.id || '');
   const [currentMileage, setCurrentMileage] = React.useState('');
   const [isOdometerReplaced, setIsOdometerReplaced] = React.useState(false);
@@ -295,6 +300,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   variant="compact"
   value={activeTab}
   onChange={setActiveTab}
+  onTransitionSettle={tabTransition.notifySettled}
   aria-label={language === "ar" ? "خطوات الأمر" : "Étapes de l'ordre"}
   options={[
     { value: "intake", label: language === "ar" ? "1. الدخول والعداد" : "1. Véhicule" },
@@ -305,7 +311,12 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 />
 </div>
 <div className="flex-1 overflow-y-auto p-6 space-y-6">
-{activeTab === "intake" && <div className="space-y-5 animate-in fade-in">
+<TabTransitionPanel
+  isSwitching={tabTransition.isSwitching}
+  revealKey={tabTransition.revealKey}
+  skeleton={<VerticalTabSkeleton preset="form_cards" />}
+>
+{displayTab === "intake" && <div className="space-y-5 animate-in fade-in">
 <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-4">
 <LabelSelect field="orderVehicleId" label={language === "ar" ? "المركبة والماتريكيل" : "Véhicule & Matricule"} value={selectedVehicleId} onChange={setSelectedVehicleId} options={vehicleOptions} width="100%" height={40} corner={12} />
 {activeVehicle && <div data-sq="ctl" data-sq-border="none" className="grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap bg-white dark:bg-[#191716] p-3">
@@ -329,6 +340,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{activeVehicle.isFleet ? `Flotte: ${activeVehicle.fleetName}` : "Particulier"}</span>
 </div>
 </div>}
+</TabTransitionPanel>
 </div>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
 <div className="space-y-2.5">
@@ -413,7 +425,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>
 </div>
 </div>}
-{activeTab === "walkaround" && <div className="space-y-4 animate-in fade-in">
+{displayTab === "walkaround" && <div className="space-y-4 animate-in fade-in">
 <div data-sq="card" data-sq-border="none" className="flex flex-col gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
 <LiveSegmentedControl
   value={activeCarView}
@@ -523,7 +535,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>}
 </div>
 </div>}
-{activeTab === "dispatch" && <div className="space-y-4 animate-in fade-in">
+{displayTab === "dispatch" && <div className="space-y-4 animate-in fade-in">
 <LabelInput field="orderDiagnostic" label={language === "ar" ? "وصف العطل والشكوى الأولية" : "Symptômes & motif de dépose (Panne constatée)"} value={diagnostic} onChange={setDiagnostic} placeholder="Ex: Bruit suspect au freinage, voyant moteur orange, révision vidange..." width="100%" height={40} corner={12} required />
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
 <LabelInput field="orderEstimatedCost" label={language === "ar" ? "التقدير المالي الأولي (د.ج)" : "Devis prévisionnel (DA HT)"} type="number" placeholder="18500" value={estimatedCost} onChange={setEstimatedCost} width="100%" height={40} corner={12} />
@@ -547,7 +559,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </ul>
 </div>
 </div>}
-{activeTab === "signature" && <div className="space-y-4 animate-in fade-in">
+{displayTab === "signature" && <div className="space-y-4 animate-in fade-in">
 <div data-sq="card" data-sq-border="none" className="p-4 bg-[#FDF4F0] dark:bg-[#2B2825] space-y-2">
 <div className="flex items-center gap-2 t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
 <ShieldCheck size={18} />

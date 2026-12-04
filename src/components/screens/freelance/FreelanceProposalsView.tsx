@@ -49,6 +49,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -115,6 +118,8 @@ export const FreelanceProposalsView: React.FC = () => {
   } = useAtriumActions();
 
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'proposals' | 'contracts'>('proposals');
+  const tabTransition = useTabTransition(activeWorkspaceTab, { kind: 'bead' });
+  const displayWorkspaceTab = tabTransition.settledTab;
   const [isNewContractOpen, setIsNewContractOpen] = useState(false);
   const [contractToSign, setContractToSign] = useState<FreelanceClientContract | null>(null);
   const [signerNameInput, setSignerNameInput] = useState('');
@@ -147,6 +152,8 @@ export const FreelanceProposalsView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -934,6 +941,7 @@ export const FreelanceProposalsView: React.FC = () => {
       <BeadTabs
         value={activeWorkspaceTab}
         onValueChange={(v) => setActiveWorkspaceTab(v as 'proposals' | 'contracts')}
+        onTransitionSettle={tabTransition.notifySettled}
         aria-label={t('free_prop_title', language)}
         options={[
           { value: 'proposals', label: t('free_depth_tab_proposals', language) },
@@ -941,7 +949,16 @@ export const FreelanceProposalsView: React.FC = () => {
         ]}
       />
 
-      {activeWorkspaceTab === 'contracts' ? (
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={activeWorkspaceTab === 'contracts' ? 'collection_grid' : 'collection_table'}
+          />
+        }
+      >
+      {displayWorkspaceTab === 'contracts' ? (
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1160,6 +1177,7 @@ export const FreelanceProposalsView: React.FC = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -1235,12 +1253,21 @@ export const FreelanceProposalsView: React.FC = () => {
           </div>
         )}
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<FreelanceProposal>
           hideToolbar
           items={sortedProposals}
           keyExtractor={(p) => p.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={proposalColumns}
           isLoading={isSyncing || networkMode === 'force_skeleton'}
           isOffline={networkMode === 'offline'}
@@ -1313,7 +1340,11 @@ export const FreelanceProposalsView: React.FC = () => {
           primaryActionLabel={t('free_prop_btn_new', language)}
           onAddFirstItem={() => setIsDraftModalOpen(true)}
         />
+        </TabTransitionPanel>
       </ScreenPod>
+      </>
+      )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

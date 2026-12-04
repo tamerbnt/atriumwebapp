@@ -69,6 +69,9 @@ import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -123,12 +126,16 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
   } = useManufacturingData();
 
   const [activeSubTab, setActiveSubTab] = useState<'inventory' | 'vouchers' | 'finished_goods' | 'shortages' | 'traceability'>('inventory');
+  const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
+  const displaySubTab = subTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
   const [stockAlertFilter, setStockAlertFilter] = useState<string>('All');
   const [voucherTypeFilter, setVoucherTypeFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1077,6 +1084,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           setActiveSubTab(val as typeof activeSubTab);
           setSortBy(val === 'inventory' ? 'name' : 'voucherNumber');
         }}
+        onTransitionSettle={subTabTransition.notifySettled}
         aria-label="Manufacturing Materials Subtab"
         options={[
           { value: 'inventory', label: isAr ? 'مخزون' : 'Stock', count: materials.length },
@@ -1123,15 +1131,30 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       />
 
       <ScreenPod>
-        {(activeSubTab === 'inventory' || activeSubTab === 'vouchers') && (
+        <TabTransitionPanel
+          isSwitching={subTabTransition.isSwitching}
+          revealKey={subTabTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                activeSubTab === 'traceability'
+                  ? 'collection_grid'
+                  : (activeSubTab === 'inventory' || activeSubTab === 'vouchers') && viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
+        {(displaySubTab === 'inventory' || displaySubTab === 'vouchers') && (
           <ScreenCollectionToolbar
             title={
-              activeSubTab === 'inventory'
+              displaySubTab === 'inventory'
                 ? isAr ? 'دليل المواد الأولية' : 'Catalogue Matières Premières'
                 : isAr ? 'سجل السندات الرسمية (المرسوم التنفيذي 05-468)' : 'Registre Officiel des Bons (Décret 05-468)'
             }
             liveRegionText={
-              activeSubTab === 'inventory'
+              displaySubTab === 'inventory'
                 ? `${sortedMaterials.length} ${isAr ? 'مادة' : 'références'}`
                 : `${sortedVouchers.length} ${isAr ? 'سند' : 'bons'}`
             }
@@ -1139,12 +1162,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             searchPlaceholder={
-              activeSubTab === 'inventory'
+              displaySubTab === 'inventory'
                 ? isAr ? 'بحث بالاسم، الرمز، أو الرف...' : 'Recherche SKU, matière, casier...'
                 : isAr ? 'بحث برقم السند أو المستلم...' : 'Recherche N° bon, bénéficiaire...'
             }
             statusOptions={
-              activeSubTab === 'inventory'
+              displaySubTab === 'inventory'
                 ? [
                     { value: 'All', label: isAr ? 'الكل' : 'Tous', count: materials.length },
                     { value: 'Low', label: isAr ? 'تحت العتبة' : 'Alerte', count: lowStockCount },
@@ -1156,8 +1179,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                     { value: 'BonDeReception', label: 'BR', count: vouchers.filter((v) => v.voucherType === 'BonDeReception').length },
                   ]
             }
-            statusValue={activeSubTab === 'inventory' ? stockAlertFilter : voucherTypeFilter}
-            onStatusChange={activeSubTab === 'inventory' ? setStockAlertFilter : setVoucherTypeFilter}
+            statusValue={displaySubTab === 'inventory' ? stockAlertFilter : voucherTypeFilter}
+            onStatusChange={displaySubTab === 'inventory' ? setStockAlertFilter : setVoucherTypeFilter}
             hasActiveAdvancedFilters={activeFiltersCount > 0}
             activeFiltersCount={activeFiltersCount}
             isFilterModalOpen={isFilterModalOpen}
@@ -1165,19 +1188,30 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             onExport={handleExportCSV}
             activeChips={activeChips}
             onResetAllFilters={resetAllFilters}
           />
         )}
 
-        {activeSubTab === 'inventory' ? (
+        {(displaySubTab === 'inventory' || displaySubTab === 'vouchers') ? (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={`${displaySubTab}-${viewTransition.revealKey}`}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
+        {displaySubTab === 'inventory' ? (
           <UniversalDataCollection
             hideToolbar
             data={sortedMaterials}
             keyExtractor={(m) => m.id}
-            defaultViewMode={viewMode}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={materialColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1340,13 +1374,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasAnyFilters}
           />
-        ) : activeSubTab === 'vouchers' ? (
+        ) : (
           <UniversalDataCollection
             hideToolbar
             data={sortedVouchers}
             keyExtractor={(v) => v.id}
-            defaultViewMode={viewMode}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
             columns={voucherColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1463,7 +1497,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             onResetFilters={resetAllFilters}
             hasActiveFilters={hasAnyFilters}
           />
-        ) : activeSubTab === 'finished_goods' ? (
+        )}
+          </TabTransitionPanel>
+        ) : displaySubTab === 'finished_goods' ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2 t-cap text-black/60 dark:text-white/65">
@@ -1583,7 +1619,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               </div>
             )}
           </div>
-        ) : activeSubTab === 'shortages' ? (
+        ) : displaySubTab === 'shortages' ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2 t-cap text-black/60 dark:text-white/65">
@@ -1795,6 +1831,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             ) : null}
           </div>
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

@@ -51,6 +51,9 @@ import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -91,6 +94,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
     useManufacturingData();
 
   const [bomSubTab, setBomSubTab] = useState<'boms' | 'cutting'>('boms');
+  const bomSubTabTransition = useTabTransition(bomSubTab, { kind: 'bead' });
+  const displayBomSubTab = bomSubTabTransition.settledTab;
   const [cutTitle, setCutTitle] = useState('Débit Aluminium / Panneaux Client');
   const [cutTrade, setCutTrade] = useState<MfgCuttingPlan['tradeCategory']>('Aluminum');
   const [cutMode, setCutMode] = useState<MfgCuttingPlan['cuttingMode']>('1d_linear');
@@ -112,6 +117,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
   const [filterActive, setFilterActive] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -641,6 +648,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
       <BeadTabs
         value={bomSubTab}
         onValueChange={(v) => setBomSubTab(v as 'boms' | 'cutting')}
+        onTransitionSettle={bomSubTabTransition.notifySettled}
         aria-label="BOM and Cutting Optimizer Switcher"
         options={[
           { value: 'boms', label: isAr ? 'التركيبات BOM' : 'Nomenclatures BOM', count: boms.length },
@@ -680,7 +688,22 @@ export const ManufacturingBomView: React.FC<any> = () => {
         }}
       />
 
-      {bomSubTab === 'cutting' && (
+      <TabTransitionPanel
+        isSwitching={bomSubTabTransition.isSwitching}
+        revealKey={bomSubTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              bomSubTab === 'cutting'
+                ? 'split_workspace'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayBomSubTab === 'cutting' && (
         <ScreenPod>
           <div className="space-y-4" data-testid="mfg-cutting-optimizer-pod">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -935,7 +958,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {bomSubTab === 'boms' && (
+      {displayBomSubTab === 'boms' && (
       <ScreenPod>
         <ScreenCollectionToolbar
           title={isAr ? 'قوائم المكونات الصناعية والتركيبات (BOM)' : 'Nomenclatures Produits & Formules BOM'}
@@ -958,17 +981,27 @@ export const ManufacturingBomView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection
           hideToolbar
           data={sortedBoms}
           keyExtractor={(b) => b.id}
-          defaultViewMode={viewMode}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={columns}
           sortBy={sortBy}
           sortDirection={sortDir}
@@ -1129,8 +1162,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
           onResetFilters={resetAllFilters}
           hasActiveFilters={hasAnyFilters}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

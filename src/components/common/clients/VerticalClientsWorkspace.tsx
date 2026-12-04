@@ -103,6 +103,9 @@ import { UnifiedPaymentModal } from '../invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../invoicing/UnifiedInvoicePrintModal';
 import { EmptyState, resolveCompactInvoicesEmptyState } from '../../../atrium/components/EmptyState';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export interface VerticalRoleTabDef {
   value: string;
@@ -388,6 +391,12 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
 
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const roleTransition = useTabTransition(roleFilter, {
+    kind: 'segmented',
+    enabled: roleTabs.length > 0,
+  });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -1667,6 +1676,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               size="sm"
               value={roleFilter}
               onValueChange={setRoleFilter}
+              onTransitionSettle={roleTransition.notifySettled}
               aria-label={L('Client category tabs', 'Onglets catégories clients', 'أدوار العملاء')}
               options={[
                 {
@@ -1704,6 +1714,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           onToggleFilterModal={() => setIsFilterModalOpen((v) => !v)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}
@@ -1817,6 +1828,17 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           )}
         </div>
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching || (roleTabs.length > 0 && roleTransition.isSwitching)}
+          revealKey={`${roleTransition.revealKey}|${viewTransition.revealKey}`}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewTransition.activeTab === 'grid' ? 'collection_grid' : 'collection_table'}
+              rowCount={6}
+              cardCount={6}
+            />
+          }
+        >
         {isLoading && clients.length === 0 ? (
           <div className="py-12 text-center t-small text-black/60 dark:text-white/60">
             {L('Loading client directory...', 'Chargement du répertoire clients...', 'جاري تحميل قائمة العملاء...')}
@@ -1828,7 +1850,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             keyExtractor={(c) => c.id}
             columns={stageColumns}
             getRowData={getRowData}
-            viewMode={viewMode}
+            viewMode={displayViewMode}
             filterKey={filterKey}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
@@ -1873,6 +1895,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             getDetailActions={getDetailActions}
           />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

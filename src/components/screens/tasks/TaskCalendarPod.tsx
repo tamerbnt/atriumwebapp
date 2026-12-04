@@ -12,6 +12,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { SkeletonBox, SkeletonText } from '../../ui/skeleton/SkeletonPrimitives';
 import { toAlgiersDateString } from '../../../utils/categoryContextRegistry';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import type { AtriumTask, StaffMember } from '../../../types/index';
 
 export interface TaskCalendarPodProps {
@@ -54,6 +57,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
 
   const [calScope, setCalScope] = useState<'week' | 'month'>('week');
+  const scopeTransition = useTabTransition(calScope, { kind: 'segmented' });
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
 
   const todayStr = useMemo(() => toAlgiersDateString(new Date()), []);
@@ -171,6 +175,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
           size="sm"
           value={calScope}
           onValueChange={(v) => setCalScope(v as 'week' | 'month')}
+          onTransitionSettle={scopeTransition.notifySettled}
           options={[
             { value: 'week', label: L('Week', 'Semaine', 'أسبوع') },
             { value: 'month', label: L('Month', 'Mois', 'شهر') },
@@ -178,6 +183,11 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
         />
       </div>
 
+      <TabTransitionPanel
+        isSwitching={scopeTransition.isSwitching}
+        revealKey={scopeTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="timeline" />}
+      >
       {/* Empty State when entire period has 0 matching tasks */}
       {visiblePeriodTaskCount === 0 ? (
         <div
@@ -339,6 +349,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
           })}
         </div>
       )}
+      </TabTransitionPanel>
     </div>
   );
 });

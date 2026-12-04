@@ -52,6 +52,9 @@ import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -130,11 +133,15 @@ export const AutoGarageBillingView: React.FC<any> = () => {
   } = useGarageData();
 
   const [activeScreenTab, setActiveScreenTab] = useState<'orders' | 'fleets' | 'invoices'>('orders');
+  const screenTabTransition = useTabTransition(activeScreenTab, { kind: 'bead' });
+  const displayScreenTab = screenTabTransition.settledTab;
   const [billingFilter, setBillingFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [clientTypeFilter, setClientTypeFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -1106,6 +1113,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       <BeadTabs
         value={activeScreenTab}
         onValueChange={(v) => setActiveScreenTab(v as 'orders' | 'fleets' | 'invoices')}
+        onTransitionSettle={screenTabTransition.notifySettled}
         aria-label={isAr ? 'أقسام الفوترة' : isEn ? 'Billing Sections' : 'Sections Caisse'}
         options={[
           { value: 'orders', label: isAr ? 'تسوية' : isEn ? 'Orders' : 'Ordres' },
@@ -1151,7 +1159,22 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         }}
       />
 
-      {activeScreenTab === 'orders' && (
+      <TabTransitionPanel
+        isSwitching={screenTabTransition.isSwitching}
+        revealKey={screenTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeScreenTab === 'fleets'
+                ? 'collection_grid'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      {displayScreenTab === 'orders' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={isAr ? 'أوامر التصليح للتسوية' : 'Ordres de Réparation à Encaisser'}
@@ -1176,18 +1199,28 @@ export const AutoGarageBillingView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             showViewToggle
             onExport={handleExportCsv}
             activeChips={activeChips}
             onResetAllFilters={handleResetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             hideToolbar
             items={sortedBillingOrders}
             keyExtractor={(o) => o.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             columns={orderColumns}
             sortBy={sortBy}
             sortDirection={sortDir}
@@ -1223,10 +1256,11 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               },
             ]}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
 
-      {activeScreenTab === 'fleets' && (
+      {displayScreenTab === 'fleets' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
@@ -1381,7 +1415,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         </ScreenPod>
       )}
 
-      {activeScreenTab === 'invoices' && (
+      {displayScreenTab === 'invoices' && (
         <ScreenPod>
           <ScreenCollectionToolbar
             title={isAr ? 'سجل الفواتير الصادرة' : 'Factures & Bons de Caisse Émis'}
@@ -1397,6 +1431,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
             onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onViewTransitionSettle={viewTransition.notifySettled}
             showViewToggle
             onExport={handleExportCsv}
             activeChips={
@@ -1413,12 +1448,21 @@ export const AutoGarageBillingView: React.FC<any> = () => {
             onResetAllFilters={handleResetAllFilters}
           />
 
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             hideToolbar
             items={sortedInvoices}
             keyExtractor={(inv) => inv.id}
-            viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-            defaultViewMode={viewMode}
+            viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+            defaultViewMode={displayViewMode}
             columns={invoiceColumns}
             onItemClick={(inv) => {
               setActivePrintInvoice(inv);
@@ -1442,8 +1486,10 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               },
             ]}
           />
+          </TabTransitionPanel>
         </ScreenPod>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

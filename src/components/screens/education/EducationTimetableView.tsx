@@ -56,6 +56,9 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCalendarTimeline } from '../../ui/skeleton/StructuralSkeletons';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -128,6 +131,8 @@ export const EducationTimetableView: React.FC = () => {
   const [selectedSessionIds, setSelectedSessionIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedSessionIds, setPinnedSessionIds] = useState<Set<string>>(() => new Set<string>());
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('calendar');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('schedule');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -211,6 +216,8 @@ export const EducationTimetableView: React.FC = () => {
   const [k12FormError, setK12FormError] = useState<string | null>(null);
 
   const [activeMode, setActiveMode] = useState<'timetable' | 'driving' | 'k12'>('timetable');
+  const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
+  const displayMode = modeTransition.settledTab;
   const [drivingForm, setDrivingForm] = useState<{
     studentId: string;
     instructorId: string;
@@ -919,6 +926,7 @@ export const EducationTimetableView: React.FC = () => {
       <BeadTabs
         value={activeMode}
         onValueChange={(val) => setActiveMode(val as 'timetable' | 'driving' | 'k12')}
+        onTransitionSettle={modeTransition.notifySettled}
         aria-label="Timetable Trade Mode"
         options={[
           { value: 'timetable', label: isAr ? 'الجدول' : isEn ? 'Timetable' : 'Planning' },
@@ -927,7 +935,24 @@ export const EducationTimetableView: React.FC = () => {
         ]}
       />
 
-      {activeMode === 'driving' ? (
+      <TabTransitionPanel
+        isSwitching={modeTransition.isSwitching}
+        revealKey={modeTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeMode === 'timetable'
+                ? viewMode === 'calendar'
+                  ? 'timeline'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+                : 'split_workspace'
+            }
+          />
+        }
+      >
+      {displayMode === 'driving' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-5 space-y-3 lg:col-span-1">
@@ -1144,7 +1169,7 @@ export const EducationTimetableView: React.FC = () => {
             </div>
           </div>
         </div>
-      ) : activeMode === 'k12' ? (
+      ) : displayMode === 'k12' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-4">
@@ -1349,6 +1374,7 @@ export const EducationTimetableView: React.FC = () => {
           viewMode={viewMode}
           showCalendarToggle
           onViewModeChange={(m) => setViewMode(m)}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -1358,11 +1384,26 @@ export const EducationTimetableView: React.FC = () => {
           }}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewMode === 'calendar'
+                  ? 'timeline'
+                  : viewMode === 'grid'
+                  ? 'collection_grid'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection<EduSession>
           hideToolbar
           items={sortedSessions}
           keyExtractor={(s) => s.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           defaultViewMode="calendar"
           showCalendarToggle
           onViewModeChange={(m: 'list' | 'grid' | 'calendar') => setViewMode(m)}
@@ -1475,9 +1516,11 @@ export const EducationTimetableView: React.FC = () => {
             if (selectedSession && ids.has(selectedSession.id)) setSelectedSession(null);
           }}
         />
+        </TabTransitionPanel>
       </ScreenPod>
       </>
       )}
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}
