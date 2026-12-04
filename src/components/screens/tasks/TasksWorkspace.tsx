@@ -19,7 +19,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Button, Segmented, Toggle } from '@/atrium/core';
+import { Button, Toggle } from '@/atrium/core';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   ScreenHeaderBar,
@@ -1573,44 +1574,42 @@ export const TasksWorkspace: React.FC = () => {
         }}
       />
 
-      {/* Branded Segmented Navigation Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          aria-label={L('Tasks Workspace Views', 'Vues des tâches', 'أقسام المهام')}
-          value={activeTab}
-          onValueChange={(val) => {
-            setActiveTab(val as TasksTabId);
-            setSelectedTaskIds(new Set());
-            setStatusFilter('All');
-          }}
-          options={[
-            {
-              value: 'my_day',
-              label: L('My Day', 'Mon jour', 'يومي'),
-              icon: <Clock size={14} />,
-            },
-            {
-              value: 'team_board',
-              label: L('Team Board', 'Tableau équipe', 'لوحة الفريق'),
-              icon: <Users size={14} />,
-            },
-            {
-              value: 'routines',
-              label: L('Daily Routines', 'Routines quotidiennes', 'الروتين اليومي'),
-              icon: <ListChecks size={14} />,
-            },
-            ...(canManageAutomations
-              ? [
-                  {
-                    value: 'automations' as const,
-                    label: L('Automations', 'Règles auto', 'الأتمتة'),
-                    icon: <ShieldAlert size={14} />,
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </div>
+      {/* Bead Tab Navigation Bar */}
+      <BeadTabs
+        aria-label={L('Tasks Workspace Views', 'Vues des tâches', 'أقسام المهام')}
+        value={activeTab}
+        onValueChange={(val) => {
+          setActiveTab(val as TasksTabId);
+          setSelectedTaskIds(new Set());
+          setStatusFilter('All');
+        }}
+        options={[
+          {
+            value: 'my_day',
+            label: L('My Day', 'Mon jour', 'يومي'),
+            icon: <Clock size={14} />,
+          },
+          {
+            value: 'team_board',
+            label: L('Team Board', 'Tableau équipe', 'لوحة الفريق'),
+            icon: <Users size={14} />,
+          },
+          {
+            value: 'routines',
+            label: L('Daily Routines', 'Routines quotidiennes', 'الروتين اليومي'),
+            icon: <ListChecks size={14} />,
+          },
+          ...(canManageAutomations
+            ? [
+                {
+                  value: 'automations' as const,
+                  label: L('Automations', 'Règles auto', 'الأتمتة'),
+                  icon: <ShieldAlert size={14} />,
+                },
+              ]
+            : []),
+        ]}
+      />
 
       {/* 3-Card Bento KPI Banner matching MembershipMembersView */}
       <ScreenKpiBanner

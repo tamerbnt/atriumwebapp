@@ -3357,4 +3357,160 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   align-content: start;
 }
 
+/* ============================================================
+   Atrium "12 · Bead" Navigation Tabs
+   ============================================================ */
+.atr-bead-scroll {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-padding-inline: 16px;
+  overscroll-behavior-x: contain;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.atr-bead-scroll::-webkit-scrollbar {
+  display: none;
+}
+.atr-bead-scroll[data-fade-left='true']:not([data-fade-right='true']) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 100%);
+}
+.atr-bead-scroll[data-fade-right='true']:not([data-fade-left='true']) {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+}
+.atr-bead-scroll[data-fade-left='true'][data-fade-right='true'] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+}
+
+.atr-bead-tl {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: max-content;
+  min-width: 100%;
+  --h: 48px;
+  --r: calc(var(--h) * 0.147);
+  --bead-ink: #1A1816;
+  --bead-mut: #5C554F;
+  --bead-line: #D9CFC6;
+  --bead-fill: #D5532F;
+  --bead-ring: #C9461F;
+}
+
+.atr-bead-tl[data-variant='compact'] {
+  --h: 44px;
+  gap: 8px;
+}
+
+.dark .atr-bead-tl,
+[data-theme='dark'] .atr-bead-tl,
+[data-atrium-theme='dark'] .atr-bead-tl {
+  --bead-ink: #FAF6F1;
+  --bead-mut: #B5ABA1;
+  --bead-line: rgba(255, 255, 255, 0.15);
+  --bead-fill: #E8643F;
+  --bead-ring: #E8643F;
+}
+
+.atr-bead-tab {
+  position: relative;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  margin: 0;
+  box-sizing: border-box;
+  flex: none;
+  height: var(--h);
+  padding: 0 calc(var(--h) * 0.42);
+  padding-bottom: 10px;
+  border-radius: var(--r);
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--h) * 0.2);
+  white-space: nowrap;
+  font: 500 calc(var(--h) * 0.3) / 1.15 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--bead-mut);
+  background: transparent;
+  overflow: visible;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  user-select: none;
+}
+
+[dir='rtl'] .atr-bead-tab {
+  font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+}
+
+.atr-bead-tab:focus-visible {
+  outline: 2px solid var(--bead-ring);
+  outline-offset: 2px;
+}
+
+.atr-bead-tab:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.atr-bead-ico {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--h) * 0.38);
+  height: calc(var(--h) * 0.38);
+  flex: none;
+}
+
+.atr-bead-ico > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.atr-bead-lab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.atr-bead-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.atr-bead-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.atr-bead-rail {
+  stroke: var(--bead-line);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.atr-bead-drops,
+.atr-bead-hover {
+  fill: var(--bead-fill);
+}
+
+
 

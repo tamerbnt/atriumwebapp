@@ -34,7 +34,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { CpcaDeadlineModal } from '../../modals/CpcaDeadlineModal';
@@ -834,6 +834,25 @@ export const LegalHearingsView: React.FC<any> = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={hybridView}
+            onValueChange={(val) => setHybridView(val as 'docket' | 'register')}
+            aria-label={isAr ? 'عرض الجلسات' : isEn ? 'Hearings Layout' : 'Mode d’affichage des audiences'}
+            options={[
+              {
+                id: 'docket',
+                label: isAr ? 'الجلسات' : isEn ? 'Docket' : 'Rôle',
+                tooltip: isAr ? 'رول الجلسات اليومي' : "Rôle d'Audience",
+              },
+              {
+                id: 'register',
+                label: isAr ? 'السجل' : isEn ? 'Registry' : 'Registre',
+                tooltip: isAr ? 'الجدول الشامل للجلسات' : 'Registre UDC complet',
+              },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={
             hybridView === 'docket'
@@ -869,25 +888,6 @@ export const LegalHearingsView: React.FC<any> = () => {
           showViewToggle={hybridView === 'register'}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              value={hybridView}
-              onValueChange={(val) => setHybridView(val as 'docket' | 'register')}
-              size="md"
-              options={[
-                {
-                  id: 'docket',
-                  label: isAr ? 'الجلسات' : isEn ? 'Docket' : 'Rôle',
-                  tooltip: isAr ? 'رول الجلسات اليومي' : "Rôle d'Audience",
-                },
-                {
-                  id: 'register',
-                  label: isAr ? 'السجل' : isEn ? 'Registry' : 'Registre',
-                  tooltip: isAr ? 'الجدول الشامل للجلسات' : 'Registre UDC complet',
-                },
-              ]}
-            />
-          }
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}

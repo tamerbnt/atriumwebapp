@@ -65,7 +65,7 @@ import {
   exportCompositeCardSvgMarkup,
   renderCardOrLabelPngBlob,
 } from '../../../utils/autoIdEngine';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { formatMoney } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -1022,7 +1022,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
 
       <ScreenPod>
         <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <h2 className="t-label font-semibold text-black dark:text-white">
               {isAr
                 ? 'مركز المحاسبة، الأجور وجرد العتاد'
@@ -1030,45 +1030,42 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                 ? 'Accounting, CCP Payroll & Equipment Inventory'
                 : 'Comptabilité Agence, Mandats CCP & Stock Mobilier'}
             </h2>
-            <div className="flex items-center gap-2 shrink-0">
-              <LiveSegmentedControl
-                size="sm"
-                value={activeTab}
-                onValueChange={(val) => setActiveTab(val)}
-                options={[
-                  {
-                    value: 'payroll',
-                    label: isAr ? 'كشوف الأجور' : isEn ? 'Payroll' : 'Paies Validées DG',
-                    count: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
-                  },
-                  {
-                    value: 'ccp',
-                    label: isAr ? 'صكوك CCP' : isEn ? 'CCP Slips' : 'Bordereaux CCP',
-                    count: pmCcpSlips.length,
-                  },
-                  {
-                    value: 'expenses',
-                    label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Remboursements',
-                    count: approvedExpensesCount,
-                  },
-                  {
-                    value: 'stock',
-                    label: isAr ? 'العتاد' : isEn ? 'Equipment' : 'Stock & Mobilier',
-                    count: pmEquipmentStock.length,
-                  },
-                  {
-                    value: 'receivables',
-                    label: t('pm_depth_tab_receivables_short'),
-                    count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
-                  },
-                ]}
-                aria-label="Project Compta Sub-Tabs"
-              />
-              {activeTab === 'payroll' && (
-                <ListAdvancedMenuButton language={language} />
-              )}
-            </div>
+            {activeTab === 'payroll' && (
+              <ListAdvancedMenuButton language={language} />
+            )}
           </div>
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val)}
+            aria-label="Project Compta Sub-Tabs"
+            options={[
+              {
+                value: 'payroll',
+                label: isAr ? 'كشوف الأجور' : isEn ? 'Payroll' : 'Paies Validées DG',
+                count: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
+              },
+              {
+                value: 'ccp',
+                label: isAr ? 'صكوك CCP' : isEn ? 'CCP Slips' : 'Bordereaux CCP',
+                count: pmCcpSlips.length,
+              },
+              {
+                value: 'expenses',
+                label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Remboursements',
+                count: approvedExpensesCount,
+              },
+              {
+                value: 'stock',
+                label: isAr ? 'العتاد' : isEn ? 'Equipment' : 'Stock & Mobilier',
+                count: pmEquipmentStock.length,
+              },
+              {
+                value: 'receivables',
+                label: t('pm_depth_tab_receivables_short'),
+                count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
+              },
+            ]}
+          />
 
           {activeTab === 'payroll' && (
             <div className="space-y-4">

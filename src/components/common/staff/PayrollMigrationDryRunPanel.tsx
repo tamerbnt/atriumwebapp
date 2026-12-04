@@ -29,6 +29,7 @@ import {
   type PayrollMigrationCompletionMarker,
 } from '../../../utils/payrollMigrationDryRun';
 import { Button } from '@/atrium/core';
+import { BeadTabs } from '../../ui/live';
 
 interface PayrollMigrationDryRunPanelProps {
   language: string;
@@ -407,48 +408,39 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
       </div>
 
       {/* Diagnostic Tabs */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2 flex-wrap border-b border-black/[0.07] dark:border-white/[0.07] pb-2">
-          {[
+      <div className="space-y-4">
+        <BeadTabs
+          variant="compact"
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val as DiagnosticTab)}
+          aria-label={isEn ? 'Migration diagnostics tabs' : isAr ? 'أقسام التشخيص' : 'Onglets diagnostic'}
+          options={[
             {
-              id: 'mappings' as const,
-              label: isEn ? `UUID Mappings (${report.uuidMappings.length})` : isAr ? `تعيين UUID (${report.uuidMappings.length})` : `Mappings UUID (${report.uuidMappings.length})`,
+              value: 'mappings',
+              label: isEn ? 'UUID Mappings' : isAr ? 'تعيين UUID' : 'Mappings UUID',
+              count: report.uuidMappings.length,
               icon: <KeyRound size={13} />,
             },
             {
-              id: 'diffs' as const,
-              label: isEn ? `Field Diffs (${report.fieldDiffs.length})` : isAr ? `اختلافات الحقول (${report.fieldDiffs.length})` : `Écarts Champs (${report.fieldDiffs.length})`,
+              value: 'diffs',
+              label: isEn ? 'Field Diffs' : isAr ? 'اختلافات الحقول' : 'Écarts Champs',
+              count: report.fieldDiffs.length,
               icon: <GitCompare size={13} />,
             },
             {
-              id: 'collisions' as const,
-              label: isEn ? `Period Collisions (${report.periodCollisions.length})` : isAr ? `تعارضات الفترات (${report.periodCollisions.length})` : `Doublons Période (${report.periodCollisions.length})`,
+              value: 'collisions',
+              label: isEn ? 'Period Collisions' : isAr ? 'تعارضات الفترات' : 'Doublons Période',
+              count: report.periodCollisions.length,
               icon: <AlertTriangle size={13} />,
             },
             {
-              id: 'accounts' as const,
-              label: isEn ? `CCP / RIB Warnings (${report.missingAccountWarnings.length})` : isAr ? `نواقص CCP/RIB (${report.missingAccountWarnings.length})` : `CCP / RIB Manquants (${report.missingAccountWarnings.length})`,
+              value: 'accounts',
+              label: isEn ? 'CCP / RIB Warnings' : isAr ? 'نواقص CCP/RIB' : 'CCP / RIB Manquants',
+              count: report.missingAccountWarnings.length,
               icon: <Landmark size={13} />,
             },
-          ].map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`h-8 px-3 rounded-lg t-small font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#1F1D1B] text-white dark:bg-white dark:text-[#191716]'
-                    : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80 hover:bg-[#EAE3DC] dark:hover:bg-[#332F2B]'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+          ]}
+        />
 
         {activeTab === 'mappings' && (
           <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">

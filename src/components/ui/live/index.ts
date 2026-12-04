@@ -6,3 +6,5 @@ export * from './LivePopoverPanel';
 export * from './LiveSelect';
 export * from './LiveDropdownMenu';
 export * from './LiveSwitch';
+export * from './BeadTabs';
+

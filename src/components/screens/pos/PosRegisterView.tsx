@@ -92,6 +92,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -1743,37 +1744,6 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
         secondaryActions={
           <div className="flex items-center gap-2 flex-wrap">
             <LiveSegmentedControl
-              size="md"
-              value={activeTab}
-              onValueChange={(val) => setActiveTab(val as any)}
-              options={[
-                {
-                  value: 'register',
-                  label: t('nav_pos_register'),
-                  icon: <Coins size={14} />,
-                  count: cart.reduce((a, b) => a + b.quantity, 0),
-                },
-                {
-                  value: 'floor_kds',
-                  label: isAr ? 'الطاولات والمطبخ' : isEn ? 'Tables & KDS' : 'Tables & KDS',
-                  icon: <UtensilsCrossed size={14} />,
-                  count: posKitchenOrders.filter((o) => o.kdsStatus !== 'settled' && o.kdsStatus !== 'voided').length,
-                },
-                {
-                  value: 'parked',
-                  label: t('shop_held_orders'),
-                  icon: <PauseCircle size={14} />,
-                  count: parkedOrders.length,
-                },
-                {
-                  value: 'receipt_settings',
-                  label: t('shop_receipt_printed'),
-                  icon: <Settings2 size={14} />,
-                },
-              ]}
-              aria-label="POS Register Mode Tabs"
-            />
-            <LiveSegmentedControl
               size="sm"
               value={activePosSubRole}
               onValueChange={(val) => setActivePosSubRole(val as PosSubRole)}
@@ -1805,6 +1775,37 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
           icon: <Tag size={15} />,
           onClick: () => setIsCustomItemModalOpen(true),
         }}
+      />
+
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as any)}
+        aria-label="POS Register Mode Tabs"
+        options={[
+          {
+            value: 'register',
+            label: t('nav_pos_register'),
+            icon: <Coins size={14} />,
+            count: cart.reduce((a, b) => a + b.quantity, 0),
+          },
+          {
+            value: 'floor_kds',
+            label: isAr ? 'الطاولات والمطبخ' : isEn ? 'Tables & KDS' : 'Tables & KDS',
+            icon: <UtensilsCrossed size={14} />,
+            count: posKitchenOrders.filter((o) => o.kdsStatus !== 'settled' && o.kdsStatus !== 'voided').length,
+          },
+          {
+            value: 'parked',
+            label: t('shop_held_orders'),
+            icon: <PauseCircle size={14} />,
+            count: parkedOrders.length,
+          },
+          {
+            value: 'receipt_settings',
+            label: t('shop_receipt_printed'),
+            icon: <Settings2 size={14} />,
+          },
+        ]}
       />
 
       <ScreenKpiBanner

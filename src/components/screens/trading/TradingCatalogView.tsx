@@ -23,6 +23,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -659,6 +660,19 @@ export const TradingCatalogView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as CatalogTab)}
+            aria-label={t('trading_catalog_sections', isAr ? 'أقسام الكتالوج' : isEn ? 'Catalog Sections' : 'Sections du catalogue')}
+            options={[
+              { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
+              { value: 'services', label: isAr ? 'خدمات' : 'Services', count: stats.servicesCount },
+              { value: 'pricelists', label: isAr ? 'الأسعار' : isEn ? 'Price Lists' : 'Tarifs', count: tradingPriceLists.length },
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={
             activeTab === 'pricelists'
@@ -676,13 +690,6 @@ export const TradingCatalogView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={isAr ? 'بحث بالاسم، الرمز، الفئة...' : 'Filtrer nom, SKU, catégorie...'}
-          statusOptions={[
-            { value: 'products', label: isAr ? 'منتجات' : isEn ? 'Products' : 'Produits', count: stats.productsCount },
-            { value: 'services', label: isAr ? 'خدمات' : 'Services', count: stats.servicesCount },
-            { value: 'pricelists', label: isAr ? 'الأسعار' : isEn ? 'Price Lists' : 'Tarifs', count: tradingPriceLists.length },
-          ]}
-          statusValue={activeTab}
-          onStatusChange={(val) => setActiveTab(val as CatalogTab)}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

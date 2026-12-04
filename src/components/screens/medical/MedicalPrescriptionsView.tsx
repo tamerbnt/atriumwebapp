@@ -41,6 +41,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { MedicalOrdonnancePersonalizerModal } from './MedicalOrdonnancePersonalizerModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -700,59 +701,39 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         icon={<Pill size={20} />}
         title={isAr ? 'الوصفات' : language === 'en' ? 'Prescriptions' : 'Ordonnances'}
         secondaryActions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="flex bg-[#EFE9E2] dark:bg-[#191716] p-[3px] t-small font-semibold"
-            >
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="thumb"
-                data-sq-border="none"
-                onClick={() => setActiveMainTab('prescriptions')}
-                className={`px-3 py-2 transition-all cursor-pointer ${
-                  activeMainTab === 'prescriptions'
-                    ? 'bg-white dark:bg-[#2B2825] text-black dark:text-white font-semibold'
-                    : 'text-black/70 dark:text-white/75'
-                }`}
-              >
-                {isAr ? 'الوصفات الطبية' : 'Ordonnances'}
-              </button>
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="thumb"
-                data-sq-border="none"
-                onClick={() => setActiveMainTab('ngap')}
-                className={`px-3 py-2 transition-all cursor-pointer ${
-                  activeMainTab === 'ngap'
-                    ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold'
-                    : 'text-black/70 dark:text-white/75'
-                }`}
-              >
-                {isAr ? 'دليل الفحوصات NGAP' : 'Nomenclature NGAP'}
-              </button>
-            </div>
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="ctl"
-              data-sq-border="solid"
-              onClick={() => setIsPersonalizerOpen(true)}
-              className="px-4 py-2 bg-white dark:bg-[#2B2825] text-black/70 dark:text-white hover:[--sq-stroke:#d4522f] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              <Settings size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-              <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            data-no-liquid="true"
+            data-sq="ctl"
+            data-sq-border="solid"
+            onClick={() => setIsPersonalizerOpen(true)}
+            className="px-4 py-2 bg-white dark:bg-[#2B2825] text-black/70 dark:text-white hover:[--sq-stroke:#d4522f] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Settings size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
+          </button>
         }
         primaryAction={{
           label: isAr ? 'وصفة جديدة' : isFr ? 'Nouvelle Ordonnance' : 'New Prescription',
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: () => setIsComposerOpen(true),
         }}
+      />
+
+      <BeadTabs
+        value={activeMainTab}
+        onValueChange={(val) => setActiveMainTab(val as 'prescriptions' | 'ngap')}
+        aria-label={isAr ? 'أقسام الوصفات' : 'Sections Ordonnances'}
+        options={[
+          {
+            value: 'prescriptions',
+            label: isAr ? 'الوصفات الطبية' : 'Ordonnances',
+          },
+          {
+            value: 'ngap',
+            label: isAr ? 'دليل الفحوصات NGAP' : 'Nomenclature NGAP',
+          },
+        ]}
       />
 
       {activeMainTab === 'ngap' ? (

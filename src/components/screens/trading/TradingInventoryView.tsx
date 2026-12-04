@@ -24,6 +24,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { StockMovementModal } from './StockMovementModal';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
@@ -780,6 +781,19 @@ export const TradingInventoryView: React.FC = () => {
       </ScreenPod>
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={subTab}
+            onValueChange={(val) => setSubTab(val as InventoryViewTab)}
+            aria-label={t('trading_inventory_sections', isAr ? 'أقسام المخزون' : isEn ? 'Inventory Sections' : 'Sections de stock')}
+            options={[
+              { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
+              { value: 'vouchers', label: isAr ? 'السندات' : isEn ? 'Vouchers' : 'Bons', count: stockVouchers.length },
+              ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={
             subTab === 'stock_state'
@@ -799,13 +813,6 @@ export const TradingInventoryView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={isAr ? 'بحث برمز المادة، التسمية، السند...' : 'Filtrer article, bon, SKU...'}
-          statusOptions={[
-            { value: 'stock_state', label: isAr ? 'المخزون' : isEn ? 'Stock' : 'Stocks', count: products.length },
-            { value: 'vouchers', label: isAr ? 'السندات' : isEn ? 'Vouchers' : 'Bons', count: stockVouchers.length },
-            ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
-          ]}
-          statusValue={subTab}
-          onStatusChange={(val) => setSubTab(val as InventoryViewTab)}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

@@ -32,6 +32,7 @@ import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoi
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -714,37 +715,24 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
       />
 
       {isPhase2_5Enabled() && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="membership-finance-transactions-tab"
-            onClick={() => setFinanceMode('transactions')}
-            className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
-              financeMode === 'transactions'
-                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-            }`}
-          >
-            {isAr ? 'الاشتراكات والمدفوعات' : isEn ? 'Collections & Ledger' : 'Cotisations & Règlements'}
-          </button>
-          <button
-            type="button"
-            data-testid="membership-finance-scf-tab"
-            onClick={() => setFinanceMode('scf')}
-            className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-              financeMode === 'scf'
-                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-            }`}
-          >
-            <span>{isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)'}</span>
-            {pendingScfFailuresCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
-                {pendingScfFailuresCount}
-              </span>
-            )}
-          </button>
-        </div>
+        <BeadTabs
+          value={financeMode}
+          onValueChange={(val) => setFinanceMode(val as 'transactions' | 'scf')}
+          aria-label={isAr ? 'أقسام المالية' : isEn ? 'Finance Sections' : 'Sections Finances'}
+          options={[
+            {
+              value: 'transactions',
+              'data-testid': 'membership-finance-transactions-tab',
+              label: isAr ? 'الاشتراكات والمدفوعات' : isEn ? 'Collections & Ledger' : 'Cotisations & Règlements',
+            },
+            {
+              value: 'scf',
+              'data-testid': 'membership-finance-scf-tab',
+              label: isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)',
+              count: pendingScfFailuresCount > 0 ? pendingScfFailuresCount : undefined,
+            },
+          ]}
+        />
       )}
 
       {isPhase2_5Enabled() && financeMode === 'scf' ? (

@@ -60,7 +60,7 @@ import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTranslation } from '../../../utils/useTranslation';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { TranslationKey } from '../../../utils/i18n';
@@ -1029,43 +1029,28 @@ export const FreelanceDeliverablesView: React.FC = () => {
             : t('free_deliv_title', language)
         }
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <LiveSegmentedControl
-              size="md"
-              value={workspaceTab}
-              onValueChange={(val) =>
-                setWorkspaceTab(val as 'deliverables' | 'translator' | 'photo')
-              }
-              aria-label={t('free_deliv_title', language)}
-              options={[
-                { value: 'deliverables', label: t('free_depth_tab_deliverables', language) },
-                { value: 'translator', label: t('free_depth_tab_translator', language) },
-                { value: 'photo', label: t('free_depth_tab_photo', language) },
-              ]}
-            />
-            {workspaceTab === 'deliverables' && (
-              <>
-                <AtriumButton
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  icon={<Clock size={15} />}
-                  onClick={() => setScreen('analytics')}
-                >
-                  {isAr ? 'الميقاتي' : isFr ? 'Minuteur' : 'Timer'}
-                </AtriumButton>
-                <AtriumButton
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  icon={<Layers size={15} />}
-                  onClick={() => setIsAddProjectModalOpen(true)}
-                >
-                  {t('free_deliv_field_project', language)}
-                </AtriumButton>
-              </>
-            )}
-          </div>
+          workspaceTab === 'deliverables' ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="md"
+                icon={<Clock size={15} />}
+                onClick={() => setScreen('analytics')}
+              >
+                {isAr ? 'الميقاتي' : isFr ? 'Minuteur' : 'Timer'}
+              </AtriumButton>
+              <AtriumButton
+                type="button"
+                variant="secondary"
+                size="md"
+                icon={<Layers size={15} />}
+                onClick={() => setIsAddProjectModalOpen(true)}
+              >
+                {t('free_deliv_field_project', language)}
+              </AtriumButton>
+            </div>
+          ) : undefined
         }
         primaryAction={{
           label:
@@ -1093,6 +1078,19 @@ export const FreelanceDeliverablesView: React.FC = () => {
               ? 'add-photo-shoot'
               : 'add-deliverable',
         }}
+      />
+
+      <BeadTabs
+        value={workspaceTab}
+        onValueChange={(val) =>
+          setWorkspaceTab(val as 'deliverables' | 'translator' | 'photo')
+        }
+        aria-label={t('free_deliv_title', language)}
+        options={[
+          { value: 'deliverables', label: t('free_depth_tab_deliverables', language) },
+          { value: 'translator', label: t('free_depth_tab_translator', language) },
+          { value: 'photo', label: t('free_depth_tab_photo', language) },
+        ]}
       />
 
       {workspaceTab === 'translator' ? (
@@ -1443,6 +1441,17 @@ export const FreelanceDeliverablesView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={viewLayout}
+            onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
+            aria-label="Deliverable layout"
+            options={[
+              { value: 'kanban', label: isAr ? 'كانبان' : 'Kanban' },
+              { value: 'collection', label: isAr ? 'قائمة' : isFr ? 'Liste' : 'List' },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={t('free_deliv_title', language)}
           liveRegionText={`${sortedDeliverables.length} ${isAr ? 'مهام' : 'deliverables'}`}
@@ -1462,34 +1471,22 @@ export const FreelanceDeliverablesView: React.FC = () => {
           viewMode={collectionViewMode}
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
           extraTrailingControls={
-            <div className="flex items-center gap-2">
-              <LiveSegmentedControl
-                size="md"
-                value={viewLayout}
-                onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
-                aria-label="Deliverable layout"
-                options={[
-                  { value: 'kanban', label: isAr ? 'كانبان' : 'Kanban' },
-                  { value: 'collection', label: isAr ? 'قائمة' : isFr ? 'Liste' : 'List' },
-                ]}
-              />
-              {selectedProjectId !== 'all' && (
-                <button
-                  type="button"
-                  data-no-liquid="true"
-                  data-sq="ctl"
-                  data-sq-border="none"
-                  onClick={() => {
-                    const targetProj = freelanceProjects.find((p) => p.id === selectedProjectId);
-                    if (targetProj) setProjectToDelete(targetProj);
-                  }}
-                  className="h-10 px-3 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 t-small font-semibold flex items-center gap-1 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer shrink-0"
-                  title={t('common_delete', language)}
-                >
-                  <Trash2 size={13} />
-                </button>
-              )}
-            </div>
+            selectedProjectId !== 'all' ? (
+              <button
+                type="button"
+                data-no-liquid="true"
+                data-sq="ctl"
+                data-sq-border="none"
+                onClick={() => {
+                  const targetProj = freelanceProjects.find((p) => p.id === selectedProjectId);
+                  if (targetProj) setProjectToDelete(targetProj);
+                }}
+                className="h-10 px-3 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 t-small font-semibold flex items-center gap-1 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors cursor-pointer shrink-0"
+                title={t('common_delete', language)}
+              >
+                <Trash2 size={13} />
+              </button>
+            ) : undefined
           }
           onExport={handleExportCSV}
           activeChips={activeChips}

@@ -49,7 +49,7 @@ import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotio
 import { buildBranchesByIdMap, resolveRecordBranch } from '../../ui/kinetic/branchUtils';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LabelInput } from '../../ui/LabelInput';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Button } from '@/atrium/core';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../../common/invoicing/UnifiedInvoiceComposerModal';
@@ -684,11 +684,10 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
               </div>
             </div>
 
-            {/* Branded Segmented Tabs */}
-            <div className="mx-[26px] mb-2">
-              <LiveSegmentedControl
-                size="md"
-                fullWidth
+            {/* Compact Bead Tabs */}
+            <div className="px-[26px] pb-2">
+              <BeadTabs
+                variant="compact"
                 value={activeTab}
                 onValueChange={(val) => setActiveTab(val as 'overview' | 'access' | 'billing' | 'crm360')}
                 aria-label={L('Member sections', 'Sections du dossier adhérent', 'أقسام ملف العضو')}

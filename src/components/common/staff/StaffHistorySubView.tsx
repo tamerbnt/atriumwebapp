@@ -19,7 +19,7 @@ import { useAtriumSelector, shallowEqualObjects } from '../../../services/store'
 import { useUndoHistory } from '../../../services/undoEngine';
 import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
 import { PayslipPrintModal } from './PayslipPrintModal';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -250,8 +250,8 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
           data-sq="card"
           className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E]"
         >
-        <LiveSegmentedControl
-          size="md"
+        <BeadTabs
+          className="min-w-0 flex-1"
           value={historyMode}
           onValueChange={(val) => setHistoryMode(val as 'salaires' | 'pointages' | 'annulations')}
           options={[

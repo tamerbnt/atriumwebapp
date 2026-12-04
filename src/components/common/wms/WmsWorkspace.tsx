@@ -52,7 +52,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { ScreenPod } from '../../ui/kinetic';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from './WmsBarcodePrintModal';
 
@@ -463,10 +463,8 @@ export const WmsWorkspace: React.FC = () => {
           </div>
         </div>
 
-        <div className="pt-4 overflow-x-auto pb-1 -mx-1 px-1">
-          <div className="min-w-max">
-            <LiveSegmentedControl
-            size="sm"
+        <div className="pt-4">
+          <BeadTabs
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as WmsTabId)}
             options={[
@@ -503,7 +501,6 @@ export const WmsWorkspace: React.FC = () => {
             ]}
             aria-label="WMS Sub-navigation"
           />
-          </div>
         </div>
       </ScreenPod>
 

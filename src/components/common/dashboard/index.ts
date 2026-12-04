@@ -10,9 +10,6 @@ export type { DashboardMetricCardProps } from './DashboardMetricCard';
 export { DarkEspressoCard } from './DarkEspressoCard';
 export type { DarkEspressoCardProps } from './DarkEspressoCard';
 
-export { HourlyCurveChart } from './HourlyCurveChart';
-export type { HourlyCurveChartProps } from './HourlyCurveChart';
-
 export { PillBarHistogram } from './PillBarHistogram';
 export type { PillBarHistogramProps, HistogramBar } from './PillBarHistogram';
 

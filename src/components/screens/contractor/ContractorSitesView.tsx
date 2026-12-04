@@ -38,6 +38,7 @@ import {
   computeElectricalPlumbingIntervention,
 } from '../../../utils/contractorDepth';
 import { Button } from '@/atrium/core';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { ContractorProjectModal } from './ContractorProjectModal';
@@ -1113,36 +1114,17 @@ export const ContractorSitesView: React.FC = () => {
         }}
       />
 
-      <div
-        data-sq="ctl"
-        data-sq-border="solid"
-        className="flex flex-wrap items-center gap-1 p-[3px] bg-neutral-100 dark:bg-[#191716] w-fit"
-      >
-        {[
-          { id: 'sites' as const, label: isAr ? 'الورشات والتكاليف' : isEn ? 'Sites & Costing' : 'Chantiers & Coûts', count: projects.length },
-          { id: 'tenders' as const, label: isAr ? 'المناقصات والملحقات' : isEn ? 'Tenders & Avenants' : 'Appels d’Offres & Avenants', count: tenders.length + avenants.length },
-          { id: 'guarantees' as const, label: isAr ? 'الكفالات والتخطيط' : isEn ? 'Guarantees & Planning' : 'Cautions & Planning', count: bankGuarantees.length + planningTasks.length },
-          { id: 'quick_trades' as const, label: isAr ? 'السباكة والكهرباء السريعة' : isEn ? 'Elec / Plumbing Light' : 'Devis Rapides Élec/Plomberie', count: quickQuotes.length },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setSiteWorkspaceTab(tab.id)}
-            data-sq="thumb"
-            data-sq-border="none"
-            className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-              siteWorkspaceTab === tab.id
-                ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                : 'text-black/70 dark:text-white/75 hover:text-black'
-            }`}
-          >
-            <span>{tab.label}</span>
-            <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-              {tab.count}
-            </span>
-          </button>
-        ))}
-      </div>
+      <BeadTabs
+        value={siteWorkspaceTab}
+        onValueChange={(v) => setSiteWorkspaceTab(v as typeof siteWorkspaceTab)}
+        aria-label={isAr ? 'أقسام المشاريع' : isEn ? 'Sites Sections' : 'Sections Chantiers'}
+        options={[
+          { value: 'sites', label: isAr ? 'الورشات والتكاليف' : isEn ? 'Sites & Costing' : 'Chantiers & Coûts', count: projects.length },
+          { value: 'tenders', label: isAr ? 'المناقصات والملحقات' : isEn ? 'Tenders & Avenants' : 'Appels d’Offres & Avenants', count: tenders.length + avenants.length },
+          { value: 'guarantees', label: isAr ? 'الكفالات والتخطيط' : isEn ? 'Guarantees & Planning' : 'Cautions & Planning', count: bankGuarantees.length + planningTasks.length },
+          { value: 'quick_trades', label: isAr ? 'السباكة والكهرباء السريعة' : isEn ? 'Elec / Plumbing Light' : 'Devis Rapides Élec/Plomberie', count: quickQuotes.length },
+        ]}
+      />
 
       {siteWorkspaceTab === 'tenders' && (
         <ScreenPod>

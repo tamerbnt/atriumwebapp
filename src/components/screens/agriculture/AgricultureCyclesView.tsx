@@ -24,7 +24,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AgriCropCycleModal } from './AgriCropCycleModal';
 import { AgriTreatmentModal } from './AgriTreatmentModal';
 import { formatMoney } from '../../../utils/rules';
@@ -1105,6 +1105,35 @@ export const AgricultureCyclesView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeTabMode}
+            onValueChange={(val) => {
+              setSelectedIds(new Set<string>());
+              setActiveTabMode(val as 'cycles' | 'treatments' | 'pnl');
+            }}
+            aria-label={isAr ? 'أقسام الدورات الزراعية' : 'Sections Cycles & Phyto'}
+            options={[
+              {
+                id: 'cycles',
+                value: 'cycles',
+                label: isAr ? 'الدورات' : 'Cycles',
+                count: cropCycles.length,
+              },
+              {
+                id: 'treatments',
+                value: 'treatments',
+                label: isAr ? 'المعالجات' : 'Phyto DAR',
+                count: treatmentLogs.length,
+              },
+              {
+                id: 'pnl',
+                value: 'pnl',
+                label: isAr ? 'التكاليف P&L' : 'Coûts & P&L',
+              },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={
             activeTabMode === 'cycles'
@@ -1151,35 +1180,6 @@ export const AgricultureCyclesView: React.FC = () => {
           }
           statusValue={activeTabMode === 'cycles' ? phaseFilter : undefined}
           onStatusChange={activeTabMode === 'cycles' ? setPhaseFilter : undefined}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              value={activeTabMode}
-              onValueChange={(val) => {
-                setSelectedIds(new Set<string>());
-                setActiveTabMode(val as 'cycles' | 'treatments' | 'pnl');
-              }}
-              size="md"
-              options={[
-                {
-                  id: 'cycles',
-                  value: 'cycles',
-                  label: isAr ? 'الدورات' : 'Cycles',
-                  count: cropCycles.length,
-                },
-                {
-                  id: 'treatments',
-                  value: 'treatments',
-                  label: isAr ? 'المعالجات' : 'Phyto DAR',
-                  count: treatmentLogs.length,
-                },
-                {
-                  id: 'pnl',
-                  value: 'pnl',
-                  label: isAr ? 'التكاليف P&L' : 'Coûts & P&L',
-                },
-              ]}
-            />
-          }
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

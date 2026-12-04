@@ -21,7 +21,7 @@ import {
 } from '../../../services/store';
 import { useRealEstateData } from './realEstateData';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { RealEstateInspection, BonDeVisiteRecord } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
 import { t } from '../../../utils/i18n';
@@ -631,44 +631,42 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         icon={<FileCheck size={22} />}
         title={isAr ? 'المعاينة' : 'Inspections & Visites'}
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <LiveSegmentedControl
-              size="sm"
-              value={mainTab}
-              onValueChange={(v) => setMainTab(v as 'inspections' | 'visits')}
-              options={[
-                { value: 'inspections', label: isAr ? 'محاضر تسليم الأماكن' : 'États des Lieux', count: inspections.length },
-                { value: 'visits', label: isAr ? 'وصولات المعاينة GPS' : 'Bons de Visite', count: visits.length },
-              ]}
-              aria-label="Mode Mémorial"
-            />
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const target = selectedInspection || sortedInspections[0];
-                if (target) {
-                  openInspectionPrint(target);
-                } else {
-                  showToast({
-                    type: 'warning',
-                    title: isAr ? 'لا توجد محاضر' : isEn ? 'No inspections' : 'Aucun constat disponible',
-                    message: isAr ? 'اختر محضر معاينة للطباعة.' : isEn ? 'Select an inspection record to print.' : 'Sélectionnez un état des lieux à imprimer.',
-                  });
-                }
-              }}
-              icon={<Printer size={14} />}
-            >
-              {isAr ? 'طباعة محضر معاينة' : 'Imprimer Constat'}
-            </AtriumButton>
-          </div>
+          <AtriumButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              const target = selectedInspection || sortedInspections[0];
+              if (target) {
+                openInspectionPrint(target);
+              } else {
+                showToast({
+                  type: 'warning',
+                  title: isAr ? 'لا توجد محاضر' : isEn ? 'No inspections' : 'Aucun constat disponible',
+                  message: isAr ? 'اختر محضر معاينة للطباعة.' : isEn ? 'Select an inspection record to print.' : 'Sélectionnez un état des lieux à imprimer.',
+                });
+              }
+            }}
+            icon={<Printer size={14} />}
+          >
+            {isAr ? 'طباعة محضر معاينة' : 'Imprimer Constat'}
+          </AtriumButton>
         }
         primaryAction={{
           label: isAr ? 'وصل معاينة جديد' : 'Nouveau Bon de Visite',
           onClick: () => setIsBonDeVisiteModalOpen(true),
           icon: <Plus size={16} strokeWidth={2.2} />,
         }}
+      />
+
+      <BeadTabs
+        value={mainTab}
+        onValueChange={(v) => setMainTab(v as 'inspections' | 'visits')}
+        aria-label="Mode Mémorial"
+        options={[
+          { value: 'inspections', label: isAr ? 'محاضر تسليم الأماكن' : 'États des Lieux', count: inspections.length },
+          { value: 'visits', label: isAr ? 'وصولات المعاينة GPS' : 'Bons de Visite', count: visits.length },
+        ]}
       />
 
       <ScreenKpiBanner

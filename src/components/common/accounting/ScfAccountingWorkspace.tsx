@@ -48,6 +48,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { KineticModalShell } from '../../ui/kinetic';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { ScfManualEntryModal } from './ScfManualEntryModal';
 import { ScfPrintReportModal, type ScfPrintReportKind } from './ScfPrintReportModal';
 
@@ -548,38 +549,17 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
         </div>
 
         {/* Sub-tab Strip */}
-        <div className="flex flex-wrap gap-1.5 border-t border-[var(--atr-divider)] pt-3">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-testid={`scf-tab-${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg t-cap font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                    : 'bg-[#F5F1EC] dark:bg-[#1E1C1A] text-black/75 dark:text-white/75 hover:text-black dark:hover:text-white'
-                }`}
-              >
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && tab.badge > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[11px] tabular-nums ${
-                      tab.id === 'queue'
-                        ? 'bg-amber-500 text-white'
-                        : isActive
-                          ? 'bg-white/20 text-current'
-                          : 'bg-black/10 dark:bg-white/10'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="pt-2">
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as ScfSubTab)}
+            aria-label={isAr ? 'أقسام المحاسبة' : isEn ? 'Accounting sections' : 'Sections comptables'}
+            options={tabs.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+              count: tab.badge !== undefined && tab.badge > 0 ? tab.badge : undefined,
+            }))}
+          />
         </div>
       </div>
 

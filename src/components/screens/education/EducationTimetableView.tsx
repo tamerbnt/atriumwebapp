@@ -47,7 +47,7 @@ import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import { RollCallModal } from './RollCallModal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -898,35 +898,33 @@ export const EducationTimetableView: React.FC = () => {
         icon={<CalendarIcon size={22} />}
         title={t('edu_timetable_title')}
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            {conflicts.size > 0 && (
-              <div
-                data-sq="ctl"
-                data-sq-border="none"
-                className="flex items-center gap-2 px-3 py-2 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 t-small font-semibold"
-              >
-                <AlertTriangle size={14} />
-                <span>{conflicts.size} {isAr ? 'تعارضات مكتشفة' : isEn ? 'conflicts detected' : 'Conflits détectés'}</span>
-              </div>
-            )}
-            <LiveSegmentedControl
-              size="md"
-              value={activeMode}
-              onValueChange={(val) => setActiveMode(val as 'timetable' | 'driving' | 'k12')}
-              options={[
-                { value: 'timetable', label: isAr ? 'الجدول' : isEn ? 'Timetable' : 'Planning' },
-                { value: 'driving', label: t('edu_tab_driving_school'), count: eduDrivingLogs.length },
-                { value: 'k12', label: t('edu_tab_k12_services'), count: eduK12Services.length },
-              ]}
-              aria-label="Timetable Trade Mode"
-            />
-          </div>
+          conflicts.size > 0 ? (
+            <div
+              data-sq="ctl"
+              data-sq-border="none"
+              className="flex items-center gap-2 px-3 py-2 bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 t-small font-semibold"
+            >
+              <AlertTriangle size={14} />
+              <span>{conflicts.size} {isAr ? 'تعارضات مكتشفة' : isEn ? 'conflicts detected' : 'Conflits détectés'}</span>
+            </div>
+          ) : undefined
         }
         primaryAction={{
           label: t('edu_btn_add_session'),
           icon: <Plus size={14} />,
           onClick: () => setIsAddSessionModalOpen(true),
         }}
+      />
+
+      <BeadTabs
+        value={activeMode}
+        onValueChange={(val) => setActiveMode(val as 'timetable' | 'driving' | 'k12')}
+        aria-label="Timetable Trade Mode"
+        options={[
+          { value: 'timetable', label: isAr ? 'الجدول' : isEn ? 'Timetable' : 'Planning' },
+          { value: 'driving', label: t('edu_tab_driving_school'), count: eduDrivingLogs.length },
+          { value: 'k12', label: t('edu_tab_k12_services'), count: eduK12Services.length },
+        ]}
       />
 
       {activeMode === 'driving' ? (

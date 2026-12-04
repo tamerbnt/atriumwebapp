@@ -23,6 +23,7 @@ import { formatMoney } from '../../../utils/rules';
 import { MedicalConsultation } from '../../../types';
 import { useMedicalData } from './medicalData';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { MedicalConsultationModal } from './MedicalConsultationModal';
 import { MedicalWaitingRoomTvModal } from './MedicalWaitingRoomTvModal';
 import { MedicalAgendaView } from './MedicalAgendaView';
@@ -535,59 +536,39 @@ export const MedicalQueueView: React.FC<any> = () => {
         icon={<Clock size={22} />}
         title={isAr ? 'الانتظار' : language === 'en' ? 'Queue' : 'Attente'}
         secondaryActions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              data-sq="ctl"
-              data-sq-border="solid"
-              className="flex items-center bg-white/80 dark:bg-[#191716] p-[3px]"
-            >
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="thumb"
-                data-sq-border="none"
-                onClick={() => setActiveSubView('queue')}
-                className={`px-3 py-2 t-small font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                  activeSubView === 'queue'
-                    ? 'bg-neutral-900 dark:bg-white text-white dark:text-black'
-                    : 'text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white'
-                }`}
-              >
-                <Clock size={13} />
-                <span>{isAr ? 'قائمة الفرز' : 'File de Triage'}</span>
-              </button>
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="thumb"
-                data-sq-border="none"
-                onClick={() => setActiveSubView('agenda')}
-                className={`px-3 py-2 t-small font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-                  activeSubView === 'agenda'
-                    ? 'bg-neutral-900 dark:bg-white text-white dark:text-black'
-                    : 'text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white'
-                }`}
-              >
-                <Calendar size={13} />
-                <span>{isAr ? 'أجندة المواعيد' : 'Agenda Multi-Médecins'}</span>
-              </button>
-            </div>
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsTvModalOpen(true)}
-              icon={<Tv size={14} className="text-[#0D9488]" />}
-            >
-              {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
-            </AtriumButton>
-          </div>
+          <AtriumButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsTvModalOpen(true)}
+            icon={<Tv size={14} className="text-[#0D9488]" />}
+          >
+            {isAr ? 'شاشة الانتظار' : "Écran TV Salle d'Attente"}
+          </AtriumButton>
         }
         primaryAction={{
           label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
           onClick: () => setIsConsultModalOpen(true),
           icon: <Plus size={15} />,
         }}
+      />
+
+      <BeadTabs
+        value={activeSubView}
+        onValueChange={(val) => setActiveSubView(val as 'queue' | 'agenda')}
+        aria-label={isAr ? 'أقسام الانتظار' : 'Sections Attente'}
+        options={[
+          {
+            value: 'queue',
+            icon: <Clock size={14} />,
+            label: isAr ? 'قائمة الفرز' : 'File de Triage',
+          },
+          {
+            value: 'agenda',
+            icon: <Calendar size={14} />,
+            label: isAr ? 'أجندة المواعيد' : 'Agenda Multi-Médecins',
+          },
+        ]}
       />
 
       {activeSubView === 'agenda' ? (
@@ -630,6 +611,25 @@ export const MedicalQueueView: React.FC<any> = () => {
           />
 
           <ScreenPod>
+            <div className="mb-4">
+              <BeadTabs
+                value={displayLayout}
+                onValueChange={(val) => setDisplayLayout(val as 'collection' | 'visual_queue')}
+                aria-label={isAr ? 'طريقة عرض قائمة الانتظار' : 'Affichage File de Triage'}
+                options={[
+                  {
+                    value: 'collection',
+                    icon: <List size={13} />,
+                    label: isAr ? 'الجدول' : 'Registre',
+                  },
+                  {
+                    value: 'visual_queue',
+                    icon: <LayoutGrid size={13} />,
+                    label: isAr ? 'لوحة الانتظار' : 'File Visuelle',
+                  },
+                ]}
+              />
+            </div>
             <ScreenCollectionToolbar
               title={isAr ? 'سجل الاستشارات والفرز' : 'Registre des Consultations & Triage'}
               liveRegionText={`${sortedConsultations.length} ${isAr ? 'استشارة' : 'consultations'}`}
@@ -674,44 +674,6 @@ export const MedicalQueueView: React.FC<any> = () => {
               onExport={handleExportCsv}
               activeChips={activeChips}
               onResetAllFilters={handleResetFilters}
-              extraTrailingControls={
-                <div
-                  data-sq="ctl"
-                  data-sq-border="solid"
-                  className="flex items-center bg-white dark:bg-[#191716] p-[3px]"
-                >
-                  <button
-                    type="button"
-                    data-no-liquid="true"
-                    data-sq="thumb"
-                    data-sq-border="none"
-                    onClick={() => setDisplayLayout('collection')}
-                    className={`px-2.5 py-2 t-small font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                      displayLayout === 'collection'
-                        ? 'bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                        : 'text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white'
-                    }`}
-                  >
-                    <List size={13} />
-                    <span>{isAr ? 'الجدول' : 'Registre'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-no-liquid="true"
-                    data-sq="thumb"
-                    data-sq-border="none"
-                    onClick={() => setDisplayLayout('visual_queue')}
-                    className={`px-2.5 py-2 t-small font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                      displayLayout === 'visual_queue'
-                        ? 'bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                        : 'text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white'
-                    }`}
-                  >
-                    <LayoutGrid size={13} />
-                    <span>{isAr ? 'لوحة الانتظار' : 'File Visuelle'}</span>
-                  </button>
-                </div>
-              }
             />
 
             {displayLayout === 'collection' ? (

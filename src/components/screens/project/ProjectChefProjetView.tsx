@@ -71,7 +71,7 @@ import { registerScanLookupEntries, subscribeScanBus } from '../../../services/s
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { FilterSelect } from '../../ui/FilterSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -1491,89 +1491,84 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       />
 
       <ScreenPod>
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="t-label font-semibold text-black dark:text-white">
-                {isAr
-                  ? 'سير العمليات ومخطط الإنتاج والتنفيذ'
-                  : isEn
-                  ? 'Deployment Matrix & Operational Pipeline'
-                  : 'Matrice de Déploiement & Pipeline Opérationnel'}
-              </h2>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <LiveSegmentedControl
-                size="sm"
-                value={activeTab}
-                onValueChange={(val) => setActiveTab(val)}
-                options={[
-                  {
-                    value: 'portfolio',
-                    label: isAr ? 'المشاريع' : isEn ? 'Projects' : 'Pilotage',
-                    tooltip: isAr ? 'متابعة المشاريع والتنفيذ' : isEn ? 'Portfolio oversight' : 'Pilotage du portefeuille',
-                    count: pmProjects.length,
-                  },
-                  {
-                    value: 'gantt',
-                    label: t('pm_depth_tab_gantt'),
-                    tooltip: t('pm_depth_gantt_title'),
-                    count: pmMilestones.length,
-                  },
-                  {
-                    value: 'billing',
-                    label: t('pm_depth_tab_billing_short'),
-                    tooltip: t('pm_depth_tab_billing_portal'),
-                    count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
-                  },
-                  {
-                    value: 'timesheets',
-                    label: t('pm_depth_tab_timesheets_short'),
-                    tooltip: t('pm_depth_tab_timesheets'),
-                    count: pmTimesheets.length,
-                  },
-                  ...(!isNonPrintMode
-                    ? [
-                        {
-                          value: 'catalog',
-                          label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue',
-                          tooltip: isAr ? 'كتالوج POSM والدعائم' : isEn ? 'POSM & print catalog' : 'Catalogue POSM & PLV',
-                          count: pmCollateralCatalog.length,
-                        },
-                        {
-                          value: 'orders',
-                          label: isAr ? 'الطباعة' : isEn ? 'Orders' : 'Commandes',
-                          tooltip: isAr ? 'طلبات الطباعة' : isEn ? 'Print orders' : 'Commandes Print',
-                          count: pmPrintOrders.length,
-                        },
-                      ]
-                    : []),
-                  {
-                    value: 'bat',
-                    label: isNonPrintMode
-                      ? t('pm_depth_nav_deliverables')
-                      : isAr
-                      ? 'الاعتماد'
-                      : isEn
-                      ? 'Proofs'
-                      : 'BAT',
-                    tooltip: isAr ? 'مراجعة المخرجات' : isEn ? 'Deliverables review' : 'Revue Livrables',
-                    count: pmBatDeliverables.length,
-                  },
-                  {
-                    value: 'expenses',
-                    label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Dépenses',
-                    tooltip: isAr ? 'مصاريف المشروع' : isEn ? 'Project expenses' : 'Dépenses terrain',
-                    count: pmExpenses.length,
-                  },
-                ]}
-                aria-label="Project Chef de Projet Stages Filter"
-              />
-              {activeTab === 'portfolio' && (
-                <ListAdvancedMenuButton language={language} />
-              )}
-            </div>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="t-label font-semibold text-black dark:text-white">
+              {isAr
+                ? 'سير العمليات ومخطط الإنتاج والتنفيذ'
+                : isEn
+                ? 'Deployment Matrix & Operational Pipeline'
+                : 'Matrice de Déploiement & Pipeline Opérationnel'}
+            </h2>
+            {activeTab === 'portfolio' && (
+              <ListAdvancedMenuButton language={language} />
+            )}
           </div>
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val)}
+            aria-label="Project Chef de Projet Sections"
+            options={[
+              {
+                value: 'portfolio',
+                label: isAr ? 'المشاريع' : isEn ? 'Projects' : 'Pilotage',
+                tooltip: isAr ? 'متابعة المشاريع والتنفيذ' : isEn ? 'Portfolio oversight' : 'Pilotage du portefeuille',
+                count: pmProjects.length,
+              },
+              {
+                value: 'gantt',
+                label: t('pm_depth_tab_gantt'),
+                tooltip: t('pm_depth_gantt_title'),
+                count: pmMilestones.length,
+              },
+              {
+                value: 'billing',
+                label: t('pm_depth_tab_billing_short'),
+                tooltip: t('pm_depth_tab_billing_portal'),
+                count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
+              },
+              {
+                value: 'timesheets',
+                label: t('pm_depth_tab_timesheets_short'),
+                tooltip: t('pm_depth_tab_timesheets'),
+                count: pmTimesheets.length,
+              },
+              ...(!isNonPrintMode
+                ? [
+                    {
+                      value: 'catalog',
+                      label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue',
+                      tooltip: isAr ? 'كتالوج POSM والدعائم' : isEn ? 'POSM & print catalog' : 'Catalogue POSM & PLV',
+                      count: pmCollateralCatalog.length,
+                    },
+                    {
+                      value: 'orders',
+                      label: isAr ? 'الطباعة' : isEn ? 'Orders' : 'Commandes',
+                      tooltip: isAr ? 'طلبات الطباعة' : isEn ? 'Print orders' : 'Commandes Print',
+                      count: pmPrintOrders.length,
+                    },
+                  ]
+                : []),
+              {
+                value: 'bat',
+                label: isNonPrintMode
+                  ? t('pm_depth_nav_deliverables')
+                  : isAr
+                  ? 'الاعتماد'
+                  : isEn
+                  ? 'Proofs'
+                  : 'BAT',
+                tooltip: isAr ? 'مراجعة المخرجات' : isEn ? 'Deliverables review' : 'Revue Livrables',
+                count: pmBatDeliverables.length,
+              },
+              {
+                value: 'expenses',
+                label: isAr ? 'المصاريف' : isEn ? 'Expenses' : 'Dépenses',
+                tooltip: isAr ? 'مصاريف المشروع' : isEn ? 'Project expenses' : 'Dépenses terrain',
+                count: pmExpenses.length,
+              },
+            ]}
+          />
 
           {activeTab === 'gantt' && (
             <ProjectGanttPanel

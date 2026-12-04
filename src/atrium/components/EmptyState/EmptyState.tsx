@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import './EmptyState.css';
 
@@ -81,9 +81,6 @@ function renderActionButton(
     .filter(Boolean)
     .join(' ');
 
-  const sqToken = compact ? 'ctl-sm' : 'ctl';
-  const sqBorder = kind === 'secondary' ? 'solid' : 'none';
-
   const content = (
     <>
       {action.icon && (
@@ -91,7 +88,7 @@ function renderActionButton(
           {action.icon}
         </span>
       )}
-      <span className="es-btn-label">{action.label}</span>
+      <span>{action.label}</span>
     </>
   );
 
@@ -101,8 +98,6 @@ function renderActionButton(
         ref={ref as React.RefObject<HTMLAnchorElement | null>}
         href={action.href}
         onClick={action.onClick}
-        data-sq={sqToken}
-        data-sq-border={sqBorder}
         className={classes}
       >
         {content}
@@ -114,9 +109,8 @@ function renderActionButton(
     <button
       ref={ref as React.RefObject<HTMLButtonElement | null>}
       type="button"
+      data-no-liquid="true"
       onClick={action.onClick}
-      data-sq={sqToken}
-      data-sq-border={sqBorder}
       className={classes}
     >
       {content}
@@ -124,7 +118,7 @@ function renderActionButton(
   );
 }
 
-const EmptyStateInner: React.FC<EmptyStateProps> = ({
+export const EmptyState: React.FC<EmptyStateProps> = ({
   variant = 'island',
   icon,
   tone = 'neutral',
@@ -143,105 +137,43 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const primaryRef = useRef<HTMLButtonElement | HTMLAnchorElement | null>(null);
 
-  const needsWidthObserver = variant === 'island' && ghostTracks === 'auto';
-  const needsHeightObserver = variant === 'island' && ghostRows === 'auto';
-  const needsObserver = needsWidthObserver || needsHeightObserver;
-
-  const [quantizedLayout, setQuantizedLayout] = useState<{
-    trackCount: 3 | 4 | 6;
-    rowCount: number;
-  }>(() => ({
-    trackCount: resolveGhostTrackCount(1000, ghostTracks),
-    rowCount: computeGhostRowCount(330, ghostRows),
-  }));
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: 1000,
+    height: 330,
+  });
 
   useLayoutEffect(() => {
-    if (!needsObserver) return;
+    if (variant !== 'island') return;
     const el = rootRef.current;
     if (!el) return;
 
-    const updateLayout = (w: number, h: number) => {
+    const updateSize = (w: number, h: number) => {
       if (w <= 0 && h <= 0) return;
-      const nextTrackCount = resolveGhostTrackCount(w > 0 ? w : 1000, ghostTracks);
-      const nextRowCount = computeGhostRowCount(h > 0 ? h : 330, ghostRows);
-      setQuantizedLayout((prev) =>
-        prev.trackCount === nextTrackCount && prev.rowCount === nextRowCount
+      setContainerSize((prev) =>
+        prev.width === Math.round(w) && prev.height === Math.round(h)
           ? prev
-          : { trackCount: nextTrackCount, rowCount: nextRowCount }
+          : { width: Math.round(w), height: Math.round(h) }
       );
     };
 
     const rect = el.getBoundingClientRect();
-    updateLayout(rect.width, rect.height);
+    updateSize(rect.width, rect.height);
 
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (!entry) return;
-      updateLayout(entry.contentRect.width, entry.contentRect.height);
+      for (const entry of entries) {
+        updateSize(entry.contentRect.width, entry.contentRect.height);
+      }
     });
     observer.observe(el);
-    return () => {
-      observer.disconnect();
-    };
-  }, [needsObserver, ghostTracks, ghostRows]);
+    return () => observer.disconnect();
+  }, [variant]);
 
   useEffect(() => {
     if (autoFocusPrimary && tone === 'error') {
       primaryRef.current?.focus();
     }
   }, [autoFocusPrimary, tone]);
-
-  const trackCount =
-    ghostTracks === 'auto' ? quantizedLayout.trackCount : ghostTracks;
-  const rowCount =
-    typeof ghostRows === 'number'
-      ? Math.max(0, Math.floor(ghostRows))
-      : quantizedLayout.rowCount;
-
-  const ghostRowElements = useMemo(() => {
-    if (variant !== 'island' || rowCount <= 0) return null;
-    const gridTemplateColumns = GHOST_TRACK_TEMPLATES[trackCount];
-    return (
-      <div className="es-ghost" aria-hidden="true">
-        {Array.from({ length: rowCount }).map((_, idx) => {
-          const [primaryBarW, secondaryBarW] =
-            GHOST_TEXT_BAR_WIDTHS[idx % GHOST_TEXT_BAR_WIDTHS.length];
-          return (
-            <div
-              key={idx}
-              className="es-ghost-row"
-              data-sq="none"
-              style={{ gridTemplateColumns }}
-            >
-              <span
-                className="es-gc"
-                data-sq="none"
-              />
-              <span className="es-ga" />
-              <span className="es-gl">
-                <span className="es-gl-bar" style={{ width: `${primaryBarW}px` }} />
-                <span
-                  className="es-gl-bar es-gl-bar--sub"
-                  style={{ width: `${secondaryBarW}px` }}
-                />
-              </span>
-              {trackCount >= 4 && <span className="es-gp" />}
-              {trackCount === 6 && (
-                <>
-                  <span className="es-gd">
-                    <span className="es-gd-bar" />
-                    <span className="es-gd-bar es-gd-bar--sub" />
-                  </span>
-                  <span className="es-gb" />
-                </>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }, [variant, rowCount, trackCount]);
 
   const Heading = titleAs;
   const isError = tone === 'error';
@@ -251,12 +183,6 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
 
   const tileContent = (
     <span className={`es-tile ${variant === 'compact' ? 'es-tile--compact' : ''}`}>
-      <span
-        className="es-tile-surface"
-        aria-hidden="true"
-        data-sq={variant === 'compact' ? 'tile' : 'tile-lg'}
-        data-sq-border="solid"
-      />
       <span className="es-tile-icon" aria-hidden="true">
         {icon}
       </span>
@@ -275,13 +201,7 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
         ref={rootRef}
         className={['es-compact-root', className].filter(Boolean).join(' ')}
       >
-        <div
-          className="es-compact"
-          data-sq="empty"
-          data-sq-border="dashed"
-          data-sq-stroke-w="1.5"
-          {...liveRoleProps}
-        >
+        <div className="es-compact" {...liveRoleProps}>
           {tileContent}
           <Heading className="es-title">{title}</Heading>
           {description && <p className="es-desc">{description}</p>}
@@ -296,6 +216,10 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
     );
   }
 
+  const trackCount = resolveGhostTrackCount(containerSize.width, ghostTracks);
+  const gridTemplateColumns = GHOST_TRACK_TEMPLATES[trackCount];
+  const rowCount = computeGhostRowCount(containerSize.height, ghostRows);
+
   return (
     <div
       ref={rootRef}
@@ -303,12 +227,44 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
       data-es-tracks={trackCount}
       className={['es-root', className].filter(Boolean).join(' ')}
     >
-      {ghostRowElements}
+      {rowCount > 0 && (
+        <div className="es-ghost" aria-hidden="true">
+          {Array.from({ length: rowCount }).map((_, idx) => {
+            const [primaryBarW, secondaryBarW] =
+              GHOST_TEXT_BAR_WIDTHS[idx % GHOST_TEXT_BAR_WIDTHS.length];
+            return (
+              <div
+                key={idx}
+                className="es-ghost-row"
+                style={{ gridTemplateColumns }}
+              >
+                <span className="es-gc" />
+                <span className="es-ga" />
+                <span className="es-gl">
+                  <span className="es-gl-bar" style={{ width: `${primaryBarW}px` }} />
+                  <span
+                    className="es-gl-bar es-gl-bar--sub"
+                    style={{ width: `${secondaryBarW}px` }}
+                  />
+                </span>
+                {trackCount >= 4 && <span className="es-gp" />}
+                {trackCount === 6 && (
+                  <>
+                    <span className="es-gd">
+                      <span className="es-gd-bar" />
+                      <span className="es-gd-bar es-gd-bar--sub" />
+                    </span>
+                    <span className="es-gb" />
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div
         className="es-island"
-        data-sq="panel"
-        data-sq-border="solid"
         style={{ '--es-width': `${width}px` } as React.CSSProperties}
         {...liveRoleProps}
       >
@@ -326,8 +282,5 @@ const EmptyStateInner: React.FC<EmptyStateProps> = ({
     </div>
   );
 };
-
-export const EmptyState = React.memo(EmptyStateInner);
-EmptyState.displayName = 'EmptyState';
 
 export default EmptyState;

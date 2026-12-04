@@ -31,7 +31,7 @@ import { Appointment } from '../../../types/index';
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { StylistScheduleModal } from './StylistScheduleModal';
 import { SalonHammamPanel } from './SalonHammamPanel';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Button } from '@/atrium/core';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { t, getLocalizedServiceName } from '../../../utils/i18n';
@@ -612,16 +612,6 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         title={t('salon_schedule_title', language)}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
-            <LiveSegmentedControl
-              size="sm"
-              value={scheduleTab}
-              onValueChange={(v) => setScheduleTab(v as 'appointments' | 'hammam')}
-              aria-label={isEn ? 'Schedule Mode' : 'Mode planning'}
-              options={[
-                { value: 'appointments', label: isAr ? 'المواعيد' : isEn ? 'Appointments' : 'Rendez-vous' },
-                { value: 'hammam', label: isAr ? 'كبائن الحمام' : isEn ? 'Hammam Cabins' : 'Hammam & Spa' },
-              ]}
-            />
             <Button
               type="button"
               tone="soft"
@@ -647,6 +637,16 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: () => handleOpenAddModal('10:00'),
         }}
+      />
+
+      <BeadTabs
+        value={scheduleTab}
+        onValueChange={(v) => setScheduleTab(v as 'appointments' | 'hammam')}
+        aria-label={isEn ? 'Schedule Mode' : 'Mode planning'}
+        options={[
+          { value: 'appointments', label: isAr ? 'المواعيد' : isEn ? 'Appointments' : 'Rendez-vous' },
+          { value: 'hammam', label: isAr ? 'كبائن الحمام' : isEn ? 'Hammam Cabins' : 'Hammam & Spa' },
+        ]}
       />
 
       {sharePopoverOpen && (

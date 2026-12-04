@@ -30,6 +30,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 
 export interface RealEstateTradeModesPanelProps {
   properties: RealEstateProperty[];
@@ -341,7 +342,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
   return (
     <ScreenPod>
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-3">
           <div>
             <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
               <Users size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
@@ -351,25 +352,17 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
               {L('Syndic tantièmes & AG quorum, VEFA 100% milestones, student beds, and overlap-safe vacation stays.', 'Tantièmes & AG Syndic, paliers VEFA 100%, lits étudiants et calendriers saisonniers anti-doublon.', 'السانديك، مراحل الترقية العقارية، الأسرة الطلابية والإيجار الموسمي.')}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {tabs.map((tb) => (
-              <button
-                key={tb.id}
-                type="button"
-                onClick={() => setModeTab(tb.id)}
-                data-sq="ctl-sm"
-                data-sq-border="solid"
-                className={`px-3 py-1.5 t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-                  modeTab === tb.id
-                    ? 'bg-[#BF431F] text-white [--sq-stroke:#BF431F]'
-                    : 'bg-[#FAF7F4] dark:bg-[#22201E] text-black/75 dark:text-white/75 [--sq-stroke:var(--sq-stroke-card)]'
-                }`}
-              >
-                {tb.icon}
-                <span>{tb.label}</span>
-              </button>
-            ))}
-          </div>
+          <BeadTabs
+            variant="compact"
+            value={modeTab}
+            onValueChange={(v) => setModeTab(v as typeof modeTab)}
+            aria-label={L('Specialized Real Estate Trade Modes', 'Modes Métiers Spécialisés', 'أنماط النشاط العقاري المتخصصة')}
+            options={tabs.map((tb) => ({
+              value: tb.id,
+              icon: tb.icon,
+              label: tb.label,
+            }))}
+          />
         </div>
 
         {modeTab === 'syndic' && (

@@ -45,6 +45,7 @@ import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { B2bEntityModal } from '../trading/B2bEntityModal';
 import { WmsWorkspace } from '../../common/wms/WmsWorkspace';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
@@ -1092,40 +1093,15 @@ export const PosInventoryView: React.FC<any> = () => {
         icon={<Boxes size={22} />}
         title={isAr ? 'المخزون' : isEn ? 'Inventory' : 'Stock'}
         secondaryActions={
-          !isStaff ? (
-            <div className="flex items-center gap-2 flex-wrap">
-              <LiveSegmentedControl
-                size="md"
-                value={activeSubTab}
-                onValueChange={(val) => setActiveSubTab(val as 'inventory' | 'purchases' | 'wms')}
-                options={[
-                  {
-                    value: 'inventory',
-                    label: isAr ? 'المخزون' : 'Catalogue',
-                    icon: <Boxes size={14} />,
-                    count: inventoryStats.totalSKUs,
-                  },
-                  {
-                    value: 'purchases',
-                    label: isAr ? 'المشتريات' : 'Achats',
-                    icon: <Truck size={14} />,
-                    count: purchaseStats.pendingCount,
-                  },
-                  ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
-                ]}
-                aria-label="POS Inventory Section Switcher"
-              />
-              {activeSubTab === 'purchases' && purchaseStats.lowStockCount > 0 && (
-                <AtriumButton
-                  variant="secondary"
-                  size="md"
-                  onClick={handlePreFillLowStockPo}
-                  icon={<AlertTriangle size={14} className="text-amber-600" />}
-                >
-                  {isAr ? `تموين (${purchaseStats.lowStockCount})` : `Ruptures (${purchaseStats.lowStockCount})`}
-                </AtriumButton>
-              )}
-            </div>
+          !isStaff && activeSubTab === 'purchases' && purchaseStats.lowStockCount > 0 ? (
+            <AtriumButton
+              variant="secondary"
+              size="md"
+              onClick={handlePreFillLowStockPo}
+              icon={<AlertTriangle size={14} className="text-amber-600" />}
+            >
+              {isAr ? `تموين (${purchaseStats.lowStockCount})` : `Ruptures (${purchaseStats.lowStockCount})`}
+            </AtriumButton>
           ) : undefined
         }
         primaryAction={{
@@ -1137,6 +1113,29 @@ export const PosInventoryView: React.FC<any> = () => {
           onClick: isStaff || activeSubTab === 'inventory' ? handleOpenAddProduct : handleOpenNewRetailPo,
         }}
       />
+
+      {!isStaff && (
+        <BeadTabs
+          value={activeSubTab}
+          onValueChange={(val) => setActiveSubTab(val as 'inventory' | 'purchases' | 'wms')}
+          aria-label="POS Inventory Section Switcher"
+          options={[
+            {
+              value: 'inventory',
+              label: isAr ? 'المخزون' : 'Catalogue',
+              icon: <Boxes size={14} />,
+              count: inventoryStats.totalSKUs,
+            },
+            {
+              value: 'purchases',
+              label: isAr ? 'المشتريات' : 'Achats',
+              icon: <Truck size={14} />,
+              count: purchaseStats.pendingCount,
+            },
+            ...(isPhase2_5Enabled() ? [{ value: 'wms', label: 'WMS / FEFO' }] : []),
+          ]}
+        />
+      )}
 
       {!isStaff && isPhase2_5Enabled() && activeSubTab === 'wms' ? (
         <WmsWorkspace />

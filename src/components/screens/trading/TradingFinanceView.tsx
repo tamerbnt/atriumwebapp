@@ -24,6 +24,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
 import { ScfAccountingWorkspace } from '../../common/accounting/ScfAccountingWorkspace';
@@ -545,37 +546,22 @@ export const TradingFinanceView: React.FC = () => {
       />
 
       {isPhase2_5Enabled() && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            data-testid="trading-finance-receivables-tab"
-            onClick={() => setFinanceMode('receivables')}
-            className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
-              financeMode === 'receivables'
-                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-            }`}
-          >
-            {isAr ? 'الذمم والتحصيلات B2B' : isEn ? 'Receivables & Cash' : 'Créances & Règlements B2B'}
-          </button>
-          <button
-            type="button"
-            data-testid="trading-finance-scf-tab"
-            onClick={() => setFinanceMode('scf')}
-            className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-              financeMode === 'scf'
-                ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-                : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-            }`}
-          >
-            <span>{isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)'}</span>
-            {pendingScfFailuresCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[11px] tabular-nums">
-                {pendingScfFailuresCount}
-              </span>
-            )}
-          </button>
-        </div>
+        <BeadTabs
+          value={financeMode}
+          onValueChange={(val) => setFinanceMode(val as 'receivables' | 'scf')}
+          aria-label={isAr ? 'أقسام المالية' : isEn ? 'Finance Sections' : 'Sections Finance'}
+          options={[
+            {
+              value: 'receivables',
+              label: isAr ? 'الذمم والتحصيلات B2B' : isEn ? 'Receivables & Cash' : 'Créances & Règlements B2B',
+            },
+            {
+              value: 'scf',
+              label: isAr ? 'المحاسبة العامة SCF (07-11)' : isEn ? 'SCF Accounting (Loi 07-11)' : 'Comptabilité SCF (Loi 07-11)',
+              count: pendingScfFailuresCount > 0 ? pendingScfFailuresCount : undefined,
+            },
+          ]}
+        />
       )}
 
       {isPhase2_5Enabled() && financeMode === 'scf' ? (

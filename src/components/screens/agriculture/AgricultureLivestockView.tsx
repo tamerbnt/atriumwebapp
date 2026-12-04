@@ -49,7 +49,7 @@ import {
   summarizeTradeBatchKpi,
 } from '../../../utils/agricultureDepth';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { OnilBordereauPrintModal } from './OnilBordereauPrintModal';
 import { AgriMilkingModal } from './AgriMilkingModal';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
@@ -1469,6 +1469,50 @@ export const AgricultureLivestockView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeTabMode}
+            onValueChange={(val) => {
+              setSelectedIds(new Set<string>());
+              setActiveTabMode(
+                val as 'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
+              );
+            }}
+            aria-label={isAr ? 'أقسام الثروة الحيوانية' : 'Sections Élevage'}
+            options={[
+              {
+                id: 'cheptel',
+                value: 'cheptel',
+                label: isAr ? 'القطيع' : 'Cheptel',
+                count: livestock.length,
+              },
+              {
+                id: 'milking',
+                value: 'milking',
+                label: isAr ? 'الحلب' : 'Traite',
+                count: milkingRecords.length,
+              },
+              {
+                id: 'health',
+                value: 'health',
+                label: t('agri_depth_tab_herd_health', language),
+                count: herdHealthEvents.length,
+              },
+              {
+                id: 'cold_storage',
+                value: 'cold_storage',
+                label: t('agri_depth_tab_cold_storage', language),
+                count: coldStorageChambers.length,
+              },
+              {
+                id: 'multi_trade',
+                value: 'multi_trade',
+                label: t('agri_depth_tab_multi_trade', language),
+                count: tradeBatches.length,
+              },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={
             activeTabMode === 'cheptel'
@@ -1527,50 +1571,6 @@ export const AgricultureLivestockView: React.FC = () => {
           }
           statusValue={activeTabMode === 'cheptel' ? healthFilter : undefined}
           onStatusChange={activeTabMode === 'cheptel' ? setHealthFilter : undefined}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              value={activeTabMode}
-              onValueChange={(val) => {
-                setSelectedIds(new Set<string>());
-                setActiveTabMode(
-                  val as 'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
-                );
-              }}
-              size="md"
-              options={[
-                {
-                  id: 'cheptel',
-                  value: 'cheptel',
-                  label: isAr ? 'القطيع' : 'Cheptel',
-                  count: livestock.length,
-                },
-                {
-                  id: 'milking',
-                  value: 'milking',
-                  label: isAr ? 'الحلب' : 'Traite',
-                  count: milkingRecords.length,
-                },
-                {
-                  id: 'health',
-                  value: 'health',
-                  label: t('agri_depth_tab_herd_health', language),
-                  count: herdHealthEvents.length,
-                },
-                {
-                  id: 'cold_storage',
-                  value: 'cold_storage',
-                  label: t('agri_depth_tab_cold_storage', language),
-                  count: coldStorageChambers.length,
-                },
-                {
-                  id: 'multi_trade',
-                  value: 'multi_trade',
-                  label: t('agri_depth_tab_multi_trade', language),
-                  count: tradeBatches.length,
-                },
-              ]}
-            />
-          }
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -2112,32 +2112,21 @@ export const AgricultureLivestockView: React.FC = () => {
         {activeTabMode === 'multi_trade' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { id: 'poultry', label: isAr ? 'دواجن' : 'Aviculture' },
-                    { id: 'sheep_goat', label: isAr ? 'أغنام وماعز' : 'Ovins / Caprins' },
-                    { id: 'beekeeping', label: isAr ? 'تربية النحل' : 'Apiculture' },
-                    { id: 'olive_pressing', label: isAr ? 'عصر الزيتون' : 'Oléiculture' },
-                    { id: 'nursery', label: isAr ? 'مشتلة' : 'Pépinière' },
-                    { id: 'packing_station', label: isAr ? 'محطة توضيب' : 'Station Conditionnement' },
-                  ] as const
-                ).map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setActiveTradeMode(mode.id)}
-                    data-sq="ctl-sm"
-                    data-sq-border="solid"
-                    className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
-                      activeTradeMode === mode.id
-                        ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                        : 'bg-white dark:bg-[#22201E] text-black/75 dark:text-white/75'
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
+              <div className="min-w-0 flex-1">
+                <BeadTabs
+                  variant="compact"
+                  value={activeTradeMode}
+                  onValueChange={(v) => setActiveTradeMode(v as typeof activeTradeMode)}
+                  aria-label={t('agri_depth_tab_multi_trade', language)}
+                  options={[
+                    { value: 'poultry', label: isAr ? 'دواجن' : 'Aviculture' },
+                    { value: 'sheep_goat', label: isAr ? 'أغنام وماعز' : 'Ovins / Caprins' },
+                    { value: 'beekeeping', label: isAr ? 'تربية النحل' : 'Apiculture' },
+                    { value: 'olive_pressing', label: isAr ? 'عصر الزيتون' : 'Oléiculture' },
+                    { value: 'nursery', label: isAr ? 'مشتلة' : 'Pépinière' },
+                    { value: 'packing_station', label: isAr ? 'محطة توضيب' : 'Station Conditionnement' },
+                  ]}
+                />
               </div>
               <span className="t-cap text-black/55 dark:text-white/55">
                 {t('agri_depth_trade_mode_hint', language)}

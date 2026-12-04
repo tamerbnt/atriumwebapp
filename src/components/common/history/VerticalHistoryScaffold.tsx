@@ -4,6 +4,7 @@ import { useUndoHistory } from '../../../services/undoEngine';
 import { EmbeddedUndoHistoryPanel } from '../../ui/EmbeddedUndoHistoryPanel';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { SegmentedOption } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import {
@@ -143,6 +144,7 @@ export function VerticalHistoryScaffold<T>({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [sectionTab, setSectionTab] = useState<'history' | 'annulations'>('history');
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -156,16 +158,7 @@ export function VerticalHistoryScaffold<T>({
     [undoEntries, vertical]
   );
 
-  const combinedStatusOptions = useMemo<SegmentedOption[]>(() => {
-    const annulationsTab: SegmentedOption = {
-      value: 'annulations',
-      label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
-      count: moduleUndoAvailableCount,
-    };
-    return [...statusOptions, annulationsTab];
-  }, [statusOptions, isAr, isEn, moduleUndoAvailableCount]);
-
-  const isAnnulationsTab = statusValue === 'annulations';
+  const isAnnulationsTab = statusValue === 'annulations' || sectionTab === 'annulations';
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({
     isLoading: isSyncing || networkMode === 'force_skeleton',
@@ -206,6 +199,32 @@ export function VerticalHistoryScaffold<T>({
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={isAnnulationsTab ? 'annulations' : 'history'}
+            onValueChange={(val) => {
+              const next = val as 'history' | 'annulations';
+              setSectionTab(next);
+              if (next === 'history' && statusValue === 'annulations') {
+                onStatusChange(String(statusOptions[0]?.value ?? 'all'));
+              }
+            }}
+            aria-label={title}
+            options={[
+              {
+                value: 'history',
+                label: isAr ? 'سجل العمليات' : isEn ? 'Records' : 'Registre',
+                count: totalItemCount ?? items.length,
+              },
+              {
+                value: 'annulations',
+                label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
+                count: moduleUndoAvailableCount,
+              },
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={podTitle}
           liveRegionText={`${items.length} ${entityPluralLabel}`}
@@ -213,7 +232,7 @@ export function VerticalHistoryScaffold<T>({
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
           searchPlaceholder={searchPlaceholder}
-          statusOptions={combinedStatusOptions}
+          statusOptions={isAnnulationsTab ? undefined : statusOptions}
           statusValue={statusValue}
           onStatusChange={onStatusChange}
           hasActiveAdvancedFilters={!isAnnulationsTab && hasActiveAdvancedFilters}

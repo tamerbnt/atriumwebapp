@@ -25,7 +25,7 @@ import { useGarageData, RepairOrder } from './garageData';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AutoOrderModal } from './AutoOrderModal';
 import { AutoGarageOrderDepthPanels } from './AutoGarageOrderDepthPanels';
@@ -837,36 +837,15 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             : 'Réparations'
         }
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              type="button"
-              tone="soft"
-              size={32}
-              leading={<QrCode size={14} />}
-              onClick={() => setIsScannerOpen(true)}
-            >
-              {isAr ? 'مسح OR / قطعة' : isEn ? 'Scan RO / Part' : 'Scanner OR'}
-            </Button>
-            <LiveSegmentedControl
-              size="sm"
-              value={displayMode}
-              onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
-              options={[
-                {
-                  value: 'kanban',
-                  label: isAr ? 'جسور' : language === 'fr' ? 'Ponts' : 'Lifts',
-                  tooltip: isAr ? 'لوحة الجسور (كانبان)' : language === 'fr' ? 'Vue Ponts (Kanban)' : 'Lifts Kanban board',
-                  count: orders.length,
-                },
-                {
-                  value: 'collection',
-                  label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
-                  tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
-                },
-              ]}
-              aria-label="Garage View Mode"
-            />
-          </div>
+          <Button
+            type="button"
+            tone="soft"
+            size={32}
+            leading={<QrCode size={14} />}
+            onClick={() => setIsScannerOpen(true)}
+          >
+            {isAr ? 'مسح OR / قطعة' : isEn ? 'Scan RO / Part' : 'Scanner OR'}
+          </Button>
         }
         primaryAction={{
           label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
@@ -984,6 +963,26 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       </ScreenPod>
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={displayMode}
+            onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection')}
+            aria-label="Garage View Mode"
+            options={[
+              {
+                value: 'kanban',
+                label: isAr ? 'جسور' : language === 'fr' ? 'Ponts' : 'Lifts',
+                tooltip: isAr ? 'لوحة الجسور (كانبان)' : language === 'fr' ? 'Vue Ponts (Kanban)' : 'Lifts Kanban board',
+                count: orders.length,
+              },
+              {
+                value: 'collection',
+                label: isAr ? 'سجل' : language === 'fr' ? 'Registre' : 'Table',
+                tooltip: isAr ? 'سجل أوامر التصليح' : language === 'fr' ? 'Registre des ordres (Tableau)' : 'Repair orders table',
+              },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={
             displayMode === 'kanban'

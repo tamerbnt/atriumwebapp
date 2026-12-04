@@ -26,6 +26,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 
@@ -289,18 +290,18 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>
 <button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={18} /></button>
 </div>
-<div className="px-6 pt-3 pb-2 border-b border-[var(--atr-divider)] bg-white dark:bg-[#262422]">
-<LiveSegmentedControl
+<div className="px-6 pt-2 bg-white dark:bg-[#262422]">
+<BeadTabs
+  variant="compact"
   value={activeTab}
   onChange={setActiveTab}
+  aria-label={language === "ar" ? "خطوات الأمر" : "Étapes de l'ordre"}
   options={[
     { value: "intake", label: language === "ar" ? "1. الدخول والعداد" : "1. Véhicule" },
-    { value: "walkaround", label: (language === "ar" ? "2. الهيكل" : "2. Carrosserie") + (damageMarkers.length > 0 ? ` (${damageMarkers.length})` : "") },
+    { value: "walkaround", label: language === "ar" ? "2. الهيكل" : "2. Carrosserie", count: damageMarkers.length > 0 ? damageMarkers.length : undefined },
     { value: "dispatch", label: language === "ar" ? "3. العطل والجسر" : "3. Diagnostic" },
     { value: "signature", label: language === "ar" ? "4. التوقيع" : "4. Signature" }
   ]}
-  size="sm"
-  fullWidth
 />
 </div>
 <div className="flex-1 overflow-y-auto p-6 space-y-6">

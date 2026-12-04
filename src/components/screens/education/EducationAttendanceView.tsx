@@ -33,7 +33,7 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTranslation } from '../../../utils/useTranslation';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -852,6 +852,17 @@ export const EducationAttendanceView: React.FC = () => {
       )}
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as ModeKey)}
+            aria-label="Attendance or Gradebook Mode"
+            options={[
+              { value: 'attendance', label: t('edu_tab_rollcall') },
+              { value: 'gradebook', label: t('edu_tab_gradebook'), count: cohortGrades.length },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={activeTab === 'attendance' ? t('edu_tab_rollcall') : t('edu_tab_gradebook')}
           liveRegionText={`${sortedStudents.length} ${isAr ? 'طالب' : 'apprenants'}`}
@@ -867,18 +878,6 @@ export const EducationAttendanceView: React.FC = () => {
           viewMode={viewMode}
           showViewToggle
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              size="md"
-              value={activeTab}
-              onValueChange={(val) => setActiveTab(val as ModeKey)}
-              options={[
-                { value: 'attendance', label: t('edu_tab_rollcall') },
-                { value: 'gradebook', label: t('edu_tab_gradebook'), count: cohortGrades.length },
-              ]}
-              aria-label="Attendance or Gradebook Mode"
-            />
-          }
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {

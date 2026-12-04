@@ -32,7 +32,7 @@ import {
   buildDefaultFreelanceContractTemplates,
   renderFreelanceContractBody,
 } from '../../../utils/freelanceDepth';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   FreelanceProposal,
   FreelanceClientContract,
@@ -910,18 +910,6 @@ export const FreelanceProposalsView: React.FC = () => {
             ? t('free_depth_tab_contracts', language)
             : t('free_prop_title', language)
         }
-        secondaryActions={
-          <LiveSegmentedControl
-            size="md"
-            value={activeWorkspaceTab}
-            onValueChange={(v) => setActiveWorkspaceTab(v as 'proposals' | 'contracts')}
-            aria-label={t('free_prop_title', language)}
-            options={[
-              { value: 'proposals', label: t('free_depth_tab_proposals', language) },
-              { value: 'contracts', label: t('free_depth_tab_contracts', language) },
-            ]}
-          />
-        }
         primaryAction={{
           label:
             activeWorkspaceTab === 'contracts'
@@ -941,6 +929,16 @@ export const FreelanceProposalsView: React.FC = () => {
           dataAction:
             activeWorkspaceTab === 'contracts' ? 'add-freelance-contract' : 'add-freelance-proposal',
         }}
+      />
+
+      <BeadTabs
+        value={activeWorkspaceTab}
+        onValueChange={(v) => setActiveWorkspaceTab(v as 'proposals' | 'contracts')}
+        aria-label={t('free_prop_title', language)}
+        options={[
+          { value: 'proposals', label: t('free_depth_tab_proposals', language) },
+          { value: 'contracts', label: t('free_depth_tab_contracts', language) },
+        ]}
       />
 
       {activeWorkspaceTab === 'contracts' ? (

@@ -25,7 +25,7 @@ import { LogisticsShipment } from '../../../types';
 import { useLogisticsData } from './logisticsData';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AlgeriePosteSfp01Modal } from './AlgeriePosteSfp01Modal';
 import { LogisticsTrackingDrawer } from './LogisticsTrackingDrawer';
 import { LogisticsOperationsPanel } from './LogisticsOperationsPanel';
@@ -766,10 +766,10 @@ export const LogisticsCodView: React.FC<any> = () => {
         }}
       />
 
-      <LiveSegmentedControl
+      <BeadTabs
         value={activeTab}
         onValueChange={(val) => setActiveTab(val)}
-        size="sm"
+        aria-label={isAr ? 'أقسام التحصيل COD' : isEn ? 'COD Sections' : 'Sections COD'}
         options={[
           {
             value: 'shipments',

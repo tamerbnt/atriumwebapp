@@ -18,6 +18,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -815,40 +816,29 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         }}
       />
 
-      <div className="flex border-b border-[var(--atr-divider)] gap-1 overflow-x-auto">
-        {[
-          { id: 'talents', label: isAr ? 'دليل الفريق' : isEn ? 'Team Pool' : 'Répertoire Équipe', icon: Users, count: pmTalents.length },
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val)}
+        aria-label={isAr ? 'أقسام الموارد البشرية' : isEn ? 'HR Tabs' : 'Onglets RH'}
+        options={[
           {
-            id: 'dossier',
-            label: selectedTalent ? `Dossier: ${selectedTalent.fullName}` : 'Dossier Candidat',
-            icon: FileText,
+            value: 'talents',
+            label: isAr ? 'دليل الفريق' : isEn ? 'Team Pool' : 'Répertoire Équipe',
+            icon: <Users className="w-4 h-4" />,
+            count: pmTalents.length,
           },
-          { id: 'walkin', label: isAr ? 'تسجيل حضوري' : isEn ? 'Walk-In Intake' : 'Enrôlement Walk-In', icon: Plus },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 py-2 px-4 border-b-2 font-medium t-small whitespace-nowrap transition-colors cursor-pointer ${
-                isActive
-                  ? 'border-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                  : 'border-transparent text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-              {tab.count !== undefined && tab.count > 0 && (
-                <span className="px-2 py-1 rounded-full t-small tabular-nums font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+          {
+            value: 'dossier',
+            label: selectedTalent ? `Dossier: ${selectedTalent.fullName}` : 'Dossier Candidat',
+            icon: <FileText className="w-4 h-4" />,
+          },
+          {
+            value: 'walkin',
+            label: isAr ? 'تسجيل حضوري' : isEn ? 'Walk-In Intake' : 'Enrôlement Walk-In',
+            icon: <Plus className="w-4 h-4" />,
+          },
+        ]}
+      />
 
       <ScreenKpiBanner
         heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}

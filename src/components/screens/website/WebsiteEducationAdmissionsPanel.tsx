@@ -27,7 +27,7 @@ import { checkCohortCapacity } from '../../../utils/educationDepth';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Button } from '@/atrium/core';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -714,6 +714,25 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       )}
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={viewLayout}
+            onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
+            aria-label="Admissions View Mode"
+            options={[
+              {
+                value: 'kanban',
+                label: isAr ? 'كانبان' : 'Kanban',
+                count: totalLeads,
+              },
+              {
+                value: 'collection',
+                label: isAr ? 'سجل' : isEn ? 'Table' : 'Tableau',
+              },
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={
             isAr
@@ -741,25 +760,6 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           viewMode={collectionViewMode}
           showViewToggle={viewLayout === 'collection'}
           onViewModeChange={(m) => setCollectionViewMode(m === 'grid' ? 'grid' : 'list')}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              size="md"
-              value={viewLayout}
-              onValueChange={(val) => setViewLayout(val as 'kanban' | 'collection')}
-              options={[
-                {
-                  value: 'kanban',
-                  label: isAr ? 'كانبان' : 'Kanban',
-                  count: totalLeads,
-                },
-                {
-                  value: 'collection',
-                  label: isAr ? 'سجل' : isEn ? 'Table' : 'Tableau',
-                },
-              ]}
-              aria-label="Admissions View Mode"
-            />
-          }
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {

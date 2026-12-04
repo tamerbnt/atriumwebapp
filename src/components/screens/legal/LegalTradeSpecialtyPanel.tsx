@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { showToast } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
 import {
@@ -311,64 +312,20 @@ export const LegalTradeSpecialtyPanel: React.FC<LegalTradeSpecialtyPanelProps> =
       data-testid="legal-trade-specialty-panel"
       className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-5 space-y-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 dark:border-stone-800 pb-4">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-100 dark:bg-stone-800">
-          <button
-            type="button"
-            onClick={() => setTab('g50')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-              tab === 'g50'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
-                : 'text-stone-600 dark:text-stone-400'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Calculator size={13} />
-              {t('legal_depth_tab_g50', language)}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('bailiff')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-              tab === 'bailiff'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
-                : 'text-stone-600 dark:text-stone-400'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Gavel size={13} />
-              {t('legal_depth_tab_bailiff', language)}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('arbitration')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-              tab === 'arbitration'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
-                : 'text-stone-600 dark:text-stone-400'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Scale size={13} />
-              {t('legal_depth_tab_arbitration', language)}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('carpa')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors ${
-              tab === 'carpa'
-                ? 'bg-white dark:bg-stone-900 text-stone-900 dark:text-stone-100 shadow-sm'
-                : 'text-stone-600 dark:text-stone-400'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <Landmark size={13} />
-              {t('legal_depth_tab_carpa_holidays', language)}
-            </span>
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <BeadTabs
+            variant="compact"
+            value={tab}
+            onValueChange={(val) => setTab(val as typeof tab)}
+            aria-label={language === 'ar' ? 'التخصصات القانونية' : 'Spécialités Juridiques'}
+            options={[
+              { value: 'g50', icon: <Calculator size={13} />, label: t('legal_depth_tab_g50', language) },
+              { value: 'bailiff', icon: <Gavel size={13} />, label: t('legal_depth_tab_bailiff', language) },
+              { value: 'arbitration', icon: <Scale size={13} />, label: t('legal_depth_tab_arbitration', language) },
+              { value: 'carpa', icon: <Landmark size={13} />, label: t('legal_depth_tab_carpa_holidays', language) },
+            ]}
+          />
         </div>
 
         <div className="flex items-center gap-3 text-xs text-stone-500 tabular-nums">

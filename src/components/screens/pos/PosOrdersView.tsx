@@ -59,7 +59,7 @@ import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -819,47 +819,45 @@ export const PosOrdersView: React.FC = () => {
       <ScreenHeaderBar
         icon={<ClipboardList size={22} />}
         title={isAr ? 'الطلبات' : isEn ? 'Orders' : 'Commandes'}
-        secondaryActions={
-          <LiveSegmentedControl
-            size="md"
-            value={activeSubTab}
-            onValueChange={(val) => setActiveSubTab(val as 'sales' | 'parked' | 'carnet' | 'optical')}
-            options={[
-              {
-                value: 'sales',
-                label: isAr ? 'المبيعات' : isEn ? 'Sales' : 'Encaissés',
-                icon: <Receipt size={14} />,
-                count: branchSales.length,
-              },
-              {
-                value: 'parked',
-                label: isAr ? 'المعلقة' : isEn ? 'Parked' : 'En pause',
-                icon: <PauseCircle size={14} />,
-                count: parkedOrders.length,
-              },
-              {
-                value: 'carnet',
-                label: isAr ? 'دفتر الديون' : isEn ? 'Credit Carnet' : 'Carnet dettes',
-                icon: <BookOpenCheck size={14} />,
-                count: posCustomerCreditEntries.length,
-              },
-              {
-                value: 'optical',
-                label: isOpticalTrade
-                  ? (isAr ? 'وصفات البصريات' : isEn ? 'Optical Rx ★' : 'Optique Rx ★')
-                  : (isAr ? 'البصريات' : isEn ? 'Optical Rx' : 'Optique Rx'),
-                icon: <Eye size={14} />,
-                count: posOpticalPrescriptions.length,
-              },
-            ]}
-            aria-label="Orders Mode Switcher"
-          />
-        }
         primaryAction={{
           label: isAr ? 'نقطة البيع' : isEn ? 'Register' : 'Caisse',
           icon: <Receipt size={15} />,
           onClick: () => setScreen('shop'),
         }}
+      />
+
+      <BeadTabs
+        value={activeSubTab}
+        onValueChange={(val) => setActiveSubTab(val as 'sales' | 'parked' | 'carnet' | 'optical')}
+        aria-label="Orders Mode Switcher"
+        options={[
+          {
+            value: 'sales',
+            label: isAr ? 'المبيعات' : isEn ? 'Sales' : 'Encaissés',
+            icon: <Receipt size={14} />,
+            count: branchSales.length,
+          },
+          {
+            value: 'parked',
+            label: isAr ? 'المعلقة' : isEn ? 'Parked' : 'En pause',
+            icon: <PauseCircle size={14} />,
+            count: parkedOrders.length,
+          },
+          {
+            value: 'carnet',
+            label: isAr ? 'دفتر الديون' : isEn ? 'Credit Carnet' : 'Carnet dettes',
+            icon: <BookOpenCheck size={14} />,
+            count: posCustomerCreditEntries.length,
+          },
+          {
+            value: 'optical',
+            label: isOpticalTrade
+              ? (isAr ? 'وصفات البصريات' : isEn ? 'Optical Rx ★' : 'Optique Rx ★')
+              : (isAr ? 'البصريات' : isEn ? 'Optical Rx' : 'Optique Rx'),
+            icon: <Eye size={14} />,
+            count: posOpticalPrescriptions.length,
+          },
+        ]}
       />
 
       <ScreenKpiBanner

@@ -73,6 +73,7 @@ import {
 } from 'lucide-react';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Seek } from '../../ui/Seek';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -1269,84 +1270,58 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         />
       )}
 
-      <div className="flex border-b border-[var(--atr-divider)] gap-1 overflow-x-auto">
-        {[
+      <BeadTabs
+        value={currentScreen}
+        onValueChange={(val) => setActivePmSubScreen(val)}
+        aria-label={localizeText(language, 'Navigation Direction', 'Direction Navigation', 'تنقل الإدارة')}
+        options={[
           {
-            id: 'dashboard',
+            value: 'dashboard',
             label: t('nav_dashboard', language),
-            icon: TrendingUp,
+            icon: <TrendingUp className="w-4 h-4" />,
           },
           {
-            id: 'projects',
+            value: 'projects',
             label: localizeText(language, 'Portefeuille Projets', 'Projects Portfolio', 'محفظة المشاريع'),
-            icon: FolderKanban,
+            icon: <FolderKanban className="w-4 h-4" />,
             count: pmProjects.length,
           },
           {
-            id: 'gantt',
+            value: 'gantt',
             label: t('pm_depth_tab_gantt', language),
-            icon: Calendar,
+            icon: <Calendar className="w-4 h-4" />,
             count: pmMilestones.length,
           },
           {
-            id: 'billing',
+            value: 'billing',
             label: t('pm_depth_tab_billing_portal', language),
-            icon: FileCheck2,
+            icon: <FileCheck2 className="w-4 h-4" />,
             count: unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length,
           },
           {
-            id: 'timesheets',
+            value: 'timesheets',
             label: t('pm_depth_tab_timesheets', language),
-            icon: Clock,
+            icon: <Clock className="w-4 h-4" />,
             count: pmTimesheets.length,
           },
           {
-            id: 'approvals',
+            value: 'approvals',
             label: localizeText(language, 'Approbations & Décaissements', 'Approvals & Payouts', 'الموافقات والصرف'),
-            icon: ShieldCheck,
+            icon: <ShieldCheck className="w-4 h-4" />,
             count: totalPendingApprovals,
           },
           {
-            id: 'reports',
+            value: 'reports',
             label: localizeText(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
-            icon: Layers,
+            icon: <Layers className="w-4 h-4" />,
           },
           {
-            id: 'new_project',
+            value: 'new_project',
             label: localizeText(language, '+ Nouveau Projet', '+ New Project', '+ مشروع جديد'),
-            icon: Plus,
+            icon: <Plus className="w-4 h-4" />,
           },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = currentScreen === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActivePmSubScreen(tab.id)}
-              className={`flex items-center gap-2 py-2 px-4 border-b-2 font-medium t-small whitespace-nowrap transition-colors cursor-pointer ${
-                isActive
-                  ? 'border-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                  : 'border-transparent text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-              {tab.count !== undefined && tab.count > 0 && (
-                <span
-                  className={`px-2 py-1 rounded-full t-small tabular-nums font-semibold ${
-                    tab.id === 'approvals'
-                      ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
-                      : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+        ]}
+      />
 
       {currentScreen === 'dashboard' && (
         <DashboardBentoFrame theme={theme} isRtl={isRtl} data-testid="project-dashboard">

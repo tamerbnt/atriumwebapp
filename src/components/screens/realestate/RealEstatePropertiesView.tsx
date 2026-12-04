@@ -41,6 +41,7 @@ import {
 } from '../../../utils/autoIdEngine';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -706,30 +707,18 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         }}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        {([
-          { id: 'portfolio', label: isAr ? 'محفظة العقارات' : isEn ? 'Portfolio' : 'Portefeuille Biens' },
-          { id: 'matching', label: isAr ? 'مطابقة المشترين' : isEn ? 'Buyer Match' : 'Rapprochement & WhatsApp' },
-          { id: 'pipeline', label: isAr ? 'مسار المبيعات والتوثيق' : isEn ? 'Sales Pipeline' : `Pipeline Ventes (${saleDeals.length})` },
-          { id: 'maintenance', label: isAr ? 'الصيانة والأشغال' : isEn ? 'Maintenance' : `Maintenance (${maintenanceTickets.length})` },
-          { id: 'trades', label: isAr ? 'الأنماط المتخصصة' : isEn ? 'Trade Modes' : 'Syndic / VEFA / Résidences' },
-        ] as const).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setWorkspaceMode(tab.id)}
-            data-sq="ctl-sm"
-            data-sq-border="solid"
-            className={`px-3.5 py-2 t-small font-semibold cursor-pointer transition-colors ${
-              workspaceMode === tab.id
-                ? 'bg-[#BF431F] text-white [--sq-stroke:#BF431F]'
-                : 'bg-[#FAF7F4] dark:bg-[#22201E] text-black/75 dark:text-white/75 [--sq-stroke:var(--sq-stroke-card)]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <BeadTabs
+        value={workspaceMode}
+        onValueChange={(v) => setWorkspaceMode(v as 'portfolio' | 'matching' | 'pipeline' | 'maintenance' | 'trades')}
+        aria-label={isAr ? 'أقسام العقارات' : isEn ? 'Real Estate Sections' : 'Sections Immobilier'}
+        options={[
+          { value: 'portfolio', label: isAr ? 'محفظة العقارات' : isEn ? 'Portfolio' : 'Portefeuille Biens' },
+          { value: 'matching', label: isAr ? 'مطابقة المشترين' : isEn ? 'Buyer Match' : 'Rapprochement & WhatsApp' },
+          { value: 'pipeline', label: isAr ? 'مسار المبيعات والتوثيق' : isEn ? 'Sales Pipeline' : 'Pipeline Ventes', count: saleDeals.length },
+          { value: 'maintenance', label: isAr ? 'الصيانة والأشغال' : isEn ? 'Maintenance' : 'Maintenance', count: maintenanceTickets.length },
+          { value: 'trades', label: isAr ? 'الأنماط المتخصصة' : isEn ? 'Trade Modes' : 'Syndic / VEFA / Résidences' },
+        ]}
+      />
 
       {workspaceMode === 'matching' && (
         <RealEstateBuyerMatchPanel

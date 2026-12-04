@@ -18,6 +18,7 @@ import {
   Webhook,
   XCircle,
 } from 'lucide-react';
+import { BeadTabs } from '../../ui/live';
 import {
   selectCurrentBusinessFromState,
   shallowEqualObjects,
@@ -404,7 +405,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] pb-3 flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
@@ -425,47 +426,33 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-[var(--s2,8px)]">
-            {(
-              [
-                {
-                  id: 'approvals' as PlatformSubTab,
-                  label: t('phase2_plat_approvals_tab', language),
-                  icon: <ClipboardCheck size={14} />,
-                },
-                {
-                  id: 'attachments' as PlatformSubTab,
-                  label: t('phase2_plat_attachments_tab', language),
-                  icon: <Paperclip size={14} />,
-                },
-                {
-                  id: 'api_keys' as PlatformSubTab,
-                  label: t('phase2_plat_api_keys_tab', language),
-                  icon: <KeyRound size={14} />,
-                },
-                {
-                  id: 'webhooks' as PlatformSubTab,
-                  label: t('phase2_plat_webhooks_tab', language),
-                  icon: <Webhook size={14} />,
-                },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                data-sq="ctl-sm"
-                onClick={() => setSubTab(item.id)}
-                className={`h-[34px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[6px] cursor-pointer transition-colors ${
-                  subTab === item.id
-                    ? 'bg-[var(--brand-fill)] text-white'
-                    : 'bg-white dark:bg-[#22201E] text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
+          <BeadTabs
+            value={subTab}
+            onValueChange={(val) => setSubTab(val as PlatformSubTab)}
+            aria-label={t('phase2_plat_title', language)}
+            options={[
+              {
+                value: 'approvals',
+                label: t('phase2_plat_approvals_tab', language),
+                icon: <ClipboardCheck size={14} />,
+              },
+              {
+                value: 'attachments',
+                label: t('phase2_plat_attachments_tab', language),
+                icon: <Paperclip size={14} />,
+              },
+              {
+                value: 'api_keys',
+                label: t('phase2_plat_api_keys_tab', language),
+                icon: <KeyRound size={14} />,
+              },
+              {
+                value: 'webhooks',
+                label: t('phase2_plat_webhooks_tab', language),
+                icon: <Webhook size={14} />,
+              },
+            ]}
+          />
         </div>
       </div>
 

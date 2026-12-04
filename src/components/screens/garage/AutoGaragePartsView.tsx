@@ -35,7 +35,7 @@ import {
   exportCompositeCardSvgMarkup,
   renderCardOrLabelPngBlob,
 } from '../../../utils/autoIdEngine';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -748,44 +748,43 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         icon={<Boxes size={26} />}
         title={isAr ? 'قطع الغيار والمشتريات' : isEn ? 'Parts & Purchasing' : 'Pièces & Achats'}
         secondaryActions={
-          <div className="flex flex-wrap items-center gap-2">
-            <LiveSegmentedControl
-              size="sm"
-              value={activePartsTab}
-              onValueChange={(v) => setActivePartsTab(v as 'catalog' | 'purchasing' | 'warranties')}
-              options={[
-                { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue', count: parts.length },
-                { value: 'purchasing', label: isAr ? 'الموردون والطلبيات' : isEn ? 'Suppliers & POs' : 'Achats & BL', count: purchaseOrders.length },
-                { value: 'warranties', label: isAr ? 'الضمانات' : isEn ? 'Warranties' : 'Garanties' },
-              ]}
-            />
-            <AtriumButton
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const target = activePart || parts[0];
-                setPoSupplierId(suppliers[0]?.id || '');
-                setPoQuantity('10');
-                setPoBlNumber('');
-                if (target) {
-                  setPoPartId(target.id);
-                  setPoUnitCost(target.buyingPriceDzd ? String(target.buyingPriceDzd) : '');
-                } else {
-                  setPoUnitCost('');
-                }
-                setIsPoModalOpen(true);
-              }}
-              icon={<Package size={14} />}
-            >
-              {isAr ? 'طلبية مورد' : isEn ? 'Supplier PO' : 'Commande Fournisseur'}
-            </AtriumButton>
-          </div>
+          <AtriumButton
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              const target = activePart || parts[0];
+              setPoSupplierId(suppliers[0]?.id || '');
+              setPoQuantity('10');
+              setPoBlNumber('');
+              if (target) {
+                setPoPartId(target.id);
+                setPoUnitCost(target.buyingPriceDzd ? String(target.buyingPriceDzd) : '');
+              } else {
+                setPoUnitCost('');
+              }
+              setIsPoModalOpen(true);
+            }}
+            icon={<Package size={14} />}
+          >
+            {isAr ? 'طلبية مورد' : isEn ? 'Supplier PO' : 'Commande Fournisseur'}
+          </AtriumButton>
         }
         primaryAction={{
           label: isAr ? 'صنف جديد' : isEn ? 'New Part' : 'Nouvelle Référence',
           icon: <Plus size={16} strokeWidth={2.5} />,
           onClick: openCreateModal,
         }}
+      />
+
+      <BeadTabs
+        value={activePartsTab}
+        onValueChange={(v) => setActivePartsTab(v as 'catalog' | 'purchasing' | 'warranties')}
+        aria-label={isAr ? 'أقسام قطع الغيار' : isEn ? 'Parts Sections' : 'Sections Pièces & Achats'}
+        options={[
+          { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Catalog' : 'Catalogue', count: parts.length },
+          { value: 'purchasing', label: isAr ? 'الموردون والطلبيات' : isEn ? 'Suppliers & POs' : 'Achats & BL', count: purchaseOrders.length },
+          { value: 'warranties', label: isAr ? 'الضمانات' : isEn ? 'Warranties' : 'Garanties' },
+        ]}
       />
 
       <ScreenKpiBanner

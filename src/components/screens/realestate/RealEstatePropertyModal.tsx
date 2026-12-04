@@ -11,7 +11,7 @@ import { t } from '../../../utils/i18n';
 import { RealEstateProperty, PropertyLegalTitleType, RealEstatePortalSync } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { calculateTitleStrengthScore } from '../../../utils/realEstateRules';
@@ -233,9 +233,8 @@ export const RealEstatePropertyModal: React.FC<RealEstatePropertyModalProps> = (
           <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
         </div>
         <div className="pb-1">
-          <LiveSegmentedControl
-            size="md"
-            fullWidth
+          <BeadTabs
+            variant="compact"
             value={activeTab}
             onValueChange={setActiveTab}
             aria-label="Sections du bien"

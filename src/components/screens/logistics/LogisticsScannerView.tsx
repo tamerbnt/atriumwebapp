@@ -31,6 +31,7 @@ import { useLogisticsData } from './logisticsData';
 import { LogisticsTrackingDrawer } from './LogisticsTrackingDrawer';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSelect } from '../../ui/live/LiveSelect';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LabelInput } from '../../ui/LabelInput';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -708,39 +709,21 @@ export const LogisticsScannerView: React.FC = () => {
         icon={<ScanLine size={22} />}
         title={isAr ? 'الماسح' : 'Scanner'}
         secondaryActions={
-          <div className="flex items-center gap-2">
-            <span className="t-small font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
-              <Volume2 size={11} /> Audio Chime
-            </span>
-            <div
-              data-sq="ctl"
-              data-sq-border="none"
-              className="flex bg-[#F3EDE7] dark:bg-[#191716] p-[3px]"
-            >
-              {(['Bagging', 'Intake', 'Unbagging'] as const).map((m) => (
-                <button
-                  type="button"
-                  key={m}
-                  data-no-liquid="true"
-                  data-sq="thumb"
-                  data-sq-border="none"
-                  onClick={() => setScanMode(m)}
-                  className={`px-3 py-1 t-small font-semibold transition-all cursor-pointer ${
-                    scanMode === m
-                      ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-on-dark,#FF8F63)]'
-                      : 'text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white'
-                  }`}
-                >
-                  {m === 'Bagging'
-                    ? isAr ? 'تعبئة الأكياس' : 'Sacs-Navette'
-                    : m === 'Intake'
-                    ? isAr ? 'استلام المدخلات' : 'Intake'
-                    : isAr ? 'فتح الأكياس' : 'Dépotage'}
-                </button>
-              ))}
-            </div>
-          </div>
+          <span className="t-small font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
+            <Volume2 size={11} /> Audio Chime
+          </span>
         }
+      />
+
+      <BeadTabs
+        value={scanMode}
+        onValueChange={(v) => setScanMode(v as 'Bagging' | 'Intake' | 'Unbagging')}
+        aria-label={isAr ? 'وضع المسح' : 'Mode Scanner'}
+        options={[
+          { value: 'Bagging', label: isAr ? 'تعبئة الأكياس' : 'Sacs-Navette' },
+          { value: 'Intake', label: isAr ? 'استلام المدخلات' : 'Intake' },
+          { value: 'Unbagging', label: isAr ? 'فتح الأكياس' : 'Dépotage' },
+        ]}
       />
 
       <ScreenKpiBanner

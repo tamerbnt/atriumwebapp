@@ -38,7 +38,8 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { Button, Segmented, Toggle } from '@/atrium/core';
+import { Button, Toggle } from '@/atrium/core';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import {
   ActiveFilterChip,
@@ -1600,47 +1601,44 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           }
         />
 
-        {/* Branded Header Segmented Navigation (hidden for scoped Staff / RH roles) */}
+        {/* Branded Header Bead Navigation (hidden for scoped Staff / RH roles) */}
         {!isScopedInboxOnly && (
-          <div className="overflow-x-auto pb-0.5">
-            <Segmented
-              aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
-              size="md"
-              value={effectiveTab}
-              onValueChange={(v) => setActiveTab(v as WebsiteTabId)}
-              options={[
-                {
-                  value: 'overview',
-                  icon: <Globe size={15} />,
-                  label: L('Overview & Link', 'Aperçu & Lien', 'المعاينة والرابط'),
-                },
-                {
-                  value: 'design',
-                  icon: <Palette size={15} />,
-                  label: L('Design & FR/AR', 'Design & FR/AR', 'التصميم والمحتوى'),
-                },
-                {
-                  value: 'catalog',
-                  icon: <Layers size={15} />,
-                  label: `${L('Catalog & Gallery', 'Catalogue & Galerie', 'الكتالوج والصور')} (${visibleCatalogCount})`,
-                },
-                {
-                  value: 'inbox',
-                  icon: <ShoppingBag size={15} />,
-                  label: `${
-                    supportsInscriptionsMerge
-                      ? L('Requests & Signups', 'Demandes & Inscriptions', 'الطلبات والتسجيلات')
-                      : L('Orders Inbox', 'Boîte Demandes', 'الطلبات الواردة')
-                  } (${inboxTotals.pendingCount})`,
-                },
-                {
-                  value: 'analytics',
-                  icon: <BarChart2 size={15} />,
-                  label: L('Analytics', 'Statistiques', 'الإحصائيات'),
-                },
-              ]}
-            />
-          </div>
+          <BeadTabs
+            aria-label={L('Website Studio Sections', 'Sections Site Web', 'أقسام الموقع')}
+            value={effectiveTab}
+            onValueChange={(v) => setActiveTab(v as WebsiteTabId)}
+            options={[
+              {
+                value: 'overview',
+                icon: <Globe size={15} />,
+                label: L('Overview & Link', 'Aperçu & Lien', 'المعاينة والرابط'),
+              },
+              {
+                value: 'design',
+                icon: <Palette size={15} />,
+                label: L('Design & FR/AR', 'Design & FR/AR', 'التصميم والمحتوى'),
+              },
+              {
+                value: 'catalog',
+                icon: <Layers size={15} />,
+                label: L('Catalog & Gallery', 'Catalogue & Galerie', 'الكتالوج والصور'),
+                count: visibleCatalogCount,
+              },
+              {
+                value: 'inbox',
+                icon: <ShoppingBag size={15} />,
+                label: supportsInscriptionsMerge
+                  ? L('Requests & Signups', 'Demandes & Inscriptions', 'الطلبات والتسجيلات')
+                  : L('Orders Inbox', 'Boîte Demandes', 'الطلبات الواردة'),
+                count: inboxTotals.pendingCount,
+              },
+              {
+                value: 'analytics',
+                icon: <BarChart2 size={15} />,
+                label: L('Analytics', 'Statistiques', 'الإحصائيات'),
+              },
+            ]}
+          />
         )}
       </div>
 

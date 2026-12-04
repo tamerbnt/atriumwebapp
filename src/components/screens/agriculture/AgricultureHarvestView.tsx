@@ -43,7 +43,7 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { AgriWeighbridgePrintModal } from './AgriWeighbridgePrintModal';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
@@ -1163,6 +1163,33 @@ export const AgricultureHarvestView: React.FC = () => {
       )}
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeMode}
+            onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock')}
+            aria-label={isAr ? 'أقسام الجني' : 'Sections Récolte'}
+            options={[
+              {
+                id: 'tickets',
+                value: 'tickets',
+                label: isAr ? 'الوزن' : 'Pesées',
+                count: sortedTickets.length,
+              },
+              {
+                id: 'pointage',
+                value: 'pointage',
+                label: isAr ? 'الحضور' : 'Pointage',
+                count: pointages.length,
+              },
+              {
+                id: 'stock',
+                value: 'stock',
+                label: t('agri_depth_tab_stock', language),
+                count: stockItems.length,
+              },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={
             activeMode === 'tickets'
@@ -1207,33 +1234,6 @@ export const AgricultureHarvestView: React.FC = () => {
           }
           statusValue={activeMode === 'pointage' ? pointageStatusFilter : undefined}
           onStatusChange={activeMode === 'pointage' ? setPointageStatusFilter : undefined}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              value={activeMode}
-              onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock')}
-              size="md"
-              options={[
-                {
-                  id: 'tickets',
-                  value: 'tickets',
-                  label: isAr ? 'الوزن' : 'Pesées',
-                  count: sortedTickets.length,
-                },
-                {
-                  id: 'pointage',
-                  value: 'pointage',
-                  label: isAr ? 'الحضور' : 'Pointage',
-                  count: pointages.length,
-                },
-                {
-                  id: 'stock',
-                  value: 'stock',
-                  label: t('agri_depth_tab_stock', language),
-                  count: stockItems.length,
-                },
-              ]}
-            />
-          }
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

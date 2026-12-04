@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { Sp, TUNES, subscribeFrame, wake } from './kineticMotion';
 import { clamp, computePanelMetrics } from './kineticMath';
+import { BeadTabs } from '../live/BeadTabs';
 
 export interface KineticInspectorTab {
   id: string;
@@ -82,10 +83,6 @@ function KineticSlideOverInspectorInner<T>({
 
   const scrimRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
-  const ptabsRef = useRef<HTMLDivElement | null>(null);
-  const ptabsWidthRef = useRef<number>(500);
-  const pindRef = useRef<HTMLElement | null>(null);
-  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const holdFillRef = useRef<HTMLSpanElement | null>(null);
   const holdLabelRef = useRef<HTMLSpanElement | null>(null);
@@ -97,14 +94,10 @@ function KineticSlideOverInspectorInner<T>({
   isOpenRef.current = isOpen;
 
   const ppRef = useRef<Sp | null>(null);
-  const ixRef = useRef<Sp | null>(null);
-  const iwRef = useRef<Sp | null>(null);
   const holdRef = useRef<Sp | null>(null);
 
   if (!ppRef.current) {
     ppRef.current = new Sp(0, TUNES.panel);
-    ixRef.current = new Sp(0, TUNES.tabIndicator);
-    iwRef.current = new Sp(0, TUNES.tabIndicator);
     holdRef.current = new Sp(0, 22);
   }
 
@@ -128,10 +121,8 @@ function KineticSlideOverInspectorInner<T>({
   const entranceEpoch = entranceEpochRef.current;
 
   const lastPanelKeyRef = useRef<string>('');
-  const lastIndKeyRef = useRef<string>('');
   const lastHoldQRef = useRef<number>(-1);
   const panelWillChangeRef = useRef<boolean>(false);
-  const indWillChangeRef = useRef<boolean>(false);
 
   const defaultHoldIdle =
     deleteLabel ||
@@ -145,10 +136,8 @@ function KineticSlideOverInspectorInner<T>({
 
   const drawPanel = useCallback(() => {
     const pp = ppRef.current;
-    const ix = ixRef.current;
-    const iw = iwRef.current;
     const hold = holdRef.current;
-    if (!pp || !ix || !iw || !hold) return;
+    if (!pp || !hold) return;
 
     const pm = computePanelMetrics(pp.x, pp.t);
     const txQ = Math.round(pm.translateX * 2) / 2;
@@ -174,26 +163,6 @@ function KineticSlideOverInspectorInner<T>({
         scrimRef.current.style.visibility = vis;
         scrimRef.current.style.opacity = String(opQ);
         scrimRef.current.style.pointerEvents = ptr;
-      }
-    }
-
-    const ixQ = Math.round(ix.x * 2) / 2;
-    const iwQ = Math.round(Math.max(0, iw.x) * 2) / 2;
-    const tabsW = ptabsWidthRef.current || 500;
-    const leftClip = Math.max(0, ixQ);
-    const rightClip = Math.max(0, tabsW - (ixQ + iwQ));
-    const indKey = `${leftClip}|${rightClip}`;
-    const isIndMoving = !ix.rest() || !iw.rest();
-    if (isIndMoving !== indWillChangeRef.current) {
-      indWillChangeRef.current = isIndMoving;
-      if (pindRef.current) {
-        pindRef.current.style.willChange = isIndMoving ? 'clip-path' : '';
-      }
-    }
-    if (indKey !== lastIndKeyRef.current) {
-      lastIndKeyRef.current = indKey;
-      if (pindRef.current) {
-        pindRef.current.style.clipPath = `inset(0 ${rightClip}px 0 ${leftClip}px round 9px)`;
       }
     }
 
@@ -237,27 +206,12 @@ function KineticSlideOverInspectorInner<T>({
 
   useLayoutEffect(() => {
     const pp = ppRef.current;
-    const ix = ixRef.current;
-    const iw = iwRef.current;
-    if (!pp || !ix || !iw) return;
+    if (!pp) return;
 
     if (isOpen && activeItem) {
       openerRef.current = openerElement || (document.activeElement as HTMLElement | null);
       if (panelRef.current) {
         panelRef.current.setAttribute('aria-hidden', 'false');
-      }
-      if (ptabsRef.current && ptabsRef.current.clientWidth > 0) {
-        ptabsWidthRef.current = ptabsRef.current.clientWidth;
-      }
-
-      const activeBtn = tabBtnRefs.current[activeTab];
-      if (activeBtn) {
-        ix.t = activeBtn.offsetLeft;
-        iw.t = activeBtn.offsetWidth;
-        if (pp.x < 1) {
-          ix.snap();
-          iw.snap();
-        }
       }
 
       pp.setTarget(100);
@@ -282,28 +236,6 @@ function KineticSlideOverInspectorInner<T>({
       }
     }
   }, [isOpen, activeId]);
-
-  useLayoutEffect(() => {
-    const pp = ppRef.current;
-    const ix = ixRef.current;
-    const iw = iwRef.current;
-    if (!pp || !ix || !iw) return;
-
-    if (ptabsRef.current && ptabsRef.current.clientWidth > 0) {
-      ptabsWidthRef.current = ptabsRef.current.clientWidth;
-    }
-    const btn = tabBtnRefs.current[activeTab];
-    if (btn) {
-      ix.setTarget(btn.offsetLeft);
-      iw.setTarget(btn.offsetWidth);
-      if (pp.x < 1) {
-        ix.snap();
-        iw.snap();
-      }
-      drawPanel();
-      wake();
-    }
-  }, [activeTab, isOpen, drawPanel]);
 
   const itemIndexMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -339,7 +271,8 @@ function KineticSlideOverInspectorInner<T>({
       }
 
       const tag = (document.activeElement?.tagName || '').toUpperCase();
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+      const inTablist = Boolean(document.activeElement?.closest('[role="tablist"]'));
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !inTablist) {
         if (e.key === 'ArrowUp' && hasPrev) {
           e.preventDefault();
           handleStep(-1);
@@ -381,32 +314,10 @@ function KineticSlideOverInspectorInner<T>({
   }, [isOpen, onClose, hasPrev, hasNext, handleStep]);
 
   useEffect(() => {
-    const syncTabsWidth = () => {
-      if (ptabsRef.current && ptabsRef.current.clientWidth > 0) {
-        ptabsWidthRef.current = ptabsRef.current.clientWidth;
-      }
-      const btn = tabBtnRefs.current[activeTab];
-      if (btn && ixRef.current && iwRef.current) {
-        ixRef.current.t = btn.offsetLeft;
-        iwRef.current.t = btn.offsetWidth;
-        ixRef.current.snap();
-        iwRef.current.snap();
-        drawPanel();
-      }
-    };
-    window.addEventListener('resize', syncTabsWidth);
-    return () => window.removeEventListener('resize', syncTabsWidth);
-  }, [activeTab, drawPanel]);
-
-  useEffect(() => {
     return () => {
       ppRef.current?.destroy();
-      ixRef.current?.destroy();
-      iwRef.current?.destroy();
       holdRef.current?.destroy();
       ppRef.current = null;
-      ixRef.current = null;
-      iwRef.current = null;
       holdRef.current = null;
     };
   }, []);
@@ -541,44 +452,16 @@ function KineticSlideOverInspectorInner<T>({
           </div>
         </div>
 
-        {/* Spring Tab Strip (.ptabs + .pind) */}
+        {/* Compact Bead Tab Strip */}
         {tabs.length > 0 && (
-          <div
-            ref={ptabsRef}
-            role="tablist"
-            data-sq="ctl"
-            data-sq-border="none"
-            className="ptabs relative flex mx-[var(--drawer-pad,24px)] p-[var(--seg-l-pad,4px)] bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#191716]"
-          >
-            <i
-              ref={pindRef}
-              aria-hidden="true"
-              className="pind absolute top-1 bottom-1 left-0 right-0 rounded-[var(--r-thumb,9px)] bg-[var(--brand-fill,#C9461F)] pointer-events-none z-0"
-              style={{ clipPath: 'inset(0 100% 0 4px round 9px)' }}
+          <div className="px-[var(--drawer-pad,24px)] pb-[var(--s2,8px)]">
+            <BeadTabs
+              variant="compact"
+              options={tabs}
+              value={activeTab}
+              onValueChange={setActiveTab}
+              aria-label={title}
             />
-            {tabs.map((tab) => {
-              const isSelected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  ref={(el) => {
-                    tabBtnRefs.current[tab.id] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  data-no-liquid="true"
-                  aria-selected={isSelected}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative z-[1] flex-1 h-[var(--seg-m-h,32px)] border-0 bg-transparent t-btn rounded-[var(--r-thumb,9px)] transition-colors duration-160 cursor-pointer whitespace-nowrap truncate ${
-                    isSelected
-                      ? 'text-white font-semibold'
-                      : 'text-[var(--text-1)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
           </div>
         )}
 

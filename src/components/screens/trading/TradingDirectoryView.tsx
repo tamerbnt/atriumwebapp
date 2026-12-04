@@ -26,6 +26,7 @@ import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../uti
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { B2bEntityModal } from './B2bEntityModal';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
@@ -657,6 +658,22 @@ export const TradingDirectoryView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={mode}
+            onValueChange={(val) => {
+              setMode(val as DirectoryMode);
+              setSelectedEntity(null);
+              setSelectedEntityIds(new Set<string>());
+            }}
+            aria-label={t('trading_directory_sections', isAr ? 'أقسام الدليل' : isEn ? 'Directory Sections' : 'Sections annuaire')}
+            options={[
+              { value: 'clients', label: isAr ? 'العملاء' : 'Clients', count: b2bClients.length },
+              { value: 'suppliers', label: isAr ? 'الموردون' : isEn ? 'Suppliers' : 'Fournisseurs', count: b2bSuppliers.length },
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={
             mode === 'clients'
@@ -672,16 +689,6 @@ export const TradingDirectoryView: React.FC = () => {
           searchPlaceholder={
             isAr ? 'بحث باسم الشركة، المسؤول، NIF...' : 'Rechercher raison sociale, contact, NIF...'
           }
-          statusOptions={[
-            { value: 'clients', label: isAr ? 'العملاء' : 'Clients', count: b2bClients.length },
-            { value: 'suppliers', label: isAr ? 'الموردون' : isEn ? 'Suppliers' : 'Fournisseurs', count: b2bSuppliers.length },
-          ]}
-          statusValue={mode}
-          onStatusChange={(val) => {
-            setMode(val as DirectoryMode);
-            setSelectedEntity(null);
-            setSelectedEntityIds(new Set<string>());
-          }}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

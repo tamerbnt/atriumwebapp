@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { LabelInput } from '../../ui/LabelInput';
 import { FilterSelect } from '../../ui/FilterSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -1024,8 +1024,8 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
       />
 
       <ScreenPod>
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
             <h2 className="t-label font-semibold text-black dark:text-white">
               {isAr
                 ? 'مركز العمليات الميدانية والتنقيط الحي'
@@ -1033,39 +1033,36 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 ? 'Live Field Operations Console'
                 : 'Console Terrain & Pointage Équipes'}
             </h2>
-            <div className="flex items-center gap-2 shrink-0">
-              <LiveSegmentedControl
-                size="sm"
-                value={activeTab}
-                onValueChange={(val) => setActiveTab(val)}
-                options={[
-                  {
-                    value: 'missions',
-                    label: isAr ? 'المهام' : isEn ? 'Missions' : 'Missions Terrain',
-                    count: pmMissions.length,
-                  },
-                  {
-                    value: 'attendance',
-                    label: isAr ? 'التنقيط والأجور' : isEn ? 'Roll Call' : 'Pointage & Paie',
-                    count: missionAttendances.length,
-                  },
-                  {
-                    value: 'staffing',
-                    label: isAr ? 'المنشطون' : isEn ? 'Staffing' : 'Équipes',
-                    count: pmTalents.length,
-                  },
-                  {
-                    value: 'expense',
-                    label: isAr ? 'نفقات طارئة' : isEn ? 'Expenses' : 'Déclaration Frais',
-                  },
-                ]}
-                aria-label="Project Superviseur Sub-Tabs"
-              />
-              {activeTab === 'expense' && (
-                <ListAdvancedMenuButton language={language} />
-              )}
-            </div>
+            {activeTab === 'expense' && (
+              <ListAdvancedMenuButton language={language} />
+            )}
           </div>
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val)}
+            aria-label="Project Superviseur Sub-Tabs"
+            options={[
+              {
+                value: 'missions',
+                label: isAr ? 'المهام' : isEn ? 'Missions' : 'Missions Terrain',
+                count: pmMissions.length,
+              },
+              {
+                value: 'attendance',
+                label: isAr ? 'التنقيط والأجور' : isEn ? 'Roll Call' : 'Pointage & Paie',
+                count: missionAttendances.length,
+              },
+              {
+                value: 'staffing',
+                label: isAr ? 'المنشطون' : isEn ? 'Staffing' : 'Équipes',
+                count: pmTalents.length,
+              },
+              {
+                value: 'expense',
+                label: isAr ? 'نفقات طارئة' : isEn ? 'Expenses' : 'Déclaration Frais',
+              },
+            ]}
+          />
 
           {activeTab === 'missions' && (
             <div className="space-y-4">

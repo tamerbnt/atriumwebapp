@@ -43,6 +43,7 @@ import { UnifiedInvoiceComposerModal, type UnifiedInvoiceComposerPrefill } from 
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -735,34 +736,23 @@ export const TradingSalesView: React.FC = () => {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setSalesMode('documents')}
-          className={`px-3.5 py-2 rounded-xl t-small font-semibold transition-colors cursor-pointer ${
-            salesMode === 'documents'
-              ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-              : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-          }`}
-        >
-          {isAr ? 'المستندات التجارية' : isEn ? 'Commercial Documents' : 'Documents Commerciaux'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setSalesMode('rounds')}
-          className={`px-3.5 py-2 rounded-xl t-small font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
-            salesMode === 'rounds'
-              ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900'
-              : 'bg-white dark:bg-[#262422] text-black/75 dark:text-white/75 border border-[var(--atr-divider)]'
-          }`}
-        >
-          <Truck size={14} />
-          <span>{isAr ? 'جولات التوصيل والتحصيل' : isEn ? 'Delivery Rounds & Cash' : 'Tournées & Encaissements'}</span>
-          <span className="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/15 text-[11px] tabular-nums">
-            {tradingDeliveryRounds.length}
-          </span>
-        </button>
-      </div>
+      <BeadTabs
+        value={salesMode}
+        onValueChange={(val) => setSalesMode(val as 'documents' | 'rounds')}
+        aria-label={isAr ? 'أقسام المبيعات' : isEn ? 'Sales Sections' : 'Sections Ventes'}
+        options={[
+          {
+            value: 'documents',
+            label: isAr ? 'المستندات التجارية' : isEn ? 'Commercial Documents' : 'Documents Commerciaux',
+          },
+          {
+            value: 'rounds',
+            label: isAr ? 'جولات التوصيل والتحصيل' : isEn ? 'Delivery Rounds & Cash' : 'Tournées & Encaissements',
+            icon: <Truck size={14} />,
+            count: tradingDeliveryRounds.length,
+          },
+        ]}
+      />
 
       {salesMode === 'rounds' ? (
         <ScreenPod>
@@ -893,6 +883,22 @@ export const TradingSalesView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as TabKey)}
+            aria-label={t('trading_sales_docs_register', 'Registre des Ventes')}
+            options={[
+              { value: 'all', label: t('trading_doc_all', 'Toutes'), count: tabCounts.all },
+              { value: 'devis', label: t('trading_doc_devis', 'Devis'), count: tabCounts.devis },
+              { value: 'commande', label: t('trading_doc_commande', 'Commandes'), count: tabCounts.commande },
+              { value: 'bl', label: t('trading_doc_bl', 'BLs'), count: tabCounts.bl },
+              { value: 'facture', label: t('trading_doc_facture', 'Factures'), count: tabCounts.facture },
+              { value: 'avoir', label: t('trading_doc_avoir', 'Avoirs'), count: tabCounts.avoir },
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={t('trading_sales_docs_register', 'Registre des Ventes')}
           liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
@@ -900,16 +906,6 @@ export const TradingSalesView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={t('trading_sales_search_placeholder', 'Filtrer N° doc, client, NIF...')}
-          statusOptions={[
-            { value: 'all', label: t('trading_doc_all', 'Toutes'), count: tabCounts.all },
-            { value: 'devis', label: t('trading_doc_devis', 'Devis'), count: tabCounts.devis },
-            { value: 'commande', label: t('trading_doc_commande', 'Commandes'), count: tabCounts.commande },
-            { value: 'bl', label: t('trading_doc_bl', 'BLs'), count: tabCounts.bl },
-            { value: 'facture', label: t('trading_doc_facture', 'Factures'), count: tabCounts.facture },
-            { value: 'avoir', label: t('trading_doc_avoir', 'Avoirs'), count: tabCounts.avoir },
-          ]}
-          statusValue={activeTab}
-          onStatusChange={(val) => setActiveTab(val as TabKey)}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

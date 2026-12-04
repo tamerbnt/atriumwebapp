@@ -38,7 +38,7 @@ import { AutoOrderModal } from './AutoOrderModal';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -706,26 +706,6 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<Car size={26} />}
         title={isAr ? 'المركبات' : isEn ? 'Vehicles' : 'Véhicules'}
-        secondaryActions={
-          <LiveSegmentedControl
-            size="sm"
-            value={activeMode}
-            onValueChange={(val) => setActiveMode(val as 'vehicles' | 'tires')}
-            options={[
-              {
-                value: 'vehicles',
-                label: L('Vehicles', 'Parc', 'المركبات'),
-                count: vehicles.length,
-              },
-              {
-                value: 'tires',
-                label: L('Tire Hotel', 'Hôtel Pneus', 'فندق الإطارات'),
-                count: tireStorage.length,
-              },
-            ]}
-            aria-label="Vehicles View Switcher"
-          />
-        }
         primaryAction={
           activeMode === 'tires'
             ? {
@@ -745,6 +725,24 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                 onClick: handleOpenAdd,
               }
         }
+      />
+
+      <BeadTabs
+        value={activeMode}
+        onValueChange={(val) => setActiveMode(val as 'vehicles' | 'tires')}
+        aria-label="Vehicles View Switcher"
+        options={[
+          {
+            value: 'vehicles',
+            label: L('Vehicles', 'Parc', 'المركبات'),
+            count: vehicles.length,
+          },
+          {
+            value: 'tires',
+            label: L('Tire Hotel', 'Hôtel Pneus', 'فندق الإطارات'),
+            count: tireStorage.length,
+          },
+        ]}
       />
 
       <ScreenKpiBanner

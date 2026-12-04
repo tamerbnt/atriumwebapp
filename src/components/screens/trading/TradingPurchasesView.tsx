@@ -21,6 +21,7 @@ import { PurchaseDocument, CommercialDocument } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { CommercialDocPrintModal } from './CommercialDocPrintModal';
@@ -590,6 +591,24 @@ export const TradingPurchasesView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as PurchaseTab)}
+            aria-label={t('trading_purchases_docs_register', 'Registre des Achats')}
+            options={[
+              { value: 'all', label: t('trading_purchases_tab_all', 'Toutes'), count: tabCounts.all },
+              { value: 'po', label: t('trading_purchases_tab_po', 'Commandes'), count: tabCounts.po },
+              { value: 'br', label: t('trading_purchases_tab_br', 'Réceptions'), count: tabCounts.br },
+              {
+                value: 'facture_fournisseur',
+                label: t('trading_purchases_tab_bills', 'Factures'),
+                count: tabCounts.facture_fournisseur,
+              },
+            ]}
+          />
+        </div>
+
         <ScreenCollectionToolbar
           title={t('trading_purchases_docs_register', 'Registre des Achats')}
           liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
@@ -597,18 +616,6 @@ export const TradingPurchasesView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={isAr ? 'بحث برقم المستند، المورد...' : 'Rechercher document, fournisseur...'}
-          statusOptions={[
-            { value: 'all', label: t('trading_purchases_tab_all', 'Toutes'), count: tabCounts.all },
-            { value: 'po', label: t('trading_purchases_tab_po', 'Commandes'), count: tabCounts.po },
-            { value: 'br', label: t('trading_purchases_tab_br', 'Réceptions'), count: tabCounts.br },
-            {
-              value: 'facture_fournisseur',
-              label: t('trading_purchases_tab_bills', 'Factures'),
-              count: tabCounts.facture_fournisseur,
-            },
-          ]}
-          statusValue={activeTab}
-          onStatusChange={(val) => setActiveTab(val as PurchaseTab)}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

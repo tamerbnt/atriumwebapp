@@ -39,6 +39,7 @@ import { FilterSelect } from '../../ui/FilterSelect';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { ContractorDailyLog } from '../../../types';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
@@ -1160,114 +1161,49 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         }}
       />
 
-      <div
-        data-sq="ctl"
-        data-sq-border="solid"
-        className="flex flex-wrap items-center gap-1 p-[3px] bg-neutral-100 dark:bg-[#191716] w-fit"
-      >
-        <button
-          type="button"
-          onClick={() => setActiveSection('logs')}
-          data-sq="thumb"
-          data-sq-border="none"
-          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-            activeSection === 'logs'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
-          }`}
-        >
-          <Calendar size={14} />
-          <span>{isAr ? 'محاضر الورشة والحضور' : 'Journaux & Effectifs'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-            {projectLogs.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('concrete')}
-          data-sq="thumb"
-          data-sq-border="none"
-          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-            activeSection === 'concrete'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
-          }`}
-        >
-          <Layers size={14} />
-          <span>{isAr ? 'صبات الخرسانة ومطابقة CTC' : 'Coulées Béton & CTC (28j)'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-            {projectConcretePours.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('equipment')}
-          data-sq="thumb"
-          data-sq-border="none"
-          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-            activeSection === 'equipment'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
-          }`}
-        >
-          <Fuel size={14} />
-          <span>{isAr ? 'ساعات العتاد والوقود' : 'Parc Engins & Gasoil'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-            {projectEquipmentLogs.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('hse')}
-          data-sq="thumb"
-          data-sq-border="none"
-          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-            activeSection === 'hse'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
-          }`}
-        >
-          <ShieldCheck size={14} />
-          <span>{isAr ? 'حوادث السلامة HSE' : 'Incidents & Audits HSE'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-            {projectSafetyIncidents.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('materials')}
-          data-sq="thumb"
-          data-sq-border="none"
-          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-            activeSection === 'materials'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
-          }`}
-        >
-          <PackageCheck size={14} />
-          <span>{isAr ? 'مخزون المواد والطلبات' : 'Matériaux & Réquisitions'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-            {projectRequisitions.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('payroll')}
-          data-sq="thumb"
-          data-sq-border="none"
-          className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
-            activeSection === 'payroll'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
-          }`}
-        >
-          <HardHat size={14} />
-          <span>{isAr ? 'العمال اليوميون' : 'Paie Journaliers'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
-            {projectDailyPayrolls.length}
-          </span>
-        </button>
-      </div>
+      <BeadTabs
+        value={activeSection}
+        onValueChange={(v) => setActiveSection(v as typeof activeSection)}
+        aria-label={isAr ? 'أقسام متابعة الورشة' : 'Sections Suivi Chantier'}
+        options={[
+          {
+            value: 'logs',
+            icon: <Calendar size={14} />,
+            label: isAr ? 'محاضر الورشة والحضور' : 'Journaux & Effectifs',
+            count: projectLogs.length,
+          },
+          {
+            value: 'concrete',
+            icon: <Layers size={14} />,
+            label: isAr ? 'صبات الخرسانة ومطابقة CTC' : 'Coulées Béton & CTC (28j)',
+            count: projectConcretePours.length,
+          },
+          {
+            value: 'equipment',
+            icon: <Fuel size={14} />,
+            label: isAr ? 'ساعات العتاد والوقود' : 'Parc Engins & Gasoil',
+            count: projectEquipmentLogs.length,
+          },
+          {
+            value: 'hse',
+            icon: <ShieldCheck size={14} />,
+            label: isAr ? 'حوادث السلامة HSE' : 'Incidents & Audits HSE',
+            count: projectSafetyIncidents.length,
+          },
+          {
+            value: 'materials',
+            icon: <PackageCheck size={14} />,
+            label: isAr ? 'مخزون المواد والطلبات' : 'Matériaux & Réquisitions',
+            count: projectRequisitions.length,
+          },
+          {
+            value: 'payroll',
+            icon: <HardHat size={14} />,
+            label: isAr ? 'العمال اليوميون' : 'Paie Journaliers',
+            count: projectDailyPayrolls.length,
+          },
+        ]}
+      />
 
       {activeSection === 'logs' && (
         <ScreenPod>

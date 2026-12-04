@@ -58,7 +58,7 @@ import {
 } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonSchedulerView } from '../../ui/skeleton/StructuralSkeletons';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { MembershipCourtsPanel } from './MembershipCourtsPanel';
 
 export const MembershipSchedulerView: React.FC = React.memo(() => {
@@ -604,33 +604,17 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   const renderTimetableView = () => (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
-        <div className="max-w-full">
-          <div
-            data-sq="ctl"
-            data-sq-border="none"
-            className="flex items-center p-[3px] bg-[#EFE9E2] dark:bg-[#191716] gap-0.5 t-small font-semibold overflow-x-auto max-w-full"
-          >
-            {days.map((d) => {
-              const isActive = selectedDay === d.id;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  data-no-liquid="true"
-                  data-sq="thumb"
-                  data-sq-border="none"
-                  onClick={() => setSelectedDay(d.id)}
-                  className={`px-3 py-2 cursor-pointer transition-all ${
-                    isActive
-                      ? 'bg-[#d4522f]/12 text-[var(--brand-text,#BF431F)] dark:bg-[#d4522f]/20 dark:text-[#FB923C] font-semibold'
-                      : 'text-black/68 dark:text-white/72 hover:text-black dark:hover:text-white'
-                  }`}
-                >
-                  {d.short}
-                </button>
-              );
-            })}
-          </div>
+        <div className="min-w-0 flex-1 max-w-full">
+          <BeadTabs
+            variant="compact"
+            value={String(selectedDay)}
+            onValueChange={(v) => setSelectedDay(Number(v))}
+            aria-label={isAr ? 'أيام الأسبوع' : isEn ? 'Weekdays' : 'Jours de la semaine'}
+            options={days.map((d) => ({
+              value: String(d.id),
+              label: d.short,
+            }))}
+          />
         </div>
         <span className="t-small text-black/62 dark:text-white/65 font-semibold tabular-nums">
           {days.find((d) => d.id === selectedDay)?.label} · {currentDayEvents.length}{' '}
@@ -777,25 +761,22 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <LiveSegmentedControl
-          size="md"
-          value={schedulerSectionMode}
-          onValueChange={(v) => setSchedulerSectionMode(v as 'classes' | 'courts')}
-          aria-label={isAr ? 'أقسام الجدول' : isEn ? 'Schedule Sections' : 'Sections planning'}
-          options={[
-            {
-              value: 'classes',
-              label: isAr ? 'الحصص الجماعية' : isEn ? 'Classes & Schedule' : 'Cours & Séances',
-              count: allScheduleEvents.length,
-            },
-            {
-              value: 'courts',
-              label: isAr ? 'الملاعب والمرافق' : isEn ? 'Courts & Resources' : 'Terrains & Espaces',
-            },
-          ]}
-        />
-      </div>
+      <BeadTabs
+        value={schedulerSectionMode}
+        onValueChange={(v) => setSchedulerSectionMode(v as 'classes' | 'courts')}
+        aria-label={isAr ? 'أقسام الجدول' : isEn ? 'Schedule Sections' : 'Sections planning'}
+        options={[
+          {
+            value: 'classes',
+            label: isAr ? 'الحصص الجماعية' : isEn ? 'Classes & Schedule' : 'Cours & Séances',
+            count: allScheduleEvents.length,
+          },
+          {
+            value: 'courts',
+            label: isAr ? 'الملاعب والمرافق' : isEn ? 'Courts & Resources' : 'Terrains & Espaces',
+          },
+        ]}
+      />
 
       {schedulerSectionMode === 'courts' ? (
         <MembershipCourtsPanel language={language} />

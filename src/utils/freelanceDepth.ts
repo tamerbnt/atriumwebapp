@@ -1,4 +1,3 @@
-import { centimesToDzd, dzdToCentimes, roundHalfAwayFromZero } from './money';
 import type {
   ActiveTimerState,
   CurrencyCode,
@@ -22,116 +21,120 @@ export const DEFAULT_FREELANCE_FX_RATES_TO_DZD: Record<CurrencyCode, number> = {
   USD: 135,
 };
 
-/**
- * Timestamp-authoritative elapsed seconds calculator immune to browser sleep/throttling.
- */
-export function computeAuthoritativeElapsedSeconds(
-  timer: Pick<ActiveTimerState, 'isRunning' | 'isPaused' | 'startedAt' | 'accumulatedSeconds' | 'elapsedSeconds'>,
-  nowMs = Date.now()
+export function resolveFreelanceFxRate(
+  currency?: CurrencyCode | string | null,
+  explicitRate?: number | null
 ): number {
-  const baseAcc = Math.max(
-    0,
-    Math.floor(
-      timer.accumulatedSeconds != null
-        ? Number(timer.accumulatedSeconds)
-        : Number(timer.elapsedSeconds || 0)
-    )
-  );
-  if (!timer.isRunning || timer.isPaused || !timer.startedAt) {
-    return baseAcc;
-  }
-  const startMs = Date.parse(timer.startedAt);
-  if (!Number.isFinite(startMs)) return baseAcc;
-  const liveDelta = Math.max(0, Math.floor((nowMs - startMs) / 1000));
-  return baseAcc + liveDelta;
+  const cur = (currency || 'DZD') as CurrencyCode;
+  if (cur === 'DZD') return 1;
+  const parsed = Number(explicitRate);
+  if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  return DEFAULT_FREELANCE_FX_RATES_TO_DZD[cur] || 1;
 }
 
-export interface SplitTimeSegment {
+export function computeInvoiceDzdEquivalent(
+  amount: number,
+  currency?: CurrencyCode | string | null,
+  fxRateToDzd?: number | null
+): number {
+  const val = Number(amount || 0);
+  if (!Number.isFinite(val)) return 0;
+  const rate = resolveFreelanceFxRate(currency, fxRateToDzd);
+  return Math.round(val * rate * 100) / 100;
+}
+
+export function computeInvoiceDzdEquivalentCentimes(
+  amount: number,
+  currency?: CurrencyCode | string | null,
+  fxRateToDzd?: number | null
+): number {
+  const val = Number(amount || 0);
+  if (!Number.isFinite(val)) return 0;
+  const rate = resolveFreelanceFxRate(currency, fxRateToDzd);
+  return Math.round(val * rate * 100);
+}
+
+export function computeAuthoritativeElapsedSeconds(
+  timer: Pick<
+    ActiveTimerState,
+    'isRunning' | 'isPaused' | 'startedAt' | 'accumulatedSeconds' | 'elapsedSeconds'
+  >,
+  nowMs = Date.now()
+): number {
+  const base = Math.max(
+    0,
+    Math.floor(Number(timer.accumulatedSeconds ?? timer.elapsedSeconds ?? 0))
+  );
+  if (timer.isRunning && !timer.isPaused && timer.startedAt) {
+    const startMs = Date.parse(timer.startedAt);
+    if (Number.isFinite(startMs)) {
+      const delta = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+      return Number(timer.accumulatedSeconds ?? 0) + delta;
+    }
+  }
+  return base;
+}
+
+export interface SplitTimeLogSegment {
   date: string;
   startedAt: string;
   endedAt: string;
   durationSeconds: number;
 }
 
-/**
- * Splits a continuous time span [startIso, endIso] across UTC midnight boundaries so multi-day
- * sessions record accurate daily time logs whose durations sum cleanly to the total duration.
- */
-export function splitCrossMidnightTimeSpan(startIso: string, endIso: string): SplitTimeSegment[] {
+export function splitCrossMidnightTimeSpan(
+  startIso: string,
+  endIso: string
+): SplitTimeLogSegment[] {
   const startMs = Date.parse(startIso);
   const endMs = Date.parse(endIso);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
     return [];
   }
 
-  const totalSeconds = Math.floor((endMs - startMs) / 1000);
-  if (totalSeconds <= 0) return [];
-
-  const segments: SplitTimeSegment[] = [];
+  const segments: SplitTimeLogSegment[] = [];
   let cursorMs = startMs;
-  let assignedSeconds = 0;
-
   while (cursorMs < endMs) {
-    const cursorDate = new Date(cursorMs);
+    const d = new Date(cursorMs);
     const nextMidnightMs = Date.UTC(
-      cursorDate.getUTCFullYear(),
-      cursorDate.getUTCMonth(),
-      cursorDate.getUTCDate() + 1,
+      d.getUTCFullYear(),
+      d.getUTCMonth(),
+      d.getUTCDate() + 1,
       0,
       0,
       0,
       0
     );
     const segEndMs = Math.min(endMs, nextMidnightMs);
-    const isLast = segEndMs >= endMs;
-    const rawSecs = isLast
-      ? Math.max(0, totalSeconds - assignedSeconds)
-      : Math.max(1, Math.floor((segEndMs - cursorMs) / 1000));
-
-    if (rawSecs > 0) {
-      assignedSeconds += rawSecs;
+    const durationSeconds = Math.max(0, Math.round((segEndMs - cursorMs) / 1000));
+    if (durationSeconds > 0) {
       segments.push({
-        date: cursorDate.toISOString().slice(0, 10),
+        date: new Date(cursorMs).toISOString().slice(0, 10),
         startedAt: new Date(cursorMs).toISOString(),
         endedAt: new Date(segEndMs).toISOString(),
-        durationSeconds: rawSecs,
+        durationSeconds,
       });
     }
-
-    if (segEndMs <= cursorMs) break;
     cursorMs = segEndMs;
   }
-
   return segments;
 }
 
-/**
- * Resolves timer state when syncing across devices using latest heartbeat/start timestamps.
- */
 export function reconcileRemoteActiveTimer(
-  localTimer: ActiveTimerState,
-  remoteTimer: ActiveTimerState | null | undefined,
-  nowMs = Date.now()
+  local: ActiveTimerState,
+  remote: ActiveTimerState
 ): ActiveTimerState {
-  if (!remoteTimer) {
-    return {
-      ...localTimer,
-      elapsedSeconds: computeAuthoritativeElapsedSeconds(localTimer, nowMs),
-    };
-  }
-  const localTs = Date.parse(localTimer.lastHeartbeatAt || localTimer.startedAt || '1970-01-01T00:00:00Z');
-  const remoteTs = Date.parse(remoteTimer.lastHeartbeatAt || remoteTimer.startedAt || '1970-01-01T00:00:00Z');
+  const localTs = Date.parse(local.lastHeartbeatAt || local.startedAt || '') || 0;
+  const remoteTs = Date.parse(remote.lastHeartbeatAt || remote.startedAt || '') || 0;
+  const localVer = Number(local.version || 0);
+  const remoteVer = Number(remote.version || 0);
 
-  const winner =
-    !localTimer.isRunning && remoteTimer.isRunning
-      ? remoteTimer
-      : remoteTimer.isRunning && remoteTs >= localTs
-      ? remoteTimer
-      : localTimer;
-
+  const pickRemote =
+    remoteVer > localVer || (remoteVer === localVer && remoteTs >= localTs);
+  const chosen = pickRemote ? remote : local;
   return {
-    ...winner,
-    elapsedSeconds: computeAuthoritativeElapsedSeconds(winner, nowMs),
+    ...chosen,
+    elapsedSeconds: computeAuthoritativeElapsedSeconds(chosen),
   };
 }
 
@@ -146,7 +149,7 @@ export function validateTimeLogMutation(
 }
 
 export function validateInvoiceCurrencyUpdate(
-  existingInvoice: Pick<FreelanceInvoice, 'status' | 'currency' | 'fxRateToDzd'>,
+  invoice: Pick<FreelanceInvoice, 'status' | 'currency' | 'fxRateToDzd'>,
   nextCurrency?: CurrencyCode,
   nextFxRate?: number
 ):
@@ -155,83 +158,82 @@ export function validateInvoiceCurrencyUpdate(
   if (nextFxRate !== undefined && (!Number.isFinite(nextFxRate) || nextFxRate <= 0)) {
     return { allowed: false, code: 'INVALID_FX_RATE' };
   }
-
-  if (existingInvoice.status !== 'Draft') {
-    const currencyChanged = nextCurrency !== undefined && nextCurrency !== existingInvoice.currency;
+  if (invoice.status !== 'Draft') {
+    const currencyChanged = nextCurrency !== undefined && nextCurrency !== invoice.currency;
+    const currentFx = resolveFreelanceFxRate(invoice.currency, invoice.fxRateToDzd);
     const fxChanged =
-      nextFxRate !== undefined &&
-      existingInvoice.fxRateToDzd !== undefined &&
-      Math.abs(Number(nextFxRate) - Number(existingInvoice.fxRateToDzd)) > 0.0001;
+      nextFxRate !== undefined && Math.abs(nextFxRate - currentFx) > 1e-9;
     if (currencyChanged || fxChanged) {
       return { allowed: false, code: 'NON_DRAFT_INVOICE_CURRENCY_LOCKED' };
     }
   }
-
   return { allowed: true };
 }
 
-export function resolveFreelanceFxRate(
-  currency: CurrencyCode,
-  explicitFxRate?: number | null
-): number {
-  if (currency === 'DZD') return 1;
-  const parsed = Number(explicitFxRate);
-  if (Number.isFinite(parsed) && parsed > 0) return parsed;
-  return DEFAULT_FREELANCE_FX_RATES_TO_DZD[currency] || 1;
-}
-
-export function computeInvoiceDzdEquivalentCentimes(
-  totalAmount: number,
-  currency: CurrencyCode,
-  fxRateToDzd?: number | null
-): number {
-  const rate = resolveFreelanceFxRate(currency, fxRateToDzd);
-  return Math.max(0, roundHalfAwayFromZero(dzdToCentimes(Number(totalAmount || 0)) * rate));
-}
-
-export function computeInvoiceDzdEquivalent(
-  totalAmount: number,
-  currency: CurrencyCode,
-  fxRateToDzd?: number | null
-): number {
-  return centimesToDzd(computeInvoiceDzdEquivalentCentimes(totalAmount, currency, fxRateToDzd));
-}
-
 export function computeNextRecurrenceDate(
-  isoDate: string,
+  issueDate: string,
   interval: FreelanceRecurrenceInterval
 ): string {
-  const base = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(base.getTime())) {
-    return new Date().toISOString().slice(0, 10);
+  const parsed = Date.parse(`${issueDate.slice(0, 10)}T00:00:00Z`);
+  const base = Number.isFinite(parsed) ? new Date(parsed) : new Date();
+  const y = base.getUTCFullYear();
+  const m = base.getUTCMonth();
+  const day = base.getUTCDate();
+
+  let target: Date;
+  switch (interval) {
+    case 'weekly':
+      target = new Date(Date.UTC(y, m, day + 7));
+      break;
+    case 'quarterly': {
+      const targetMonth = m + 3;
+      const lastDay = new Date(Date.UTC(y, targetMonth + 1, 0)).getUTCDate();
+      target = new Date(Date.UTC(y, targetMonth, Math.min(day, lastDay)));
+      break;
+    }
+    case 'yearly': {
+      const lastDay = new Date(Date.UTC(y + 1, m + 1, 0)).getUTCDate();
+      target = new Date(Date.UTC(y + 1, m, Math.min(day, lastDay)));
+      break;
+    }
+    case 'monthly':
+    default: {
+      const targetMonth = m + 1;
+      const lastDay = new Date(Date.UTC(y, targetMonth + 1, 0)).getUTCDate();
+      target = new Date(Date.UTC(y, targetMonth, Math.min(day, lastDay)));
+      break;
+    }
   }
-  const next = new Date(base.getTime());
-  if (interval === 'weekly') {
-    next.setUTCDate(next.getUTCDate() + 7);
-  } else if (interval === 'monthly') {
-    next.setUTCMonth(next.getUTCMonth() + 1);
-  } else if (interval === 'quarterly') {
-    next.setUTCMonth(next.getUTCMonth() + 3);
-  } else {
-    next.setUTCFullYear(next.getUTCFullYear() + 1);
-  }
-  return next.toISOString().slice(0, 10);
+  return target.toISOString().slice(0, 10);
 }
 
 export function buildRecurringDraftFromInvoice(
   source: FreelanceInvoice,
   nextInvoiceNumber: string,
-  issueDate = new Date().toISOString().slice(0, 10)
+  issueDate: string
 ): Omit<FreelanceInvoice, 'id' | 'tenantId' | 'facilityId' | 'createdAt'> {
-  const issueMs = Date.parse(`${source.issueDate}T00:00:00Z`);
-  const dueMs = Date.parse(`${source.dueDate}T00:00:00Z`);
+  const srcIssueMs = Date.parse(`${source.issueDate.slice(0, 10)}T00:00:00Z`);
+  const srcDueMs = Date.parse(`${source.dueDate.slice(0, 10)}T00:00:00Z`);
   const termDays =
-    Number.isFinite(issueMs) && Number.isFinite(dueMs) && dueMs > issueMs
-      ? Math.round((dueMs - issueMs) / 86400000)
+    Number.isFinite(srcIssueMs) && Number.isFinite(srcDueMs) && srcDueMs >= srcIssueMs
+      ? Math.round((srcDueMs - srcIssueMs) / 86400000)
       : 15;
-  const nextDue = new Date(Date.parse(`${issueDate}T00:00:00Z`) + termDays * 86400000)
+  const issueMs = Date.parse(`${issueDate.slice(0, 10)}T00:00:00Z`);
+  const dueDate = new Date(
+    (Number.isFinite(issueMs) ? issueMs : Date.now()) + termDays * 86400000
+  )
     .toISOString()
     .slice(0, 10);
+
+  const fxRateToDzd = resolveFreelanceFxRate(source.currency, source.fxRateToDzd);
+  const totalAmountDzdCentimes = computeInvoiceDzdEquivalentCentimes(
+    source.totalAmount,
+    source.currency,
+    fxRateToDzd
+  );
+  const nextRecurrenceDate = source.recurrenceInterval
+    ? computeNextRecurrenceDate(issueDate, source.recurrenceInterval)
+    : undefined;
 
   return {
     accountId: source.accountId,
@@ -244,23 +246,116 @@ export function buildRecurringDraftFromInvoice(
     clientEmail: source.clientEmail,
     invoiceNumber: nextInvoiceNumber,
     currency: source.currency,
-    fxRateToDzd: source.fxRateToDzd,
-    totalAmountDzdCentimes: source.totalAmountDzdCentimes,
-    issueDate,
-    dueDate: nextDue,
+    fxRateToDzd,
+    totalAmountDzdCentimes,
+    issueDate: issueDate.slice(0, 10),
+    dueDate,
     status: 'Draft',
-    items: source.items.map((item, i) => ({ ...item, id: `item_rec_${Date.now()}_${i}` })),
+    items: source.items.map((item) => ({ ...item })),
     subtotal: source.subtotal,
     taxPercent: source.taxPercent,
     taxAmount: source.taxAmount,
     totalAmount: source.totalAmount,
     isRecurring: source.isRecurring,
     recurrenceInterval: source.recurrenceInterval,
-    nextRecurrenceDate: source.recurrenceInterval
-      ? computeNextRecurrenceDate(issueDate, source.recurrenceInterval)
-      : undefined,
+    nextRecurrenceDate,
     notes: source.notes,
     paymentDetails: source.paymentDetails ? { ...source.paymentDetails } : undefined,
+  };
+}
+
+export interface AutoEntrepreneurTurnoverSummary {
+  year: number;
+  activeConfig: FreelanceAutoEntrepreneurConfig;
+  isUnverified: boolean;
+  collectedTurnoverDzd: number;
+  deductibleExpensesDzd: number;
+  annualCeilingDzd: number;
+  utilizationPct: number;
+  remainingHeadroomDzd: number;
+  isApproachingCeiling: boolean;
+  isOverCeiling: boolean;
+  estimatedContributionDzd: number;
+  estimatedTaxDzd: number;
+  estimatedTotalDueDzd: number;
+}
+
+export function evaluateAutoEntrepreneurTurnover(params: {
+  invoices: FreelanceInvoice[];
+  expenses?: FreelanceExpense[];
+  configs?: FreelanceAutoEntrepreneurConfig[];
+  year?: number;
+  asOfDate?: string;
+}): AutoEntrepreneurTurnoverSummary {
+  const year = params.year ?? new Date().getFullYear();
+  const asOfDate = params.asOfDate ?? `${year}-12-31`;
+  const configs = (params.configs || [])
+    .filter((c) => !c.effectiveFrom || c.effectiveFrom <= asOfDate)
+    .sort((a, b) => {
+      if (a.verificationStatus !== b.verificationStatus) {
+        return a.verificationStatus === 'verified' ? -1 : 1;
+      }
+      return (b.effectiveFrom || '').localeCompare(a.effectiveFrom || '');
+    });
+
+  const activeConfig: FreelanceAutoEntrepreneurConfig = configs[0] || {
+    id: 'ae_default_unverified',
+    effectiveFrom: `${year}-01-01`,
+    annualTurnoverCeilingDzd: 5000000,
+    contributionRatePct: 5,
+    taxRatePct: 0.5,
+    verificationStatus: 'unverified',
+    createdAt: `${year}-01-01T00:00:00Z`,
+  };
+
+  const yearPrefix = `${year}-`;
+  const collectedTurnoverDzd = Math.round(
+    (params.invoices || [])
+      .filter((inv) => {
+        if (inv.status !== 'Paid') return false;
+        const refDate = (inv.paidAt || inv.issueDate || '').slice(0, 10);
+        return refDate.startsWith(yearPrefix);
+      })
+      .reduce((sum, inv) => {
+        if (typeof inv.totalAmountDzdCentimes === 'number' && inv.totalAmountDzdCentimes > 0) {
+          return sum + inv.totalAmountDzdCentimes / 100;
+        }
+        return sum + computeInvoiceDzdEquivalent(inv.totalAmount, inv.currency, inv.fxRateToDzd);
+      }, 0)
+  );
+
+  const deductibleExpensesDzd = Math.round(
+    (params.expenses || [])
+      .filter((e) => e.isTaxDeductible && (e.date || '').startsWith(yearPrefix))
+      .reduce((sum, e) => sum + computeInvoiceDzdEquivalent(e.amount, e.currency), 0)
+  );
+
+  const annualCeilingDzd = Math.max(1, Number(activeConfig.annualTurnoverCeilingDzd || 5000000));
+  const utilizationPct = Math.round((collectedTurnoverDzd / annualCeilingDzd) * 1000) / 10;
+  const remainingHeadroomDzd = Math.max(0, annualCeilingDzd - collectedTurnoverDzd);
+  const isOverCeiling = collectedTurnoverDzd > annualCeilingDzd;
+  const isApproachingCeiling = !isOverCeiling && utilizationPct >= 80;
+  const estimatedContributionDzd = Math.round(
+    collectedTurnoverDzd * (Number(activeConfig.contributionRatePct || 0) / 100)
+  );
+  const estimatedTaxDzd = Math.round(
+    collectedTurnoverDzd * (Number(activeConfig.taxRatePct || 0) / 100)
+  );
+
+  return {
+    year,
+    activeConfig,
+    isUnverified: activeConfig.verificationStatus !== 'verified',
+    collectedTurnoverDzd,
+    deductibleExpensesDzd,
+    annualCeilingDzd,
+    utilizationPct,
+    remainingHeadroomDzd,
+    isApproachingCeiling,
+    isOverCeiling,
+    estimatedContributionDzd,
+    estimatedTaxDzd,
+    estimatedTotalDueDzd: estimatedContributionDzd + estimatedTaxDzd,
   };
 }
 
@@ -270,10 +365,10 @@ export interface FreelanceOverdueReminderCandidate {
   clientId: string;
   clientName: string;
   clientEmail: string;
+  dueDate: string;
   daysOverdue: number;
-  amount: number;
-  currency: CurrencyCode;
-  ruleId?: string;
+  ruleId: string;
+  channels: ReminderRule['channels'];
 }
 
 export function evaluateFreelanceOverdueReminders(
@@ -281,199 +376,115 @@ export function evaluateFreelanceOverdueReminders(
   rules: ReminderRule[],
   asOfDate = new Date().toISOString().slice(0, 10)
 ): FreelanceOverdueReminderCandidate[] {
-  const overdueRule = rules.find((r) => r.eventType === 'invoice_overdue' && r.isEnabled);
-  const minDays = overdueRule ? Math.max(0, Number(overdueRule.leadDays || 0)) : 1;
-  const asOfMs = Date.parse(`${asOfDate}T00:00:00Z`);
+  const overdueRules = (rules || []).filter(
+    (r) => r.isEnabled && r.eventType === 'invoice_overdue'
+  );
+  if (overdueRules.length === 0) return [];
+
+  const asOfMs = Date.parse(`${asOfDate.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(asOfMs)) return [];
 
   const candidates: FreelanceOverdueReminderCandidate[] = [];
-  for (const inv of invoices) {
+  for (const inv of invoices || []) {
     if (inv.status === 'Paid' || inv.status === 'Draft') continue;
-    const dueMs = Date.parse(`${inv.dueDate}T00:00:00Z`);
-    if (!Number.isFinite(dueMs) || !Number.isFinite(asOfMs)) continue;
+    const dueMs = Date.parse(`${(inv.dueDate || '').slice(0, 10)}T00:00:00Z`);
+    if (!Number.isFinite(dueMs)) continue;
     const daysOverdue = Math.floor((asOfMs - dueMs) / 86400000);
-    if (daysOverdue >= minDays || inv.status === 'Overdue') {
-      candidates.push({
-        invoiceId: inv.id,
-        invoiceNumber: inv.invoiceNumber,
-        clientId: inv.clientId,
-        clientName: inv.clientName,
-        clientEmail: inv.clientEmail,
-        daysOverdue: Math.max(1, daysOverdue),
-        amount: inv.totalAmount,
-        currency: inv.currency,
-        ruleId: overdueRule?.id,
-      });
+    if (daysOverdue <= 0) continue;
+
+    for (const rule of overdueRules) {
+      if (daysOverdue >= Math.max(1, Number(rule.leadDays || 1))) {
+        candidates.push({
+          invoiceId: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          clientId: inv.clientId,
+          clientName: inv.clientName,
+          clientEmail: inv.clientEmail,
+          dueDate: inv.dueDate,
+          daysOverdue,
+          ruleId: rule.id,
+          channels: rule.channels,
+        });
+        break;
+      }
     }
   }
   return candidates;
 }
 
-export const FALLBACK_UNVERIFIED_AE_CONFIG: Omit<
-  FreelanceAutoEntrepreneurConfig,
-  'id' | 'createdAt'
-> = {
-  effectiveFrom: '2026-01-01',
-  annualTurnoverCeilingDzd: 5000000,
-  contributionRatePct: 5.0,
-  taxRatePct: 0.5,
-  verificationStatus: 'unverified',
-  notes: 'Baseline Algerian Auto-Entrepreneur statutory ceiling/rates — unverified until confirmed by user.',
-};
-
-export function resolveAutoEntrepreneurConfig(
-  configs: FreelanceAutoEntrepreneurConfig[],
-  asOfDate = new Date().toISOString().slice(0, 10)
-): FreelanceAutoEntrepreneurConfig {
-  const eligible = (configs || [])
-    .filter((c) => c.effectiveFrom <= asOfDate)
-    .sort((a, b) => {
-      if (b.effectiveFrom !== a.effectiveFrom) {
-        return b.effectiveFrom.localeCompare(a.effectiveFrom);
-      }
-      return (b.createdAt || '').localeCompare(a.createdAt || '');
-    });
-
-  if (eligible.length > 0) return eligible[0];
-  if (configs.length > 0) {
-    return [...configs].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0];
-  }
-  return {
-    id: 'ae_default_unverified',
-    ...FALLBACK_UNVERIFIED_AE_CONFIG,
-    createdAt: '2026-01-01T00:00:00Z',
-  };
-}
-
-export interface AutoEntrepreneurTurnoverSummary {
-  year: number;
-  collectedTurnoverDzdCentimes: number;
-  collectedTurnoverDzd: number;
-  billedTurnoverDzdCentimes: number;
-  billedTurnoverDzd: number;
-  deductibleExpensesDzdCentimes: number;
-  deductibleExpensesDzd: number;
-  annualCeilingDzd: number;
-  remainingHeadroomDzd: number;
-  utilizationPct: number;
-  isApproachingCeiling: boolean;
-  isOverCeiling: boolean;
-  estimatedContributionDzd: number;
-  estimatedTaxDzd: number;
-  estimatedTotalDueDzd: number;
-  isUnverified: boolean;
-  activeConfig: FreelanceAutoEntrepreneurConfig;
-}
-
-export function evaluateAutoEntrepreneurTurnover(params: {
-  invoices: FreelanceInvoice[];
-  expenses?: FreelanceExpense[];
-  configs: FreelanceAutoEntrepreneurConfig[];
-  year?: number;
-  asOfDate?: string;
-}): AutoEntrepreneurTurnoverSummary {
-  const asOfDate = params.asOfDate || new Date().toISOString().slice(0, 10);
-  const year = params.year ?? Number(asOfDate.slice(0, 4));
-  const yearPrefix = `${year}-`;
-  const activeConfig = resolveAutoEntrepreneurConfig(params.configs, asOfDate);
-
-  let collectedCentimes = 0;
-  let billedCentimes = 0;
-
-  for (const inv of params.invoices) {
-    const refDate = inv.status === 'Paid' && inv.paidAt ? inv.paidAt.slice(0, 10) : inv.issueDate;
-    if (!refDate.startsWith(yearPrefix) || inv.status === 'Draft') continue;
-    const dzdCentimes =
-      inv.totalAmountDzdCentimes && inv.totalAmountDzdCentimes > 0
-        ? inv.totalAmountDzdCentimes
-        : computeInvoiceDzdEquivalentCentimes(inv.totalAmount, inv.currency, inv.fxRateToDzd);
-    billedCentimes += dzdCentimes;
-    if (inv.status === 'Paid') {
-      collectedCentimes += dzdCentimes;
-    }
-  }
-
-  let deductibleExpensesCentimes = 0;
-  for (const exp of params.expenses || []) {
-    if (!exp.isTaxDeductible || !(exp.date || '').startsWith(yearPrefix)) continue;
-    deductibleExpensesCentimes += computeInvoiceDzdEquivalentCentimes(exp.amount, exp.currency);
-  }
-
-  const collectedDzd = centimesToDzd(collectedCentimes);
-  const billedDzd = centimesToDzd(billedCentimes);
-  const ceilingDzd = Math.max(1, Number(activeConfig.annualTurnoverCeilingDzd || 5000000));
-  const utilizationPct = Math.round((collectedDzd / ceilingDzd) * 1000) / 10;
-  const remainingHeadroomDzd = Math.max(0, Math.round(ceilingDzd - collectedDzd));
-
-  const estimatedContributionDzd = centimesToDzd(
-    roundHalfAwayFromZero(collectedCentimes * (Number(activeConfig.contributionRatePct || 0) / 100))
-  );
-  const estimatedTaxDzd = centimesToDzd(
-    roundHalfAwayFromZero(collectedCentimes * (Number(activeConfig.taxRatePct || 0) / 100))
-  );
-
-  return {
-    year,
-    collectedTurnoverDzdCentimes: collectedCentimes,
-    collectedTurnoverDzd: collectedDzd,
-    billedTurnoverDzdCentimes: billedCentimes,
-    billedTurnoverDzd: billedDzd,
-    deductibleExpensesDzdCentimes: deductibleExpensesCentimes,
-    deductibleExpensesDzd: centimesToDzd(deductibleExpensesCentimes),
-    annualCeilingDzd: ceilingDzd,
-    remainingHeadroomDzd,
-    utilizationPct,
-    isApproachingCeiling: utilizationPct >= 80 && utilizationPct <= 100,
-    isOverCeiling: collectedDzd > ceilingDzd,
-    estimatedContributionDzd,
-    estimatedTaxDzd,
-    estimatedTotalDueDzd: centimesToDzd(
-      dzdToCentimes(estimatedContributionDzd) + dzdToCentimes(estimatedTaxDzd)
-    ),
-    isUnverified: activeConfig.verificationStatus !== 'verified',
-    activeConfig,
-  };
-}
-
-export function buildDefaultFreelanceContractTemplates(
-  context?: { accountId?: string; businessId?: string; branchId?: string }
-): FreelanceContractTemplate[] {
+export function buildDefaultFreelanceContractTemplates(ctx?: {
+  accountId?: string;
+  businessId?: string;
+  branchId?: string;
+}): FreelanceContractTemplate[] {
+  const now = '2026-01-01T00:00:00Z';
   const base = {
-    accountId: context?.accountId,
-    businessId: context?.businessId,
-    branchId: context?.branchId,
+    accountId: ctx?.accountId,
+    businessId: ctx?.businessId,
+    branchId: ctx?.branchId,
     isSystemPreset: true,
-    createdAt: '2026-01-01T00:00:00Z',
+    createdAt: now,
   };
+  const standardVars = [
+    'provider_name',
+    'client_name',
+    'client_company',
+    'scope_summary',
+    'contract_value',
+    'currency',
+    'effective_date',
+  ];
+
   return [
     {
       ...base,
-      id: 'tpl_freelance_msa',
-      templateKey: 'service_agreement_msa',
+      id: 'tpl_freelance_service_agreement',
+      templateKey: 'service_agreement_default',
       category: 'service_agreement',
-      title: 'Contrat de Prestation de Services / Master Service Agreement',
-      variablesSchema: ['provider_name', 'client_name', 'client_company', 'scope_summary', 'contract_value', 'currency', 'effective_date'],
+      title: 'Master Service Agreement (MSA)',
+      variablesSchema: standardVars,
       bodyTemplate:
-        'Entre {{provider_name}} (Prestataire) et {{client_name}} ({{client_company}}), il est convenu ce qui suit à compter du {{effective_date}}.\n\nObjet : {{scope_summary}}\nHonoraires convenus : {{contract_value}} {{currency}}.\nPaiement sous 15 jours à réception de facture.',
+        'MASTER SERVICE AGREEMENT\nEffective Date: {{effective_date}}\nProvider: {{provider_name}}\nClient: {{client_name}} ({{client_company}})\n\n1. Scope of Services\n{{scope_summary}}\n\n2. Compensation\nTotal contract value: {{contract_value}} {{currency}}.\n\n3. Intellectual Property & Confidentiality\nAll deliverables transfer upon full settlement.',
     },
     {
       ...base,
       id: 'tpl_freelance_nda',
-      templateKey: 'mutual_nda',
+      templateKey: 'nda_mutual_default',
       category: 'nda',
-      title: 'Accord de Confidentialité (NDA) / Non-Disclosure Agreement',
-      variablesSchema: ['provider_name', 'client_name', 'client_company', 'effective_date'],
+      title: 'Mutual Non-Disclosure Agreement (NDA)',
+      variablesSchema: standardVars,
       bodyTemplate:
-        'Accord de confidentialité conclu le {{effective_date}} entre {{provider_name}} et {{client_name}} ({{client_company}}). Chaque partie s’engage à préserver la confidentialité des documents, données et codes sources échangés.',
+        'MUTUAL NON-DISCLOSURE AGREEMENT\nEffective Date: {{effective_date}}\nBetween {{provider_name}} and {{client_name}} ({{client_company}}).\n\nPurpose: {{scope_summary}}\nReference Value: {{contract_value}} {{currency}}.\nBoth parties agree to keep proprietary materials strictly confidential.',
+    },
+    {
+      ...base,
+      id: 'tpl_freelance_retainer_sow',
+      templateKey: 'retainer_sow_default',
+      category: 'retainer_sow',
+      title: 'Monthly Retainer Statement of Work (SOW)',
+      variablesSchema: standardVars,
+      bodyTemplate:
+        'RETAINER STATEMENT OF WORK\nEffective Date: {{effective_date}}\nConsultant: {{provider_name}}\nClient: {{client_name}} — {{client_company}}\n\nDeliverables & Cadence:\n{{scope_summary}}\n\nMonthly Fee: {{contract_value}} {{currency}}.',
+    },
+    {
+      ...base,
+      id: 'tpl_freelance_translation_terms',
+      templateKey: 'translation_terms_default',
+      category: 'translation_terms',
+      title: 'Sworn Translation Engagement Terms',
+      variablesSchema: standardVars,
+      bodyTemplate:
+        'SWORN TRANSLATION ENGAGEMENT\nDate: {{effective_date}}\nTranslator: {{provider_name}}\nClient: {{client_name}} ({{client_company}})\nDocument Scope: {{scope_summary}}\nQuoted Fee: {{contract_value}} {{currency}}.',
     },
     {
       ...base,
       id: 'tpl_freelance_photo_release',
-      templateKey: 'photography_model_release',
+      templateKey: 'photography_release_default',
       category: 'photography_release',
-      title: 'Cession de Droits & Autorisation Photo / Usage Release',
-      variablesSchema: ['provider_name', 'client_name', 'scope_summary', 'contract_value', 'currency', 'effective_date'],
+      title: 'Photography & Commercial Licensing Release',
+      variablesSchema: standardVars,
       bodyTemplate:
-        'Contrat de séance et licence d’exploitation conclu le {{effective_date}} entre {{provider_name}} (Photographe) et {{client_name}}. Couverture : {{scope_summary}}. Forfait : {{contract_value}} {{currency}}. Les aperçus filigranés précèdent la livraison finale.',
+        'PHOTOGRAPHY LICENSING & SHOOT RELEASE\nShoot Date: {{effective_date}}\nPhotographer: {{provider_name}}\nClient: {{client_name}} ({{client_company}})\nProduction Scope: {{scope_summary}}\nPackage Fee: {{contract_value}} {{currency}}.',
     },
   ];
 }
@@ -482,103 +493,138 @@ export function renderFreelanceContractBody(
   bodyTemplate: string,
   variables: Record<string, string | number | undefined>
 ): { renderedBody: string; missingVariables: string[] } {
-  const missingVariables: string[] = [];
-  const renderedBody = bodyTemplate.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key: string) => {
-    const val = variables[key];
-    if (val === undefined || String(val).trim() === '') {
-      missingVariables.push(key);
-      return `[${key}]`;
+  const missingSet = new Set<string>();
+  const renderedBody = (bodyTemplate || '').replace(
+    /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,
+    (match, key: string) => {
+      const val = variables[key];
+      if (val === undefined || val === null || String(val).trim() === '') {
+        missingSet.add(key);
+        return match;
+      }
+      return String(val);
     }
-    return String(val);
-  });
-  return { renderedBody, missingVariables: Array.from(new Set(missingVariables)) };
+  );
+  return {
+    renderedBody,
+    missingVariables: Array.from(missingSet),
+  };
+}
+
+export function buildNextContractNumber(
+  existing: Array<Pick<FreelanceClientContract, 'contractNumber'>>,
+  year = new Date().getFullYear()
+): string {
+  const prefix = `CTR-${year}-`;
+  let maxSeq = 0;
+  for (const item of existing || []) {
+    if (item.contractNumber && item.contractNumber.startsWith(prefix)) {
+      const n = Number(item.contractNumber.slice(prefix.length));
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
 }
 
 export function computeTranslationQuote(params: {
   pricingUnit: TranslationPricingUnit;
   unitCount: number;
   unitRate: number;
-}): { totalAmount: number; totalCentimes: number } {
-  const rateCentimes = Math.max(0, dzdToCentimes(Number(params.unitRate || 0)));
-  const qty = params.pricingUnit === 'fixed' ? 1 : Math.max(0, Number(params.unitCount || 0));
-  const totalCentimes = Math.max(0, roundHalfAwayFromZero(rateCentimes * qty));
+}): { totalAmount: number; unitCount: number; unitRate: number } {
+  const rate = Math.max(0, Number(params.unitRate) || 0);
+  const count =
+    params.pricingUnit === 'fixed' ? 1 : Math.max(0, Number(params.unitCount) || 0);
+  const totalAmount = Math.round(count * rate * 100) / 100;
   return {
-    totalCentimes,
-    totalAmount: centimesToDzd(totalCentimes),
+    totalAmount,
+    unitCount: count,
+    unitRate: rate,
   };
 }
 
 export function formatNextSwornRegisterNumber(
-  existingEntries: Pick<FreelanceTranslationEntry, 'registerNumber'>[],
+  existing: Array<Pick<FreelanceTranslationEntry, 'registerNumber'>>,
   year = new Date().getFullYear()
 ): string {
   const prefix = `REG-${year}-`;
   let maxSeq = 0;
-  for (const item of existingEntries) {
-    if (item.registerNumber.startsWith(prefix)) {
-      const num = parseInt(item.registerNumber.slice(prefix.length), 10);
-      if (Number.isFinite(num) && num > maxSeq) maxSeq = num;
+  for (const item of existing || []) {
+    if (item.registerNumber && item.registerNumber.startsWith(prefix)) {
+      const n = Number(item.registerNumber.slice(prefix.length));
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
     }
   }
   return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
 }
 
-export function detectPhotoShootOverlap(
-  candidate: Pick<FreelancePhotoShoot, 'shootDate' | 'startTime' | 'endTime' | 'galleryStatus'> & {
-    id?: string;
-  },
-  existingShoots: FreelancePhotoShoot[]
-): { hasConflict: boolean; conflictingShoot?: FreelancePhotoShoot; reason?: 'INVALID_WINDOW' | 'OVERLAP' } {
-  if (!candidate.startTime || !candidate.endTime || candidate.endTime <= candidate.startTime) {
-    return { hasConflict: true, reason: 'INVALID_WINDOW' };
+function parseClockMinutes(hhmm: string): number | null {
+  const parts = (hhmm || '').trim().split(':');
+  if (parts.length < 2) return null;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return null;
   }
+  return h * 60 + m;
+}
+
+export function detectPhotoShootOverlap(
+  candidate: {
+    id?: string;
+    shootDate: string;
+    startTime: string;
+    endTime: string;
+    galleryStatus?: PhotoGalleryStatus;
+  },
+  existing: FreelancePhotoShoot[]
+): {
+  hasConflict: boolean;
+  reason?: 'INVALID_WINDOW' | 'OVERLAP';
+  conflictingShoot?: FreelancePhotoShoot;
+} {
   if (candidate.galleryStatus === 'cancelled') {
     return { hasConflict: false };
   }
-  for (const existing of existingShoots) {
-    if (candidate.id && existing.id === candidate.id) continue;
-    if (existing.galleryStatus === 'cancelled') continue;
-    if (existing.shootDate !== candidate.shootDate) continue;
-    // Half-open [startTime, endTime)
-    if (existing.startTime < candidate.endTime && existing.endTime > candidate.startTime) {
+  const candStart = parseClockMinutes(candidate.startTime);
+  const candEnd = parseClockMinutes(candidate.endTime);
+  if (candStart === null || candEnd === null || candEnd <= candStart) {
+    return { hasConflict: true, reason: 'INVALID_WINDOW' };
+  }
+
+  for (const shoot of existing || []) {
+    if (candidate.id && shoot.id === candidate.id) continue;
+    if (shoot.galleryStatus === 'cancelled') continue;
+    if (shoot.shootDate !== candidate.shootDate) continue;
+    const sStart = parseClockMinutes(shoot.startTime);
+    const sEnd = parseClockMinutes(shoot.endTime);
+    if (sStart === null || sEnd === null) continue;
+    // Half-open interval [start, end) overlap check
+    if (candStart < sEnd && sStart < candEnd) {
       return {
         hasConflict: true,
-        conflictingShoot: existing,
         reason: 'OVERLAP',
+        conflictingShoot: shoot,
       };
     }
   }
   return { hasConflict: false };
 }
 
-const GALLERY_STAGE_ORDER: PhotoGalleryStatus[] = [
-  'scheduled',
-  'shot',
-  'editing',
-  'proofing',
-  'watermarked_preview',
-  'final_delivered',
-];
+const GALLERY_STAGE_ORDER: Record<Exclude<PhotoGalleryStatus, 'cancelled'>, number> = {
+  scheduled: 0,
+  shot: 1,
+  editing: 2,
+  proofing: 3,
+  watermarked_preview: 4,
+  final_delivered: 5,
+};
 
-export function canTransitionGalleryStage(from: PhotoGalleryStatus, to: PhotoGalleryStatus): boolean {
-  if (from === 'cancelled' || to === 'cancelled') return from !== 'final_delivered';
+export function canTransitionGalleryStage(
+  from: PhotoGalleryStatus,
+  to: PhotoGalleryStatus
+): boolean {
   if (from === to) return true;
-  const fromIdx = GALLERY_STAGE_ORDER.indexOf(from);
-  const toIdx = GALLERY_STAGE_ORDER.indexOf(to);
-  return fromIdx >= 0 && toIdx >= 0 && toIdx >= fromIdx;
-}
-
-export function buildNextContractNumber(
-  existingContracts: Pick<FreelanceClientContract, 'contractNumber'>[],
-  year = new Date().getFullYear()
-): string {
-  const prefix = `CTR-${year}-`;
-  let maxSeq = 0;
-  for (const c of existingContracts) {
-    if (c.contractNumber.startsWith(prefix)) {
-      const n = parseInt(c.contractNumber.slice(prefix.length), 10);
-      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
-    }
-  }
-  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+  if (from === 'cancelled' || from === 'final_delivered') return false;
+  if (to === 'cancelled') return true;
+  return GALLERY_STAGE_ORDER[to] >= GALLERY_STAGE_ORDER[from];
 }

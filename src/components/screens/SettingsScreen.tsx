@@ -68,6 +68,7 @@ import { validateVoucherCode } from '../../utils/rules';
 import { LabelInput } from '../ui/LabelInput';
 import { Button, LiquidButton, Toggle } from '@/atrium/core';
 import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../ui/live/BeadTabs';
 import { AtriumButton } from '../ui/AtriumButton';
 import { t, getSystemDefaultLanguage, SUPPORTED_LANGUAGES } from '../../utils/i18n';
 import { useSkeletonLoading } from '../../hooks/useSkeletonLoading';
@@ -595,42 +596,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           : tabs.filter((tab) => !quarantinedTabs.has(tab.id));
 
         return (
-          <div
-            role="tablist"
+          <BeadTabs
+            value={effectiveTab}
+            onValueChange={(val) => setSettingsTab(val as SettingsTabId)}
             aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
-            className="flex items-center gap-[var(--s2,8px)] overflow-x-auto pb-[2px] border-b border-[var(--atr-divider)]"
-          >
-            {visibleTabs.map((tab, idx) => {
-              const isSelected = effectiveTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  aria-selected={isSelected}
-                  type="button"
-                  data-sq="ctl-sm"
-                  onClick={() => setSettingsTab(tab.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowRight') {
-                      const next = visibleTabs[(idx + 1) % visibleTabs.length];
-                      setSettingsTab(next.id);
-                    } else if (e.key === 'ArrowLeft') {
-                      const prev = visibleTabs[(idx - 1 + visibleTabs.length) % visibleTabs.length];
-                      setSettingsTab(prev.id);
-                    }
-                  }}
-                  className={`h-[38px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'bg-[var(--brand-fill)] text-white'
-                      : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white dark:hover:bg-[#2B2825]'
-                  }`}
-                >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+            options={visibleTabs.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+              icon: tab.icon,
+            }))}
+          />
         );
       })()}
 

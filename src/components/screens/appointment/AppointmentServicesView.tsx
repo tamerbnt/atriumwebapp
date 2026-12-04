@@ -21,7 +21,7 @@ import {
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
 import { ServiceConsumableItem, ServiceItem } from '../../../types/index';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { SalonPackagesConsentPanel } from './SalonPackagesConsentPanel';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { LabelInput } from '../../ui/LabelInput';
@@ -646,24 +646,22 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<Scissors size={22} />}
         title={isAr ? 'الخدمات' : isEn ? 'Services' : 'Soins'}
-        secondaryActions={
-          <LiveSegmentedControl
-            size="sm"
-            value={serviceTab}
-            onValueChange={(v) => setServiceTab(v as 'catalog' | 'packages' | 'consent')}
-            aria-label={isEn ? 'Services View Mode' : 'Onglet Soins'}
-            options={[
-              { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Services Catalog' : 'Catalogue Soins' },
-              { value: 'packages', label: isAr ? 'الباقات والهدايا' : isEn ? 'Packages & Gift Cards' : 'Forfaits & Cartes Cadeaux' },
-              { value: 'consent', label: isAr ? 'الموافقة الطبية' : isEn ? 'Tattoo & Laser Consent' : 'Consentement & Photos' },
-            ]}
-          />
-        }
         primaryAction={{
           label: isAr ? 'خدمة جديدة' : isEn ? 'New Service' : 'Nouvelle Prestation',
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: handleOpenCreateModal,
         }}
+      />
+
+      <BeadTabs
+        value={serviceTab}
+        onValueChange={(v) => setServiceTab(v as 'catalog' | 'packages' | 'consent')}
+        aria-label={isEn ? 'Services View Mode' : 'Onglet Soins'}
+        options={[
+          { value: 'catalog', label: isAr ? 'الكتالوج' : isEn ? 'Services Catalog' : 'Catalogue Soins' },
+          { value: 'packages', label: isAr ? 'الباقات والهدايا' : isEn ? 'Packages & Gift Cards' : 'Forfaits & Cartes Cadeaux' },
+          { value: 'consent', label: isAr ? 'الموافقة الطبية' : isEn ? 'Tattoo & Laser Consent' : 'Consentement & Photos' },
+        ]}
       />
 
       <ScreenKpiBanner

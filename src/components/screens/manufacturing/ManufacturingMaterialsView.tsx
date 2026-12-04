@@ -51,6 +51,7 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSelect } from '../../ui/live/LiveSelect';
 import {
   UnifiedInvoiceComposerModal,
@@ -1059,33 +1060,31 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             : `${materials.length} références PMP · ${vouchers.length} bons Décret 05-468`
         }
         secondaryActions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <LiveSegmentedControl
-              size="md"
-              value={activeSubTab}
-              onValueChange={(val) => {
-                setActiveSubTab(val as typeof activeSubTab);
-                setSortBy(val === 'inventory' ? 'name' : 'voucherNumber');
-              }}
-              options={[
-                { value: 'inventory', label: isAr ? 'مخزون' : 'Stock', count: materials.length },
-                { value: 'vouchers', label: isAr ? 'سندات' : isEn ? 'Vouchers' : 'Bons', count: vouchers.length },
-                { value: 'finished_goods', label: isAr ? 'منتجات تامة' : isEn ? 'FG Lots' : 'Lots PF', count: finishedGoods.length },
-                { value: 'shortages', label: isAr ? 'نواقص' : isEn ? 'Shortages' : 'Manquants', count: purchaseSuggestions.length },
-                { value: 'traceability', label: isAr ? 'تتبع' : isEn ? 'Traceability' : 'Traçabilité', count: orders.length },
-              ]}
-              aria-label="Manufacturing Materials Subtab"
-            />
-            <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={14} />} onClick={() => setIsVoucherModalOpen(true)}>
-              <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>
-            </AtriumButton>
-          </div>
+          <AtriumButton type="button" variant="outline" size="sm" icon={<FileText size={14} />} onClick={() => setIsVoucherModalOpen(true)}>
+            <span>{isAr ? 'سند صرف / استلام BSM' : 'Nouveau Bon BSM / BR'}</span>
+          </AtriumButton>
         }
         primaryAction={{
           label: isAr ? 'مادة أولية جديدة' : 'Nouvelle Matière',
           onClick: handleOpenAdd,
           icon: <Plus size={16} strokeWidth={2.2} />,
         }}
+      />
+
+      <BeadTabs
+        value={activeSubTab}
+        onValueChange={(val) => {
+          setActiveSubTab(val as typeof activeSubTab);
+          setSortBy(val === 'inventory' ? 'name' : 'voucherNumber');
+        }}
+        aria-label="Manufacturing Materials Subtab"
+        options={[
+          { value: 'inventory', label: isAr ? 'مخزون' : 'Stock', count: materials.length },
+          { value: 'vouchers', label: isAr ? 'سندات' : isEn ? 'Vouchers' : 'Bons', count: vouchers.length },
+          { value: 'finished_goods', label: isAr ? 'منتجات تامة' : isEn ? 'FG Lots' : 'Lots PF', count: finishedGoods.length },
+          { value: 'shortages', label: isAr ? 'نواقص' : isEn ? 'Shortages' : 'Manquants', count: purchaseSuggestions.length },
+          { value: 'traceability', label: isAr ? 'تتبع' : isEn ? 'Traceability' : 'Traçabilité', count: orders.length },
+        ]}
       />
 
       <ScreenKpiBanner

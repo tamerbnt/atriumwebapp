@@ -42,7 +42,7 @@ import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   UnifiedInvoiceComposerModal,
   type UnifiedInvoiceComposerPrefill,
@@ -631,23 +631,21 @@ export const ManufacturingBomView: React.FC<any> = () => {
             ? `${boms.length} تركيبة BOM · ${totalComponents} مكون صناعي`
             : `${boms.length} nomenclatures BOM · ${totalComponents} composants intégrés`
         }
-        secondaryActions={
-          <LiveSegmentedControl
-            size="md"
-            value={bomSubTab}
-            onValueChange={(v) => setBomSubTab(v as 'boms' | 'cutting')}
-            options={[
-              { value: 'boms', label: isAr ? 'التركيبات BOM' : 'Nomenclatures BOM', count: boms.length },
-              { value: 'cutting', label: isAr ? 'تقطيع m²/ml' : 'Découpe 1D/2D & Devis', count: cuttingPlans.length },
-            ]}
-            aria-label="BOM and Cutting Optimizer Switcher"
-          />
-        }
         primaryAction={{
           label: isAr ? 'تركيبة جديدة' : 'Nouvelle BOM',
           onClick: openCreateModal,
           icon: <Plus size={16} strokeWidth={2.2} />,
         }}
+      />
+
+      <BeadTabs
+        value={bomSubTab}
+        onValueChange={(v) => setBomSubTab(v as 'boms' | 'cutting')}
+        aria-label="BOM and Cutting Optimizer Switcher"
+        options={[
+          { value: 'boms', label: isAr ? 'التركيبات BOM' : 'Nomenclatures BOM', count: boms.length },
+          { value: 'cutting', label: isAr ? 'تقطيع m²/ml' : 'Découpe 1D/2D & Devis', count: cuttingPlans.length },
+        ]}
       />
 
       <ScreenKpiBanner

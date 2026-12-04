@@ -33,7 +33,7 @@ import {
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { FilterSelect } from '../../ui/FilterSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -828,42 +828,39 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         }}
       />
 
-      <div className="pb-1">
-        <LiveSegmentedControl
-          size="sm"
-          value={activeTab}
-          onValueChange={setActiveTab}
-          options={[
-            {
-              value: 'kanban',
-              label: isAr ? 'كانبان' : 'Kanban',
-              tooltip: isAr ? 'لوحة الاستوديو' : isEn ? 'Studio Kanban' : 'Kanban Studio',
-              icon: <Layers className="w-3.5 h-3.5 inline mr-1" />,
-            },
-            {
-              value: 'production',
-              label: isAr ? 'مخرجات' : isEn ? 'Deliverables' : 'Livrables',
-              tooltip: isAr ? 'ملفات BAT' : isEn ? 'Artwork deliverables' : 'Livrables BAT',
-              icon: <FileCheck2 className="w-3.5 h-3.5 inline mr-1" />,
-              count: pmBatDeliverables.length,
-            },
-            {
-              value: 'upload',
-              label: isAr ? 'رفع' : isEn ? 'Upload' : 'Importer',
-              tooltip: isAr ? 'رفع ملف مطابق' : isEn ? 'Compliant upload' : 'Uploader Conforme',
-              icon: <UploadCloud className="w-3.5 h-3.5 inline mr-1" />,
-            },
-            {
-              value: 'briefs',
-              label: isAr ? 'موجزات' : 'Briefs',
-              tooltip: isAr ? 'موجزات وتصاميم رئيسية' : isEn ? 'Briefs & KV' : 'Briefs & Key Visuals',
-              icon: <FileText className="w-3.5 h-3.5 inline mr-1" />,
-              count: pmProjects.length,
-            },
-          ]}
-          aria-label="Creative Studio Subtab"
-        />
-      </div>
+      <BeadTabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        aria-label="Project Crea Tabs"
+        options={[
+          {
+            value: 'kanban',
+            label: isAr ? 'كانبان' : 'Kanban',
+            tooltip: isAr ? 'لوحة الاستوديو' : isEn ? 'Studio Kanban' : 'Kanban Studio',
+            icon: <Layers className="w-3.5 h-3.5" />,
+          },
+          {
+            value: 'production',
+            label: isAr ? 'مخرجات' : isEn ? 'Deliverables' : 'Livrables',
+            tooltip: isAr ? 'ملفات BAT' : isEn ? 'Artwork deliverables' : 'Livrables BAT',
+            icon: <FileCheck2 className="w-3.5 h-3.5" />,
+            count: pmBatDeliverables.length,
+          },
+          {
+            value: 'upload',
+            label: isAr ? 'رفع' : isEn ? 'Upload' : 'Importer',
+            tooltip: isAr ? 'رفع ملف مطابق' : isEn ? 'Compliant upload' : 'Uploader Conforme',
+            icon: <UploadCloud className="w-3.5 h-3.5" />,
+          },
+          {
+            value: 'briefs',
+            label: isAr ? 'موجزات' : 'Briefs',
+            tooltip: isAr ? 'موجزات وتصاميم رئيسية' : isEn ? 'Briefs & KV' : 'Briefs & Key Visuals',
+            icon: <FileText className="w-3.5 h-3.5" />,
+            count: pmProjects.length,
+          },
+        ]}
+      />
 
       <ScreenKpiBanner
         heading={

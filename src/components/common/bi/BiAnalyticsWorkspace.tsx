@@ -41,6 +41,7 @@ import {
 } from '../../../utils/biKpiRegistry';
 import { t } from '../../../utils/i18n';
 import { centimesToDzd } from '../../../utils/money';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 
 type BiSubTab = 'overview' | 'branches' | 'registry' | 'scheduled';
 
@@ -472,28 +473,17 @@ export const BiAnalyticsWorkspace: React.FC = () => {
         </div>
 
         {/* Sub-tab Navigation */}
-        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="BI Workspace Views">
-          {subTabs.map((st) => {
-            const active = subTab === st.id;
-            return (
-              <button
-                key={st.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                data-sq="ctl"
-                onClick={() => setSubTab(st.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#191716] text-white dark:bg-[#F5F2EE] dark:text-[#191716] shadow-sm'
-                    : 'bg-black/[0.04] dark:bg-white/[0.06] text-[var(--text-secondary,#6B635C)] dark:text-[#C5BEB6] hover:bg-black/[0.08]'
-                }`}
-              >
-                {st.icon}
-                <span>{st.label}</span>
-              </button>
-            );
-          })}
+        <div className="mt-4">
+          <BeadTabs
+            aria-label="BI Workspace Views"
+            value={subTab}
+            onValueChange={(v) => setSubTab(v as BiSubTab)}
+            options={subTabs.map((st) => ({
+              value: st.id,
+              label: st.label,
+              icon: st.icon,
+            }))}
+          />
         </div>
       </div>
 

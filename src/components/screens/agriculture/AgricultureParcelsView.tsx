@@ -32,7 +32,7 @@ import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
@@ -805,6 +805,34 @@ export const AgricultureParcelsView: React.FC = () => {
       />
 
       <ScreenPod>
+        <div className="mb-4">
+          <BeadTabs
+            value={activeSection}
+            onValueChange={(val) =>
+              setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
+            }
+            aria-label={isAr ? 'أقسام القطع الفلاحية' : isEn ? 'Parcels Sections' : 'Sections Parcelles'}
+            options={[
+              {
+                id: 'parcelles',
+                value: 'parcelles',
+                label: isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles',
+                count: parcels.length,
+              },
+              {
+                id: 'irrigation',
+                value: 'irrigation',
+                label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
+                count: irrigationSchedules.length,
+              },
+              {
+                id: 'profitability',
+                value: 'profitability',
+                label: isAr ? 'الربحية P&L' : isEn ? 'P&L Margin' : 'Rentabilité P&L',
+              },
+            ]}
+          />
+        </div>
         <ScreenCollectionToolbar
           title={
             activeSection === 'irrigation'
@@ -855,34 +883,6 @@ export const AgricultureParcelsView: React.FC = () => {
           }
           statusValue={activeSection === 'parcelles' ? filterIrrigation : undefined}
           onStatusChange={activeSection === 'parcelles' ? setFilterIrrigation : undefined}
-          extraTrailingControls={
-            <LiveSegmentedControl
-              value={activeSection}
-              onValueChange={(val) =>
-                setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
-              }
-              size="md"
-              options={[
-                {
-                  id: 'parcelles',
-                  value: 'parcelles',
-                  label: isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles',
-                  count: parcels.length,
-                },
-                {
-                  id: 'irrigation',
-                  value: 'irrigation',
-                  label: isAr ? 'الري ANRH' : isEn ? 'Irrigation' : 'Irrigation ANRH',
-                  count: irrigationSchedules.length,
-                },
-                {
-                  id: 'profitability',
-                  value: 'profitability',
-                  label: isAr ? 'الربحية P&L' : isEn ? 'P&L Margin' : 'Rentabilité P&L',
-                },
-              ]}
-            />
-          }
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

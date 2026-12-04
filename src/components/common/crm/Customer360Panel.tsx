@@ -27,7 +27,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import {
   buildParty360Summary,
   computePartyRfmScore,
@@ -909,9 +909,8 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       </div>
 
       {/* Sub-navigation */}
-      <LiveSegmentedControl
-        size="sm"
-        fullWidth
+      <BeadTabs
+        variant="compact"
         value={subView}
         onValueChange={(val) => setSubView(val as CrmSubView)}
         aria-label={L('Customer 360 views', 'Vues CRM 360', 'أقسام CRM 360')}

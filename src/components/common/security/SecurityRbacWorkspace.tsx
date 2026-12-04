@@ -15,6 +15,7 @@ import {
   UserCheck,
   FileText,
 } from 'lucide-react';
+import { BeadTabs } from '../../ui/live';
 import {
   shallowEqualObjects,
   showToast,
@@ -558,7 +559,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col md:flex-row md:items-center justify-between gap-[var(--s3,12px)]"
+          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] pb-3 flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
@@ -578,51 +579,32 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-            {!law1807Only && (
-              <>
-                <button
-                  type="button"
-                  data-sq="ctl-sm"
-                  onClick={() => setSubTab('rbac')}
-                  className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
-                    effectiveSubTab === 'rbac'
-                      ? 'bg-[var(--brand-fill)] text-white'
-                      : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
-                  }`}
-                >
-                  <Shield size={14} />
-                  <span>{t('phase2_sec_rbac_tab', language)}</span>
-                </button>
-                <button
-                  type="button"
-                  data-sq="ctl-sm"
-                  onClick={() => setSubTab('auth_policy')}
-                  className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
-                    effectiveSubTab === 'auth_policy'
-                      ? 'bg-[var(--brand-fill)] text-white'
-                      : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
-                  }`}
-                >
-                  <KeyRound size={14} />
-                  <span>{t('phase2_sec_policy_tab', language)}</span>
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              data-sq="ctl-sm"
-              onClick={() => setSubTab('law_18_07')}
-              className={`h-[36px] px-[var(--s3,12px)] t-small font-semibold inline-flex items-center gap-[var(--s2,8px)] cursor-pointer transition-colors ${
-                effectiveSubTab === 'law_18_07'
-                  ? 'bg-[var(--brand-fill)] text-white'
-                  : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/80'
-              }`}
-            >
-              <Scale size={14} />
-              <span>{t('phase2_sec_law1807_tab', language)}</span>
-            </button>
-          </div>
+          <BeadTabs
+            value={effectiveSubTab}
+            onValueChange={(val) => setSubTab(val as SecuritySubTab)}
+            aria-label={t('phase2_sec_title', language)}
+            options={[
+              ...(!law1807Only
+                ? [
+                    {
+                      value: 'rbac',
+                      label: t('phase2_sec_rbac_tab', language),
+                      icon: <Shield size={14} />,
+                    },
+                    {
+                      value: 'auth_policy',
+                      label: t('phase2_sec_policy_tab', language),
+                      icon: <KeyRound size={14} />,
+                    },
+                  ]
+                : []),
+              {
+                value: 'law_18_07',
+                label: t('phase2_sec_law1807_tab', language),
+                icon: <Scale size={14} />,
+              },
+            ]}
+          />
         </div>
       </div>
 

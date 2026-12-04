@@ -48,7 +48,7 @@ import {
 import { Button } from '@/atrium/core';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
-import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -1096,61 +1096,22 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       <ScreenHeaderBar
         icon={<CreditCard size={26} />}
         title={isAr ? 'الفوترة' : isEn ? 'Billing' : 'Caisse'}
-        secondaryActions={
-          <div
-            data-sq="ctl"
-            data-sq-border="none"
-            className="flex items-center gap-1 p-[3px] bg-white dark:bg-[#22201E]"
-          >
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="thumb"
-              data-sq-border="none"
-              onClick={() => setActiveScreenTab('orders')}
-              className={`px-3 py-2 t-small font-semibold transition-all cursor-pointer ${
-                activeScreenTab === 'orders'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                  : 'text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              {isAr ? 'تسوية' : isEn ? 'Orders' : 'Ordres'}
-            </button>
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="thumb"
-              data-sq-border="none"
-              onClick={() => setActiveScreenTab('fleets')}
-              className={`px-3 py-2 t-small font-semibold transition-all cursor-pointer ${
-                activeScreenTab === 'fleets'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                  : 'text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              {isAr ? 'أساطيل' : isEn ? 'Fleets' : 'Flottes'}
-            </button>
-            <button
-              type="button"
-              data-no-liquid="true"
-              data-sq="thumb"
-              data-sq-border="none"
-              onClick={() => setActiveScreenTab('invoices')}
-              className={`px-3 py-2 t-small font-semibold transition-all cursor-pointer ${
-                activeScreenTab === 'invoices'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                  : 'text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white'
-              }`}
-            >
-              {isAr ? 'فواتير' : isEn ? 'Invoices' : 'Factures'} ({invoices.length})
-            </button>
-          </div>
-        }
         primaryAction={{
           label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
           icon: <Wallet size={15} />,
           onClick: () => setIsTillModalOpen(true),
         }}
+      />
+
+      <BeadTabs
+        value={activeScreenTab}
+        onValueChange={(v) => setActiveScreenTab(v as 'orders' | 'fleets' | 'invoices')}
+        aria-label={isAr ? 'أقسام الفوترة' : isEn ? 'Billing Sections' : 'Sections Caisse'}
+        options={[
+          { value: 'orders', label: isAr ? 'تسوية' : isEn ? 'Orders' : 'Ordres' },
+          { value: 'fleets', label: isAr ? 'أساطيل' : isEn ? 'Fleets' : 'Flottes' },
+          { value: 'invoices', label: isAr ? 'فواتير' : isEn ? 'Invoices' : 'Factures', count: invoices.length },
+        ]}
       />
 
       <ScreenKpiBanner

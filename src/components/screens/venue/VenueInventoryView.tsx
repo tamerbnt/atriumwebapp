@@ -44,6 +44,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -850,32 +851,18 @@ export const VenueInventoryView: React.FC = () => {
       />
 
       {/* 7.5 Vertical Modes & Configuration Switcher */}
-      <div className="flex flex-wrap items-center gap-2 pb-1">
-        {(
-          [
-            { id: 'catalog', label: t('venue_depth_tab_catalog') },
-            { id: 'fleet', label: t('venue_depth_tab_fleet') },
-            { id: 'gear', label: t('venue_depth_tab_gear') },
-            { id: 'coworking', label: t('venue_depth_tab_coworking') },
-            { id: 'rules', label: t('venue_depth_tab_rules') },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveWorkspaceTab(tab.id)}
-            data-sq="ctl"
-            data-sq-border={activeWorkspaceTab === tab.id ? 'none' : 'solid'}
-            className={`px-4 py-2 t-small font-semibold transition-colors cursor-pointer ${
-              activeWorkspaceTab === tab.id
-                ? 'bg-[#d4522f] text-white'
-                : 'bg-white dark:bg-[#22201E] text-black/75 dark:text-white/80 [--sq-stroke:var(--sq-stroke-card)] hover:bg-[#F5F1EC] dark:hover:bg-[#2B2825]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <BeadTabs
+        value={activeWorkspaceTab}
+        onValueChange={(v) => setActiveWorkspaceTab(v as typeof activeWorkspaceTab)}
+        aria-label={isAr ? 'أقسام الأصول' : isFr ? 'Modes de location' : 'Rental workspace modes'}
+        options={[
+          { value: 'catalog', label: t('venue_depth_tab_catalog') },
+          { value: 'fleet', label: t('venue_depth_tab_fleet') },
+          { value: 'gear', label: t('venue_depth_tab_gear') },
+          { value: 'coworking', label: t('venue_depth_tab_coworking') },
+          { value: 'rules', label: t('venue_depth_tab_rules') },
+        ]}
+      />
 
       {activeWorkspaceTab === 'catalog' && (
       <ScreenPod>

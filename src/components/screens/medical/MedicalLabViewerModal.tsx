@@ -17,6 +17,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 
@@ -124,13 +125,19 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 <span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-200 dark:bg-neutral-700 text-black/70 dark:text-white/75">{patient.fullName}</span>
 </div>
 </div>
-<div className="flex items-center gap-2">
-<LiveSegmentedControl size="sm" value={activeTab} onChange={setActiveTab} options={[
-									{ value: "list", label: `Bilans (${patientLabs.length})` },
-									{ value: "create", label: "+ Saisir Résultats" }
-								]} />
 <button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] cursor-pointer"><X size={18} /></button>
 </div>
+<div className="px-6 pt-2 bg-white dark:bg-[#262422]">
+<BeadTabs
+  variant="compact"
+  value={activeTab}
+  onChange={setActiveTab}
+  aria-label="Sections du bilan"
+  options={[
+    { value: "list", label: "Bilans", count: patientLabs.length },
+    { value: "create", label: "Saisir Résultats", icon: <Plus size={14} /> }
+  ]}
+/>
 </div>
 <div className="p-6 overflow-y-auto flex-1">
 {activeTab === "list" ? patientLabs.length > 0 ? /* @__PURE__ */ <div className="space-y-4">
