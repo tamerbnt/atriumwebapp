@@ -34,6 +34,19 @@ import {
   syncPublicSiteSnapshotToServer,
   updateSiteSubmissionStatus,
 } from './src/server/publicSiteEngine';
+import {
+  checkCardScanRateLimit,
+  getServerCardById,
+  issueOrGetServerCard,
+  listAllServerCardTemplates,
+  reissueServerCard,
+  renderCardFragmentOnServer,
+  renderPublicCardTokenLandingHtml,
+  resolveCardScanOnServer,
+  revokeServerCard,
+  syncServerCardRecord,
+  updateServerCard,
+} from './src/server/cardEngine';
 import type { BusinessSiteRecord } from './src/types/index';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -247,7 +260,7 @@ function verifyAutoIdToken(token: string): {
 async function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '3mb' }));
 
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -1078,6 +1091,217 @@ async function createApp() {
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' data: https:; frame-ancestors 'none';");
     res.type('html').send(renderPublishedPublicSiteHtml({ site, lang, originUrl: origin }));
+  });
+
+  // =========================================================================
+  // ATRIUM BRANDED CLIENT CARDS (32 TEMPLATES, HASHED TOKENS, SCAN RESOLVE)
+  // =========================================================================
+  app.get('/api/card-templates', (_req, res) => {
+    res.json({ ok: true, templates: listAllServerCardTemplates() });
+  });
+
+  app.post('/api/cards', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const businessId = typeof body.businessId === 'string' ? body.businessId.trim() : '';
+    const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
+    const clientName = typeof body.clientName === 'string' ? body.clientName.trim() : '';
+    if (!businessId || !clientId || !clientName) {
+      res.status(400).json({ ok: false, error: 'Missing businessId, clientId, or clientName' });
+      return;
+    }
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const issued = issueOrGetServerCard({
+      tenantId: typeof body.tenantId === 'string' && body.tenantId.trim() ? body.tenantId.trim() : businessId,
+      businessId,
+      clientId,
+      clientName,
+      vertical: typeof body.vertical === 'string' ? body.vertical : undefined,
+      templateKey: typeof body.templateKey === 'string' ? body.templateKey : undefined,
+      brandHex: typeof body.brandHex === 'string' ? body.brandHex : undefined,
+      logoAssetId: typeof body.logoAssetId === 'string' ? body.logoAssetId : null,
+      logoUrl: typeof body.logoUrl === 'string' ? body.logoUrl : null,
+      logoHasTransparency: Boolean(body.logoHasTransparency),
+      logoEngraved: Boolean(body.logoEngraved),
+      displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
+      kindLabel: typeof body.kindLabel === 'string' ? body.kindLabel : undefined,
+      cardNumber: typeof body.cardNumber === 'string' ? body.cardNumber : undefined,
+      nfcUid: typeof body.nfcUid === 'string' ? body.nfcUid : null,
+      nfcFitted: Boolean(body.nfcFitted),
+      validUntil: typeof body.validUntil === 'string' ? body.validUntil : null,
+      requestKey: typeof body.requestKey === 'string' ? body.requestKey : undefined,
+      actorId: (req as Request & { authUserId?: string }).authUserId || null,
+      origin,
+    });
+    const { tokenHash: _omitHash, ...safeCard } = issued.card;
+    res.status(issued.deduplicated ? 200 : 201).json({
+      ok: true,
+      deduplicated: issued.deduplicated,
+      card: safeCard,
+      shortUrl: issued.shortUrl,
+    });
+  });
+
+  app.post('/api/cards/sync', requireValidUserIfConfigured, (req, res) => {
+    const body = (req.body || {}) as { card?: any };
+    if (!body?.card?.id || !body?.card?.tokenHash) {
+      res.status(400).json({ ok: false, error: 'Invalid card snapshot' });
+      return;
+    }
+    const saved = syncServerCardRecord(body.card);
+    const { tokenHash: _omitHash, ...safeCard } = saved;
+    res.json({ ok: true, card: safeCard });
+  });
+
+  app.patch('/api/cards/:id', requireValidUserIfConfigured, (req, res) => {
+    const id = String(req.params.id || '');
+    const body = (req.body || {}) as Record<string, unknown>;
+    const updated = updateServerCard(id, {
+      templateKey: typeof body.templateKey === 'string' ? body.templateKey : undefined,
+      brandHex: typeof body.brandHex === 'string' ? body.brandHex : undefined,
+      logoUrl: body.logoUrl === null || typeof body.logoUrl === 'string' ? (body.logoUrl as string | null) : undefined,
+      logoAssetId: body.logoAssetId === null || typeof body.logoAssetId === 'string' ? (body.logoAssetId as string | null) : undefined,
+      logoHasTransparency: typeof body.logoHasTransparency === 'boolean' ? body.logoHasTransparency : undefined,
+      logoEngraved: typeof body.logoEngraved === 'boolean' ? body.logoEngraved : undefined,
+      displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
+      kindLabel: typeof body.kindLabel === 'string' ? body.kindLabel : undefined,
+      nfcUid: body.nfcUid === null || typeof body.nfcUid === 'string' ? (body.nfcUid as string | null) : undefined,
+      nfcFitted: typeof body.nfcFitted === 'boolean' ? body.nfcFitted : undefined,
+      nfcNdefWrittenAt:
+        body.nfcNdefWrittenAt === null || typeof body.nfcNdefWrittenAt === 'string'
+          ? (body.nfcNdefWrittenAt as string | null)
+          : undefined,
+      validUntil: body.validUntil === null || typeof body.validUntil === 'string' ? (body.validUntil as string | null) : undefined,
+      status: typeof body.status === 'string' ? (body.status as any) : undefined,
+    });
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const { tokenHash: _omitHash, ...safeCard } = updated;
+    res.json({ ok: true, card: safeCard });
+  });
+
+  app.post('/api/cards/:id/revoke', requireValidUserIfConfigured, (req, res) => {
+    const id = String(req.params.id || '');
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+    const revoked = revokeServerCard(
+      id,
+      reason,
+      (req as Request & { authUserId?: string }).authUserId || null
+    );
+    if (!revoked) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const { tokenHash: _omitHash, ...safeCard } = revoked;
+    res.json({ ok: true, card: safeCard });
+  });
+
+  app.post('/api/cards/:id/reissue', requireValidUserIfConfigured, (req, res) => {
+    const id = String(req.params.id || '');
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const result = reissueServerCard(
+      id,
+      (req as Request & { authUserId?: string }).authUserId || null,
+      origin
+    );
+    if (!result) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const { tokenHash: _omitHash, ...safeCard } = result.card;
+    res.json({ ok: true, card: safeCard, shortUrl: result.shortUrl });
+  });
+
+  app.get('/api/cards/:id/render', requireValidUserIfConfigured, (req, res) => {
+    const id = String(req.params.id || '');
+    const card = getServerCardById(id);
+    if (!card) {
+      res.status(404).json({ ok: false, error: 'Card not found' });
+      return;
+    }
+    const side = req.query.side === 'back' ? 'back' : 'front';
+    const locale = req.query.lang === 'ar' ? 'ar' : req.query.lang === 'en' ? 'en' : 'fr';
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const html = renderCardFragmentOnServer({ card, side, locale, origin });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.type('html').send(html);
+  });
+
+  app.post('/api/cards/batch-pdf', requireValidUserIfConfigured, (req, res) => {
+    const cardIds = Array.isArray(req.body?.cardIds) ? (req.body.cardIds as string[]) : [];
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const batchId = `batch_${Date.now().toString(36)}`;
+    const cards = cardIds
+      .map((id) => getServerCardById(String(id)))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .map((c) => {
+        const updated = updateServerCard(c.id, { printBatchId: batchId }) || c;
+        const { tokenHash: _omitHash, ...safe } = updated;
+        return {
+          ...safe,
+          renderFrontUrl: `${origin}/api/cards/${encodeURIComponent(c.id)}/render?side=front`,
+          renderBackUrl: `${origin}/api/cards/${encodeURIComponent(c.id)}/render?side=back`,
+        };
+      });
+    res.json({
+      ok: true,
+      batchId,
+      count: cards.length,
+      pageSpec: { format: 'CR80', widthMm: 85.6, heightMm: 54.0, bleedMm: 3.0, fullWidthMm: 91.6, fullHeightMm: 60.0 },
+      cards,
+    });
+  });
+
+  app.post('/api/scan/resolve', requireValidUserIfConfigured, (req, res) => {
+    const ip =
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      '127.0.0.1';
+    const rl = checkCardScanRateLimit(`scan:${ip}`, 120);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many scan lookups. Please wait.' });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const channel = body.channel;
+    const value = typeof body.value === 'string' ? body.value : '';
+    const businessId = typeof body.businessId === 'string' ? body.businessId : undefined;
+    if (
+      channel !== 'qr' &&
+      channel !== 'barcode' &&
+      channel !== 'nfc_uid' &&
+      channel !== 'nfc_ndef'
+    ) {
+      res.status(400).json({ ok: false, error: 'Unsupported scan channel' });
+      return;
+    }
+
+    const result = resolveCardScanOnServer({
+      channel,
+      value,
+      businessId,
+      actorId: (req as Request & { authUserId?: string }).authUserId || null,
+    });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ ok: true, ...result });
+  });
+
+  // Public QR short-URL landing route (/c/:token) — zero sensitive PII
+  app.get('/c/:token', (req, res) => {
+    const token = String(req.params.token || '').trim();
+    const origin =
+      process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get('host')}`;
+    const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.status(statusCode).type('html').send(html);
   });
 
   if (!IS_PROD) {

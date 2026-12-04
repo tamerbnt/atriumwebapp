@@ -801,6 +801,19 @@ import {
   migrateSalonClientsWalkInVisibility,
   normalizeSalonMemberRecord,
 } from '../utils/appointmentDepth';
+import { cardService } from '../lib/supabase/services/cardService';
+import {
+  buildCardShortUrl,
+  DEFAULT_ATRIUM_BRAND_HEX,
+  getCardTemplateByKey,
+  getSuggestedTemplateForVertical,
+  normalizeCardNumber,
+  resolveBrandColorForTemplate,
+  type CardEventRecord,
+  type CardEventType,
+  type CardRecord,
+  type TenantCardBrandingConfig,
+} from '../lib/cards';
 
 const generateClientUuid = (): string => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -1066,6 +1079,8 @@ interface AppState {
   crmCredentials: CrmCredential[];
   crmPartyRelationships: CrmPartyRelationship[];
   crmWalletEntries: CrmWalletEntry[];
+  clientCards: CardRecord[];
+  clientCardEvents: CardEventRecord[];
   // Phase 2 Step 4 (6.5 Reminder & Notification Engine)
   reminderQuietHoursConfigs: ReminderQuietHoursConfig[];
   reminderRules: ReminderRule[];
@@ -1357,6 +1372,8 @@ const DEFAULT_STATE: AppState = {
   crmCredentials: [],
   crmPartyRelationships: [],
   crmWalletEntries: [],
+  clientCards: [],
+  clientCardEvents: [],
   reminderQuietHoursConfigs: [],
   reminderRules: [],
   reminderDeliveryLogs: [],
@@ -1731,6 +1748,8 @@ let globalState: AppState = backfillTraceability((() => {
           crmCredentials: Array.isArray(parsed.crmCredentials) ? parsed.crmCredentials : [],
           crmPartyRelationships: Array.isArray(parsed.crmPartyRelationships) ? parsed.crmPartyRelationships : [],
           crmWalletEntries: Array.isArray(parsed.crmWalletEntries) ? parsed.crmWalletEntries : [],
+          clientCards: Array.isArray(parsed.clientCards) ? parsed.clientCards : [],
+          clientCardEvents: Array.isArray(parsed.clientCardEvents) ? parsed.clientCardEvents : [],
           reminderQuietHoursConfigs: Array.isArray(parsed.reminderQuietHoursConfigs)
             ? parsed.reminderQuietHoursConfigs
             : [],
@@ -2810,6 +2829,56 @@ export function selectCurrentCrmPartyRelationshipsFromState(state: AppState): Cr
 export function selectCurrentCrmWalletEntriesFromState(state: AppState): CrmWalletEntry[] {
   const bizId = state.currentBusinessId || '';
   return (state.crmWalletEntries || []).filter((w) => w.businessId === bizId && !w.deletedAt);
+}
+
+let cachedClientCardsSrc: CardRecord[] | undefined;
+let cachedClientCardsBiz = '';
+let cachedClientCardsRes: CardRecord[] = [];
+export function selectCurrentClientCardsFromState(state: AppState): CardRecord[] {
+  const list = state.clientCards || [];
+  const bizId = state.currentBusinessId || '';
+  if (list === cachedClientCardsSrc && bizId === cachedClientCardsBiz) return cachedClientCardsRes;
+  cachedClientCardsSrc = list;
+  cachedClientCardsBiz = bizId;
+  cachedClientCardsRes = list.filter((c) => c.businessId === bizId);
+  return cachedClientCardsRes;
+}
+
+let cachedCardEventsSrc: CardEventRecord[] | undefined;
+let cachedCardEventsBiz = '';
+let cachedCardEventsRes: CardEventRecord[] = [];
+export function selectCurrentClientCardEventsFromState(state: AppState): CardEventRecord[] {
+  const list = state.clientCardEvents || [];
+  const bizId = state.currentBusinessId || '';
+  if (list === cachedCardEventsSrc && bizId === cachedCardEventsBiz) return cachedCardEventsRes;
+  cachedCardEventsSrc = list;
+  cachedCardEventsBiz = bizId;
+  const bizCardIds = new Set(
+    (state.clientCards || []).filter((c) => c.businessId === bizId).map((c) => c.id)
+  );
+  cachedCardEventsRes = list.filter((e) => bizCardIds.has(e.cardId));
+  return cachedCardEventsRes;
+}
+
+export function selectCurrentCardBrandingFromState(state: AppState): TenantCardBrandingConfig {
+  const biz = selectCurrentBusinessFromState(state);
+  const cfg = state.businessConfigs?.[biz.id];
+  const saved = cfg?.categorySettings?.cardBranding;
+  const suggested = getSuggestedTemplateForVertical(biz.category);
+  const defaultDisplayName = (saved?.displayName || biz.displayName || biz.name || 'Atrium').trim().slice(0, 40);
+  return {
+    defaultTemplateKey: saved?.defaultTemplateKey || suggested.key,
+    brandHex: saved?.brandHex || DEFAULT_ATRIUM_BRAND_HEX,
+    logoUrl: saved?.logoUrl ?? biz.logoUrl ?? '',
+    logoAssetId: saved?.logoAssetId,
+    logoHasTransparency: Boolean(saved?.logoHasTransparency),
+    logoEngraved: Boolean(saved?.logoEngraved),
+    displayName: defaultDisplayName,
+    returnAddress: saved?.returnAddress ?? biz.address ?? '',
+    returnPhone: saved?.returnPhone ?? biz.phone ?? '',
+    savedPalettes: Array.isArray(saved?.savedPalettes) ? saved!.savedPalettes : [],
+    proofAcknowledgedAt: saved?.proofAcknowledgedAt,
+  };
 }
 
 let cachedRemQhSrc: ReminderQuietHoursConfig[] | undefined;
@@ -5582,6 +5651,23 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         }
       });
     }
+    tasks.push(async () => {
+      const accountId = globalState.account?.id || '';
+      if (!accountId) return;
+      const [remoteCards, remoteEvents] = await Promise.all([
+        cardService.fetchCards(accountId, businessId),
+        cardService.fetchCardEvents(accountId, businessId),
+      ]);
+      if (remoteCards.length > 0) {
+        const others = (globalState.clientCards || []).filter((c) => c.businessId !== businessId);
+        updates.clientCards = [...remoteCards, ...others];
+      }
+      if (remoteEvents.length > 0) {
+        const remoteIds = new Set(remoteEvents.map((e) => e.id));
+        const kept = (globalState.clientCardEvents || []).filter((e) => !remoteIds.has(e.id));
+        updates.clientCardEvents = [...remoteEvents, ...kept];
+      }
+    });
     if (shouldSyncTable('crm_party_relationships')) {
       tasks.push(async () => {
         const rels = await crmService.fetchRelationships(businessId);
@@ -20640,6 +20726,393 @@ function createAtriumActions() {
     return true;
   };
 
+  // =========================================================================
+  // ATRIUM 32-TEMPLATE BRANDED CLIENT CARDS (BRANDING, ISSUANCE, REVOKE/REISSUE)
+  // =========================================================================
+  const updateBusinessCardBranding = (
+    patch: Partial<TenantCardBrandingConfig>
+  ): TenantCardBrandingConfig | null => {
+    if (!ensureExecutiveGuard()) return null;
+    const currentBranding = selectCurrentCardBrandingFromState(globalState);
+    const nextBranding: TenantCardBrandingConfig = {
+      ...currentBranding,
+      ...patch,
+      displayName: (patch.displayName ?? currentBranding.displayName).trim().slice(0, 40),
+    };
+    updateBusinessConfigAction({
+      categorySettings: {
+        cardBranding: nextBranding,
+      },
+    });
+    return nextBranding;
+  };
+
+  const recordClientCardEvent = (
+    cardId: string,
+    type: CardEventType,
+    meta?: Record<string, unknown>
+  ): CardEventRecord => {
+    const ctx = resolveUnifiedContext();
+    const ev: CardEventRecord = {
+      id: generateClientUuid(),
+      cardId,
+      tenantId: ctx.accountId,
+      type,
+      actorId: globalState.currentUser?.id || null,
+      meta: meta || {},
+      at: new Date().toISOString(),
+    };
+    globalState = {
+      ...globalState,
+      clientCardEvents: [ev, ...(globalState.clientCardEvents || [])].slice(0, 2000),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      cardService.appendCardEvent(ev, ctx.businessId, {
+        accountId: ctx.accountId,
+        staffId: globalState.currentUser?.id,
+      }).catch((err) => {
+        console.warn('[store] appendCardEvent deferred:', err?.message || err);
+      });
+    }
+    return ev;
+  };
+
+  const syncCardWithServerBackground = async (card: CardRecord) => {
+    try {
+      await fetch('/api/cards/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card }),
+      });
+    } catch {
+      // Offline / non-server test mode safe
+    }
+  };
+
+  const issueClientCard = async (input: {
+    clientId: string;
+    clientName: string;
+    vertical?: string;
+    templateKey?: string;
+    brandHex?: string;
+    logoUrl?: string | null;
+    logoHasTransparency?: boolean;
+    logoEngraved?: boolean;
+    displayName?: string;
+    kindLabel?: string;
+    cardNumber?: string;
+    nfcUid?: string | null;
+    nfcFitted?: boolean;
+    validUntil?: string | null;
+    requestKey?: string;
+  }): Promise<CardRecord> => {
+    const ctx = resolveUnifiedContext();
+    const branding = selectCurrentCardBrandingFromState(globalState);
+    const tpl = getCardTemplateByKey(input.templateKey || branding.defaultTemplateKey);
+    const brandHex = input.brandHex || branding.brandHex || DEFAULT_ATRIUM_BRAND_HEX;
+    const contrast = resolveBrandColorForTemplate(brandHex, tpl);
+    const displayName = (input.displayName ?? branding.displayName ?? 'Atrium').trim().slice(0, 40);
+    const vertical = input.vertical || selectCurrentBusinessFromState(globalState).category;
+    const cardNumber = normalizeCardNumber(input.cardNumber, `${ctx.businessId}:${input.clientId}:${Date.now()}`);
+
+    // Prefer server-side HMAC-SHA256 token issuance when running on Express server
+    let serverCard: Partial<CardRecord> | null = null;
+    let shortUrl = '';
+    try {
+      const res = await fetch('/api/cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tenantId: ctx.accountId,
+          businessId: ctx.businessId,
+          clientId: input.clientId,
+          clientName: input.clientName,
+          vertical,
+          templateKey: tpl.key,
+          brandHex: contrast.brandHex,
+          logoUrl: input.logoUrl ?? branding.logoUrl ?? null,
+          logoHasTransparency: input.logoHasTransparency ?? branding.logoHasTransparency ?? false,
+          logoEngraved: input.logoEngraved ?? branding.logoEngraved ?? false,
+          displayName,
+          kindLabel: input.kindLabel || tpl.defaultSampleKind,
+          cardNumber,
+          nfcUid: input.nfcUid || null,
+          nfcFitted: Boolean(input.nfcFitted || input.nfcUid),
+          validUntil: input.validUntil || null,
+          requestKey: input.requestKey,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { card?: Partial<CardRecord>; shortUrl?: string };
+        if (json?.card?.id) {
+          serverCard = json.card;
+          shortUrl = json.shortUrl || json.card.qrShortUrl || '';
+        }
+      }
+    } catch {
+      // Fallback to local issuance when offline
+    }
+
+    const cardId = serverCard?.id || generateClientUuid();
+    const rotation = serverCard?.rotation ?? 1;
+    const fallbackToken = cardId.replace(/-/g, '').slice(0, 26).toUpperCase();
+    const resolvedShortUrl = shortUrl || buildCardShortUrl(fallbackToken);
+    const nowIso = new Date().toISOString();
+
+    const nextCard: CardRecord = {
+      id: cardId,
+      tenantId: ctx.accountId,
+      businessId: ctx.businessId,
+      clientId: input.clientId,
+      clientName: input.clientName.trim() || 'Client',
+      vertical,
+      templateKey: tpl.key,
+      templateVersion: tpl.version,
+      brandHex: contrast.brandHex,
+      brandEffectiveHex: contrast.brandEffectiveHex,
+      logoAssetId: branding.logoAssetId || null,
+      logoUrl: input.logoUrl ?? branding.logoUrl ?? null,
+      logoHasTransparency: Boolean(input.logoHasTransparency ?? branding.logoHasTransparency),
+      logoEngraved: Boolean(input.logoEngraved ?? branding.logoEngraved),
+      displayName,
+      kindLabel: input.kindLabel || tpl.defaultSampleKind,
+      cardNumber: serverCard?.cardNumber || cardNumber,
+      tokenHash: `h_${cardId.replace(/-/g, '')}_${rotation}`,
+      rotation,
+      nfcUid: input.nfcUid ? input.nfcUid.trim().toUpperCase() : null,
+      nfcFitted: Boolean(input.nfcFitted || input.nfcUid),
+      nfcNdefWrittenAt: null,
+      status: 'active',
+      validUntil: input.validUntil || null,
+      printBatchId: null,
+      createdAt: serverCard?.createdAt || nowIso,
+      activatedAt: serverCard?.activatedAt || nowIso,
+      revokedAt: null,
+      qrShortUrl: resolvedShortUrl,
+    };
+
+    globalState = {
+      ...globalState,
+      clientCards: [
+        nextCard,
+        ...(globalState.clientCards || []).filter((c) => c.id !== nextCard.id),
+      ],
+    };
+    notify();
+
+    const shortTokenOnly = resolvedShortUrl.includes('/c/')
+      ? resolvedShortUrl.split('/c/')[1]?.trim()
+      : undefined;
+
+    registerScanLookupEntries([
+      {
+        code: nextCard.cardNumber,
+        entityType: 'client',
+        entityId: nextCard.clientId,
+        vertical: nextCard.vertical,
+        businessId: nextCard.businessId,
+        label: nextCard.clientName,
+        subtitle: `Card ${nextCard.cardNumber}`,
+      },
+      ...(shortTokenOnly
+        ? [
+            {
+              code: shortTokenOnly,
+              entityType: 'client' as const,
+              entityId: nextCard.clientId,
+              vertical: nextCard.vertical,
+              businessId: nextCard.businessId,
+              label: nextCard.clientName,
+              subtitle: `Card ${nextCard.cardNumber}`,
+            },
+          ]
+        : []),
+      ...(nextCard.nfcUid
+        ? [
+            {
+              code: nextCard.nfcUid,
+              entityType: 'client' as const,
+              entityId: nextCard.clientId,
+              vertical: nextCard.vertical,
+              businessId: nextCard.businessId,
+              label: nextCard.clientName,
+              subtitle: `NFC ${nextCard.nfcUid}`,
+            },
+          ]
+        : []),
+    ]);
+
+    recordClientCardEvent(nextCard.id, 'issued', {
+      templateKey: nextCard.templateKey,
+      cardNumber: nextCard.cardNumber,
+    });
+
+    if (isSupabaseConfigured()) {
+      cardService.upsertCard(nextCard, {
+        accountId: ctx.accountId,
+        branchId: ctx.branchId,
+        staffId: globalState.currentUser?.id,
+      }).catch((err) => {
+        console.warn('[store] upsertCard deferred:', err?.message || err);
+      });
+    }
+    return nextCard;
+  };
+
+  const updateClientCard = (
+    cardId: string,
+    patch: Partial<{
+      templateKey: string;
+      brandHex: string;
+      logoUrl: string | null;
+      logoHasTransparency: boolean;
+      logoEngraved: boolean;
+      displayName: string;
+      kindLabel: string;
+      nfcUid: string | null;
+      nfcFitted: boolean;
+      nfcNdefWrittenAt: string | null;
+      validUntil: string | null;
+      status: CardRecord['status'];
+    }>
+  ): CardRecord | null => {
+    const existing = (globalState.clientCards || []).find((c) => c.id === cardId);
+    if (!existing) return null;
+    const tpl = getCardTemplateByKey(patch.templateKey || existing.templateKey);
+    const contrast = resolveBrandColorForTemplate(patch.brandHex || existing.brandHex, tpl);
+    const updated: CardRecord = {
+      ...existing,
+      ...patch,
+      templateKey: tpl.key,
+      templateVersion: tpl.version,
+      brandHex: contrast.brandHex,
+      brandEffectiveHex: contrast.brandEffectiveHex,
+      displayName: (patch.displayName ?? existing.displayName).trim().slice(0, 40),
+      nfcUid:
+        patch.nfcUid !== undefined
+          ? patch.nfcUid
+            ? patch.nfcUid.trim().toUpperCase()
+            : null
+          : existing.nfcUid,
+    };
+
+    globalState = {
+      ...globalState,
+      clientCards: (globalState.clientCards || []).map((c) => (c.id === cardId ? updated : c)),
+    };
+    notify();
+
+    void fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
+    void syncCardWithServerBackground(updated);
+
+    if (isSupabaseConfigured()) {
+      cardService.upsertCard(updated).catch((err) => {
+        console.warn('[store] updateClientCard deferred:', err?.message || err);
+      });
+    }
+    return updated;
+  };
+
+  const revokeClientCard = async (cardId: string, reason = 'manual_revoke'): Promise<CardRecord | null> => {
+    const existing = (globalState.clientCards || []).find((c) => c.id === cardId);
+    if (!existing) return null;
+    const nowIso = new Date().toISOString();
+    const updated: CardRecord = {
+      ...existing,
+      status: 'revoked',
+      revokedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      clientCards: (globalState.clientCards || []).map((c) => (c.id === cardId ? updated : c)),
+    };
+    notify();
+
+    try {
+      await fetch(`/api/cards/${encodeURIComponent(cardId)}/revoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+    } catch {
+      // offline safe
+    }
+
+    recordClientCardEvent(cardId, 'revoked', { reason });
+    if (isSupabaseConfigured()) {
+      cardService.upsertCard(updated).catch((err) => {
+        console.warn('[store] revokeClientCard deferred:', err?.message || err);
+      });
+    }
+    return updated;
+  };
+
+  const reissueClientCard = async (cardId: string): Promise<CardRecord | null> => {
+    const existing = (globalState.clientCards || []).find((c) => c.id === cardId);
+    if (!existing) return null;
+    const nextRotation = (existing.rotation || 1) + 1;
+    let shortUrl = '';
+    try {
+      const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/reissue`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { shortUrl?: string };
+        shortUrl = json.shortUrl || '';
+      }
+    } catch {
+      // offline fallback
+    }
+
+    const fallbackToken = `${existing.id.replace(/-/g, '').slice(0, 22)}${String(nextRotation).padStart(4, '0')}`.toUpperCase();
+    const nowIso = new Date().toISOString();
+    const updated: CardRecord = {
+      ...existing,
+      rotation: nextRotation,
+      tokenHash: `h_${existing.id.replace(/-/g, '')}_${nextRotation}`,
+      status: 'active',
+      revokedAt: null,
+      activatedAt: nowIso,
+      qrShortUrl: shortUrl || buildCardShortUrl(fallbackToken),
+    };
+    globalState = {
+      ...globalState,
+      clientCards: (globalState.clientCards || []).map((c) => (c.id === cardId ? updated : c)),
+    };
+    notify();
+
+    const rotatedShortToken = updated.qrShortUrl?.includes('/c/')
+      ? updated.qrShortUrl.split('/c/')[1]?.trim()
+      : undefined;
+    if (rotatedShortToken) {
+      registerScanLookupEntries([
+        {
+          code: rotatedShortToken,
+          entityType: 'client',
+          entityId: updated.clientId,
+          vertical: updated.vertical,
+          businessId: updated.businessId,
+          label: updated.clientName,
+          subtitle: `Card ${updated.cardNumber}`,
+        },
+      ]);
+    }
+
+    recordClientCardEvent(cardId, 'reissued', { rotation: nextRotation });
+    if (isSupabaseConfigured()) {
+      cardService.upsertCard(updated).catch((err) => {
+        console.warn('[store] reissueClientCard deferred:', err?.message || err);
+      });
+    }
+    return updated;
+  };
+
   const upsertCrmRelationship = (input: {
     id?: string;
     parentPartyId: string;
@@ -25865,6 +26338,8 @@ function createAtriumActions() {
       crmCredentials: Array.isArray(parsed.crmCredentials) ? parsed.crmCredentials : [],
       crmPartyRelationships: Array.isArray(parsed.crmPartyRelationships) ? parsed.crmPartyRelationships : [],
       crmWalletEntries: Array.isArray(parsed.crmWalletEntries) ? parsed.crmWalletEntries : [],
+      clientCards: Array.isArray(parsed.clientCards) ? parsed.clientCards : [],
+      clientCardEvents: Array.isArray(parsed.clientCardEvents) ? parsed.clientCardEvents : [],
       reminderQuietHoursConfigs: Array.isArray(parsed.reminderQuietHoursConfigs)
         ? parsed.reminderQuietHoursConfigs
         : [],
@@ -34645,6 +35120,12 @@ function createAtriumActions() {
     retryCrmCommunication,
     upsertCrmCredential,
     revokeCrmCredential,
+    updateBusinessCardBranding,
+    issueClientCard,
+    updateClientCard,
+    revokeClientCard,
+    reissueClientCard,
+    recordClientCardEvent,
     upsertCrmRelationship,
     removeCrmRelationship,
     recordCrmWalletEntry,

@@ -416,8 +416,11 @@ export default function App() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const v = sp.get('verify');
-      return v && v.trim() ? v.trim() : null;
-    } catch {
+      if (v && v.trim()) return v.trim();
+      const shortMatch = window.location.pathname.match(/^\/c\/([A-Za-z0-9_-]{4,64})\/?$/);
+      return shortMatch?.[1]?.trim() || null;
+    } catch (err) {
+      void err;
       return null;
     }
   });
@@ -428,8 +431,14 @@ export default function App() {
       try {
         const sp = new URLSearchParams(window.location.search);
         const v = sp.get('verify');
-        setVerifyParamToken(v && v.trim() ? v.trim() : null);
-      } catch {
+        if (v && v.trim()) {
+          setVerifyParamToken(v.trim());
+          return;
+        }
+        const shortMatch = window.location.pathname.match(/^\/c\/([A-Za-z0-9_-]{4,64})\/?$/);
+        setVerifyParamToken(shortMatch?.[1]?.trim() || null);
+      } catch (err) {
+        void err;
         setVerifyParamToken(null);
       }
     };
@@ -792,6 +801,46 @@ export default function App() {
             });
           }
         });
+      } else if (
+        event.parsed.format === 'atrium_card_short' ||
+        /^\d{12}$/.test(event.raw.trim()) ||
+        event.channel === 'web_nfc'
+      ) {
+        const scanChannel =
+          event.channel === 'web_nfc' || event.parsed.format === 'rfid_hex'
+            ? 'nfc_uid'
+            : /^\d{12}$/.test(event.raw.trim())
+            ? 'barcode'
+            : 'qr';
+        void fetch('/api/scan/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel: scanChannel,
+            value: event.raw,
+            businessId: currentBusiness?.id,
+          }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((res: { valid?: boolean; status?: string; card?: { id?: string; clientId?: string; clientName?: string; cardNumber?: string } } | null) => {
+            if (!res) return;
+            if (res.valid === false && (res.status === 'revoked' || res.status === 'lost' || res.status === 'expired')) {
+              showToastAction({
+                type: 'error',
+                title: language === 'ar' ? 'بطاقة ملغاة' : language === 'en' ? 'Card Revoked or Invalid' : 'Carte révoquée ou invalide',
+                message: res.status.toUpperCase(),
+              });
+            } else if (res.valid && res.card?.id) {
+              atriumActions.recordClientCardEvent(
+                res.card.id,
+                scanChannel === 'nfc_uid' ? 'scanned_nfc' : scanChannel === 'barcode' ? 'scanned_barcode' : 'scanned_qr',
+                { channel: event.channel }
+              );
+            }
+          })
+          .catch((err) => {
+            void err;
+          });
       }
 
       const targetId = event.lookupHit?.id || event.parsed.entityId || '';

@@ -1,0 +1,401 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BinaryBitmap,
+  Code128Reader,
+  HybridBinarizer,
+  QRCodeReader,
+  RGBLuminanceSource,
+} from '@zxing/library';
+import {
+  ARTBOARD_BRAND_SWATCHES,
+  CARD_TEMPLATE_REGISTRY,
+  DEFAULT_ATRIUM_BRAND_HEX,
+  computeCanonicalSlotBoxes,
+  fitBusinessNameForSlot,
+  fitClientNameForSlot,
+  generateCardBarcodeSvg,
+  generateCardQrSvg,
+  getSuggestedTemplateForVertical,
+  inspectLogoMagicBytes,
+  normalizeCardNumber,
+  renderCard,
+  resolveBrandColorForTemplate,
+  sanitizeLogoSvg,
+} from '../index';
+import {
+  deriveCardPlainToken,
+  hashCardPlainToken,
+  issueOrGetServerCard,
+  reissueServerCard,
+  resolveCardScanOnServer,
+  revokeServerCard,
+} from '../../../server/cardEngine';
+
+function rasterizeQrSvgToLuminance(svg: string, scale = 4): RGBLuminanceSource {
+  const vbMatch = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+  if (!vbMatch) throw new Error('Invalid QR SVG viewBox');
+  const modW = Number(vbMatch[1]);
+  const modH = Number(vbMatch[2]);
+  const width = modW * scale;
+  const height = modH * scale;
+  const lum = new Uint8ClampedArray(width * height);
+  lum.fill(255);
+
+  const pathMatch = svg.match(/d="([^"]+)"/);
+  const d = pathMatch?.[1] || '';
+  const runRegex = /M(\d+),(\d+)h(\d+)v1/g;
+  let match: RegExpExecArray | null;
+  while ((match = runRegex.exec(d)) !== null) {
+    const mx = Number(match[1]);
+    const my = Number(match[2]);
+    const mw = Number(match[3]);
+    for (let dy = 0; dy < scale; dy++) {
+      const py = my * scale + dy;
+      for (let dx = 0; dx < mw * scale; dx++) {
+        const px = mx * scale + dx;
+        lum[py * width + px] = 10;
+      }
+    }
+  }
+  return new RGBLuminanceSource(lum, width, height);
+}
+
+function rasterizeCode128SvgToLuminance(svg: string, scaleX = 4, height = 64): RGBLuminanceSource {
+  const vbMatch = svg.match(/viewBox="0 0 (\d+) 28"/);
+  if (!vbMatch) throw new Error('Invalid Code128 SVG viewBox');
+  const modW = Number(vbMatch[1]);
+  const width = modW * scaleX;
+  const lum = new Uint8ClampedArray(width * height);
+  lum.fill(255);
+
+  const pathMatch = svg.match(/d="([^"]+)"/);
+  const d = pathMatch?.[1] || '';
+  const barRegex = /M(\d+),0h(\d+)v28/g;
+  let match: RegExpExecArray | null;
+  while ((match = barRegex.exec(d)) !== null) {
+    const bx = Number(match[1]);
+    const bw = Number(match[2]);
+    for (let py = 8; py < height - 8; py++) {
+      for (let px = bx * scaleX; px < (bx + bw) * scaleX; px++) {
+        lum[py * width + px] = 10;
+      }
+    }
+  }
+  return new RGBLuminanceSource(lum, width, height);
+}
+
+describe('Atrium Branded Client Cards — Quality Gates', () => {
+  it('registers all 32 immutable templates (16 Series 1 + 16 Series 2) with valid vertical suggestions', () => {
+    expect(CARD_TEMPLATE_REGISTRY).toHaveLength(32);
+    const s1 = CARD_TEMPLATE_REGISTRY.filter((t) => t.series === 1);
+    const s2 = CARD_TEMPLATE_REGISTRY.filter((t) => t.series === 2);
+    expect(s1).toHaveLength(16);
+    expect(s2).toHaveLength(16);
+
+    const uniqueKeys = new Set(CARD_TEMPLATE_REGISTRY.map((t) => t.key));
+    expect(uniqueKeys.size).toBe(32);
+
+    for (const tpl of CARD_TEMPLATE_REGISTRY) {
+      expect(tpl.version).toBe(1);
+      expect(tpl.finish).toBe('print');
+      expect(tpl.nameFr.length).toBeGreaterThan(2);
+      expect(tpl.nameAr.length).toBeGreaterThan(2);
+    }
+
+    expect(getSuggestedTemplateForVertical('legal_accounting').key).toBe('s1-goth');
+    expect(getSuggestedTemplateForVertical('medical_clinic').key).toBe('s1-sw');
+    expect(getSuggestedTemplateForVertical('unknown_custom_vertical').series).toBe(1);
+  });
+
+  it('renders all 32 templates front & back with complete data-slot markers, locked Atrium mark, and zero sample leakage', () => {
+    const qrSvg = generateCardQrSvg('https://atrium.dz/c/N7R4K9P2Q8X3M5W6T9Z2B4C7D8');
+    const barcodeSvg = generateCardBarcodeSvg('613001002003');
+
+    const frontSlots = [
+      'data-slot="logo"',
+      'data-slot="business-name"',
+      'data-slot="qr"',
+      'data-slot="nfc"',
+      'data-slot="client-name"',
+      'data-slot="client-id"',
+      'data-slot="kind-label"',
+      'data-slot="atrium-signature"',
+    ];
+    const backSlots = [
+      'data-slot="barcode"',
+      'data-slot="nfc-hint"',
+      'data-slot="return-info"',
+      'data-slot="atrium-signature"',
+    ];
+
+    for (const tpl of CARD_TEMPLATE_REGISTRY) {
+      const front = renderCard({
+        templateKey: tpl.key,
+        side: 'front',
+        brandHex: DEFAULT_ATRIUM_BRAND_HEX,
+        businessName: 'Clinique El Manar',
+        clientName: 'Yacine M.',
+        clientNumber: '613001002003',
+        kindLabel: 'CARTE VIP',
+        validUntil: '12/2027',
+        qrSvg,
+        nfc: { fitted: true },
+        locale: 'fr',
+        instanceId: `qt_${tpl.key}_f`,
+      });
+
+      for (const slot of frontSlots) {
+        expect(front.html).toContain(slot);
+      }
+      expect(front.html).toContain('Clinique El Manar');
+      expect(front.html).toContain('Yacine M.');
+      expect(front.html).toContain('by Atrium');
+      expect(front.html).not.toContain('Atelier Nour');
+      expect(front.html).not.toContain('Amira Cherif');
+
+      const back = renderCard({
+        templateKey: tpl.key,
+        side: 'back',
+        brandHex: DEFAULT_ATRIUM_BRAND_HEX,
+        businessName: 'Clinique El Manar',
+        clientName: 'Yacine Mansouri',
+        clientNumber: '613001002003',
+        kindLabel: 'CARTE VIP',
+        returnAddress: '14 Rue Didouche, Alger',
+        returnPhone: '+213 550 11 22 33',
+        qrSvg: '',
+        barcodeSvg,
+        nfc: { fitted: true },
+        locale: 'fr',
+        instanceId: `qt_${tpl.key}_b`,
+      });
+
+      for (const slot of backSlots) {
+        expect(back.html).toContain(slot);
+      }
+      expect(back.html).toContain('6130 0100 2003');
+      expect(back.html).toContain('14 Rue Didouche, Alger');
+      expect(back.html).toContain('by Atrium');
+    }
+  });
+
+  it('passes bounding-box collision & 4mm safe-zone geometry for all 32 templates in LTR & Arabic RTL', () => {
+    for (const tpl of CARD_TEMPLATE_REGISTRY) {
+      for (const side of ['front', 'back'] as const) {
+        for (const isRtl of [false, true]) {
+          const boxes = computeCanonicalSlotBoxes({
+            templateKey: tpl.key,
+            side,
+            isRtl,
+          });
+          for (const box of boxes) {
+            expect(box.width).toBeGreaterThan(0);
+            expect(box.height).toBeGreaterThan(0);
+            if (!box.lockedEdgeExempt) {
+              // 4mm safe zone = 14u margin inside 296x187 design box
+              expect(box.x).toBeGreaterThanOrEqual(14);
+              expect(box.y).toBeGreaterThanOrEqual(14);
+              expect(box.x + box.width).toBeLessThanOrEqual(282);
+              expect(box.y + box.height).toBeLessThanOrEqual(173);
+            }
+          }
+          // Pairwise non-overlap assertion
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i];
+              const b = boxes[j];
+              const intersects =
+                a.x < b.x + b.width &&
+                a.x + a.width > b.x &&
+                a.y < b.y + b.height &&
+                a.y + a.height > b.y;
+              expect(
+                intersects,
+                `Overlap on ${tpl.key} (${side}, rtl=${isRtl}) between ${a.slot} and ${b.slot}`
+              ).toBe(false);
+            }
+          }
+        }
+      }
+    }
+
+    // Overflow & truncation contracts
+    const clampedBiz = fitBusinessNameForSlot('A'.repeat(65));
+    expect(clampedBiz.truncated).toBe(true);
+    expect(Array.from(clampedBiz.displayName).length).toBeLessThanOrEqual(40);
+
+    const shrunkClient = fitClientNameForSlot('Abderrahmane Benkhelifa-Mansouri', 'k-roman', false);
+    expect(shrunkClient.fontUnits).toBeGreaterThanOrEqual(12);
+    expect(shrunkClient.fontUnits).toBeLessThanOrEqual(17);
+  });
+
+  it('round-trip decodes generated QR SVGs and Code 128C 12-digit SVGs using ZXing', () => {
+    const urls = [
+      'https://atrium.dz/c/K7M2P9Q4R8T3V6W5X2Y9Z4B7C8',
+      'https://example.org/c/DEMO1234567890ABCDEFGHJKMN',
+    ];
+    const qrReader = new QRCodeReader();
+    for (const url of urls) {
+      const svg = generateCardQrSvg(url);
+      expect(svg).toContain('#FFFFFF');
+      expect(svg).toContain('#0A0A0A');
+      const lum = rasterizeQrSvgToLuminance(svg, 4);
+      const bmp = new BinaryBitmap(new HybridBinarizer(lum));
+      const decoded = qrReader.decode(bmp);
+      expect(decoded.getText()).toBe(url);
+    }
+
+    const cardNumbers = ['613001002003', '000000123456', '998877665544'];
+    const c128Reader = new Code128Reader();
+    for (const num of cardNumbers) {
+      const norm = normalizeCardNumber(num);
+      const svg = generateCardBarcodeSvg(norm);
+      expect(svg).toContain('#FFFFFF');
+      expect(svg).toContain('#0A0A0A');
+      const lum = rasterizeCode128SvgToLuminance(svg, 4, 64);
+      const bmp = new BinaryBitmap(new HybridBinarizer(lum));
+      const decoded = c128Reader.decode(bmp);
+      expect(decoded.getText()).toBe(norm);
+    }
+  });
+
+  it('maintains OKLCH contrast calibration & keeps QR/barcode plates isolated from brand colors', () => {
+    const extremeHexes = [
+      '#FFFFFF',
+      '#000000',
+      '#FFFF00',
+      '#E8643F',
+      ...ARTBOARD_BRAND_SWATCHES.map((s) => s.hex),
+    ];
+    for (const tpl of CARD_TEMPLATE_REGISTRY) {
+      for (const hex of extremeHexes) {
+        const res = resolveBrandColorForTemplate(hex, tpl);
+        expect(res.brandEffectiveHex).toMatch(/^#[0-9A-F]{6}$/);
+        expect(['#0A0A0A', '#FFFFFF']).toContain(res.textOnBrandHex);
+        expect(res.effectiveSurfaceContrast).toBeGreaterThanOrEqual(
+          Math.min(res.requiredSurfaceContrast, res.originalSurfaceContrast)
+        );
+      }
+    }
+  });
+
+  it('activates Arabic RTL layout & Arabic fallback font mapping while preserving locked QR/Atrium positions', () => {
+    const qrSvg = generateCardQrSvg('https://atrium.dz/c/ARABICTEST1234567890ABCDEF');
+    const result = renderCard({
+      templateKey: 's1-roman',
+      side: 'front',
+      brandHex: '#E8643F',
+      businessName: 'عيادة النور الطبية',
+      clientName: 'أميرة شريف',
+      clientNumber: '613445566778',
+      kindLabel: 'بطاقة مريض',
+      qrSvg,
+      nfc: { fitted: true },
+      locale: 'fr',
+      instanceId: 'rtl_test',
+    });
+
+    expect(result.isRtl).toBe(true);
+    expect(result.html).toContain('dir="rtl"');
+    expect(result.html).toContain('Amiri');
+    expect(result.html).toContain('Noto Sans Arabic');
+    expect(result.html).toContain('by Atrium');
+  });
+
+  it('rejects XSS/scripted SVGs and invalid/animated image uploads while validating magic bytes', () => {
+    // Hard reject SVGs containing executable script / foreignObject tags
+    const executableSvg = sanitizeLogoSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect width="10" height="10"/></svg>'
+    );
+    expect(executableSvg.ok).toBe(false);
+
+    // Strip inline event attributes and external URLs from SVG shapes safely
+    const dirtyAttrSvg = sanitizeLogoSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect fill="url(https://evil.test/x.svg)" width="10" height="10"/><path d="M0 0L10 10"/></svg>'
+    );
+    expect(dirtyAttrSvg.ok).toBe(true);
+    expect(dirtyAttrSvg.svg).not.toContain('onload');
+    expect(dirtyAttrSvg.svg).not.toContain('https://evil.test');
+
+    // Oversized > 1.5MB rejected
+    const oversized = new Uint8Array(1_600_000);
+    expect(inspectLogoMagicBytes(oversized).ok).toBe(false);
+
+    // GIF rejected
+    const gifHeader = new TextEncoder().encode('GIF89a......');
+    expect(inspectLogoMagicBytes(gifHeader).ok).toBe(false);
+
+    // PNG with acTL chunk (APNG) rejected
+    const apng = new Uint8Array([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x08, 0x61, 0x63, 0x54, 0x4c,
+    ]);
+    expect(inspectLogoMagicBytes(apng).ok).toBe(false);
+  });
+
+  it('enforces HMAC Base32 token hashing, immediate revocation, reissue rotation invalidation, and tenant isolation', () => {
+    const issued = issueOrGetServerCard({
+      tenantId: 'tenant_sec_1',
+      businessId: 'biz_sec_1',
+      clientId: 'cli_sec_1',
+      clientName: 'Nadia B.',
+      vertical: 'membership_session',
+      templateKey: 's1-bau',
+      brandHex: '#E8643F',
+      displayName: 'Club Horizon',
+      requestKey: 'req_sec_01',
+    });
+
+    const plainR1 = deriveCardPlainToken(issued.card.id, issued.card.rotation);
+    expect(plainR1).toMatch(/^[A-Z2-7]{26}$/);
+    expect(issued.card.tokenHash).toBe(hashCardPlainToken(plainR1));
+    expect(issued.shortUrl).toContain(`/c/${plainR1}`);
+
+    // Valid active scan
+    const okScan = resolveCardScanOnServer({
+      channel: 'qr',
+      value: issued.shortUrl,
+      businessId: 'biz_sec_1',
+    });
+    expect(okScan.valid).toBe(true);
+    expect(okScan.card?.id).toBe(issued.card.id);
+
+    // Cross-tenant rejection
+    const crossTenant = resolveCardScanOnServer({
+      channel: 'qr',
+      value: plainR1,
+      businessId: 'biz_other_99',
+    });
+    expect(crossTenant.valid).toBe(false);
+    expect(crossTenant.found).toBe(false);
+
+    // Reissue increments rotation and invalidates R1 immediately
+    const rotated = reissueServerCard(issued.card.id);
+    expect(rotated?.card.rotation).toBe(2);
+    const oldTokenScan = resolveCardScanOnServer({
+      channel: 'qr',
+      value: plainR1,
+      businessId: 'biz_sec_1',
+    });
+    expect(oldTokenScan.valid).toBe(false);
+
+    const plainR2 = deriveCardPlainToken(issued.card.id, 2);
+    const newTokenScan = resolveCardScanOnServer({
+      channel: 'qr',
+      value: plainR2,
+      businessId: 'biz_sec_1',
+    });
+    expect(newTokenScan.valid).toBe(true);
+
+    // Revoke immediately blocks R2
+    revokeServerCard(issued.card.id, 'lost_card');
+    const revokedScan = resolveCardScanOnServer({
+      channel: 'qr',
+      value: plainR2,
+      businessId: 'biz_sec_1',
+    });
+    expect(revokedScan.valid).toBe(false);
+    expect(revokedScan.status).toBe('revoked');
+  });
+});

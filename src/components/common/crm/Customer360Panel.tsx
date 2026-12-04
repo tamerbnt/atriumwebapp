@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   CreditCard,
   FilePlus2,
+  FlipHorizontal2,
   GitMerge,
   Mail,
   MessageSquare,
@@ -73,9 +76,14 @@ import {
   selectCurrentPmPrintOrdersFromState,
   selectCurrentFreelanceInvoicesFromState,
   selectCurrentBusinessFromState,
+  selectCurrentClientCardsFromState,
+  selectCurrentClientCardEventsFromState,
+  selectCurrentCardBrandingFromState,
 } from '../../../services/store';
 import { CrmPartyMergeModal } from './CrmPartyMergeModal';
 import { ClientSmartPassModal } from '../autoid/ClientSmartPassModal';
+import { CardCanvasPreview } from '../cards/CardCanvasPreview';
+import { getCardTemplateByKey, normalizeCardNumber } from '../../../lib/cards';
 
 export interface Customer360PanelProps {
   sourceVertical: string;
@@ -143,6 +151,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     pmProjects,
     pmPrintOrders,
     freelanceInvoices,
+    clientCards,
+    clientCardEvents,
+    cardBranding,
   } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -170,6 +181,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       pmProjects: selectCurrentPmProjectsFromState(s),
       pmPrintOrders: selectCurrentPmPrintOrdersFromState(s),
       freelanceInvoices: selectCurrentFreelanceInvoicesFromState(s),
+      clientCards: selectCurrentClientCardsFromState(s),
+      clientCardEvents: selectCurrentClientCardEventsFromState(s),
+      cardBranding: selectCurrentCardBrandingFromState(s),
     }),
     shallowEqualObjects
   );
@@ -190,6 +204,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     recordCrmWalletEntry,
     registerPlatformAttachment,
     upsertPlatformCustomField,
+    issueClientCard,
     showToast,
   } = useAtriumActions();
 
@@ -200,6 +215,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
   const [subView, setSubView] = useState<CrmSubView>('timeline');
   const [mergeTarget, setMergeTarget] = useState<CrmParty | null>(null);
   const [isSmartPassOpen, setIsSmartPassOpen] = useState(false);
+  const [drawerCardSide, setDrawerCardSide] = useState<'front' | 'back'>('front');
+  const [drawerCardCopied, setDrawerCardCopied] = useState(false);
+  const [isIssuingDrawerCard, setIsIssuingDrawerCard] = useState(false);
 
   // Live gateway status probe
   const [gatewayStatus, setGatewayStatus] = useState<GatewayProviderStatus>({
@@ -693,6 +711,179 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
             />
           </div>
         </div>
+
+        {/* Compact Live Branded Client Card Preview inside CRM Drawer */}
+        {(() => {
+          const matchingCards = clientCards.filter(
+            (c) => c.clientId === entityId || (activeParty?.id && c.clientId === activeParty.id)
+          );
+          const issuedCard =
+            matchingCards.find((c) => c.status === 'active') || matchingCards[0] || null;
+          const previewTemplate = getCardTemplateByKey(
+            issuedCard?.templateKey || cardBranding.defaultTemplateKey
+          );
+          const previewNumber =
+            issuedCard?.cardNumber || normalizeCardNumber(undefined, `${entityId}:${activeParty.id}`);
+          const previewQr =
+            issuedCard?.qrShortUrl || activeParty.cardToken || `https://atrium.dz/c/PREVIEW`;
+          const lastCardEvent = issuedCard
+            ? clientCardEvents.find((ev) => ev.cardId === issuedCard.id)
+            : undefined;
+          const cardStatus = issuedCard?.status || 'draft';
+          const statusTone =
+            cardStatus === 'active'
+              ? 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]'
+              : cardStatus === 'revoked' || cardStatus === 'lost' || cardStatus === 'expired'
+              ? 'bg-[#FDE4DF] text-[#c0283d] dark:bg-[#3D1E1A] dark:text-[#FF8D7A]'
+              : 'bg-stone-200 text-stone-700 dark:bg-stone-700 dark:text-stone-200';
+
+          return (
+            <div className="pt-2 border-t border-[var(--atr-divider)] flex flex-col sm:flex-row items-center sm:items-start gap-3">
+              <div className="shrink-0">
+                <CardCanvasPreview
+                  templateKey={previewTemplate.key}
+                  side={drawerCardSide}
+                  brandHex={issuedCard?.brandHex || cardBranding.brandHex}
+                  logoUrl={issuedCard?.logoUrl ?? cardBranding.logoUrl}
+                  logoHasTransparency={
+                    issuedCard?.logoHasTransparency ?? cardBranding.logoHasTransparency
+                  }
+                  logoEngraved={issuedCard?.logoEngraved ?? cardBranding.logoEngraved}
+                  businessName={issuedCard?.displayName || cardBranding.displayName}
+                  clientName={activeParty.displayName}
+                  cardNumber={previewNumber}
+                  kindLabel={issuedCard?.kindLabel || previewTemplate.defaultSampleKind}
+                  returnAddress={cardBranding.returnAddress}
+                  returnPhone={cardBranding.returnPhone}
+                  validUntil={issuedCard?.validUntil || undefined}
+                  qrPayload={previewQr}
+                  nfcFitted={issuedCard ? issuedCard.nfcFitted : Boolean(entityCreds.some((c) => c.credentialType === 'nfc_uid' && c.status === 'active'))}
+                  locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+                  widthPx={228}
+                  lazy={false}
+                  instanceId={`crm_drawer_${entityId}`}
+                />
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-2 w-full">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="t-small font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+                      <span className="truncate">
+                        {isAr ? previewTemplate.nameAr : isEn ? previewTemplate.name : previewTemplate.nameFr}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono text-stone-500 dark:text-stone-400">
+                      #{previewNumber}
+                      {issuedCard?.nfcUid ? ` · NFC ${issuedCard.nfcUid}` : ''}
+                    </div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded t-cap font-semibold uppercase ${statusTone}`}>
+                    {cardStatus === 'active'
+                      ? L('Active', 'Active', 'نشطة')
+                      : cardStatus === 'revoked'
+                      ? L('Revoked', 'Révoquée', 'ملغاة')
+                      : cardStatus === 'expired'
+                      ? L('Expired', 'Expirée', 'منتهية')
+                      : L('Draft', 'Brouillon', 'مسودة')}
+                  </span>
+                </div>
+
+                {lastCardEvent && (
+                  <div className="text-[11px] text-stone-500 dark:text-stone-400 truncate">
+                    {L('Last event', 'Dernier événement', 'آخر حدث')}: {lastCardEvent.type} ·{' '}
+                    {new Date(lastCardEvent.at).toLocaleDateString(isAr ? 'ar-DZ' : isEn ? 'en-US' : 'fr-FR')}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size={30}
+                    onClick={() => setDrawerCardSide((s) => (s === 'front' ? 'back' : 'front'))}
+                  >
+                    <FlipHorizontal2 className="w-3.5 h-3.5 mr-1" />
+                    {drawerCardSide === 'front'
+                      ? L('Show Back', 'Voir Verso', 'عرض الخلف')
+                      : L('Show Front', 'Voir Recto', 'عرض الأمام')}
+                  </Button>
+
+                  {issuedCard?.qrShortUrl && (
+                    <Button
+                      type="button"
+                      tone="soft"
+                      size={30}
+                      onClick={() => {
+                        try {
+                          void navigator.clipboard?.writeText(issuedCard.qrShortUrl || '');
+                        } catch (err) {
+                          void err;
+                        }
+                        setDrawerCardCopied(true);
+                        showToast({
+                          type: 'success',
+                          title: L('Card URL copied', 'Lien carte copié', 'تم نسخ الرابط'),
+                          message: issuedCard.qrShortUrl || '',
+                        });
+                        setTimeout(() => setDrawerCardCopied(false), 1800);
+                      }}
+                    >
+                      {drawerCardCopied ? (
+                        <Check className="w-3.5 h-3.5 mr-1" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 mr-1" />
+                      )}
+                      {L('Copy URL', 'Copier lien', 'نسخ الرابط')}
+                    </Button>
+                  )}
+
+                  {!issuedCard && (
+                    <Button
+                      type="button"
+                      tone="accent"
+                      size={30}
+                      disabled={isIssuingDrawerCard}
+                      onClick={() => {
+                        setIsIssuingDrawerCard(true);
+                        void issueClientCard({
+                          clientId: entityId,
+                          clientName: activeParty.displayName,
+                          vertical: sourceVertical,
+                          templateKey: cardBranding.defaultTemplateKey,
+                          brandHex: cardBranding.brandHex,
+                          displayName: cardBranding.displayName,
+                        })
+                          .then((created) => {
+                            showToast({
+                              type: 'success',
+                              title: L('Card Issued', 'Carte émise', 'تم إصدار البطاقة'),
+                              message: `#${created.cardNumber}`,
+                            });
+                          })
+                          .finally(() => setIsIssuingDrawerCard(false));
+                      }}
+                    >
+                      <QrCode className="w-3.5 h-3.5 mr-1" />
+                      {L('Issue Card', 'Émettre carte', 'إصدار بطاقة')}
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    tone={issuedCard ? 'accent' : 'soft'}
+                    size={30}
+                    onClick={() => setIsSmartPassOpen(true)}
+                  >
+                    <CreditCard className="w-3.5 h-3.5 mr-1" />
+                    {L('Card Studio & Export', 'Studio Carte & Export', 'استوديو البطاقة والتصدير')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {activeParty.lifecycleStage === 'churned' && (
           <div className="flex items-end gap-2">

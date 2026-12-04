@@ -64,6 +64,19 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
   const [serverResult, setServerResult] = useState<Awaited<
     ReturnType<typeof verifyAutoIdWithServer>
   > | null>(null);
+  const [cardResolveResult, setCardResolveResult] = useState<{
+    ok: boolean;
+    valid: boolean;
+    status?: string;
+    reason?: string;
+    card?: {
+      displayName?: string;
+      cardNumber?: string;
+      templateKey?: string;
+      status?: string;
+      validUntil?: string | null;
+    } | null;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -73,17 +86,36 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
   useEffect(() => {
     let active = true;
     setLoading(true);
-    verifyAutoIdWithServer(parsed.raw)
-      .then((res) => {
-        if (active) setServerResult(res);
+    if (parsed.format === 'atrium_card_short') {
+      fetch('/api/scan/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: 'qr', value: parsed.raw }),
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        .then((res) => res.json())
+        .then((data) => {
+          if (active) setCardResolveResult(data);
+        })
+        .catch((err) => {
+          void err;
+          if (active) setCardResolveResult({ ok: false, valid: false, status: 'not_found' });
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    } else {
+      verifyAutoIdWithServer(parsed.raw)
+        .then((res) => {
+          if (active) setServerResult(res);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }
     return () => {
       active = false;
     };
-  }, [parsed.raw]);
+  }, [parsed.format, parsed.raw]);
 
   const tokenType = serverResult?.payload?.t || parsed.tokenType || 'client';
   const typeMeta = TOKEN_TYPE_LABELS[tokenType] || TOKEN_TYPE_LABELS.client;
@@ -91,13 +123,26 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
     language === 'ar' ? typeMeta.ar : language === 'en' ? typeMeta.en : typeMeta.fr;
 
   const issuerName =
+    cardResolveResult?.card?.displayName ||
     serverResult?.payload?.n ||
     parsed.issuerName ||
     (language === 'ar' ? 'مؤسسة موثقة عبر Atrium' : language === 'en' ? 'Atrium Verified Issuer' : 'Établissement certifié Atrium');
 
-  const isSignedValid = Boolean(serverResult?.ok && serverResult?.valid && !serverResult?.expired);
-  const isExpired = Boolean(serverResult?.expired);
-  const isLegacyUnsigned = parsed.format !== 'atrium_v1_signed';
+  const isCardRevoked = Boolean(
+    parsed.format === 'atrium_card_short' &&
+      cardResolveResult &&
+      (cardResolveResult.status === 'revoked' || cardResolveResult.status === 'lost')
+  );
+  const isSignedValid =
+    parsed.format === 'atrium_card_short'
+      ? Boolean(cardResolveResult?.ok && cardResolveResult?.valid)
+      : Boolean(serverResult?.ok && serverResult?.valid && !serverResult?.expired);
+  const isExpired =
+    parsed.format === 'atrium_card_short'
+      ? cardResolveResult?.status === 'expired'
+      : Boolean(serverResult?.expired);
+  const isLegacyUnsigned =
+    parsed.format !== 'atrium_v1_signed' && parsed.format !== 'atrium_card_short';
 
   const issuedDate = (serverResult?.payload?.iat || parsed.issuedAt)
     ? new Date((serverResult?.payload?.iat || parsed.issuedAt)! * 1000).toLocaleString(
@@ -213,17 +258,27 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
                     : language === 'en'
                     ? 'Standard Identifier (Unsigned)'
                     : 'Identifiant standard (non signé HMAC)'
+                  : isCardRevoked
+                  ? language === 'ar'
+                    ? 'بطاقة ملغاة أو مفقودة'
+                    : language === 'en'
+                    ? 'Card Revoked or Lost'
+                    : 'Carte révoquée ou perdue'
                   : language === 'ar'
-                  ? 'توقيع غير صالح أو معدل'
-                  : language === 'en'
-                  ? 'Invalid or Tampered Signature'
-                  : 'Signature invalide ou altérée'}
+                    ? 'توقيع غير صالح أو معدل'
+                    : language === 'en'
+                    ? 'Invalid or Tampered Signature'
+                    : 'Signature invalide ou altérée'}
               </h1>
             </div>
           </div>
 
           <span className="shrink-0 text-[11px] font-mono uppercase px-2.5 py-1 rounded-md border border-black/10 dark:border-white/10 bg-white/80 dark:bg-black/20">
-            {parsed.format === 'atrium_v1_signed' ? 'HMAC-SHA256' : parsed.format.toUpperCase()}
+            {parsed.format === 'atrium_v1_signed'
+              ? 'HMAC-SHA256'
+              : parsed.format === 'atrium_card_short'
+              ? 'ATRIUM CARD'
+              : parsed.format.toUpperCase()}
           </span>
         </div>
 

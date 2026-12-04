@@ -25,7 +25,15 @@ export interface ScaleBarcodeData {
 
 export interface ParsedAutoIdToken {
   raw: string;
-  format: 'atrium_v1_signed' | 'atrium_legacy_mem' | 'atrium_client' | 'scale_ean13' | 'ean13' | 'rfid_hex' | 'code128';
+  format:
+    | 'atrium_v1_signed'
+    | 'atrium_card_short'
+    | 'atrium_legacy_mem'
+    | 'atrium_client'
+    | 'scale_ean13'
+    | 'ean13'
+    | 'rfid_hex'
+    | 'code128';
   tokenType?: 'client' | 'product' | 'lot' | 'parcel' | 'rx' | 'cert' | 'inv' | 'asset' | 'staff';
   businessId?: string;
   entityId?: string;
@@ -42,15 +50,24 @@ export interface ParsedAutoIdToken {
 export function extractAutoIdTokenFromInput(raw: string): string {
   const trimmed = (raw || '').trim();
   if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/?') || trimmed.startsWith('?')) {
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith('/?') ||
+    trimmed.startsWith('?') ||
+    trimmed.startsWith('/c/')
+  ) {
     try {
       const parsedUrl = new URL(trimmed, 'https://atrium.local');
       const qp = parsedUrl.searchParams.get('verify');
       if (qp && qp.trim()) {
         return qp.trim();
       }
-    } catch {
-      // ignore invalid URL syntax
+      const shortMatch = parsedUrl.pathname.match(/\/c\/([A-Za-z0-9_-]{4,64})\/?$/);
+      if (shortMatch && shortMatch[1]) {
+        return shortMatch[1].trim();
+      }
+    } catch (err) {
+      void err;
     }
   }
   return trimmed;
@@ -423,6 +440,16 @@ export function parseAtriumToken(raw: string): ParsedAutoIdToken {
     } catch {
       return { raw: trimmed, format: 'atrium_v1_signed', signature: sig, sourceUrl };
     }
+  }
+
+  if (/^[A-Z2-7]{26}$/i.test(trimmed) || (sourceUrl && /\/c\/[A-Za-z0-9_-]{4,64}/.test(sourceUrl))) {
+    return {
+      raw: trimmed.toUpperCase(),
+      format: 'atrium_card_short',
+      tokenType: 'client',
+      entityId: trimmed.toUpperCase(),
+      sourceUrl,
+    };
   }
 
   if (trimmed.startsWith('ATRIUM:MEM:')) {

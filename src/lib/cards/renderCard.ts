@@ -1,0 +1,395 @@
+import { resolveBrandColorForTemplate } from './colorEngine';
+import { formatCardNumberSpaced, generateCardBarcodeSvg } from './identifiers';
+import { getCardTemplateByKey } from './registry';
+import { ATRIUM_MARK_SYMBOL_SVG, CARD_TEMPLATE_ASSETS } from './templateAssets';
+import type {
+  CardLocale,
+  CardRenderInput,
+  CardRenderResult,
+  CardSlotBox,
+} from './types';
+
+const NFC_WAVE_SVG =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8.5a7.5 7.5 0 0 1 0 7"/><path d="M8.5 6.5a11 11 0 0 1 0 11"/><path d="M12 4.5a14.5 14.5 0 0 1 0 15"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>';
+
+const NFC_HINT_LABELS: Record<CardLocale, string> = {
+  fr: 'Approcher du lecteur',
+  en: 'Tap reader',
+  ar: 'مرر البطاقة',
+};
+
+const RETURN_TITLE_LABELS: Record<CardLocale, string> = {
+  fr: 'CARTE CLIENT · EN CAS DE PERTE',
+  en: 'CLIENT PASS · IF FOUND RETURN TO',
+  ar: 'بطاقة عميل · في حال الضياع تُعاد إلى',
+};
+
+export function escapeCardHtml(raw: string): string {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function hasArabicText(raw: string): boolean {
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(raw || '');
+}
+
+export function computeBusinessMonogram(businessName: string): string {
+  const clean = (businessName || 'AT').trim();
+  const words = clean.split(/[\s&·\-/]+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${Array.from(words[0])[0] || 'A'}${Array.from(words[1])[0] || 'T'}`.toUpperCase();
+  }
+  const chars = Array.from(clean.replace(/\s+/g, ''));
+  return ((chars[0] || 'A') + (chars[1] || chars[0] || 'T')).toUpperCase();
+}
+
+export function isSafeLogoUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return true;
+  }
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('/')) {
+    return true;
+  }
+  if (/^https:\/\/[^\s"'<>]+$/i.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Strips any unsafe scripts/events from QR or barcode SVG fragments before embedding.
+ */
+function sanitizeEmbeddedInlineSvg(rawSvg: string): string {
+  const input = (rawSvg || '').trim();
+  if (!input.toLowerCase().includes('<svg')) {
+    return '';
+  }
+  return input
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*')/gi, '');
+}
+
+function sanitizeInstanceNamespace(raw?: string): string {
+  const clean = (raw || 'c').replace(/[^a-zA-Z0-9_-]/g, '');
+  return clean || 'c';
+}
+
+function buildNamespacedOrnSvg(
+  templateKey: string,
+  instanceId: string,
+  extraClass = ''
+): string {
+  const asset = CARD_TEMPLATE_ASSETS[templateKey] || CARD_TEMPLATE_ASSETS['s1-roman'];
+  let defsXml = asset.defsXml;
+  let ornInner = asset.ornInner;
+
+  for (const defId of asset.defIds) {
+    const namespaced = `${instanceId}-${defId}`;
+    defsXml = defsXml.replace(new RegExp(`id="${defId}"`, 'g'), `id="${namespaced}"`);
+    ornInner = ornInner.replace(new RegExp(`url\\(#${defId}\\)`, 'g'), `url(#${namespaced})`);
+  }
+
+  const cls = extraClass ? `orn ${extraClass}` : 'orn';
+  return `<svg class="${cls}" viewBox="0 0 296 187" aria-hidden="true">${
+    defsXml ? `<defs>${defsXml}</defs>` : ''
+  }${ornInner}</svg>`;
+}
+
+export function fitClientNameForSlot(
+  clientName: string,
+  templateCssClass: string,
+  isRtl: boolean
+): { displayName: string; fontUnits: number; truncated: boolean } {
+  const normalized = (clientName || 'CLIENT ATRIUM').trim().replace(/\s+/g, ' ');
+  const maxWidthUnits =
+    templateCssClass === 'k-sw'
+      ? 92
+      : templateCssClass === 'k-bru'
+      ? 118
+      : 150;
+  const baseUnits = templateCssClass === 'k-sw' ? 15 : 17;
+  const minUnits = 12;
+
+  const glyphAdvanceFactor = isRtl ? 0.62 : 0.54;
+  const chars = Array.from(normalized);
+
+  let chosenUnits = baseUnits;
+  for (let size = baseUnits; size >= minUnits; size -= 1) {
+    const estimatedWidth = chars.length * size * glyphAdvanceFactor;
+    chosenUnits = size;
+    if (estimatedWidth <= maxWidthUnits) {
+      return { displayName: normalized, fontUnits: size, truncated: false };
+    }
+  }
+
+  const maxChars = Math.max(6, Math.floor(maxWidthUnits / (minUnits * glyphAdvanceFactor)) - 1);
+  if (chars.length <= maxChars) {
+    return { displayName: normalized, fontUnits: minUnits, truncated: false };
+  }
+  return {
+    displayName: `${chars.slice(0, maxChars).join('').trimEnd()}…`,
+    fontUnits: minUnits,
+    truncated: true,
+  };
+}
+
+export function fitBusinessNameForSlot(businessName: string): {
+  displayName: string;
+  truncated: boolean;
+} {
+  const clean = (businessName || 'ATRIUM').trim().replace(/\s+/g, ' ');
+  const chars = Array.from(clean);
+  if (chars.length <= 40) {
+    return { displayName: clean, truncated: false };
+  }
+  return {
+    displayName: `${chars.slice(0, 39).join('').trimEnd()}…`,
+    truncated: true,
+  };
+}
+
+/**
+ * Pure deterministic card renderer producing self-contained front or back HTML
+ * matching the 296x187 design-unit spec, locked elements, data-slot markers,
+ * per-card namespaced SVG <defs>, and OKLCH contrast adjustment.
+ */
+export function renderCard(input: CardRenderInput): CardRenderResult {
+  const template = getCardTemplateByKey(input.templateKey);
+  const contrast = resolveBrandColorForTemplate(input.brandHex, template);
+  const effectiveBrand = input.brandEffectiveHex || contrast.brandEffectiveHex;
+
+  const bizFit = fitBusinessNameForSlot(
+    input.businessName || template.defaultSampleBusinessName
+  );
+  const isRtl =
+    input.locale === 'ar' ||
+    hasArabicText(input.clientName) ||
+    hasArabicText(bizFit.displayName);
+
+  const clientFit = fitClientNameForSlot(
+    input.clientName || 'CLIENT',
+    template.cssClass,
+    isRtl
+  );
+
+  const safeLogoUrl = isSafeLogoUrl(input.logo?.url) ? input.logo!.url.trim() : '';
+  const hasLogo = Boolean(safeLogoUrl);
+  const monogram = escapeCardHtml(computeBusinessMonogram(bizFit.displayName));
+  const instanceNs = sanitizeInstanceNamespace(
+    input.instanceId || `${template.key}-${input.side}`
+  );
+
+  const safeBusinessHtml = escapeCardHtml(bizFit.displayName);
+  const safeClientNameHtml = escapeCardHtml(clientFit.displayName);
+  const safeKindHtml = escapeCardHtml(
+    (input.kindLabel || template.defaultSampleKind || 'CARTE CLIENT').trim().slice(0, 32)
+  );
+  const formattedNumber = formatCardNumberSpaced(input.clientNumber || '613000000001');
+  const safeClientNumberHtml = escapeCardHtml(formattedNumber);
+
+  const cssVarsStyle = [
+    `--brand:${effectiveBrand}`,
+    `--bd:${contrast.darkShadeHex}`,
+    `--bl:${contrast.lightTintHex}`,
+    `--bi:${contrast.textOnBrandHex}`,
+  ].join(';');
+
+  const rootAttrs = [
+    'class="atrium-card-root"',
+    `style="${cssVarsStyle}"`,
+    `data-template="${template.key}"`,
+    `data-version="${template.version}"`,
+    `data-side="${input.side}"`,
+    `data-logo="${hasLogo ? '1' : '0'}"`,
+    `data-logo-transparent="${input.logo?.hasTransparency ? '1' : '0'}"`,
+    `data-logo-engraved="${input.logo?.engraved ? '1' : '0'}"`,
+    `data-guides="${input.showGuides ? '1' : '0'}"`,
+    `data-bleed="${input.showBleed ? '1' : '0'}"`,
+  ].join(' ');
+
+  const logoTileHtml = `<div class="lt2" data-slot="logo">${
+    hasLogo
+      ? `<img src="${escapeCardHtml(safeLogoUrl)}" alt="" /><span>${monogram}</span>`
+      : `<span>${monogram}</span>`
+  }</div>`;
+
+  const atriumSignatureHtml = `<div class="by" data-slot="atrium-signature"><svg width="11" height="11" viewBox="0 0 44 44" aria-hidden="true">${ATRIUM_MARK_SYMBOL_SVG}<use href="#atrium-mk" fill="#E8643F"/></svg><span>by Atrium</span></div>`;
+
+  if (input.side === 'front') {
+    const ornSvg = buildNamespacedOrnSvg(template.key, instanceNs);
+    const qrSvg = sanitizeEmbeddedInlineSvg(input.qrSvg);
+    const dirAttr = isRtl ? ' dir="rtl"' : '';
+    const fontFamilyOverride = isRtl
+      ? ` style="--f:'${template.arabicFallbackFont}','Cairo','Noto Sans Arabic',sans-serif"`
+      : '';
+    const clientStyleAttr =
+      clientFit.fontUnits !== (template.cssClass === 'k-sw' ? 15 : 17)
+        ? ` style="font-size:${clientFit.fontUnits}px"`
+        : '';
+
+    const html = `<div ${rootAttrs}><article class="cd ${template.cssClass}"${dirAttr}${fontFamilyOverride}><div class="bg"></div>${ornSvg}<div class="hd2">${logoTileHtml}<span class="bn" data-slot="business-name">${safeBusinessHtml}</span></div><div class="nfc-slot" data-slot="nfc" data-fitted="${input.nfc?.fitted ? 'true' : 'false'}" title="${input.nfc?.fitted ? 'NFC Ready' : 'NFC Optional'}">${NFC_WAVE_SVG}</div><div class="qp" data-slot="qr"><i></i><i></i><i></i><i></i>${qrSvg}</div><div class="cl"><small data-slot="kind-label">${safeKindHtml}</small><b data-slot="client-name"${clientStyleAttr}>${safeClientNameHtml}</b><span data-slot="client-id">${safeClientNumberHtml}</span></div>${atriumSignatureHtml}</article></div>`;
+
+    return {
+      html,
+      template,
+      effectiveBrandHex: effectiveBrand,
+      brandWasAdjusted: contrast.wasAdjusted,
+      textOnBrandHex: contrast.textOnBrandHex,
+      clientNameFontUnits: clientFit.fontUnits,
+      clientNameTruncated: clientFit.truncated,
+      businessNameTruncated: bizFit.truncated,
+      isRtl,
+    };
+  }
+
+  // BACK SIDE
+  const ornBackSvg = buildNamespacedOrnSvg(template.key, `${instanceNs}-b`, 'orn-back');
+  const barcodeSvg =
+    sanitizeEmbeddedInlineSvg(input.barcodeSvg || '') ||
+    generateCardBarcodeSvg(input.clientNumber || '613000000001');
+  const dirAttr = isRtl ? ' dir="rtl"' : '';
+  const nfcHintLabel = escapeCardHtml(NFC_HINT_LABELS[input.locale] || NFC_HINT_LABELS.fr);
+  const returnTitle = escapeCardHtml(RETURN_TITLE_LABELS[input.locale] || RETURN_TITLE_LABELS.fr);
+  const cleanAddress = escapeCardHtml(
+    (input.returnAddress || 'Algérie · Service Client Atrium').trim().slice(0, 84)
+  );
+  const cleanPhone = escapeCardHtml((input.returnPhone || '+213 550 00 00 00').trim().slice(0, 32));
+  const validLine = input.validUntil
+    ? ` · ${escapeCardHtml(input.validUntil.slice(0, 16))}`
+    : '';
+
+  const html = `<div ${rootAttrs}><article class="cd cd-back ${template.cssClass}"${dirAttr}><div class="bg"></div>${ornBackSvg}<div class="back-scrim" aria-hidden="true"></div><div class="hd2-back">${logoTileHtml}<span class="bn" data-slot="business-name">${safeBusinessHtml}</span></div><div class="nfc-hint-slot" data-slot="nfc-hint" data-fitted="${input.nfc?.fitted ? 'true' : 'false'}">${NFC_WAVE_SVG}<span>${nfcHintLabel}</span></div><div class="return-info-slot" data-slot="return-info"><div class="ret-title">${returnTitle}${validLine}</div><div class="ret-line">${cleanAddress}</div><div class="ret-line">${cleanPhone}</div></div><div class="barcode-plate" data-slot="barcode">${barcodeSvg}<span class="bc-num">${safeClientNumberHtml}</span></div>${atriumSignatureHtml}</article></div>`;
+
+  return {
+    html,
+    template,
+    effectiveBrandHex: effectiveBrand,
+    brandWasAdjusted: contrast.wasAdjusted,
+    textOnBrandHex: contrast.textOnBrandHex,
+    clientNameFontUnits: clientFit.fontUnits,
+    clientNameTruncated: clientFit.truncated,
+    businessNameTruncated: bizFit.truncated,
+    isRtl,
+  };
+}
+
+/**
+ * Returns deterministic canonical slot bounding boxes in the 296x187 design-unit space
+ * matching `cardStyles.css` for automated collision & 4mm safe-zone verification across all 32 styles.
+ */
+export function computeCanonicalSlotBoxes(params: {
+  templateKey: string;
+  side: 'front' | 'back';
+  isRtl?: boolean;
+}): CardSlotBox[] {
+  const tpl = getCardTemplateByKey(params.templateKey);
+  const isRtl = Boolean(params.isRtl);
+
+  if (params.side === 'back') {
+    const logoBox: CardSlotBox = isRtl
+      ? { slot: 'logo', x: 296 - 14 - 26, y: 14, width: 26, height: 26 }
+      : { slot: 'logo', x: 14, y: 14, width: 26, height: 26 };
+    const bizBox: CardSlotBox = isRtl
+      ? { slot: 'business-name', x: 296 - 14 - 26 - 7 - 136, y: 15, width: 136, height: 24 }
+      : { slot: 'business-name', x: 47, y: 15, width: 136, height: 24 };
+    const nfcHintBox: CardSlotBox = isRtl
+      ? { slot: 'nfc-hint', x: 14, y: 14, width: 90, height: 24 }
+      : { slot: 'nfc-hint', x: 296 - 14 - 90, y: 14, width: 90, height: 24 };
+
+    return [
+      logoBox,
+      bizBox,
+      nfcHintBox,
+      { slot: 'return-info', x: 14, y: 50, width: 268, height: 50 },
+      { slot: 'barcode', x: 48, y: 112, width: 200, height: 40 },
+      { slot: 'atrium-signature', x: 234, y: 168, width: 54, height: 12, lockedEdgeExempt: true },
+    ];
+  }
+
+  // Front side slot coordinates match cardStyles.css rules
+  const hdTop =
+    tpl.cssClass === 'k-egy'
+      ? 23
+      : tpl.cssClass === 'k-ind' || tpl.cssClass === 'k-aur'
+      ? 17
+      : tpl.cssClass === 'k-met'
+      ? 16
+      : tpl.cssClass === 'k-acr'
+      ? 15
+      : 14;
+  const hdLeft =
+    tpl.cssClass === 'k-bau' || tpl.cssClass === 'k-jp'
+      ? 22
+      : tpl.cssClass === 'k-dec' || tpl.cssClass === 'k-fut'
+      ? 20
+      : tpl.cssClass === 'k-aur'
+      ? 18
+      : 14;
+
+  const isSwiss = tpl.cssClass === 'k-sw';
+  const clBottom =
+    tpl.cssClass === 'k-bp'
+      ? 52
+      : tpl.cssClass === 'k-dc'
+      ? 36
+      : tpl.cssClass === 'k-bau' || tpl.cssClass === 'k-ds'
+      ? 30
+      : tpl.cssClass === 'k-nou' || tpl.cssClass === 'k-acr'
+      ? 26
+      : 28;
+  const clLeft =
+    tpl.cssClass === 'k-bau' || tpl.cssClass === 'k-jp'
+      ? 22
+      : tpl.cssClass === 'k-dec' || tpl.cssClass === 'k-fut'
+      ? 20
+      : tpl.cssClass === 'k-aur'
+      ? 18
+      : tpl.cssClass === 'k-ds'
+      ? 16
+      : 14;
+  const clMaxW = isSwiss ? 92 : tpl.cssClass === 'k-bru' ? 118 : 150;
+
+  let logoBox: CardSlotBox;
+  let bizBox: CardSlotBox;
+  let clX: number;
+
+  if (isSwiss) {
+    logoBox = isRtl
+      ? { slot: 'logo', x: 14 + 92 - 26, y: hdTop, width: 26, height: 26 }
+      : { slot: 'logo', x: 14, y: hdTop, width: 26, height: 26 };
+    bizBox = { slot: 'business-name', x: 14, y: hdTop + 31, width: 92, height: 24 };
+    clX = 14;
+  } else if (isRtl) {
+    // right: 118 -> block occupies [14..178]
+    logoBox = { slot: 'logo', x: 178 - 26, y: hdTop, width: 26, height: 26 };
+    bizBox = { slot: 'business-name', x: 14, y: hdTop, width: 131, height: 26 };
+    clX = 178 - clMaxW;
+  } else {
+    logoBox = { slot: 'logo', x: hdLeft, y: hdTop, width: 26, height: 26 };
+    const bizX = hdLeft + 26 + 7;
+    const bizW = Math.min(133, 180 - bizX);
+    bizBox = { slot: 'business-name', x: bizX, y: hdTop, width: bizW, height: 26 };
+    clX = clLeft;
+  }
+
+  const clTop = 187 - clBottom - 36; // total .cl block (~36u tall)
+
+  return [
+    logoBox,
+    bizBox,
+    { slot: 'nfc', x: 262, y: 8, width: 20, height: 18, lockedEdgeExempt: true },
+    { slot: 'qr', x: 186, y: 30, width: 96, height: 96 },
+    { slot: 'kind-label', x: clX, y: clTop, width: clMaxW, height: 8 },
+    { slot: 'client-name', x: clX, y: clTop + 10, width: clMaxW, height: 18 },
+    { slot: 'client-id', x: clX, y: clTop + 29, width: clMaxW, height: 8 },
+    { slot: 'atrium-signature', x: 234, y: 168, width: 54, height: 12, lockedEdgeExempt: true },
+  ];
+}

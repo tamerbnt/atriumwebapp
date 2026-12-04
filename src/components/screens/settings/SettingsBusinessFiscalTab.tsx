@@ -46,6 +46,10 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 
+const CardBrandingDefaultsPod = React.lazy(() =>
+  import('./CardBrandingDefaultsPod').then((m) => ({ default: m.CardBrandingDefaultsPod }))
+);
+
 interface SettingsBusinessFiscalTabProps {
   focusSection?: string | null;
   onClearFocus?: () => void;
@@ -469,6 +473,17 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           </div>
         </div>
       </form>
+
+      {/* Card 1B: Default Branded Client Card Studio (Lazy-loaded 32 templates) */}
+      <React.Suspense
+        fallback={
+          <div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">
+            Chargement du studio cartes clients…
+          </div>
+        }
+      >
+        <CardBrandingDefaultsPod canEdit={canEdit} />
+      </React.Suspense>
 
       {/* Card 2 & 3 Combined Save Form: Fiscal IDs + Category Operational Parameters */}
       <form onSubmit={handleSaveFiscalAndRules} className="flex flex-col gap-[var(--pod-gap,16px)]">

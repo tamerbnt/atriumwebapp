@@ -1,0 +1,644 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BookmarkPlus,
+  Check,
+  CreditCard,
+  Eye,
+  FlipHorizontal2,
+  ImagePlus,
+  Palette,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import {
+  ARTBOARD_BRAND_SWATCHES,
+  CARD_TEMPLATE_REGISTRY,
+  DEFAULT_ATRIUM_BRAND_HEX,
+  getCardTemplateByKey,
+  getSuggestedTemplateForVertical,
+  normalizeHex,
+  processUploadedLogoFile,
+  resolveBrandColorForTemplate,
+  type CardLocale,
+} from '../../../lib/cards';
+import {
+  selectCurrentBusinessFromState,
+  selectCurrentCardBrandingFromState,
+  shallowEqualObjects,
+  showToast,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../../services/store';
+import { AtriumButton } from '../../ui/AtriumButton';
+import { LabelInput } from '../../ui/LabelInput';
+import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { CardCanvasPreview, type CardCanvasPreviewHandle } from '../../common/cards/CardCanvasPreview';
+
+interface CardBrandingDefaultsPodProps {
+  canEdit: boolean;
+}
+
+export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = ({ canEdit }) => {
+  const { currentBusiness, branding, language } = useAtriumSelector(
+    (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
+      branding: selectCurrentCardBrandingFromState(s),
+      language: s.language,
+    }),
+    shallowEqualObjects
+  );
+  const { updateBusinessCardBranding } = useAtriumActions();
+
+  const isAr = language === 'ar';
+  const isEn = language === 'en';
+  const locale: CardLocale = isAr ? 'ar' : isEn ? 'en' : 'fr';
+  const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+
+  const [seriesTab, setSeriesTab] = useState<1 | 2>(() => {
+    const cur = getCardTemplateByKey(branding.defaultTemplateKey);
+    return cur.series;
+  });
+  const [templateKey, setTemplateKey] = useState<string>(branding.defaultTemplateKey);
+  const [brandHex, setBrandHex] = useState<string>(branding.brandHex || DEFAULT_ATRIUM_BRAND_HEX);
+  const [hexInput, setHexInput] = useState<string>(branding.brandHex || DEFAULT_ATRIUM_BRAND_HEX);
+  const [displayName, setDisplayName] = useState<string>(branding.displayName);
+  const [returnAddress, setReturnAddress] = useState<string>(branding.returnAddress || '');
+  const [returnPhone, setReturnPhone] = useState<string>(branding.returnPhone || '');
+  const [logoUrl, setLogoUrl] = useState<string>(branding.logoUrl || '');
+  const [logoHasTransparency, setLogoHasTransparency] = useState<boolean>(
+    Boolean(branding.logoHasTransparency)
+  );
+  const [logoEngraved, setLogoEngraved] = useState<boolean>(Boolean(branding.logoEngraved));
+  const [savedPalettes, setSavedPalettes] = useState(branding.savedPalettes || []);
+  const [paletteNameDraft, setPaletteNameDraft] = useState('');
+  const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front');
+  const [showGuides, setShowGuides] = useState(false);
+  const [rtlPreview, setRtlPreview] = useState(isAr);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
+  const logoFileRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<CardCanvasPreviewHandle>(null);
+
+  const suggestedTpl = useMemo(
+    () => getSuggestedTemplateForVertical(currentBusiness.category),
+    [currentBusiness.category]
+  );
+  const activeTemplate = useMemo(() => getCardTemplateByKey(templateKey), [templateKey]);
+  const contrastEval = useMemo(
+    () => resolveBrandColorForTemplate(brandHex, activeTemplate),
+    [brandHex, activeTemplate]
+  );
+  const visibleTemplates = useMemo(
+    () => CARD_TEMPLATE_REGISTRY.filter((t) => t.series === seriesTab),
+    [seriesTab]
+  );
+
+  const handleScrubPicker = (nextRaw: string) => {
+    const clean = normalizeHex(nextRaw, brandHex);
+    previewRef.current?.scrubBrandColor(clean);
+    setHexInput(clean);
+  };
+
+  const handleCommitHex = (nextRaw: string) => {
+    const clean = normalizeHex(nextRaw, brandHex);
+    setBrandHex(clean);
+    setHexInput(clean);
+  };
+
+  const handleLogoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLogoError(null);
+    setIsUploadingLogo(true);
+    try {
+      const res = await processUploadedLogoFile(file);
+      if (!res.ok || !res.dataUrl) {
+        setLogoError(res.error || L('Invalid logo file.', 'Logo invalide.', 'ملف شعار غير صالح.'));
+        return;
+      }
+      setLogoUrl(res.dataUrl);
+      setLogoHasTransparency(Boolean(res.hasTransparency));
+      showToast({
+        type: 'success',
+        title: L('Card Logo Ready', 'Logo carte prêt', 'شعار البطاقة جاهز'),
+        message: L(
+          'Sanitized & cropped automatically.',
+          'Nettoyé et recadré automatiquement.',
+          'تمت معالجة الشعار بنجاح.'
+        ),
+      });
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  };
+
+  const handleSavePalette = () => {
+    const label = (paletteNameDraft || activeTemplate.nameFr).trim().slice(0, 28);
+    const next = [
+      { id: `pal_${Date.now()}`, name: label, hex: brandHex },
+      ...savedPalettes.filter((p) => p.hex.toUpperCase() !== brandHex.toUpperCase()),
+    ].slice(0, 8);
+    setSavedPalettes(next);
+    setPaletteNameDraft('');
+    updateBusinessCardBranding({ savedPalettes: next });
+  };
+
+  const handleSaveDefaults = () => {
+    const saved = updateBusinessCardBranding({
+      defaultTemplateKey: templateKey,
+      brandHex,
+      displayName: displayName.trim().slice(0, 40) || currentBusiness.displayName || currentBusiness.name,
+      returnAddress: returnAddress.trim(),
+      returnPhone: returnPhone.trim(),
+      logoUrl,
+      logoHasTransparency,
+      logoEngraved,
+      savedPalettes,
+      proofAcknowledgedAt: new Date().toISOString(),
+    });
+    if (saved) {
+      showToast({
+        type: 'success',
+        title: L('Card Branding Saved', 'Charte carte enregistrée', 'تم حفظ تصميم البطاقة'),
+        message: `${activeTemplate.nameFr} · ${contrastEval.brandEffectiveHex}`,
+      });
+    }
+  };
+
+  return (
+    <div className="sq-elev-card">
+      <div
+        data-sq="panel"
+        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
+          <div className="flex items-center gap-[var(--card-head-gap,12px)]">
+            <div
+              data-sq="tile"
+              data-sq-border="none"
+              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
+            >
+              <CreditCard size={20} strokeWidth={1.5} />
+            </div>
+            <div className="flex flex-col gap-[var(--s1,4px)]">
+              <h3 className="t-pod text-[var(--text-1)]">
+                {L(
+                  'Client Card Studio · 32 Branded Templates',
+                  'Cartes Clients · 32 Modèles & Charte par défaut',
+                  'بطاقات العملاء · 32 قالباً والهوية الافتراضية'
+                )}
+              </h3>
+              <p className="t-cap text-[var(--text-2)]">
+                {L(
+                  `Suggested for ${currentBusiness.category}: ${suggestedTpl.name}. You may freely choose any of the 32 templates.`,
+                  `Suggestion pour votre activité : ${suggestedTpl.nameFr}. Tous les 32 modèles restent librement sélectionnables.`,
+                  `المقترح لنشاطك: ${suggestedTpl.nameAr}. يمكنك اختيار أي من الـ 32 قالباً بحرية.`
+                )}
+              </p>
+            </div>
+          </div>
+          {canEdit && (
+            <AtriumButton
+              type="button"
+              size="sm"
+              onClick={handleSaveDefaults}
+              icon={<Save size={15} strokeWidth={1.5} />}
+            >
+              {L('Save Card Defaults', 'Enregistrer charte', 'حفظ التصميم')}
+            </AtriumButton>
+          )}
+        </div>
+
+        <div
+          data-sq="card"
+          className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] grid grid-cols-1 xl:grid-cols-12 gap-5"
+        >
+          {/* Left column: Template Picker + Color + Logo + Display Info */}
+          <div className="xl:col-span-7 space-y-5">
+            {/* Series Switch & 32-Card Lazy Gallery */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="t-small font-semibold text-[var(--text-1)]">
+                  {L('1. Select Default Template (32 styles)', '1. Choisir un modèle (32 styles)', '1. اختر القالب الافتراضي (32 نمطاً)')}
+                </div>
+                <div className="inline-flex rounded-xl bg-[#F3EDE7] dark:bg-[#191716] p-1 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSeriesTab(1)}
+                    className={`px-3 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
+                      seriesTab === 1
+                        ? 'bg-white dark:bg-[#2B2825] text-[var(--text-1)] shadow-xs'
+                        : 'text-[var(--text-2)]'
+                    }`}
+                  >
+                    {L('Series 1 · Verticals (16)', 'Série 1 · Métiers (16)', 'السلسلة 1 · المهن (16)')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSeriesTab(2)}
+                    className={`px-3 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
+                      seriesTab === 2
+                        ? 'bg-white dark:bg-[#2B2825] text-[var(--text-1)] shadow-xs'
+                        : 'text-[var(--text-2)]'
+                    }`}
+                  >
+                    {L('Series 2 · Universal Art (16)', 'Série 2 · Universels (16)', 'السلسلة 2 · فنون عامة (16)')}
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-[340px] overflow-y-auto pr-1"
+                style={{ contentVisibility: 'auto' }}
+              >
+                {visibleTemplates.map((tpl) => {
+                  const selected = tpl.key === templateKey;
+                  const isSuggested = tpl.key === suggestedTpl.key;
+                  return (
+                    <button
+                      key={tpl.key}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => setTemplateKey(tpl.key)}
+                      className={`group text-left rounded-xl p-2 border transition-all cursor-pointer ${
+                        selected
+                          ? 'border-[var(--atr-acc,#E8643F)] bg-[#FDF4F0] dark:bg-[#2E201C] ring-1 ring-[var(--atr-acc,#E8643F)]'
+                          : 'border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#1C1A18] hover:border-stone-400'
+                      }`}
+                    >
+                      <div className="flex justify-center overflow-hidden rounded-lg mb-1.5">
+                        <CardCanvasPreview
+                          templateKey={tpl.key}
+                          side="front"
+                          brandHex={brandHex}
+                          logoUrl={logoUrl || undefined}
+                          logoHasTransparency={logoHasTransparency}
+                          logoEngraved={logoEngraved}
+                          businessName={displayName || tpl.defaultSampleBusinessName}
+                          clientName="AMIRA CHERIF"
+                          cardNumber="613000100201"
+                          kindLabel={tpl.defaultSampleKind}
+                          qrPayload="https://atrium.dz/c/PREVIEW"
+                          locale={locale}
+                          widthPx={136}
+                          lazy={true}
+                          instanceId={`set-${tpl.key}`}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="t-cap font-semibold truncate text-[var(--text-1)]">
+                          {isAr ? tpl.nameAr : isEn ? tpl.name : tpl.nameFr}
+                        </span>
+                        {isSuggested && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[9px] font-bold shrink-0">
+                            {L('Suggested', 'Suggéré', 'مقترح')}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Brand Color Studio */}
+            <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="t-small font-semibold flex items-center gap-1.5 text-[var(--text-1)]">
+                  <Palette size={15} className="text-[var(--atr-acc,#E8643F)]" />
+                  {L('2. Brand Color & Readability Guard', '2. Couleur de marque & Lisibilité', '2. لون العلامة والتباين')}
+                </div>
+                <button
+                  type="button"
+                  disabled={!canEdit}
+                  onClick={() => handleCommitHex(DEFAULT_ATRIUM_BRAND_HEX)}
+                  className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer"
+                >
+                  <RotateCcw size={12} />
+                  {L('Reset Atrium Orange', 'Orange Atrium', 'البرتقالي الافتراضي')}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {ARTBOARD_BRAND_SWATCHES.map((sw) => {
+                  const active = sw.hex.toUpperCase() === brandHex.toUpperCase();
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => handleCommitHex(sw.hex)}
+                      title={isEn ? sw.name : sw.nameFr}
+                      className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer flex items-center justify-center ${
+                        active ? 'scale-110 border-stone-900 dark:border-white' : 'border-black/15'
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    >
+                      {active && <Check size={12} className="text-white drop-shadow" />}
+                    </button>
+                  );
+                })}
+
+                <input
+                  type="color"
+                  aria-label={L('Pick custom brand color', 'Sélecteur de couleur', 'اختيار لون مخصص')}
+                  disabled={!canEdit}
+                  value={brandHex}
+                  onInput={(e) => handleScrubPicker((e.target as HTMLInputElement).value)}
+                  onChange={(e) => handleCommitHex(e.target.value)}
+                  className="w-9 h-7 rounded border border-[var(--atr-divider)] cursor-pointer bg-transparent p-0"
+                />
+
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={hexInput}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setHexInput(v);
+                    if (/^#?[0-9a-fA-F]{6}$/.test(v.trim())) {
+                      handleCommitHex(v);
+                    }
+                  }}
+                  onBlur={() => handleCommitHex(hexInput)}
+                  maxLength={7}
+                  aria-label="Brand Hex"
+                  className="w-24 px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#191716] font-mono t-cap uppercase"
+                />
+
+                <span
+                  className="px-2.5 py-1 rounded-full t-cap font-semibold border border-black/10"
+                  style={{
+                    backgroundColor: contrastEval.brandEffectiveHex,
+                    color: contrastEval.textOnBrandHex,
+                  }}
+                >
+                  {L('Text on color', 'Texte sur la couleur', 'النص على اللون')} · {contrastEval.onBrandContrast.toFixed(1)}:1 ({contrastEval.onBrandGrade})
+                </span>
+              </div>
+
+              {contrastEval.wasAdjusted && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 t-cap text-amber-900 dark:text-amber-200">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Sparkles size={13} />
+                    {L(
+                      `Color adjusted for readability on ${activeTemplate.name}`,
+                      `Couleur ajustée pour la lisibilité sur ${activeTemplate.nameFr}`,
+                      `تم تعديل درجة اللون تلقائياً لوضوح القراءة`
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono">
+                    <span className="w-3.5 h-3.5 rounded border border-black/20" style={{ backgroundColor: contrastEval.brandHex }} />
+                    {contrastEval.brandHex} →
+                    <span className="w-3.5 h-3.5 rounded border border-black/20" style={{ backgroundColor: contrastEval.brandEffectiveHex }} />
+                    {contrastEval.brandEffectiveHex}
+                  </span>
+                </div>
+              )}
+
+              {/* Saved tenant palettes */}
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={paletteNameDraft}
+                  onChange={(e) => setPaletteNameDraft(e.target.value)}
+                  placeholder={L('Palette name (optional)', 'Nom de palette (optionnel)', 'اسم اللوحة (اختياري)')}
+                  className="px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#191716] t-cap w-44"
+                />
+                {canEdit && (
+                  <AtriumButton
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleSavePalette}
+                    icon={<BookmarkPlus size={13} />}
+                  >
+                    {L('Save Palette', 'Mémoriser', 'حفظ اللون')}
+                  </AtriumButton>
+                )}
+                {savedPalettes.map((pal) => (
+                  <span
+                    key={pal.id}
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-cap"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleCommitHex(pal.hex)}
+                      className="inline-flex items-center gap-1 cursor-pointer font-medium"
+                    >
+                      <span className="w-3 h-3 rounded-full border border-black/15" style={{ backgroundColor: pal.hex }} />
+                      {pal.name}
+                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = savedPalettes.filter((p) => p.id !== pal.id);
+                          setSavedPalettes(next);
+                          updateBusinessCardBranding({ savedPalettes: next });
+                        }}
+                        className="text-black/45 hover:text-rose-600 cursor-pointer"
+                        aria-label={`Delete palette ${pal.name}`}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Logo Upload & Business Display Text */}
+            <div className="pt-3 border-t border-[var(--atr-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <LabelInput
+                label={L('Business Name on Card (max 40 chars)', 'Nom affiché sur la carte (max 40)', 'اسم المنشأة على البطاقة (40 حرف)')}
+                value={displayName}
+                disabled={!canEdit}
+                onChange={(val) => setDisplayName(val.slice(0, 40))}
+              />
+              <LabelInput
+                label={L('Back Return Phone', 'Téléphone verso (perte)', 'هاتف الإرجاع في الخلف')}
+                value={returnPhone}
+                disabled={!canEdit}
+                onChange={setReturnPhone}
+                placeholder="+213 550 00 00 00"
+              />
+              <div className="sm:col-span-2">
+                <LabelInput
+                  label={L('Back Return Address', 'Adresse de retour (verso)', 'عنوان الإرجاع في الخلف')}
+                  value={returnAddress}
+                  disabled={!canEdit}
+                  onChange={setReturnAddress}
+                  placeholder="14 Rue Didouche Mourad, Alger"
+                />
+              </div>
+
+              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F7F3EE] dark:bg-[#191716]">
+                <div className="space-y-0.5">
+                  <div className="t-small font-semibold">
+                    {L('Card Logo (PNG / JPG / WebP / SVG ≤ 1.5 MB)', 'Logo carte (PNG / JPG / WebP / SVG ≤ 1,5 Mo)', 'شعار البطاقة (PNG / JPG / WebP / SVG)')}
+                  </div>
+                  <div className="t-cap text-[var(--text-2)]">
+                    {L(
+                      'Falls back to 2-letter monogram if omitted. Animated rasters rejected.',
+                      'Monogramme 2 lettres automatique si absent. GIF/APNG bloqués.',
+                      'يتحول تلقائياً إلى أحرف مختصرة عند عدم الرفع.'
+                    )}
+                  </div>
+                  {logoError && (
+                    <div className="t-cap text-rose-600 font-medium flex items-center gap-1 pt-0.5">
+                      <AlertTriangle size={12} />
+                      {logoError}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={logoFileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleLogoPicked}
+                    className="hidden"
+                  />
+                  {canEdit && (
+                    <AtriumButton
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={isUploadingLogo}
+                      onClick={() => logoFileRef.current?.click()}
+                      icon={<ImagePlus size={14} />}
+                    >
+                      {isUploadingLogo
+                        ? L('Validating…', 'Validation…', 'جارٍ الفحص…')
+                        : L('Upload Logo', 'Importer Logo', 'رفع شعار')}
+                    </AtriumButton>
+                  )}
+                  {logoUrl && canEdit && (
+                    <AtriumButton
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setLogoUrl('');
+                        setLogoError(null);
+                      }}
+                      icon={<Trash2 size={14} />}
+                    >
+                      {L('Monogram', 'Monogramme', 'إزالة')}
+                    </AtriumButton>
+                  )}
+                </div>
+                {logoUrl && (
+                  <div className="w-full flex items-center justify-between pt-2 border-t border-[var(--atr-divider)]">
+                    <span className="t-cap text-[var(--text-2)]">
+                      {L('Monochrome engraved effect on textured/metal styles', 'Effet gravé monochrome sur styles texturés/métal', 'تأثير حفر أحادي اللون على القوالب المعدنية')}
+                    </span>
+                    <LiveSwitch
+                      checked={logoEngraved}
+                      disabled={!canEdit}
+                      aria-label="Monochrome engraved logo"
+                      onCheckedChange={setLogoEngraved}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right column: Live Interactive Front/Back Preview + Proof Notice */}
+          <div className="xl:col-span-5 flex flex-col justify-between gap-4 p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)]">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="t-small font-semibold text-[var(--text-1)]">
+                    {activeTemplate.nameFr} · <span className="t-cap text-[var(--text-2)]">{activeTemplate.era}</span>
+                  </div>
+                  <div className="t-cap text-[var(--text-2)]">{activeTemplate.material}</div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewSide((s) => (s === 'front' ? 'back' : 'front'))}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#2B2825] border border-[var(--atr-divider)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <FlipHorizontal2 size={13} />
+                    {previewSide === 'front' ? L('Back', 'Verso', 'الخلف') : L('Front', 'Recto', 'الأمام')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowGuides((g) => !g)}
+                    className={`px-2.5 py-1 rounded-lg border t-cap font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                      showGuides
+                        ? 'bg-pink-50 border-pink-400 text-pink-700'
+                        : 'bg-white dark:bg-[#2B2825] border-[var(--atr-divider)]'
+                    }`}
+                  >
+                    <Eye size={13} />
+                    {L('4mm Safe Zone', 'Zone 4mm', 'منطقة الأمان')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRtlPreview((r) => !r)}
+                    className={`px-2 py-1 rounded-lg border t-cap font-semibold cursor-pointer ${
+                      rtlPreview
+                        ? 'bg-stone-900 text-white border-stone-900'
+                        : 'bg-white dark:bg-[#2B2825] border-[var(--atr-divider)]'
+                    }`}
+                  >
+                    {rtlPreview ? 'AR/RTL' : 'FR/LTR'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-center py-3">
+                <CardCanvasPreview
+                  ref={previewRef}
+                  templateKey={templateKey}
+                  side={previewSide}
+                  brandHex={brandHex}
+                  logoUrl={logoUrl || undefined}
+                  logoHasTransparency={logoHasTransparency}
+                  logoEngraved={logoEngraved}
+                  businessName={displayName || currentBusiness.displayName || currentBusiness.name}
+                  clientName={rtlPreview ? 'أميرة شريف' : 'AMIRA CHERIF'}
+                  cardNumber="613000100201"
+                  kindLabel={activeTemplate.defaultSampleKind}
+                  qrPayload="https://atrium.dz/c/ATRIUM7482SAMPLE"
+                  returnAddress={returnAddress || currentBusiness.address}
+                  returnPhone={returnPhone || currentBusiness.phone}
+                  nfcFitted={true}
+                  locale={rtlPreview ? 'ar' : 'fr'}
+                  showGuides={showGuides}
+                  showBleed={showGuides}
+                  widthPx={296}
+                  instanceId={`settings-main-${previewSide}`}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/85 dark:bg-[#22201E] p-3 border border-[var(--atr-divider)] t-cap text-[var(--text-2)] space-y-1">
+              <div className="font-semibold text-[var(--text-1)]">
+                {L('Screen vs Print Color Notice', 'Notice d’épreuve écran / impression', 'ملاحظة تطابق الألوان')}
+              </div>
+              <p className="m-0 leading-relaxed">
+                {L(
+                  'Screen preview (RGB) may differ slightly from physical PVC printing (CMYK). A test print proof is recommended before ordering bulk PVC/NFC cards.',
+                  "Le rendu à l'écran (RVB) peut différer légèrement de l'impression (CMJN). Un essai d'impression est conseillé.",
+                  'قد يختلف عرض الشاشة (RGB) قليلاً عن الطباعة (CMYK). يُنصح بإجراء تجربة طباعة أولية.'
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -13,6 +13,7 @@ export default defineConfig({
       'src/atrium/components/EmptyState/EmptyState.test.tsx',
       'src/lib/supabase/__tests__/**/*.test.ts',
       'src/utils/__tests__/**/*.test.{ts,tsx}',
+      'src/lib/cards/__tests__/**/*.test.{ts,tsx}',
     ],
   },
   resolve: {

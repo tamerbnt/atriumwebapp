@@ -6576,6 +6576,8 @@ export interface CategorySpecificSettings {
   waterQuotaM3PerHa?: number;
   onilMilkPricePerLiterDzd?: number;
   onilSubsidyPerLiterDzd?: number;
+  // Universal Client Card Branding Defaults (32-template Card Studio)
+  cardBranding?: import('../lib/cards/types').TenantCardBrandingConfig;
 }
 
 export interface HomeSetupState {
