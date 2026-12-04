@@ -241,7 +241,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   const [activeTab, setActiveTab] = useState<'register' | 'parked' | 'floor_kds' | 'receipt_settings' | 'inventory'>(initialTab);
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.activeTab;
-  const subRoleTransition = useTabTransition(activePosSubRole, { kind: 'segment' });
+  const subRoleTransition = useTabTransition(activePosSubRole, { kind: 'segmented' });
   const displaySubRole = subRoleTransition.activeTab;
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
@@ -266,7 +266,7 @@ export const PosRegisterView: React.FC<{ initialTab?: 'register' | 'parked' | 'f
   const [orderDiscountValue, setOrderDiscountValue] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 

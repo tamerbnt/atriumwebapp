@@ -185,7 +185,7 @@ export const PosFinanceView: React.FC = () => {
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('date');

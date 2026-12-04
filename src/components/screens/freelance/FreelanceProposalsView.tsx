@@ -1567,8 +1567,6 @@ export const FreelanceProposalsView: React.FC = () => {
           );
         }}
       />
-        </>
-      )}
 
       {/* Draft Proposal Modal */}
       <KineticModalShell

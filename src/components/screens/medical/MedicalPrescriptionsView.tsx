@@ -1452,8 +1452,6 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               </div>
             )}
           />
-        </>
-      )}
 
       <MedicalOrdonnancePersonalizerModal
         isOpen={isPersonalizerOpen}

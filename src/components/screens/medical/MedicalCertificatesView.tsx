@@ -37,7 +37,10 @@ import { MedicalCertificateRecord } from '../../../types';
 import { computeArretDeTravailSchedule } from '../../../utils/medicalDepth';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -94,6 +97,8 @@ export const MedicalCertificatesView: React.FC<any> = () => {
   const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('issueDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
@@ -622,18 +627,28 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedCertificates}
           keyExtractor={(c) => c.id}
-          viewMode={viewMode === 'grid' ? 'grid' : 'list'}
-          defaultViewMode={viewMode === 'grid' ? 'grid' : 'list'}
+          viewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
+          defaultViewMode={displayViewMode === 'grid' ? 'grid' : 'list'}
           columns={columns}
           sortBy={sortBy}
           sortDirection={sortDir}
@@ -708,6 +723,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

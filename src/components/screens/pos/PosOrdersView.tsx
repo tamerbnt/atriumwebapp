@@ -163,7 +163,7 @@ export const PosOrdersView: React.FC = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [sortBy, setSortBy] = useState<string>('date');

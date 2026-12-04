@@ -55,7 +55,7 @@ import {
   SkeletonCardGrid,
 } from '../../ui/skeleton/StructuralSkeletons';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { TasksTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { LabelInput } from '../../ui/LabelInput';
@@ -81,9 +81,20 @@ import {
 } from '../../../utils/categoryContextRegistry';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../../utils/staffRules';
 import type { RolePermissionState } from '../../../utils/routePermissions';
-import { TaskSlideOverInspector } from './TaskSlideOverInspector';
-import { RoutineConfigModal } from './RoutineConfigModal';
-import { TaskCalendarPod } from './TaskCalendarPod';
+
+const loadTaskSlideOverInspector = () => import('./TaskSlideOverInspector');
+const loadRoutineConfigModal = () => import('./RoutineConfigModal');
+const loadTaskCalendarPod = () => import('./TaskCalendarPod');
+
+const TaskSlideOverInspector = React.lazy(() =>
+  loadTaskSlideOverInspector().then((m) => ({ default: m.TaskSlideOverInspector }))
+);
+const RoutineConfigModal = React.lazy(() =>
+  loadRoutineConfigModal().then((m) => ({ default: m.RoutineConfigModal }))
+);
+const TaskCalendarPod = React.lazy(() =>
+  loadTaskCalendarPod().then((m) => ({ default: m.TaskCalendarPod }))
+);
 import type {
   AtriumTask,
   AutomationRule,
@@ -253,6 +264,7 @@ export const TasksWorkspace: React.FC = () => {
 
   // Automation stage state
   const [ruleSearch, setRuleSearch] = useState('');
+  const deferredRuleSearch = useDeferredValue(ruleSearch);
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'All' | 'Enabled' | 'Paused'>('All');
   const [ruleViewMode, setRuleViewMode] = useState<'list' | 'grid'>('list');
   const ruleViewTransition = useTabTransition(ruleViewMode, { kind: 'segmented' });
@@ -264,6 +276,8 @@ export const TasksWorkspace: React.FC = () => {
   // Modals & Drawers
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isRoutineConfigOpen, setIsRoutineConfigOpen] = useState(false);
+  const [routineModalMounted, setRoutineModalMounted] = useState(false);
+  const [inspectorMounted, setInspectorMounted] = useState(false);
   const [isSaveFilterOpen, setIsSaveFilterOpen] = useState(false);
   const [newFilterName, setNewFilterName] = useState('');
   const [blockTargetTaskId, setBlockTargetTaskId] = useState<string | null>(null);
@@ -505,7 +519,7 @@ export const TasksWorkspace: React.FC = () => {
   ]);
 
   const filteredRules = useMemo(() => {
-    const q = ruleSearch.trim().toLowerCase();
+    const q = deferredRuleSearch.trim().toLowerCase();
     return rules.filter((r) => {
       if (q && !r.name.toLowerCase().includes(q) && !r.triggerEvent.toLowerCase().includes(q)) {
         return false;
@@ -514,16 +528,65 @@ export const TasksWorkspace: React.FC = () => {
       if (ruleStatusFilter === 'Paused' && r.isEnabled && !r.killSwitched) return false;
       return true;
     });
-  }, [rules, ruleSearch, ruleStatusFilter]);
+  }, [rules, deferredRuleSearch, ruleStatusFilter]);
 
   const detailTask = useMemo(
     () => tasks.find((t) => t.id === detailTaskId && !t.deletedAt) || null,
     [tasks, detailTaskId]
   );
 
+  useEffect(() => {
+    if (detailTask) setInspectorMounted(true);
+  }, [detailTask]);
+
+  useEffect(() => {
+    if (isRoutineConfigOpen) setRoutineModalMounted(true);
+  }, [isRoutineConfigOpen]);
+
   const detailRule = useMemo(
     () => rules.find((r) => r.id === detailRuleId) || null,
     [rules, detailRuleId]
+  );
+
+  const handleTasksTabChange = useCallback((val: string) => {
+    setActiveTab(val as TasksTabId);
+    setSelectedTaskIds(new Set());
+    setStatusFilter('All');
+  }, []);
+
+  const handleTasksTabHover = useCallback((val: string) => {
+    if (val === 'routines') preloadTabModule(loadRoutineConfigModal);
+    if (val === 'team_board') preloadTabModule(loadTaskCalendarPod);
+  }, []);
+
+  const tasksTabOptions = useMemo(
+    () => [
+      {
+        value: 'my_day',
+        label: L('My Day', 'Mon jour', 'يومي'),
+        icon: <Clock size={14} />,
+      },
+      {
+        value: 'team_board',
+        label: L('Team Board', 'Tableau équipe', 'لوحة الفريق'),
+        icon: <Users size={14} />,
+      },
+      {
+        value: 'routines',
+        label: L('Daily Routines', 'Routines quotidiennes', 'الروتين اليومي'),
+        icon: <ListChecks size={14} />,
+      },
+      ...(canManageAutomations
+        ? [
+            {
+              value: 'automations' as const,
+              label: L('Automations', 'Règles auto', 'الأتمتة'),
+              icon: <ShieldAlert size={14} />,
+            },
+          ]
+        : []),
+    ],
+    [L, canManageAutomations]
   );
 
   const handleResetFilters = useCallback(() => {
@@ -1559,6 +1622,7 @@ export const TasksWorkspace: React.FC = () => {
               tone="soft"
               size="md"
               leading={<Settings2 size={15} strokeWidth={1.6} />}
+              onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
               onClick={() => setIsRoutineConfigOpen(true)}
               data-testid="tasks-configure-routines-btn"
             >
@@ -1587,38 +1651,10 @@ export const TasksWorkspace: React.FC = () => {
       <BeadTabs
         aria-label={L('Tasks Workspace Views', 'Vues des tâches', 'أقسام المهام')}
         value={activeTab}
-        onValueChange={(val) => {
-          setActiveTab(val as TasksTabId);
-          setSelectedTaskIds(new Set());
-          setStatusFilter('All');
-        }}
+        onValueChange={handleTasksTabChange}
         onTransitionSettle={tabTransition.notifySettled}
-        options={[
-          {
-            value: 'my_day',
-            label: L('My Day', 'Mon jour', 'يومي'),
-            icon: <Clock size={14} />,
-          },
-          {
-            value: 'team_board',
-            label: L('Team Board', 'Tableau équipe', 'لوحة الفريق'),
-            icon: <Users size={14} />,
-          },
-          {
-            value: 'routines',
-            label: L('Daily Routines', 'Routines quotidiennes', 'الروتين اليومي'),
-            icon: <ListChecks size={14} />,
-          },
-          ...(canManageAutomations
-            ? [
-                {
-                  value: 'automations' as const,
-                  label: L('Automations', 'Règles auto', 'الأتمتة'),
-                  icon: <ShieldAlert size={14} />,
-                },
-              ]
-            : []),
-        ]}
+        onTabHover={handleTasksTabHover}
+        options={tasksTabOptions}
       />
 
       {/* 3-Card Bento KPI Banner matching MembershipMembersView */}
@@ -1704,6 +1740,7 @@ export const TasksWorkspace: React.FC = () => {
                   data-sq="ctl"
                   data-sq-border="none"
                   data-testid="routines-config-toolbar-btn"
+                  onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
                   onClick={() => setIsRoutineConfigOpen(true)}
                   className="h-10 px-3.5 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#36322E] text-black dark:text-white t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                 >
@@ -1859,7 +1896,7 @@ export const TasksWorkspace: React.FC = () => {
               columns={ruleColumns}
               getRowData={getRuleRowData}
               viewMode={displayRuleViewMode}
-              filterKey={`rules|${ruleStatusFilter}|${ruleSearch}`}
+              filterKey={`rules|${ruleStatusFilter}|${deferredRuleSearch}`}
               expandedIds={expandedRuleIds}
               selectedIds={selectedRuleIds}
               openItemId={detailRule ? detailRule.id : null}
@@ -1980,61 +2017,65 @@ export const TasksWorkspace: React.FC = () => {
       />
 
       {/* Task Slide-In Drawer */}
-      <TaskSlideOverInspector
-        isOpen={Boolean(detailTask)}
-        task={detailTask}
-        allTasks={filteredTasks}
-        staffList={staffList}
-        openerElement={panelOpenerRef.current}
-        language={language}
-        canJumpToLink={(task) => canJumpToTaskLink(category, permState, task.linkType).allowed}
-        onClose={() => setDetailTaskId(null)}
-        onSelectTask={(t) => setDetailTaskId(t.id)}
-        onEditModal={(t) => openQuickTaskModal({ editTaskId: t.id })}
-        onStatusChange={handleStatusTransition}
-        onPriorityChange={(t, nextPriority) => {
-          tasksService.updateTask({
-            taskId: t.id,
-            priority: nextPriority,
-            actorStaffId,
-          });
-          reloadWorkspace();
-        }}
-        onToggleAssignee={handleToggleAssignee}
-        onClaimTask={handleClaimTask}
-        onUpdateNotes={(t, notes) => {
-          tasksService.updateTask({
-            taskId: t.id,
-            description: notes,
-            actorStaffId,
-          });
-          reloadWorkspace();
-        }}
-        onToggleChecklist={handleToggleChecklist}
-        onAddChecklistItem={(t, label) => {
-          tasksService.addChecklistItem({ taskId: t.id, label, actorStaffId });
-          reloadWorkspace();
-        }}
-        onRemoveChecklistItem={(t, itemId) => {
-          tasksService.removeChecklistItem({ taskId: t.id, itemId, actorStaffId });
-          reloadWorkspace();
-        }}
-        onAddComment={handleAddComment}
-        onJumpToLink={(t) => {
-          const jump = canJumpToTaskLink(category, permState, t.linkType);
-          if (jump.allowed && jump.targetScreen) {
-            setScreenAction(jump.targetScreen as any);
-          }
-        }}
-        onDelete={handleDeleteTask}
-        onCopied={(txt) =>
-          showToast({
-            type: 'info',
-            title: L('Copied', 'Copié', 'تم النسخ'),
-            message: txt,
-          })
-        }
-      />
+      {(inspectorMounted || Boolean(detailTask)) && (
+        <React.Suspense fallback={null}>
+          <TaskSlideOverInspector
+            isOpen={Boolean(detailTask)}
+            task={detailTask}
+            allTasks={filteredTasks}
+            staffList={staffList}
+            openerElement={panelOpenerRef.current}
+            language={language}
+            canJumpToLink={(task) => canJumpToTaskLink(category, permState, task.linkType).allowed}
+            onClose={() => setDetailTaskId(null)}
+            onSelectTask={(t) => setDetailTaskId(t.id)}
+            onEditModal={(t) => openQuickTaskModal({ editTaskId: t.id })}
+            onStatusChange={handleStatusTransition}
+            onPriorityChange={(t, nextPriority) => {
+              tasksService.updateTask({
+                taskId: t.id,
+                priority: nextPriority,
+                actorStaffId,
+              });
+              reloadWorkspace();
+            }}
+            onToggleAssignee={handleToggleAssignee}
+            onClaimTask={handleClaimTask}
+            onUpdateNotes={(t, notes) => {
+              tasksService.updateTask({
+                taskId: t.id,
+                description: notes,
+                actorStaffId,
+              });
+              reloadWorkspace();
+            }}
+            onToggleChecklist={handleToggleChecklist}
+            onAddChecklistItem={(t, label) => {
+              tasksService.addChecklistItem({ taskId: t.id, label, actorStaffId });
+              reloadWorkspace();
+            }}
+            onRemoveChecklistItem={(t, itemId) => {
+              tasksService.removeChecklistItem({ taskId: t.id, itemId, actorStaffId });
+              reloadWorkspace();
+            }}
+            onAddComment={handleAddComment}
+            onJumpToLink={(t) => {
+              const jump = canJumpToTaskLink(category, permState, t.linkType);
+              if (jump.allowed && jump.targetScreen) {
+                setScreenAction(jump.targetScreen as any);
+              }
+            }}
+            onDelete={handleDeleteTask}
+            onCopied={(txt) =>
+              showToast({
+                type: 'info',
+                title: L('Copied', 'Copié', 'تم النسخ'),
+                message: txt,
+              })
+            }
+          />
+        </React.Suspense>
+      )}
 
       {/* Automation Rule Slide-In Drawer */}
       <KineticSlideOverInspector<AutomationRule>
@@ -2193,44 +2234,48 @@ export const TasksWorkspace: React.FC = () => {
       />
 
       {/* Daily Routine Templates Configurator Modal */}
-      <RoutineConfigModal
-        isOpen={isRoutineConfigOpen}
-        onClose={() => setIsRoutineConfigOpen(false)}
-        triggerRef={routineBtnRef}
-        templates={routineTemplates}
-        staffList={staffList}
-        category={category}
-        defaultWorkweekMode={getDefaultWorkweekMode(category)}
-        language={language}
-        onSaveTemplate={(payload) => {
-          const { template, syncedTask } = tasksService.upsertRoutineTemplate({
-            ...payload,
-            accountId: currentBusiness.accountId,
-            businessId: currentBusiness.id,
-            branchId: currentBranchId,
-            category,
-            syncTodayTask: true,
-            actorStaffId,
-          });
-          reloadWorkspace();
-          showToast({
-            type: 'success',
-            title: L('Routine Template Saved', 'Modèle de routine enregistré', 'تم حفظ قالب الروتين'),
-            message: syncedTask
-              ? `${template.title} · ${L('Synced to today', 'Synchronisé avec aujourd’hui', 'تمت المزامنة لليوم')}`
-              : template.title,
-          });
-        }}
-        onDeleteTemplate={(templateId) => {
-          tasksService.deleteRoutineTemplate(templateId);
-          reloadWorkspace();
-          showToast({
-            type: 'info',
-            title: L('Template Deleted', 'Modèle supprimé', 'تم حذف القالب'),
-            message: L('Routine template removed.', 'Le modèle a été supprimé.', 'تم حذف قالب الروتين.'),
-          });
-        }}
-      />
+      {(routineModalMounted || isRoutineConfigOpen) && (
+        <React.Suspense fallback={null}>
+          <RoutineConfigModal
+            isOpen={isRoutineConfigOpen}
+            onClose={() => setIsRoutineConfigOpen(false)}
+            triggerRef={routineBtnRef}
+            templates={routineTemplates}
+            staffList={staffList}
+            category={category}
+            defaultWorkweekMode={getDefaultWorkweekMode(category)}
+            language={language}
+            onSaveTemplate={(payload) => {
+              const { template, syncedTask } = tasksService.upsertRoutineTemplate({
+                ...payload,
+                accountId: currentBusiness.accountId,
+                businessId: currentBusiness.id,
+                branchId: currentBranchId,
+                category,
+                syncTodayTask: true,
+                actorStaffId,
+              });
+              reloadWorkspace();
+              showToast({
+                type: 'success',
+                title: L('Routine Template Saved', 'Modèle de routine enregistré', 'تم حفظ قالب الروتين'),
+                message: syncedTask
+                  ? `${template.title} · ${L('Synced to today', 'Synchronisé avec aujourd’hui', 'تمت المزامنة لليوم')}`
+                  : template.title,
+              });
+            }}
+            onDeleteTemplate={(templateId) => {
+              tasksService.deleteRoutineTemplate(templateId);
+              reloadWorkspace();
+              showToast({
+                type: 'info',
+                title: L('Template Deleted', 'Modèle supprimé', 'تم حذف القالب'),
+                message: L('Routine template removed.', 'Le modèle a été supprimé.', 'تم حذف قالب الروتين.'),
+              });
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Blocked Reason Modal */}
       <KineticModalShell

@@ -340,7 +340,6 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{activeVehicle.isFleet ? `Flotte: ${activeVehicle.fleetName}` : "Particulier"}</span>
 </div>
 </div>}
-</TabTransitionPanel>
 </div>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
 <div className="space-y-2.5">
@@ -598,6 +597,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </button>
 </div>
 </div>}
+</TabTransitionPanel>
 </div>
 <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[#F5F1EC]/60 dark:bg-[#22201E]">
 <div className="flex items-center gap-2">

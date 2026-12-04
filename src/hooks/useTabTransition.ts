@@ -69,7 +69,7 @@ export function useTabTransition<T extends string>(
   const settledRef = useRef<T>(effectiveSettled);
   settledRef.current = effectiveSettled;
 
-  const switchStartRef = useRef<number>(0);
+  const switchStartRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearPendingTimer = useCallback(() => {
@@ -133,7 +133,7 @@ export function useTabTransition<T extends string>(
       if (settledRef.current === activeRef.current) return;
 
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      const elapsed = switchStartRef.current ? Math.max(0, now - switchStartRef.current) : minHoldMs;
+      const elapsed = switchStartRef.current !== null ? Math.max(0, now - switchStartRef.current) : minHoldMs;
       const remaining = Math.max(0, minHoldMs - elapsed);
 
       clearPendingTimer();

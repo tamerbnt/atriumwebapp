@@ -130,6 +130,13 @@ const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>
   cloud_backup: loadPayrollMigrationDryRunPanel,
   branches_devices: loadAutoIdPeripheralsPod,
 };
+const QUARANTINED_SETTINGS_TABS = new Set<SettingsTabId>([
+  'reminders',
+  'notifications_pwa',
+  'data_import',
+  'security_rbac',
+  'platform_governance',
+]);
 import {
   getEffectivePermissionContext,
   isLaw1807OnlySettingsRole,
@@ -341,20 +348,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const tasksAndNotifsOn = phase2_5On && isTasksModuleEnabled(account?.id);
   const effectivePreferencesOnly =
     Boolean(preferencesOnly) || (!permissionContext.isExecutive && !isLaw1807Only);
-  const quarantinedTabs = new Set<SettingsTabId>([
-    'reminders',
-    'notifications_pwa',
-    'data_import',
-    'security_rbac',
-    'platform_governance',
-  ]);
   const effectiveTab: SettingsTabId = effectivePreferencesOnly
     ? 'preferences'
     : isLaw1807Only
     ? phase2_5On && settingsTab === 'security_rbac'
       ? 'security_rbac'
       : 'preferences'
-    : !phase2_5On && quarantinedTabs.has(settingsTab)
+    : !phase2_5On && QUARANTINED_SETTINGS_TABS.has(settingsTab)
     ? 'business_fiscal'
     : settingsTab;
   const tabTransition = useTabTransition(effectiveTab, { kind: 'bead' });
@@ -394,6 +394,88 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       preloadTabModule(() => import('./settings/CardBrandingDefaultsPod'));
     }
   }, []);
+
+  const settingsTabOptions = useMemo(() => {
+    const tabs: Array<{ value: SettingsTabId; label: string; icon: React.ReactNode }> = [
+      {
+        value: 'preferences',
+        label: language === 'ar' ? 'التفضيلات' : language === 'fr' ? 'Préférences' : 'Preferences',
+        icon: <Globe size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'business_fiscal',
+        label: language === 'ar' ? 'المنشأة والضرائب' : language === 'fr' ? 'Entreprise & Fiscalité' : 'Business & Fiscal',
+        icon: <Receipt size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'formules',
+        label: language === 'ar' ? 'الصيغ والباقات' : language === 'fr' ? 'Formules & Tarifs' : 'Formules & Catalog',
+        icon: <Layers size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'reference_rates',
+        label: t('settings_tab_reference_rates', language),
+        icon: <Scale size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'reminders',
+        label: t('phase2_reminder_tab', language),
+        icon: <Bell size={15} strokeWidth={1.5} />,
+      },
+      ...(tasksAndNotifsOn
+        ? [
+            {
+              value: 'notifications_pwa' as SettingsTabId,
+              label: t('settings_tab_notifications_pwa', language),
+              icon: <Smartphone size={15} strokeWidth={1.5} />,
+            },
+          ]
+        : []),
+      {
+        value: 'data_import',
+        label: t('phase2_import_tab', language),
+        icon: <FileSpreadsheet size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'security_rbac',
+        label: t('phase2_sec_tab', language),
+        icon: <Lock size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'platform_governance',
+        label: t('phase2_plat_tab', language),
+        icon: <Sliders size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'branches_devices',
+        label: language === 'ar' ? 'الفروع والأجهزة' : language === 'fr' ? 'Sites & Terminaux' : 'Branches & Terminals',
+        icon: <Monitor size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'license',
+        label: language === 'ar' ? 'الترخيص والاشتراك' : language === 'fr' ? 'Licence & Offre' : 'License & Billing',
+        icon: <ShieldCheck size={15} strokeWidth={1.5} />,
+      },
+      {
+        value: 'cloud_backup',
+        label: language === 'ar' ? 'السحابة والنسخ' : language === 'fr' ? 'Cloud & Sauvegardes' : 'Cloud & Backup',
+        icon: <Cloud size={15} strokeWidth={1.5} />,
+      },
+    ];
+
+    if (effectivePreferencesOnly) {
+      return tabs.filter((tab) => tab.value === 'preferences');
+    }
+    if (isLaw1807Only) {
+      return tabs.filter(
+        (tab) => tab.value === 'preferences' || (phase2_5On && tab.value === 'security_rbac')
+      );
+    }
+    if (phase2_5On) {
+      return tabs;
+    }
+    return tabs.filter((tab) => !QUARANTINED_SETTINGS_TABS.has(tab.value));
+  }, [language, tasksAndNotifsOn, effectivePreferencesOnly, isLaw1807Only, phase2_5On]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
@@ -656,100 +738,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {/* Single-line Horizontal Tab Bar */}
-      {(() => {
-        const tabs: Array<{ id: SettingsTabId; label: string; icon: React.ReactNode }> = [
-          {
-            id: 'preferences',
-            label: language === 'ar' ? 'التفضيلات' : language === 'fr' ? 'Préférences' : 'Preferences',
-            icon: <Globe size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'business_fiscal',
-            label: language === 'ar' ? 'المنشأة والضرائب' : language === 'fr' ? 'Entreprise & Fiscalité' : 'Business & Fiscal',
-            icon: <Receipt size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'formules',
-            label: language === 'ar' ? 'الصيغ والباقات' : language === 'fr' ? 'Formules & Tarifs' : 'Formules & Catalog',
-            icon: <Layers size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'reference_rates',
-            label: t('settings_tab_reference_rates', language),
-            icon: <Scale size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'reminders',
-            label: t('phase2_reminder_tab', language),
-            icon: <Bell size={15} strokeWidth={1.5} />,
-          },
-          ...(tasksAndNotifsOn
-            ? [
-                {
-                  id: 'notifications_pwa' as SettingsTabId,
-                  label: t('settings_tab_notifications_pwa', language),
-                  icon: <Smartphone size={15} strokeWidth={1.5} />,
-                },
-              ]
-            : []),
-          {
-            id: 'data_import',
-            label: t('phase2_import_tab', language),
-            icon: <FileSpreadsheet size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'security_rbac',
-            label: t('phase2_sec_tab', language),
-            icon: <Lock size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'platform_governance',
-            label: t('phase2_plat_tab', language),
-            icon: <Sliders size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'branches_devices',
-            label: language === 'ar' ? 'الفروع والأجهزة' : language === 'fr' ? 'Sites & Terminaux' : 'Branches & Terminals',
-            icon: <Monitor size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'license',
-            label: language === 'ar' ? 'الترخيص والاشتراك' : language === 'fr' ? 'Licence & Offre' : 'License & Billing',
-            icon: <ShieldCheck size={15} strokeWidth={1.5} />,
-          },
-          {
-            id: 'cloud_backup',
-            label: language === 'ar' ? 'السحابة والنسخ' : language === 'fr' ? 'Cloud & Sauvegardes' : 'Cloud & Backup',
-            icon: <Cloud size={15} strokeWidth={1.5} />,
-          },
-        ];
-
-        const visibleTabs = effectivePreferencesOnly
-          ? tabs.filter((tab) => tab.id === 'preferences')
-          : isLaw1807Only
-          ? tabs.filter(
-              (tab) =>
-                tab.id === 'preferences' || (phase2_5On && tab.id === 'security_rbac')
-            )
-          : phase2_5On
-          ? tabs
-          : tabs.filter((tab) => !quarantinedTabs.has(tab.id));
-
-        return (
-          <BeadTabs
-            value={effectiveTab}
-            onValueChange={handleSettingsTabChange}
-            onTransitionSettle={tabTransition.notifySettled}
-            onTabHover={handleSettingsTabHover}
-            aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
-            options={visibleTabs.map((tab) => ({
-              value: tab.id,
-              label: tab.label,
-              icon: tab.icon,
-            }))}
-          />
-        );
-      })()}
+      <BeadTabs
+        value={effectiveTab}
+        onValueChange={handleSettingsTabChange}
+        onTransitionSettle={tabTransition.notifySettled}
+        onTabHover={handleSettingsTabHover}
+        aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
+        options={settingsTabOptions}
+      />
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}

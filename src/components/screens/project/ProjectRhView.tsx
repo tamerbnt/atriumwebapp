@@ -195,7 +195,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [mobilityFilter, setMobilityFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterBtnRef = useRef<HTMLButtonElement | null>(null);

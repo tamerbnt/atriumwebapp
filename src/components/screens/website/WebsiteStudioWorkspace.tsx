@@ -1702,7 +1702,6 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           </span>
         </div>
       )}
-      </TabTransitionPanel>
 
       {!isScopedInboxOnly && hasUnpublishedChanges && site.status === 'published' && (
         <div
@@ -2593,7 +2592,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           <TabTransitionPanel
             isSwitching={inboxOfferingTransition.isSwitching}
             revealKey={inboxOfferingTransition.revealKey}
-            skeleton={<WebsiteStudioTabSkeleton subTab="catalog" />}
+            skeleton={<WebsiteStudioTabSkeleton tab="catalog" />}
           >
           {/* Offering Breakdown Pod when user picks Services / Products / Courses / Equipment */}
           {supportsInscriptionsMerge &&
@@ -3069,6 +3068,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           </ScreenPod>
         </div>
       )}
+      </TabTransitionPanel>
 
       {/* 8. THREE SLIDE-IN INSPECTOR DRAWERS */}
       <SubmissionSlideOverInspector

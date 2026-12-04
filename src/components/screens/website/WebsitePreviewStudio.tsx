@@ -377,7 +377,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
       <TabTransitionPanel
         isSwitching={deviceTransition.isSwitching || previewLangTransition.isSwitching}
         revealKey={`${deviceTransition.revealKey}-${previewLangTransition.revealKey}`}
-        skeleton={<WebsiteStudioTabSkeleton subTab="design" />}
+        skeleton={<WebsiteStudioTabSkeleton tab="design" />}
       >
       {/* Morphing Architectural Viewport Frame */}
       <div className="w-full flex justify-center py-1">

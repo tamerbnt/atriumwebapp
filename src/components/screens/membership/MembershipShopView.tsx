@@ -56,7 +56,10 @@ import {
   downloadCsvSafe,
 } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonPosRegister } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 
 interface CartItem {
@@ -107,6 +110,8 @@ export const MembershipShopView: React.FC = React.memo(() => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -626,6 +631,7 @@ export const MembershipShopView: React.FC = React.memo(() => {
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
@@ -633,10 +639,19 @@ export const MembershipShopView: React.FC = React.memo(() => {
 
         <div className="flex flex-col xl:flex-row gap-6 items-stretch">
           <div className="flex-1 min-w-0 w-full flex flex-col min-h-0">
+            <TabTransitionPanel
+              isSwitching={viewTransition.isSwitching}
+              revealKey={viewTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
             <UniversalDataCollection<Product>
               items={sortedProducts}
               keyExtractor={(p) => p.id}
-              viewMode={viewMode}
+              viewMode={displayViewMode}
               hideToolbar
               openItemId={selectedProduct?.id ?? null}
               isLoading={isSyncing || networkMode === 'force_skeleton'}
@@ -712,6 +727,7 @@ export const MembershipShopView: React.FC = React.memo(() => {
               emptyTitle={isAr ? 'لا توجد منتجات' : isEn ? 'No products match filters' : 'Aucun article trouvé'}
               emptyDescription={isAr ? 'جرب تعديل الفلاتر' : 'Try adjusting category or branch filters.'}
             />
+            </TabTransitionPanel>
           </div>
 
           {/* Persistent Live POS Checkout Cart Dock */}

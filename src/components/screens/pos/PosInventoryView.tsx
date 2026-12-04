@@ -147,7 +147,7 @@ export const PosInventoryView: React.FC<any> = () => {
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segment' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
   const displayViewMode = viewTransition.activeTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 

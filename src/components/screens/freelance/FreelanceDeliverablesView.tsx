@@ -2078,8 +2078,6 @@ export const FreelanceDeliverablesView: React.FC = () => {
           );
         }}
       />
-        </>
-      )}
 
       {/* Add Deliverable Modal */}
       <KineticModalShell

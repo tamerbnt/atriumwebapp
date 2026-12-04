@@ -23,6 +23,9 @@ import { MedicalAppointmentSlot } from '../../../types';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonSchedulerView } from '../../ui/skeleton/StructuralSkeletons';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -97,6 +100,8 @@ export const MedicalAgendaView: React.FC<any> = () => {
   const [slotIntervalMinutes, setSlotIntervalMinutes] = useState<number>(30);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('calendar');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('startTime');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
@@ -668,6 +673,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle
           showCalendarToggle
           onExport={handleExportCSV}
@@ -675,11 +681,26 @@ export const MedicalAgendaView: React.FC<any> = () => {
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={
+                viewMode === 'grid'
+                  ? 'collection_grid'
+                  : viewMode === 'calendar'
+                  ? 'timeline'
+                  : 'collection_table'
+              }
+            />
+          }
+        >
         <UniversalDataCollection
           hideToolbar
           items={sortedAppointments}
           keyExtractor={(a) => a.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           defaultViewMode="calendar"
           columns={columns}
           sortBy={sortBy}
@@ -945,6 +966,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
           onResetFilters={handleResetFilters}
           hasActiveFilters={searchQuery.length > 0 || activeFiltersCount > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

@@ -53,7 +53,10 @@ import { localizeStatus } from '../../../utils/rules';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export interface WebsiteMembershipInscriptionsPanelProps {
   onAddLead?: () => void;
@@ -103,6 +106,8 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   const [planFilter, setPlanFilter] = useState('All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [isLocalLeadModalOpen, setIsLocalLeadModalOpen] = useState(false);
 
@@ -684,15 +689,25 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           onToggleFilterModal={() => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(mode) => setViewMode(mode === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         <UniversalDataCollection<RegistrationLead>
           items={sortedLeads}
           keyExtractor={(lead) => lead.id}
-          viewMode={viewMode}
+          viewMode={displayViewMode}
           hideToolbar
           openItemId={selectedLead?.id ?? null}
           columns={leadColumns}
@@ -767,6 +782,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           onResetFilters={handleResetFilters}
           hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
         />
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

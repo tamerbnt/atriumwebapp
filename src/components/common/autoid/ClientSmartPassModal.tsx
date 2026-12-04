@@ -1,5 +1,6 @@
 import React, { Suspense, useCallback } from 'react';
 import { KineticModalShell } from '../../ui/kinetic';
+import { IsoQrSvg } from './AutoIdSvg';
 import type { CrmCredential, CrmCredentialType } from '../../../types/index';
 
 const CardStudioModalBody = React.lazy(() =>
@@ -73,8 +74,26 @@ export const ClientSmartPassModal: React.FC<ClientSmartPassModalProps> = ({
       {isOpen ? (
         <Suspense
           fallback={
-            <div className="p-10 text-center text-sm text-stone-500 bg-white dark:bg-[#262422] rounded-2xl">
-              {L('Loading card studio...', 'Chargement du studio carte...', 'جارٍ تحميل استوديو البطاقة...')}
+            <div
+              className="p-8 flex flex-col items-center justify-center gap-3 text-center bg-white dark:bg-[#262422] rounded-2xl"
+              data-qr-payload={subject.qrToken}
+            >
+              {subject.qrToken ? (
+                <div className="p-2.5 rounded-xl bg-white border border-stone-200">
+                  <IsoQrSvg value={subject.qrToken} sizePx={112} className="w-28 h-28" />
+                </div>
+              ) : null}
+              <div className="text-sm font-medium text-stone-800 dark:text-stone-100">
+                {subject.fullName}
+              </div>
+              {subject.qrToken ? (
+                <div className="text-[11px] font-mono text-stone-500 break-all max-w-sm">
+                  {subject.qrToken}
+                </div>
+              ) : null}
+              <div className="text-xs text-stone-500">
+                {L('Loading card studio...', 'Chargement du studio carte...', 'جارٍ تحميل استوديو البطاقة...')}
+              </div>
             </div>
           }
         >

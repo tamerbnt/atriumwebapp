@@ -109,7 +109,6 @@ function renderActionButton(
     <button
       ref={ref as React.RefObject<HTMLButtonElement | null>}
       type="button"
-      data-no-liquid="true"
       onClick={action.onClick}
       className={classes}
     >
@@ -118,7 +117,7 @@ function renderActionButton(
   );
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({
+const EmptyStateImpl: React.FC<EmptyStateProps> = ({
   variant = 'island',
   icon,
   tone = 'neutral',
@@ -282,5 +281,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     </div>
   );
 };
+
+export const EmptyState = React.memo(EmptyStateImpl);
+EmptyState.displayName = 'EmptyState';
 
 export default EmptyState;

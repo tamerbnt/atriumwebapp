@@ -53,7 +53,10 @@ import {
 } from '../../common/autoid/ClientSmartPassModal';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen, SkeletonTable, SkeletonCardGrid } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { Button } from '@/atrium/core';
 import {
   ScreenHeaderBar,
@@ -195,6 +198,8 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
 
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const deferredStatusFilter = statusFilter;
@@ -1704,6 +1709,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           onToggleFilterModal={toggleFilterPopover}
           viewMode={viewMode}
           onViewModeChange={(val) => setViewMode(val === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           exportTooltip={t('members_export_csv', language)}
           extraTrailingControls={
@@ -1742,6 +1748,15 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           onResetAllFilters={handleResetFilters}
         />
 
+        <TabTransitionPanel
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
+          skeleton={
+            <VerticalTabSkeleton
+              preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+            />
+          }
+        >
         {mountCollectionStage ? (
           <KineticCollectionStage<Member>
             scrollContainerRef={scrollContainerRef}
@@ -1749,7 +1764,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
             keyExtractor={extractMemberId}
             columns={stageColumns}
             getRowData={getRowData}
-            viewMode={viewMode}
+            viewMode={displayViewMode}
             filterKey={filterKey}
             expandedIds={expandedMemberIds}
             selectedIds={selectedMemberIds}
@@ -1794,6 +1809,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         ) : (
           <SkeletonCardGrid count={6} />
         )}
+        </TabTransitionPanel>
       </ScreenPod>
 
       <KineticFilterModal

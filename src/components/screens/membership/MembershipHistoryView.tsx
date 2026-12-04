@@ -53,7 +53,10 @@ import {
   useRetainedModalValue,
 } from '../../ui/kinetic';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
 export const MembershipHistoryView: React.FC = React.memo(() => {
   const {
@@ -100,6 +103,8 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
@@ -622,6 +627,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           onToggleFilterModal={statusFilter === 'Annulations' ? undefined : () => setIsFilterModalOpen((p) => !p)}
           viewMode={viewMode}
           onViewModeChange={(mode) => setViewMode(mode === 'grid' ? 'grid' : 'list')}
+          onViewTransitionSettle={viewTransition.notifySettled}
           showViewToggle={statusFilter !== 'Annulations'}
           onExport={statusFilter === 'Annulations' ? undefined : handleExportCSV}
           activeChips={statusFilter === 'Annulations' ? [] : activeChips}
@@ -638,10 +644,19 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             onExternalSearchChange={setSearchQuery}
           />
         ) : (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<Sale>
             items={sortedSales}
             keyExtractor={(s) => s.id}
-            viewMode={viewMode}
+            viewMode={displayViewMode}
             pageSize={50}
             hideToolbar
             openItemId={selectedSale?.id ?? null}
@@ -684,6 +699,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             onResetFilters={handleResetFilters}
             hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
           />
+          </TabTransitionPanel>
         )}
       </ScreenPod>
 
