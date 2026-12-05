@@ -156,6 +156,7 @@ export const TradingSalesView: React.FC = () => {
     retryCloudSync,
     issueUnifiedDocument,
     createCreditNoteForDocument,
+    setScreen,
   } = useAtriumActions();
 
   const boutiqueStrings = useMemo(() => getBoutiqueStrings(language), [language]);
@@ -933,6 +934,12 @@ export const TradingSalesView: React.FC = () => {
           perms={perms}
           isActiveTab={salesTabTransition.settledTab === 'caisse'}
           customerOptionsOverride={tradingCustomerOptions}
+          onAddCatalogItem={
+            perms.canManageCatalogue ? () => setScreen('trading_catalog') : undefined
+          }
+          onInspectItem={
+            perms.canViewCatalogue ? () => setScreen('trading_catalog') : undefined
+          }
         />
       ) : salesTabTransition.settledTab === 'rounds' ? (
         <ScreenPod>

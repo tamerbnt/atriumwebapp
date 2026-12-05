@@ -1,664 +1,216 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Command, Search, X } from 'lucide-react';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import {
-  Search,
-  Home,
-  Users,
-  Calendar,
-  ShoppingBag,
-  CreditCard,
-  History,
-  Settings,
-  Sparkles,
-  Sun,
-  Moon,
-  ArrowRight,
-  User,
-  Package,
-  FileText,
-  Clock,
-  Layers,
-  GraduationCap,
-  DoorOpen,
-  X,
-  Command,
-  ShieldCheck,
-  BarChart2,
-  Kanban,
-  Radio,
-  Wallet,
-  Activity,
-  Truck,
-  Boxes,
-  Building2,
-  LayoutDashboard,
-  Globe,
-  Layout,
-  Focus,
-} from 'lucide-react';
-import {
-  ActiveScreen,
-  selectCurrentBusinessFromState,
-  selectCurrentEduCohortsFromState,
-  selectCurrentEduStudentsFromState,
-  selectCurrentFreelanceClientsFromState,
-  selectCurrentFreelanceInvoicesFromState,
-  selectCurrentMembersFromState,
-  selectCurrentProductsFromState,
-  selectCurrentRentalBookingsFromState,
-  selectCurrentRentalRentersFromState,
-  selectTerminologyFromState,
-  shallowEqualObjects,
-  useAtriumActions,
-  useAtriumSelector,
+  getGlobalState,
+  subscribeAtriumStore,
 } from '../../services/store';
+import type { SupportedLanguage } from '../../types/index';
 import { t } from '../../utils/i18n';
-import { localizeStatus } from '../../utils/rules';
-import { normalizeBusinessCategory } from '../../utils/staffRules';
-import { canAccessRoute } from '../../utils/routePermissions';
-import { isPhase2_5Enabled } from '../../config/featureFlags';
+import {
+  bumpSearchStorageRevision,
+  runEnterpriseSearch,
+  subscribeSearchIndexProgress,
+} from '../../utils/search/enterpriseSearchEngine';
+import {
+  executeSearchNavigationAction,
+  type SearchExecutionCallbacks,
+} from '../../utils/search/searchExecutor';
+import type { SearchGroupKey, SearchMatch } from '../../utils/search/searchTypes';
+import {
+  getGroupHeaderMeta,
+  getToneTileClasses,
+  getTrailingActionTooltip,
+  HighlightText,
+  renderSearchEntityIcon,
+  renderTrailingVerbIcon,
+} from '../layout/SearchResultPrimitives';
 
 export interface CommandPaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
-}
-
-interface PaletteItem {
-  id: string;
-  title: string;
-  subtitle?: string;
-  category: string;
-  icon: React.ReactNode;
-  onSelect: () => void;
+  initialQuery?: string;
+  onOpenVoucherModal?: () => void;
+  onOpenMemberModal?: (memberId?: string) => void;
 }
 
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   isOpen,
   onClose,
+  initialQuery = '',
+  onOpenVoucherModal,
+  onOpenMemberModal,
 }) => {
-  const { setScreen, setTheme, setLanguage, setDensity, toggleFocusMode, openFastSwitch, openOnboarding, selectMember } = useAtriumActions();
-  const {
-    activeScreen,
-    currentBusiness,
-    theme,
-    density,
-    isFocusMode,
-    terminology,
-    members,
-    products,
-    freelanceClients,
-    freelanceInvoices,
-    rentalRenters,
-    rentalBookings,
-    eduStudents,
-    eduCohorts,
-    currentUser,
-    activePmRole,
-    activeGarageRole,
-    activeRealEstateRole,
-    activeManufacturingRole,
-    activeLegalRole,
-    activeLogisticsRole,
-    activeContractorRole,
-    activeAgriRole,
-    activeMembershipRole,
-    activeAppointmentRole,
-    activePosRole,
-    activeEducationRole,
-    currentBusinessId,
-    rbacPermissions,
-    language,
-  } = useAtriumSelector(
-    (s) => ({
-      activeScreen: s.activeScreen,
-      currentBusiness: selectCurrentBusinessFromState(s),
-      currentBusinessId: s.currentBusinessId,
-      rbacPermissions: s.rbacPermissions,
-      theme: s.theme,
-      density: s.density || 'default',
-      isFocusMode: s.isFocusMode ?? false,
-      terminology: selectTerminologyFromState(s),
-      members: selectCurrentMembersFromState(s),
-      products: selectCurrentProductsFromState(s),
-      freelanceClients: selectCurrentFreelanceClientsFromState(s),
-      freelanceInvoices: selectCurrentFreelanceInvoicesFromState(s),
-      rentalRenters: selectCurrentRentalRentersFromState(s),
-      rentalBookings: selectCurrentRentalBookingsFromState(s),
-      eduStudents: selectCurrentEduStudentsFromState(s),
-      eduCohorts: selectCurrentEduCohortsFromState(s),
-      currentUser: s.currentUser,
-      activePmRole: s.activePmRole || 'direction',
-      activeGarageRole: s.activeGarageRole || 'gerant',
-      activeRealEstateRole: s.activeRealEstateRole || 'direction',
-      activeManufacturingRole: s.activeManufacturingRole || 'gerant',
-      activeLegalRole: s.activeLegalRole || 'avocat_associe',
-      activeLogisticsRole: s.activeLogisticsRole || 'gerant',
-      activeContractorRole: s.activeContractorRole || 'gerant',
-      activeAgriRole: s.activeAgriRole || 'gerant',
-      activeMembershipRole: s.activeMembershipRole || 'owner',
-      activeAppointmentRole: s.activeAppointmentRole || 'owner',
-      activePosRole: s.activePosRole || 'owner',
-      activeEducationRole: s.activeEducationRole || 'owner',
-      language: s.language,
-    }),
-    shallowEqualObjects
-  );
-
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [revision, setRevision] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const busyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   useEffect(() => {
-    if (isOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-      setIsBusy(false);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
-
-  const category = normalizeBusinessCategory(currentBusiness?.category);
-
-  const items = useMemo<PaletteItem[]>(() => {
-    const list: PaletteItem[] = [];
-    const rbacMatrix = (rbacPermissions || []).filter(
-      (r) => r.businessId === currentBusinessId && !r.deletedAt
-    );
-    const permState = {
-      currentUser,
-      businessId: currentBusinessId,
-      activePmRole,
-      activeGarageRole,
-      activeRealEstateRole,
-      activeManufacturingRole,
-      activeLegalRole,
-      activeLogisticsRole,
-      activeContractorRole,
-      activeAgriRole,
-      activeMembershipRole,
-      activeAppointmentRole,
-      activePosRole,
-      activeEducationRole,
-      rbacMatrix,
+    return () => {
+      if (busyTimerRef.current) clearTimeout(busyTimerRef.current);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
     };
+  }, []);
 
-    const navCategoryLabel = language === 'ar' ? 'التنقل' : language === 'fr' ? 'Navigation' : 'Navigation';
-    const actionCategoryLabel = language === 'ar' ? 'إجراءات' : language === 'fr' ? 'Actions' : 'Actions';
-    const dashboardLabel = language === 'ar' ? 'لوحة القيادة' : language === 'fr' ? 'Tableau de bord' : 'Dashboard';
+  useEffect(() => {
+    if (!isOpen) return;
+    setQuery(initialQuery || '');
+    setSelectedIndex(0);
+    setIsBusy(false);
+    focusTimerRef.current = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 50);
 
-    // 1. Navigation items — Global Home (Salle d'accueil) entry first
-    list.push({
-      id: 'nav-home',
-      title: t('nav_home', language),
-      subtitle: currentBusiness?.name,
-      category: navCategoryLabel,
-      icon: <Home size={15} />,
-      onSelect: () => {
-        setScreen('home');
-        onClose();
-      },
-    });
-
-    const canAccessHistoryScreen = canAccessRoute(category, permState, 'history');
-
-    if (category === 'project_milestone') {
-      const pmNavItems: Array<{ id: ActiveScreen; label: string; role: string; icon: React.ReactNode }> = [
-        // Direction
-        { id: 'pm_dir_dashboard', label: t('pm_screen_dir_dashboard', language), role: t('pm_role_direction_name', language), icon: <LayoutDashboard size={15} /> },
-        { id: 'pm_dir_new_project', label: t('pm_screen_dir_new_project', language), role: t('pm_role_direction_name', language), icon: <FileText size={15} /> },
-        { id: 'pm_dir_approvals', label: t('pm_screen_dir_approvals', language), role: t('pm_role_direction_name', language), icon: <ShieldCheck size={15} /> },
-        { id: 'pm_dir_reports', label: t('pm_screen_dir_reports', language), role: t('pm_role_direction_name', language), icon: <BarChart2 size={15} /> },
-        ...(canAccessHistoryScreen
-          ? [{ id: 'history' as ActiveScreen, label: t('nav_history', language), role: t('pm_role_direction_name', language), icon: <History size={15} /> }]
-          : []),
-        // Chef de Projet
-        { id: 'pm_cp_projects', label: t('pm_screen_cp_projects', language), role: t('pm_role_chef_projet_name', language), icon: <Kanban size={15} /> },
-        { id: 'pm_cp_catalog', label: t('pm_screen_cp_catalog', language), role: t('pm_role_chef_projet_name', language), icon: <ShoppingBag size={15} /> },
-        { id: 'pm_cp_orders', label: t('pm_screen_cp_orders', language), role: t('pm_role_chef_projet_name', language), icon: <Sparkles size={15} /> },
-        { id: 'pm_cp_files', label: t('pm_screen_cp_deliverables', language), role: t('pm_role_chef_projet_name', language), icon: <FileText size={15} /> },
-        { id: 'pm_cp_expenses', label: t('pm_screen_cp_expenses', language), role: t('pm_role_chef_projet_name', language), icon: <Wallet size={15} /> },
-        // Créa
-        { id: 'pm_crea_kanban', label: t('pm_screen_crea_kanban', language), role: t('pm_role_crea_name', language), icon: <Layers size={15} /> },
-        { id: 'pm_crea_production', label: t('pm_screen_crea_production', language), role: t('pm_role_crea_name', language), icon: <Sparkles size={15} /> },
-        { id: 'pm_crea_upload', label: t('pm_screen_crea_upload', language), role: t('pm_role_crea_name', language), icon: <FileText size={15} /> },
-        { id: 'pm_crea_briefs', label: t('pm_screen_crea_briefs', language), role: t('pm_role_crea_name', language), icon: <FileText size={15} /> },
-        // Superviseur
-        { id: 'pm_sup_missions', label: t('pm_screen_sup_missions', language), role: t('pm_role_superviseur_name', language), icon: <Radio size={15} /> },
-        { id: 'pm_sup_attendance', label: t('pm_screen_sup_attendance', language), role: t('pm_role_superviseur_name', language), icon: <Clock size={15} /> },
-        { id: 'pm_sup_staffing', label: t('pm_screen_sup_staffing', language), role: t('pm_role_superviseur_name', language), icon: <Users size={15} /> },
-        { id: 'pm_sup_expenses', label: t('pm_screen_sup_expenses', language), role: t('pm_role_superviseur_name', language), icon: <Wallet size={15} /> },
-        // RH
-        { id: 'pm_rh_talents', label: t('pm_screen_rh_talents', language), role: t('pm_role_rh_name', language), icon: <Users size={15} /> },
-        { id: 'pm_rh_dossier', label: t('pm_screen_rh_dossier', language), role: t('pm_role_rh_name', language), icon: <FileText size={15} /> },
-        { id: 'pm_rh_walkin', label: t('pm_screen_rh_walkin', language), role: t('pm_role_rh_name', language), icon: <DoorOpen size={15} /> },
-        // Compta
-        { id: 'pm_compta_payroll', label: t('pm_screen_compta_payroll', language), role: t('pm_role_compta_name', language), icon: <Wallet size={15} /> },
-        { id: 'pm_compta_ccp', label: t('pm_screen_compta_ccp', language), role: t('pm_role_compta_name', language), icon: <FileText size={15} /> },
-        { id: 'pm_compta_expenses', label: t('pm_screen_compta_expenses', language), role: t('pm_role_compta_name', language), icon: <ShieldCheck size={15} /> },
-        { id: 'pm_compta_stock', label: t('pm_screen_compta_stock', language), role: t('pm_role_compta_name', language), icon: <ShoppingBag size={15} /> },
-        // Settings
-        { id: 'settings', label: t('nav_settings', language), role: language === 'ar' ? 'النظام' : language === 'fr' ? 'Système' : 'System', icon: <Settings size={15} /> },
-      ];
-
-      pmNavItems
-        .filter((nav) => canAccessRoute(category, permState, nav.id))
-        .forEach((nav) => {
-          list.push({
-            id: `nav-${nav.id}`,
-            title: nav.label,
-            subtitle: nav.role,
-            category: navCategoryLabel,
-            icon: nav.icon,
-            onSelect: () => {
-              setScreen(nav.id);
-              onClose();
-            },
-          });
-        });
-    } else if (category === 'trading_commercial') {
-      const tradingNav: Array<{ id: ActiveScreen; label: string; icon: React.ReactNode }> = [
-        { id: 'trading_dashboard', label: dashboardLabel, icon: <LayoutDashboard size={15} /> },
-        { id: 'trading_sales', label: t('nav_trading_sales', language), icon: <FileText size={15} /> },
-        { id: 'trading_purchases', label: t('nav_trading_purchases', language), icon: <Truck size={15} /> },
-        { id: 'trading_inventory', label: t('nav_trading_inventory', language), icon: <Boxes size={15} /> },
-        { id: 'trading_directory', label: t('nav_trading_directory', language), icon: <Building2 size={15} /> },
-        { id: 'trading_catalog', label: t('nav_trading_catalog', language), icon: <ShoppingBag size={15} /> },
-        { id: 'trading_finance', label: t('nav_trading_finance', language), icon: <CreditCard size={15} /> },
-        ...(canAccessHistoryScreen ? [{ id: 'history' as ActiveScreen, label: t('nav_history', language), icon: <History size={15} /> }] : []),
-        { id: 'settings', label: t('nav_settings', language), icon: <Settings size={15} /> },
-      ];
-
-      tradingNav
-        .filter((nav) => canAccessRoute(category, permState, nav.id))
-        .forEach((nav) => {
-          list.push({
-            id: `nav-${nav.id}`,
-            title: nav.label,
-            category: navCategoryLabel,
-            icon: nav.icon,
-            onSelect: () => {
-              setScreen(nav.id);
-              onClose();
-            },
-          });
-        });
-    } else {
-      const navItems: Array<{ id: ActiveScreen; label: string; icon: React.ReactNode }> = [
-        { id: 'dashboard', label: dashboardLabel, icon: <LayoutDashboard size={15} /> },
-        { id: 'members', label: `${terminology.members}`, icon: <Users size={15} /> },
-        { id: 'scheduler', label: `${terminology.scheduler}`, icon: <Calendar size={15} /> },
-        { id: 'shop', label: `${terminology.shop}`, icon: <ShoppingBag size={15} /> },
-        { id: 'registrations', label: `${terminology.registration}`, icon: <FileText size={15} /> },
-        { id: 'finance', label: t('nav_finance', language), icon: <CreditCard size={15} /> },
-        ...(canAccessHistoryScreen ? [{ id: 'history' as ActiveScreen, label: t('nav_history', language), icon: <History size={15} /> }] : []),
-        { id: 'settings', label: t('nav_settings', language), icon: <Settings size={15} /> },
-      ];
-
-      navItems
-        .filter((nav) => canAccessRoute(category, permState, nav.id))
-        .forEach((nav) => {
-          list.push({
-            id: `nav-${nav.id}`,
-            title: nav.label,
-            category: navCategoryLabel,
-            icon: nav.icon,
-            onSelect: () => {
-              setScreen(nav.id);
-              onClose();
-            },
-          });
-        });
+    const bump = () => setRevision((r) => r + 1);
+    const unsubStore = subscribeAtriumStore(bump);
+    const unsubIndex = subscribeSearchIndexProgress(bump);
+    const onStorageOrTasks = () => {
+      bumpSearchStorageRevision();
+      bump();
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', onStorageOrTasks);
+      window.addEventListener('atrium:tasks-updated', onStorageOrTasks);
     }
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      unsubStore();
+      unsubIndex();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('storage', onStorageOrTasks);
+        window.removeEventListener('atrium:tasks-updated', onStorageOrTasks);
+      }
+    };
+  }, [isOpen, initialQuery]);
 
-    // Unified Staff Screen Navigation
-    if (canAccessRoute(category, permState, 'staff')) {
-      list.push({
-        id: 'nav-staff',
-        title: language === 'ar' ? 'الفريق' : language === 'en' ? 'Staff' : 'Équipe',
-        subtitle: language === 'ar' ? 'الموظفون والحضور' : language === 'en' ? 'Team & Shifts' : 'Équipe & Pointage',
-        category: navCategoryLabel,
-        icon: <Users size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
-        onSelect: () => {
-          setScreen('staff');
-          onClose();
-        },
-      });
+  const deferredQuery = useDeferredValue(query);
+  const appState = getGlobalState();
+  const language: SupportedLanguage = appState.language || 'fr';
+  const isRtl = language === 'ar';
+
+  const results = useMemo(() => {
+    void revision;
+    if (!isOpen) {
+      return {
+        query: '',
+        totalMatches: 0,
+        isPartialIndex: false,
+        indexedCount: 0,
+        totalSourceCount: 0,
+        actions: [],
+        screens: [],
+        data: [],
+        recents: [],
+      };
     }
+    return runEnterpriseSearch(getGlobalState(), deferredQuery, {
+      maxPerGroup: { actions: 12, screens: 15, data: 30 },
+    });
+  }, [isOpen, deferredQuery, revision]);
 
-    // Public Website & Inscriptions Hub Navigation
-    if (canAccessRoute(category, permState, 'website')) {
-      list.push({
-        id: 'nav-website',
-        title: t('nav_website', language),
-        subtitle:
-          language === 'ar'
-            ? 'الموقع والطلبات والتسجيلات'
-            : language === 'en'
-            ? 'Website, Inquiries & Inscriptions'
-            : 'Site Web, Demandes & Inscriptions',
-        category: navCategoryLabel,
-        icon: <Globe size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
-        onSelect: () => {
-          setScreen('website');
-          onClose();
-        },
-      });
+  const sections = useMemo(() => {
+    const out: Array<{ key: SearchGroupKey | 'recents'; items: SearchMatch[] }> = [];
+    if (results.recents.length > 0 && !deferredQuery.trim()) {
+      out.push({ key: 'recents', items: results.recents });
     }
-
-    // Unified BI & Cross-Vertical Reports Navigation (Phase 2-5 gated)
-    if (isPhase2_5Enabled() && canAccessRoute(category, permState, 'bi_reports')) {
-      list.push({
-        id: 'nav-bi-reports',
-        title: t('phase2_bi_nav', language),
-        subtitle: t('phase2_bi_title', language),
-        category: navCategoryLabel,
-        icon: <BarChart2 size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
-        onSelect: () => {
-          setScreen('bi_reports');
-          onClose();
-        },
-      });
+    if (results.actions.length > 0) {
+      out.push({ key: 'actions', items: results.actions });
     }
-
-    if (!canAccessRoute(category, permState, 'settings') && canAccessRoute(category, permState, 'preferences')) {
-      list.push({
-        id: 'nav-preferences',
-        title: t('nav_preferences', language),
-        subtitle: t('topbar_language_switch_desc', language),
-        category: navCategoryLabel,
-        icon: <Settings size={15} />,
-        onSelect: () => {
-          setScreen('preferences');
-          onClose();
-        },
-      });
+    if (results.screens.length > 0) {
+      out.push({ key: 'screens', items: results.screens });
     }
-
-    // 2. Action items
-    list.push({
-      id: 'action-facility',
-      title: t('fast_switch_title', language),
-      subtitle: t('fast_switch_subtitle', language),
-      category: actionCategoryLabel,
-      icon: <Layers size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
-      onSelect: () => {
-        openFastSwitch();
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-theme',
-      title: theme === 'dark'
-        ? (language === 'ar' ? 'الوضع النهاري' : language === 'fr' ? 'Mode clair' : 'Light Mode')
-        : (language === 'ar' ? 'الوضع الليلي' : language === 'fr' ? 'Mode sombre' : 'Dark Mode'),
-      category: actionCategoryLabel,
-      icon: theme === 'dark' ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} className="text-indigo-400" />,
-      onSelect: () => {
-        setTheme(theme === 'dark' ? 'light' : 'dark');
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-lang-fr',
-      title: 'Français (FR)',
-      subtitle: t('topbar_language_switch_desc', language),
-      category: actionCategoryLabel,
-      icon: <Globe size={15} />,
-      onSelect: () => {
-        setLanguage('fr', false);
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-lang-en',
-      title: 'English (EN)',
-      subtitle: t('topbar_language_switch_desc', language),
-      category: actionCategoryLabel,
-      icon: <Globe size={15} />,
-      onSelect: () => {
-        setLanguage('en', false);
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-lang-ar',
-      title: 'العربية (AR)',
-      subtitle: t('topbar_language_switch_desc', language),
-      category: actionCategoryLabel,
-      icon: <Globe size={15} />,
-      onSelect: () => {
-        setLanguage('ar', false);
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-density',
-      title: t('topbar_density_menu', language),
-      subtitle: t('topbar_density_toggle_desc', language),
-      category: actionCategoryLabel,
-      icon: <Layout size={15} />,
-      onSelect: () => {
-        setDensity(
-          density === 'compact'
-            ? 'default'
-            : density === 'default'
-            ? 'comfortable'
-            : 'compact'
-        );
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-focus-mode',
-      title: isFocusMode ? t('focus_mode_exit', language) : t('focus_mode_label', language),
-      subtitle: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ⌘⇧F`,
-      category: actionCategoryLabel,
-      icon: <Focus size={15} />,
-      onSelect: () => {
-        toggleFocusMode();
-        onClose();
-      },
-    });
-
-    list.push({
-      id: 'action-wizard',
-      title: t('onboarding_title', language),
-      subtitle: t('onboarding_subtitle', language),
-      category: actionCategoryLabel,
-      icon: <Sparkles size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
-      onSelect: () => {
-        openOnboarding();
-        onClose();
-      },
-    });
-
-
-    // 3. CRM Records depending on vertical (filtered by target route authorization)
-    const canSeeMembers = canAccessRoute(category, permState, 'members');
-    const canSeeShop = canAccessRoute(category, permState, 'shop');
-
-    if (category === 'education_cohort') {
-      if (canSeeMembers) {
-        eduStudents.slice(0, 15).forEach((st) => {
-          list.push({
-            id: `student-${st.id}`,
-            title: st.fullName,
-            subtitle: `Student • ${st.guardianPhone || st.email || 'Enrolled'}`,
-            category: 'Records',
-            icon: <GraduationCap size={15} className="text-emerald-500" />,
-            onSelect: () => {
-              setScreen('members');
-              onClose();
-            },
-          });
-        });
-      }
-      if (canSeeShop) {
-        eduCohorts.slice(0, 5).forEach((co) => {
-          list.push({
-            id: `cohort-${co.id}`,
-            title: co.name,
-            subtitle: `Cohort • ${co.classroomName || 'Classroom'}`,
-            category: 'Records',
-            icon: <Calendar size={15} className="text-blue-500" />,
-            onSelect: () => {
-              setScreen('shop');
-              onClose();
-            },
-          });
-        });
-      }
-    } else if (category === 'freelance_solo') {
-      if (canSeeMembers) {
-        freelanceClients.slice(0, 15).forEach((cl) => {
-          list.push({
-            id: `client-${cl.id}`,
-            title: cl.name,
-            subtitle: `Client • ${cl.company || cl.email || ''}`,
-            category: 'Records',
-            icon: <User size={15} className="text-purple-500" />,
-            onSelect: () => {
-              setScreen('members');
-              onClose();
-            },
-          });
-        });
-      }
-      if (canSeeShop) {
-        freelanceInvoices.slice(0, 5).forEach((inv) => {
-          list.push({
-            id: `invoice-${inv.id}`,
-            title: `Invoice ${inv.invoiceNumber}`,
-            subtitle: `${inv.clientName} • ${inv.currency} ${inv.totalAmount.toLocaleString()} (${inv.status})`,
-            category: 'Records',
-            icon: <FileText size={15} className="text-emerald-500" />,
-            onSelect: () => {
-              setScreen('shop');
-              onClose();
-            },
-          });
-        });
-      }
-    } else if (category === 'rental_booking') {
-      if (canSeeMembers) {
-        rentalRenters.slice(0, 10).forEach((ren) => {
-          list.push({
-            id: `renter-${ren.id}`,
-            title: ren.fullName,
-            subtitle: `Renter • ${ren.phone || ren.companyName || ''}`,
-            category: 'Records',
-            icon: <DoorOpen size={15} className="text-amber-500" />,
-            onSelect: () => {
-              setScreen('members');
-              onClose();
-            },
-          });
-        });
-      }
-    } else {
-      if (canSeeMembers) {
-        members.slice(0, 15).forEach((mem) => {
-          list.push({
-            id: `mem-${mem.id}`,
-            title: mem.fullName,
-            subtitle: `${localizeStatus(mem.status, language)} • ${mem.phoneNumber || mem.email || ''}`,
-            category: 'Records',
-            icon: <User size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
-            onSelect: () => {
-              selectMember(mem.id);
-              setScreen('members');
-              onClose();
-            },
-          });
-        });
-      }
-
-      if (canSeeShop) {
-        products.slice(0, 10).forEach((prod) => {
-          list.push({
-            id: `prod-${prod.id}`,
-            title: prod.name,
-            subtitle: `${language === 'ar' ? 'منتج' : language === 'fr' ? 'Article' : 'Product'} • ${prod.price} ${language === 'ar' ? 'د.ج' : 'DA'} • ${language === 'ar' ? 'المخزون' : language === 'fr' ? 'Stock' : 'Stock'}: ${prod.stockQuantity}`,
-            category: 'Records',
-            icon: <Package size={15} className="text-blue-500" />,
-            onSelect: () => {
-              setScreen('shop');
-              onClose();
-            },
-          });
-        });
-      }
+    if (results.data.length > 0) {
+      out.push({ key: 'data', items: results.data });
     }
+    return out;
+  }, [results, deferredQuery]);
 
+  const flatMatches = useMemo(() => {
+    const list: SearchMatch[] = [];
+    for (const sec of sections) {
+      for (const m of sec.items) list.push(m);
+    }
     return list;
-  }, [
-    terminology,
-    category,
-    theme,
-    density,
-    isFocusMode,
-    members,
-    products,
-    freelanceClients,
-    freelanceInvoices,
-    rentalRenters,
-    eduStudents,
-    eduCohorts,
-    language,
-    currentUser,
-    activePmRole,
-    activeGarageRole,
-    activeRealEstateRole,
-    activeManufacturingRole,
-    activeLegalRole,
-    activeLogisticsRole,
-    activeContractorRole,
-    activeAgriRole,
-    activeMembershipRole,
-    activeAppointmentRole,
-    activePosRole,
-    activeEducationRole,
-    currentBusinessId,
-    rbacPermissions,
-  ]);
+  }, [sections]);
 
-  const filteredItems = useMemo(() => {
-    if (!query.trim()) {
-      return items.slice(0, 12);
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [deferredQuery, results.totalMatches]);
+
+  useEffect(() => {
+    const el = rowRefs.current[selectedIndex];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
     }
-    const q = query.toLowerCase();
-    return items.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.subtitle?.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
-    );
-  }, [items, query]);
+  }, [selectedIndex]);
 
-  // Keyboard navigation inside palette
+  const executionCallbacks = useMemo<SearchExecutionCallbacks>(
+    () => ({
+      onOpenVoucherModal,
+      onOpenMemberModal,
+      onClose,
+    }),
+    [onOpenVoucherModal, onOpenMemberModal, onClose]
+  );
+
+  const handleSelectPrimary = useCallback(
+    (match: SearchMatch) => {
+      void executeSearchNavigationAction(
+        match.doc.primaryAction,
+        match.doc,
+        executionCallbacks
+      );
+    },
+    [executionCallbacks]
+  );
+
+  const handleSelectTrailing = useCallback(
+    (match: SearchMatch) => {
+      const trailing = match.doc.trailingAction;
+      if (!trailing) {
+        handleSelectPrimary(match);
+        return;
+      }
+      void executeSearchNavigationAction(trailing.action, match.doc, executionCallbacks);
+    },
+    [executionCallbacks, handleSelectPrimary]
+  );
+
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+
       if (e.key === 'ArrowDown') {
+        if (flatMatches.length === 0) return;
         e.preventDefault();
-        setSelectedIndex((prev) => (prev + 1) % Math.max(1, filteredItems.length));
+        setSelectedIndex((prev) => (prev + 1) % flatMatches.length);
       } else if (e.key === 'ArrowUp') {
+        if (flatMatches.length === 0) return;
         e.preventDefault();
-        setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % Math.max(1, filteredItems.length));
+        setSelectedIndex((prev) => (prev - 1 + flatMatches.length) % flatMatches.length);
       } else if (e.key === 'Enter') {
+        const match = flatMatches[selectedIndex];
+        if (!match) return;
         e.preventDefault();
-        if (filteredItems[selectedIndex]) {
-          filteredItems[selectedIndex].onSelect();
+        if (e.shiftKey && match.doc.trailingAction) {
+          handleSelectTrailing(match);
+        } else {
+          handleSelectPrimary(match);
         }
       } else if (e.key === 'Escape') {
         onClose();
@@ -667,19 +219,28 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, filteredItems, selectedIndex, onClose]);
+  }, [isOpen, flatMatches, selectedIndex, handleSelectPrimary, handleSelectTrailing, onClose]);
+
+  let runningIdx = 0;
 
   return (
     <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
-      maxWidthClass="max-w-xl"
+      maxWidthClass="max-w-2xl"
       alignment="top"
       zIndexClass="z-[9995]"
       scrimClassName="bg-black/60"
-      ariaLabel={language === 'ar' ? 'لوحة الأوامر' : language === 'fr' ? 'Palette de commandes' : 'Command Palette'}
+      ariaLabel={
+        language === 'ar'
+          ? 'لوحة الأوامر'
+          : language === 'fr'
+          ? 'Palette de commandes'
+          : 'Command Palette'
+      }
     >
       <div
+        dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[80vh]"
       >
@@ -693,7 +254,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         >
           <div
             className={`w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full flex items-center justify-center shrink-0 transition-transform ${
-              isBusy ? 'scale-110 text-[var(--text-1,#17130F)] dark:text-white' : 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+              isBusy
+                ? 'scale-110 text-[var(--text-1,#17130F)] dark:text-white'
+                : 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
             }`}
           >
             <Search size={16} strokeWidth={isBusy ? 2 : 1.5} />
@@ -701,6 +264,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={true}
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={
+              flatMatches[selectedIndex] ? `cmd-opt-${selectedIndex}` : undefined
+            }
             value={query}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
@@ -722,8 +291,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              className="p-[var(--s1,4px)] rounded-full text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--text-1,#17130F)] dark:hover:text-white transition-colors"
-              title={language === 'ar' ? 'مسح البحث' : language === 'fr' ? 'Effacer la recherche' : 'Clear query'}
+              className="p-[var(--s1,4px)] rounded-full text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--text-1,#17130F)] dark:hover:text-white transition-colors cursor-pointer"
+              title={
+                language === 'ar'
+                  ? 'مسح البحث'
+                  : language === 'fr'
+                  ? 'Effacer la recherche'
+                  : 'Clear query'
+              }
             >
               <X size={16} strokeWidth={1.5} />
             </button>
@@ -732,81 +307,150 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-[var(--s1,4px)] rounded-full text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--text-1,#17130F)] dark:hover:text-white transition-colors cursor-pointer"
-            title={language === 'ar' ? 'إغلاق (Esc)' : language === 'fr' ? 'Fermer (Esc)' : 'Close (Esc)'}
+            title={
+              language === 'ar'
+                ? 'إغلاق (Esc)'
+                : language === 'fr'
+                ? 'Fermer (Esc)'
+                : 'Close (Esc)'
+            }
           >
-            <span className="t-small h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] tabular-nums">Esc</span>
+            <span className="t-small h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] tabular-nums">
+              Esc
+            </span>
           </button>
         </div>
 
-        {/* Results List */}
-        <div className="overflow-y-auto p-[var(--s2,8px)] flex flex-col gap-[var(--s1,4px)]">
-          {filteredItems.length === 0 ? (
+        {/* Grouped Results List */}
+        <div
+          id="command-palette-listbox"
+          role="listbox"
+          className="overflow-y-auto overscroll-contain p-[var(--s2,8px)] flex flex-col gap-[var(--s3,12px)]"
+        >
+          {flatMatches.length === 0 ? (
             <div className="py-[var(--s8,48px)] text-center t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">
               {t('cmd_palette_no_results', language)} {query && `"${query}"`}.
             </div>
           ) : (
-            filteredItems.map((item, index) => {
-              const isSelected = index === selectedIndex;
+            sections.map((section) => {
+              const meta = getGroupHeaderMeta(section.key, language);
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.onSelect}
-                  onMouseEnter={() => setSelectedIndex(index)}
-                  data-sq="row"
-                  className={`w-full flex items-center justify-between p-[var(--row-inset,12px)] text-start transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#FDF4F0] dark:bg-[#2B2825] text-[var(--text-1,#17130F)] dark:text-white scale-[1.01]'
-                      : 'text-[var(--text-2,#5A5047)] dark:text-white/80 hover:bg-[#FAF7F4] dark:hover:bg-[#22201E]'
-                  }`}
-                >
-                  <div className="flex items-center gap-[var(--av-to-text,12px)] min-w-0">
-                    <div
-                      data-sq="tile"
-                      data-sq-border="none"
-                      className={`w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] flex items-center justify-center shrink-0 ${
-                        isSelected
-                          ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                          : 'bg-[#EFE9E2] dark:bg-[#22201E] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]'
-                      }`}
-                    >
-                      {item.icon}
+                <div key={section.key} className="flex flex-col gap-[2px]">
+                  <div className="flex items-center justify-between px-[var(--s2,8px)] py-[var(--s1,4px)]">
+                    <div className="flex items-center gap-[6px]">
+                      <span className={`w-[7px] h-[7px] rounded-[2px] ${meta.dotClass}`} />
+                      <span className={`t-small font-semibold uppercase tracking-wide ${meta.labelClass}`}>
+                        {meta.label}
+                      </span>
                     </div>
-                    <div className="min-w-0 flex flex-col gap-[var(--name-sub-gap,2px)]">
-                      <div className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white truncate">{item.title}</div>
-                      {item.subtitle && (
-                        <div className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] truncate">
-                          {item.subtitle}
-                        </div>
-                      )}
-                    </div>
+                    <span className={`t-cap px-[6px] py-[1px] rounded-[6px] tabular-nums ${meta.pillClass}`}>
+                      {section.items.length}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-                    <span className="t-small h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
-                      {item.category === 'Navigation'
-                        ? (language === 'ar' ? 'تنقل' : language === 'fr' ? 'Navigation' : 'Navigation')
-                        : item.category === 'Action'
-                        ? (language === 'ar' ? 'إجراء' : language === 'fr' ? 'Action' : 'Action')
-                        : item.category === 'Appearance'
-                        ? (language === 'ar' ? 'المظهر' : language === 'fr' ? 'Apparence' : 'Appearance')
-                        : item.category === 'Records'
-                        ? (language === 'ar' ? 'السجلات' : language === 'fr' ? 'Fiches' : 'Records')
-                        : item.category}
-                    </span>
-                    {isSelected && (
-                      <ArrowRight size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hidden sm:block rtl:rotate-180" />
-                    )}
-                  </div>
-                </button>
+                  {section.items.map((match) => {
+                    const rowIndex = runningIdx++;
+                    const isSelected = rowIndex === selectedIndex;
+                    const tooltip = getTrailingActionTooltip(match, language);
+
+                    return (
+                      <div
+                        key={`${section.key}-${match.doc.id}`}
+                        ref={(el) => {
+                          rowRefs.current[rowIndex] = el;
+                        }}
+                        id={`cmd-opt-${rowIndex}`}
+                        role="option"
+                        aria-selected={isSelected}
+                        data-sq="row"
+                        onMouseEnter={() => setSelectedIndex(rowIndex)}
+                        onClick={() => handleSelectPrimary(match)}
+                        className={`w-full flex items-center justify-between gap-[var(--s2,8px)] px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] text-start transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#FDF4F0] dark:bg-[#2B2825] text-[var(--text-1,#17130F)] dark:text-white'
+                            : 'text-[var(--text-2,#5A5047)] dark:text-white/85 hover:bg-[#FAF7F4] dark:hover:bg-[#22201E]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-[var(--av-to-text,12px)] min-w-0 flex-1">
+                          <div
+                            data-sq="tile"
+                            data-sq-border="none"
+                            className={`w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-[8px] flex items-center justify-center shrink-0 transition-colors ${getToneTileClasses(
+                              match.doc.tone,
+                              isSelected
+                            )}`}
+                          >
+                            {renderSearchEntityIcon(match.doc.icon, 16)}
+                          </div>
+
+                          <div className="min-w-0 flex-1 flex flex-col gap-[var(--name-sub-gap,2px)]">
+                            <div className="flex items-center gap-[6px] min-w-0">
+                              <span className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white truncate">
+                                <HighlightText
+                                  text={match.doc.title}
+                                  ranges={match.titleHighlights}
+                                />
+                              </span>
+                              {match.doc.metaBadge && (
+                                <span
+                                  className={`shrink-0 text-[10px] font-medium px-[6px] py-[1px] rounded-[5px] tabular-nums ${
+                                    match.doc.tone === 'amber'
+                                      ? 'bg-amber-500/14 text-amber-700 dark:text-amber-300'
+                                      : match.doc.tone === 'blue'
+                                      ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                                      : match.doc.tone === 'brand'
+                                      ? 'bg-[color-mix(in_srgb,var(--brand-fill)_12%,transparent)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
+                                      : 'bg-[#EFE9E2] dark:bg-[#22201E] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]'
+                                  }`}
+                                >
+                                  {match.doc.metaBadge}
+                                </span>
+                              )}
+                            </div>
+
+                            {match.doc.subtitle && (
+                              <div className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] truncate">
+                                <HighlightText
+                                  text={match.doc.subtitle}
+                                  ranges={match.subtitleHighlights}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {match.doc.trailingAction && (
+                          <button
+                            type="button"
+                            data-sq="tile"
+                            data-no-liquid="true"
+                            aria-label={tooltip}
+                            title={tooltip}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectTrailing(match);
+                            }}
+                            className={`w-[28px] h-[28px] rounded-[8px] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-white dark:bg-[#1E1C1A] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shadow-2xs'
+                                : 'bg-[#EFE9E2]/70 dark:bg-[#22201E] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)]'
+                            }`}
+                          >
+                            {renderTrailingVerbIcon(match.doc.trailingAction.verb, 14)}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               );
             })
           )}
         </div>
 
-        {/* Footer Shortcut Hints */}
-        <div className="p-[var(--s3,12px)] bg-[#F5F1EC] dark:bg-[#22201E] border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">
-          <div className="flex items-center gap-[var(--s3,12px)]">
+        {/* Footer Shortcut Hints & Partial Index Progress */}
+        <div className="p-[var(--s3,12px)] bg-[#F5F1EC] dark:bg-[#22201E] border-t border-[var(--atr-divider)] flex items-center justify-between gap-[var(--s2,8px)] t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">
+          <div className="flex items-center gap-[var(--s3,12px)] flex-wrap">
             <span className="flex items-center gap-[var(--s1,4px)]">
               <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-white dark:bg-[#2B2825] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--text-1,#17130F)] dark:text-white shadow-2xs">
                 ↑↓
@@ -817,22 +461,27 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-white dark:bg-[#2B2825] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--text-1,#17130F)] dark:text-white shadow-2xs">
                 ↵
               </kbd>
-              {language === 'ar' ? 'اختيار' : language === 'fr' ? 'Sélectionner' : 'Select'}
+              {language === 'ar' ? 'فتح' : language === 'fr' ? 'Ouvrir' : 'Open'}
             </span>
-            <span className="flex items-center gap-[var(--s1,4px)]">
+            <span className="hidden sm:flex items-center gap-[var(--s1,4px)]">
               <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-white dark:bg-[#2B2825] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--text-1,#17130F)] dark:text-white shadow-2xs">
-                Esc
+                ⇧↵
               </kbd>
-              {language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
+              {language === 'ar' ? 'إجراء سريع' : language === 'fr' ? 'Action rapide' : 'Quick Action'}
             </span>
+            {results.isPartialIndex && (
+              <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                {results.indexedCount.toLocaleString()} / {results.totalSourceCount.toLocaleString()}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-[var(--s1,4px)] t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div className="flex items-center gap-[var(--s1,4px)] t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
             <Command size={16} strokeWidth={1.5} />
-            <span>Atrium</span>
+            <span className="tabular-nums">{results.totalMatches}</span>
           </div>
         </div>
-        </div>
+      </div>
     </KineticModalShell>
   );
 };

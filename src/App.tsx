@@ -402,6 +402,7 @@ export default function App() {
   });
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [commandPaletteInitialQuery, setCommandPaletteInitialQuery] = useState('');
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
   const [isMemberModalOpen, setIsMemberModalOpen] = useState(false);
   const [hasActivatedMemberModal, setHasActivatedMemberModal] = useState(false);
@@ -651,8 +652,14 @@ export default function App() {
   const handleCloseVoucherModal = useCallback(() => setIsVoucherModalOpen(false), []);
   const handleOpenLeadModal = useCallback(() => setIsLeadModalOpen(true), []);
   const handleCloseLeadModal = useCallback(() => setIsLeadModalOpen(false), []);
-  const handleOpenCommandPalette = useCallback(() => setIsCommandPaletteOpen(true), []);
-  const handleCloseCommandPalette = useCallback(() => setIsCommandPaletteOpen(false), []);
+  const handleOpenCommandPalette = useCallback((initialQuery?: string) => {
+    setCommandPaletteInitialQuery(typeof initialQuery === 'string' ? initialQuery : '');
+    setIsCommandPaletteOpen(true);
+  }, []);
+  const handleCloseCommandPalette = useCallback(() => {
+    setIsCommandPaletteOpen(false);
+    setCommandPaletteInitialQuery('');
+  }, []);
 
   const canonicalCategory = useMemo(
     () => normalizeBusinessCategory(currentBusiness?.category),
@@ -2280,6 +2287,8 @@ export default function App() {
           <CommandPaletteModal
             isOpen={isCommandPaletteOpen}
             onClose={handleCloseCommandPalette}
+            initialQuery={commandPaletteInitialQuery}
+            onOpenVoucherModal={handleOpenVoucherModal}
           />
         </React.Suspense>
       )}

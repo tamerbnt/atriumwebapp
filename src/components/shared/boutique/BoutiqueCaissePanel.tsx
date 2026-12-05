@@ -37,6 +37,7 @@ import type {
 import { buildBranchesByIdMap, resolveRecordBranch } from '../../ui/kinetic';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
+import { SkeletonPosRegister } from '../../ui/skeleton/StructuralSkeletons';
 import { ArticlesCatalogPanel, getToneForKey } from './ArticlesCatalogPanel';
 import { TicketPanel } from './TicketPanel';
 import { ActionsPaymentPanel } from './ActionsPaymentPanel';
@@ -184,7 +185,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     clearPendingShopMember,
     openPosCashSession,
   } = useAtriumActions();
-  const { networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
+  const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
 
   const strings = useMemo(() => getBoutiqueStrings(language), [language]);
@@ -963,6 +964,17 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     () => ticketLines.find((l) => l.lineKey === selectedLineKey) || null,
     [ticketLines, selectedLineKey]
   );
+
+  const showInitialSkeleton =
+    (isSyncing || networkMode === 'force_skeleton') && catalogItems.length === 0;
+
+  if (showInitialSkeleton) {
+    return (
+      <div dir={isRtl ? 'rtl' : 'ltr'}>
+        <SkeletonPosRegister />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -32,6 +32,16 @@ export interface SeekProps {
   variant?: "pill" | "ghost";
   onSearch?: (val: string) => void;
   autoFocusOnOpen?: boolean;
+  containerRefExternal?: React.MutableRefObject<HTMLDivElement | null>;
+  outsideIgnoreSelector?: string;
+  onFocusChange?: (focused: boolean) => void;
+  onArrowNavigate?: (delta: number) => void;
+  onEnterKey?: (e: React.KeyboardEvent<HTMLInputElement>) => boolean | void;
+  onEscapeKey?: () => boolean | void;
+  ariaExpanded?: boolean;
+  ariaControls?: string;
+  ariaActiveDescendant?: string;
+  ariaHasPopup?: React.AriaAttributes["aria-haspopup"];
 }
 
 export const Seek: React.FC<SeekProps> = React.memo(({
@@ -46,6 +56,16 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   variant = "pill",
   onSearch,
   autoFocusOnOpen = true,
+  containerRefExternal,
+  outsideIgnoreSelector,
+  onFocusChange,
+  onArrowNavigate,
+  onEnterKey,
+  onEscapeKey,
+  ariaExpanded,
+  ariaControls,
+  ariaActiveDescendant,
+  ariaHasPopup,
 }) => {
   const language = useAtriumSelector((s) => s.language);
   const defaultPlaceholder = language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...';
@@ -77,15 +97,23 @@ export const Seek: React.FC<SeekProps> = React.memo(({
     const handleOutsideClick = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target || !document.contains(target)) return;
+      if (
+        outsideIgnoreSelector &&
+        target instanceof Element &&
+        target.closest(outsideIgnoreSelector)
+      ) {
+        return;
+      }
       if (containerRef.current && !containerRef.current.contains(target)) {
         if (!valueRef.current || valueRef.current.trim().length === 0) {
           setIsOpen(false);
         }
+        onFocusChange?.(false);
       }
     };
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
-  }, [isOpen]);
+  }, [isOpen, outsideIgnoreSelector, onFocusChange]);
 
   // Handle opening
   const handleOpen = () => {
@@ -101,6 +129,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
     if (isOpen) {
       if (!value || value.trim().length === 0) {
         setIsOpen(false);
+        onFocusChange?.(false);
       } else {
         inputRef.current?.focus();
       }
@@ -110,14 +139,35 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+
+    if (e.key === "ArrowDown" && onArrowNavigate) {
+      e.preventDefault();
+      onArrowNavigate(1);
+      return;
+    }
+    if (e.key === "ArrowUp" && onArrowNavigate) {
+      e.preventDefault();
+      onArrowNavigate(-1);
+      return;
+    }
     if (e.key === "Escape") {
+      if (onEscapeKey && onEscapeKey() === true) {
+        return;
+      }
       if (value) {
         onChange("");
       } else {
         setIsOpen(false);
+        onFocusChange?.(false);
       }
-    } else if (e.key === "Enter" && onSearch) {
-      onSearch(value);
+    } else if (e.key === "Enter") {
+      if (onEnterKey && onEnterKey(e) === true) {
+        return;
+      }
+      if (onSearch) {
+        onSearch(value);
+      }
     }
   };
 
@@ -156,7 +206,12 @@ export const Seek: React.FC<SeekProps> = React.memo(({
 
   return (
     <div
-      ref={containerRef}
+      ref={(el) => {
+        containerRef.current = el;
+        if (containerRefExternal) {
+          containerRefExternal.current = el;
+        }
+      }}
       className={`sek ${className}`}
       data-open={isOpen ? "true" : "false"}
       data-press="false"
@@ -212,7 +267,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
             e.stopPropagation();
             handleToggle();
           }}
-          className={`sek-lens-btn absolute left-0 top-0 h-full flex items-center justify-center cursor-pointer z-10 transition-colors ${
+          className={`sek-lens-btn absolute start-0 top-0 h-full flex items-center justify-center cursor-pointer z-10 transition-colors ${
             variant === "ghost"
               ? "text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-[var(--text-dark-2)] dark:hover:text-white"
               : "text-black/65 hover:text-black dark:text-white/70 dark:hover:text-white"
@@ -238,17 +293,26 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           ref={inputRef}
           className="sek-field"
           type="text"
+          role={ariaControls ? "combobox" : undefined}
+          aria-expanded={ariaControls ? Boolean(ariaExpanded) : undefined}
+          aria-controls={ariaControls}
+          aria-activedescendant={ariaActiveDescendant}
+          aria-haspopup={ariaHasPopup}
+          aria-autocomplete={ariaControls ? "list" : undefined}
           value={value}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            setIsOpen(true);
+            onFocusChange?.(true);
+          }}
           placeholder={effectivePlaceholder}
           autoComplete="off"
           spellCheck={false}
           tabIndex={isOpen ? 0 : -1}
           style={{
-            left: `${shutSize}px`,
-            right: isOpen && value ? '32px' : '12px',
+            insetInlineStart: `${shutSize}px`,
+            insetInlineEnd: isOpen && value ? '32px' : '12px',
             width: `calc(100% - ${shutSize + (isOpen && value ? 32 : 12)}px)`,
             pointerEvents: isOpen ? 'auto' : 'none',
           }}
@@ -260,7 +324,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
             type="button"
             data-no-liquid="true"
             onClick={handleClear}
-            className="sek-clear absolute right-[var(--s2,8px)] top-1/2 -translate-y-1/2 w-[var(--s5,20px)] h-[var(--s5,20px)] rounded-full flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer z-20"
+            className="sek-clear absolute end-[var(--s2,8px)] top-1/2 -translate-y-1/2 w-[var(--s5,20px)] h-[var(--s5,20px)] rounded-full flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer z-20"
             title="Clear search"
             aria-label="Clear search"
           >

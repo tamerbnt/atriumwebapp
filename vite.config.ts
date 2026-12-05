@@ -18,8 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'Atrium ERP & CRM',
         short_name: 'Atrium',
-        description:
-          'Multi-tenant, multi-category business management platform with lifetime licensing and multi-facility support.',
+        description: 'Multi-tenant, multi-category business management platform with lifetime licensing and multi-facility support.',
         theme_color: '#E86C3D',
         background_color: '#F3EDE7',
         display: 'standalone',
@@ -38,13 +37,14 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['/sw-push.js'],
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        globIgnores: ['**/assets/aistudio/**', '**/*.map'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
+      '@': path.resolve(__dirname, './src'),
     },
   },
   server: {

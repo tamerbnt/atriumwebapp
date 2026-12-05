@@ -26,6 +26,9 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { showToast } from '../../../services/store';
+import { EmptyState } from '../../../atrium/components/EmptyState';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 
 interface PosTablesKdsPanelProps {
   floorTables: PosFloorTable[];
@@ -171,6 +174,23 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
           </Button>
         </div>
 
+        {floorTables.length === 0 ? (
+          <div className="min-h-[350px] flex flex-col pt-2">
+            <CollectionEmptyState
+              icon={<UtensilsCrossed size={24} />}
+              title={L('No floor tables configured', 'Aucune table configurée', 'لا توجد طاولات مسجلة')}
+              description={L(
+                'Add tables to manage dine-in orders, split bills, and kitchen display routing.',
+                'Ajoutez des tables pour gérer le service en salle, les transferts et les tickets cuisine.',
+                'أضف طاولات الصالة لإدارة طلبات الجلوس وتحويلها للمطبخ.'
+              )}
+              totalCount={0}
+              primaryActionLabel={L('Add Table', 'Nouvelle table', 'إضافة طاولة')}
+              onPrimaryAction={() => setIsAddTableOpen(true)}
+              locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+            />
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
           {floorTables.map((tbl) => {
             const linkedOrder = kitchenOrders.find(
@@ -234,6 +254,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
             );
           })}
         </div>
+        )}
       </ScreenPod>
 
       {/* Kitchen Display Queue (KDS) */}
@@ -254,12 +275,20 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         </div>
 
         {activeKdsOrders.length === 0 ? (
-          <div className="py-10 text-center t-small text-black/55 dark:text-white/55">
-            {L(
-              'No active kitchen tickets right now. Build an order in Register and click "Send to Kitchen".',
-              'Aucun ticket cuisine actif. Ajoutez des articles en Caisse puis cliquez sur « Envoyer en cuisine ».',
-              'لا توجد طلبات مطبخ حالياً. أضف أصنافاً في نقطة البيع ثم أرسلها للمطبخ.'
-            )}
+          <div className="pt-2">
+            <KineticEmptyStateMotion motionKey={`kds-empty-${language}`} className="h-auto">
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon={<ChefHat />}
+                title={L('Kitchen queue is clear', 'Aucun ticket cuisine actif', 'لا توجد طلبات مطبخ حالياً')}
+                description={L(
+                  'Build an order in Register and click "Send to Kitchen" to track prep status here.',
+                  'Ajoutez des articles en Caisse puis cliquez sur « Envoyer en cuisine ».',
+                  'أضف أصنافاً في نقطة البيع ثم أرسلها للمطبخ لمتابعة التحضير.'
+                )}
+              />
+            </KineticEmptyStateMotion>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pt-2">

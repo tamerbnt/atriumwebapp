@@ -43,6 +43,8 @@ import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransit
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WmsTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from './WmsBarcodePrintModal';
+import { EmptyState } from '../../../atrium/components/EmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 
 const loadWmsSecondaryTabs = () => import('./WmsSecondaryTabs');
 const WmsSecondaryTabs = React.lazy(() =>
@@ -443,8 +445,20 @@ export const WmsWorkspace: React.FC = () => {
                 </div>
               </div>
               {fefoSortedLots.length === 0 ? (
-                <div className="py-6 text-center t-small text-black/55 dark:text-white/55">
-                  {L('No active lots yet. Register a lot on the left to enable FEFO expiry tracking.', 'Aucun lot actif. Enregistrez un lot à gauche pour activer le suivi FEFO.', 'لا توجد دفعات نشطة بعد.')}
+                <div className="pt-2">
+                  <KineticEmptyStateMotion motionKey={`wms-lots-empty-${language}`} className="h-auto">
+                    <EmptyState
+                      variant="compact"
+                      tone="neutral"
+                      icon={<Layers />}
+                      title={L('No active lots yet', 'Aucun lot actif', 'لا توجد دفعات نشطة')}
+                      description={L(
+                        'Register a lot on the left to enable FEFO expiry tracking.',
+                        'Enregistrez un lot à gauche pour activer le suivi FEFO.',
+                        'سجل دفعة على اليسار لتفعيل تتبع الصلاحية FEFO.'
+                      )}
+                    />
+                  </KineticEmptyStateMotion>
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--atr-divider)]">

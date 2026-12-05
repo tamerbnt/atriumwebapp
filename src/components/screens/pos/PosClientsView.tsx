@@ -17,6 +17,8 @@ import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
+import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 
 export const PosClientsView: React.FC = () => {
   const {
@@ -255,9 +257,19 @@ export const PosClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2">
-                  {L('No POS receipts linked yet.', 'Aucun ticket caisse lié.', 'لا توجد فواتير مرتبطة بعد.')}
-                </div>
+                <KineticEmptyStateMotion motionKey={`pos-client-receipts-empty-${client.id}`} className="h-auto">
+                  <EmptyState
+                    variant="compact"
+                    tone="neutral"
+                    icon={<EMPTY_STATE_ICONS.Receipt />}
+                    title={L('No receipts yet', 'Aucun ticket caisse', 'لا توجد فواتير')}
+                    description={L(
+                      'No POS receipts linked to this client yet.',
+                      'Aucun ticket caisse lié à ce client.',
+                      'لا توجد فواتير مرتبطة بهذا العميل بعد.'
+                    )}
+                  />
+                </KineticEmptyStateMotion>
               )}
             </InspectorSection>
 

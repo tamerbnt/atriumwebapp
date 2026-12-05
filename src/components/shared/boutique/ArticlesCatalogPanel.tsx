@@ -370,13 +370,19 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
     const esLocale: 'fr' | 'en' | 'ar' =
       language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
 
-    const primaryEmptyAction =
-      onOpenCustomItem ?? (canManageCatalogue ? onAddCatalogItem : undefined);
-    const primaryEmptyActionLabel = onOpenCustomItem
-      ? customItemLabel || strings.addArticle
-      : canManageCatalogue && onAddCatalogItem
+    const canManageAdd = Boolean(canManageCatalogue && onAddCatalogItem);
+    const primaryEmptyAction = canManageAdd ? onAddCatalogItem : onOpenCustomItem;
+    const primaryEmptyActionLabel = canManageAdd
       ? strings.addArticle
+      : onOpenCustomItem
+      ? customItemLabel || strings.addArticle
       : undefined;
+    const secondaryEmptyAction =
+      canManageAdd && onOpenCustomItem ? onOpenCustomItem : undefined;
+    const secondaryEmptyActionLabel =
+      canManageAdd && onOpenCustomItem
+        ? customItemLabel || strings.addArticle
+        : undefined;
     const isEmptyError = Boolean(isTimedOut || (isOffline && items.length === 0));
 
     return (
@@ -555,7 +561,9 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
         {/* Quick-Tap Catalog Tile Grid or Canonical Atrium Empty State */}
         {items.length === 0 ? (
           <div
-            className="flex-1 min-h-[330px] overflow-y-auto flex flex-col pt-1 px-0.5 pb-2"
+            data-sq="panel"
+            data-sq-border="solid"
+            className="relative flex-1 min-h-[350px] overflow-y-auto bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col"
             style={{ scrollbarWidth: 'thin' }}
           >
             <CollectionEmptyState
@@ -564,6 +572,8 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               icon={<ShoppingBag size={24} />}
               primaryActionLabel={primaryEmptyActionLabel}
               onPrimaryAction={primaryEmptyAction}
+              secondaryActionLabel={secondaryEmptyActionLabel}
+              onSecondaryAction={secondaryEmptyAction}
               onResetFilters={handleResetFilters}
               hasActiveFilters={activeFilterCount > 0}
               searchQuery={searchQuery}
@@ -574,7 +584,6 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               isError={isEmptyError}
               lastSyncedAt={lastSyncedAt}
               onRetry={onRetrySync ? () => void onRetrySync() : undefined}
-              width={400}
               locale={esLocale}
             />
           </div>

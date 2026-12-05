@@ -315,6 +315,36 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     []
   );
 
+  // Listen for TopBar / Command Palette quick-add item events
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onQuickAdd = (event: Event) => {
+      const detail = (event as CustomEvent<{ productId?: string; productName?: string }>).detail;
+      if (!detail?.productId) return;
+      const item = catalogItems.find((ci) => ci.id === detail.productId);
+      if (!item) return;
+      setExternalTabRequest({ nonce: Date.now(), tab: 'register' });
+      const commitLine = (ov?: Partial<BoutiqueTicketLine>) => {
+        setInjectLineTrigger({
+          nonce: Date.now(),
+          line: {
+            lineKey: ov?.lineKey || item.id,
+            item,
+            quantity: ov?.quantity ?? 1,
+            lineDiscountPct: ov?.lineDiscountPct ?? 0,
+            ...ov,
+          },
+        });
+        if (soundEnabled) playBeep(920, 0.06);
+      };
+      if (!resolveAddItem(item, commitLine)) {
+        commitLine();
+      }
+    };
+    window.addEventListener('atrium:pos-quick-add', onQuickAdd);
+    return () => window.removeEventListener('atrium:pos-quick-add', onQuickAdd);
+  }, [catalogItems, resolveAddItem, soundEnabled]);
+
   // Custom item entry -> injects into unified ticket
   const handleAddCustomItem = (e: React.FormEvent) => {
     e.preventDefault();

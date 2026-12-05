@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { invokeSearchCacheReset } from '../utils/search/searchCacheRegistry';
 import {
   Account,
   AccountSubscription,
@@ -3585,6 +3586,7 @@ export function closeDesktopUpgradeModalAction() {
 }
 
 export function logoutAction() {
+  invokeSearchCacheReset();
   globalState = {
     ...globalState,
     isAuthenticated: false,
@@ -33342,6 +33344,7 @@ function createAtriumActions() {
   const lockActiveSession = (
     reason: 'idle_timeout' | 'manual_lock' | '2fa_required' = 'manual_lock'
   ) => {
+    invokeSearchCacheReset();
     const nowMs = Date.now();
     globalState = {
       ...globalState,

@@ -17,6 +17,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { Button } from '@/atrium/core';
 import { showToast } from '../../../services/store';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 
 interface PosCarnetOpticalPanelProps {
   mode: 'carnet' | 'optical';
@@ -183,12 +184,31 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
           </div>
 
           {carnetSummaries.length === 0 ? (
-            <div className="py-10 text-center t-small text-black/55 dark:text-white/55">
-              {L(
-                'No credit ledger entries yet. Complete a "Carnet / Credit" checkout or record an entry above.',
-                'Aucune écriture de carnet. Validez une vente à crédit ou ajoutez un mouvement.',
-                'لا توجد قيود في دفتر الديون بعد.'
-              )}
+            <div className="min-h-[350px] flex flex-col pt-2">
+              <CollectionEmptyState
+                icon={<BookOpenCheck size={24} />}
+                title={L(
+                  'No credit ledger entries yet',
+                  'Aucune écriture de carnet',
+                  'لا توجد قيود في دفتر الديون'
+                )}
+                description={L(
+                  'Complete a "Carnet / Credit" checkout or record an entry to track customer balances.',
+                  'Validez une vente à crédit ou ajoutez un mouvement pour suivre les soldes clients.',
+                  'أتمم عملية بيع بالدين أو سجل قيداً لمتابعة أرصدة الزبائن.'
+                )}
+                totalCount={0}
+                primaryActionLabel={L(
+                  'Record Charge / Repayment',
+                  'Enregistrer Crédit / Encaissement',
+                  'تسجيل دين أو تسديد'
+                )}
+                onPrimaryAction={() => {
+                  setCarnetType('repayment');
+                  setIsCarnetModalOpen(true);
+                }}
+                locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+              />
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
@@ -400,12 +420,24 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
         </div>
 
         {prescriptions.length === 0 ? (
-          <div className="py-10 text-center t-small text-black/55 dark:text-white/55">
-            {L(
-              'No optical prescriptions yet. Click "New Optical Rx" to record OD/OS diopters, PD, frame, and lab status.',
-              'Aucune ordonnance optique. Cliquez sur « Nouvelle Ordonnance » pour enregistrer OD/OG, écart pupillaire et monture.',
-              'لا توجد وصفات بصرية بعد.'
-            )}
+          <div className="min-h-[350px] flex flex-col pt-2">
+            <CollectionEmptyState
+              icon={<Eye size={24} />}
+              title={L(
+                'No optical prescriptions yet',
+                'Aucune ordonnance optique',
+                'لا توجد وصفات بصرية مسجلة'
+              )}
+              description={L(
+                'Record OD/OS diopters, PD measurement, frame model, and optical lab mounting status.',
+                'Enregistrez les dioptries OD/OG, l’écart pupillaire, la monture et le suivi atelier.',
+                'سجل قياسات النظر OD/OS ونوع الإطار والعدسات لمتابعة الورشة.'
+              )}
+              totalCount={0}
+              primaryActionLabel={L('New Optical Rx', 'Nouvelle Ordonnance', 'وصفة بصرية جديدة')}
+              onPrimaryAction={() => setIsOpticalModalOpen(true)}
+              locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+            />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">

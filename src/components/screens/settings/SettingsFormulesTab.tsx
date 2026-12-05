@@ -53,6 +53,7 @@ import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 
 export const SettingsFormulesTab: React.FC = () => {
   const {
@@ -620,8 +621,27 @@ export const SettingsFormulesTab: React.FC = () => {
           <div className="flex flex-col gap-[var(--row-gap,8px)]">
             {descriptor.mode === 'gym_plans' &&
               (filteredPlans.length === 0 ? (
-                <div data-sq="card" className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] text-center t-small text-[var(--text-2)]">
-                  {L('No membership formules match this filter.', 'Aucune formule ne correspond à ce filtre.', 'لا توجد باقات مطابقة.')}
+                <div className="min-h-[350px] flex flex-col">
+                  <CollectionEmptyState
+                    icon={<Layers size={24} />}
+                    title={L('No membership formules', 'Aucune formule d’adhésion', 'لا توجد باقات اشتراك')}
+                    description={L(
+                      'Create your first membership plan to configure durations, session quotas, and pricing.',
+                      'Créez votre première formule d’adhésion pour configurer durées, séances et tarifs.',
+                      'أنشئ أول باقة اشتراك لتحديد المدة وعدد الحصص والأسعار.'
+                    )}
+                    totalCount={plans.length}
+                    searchQuery={searchQuery}
+                    onClearSearch={() => setSearchQuery('')}
+                    hasActiveFilters={displayStatusFilter !== 'all'}
+                    onResetFilters={() => {
+                      setSearchQuery('');
+                      setStatusFilter('all');
+                    }}
+                    primaryActionLabel={canEdit ? L('New Formule', 'Nouvelle Formule', 'صيغة جديدة') : undefined}
+                    onPrimaryAction={canEdit ? openCreateModal : undefined}
+                    locale={isAr ? 'ar' : isFr ? 'fr' : 'en'}
+                  />
                 </div>
               ) : (
                 filteredPlans.map((plan) => (
@@ -704,8 +724,24 @@ export const SettingsFormulesTab: React.FC = () => {
 
             {descriptor.mode === 'salon_services' &&
               (filteredServices.length === 0 ? (
-                <div data-sq="card" className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] text-center t-small text-[var(--text-2)]">
-                  {L('No salon service formules found.', 'Aucune prestation trouvée.', 'لا توجد خدمات مطابقة.')}
+                <div className="min-h-[350px] flex flex-col">
+                  <CollectionEmptyState
+                    icon={<Layers size={24} />}
+                    title={L('No salon service formules', 'Aucune prestation configurée', 'لا توجد خدمات مسجلة')}
+                    description={L(
+                      'Add salon treatments and service durations so staff can schedule appointments and settle at checkout.',
+                      'Ajoutez vos prestations et durées pour alimenter le planning et l’encaissement.',
+                      'أضف خدمات الصالون ومددها لاستخدامها في المواعيد ونقطة البيع.'
+                    )}
+                    totalCount={servicesCatalog.length}
+                    searchQuery={searchQuery}
+                    onClearSearch={() => setSearchQuery('')}
+                    hasActiveFilters={false}
+                    onResetFilters={() => setSearchQuery('')}
+                    primaryActionLabel={canEdit ? L('New Formule', 'Nouvelle Formule', 'صيغة جديدة') : undefined}
+                    onPrimaryAction={canEdit ? openCreateModal : undefined}
+                    locale={isAr ? 'ar' : isFr ? 'fr' : 'en'}
+                  />
                 </div>
               ) : (
                 filteredServices.map((srv) => (
@@ -756,8 +792,27 @@ export const SettingsFormulesTab: React.FC = () => {
             {descriptor.mode !== 'gym_plans' &&
               descriptor.mode !== 'salon_services' &&
               (filteredFormules.length === 0 ? (
-                <div data-sq="card" className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] text-center t-small text-[var(--text-2)]">
-                  {L('No formules match this filter yet.', 'Aucune formule enregistrée pour ce filtre.', 'لا توجد صيغ مسجلة حالياً.')}
+                <div className="min-h-[350px] flex flex-col">
+                  <CollectionEmptyState
+                    icon={<Layers size={24} />}
+                    title={L('No formules recorded yet', 'Aucune formule enregistrée', 'لا توجد صيغ مسجلة بعد')}
+                    description={L(
+                      'Add pricing formules, bundles, or tariff rules tailored to this business category.',
+                      'Ajoutez des formules tarifaires, forfaits ou barèmes adaptés à votre activité.',
+                      'أضف باقات أو قواعد تسعير مخصصة لنشاطك التجاري.'
+                    )}
+                    totalCount={currentCategoryFormules.length}
+                    searchQuery={searchQuery}
+                    onClearSearch={() => setSearchQuery('')}
+                    hasActiveFilters={displayStatusFilter !== 'all'}
+                    onResetFilters={() => {
+                      setSearchQuery('');
+                      setStatusFilter('all');
+                    }}
+                    primaryActionLabel={canEdit ? L('New Formule', 'Nouvelle Formule', 'صيغة جديدة') : undefined}
+                    onPrimaryAction={canEdit ? openCreateModal : undefined}
+                    locale={isAr ? 'ar' : isFr ? 'fr' : 'en'}
+                  />
                 </div>
               ) : (
                 filteredFormules.map((frm) => (

@@ -2098,8 +2098,8 @@ div[tabindex],
 
 .sek-field {
   position: absolute;
-  left: calc(var(--inset) + var(--icon-s, 16px) + var(--s2, 8px));
-  right: var(--s7, 32px);
+  inset-inline-start: calc(var(--inset) + var(--icon-s, 16px) + var(--s2, 8px));
+  inset-inline-end: var(--s7, 32px);
   top: 0;
   height: 100%;
   border: 0;
@@ -2113,6 +2113,11 @@ div[tabindex],
   transform: translateX(calc((1 - var(--say)) * -6px));
   transition: opacity 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: var(--say-hit, none);
+}
+
+[dir="rtl"] .sek-field,
+.rtl .sek-field {
+  transform: translateX(calc((1 - var(--say)) * 6px));
 }
 
 .sek[data-open="true"] .sek-field { --say-hit: auto; }

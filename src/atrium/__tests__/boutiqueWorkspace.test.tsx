@@ -30,6 +30,9 @@ import { ArticlesCatalogPanel } from '../../components/shared/boutique/ArticlesC
 import { CatalogueStockTab } from '../../components/shared/boutique/CatalogueStockTab';
 import { FournisseursTab } from '../../components/shared/boutique/FournisseursTab';
 import { RetourRefundModal } from '../../components/shared/boutique/BoutiqueModals';
+import { PosTablesKdsPanel } from '../../components/screens/pos/PosTablesKdsPanel';
+import { PosCarnetOpticalPanel } from '../../components/screens/pos/PosCarnetOpticalPanel';
+import { WmsWorkspace } from '../../components/common/wms/WmsWorkspace';
 import { getBoutiqueStrings } from '../../components/shared/boutique/boutiqueI18n';
 
 function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumActions>) => void }) {
@@ -273,7 +276,7 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     const stringsFr = getBoutiqueStrings('fr');
     const stringsAr = getBoutiqueStrings('ar');
 
-    // 1. Empty catalog (totalCatalogCount = 0) with management CTA
+    // 1. Empty catalog (totalCatalogCount = 0) with management CTA + custom item secondary CTA + hero pod
     const emptyCatalogHtml = renderToStaticMarkup(
       <ArticlesCatalogPanel
         items={[]}
@@ -296,15 +299,21 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
         onInspectItem={() => {}}
         canManageCatalogue={true}
         onAddCatalogItem={() => {}}
+        onOpenCustomItem={() => {}}
+        customItemLabel="Article libre"
         strings={stringsFr}
         language="fr"
       />
     );
     expect(emptyCatalogHtml).toContain('es-root');
+    expect(emptyCatalogHtml).toContain('data-es-hero="true"');
+    expect(emptyCatalogHtml).toContain('data-sq="panel"');
     expect(emptyCatalogHtml).toContain('es-island');
     expect(emptyCatalogHtml).toContain('es-ghost');
     expect(emptyCatalogHtml).toContain(stringsFr.emptyCatalogTitle);
-    expect(emptyCatalogHtml).toContain(stringsFr.newArticle);
+    expect(emptyCatalogHtml).toContain(stringsFr.addArticle);
+    expect(emptyCatalogHtml).toContain('Article libre');
+    expect(emptyCatalogHtml).not.toContain('--es-w:400px');
 
     // 2. Empty catalog without management rights hides Add CTA
     const readonlyCatalogHtml = renderToStaticMarkup(
@@ -334,7 +343,7 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
       />
     );
     expect(readonlyCatalogHtml).toContain('es-island');
-    expect(readonlyCatalogHtml).not.toContain(stringsFr.newArticle);
+    expect(readonlyCatalogHtml).not.toContain(stringsFr.addArticle);
 
     // 3. Active search with 0 matching items renders Clear Search CTA in AR/RTL
     const searchEmptyArHtml = renderToStaticMarkup(
@@ -384,7 +393,7 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     const state = getGlobalState();
     state.purchaseDocs
       .filter((d) => d.businessId === state.currentBusinessId)
-      .forEach((d) => actions.deletePurchaseDoc?.(d.id));
+      .forEach((d) => (actions as unknown as { deletePurchaseDoc?: (id: string) => void }).deletePurchaseDoc?.(d.id));
     const emptyFournisseursHtml = renderToStaticMarkup(
       <FournisseursTab
         canManageSuppliers={true}
@@ -418,6 +427,68 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
       <AutoGaragePurchasingPanel mode="warranties" language="fr" />
     );
     expect(garagePurchasingHtml).toContain('Garanties');
+
+    // 6. Trading Caisse with empty catalog renders hero CollectionEmptyState + Add CTA for managers
+    const tradingBiz = switchToCategory('trading_commercial');
+    if (tradingBiz) {
+      getGlobalState()
+        .products.filter((p) => p.businessId === tradingBiz.id)
+        .forEach((p) => actions.deleteProduct(p.id));
+    }
+    const emptyTradingCaisseHtml = renderToStaticMarkup(<TradingSalesView />);
+    expect(emptyTradingCaisseHtml).toContain('es-root');
+    expect(emptyTradingCaisseHtml).toContain('data-es-hero="true"');
+    expect(emptyTradingCaisseHtml).toContain(stringsFr.addArticle);
+
+    // 7. POS Boutique vertical sub-tabs (Tables/KDS, Carnet, Optical) & WMS use canonical empty states
+    const tablesKdsHtml = renderToStaticMarkup(
+      <PosTablesKdsPanel
+        floorTables={[]}
+        kitchenOrders={[]}
+        activeSubRole="cashier"
+        selectedTableId=""
+        onSelectTableForRegister={() => {}}
+        onUpsertFloorTable={() => {}}
+        onUpdateKdsStatus={() => {}}
+        onTransferTable={() => ({ success: true })}
+        onLoadOrderIntoRegister={() => {}}
+        onOpenSettleOrder={() => {}}
+        onVoidKitchenOrder={() => ({ success: true })}
+      />
+    );
+    expect(tablesKdsHtml).toContain('es-root');
+    expect(tablesKdsHtml).toContain('Nouvelle table');
+    expect(tablesKdsHtml).toContain('es-compact-root');
+    expect(tablesKdsHtml).toContain('Aucun ticket cuisine actif');
+
+    const carnetHtml = renderToStaticMarkup(
+      <PosCarnetOpticalPanel
+        mode="carnet"
+        entries={[]}
+        prescriptions={[]}
+        members={[]}
+        onRecordCarnetEntry={() => {}}
+        onUpsertOpticalRx={() => ({ success: true })}
+      />
+    );
+    expect(carnetHtml).toContain('es-root');
+    expect(carnetHtml).toContain('Aucune écriture de carnet');
+
+    const opticalHtml = renderToStaticMarkup(
+      <PosCarnetOpticalPanel
+        mode="optical"
+        entries={[]}
+        prescriptions={[]}
+        members={[]}
+        onRecordCarnetEntry={() => {}}
+        onUpsertOpticalRx={() => ({ success: true })}
+      />
+    );
+    expect(opticalHtml).toContain('es-root');
+    expect(opticalHtml).toContain('Aucune ordonnance optique');
+
+    const wmsHtml = renderToStaticMarkup(<WmsWorkspace />);
+    expect(wmsHtml).toContain('es-compact-root');
   });
 });
 

@@ -36,6 +36,8 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { ScreenPod } from '../../ui/kinetic';
 import type { BarcodeLabelTarget } from './WmsBarcodePrintModal';
+import { EmptyState } from '../../../atrium/components/EmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 
 export type WmsSecondaryTabId =
   | 'bins_serials'
@@ -191,9 +193,21 @@ const WmsBinsSerialsTab: React.FC<{
               </div>
             ))}
             {bins.length === 0 && (
-              <p className="py-4 t-cap text-black/55 dark:text-white/55">
-                {L('No bins configured yet.', 'Aucun emplacement configuré.', 'لا توجد رفوف مسجلة.')}
-              </p>
+              <div className="pt-2">
+                <KineticEmptyStateMotion motionKey={`wms-bins-empty-${language}`} className="h-auto">
+                  <EmptyState
+                    variant="compact"
+                    tone="neutral"
+                    icon={<Barcode />}
+                    title={L('No bins configured yet', 'Aucun emplacement configuré', 'لا توجد رفوف مسجلة')}
+                    description={L(
+                      'Create a warehouse bin location above to print bin labels.',
+                      'Créez un emplacement ci-dessus pour imprimer les étiquettes.',
+                      'أنشئ موقع رف أعلاه لطباعة ملصقات الرفوف.'
+                    )}
+                  />
+                </KineticEmptyStateMotion>
+              </div>
             )}
           </div>
         )}
@@ -267,9 +281,21 @@ const WmsBinsSerialsTab: React.FC<{
               </div>
             ))}
             {serials.length === 0 && (
-              <p className="py-4 t-cap text-black/55 dark:text-white/55">
-                {L('No serial numbers registered.', 'Aucun numéro de série enregistré.', 'لا توجد أرقام تسلسلية مسجلة.')}
-              </p>
+              <div className="pt-2">
+                <KineticEmptyStateMotion motionKey={`wms-serials-empty-${language}`} className="h-auto">
+                  <EmptyState
+                    variant="compact"
+                    tone="neutral"
+                    icon={<Barcode />}
+                    title={L('No serial numbers registered', 'Aucun numéro de série enregistré', 'لا توجد أرقام تسلسلية')}
+                    description={L(
+                      'Register a product serial number above to track warranty and movements.',
+                      'Enregistrez un numéro de série ci-dessus pour suivre le stock unitaire.',
+                      'سجل رقماً تسلسلياً أعلاه لتتبع الوحدة.'
+                    )}
+                  />
+                </KineticEmptyStateMotion>
+              </div>
             )}
           </div>
         )}
@@ -914,9 +940,21 @@ const WmsConsignmentTab: React.FC = () => {
             {L('Net Outstanding Consignments by Partner', 'Soldes Emballages Consignés par Tiers', 'أرصدة العبوات المرتجعة حسب العميل')}
           </div>
           {!listHydrated ? null : consignmentBalances.length === 0 ? (
-            <p className="py-6 text-center t-small text-black/55 dark:text-white/55">
-              {L('No consignment movements recorded yet.', 'Aucun emballage consigné enregistré.', 'لا توجد حركات عبوات مرتجعة.')}
-            </p>
+            <div className="pt-3">
+              <KineticEmptyStateMotion motionKey={`wms-consignment-empty-${language}`} className="h-auto">
+                <EmptyState
+                  variant="compact"
+                  tone="neutral"
+                  icon={<Truck />}
+                  title={L('No consignment movements yet', 'Aucun emballage consigné', 'لا توجد حركات عبوات مرتجعة')}
+                  description={L(
+                    'Record issued or returned returnable crates on the left to track deposits.',
+                    'Enregistrez une sortie ou un retour d’emballage à gauche pour suivre les cautions.',
+                    'سجل حركة عبوات على اليسار لمتابعة الأرصدة والضمانات.'
+                  )}
+                />
+              </KineticEmptyStateMotion>
+            </div>
           ) : (
             <div className="divide-y divide-[var(--atr-divider)]">
               {consignmentBalances.map((row) => (

@@ -40,6 +40,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -817,8 +818,21 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
             </div>
 
             {tireStorage.length === 0 ? (
-              <div data-sq="card" data-sq-border="solid" className="p-6 text-center t-cap text-black/55 dark:text-white/60 [--sq-stroke:var(--sq-stroke-card)]">
-                {L('No tire sets currently in storage.', 'Aucun train de pneus en gardiennage.', 'لا توجد إطارات مودعة حالياً.')}
+              <div className="min-h-[350px] flex flex-col">
+                <CollectionEmptyState
+                  icon={<Disc size={24} />}
+                  title={L('No tire sets in storage', 'Aucun train de pneus en gardiennage', 'لا توجد إطارات مودعة حالياً')}
+                  description={L(
+                    'Store customer seasonal tire sets to monitor tread wear (< 3.0mm alert) and swap schedules.',
+                    'Enregistrez les trains de pneus saisonniers pour suivre l’usure (< 3.0 mm) et la permutation.',
+                    'سجل أطقم الإطارات الموسمية لمتابعة التآكل ومواعيد الاستبدال.'
+                  )}
+                  totalCount={0}
+                  primaryActionLabel={L('Store Tire Set', 'Déposer Pneus', 'إيداع إطارات')}
+                  onPrimaryAction={() => setIsTireModalOpen(true)}
+                  siteName={currentBranch?.name}
+                  locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+                />
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
