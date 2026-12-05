@@ -18,6 +18,8 @@ import { formatMoney } from '../../../utils/rules';
 import { useGarageData } from './garageData';
 import { ScreenPod } from '../../ui/kinetic/ScreenPod';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { KineticEmptyStateMotion } from '../../ui/kinetic';
+import { EmptyState } from '../../../atrium/components/EmptyState';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -185,9 +187,23 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
           </div>
 
           {warrantyEntries.length === 0 ? (
-            <div data-sq="card" data-sq-border="solid" className="p-6 text-center t-cap text-black/55 dark:text-white/60 [--sq-stroke:var(--sq-stroke-card)]">
-              {L('No received purchase orders with tracked warranty yet.', 'Aucune réception BL avec garantie enregistrée.', 'لا توجد استلامات بضمان مسجلة بعد.')}
-            </div>
+            <KineticEmptyStateMotion>
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon={<ShieldCheck size={20} />}
+                title={L(
+                  'No tracked part warranties yet',
+                  'Aucune garantie pièce suivie',
+                  'لا توجد ضمانات قطع مسجلة بعد'
+                )}
+                description={L(
+                  'Warranties are tracked automatically once a supplier purchase order is received via BL.',
+                  'Les garanties s’activent automatiquement dès la réception BL d’une commande fournisseur.',
+                  'تُحسب الضمانات تلقائياً فور استلام طلبية المورد عبر وصل التسليم.'
+                )}
+              />
+            </KineticEmptyStateMotion>
           ) : (
             <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
               <table className="w-full text-left rtl:text-right t-cap">
@@ -278,20 +294,45 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 t-cap">
-            {suppliers.map((sup) => (
-              <div
-                key={sup.id}
-                data-sq="card"
-                data-sq-border="solid"
-                className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-1"
-              >
-                <div className="font-semibold text-black dark:text-white">{sup.name}</div>
-                <div className="text-black/60 dark:text-white/65">{sup.specialty || 'Multi-marques'} · {sup.wilaya || 'Alger'}</div>
-                <div className="text-black/55 dark:text-white/55 tabular-nums">{sup.phone} · {sup.paymentTermsDays || 30}j</div>
-              </div>
-            ))}
-          </div>
+          {suppliers.length === 0 ? (
+            <KineticEmptyStateMotion>
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon={<Truck size={20} />}
+                title={L(
+                  'No parts suppliers added yet',
+                  'Aucun fournisseur enregistré',
+                  'لا يوجد موردون مسجلون بعد'
+                )}
+                description={L(
+                  'Add approved spare parts suppliers to emit purchase orders and track BL deliveries.',
+                  'Ajoutez vos fournisseurs agréés pour émettre des bons de commande et réceptionner vos BL.',
+                  'أضف موردي قطع الغيار لإصدار طلبيات الشراء ومتابعة الاستلام.'
+                )}
+                primaryAction={{
+                  label: L('New Supplier', 'Nouveau Fournisseur', 'مورد جديد'),
+                  icon: <Plus size={14} />,
+                  onClick: () => setIsSupplierModalOpen(true),
+                }}
+              />
+            </KineticEmptyStateMotion>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 t-cap">
+              {suppliers.map((sup) => (
+                <div
+                  key={sup.id}
+                  data-sq="card"
+                  data-sq-border="solid"
+                  className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-1"
+                >
+                  <div className="font-semibold text-black dark:text-white">{sup.name}</div>
+                  <div className="text-black/60 dark:text-white/65">{sup.specialty || 'Multi-marques'} · {sup.wilaya || 'Alger'}</div>
+                  <div className="text-black/55 dark:text-white/55 tabular-nums">{sup.phone} · {sup.paymentTermsDays || 30}j</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </ScreenPod>
 
@@ -301,62 +342,98 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
             <FileCheck2 size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
             <span>{L('Purchase Orders & BL Goods Receipts', 'Bons de Commande & Réceptions BL', 'طلبيات الشراء ووصلات الاستلام')}</span>
           </h3>
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
-                <tr>
-                  <th className="py-2 px-3">{L('PO #', 'N° BC', 'رقم الطلبية')}</th>
-                  <th className="py-2 px-3">{L('Supplier', 'Fournisseur', 'المورد')}</th>
-                  <th className="py-2 px-3">{L('Lines', 'Articles', 'المواد')}</th>
-                  <th className="py-2 px-3 text-right">{L('Total HT', 'Total HT', 'المبلغ')}</th>
-                  <th className="py-2 px-3">{L('BL / Status', 'N° BL / Statut', 'الحالة / الوصل')}</th>
-                  <th className="py-2 px-3 text-right">{L('Action', 'Action', 'إجراء')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
-                {purchaseOrders.map((po) => (
-                  <tr key={po.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                    <td className="py-2 px-3 font-semibold text-black dark:text-white">{po.poNumber}</td>
-                    <td className="py-2 px-3 text-black/75 dark:text-white/80">{po.supplierName}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">
-                      {po.items.map((l) => `${l.name} (×${l.quantity})`).join(', ')}
-                    </td>
-                    <td className="py-2 px-3 text-right font-semibold">{formatMoney(po.totalDzd, language)}</td>
-                    <td className="py-2 px-3">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${
-                          po.status === 'Received'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                        }`}
-                      >
-                        {po.status === 'Received'
-                          ? `BL ${po.deliveryNoteNumber || 'OK'}`
-                          : po.status}
-                      </span>
-                    </td>
-                    <td className="py-2 px-3 text-right">
-                      {po.status !== 'Received' && po.status !== 'Cancelled' ? (
-                        <AtriumButton
-                          variant="primary"
-                          size="sm"
-                          icon={<Check size={13} />}
-                          onClick={() => {
-                            setPoToReceive(po);
-                            setBlNumber(`BL-${new Date().getFullYear()}-${String(purchaseOrders.length + 10).padStart(3, '0')}`);
-                          }}
-                        >
-                          {L('Receive BL', 'Réceptionner BL', 'استلام BL')}
-                        </AtriumButton>
-                      ) : (
-                        <span className="text-black/45 dark:text-white/45">{po.receivedAt ? new Date(po.receivedAt).toLocaleDateString() : '—'}</span>
-                      )}
-                    </td>
+          {purchaseOrders.length === 0 ? (
+            <KineticEmptyStateMotion>
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon={<FileCheck2 size={20} />}
+                title={L(
+                  'No purchase orders recorded yet',
+                  'Aucun bon de commande émis',
+                  'لا توجد طلبيات شراء مسجلة'
+                )}
+                description={L(
+                  'Create a supplier purchase order to replenish spare parts stock via BL receipt.',
+                  'Émettez un bon de commande fournisseur pour alimenter le stock à réception BL.',
+                  'أنشئ أمر شراء لتزويد المخزن عند استلام وصل التسليم.'
+                )}
+                primaryAction={
+                  suppliers.length > 0 && parts.length > 0
+                    ? {
+                        label: L('New Supplier PO', 'Nouveau BC Fournisseur', 'أمر شراء جديد'),
+                        icon: <Package size={14} />,
+                        onClick: () => {
+                          const firstPart = parts[0];
+                          if (firstPart) {
+                            setPoPartId(firstPart.id);
+                            setPoUnitCost(String(firstPart.buyingPriceDzd));
+                          }
+                          setIsCreatePoOpen(true);
+                        },
+                      }
+                    : undefined
+                }
+              />
+            </KineticEmptyStateMotion>
+          ) : (
+            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+              <table className="w-full text-left rtl:text-right t-cap">
+                <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                  <tr>
+                    <th className="py-2 px-3">{L('PO #', 'N° BC', 'رقم الطلبية')}</th>
+                    <th className="py-2 px-3">{L('Supplier', 'Fournisseur', 'المورد')}</th>
+                    <th className="py-2 px-3">{L('Lines', 'Articles', 'المواد')}</th>
+                    <th className="py-2 px-3 text-right">{L('Total HT', 'Total HT', 'المبلغ')}</th>
+                    <th className="py-2 px-3">{L('BL / Status', 'N° BL / Statut', 'الحالة / الوصل')}</th>
+                    <th className="py-2 px-3 text-right">{L('Action', 'Action', 'إجراء')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
+                  {purchaseOrders.map((po) => (
+                    <tr key={po.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
+                      <td className="py-2 px-3 font-semibold text-black dark:text-white">{po.poNumber}</td>
+                      <td className="py-2 px-3 text-black/75 dark:text-white/80">{po.supplierName}</td>
+                      <td className="py-2 px-3 text-black/70 dark:text-white/75">
+                        {po.items.map((l) => `${l.name} (×${l.quantity})`).join(', ')}
+                      </td>
+                      <td className="py-2 px-3 text-right font-semibold">{formatMoney(po.totalDzd, language)}</td>
+                      <td className="py-2 px-3">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${
+                            po.status === 'Received'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                          }`}
+                        >
+                          {po.status === 'Received'
+                            ? `BL ${po.deliveryNoteNumber || 'OK'}`
+                            : po.status}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        {po.status !== 'Received' && po.status !== 'Cancelled' ? (
+                          <AtriumButton
+                            variant="primary"
+                            size="sm"
+                            icon={<Check size={13} />}
+                            onClick={() => {
+                              setPoToReceive(po);
+                              setBlNumber(`BL-${new Date().getFullYear()}-${String(purchaseOrders.length + 10).padStart(3, '0')}`);
+                            }}
+                          >
+                            {L('Receive BL', 'Réceptionner BL', 'استلام BL')}
+                          </AtriumButton>
+                        ) : (
+                          <span className="text-black/45 dark:text-white/45">{po.receivedAt ? new Date(po.receivedAt).toLocaleDateString() : '—'}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </ScreenPod>
 

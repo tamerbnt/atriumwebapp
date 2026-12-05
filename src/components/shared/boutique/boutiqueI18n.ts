@@ -105,6 +105,19 @@ export interface BoutiqueStrings {
   categoryFilterLabel: string;
   branchFilterLabel: string;
   allBranches: string;
+  clearSearch: string;
+  resetAllFilters: string;
+  emptyCatalogTitle: string;
+  emptyCatalogDesc: string;
+  emptyCustomersTitle: string;
+  emptyCustomersDesc: string;
+  emptyPoTitle: string;
+  emptyPoDesc: string;
+  emptySuppliersTitle: string;
+  emptySuppliersDesc: string;
+  emptyMovementsTitle: string;
+  emptyMovementsDesc: string;
+  emptyReturnsTitle: string;
 }
 
 const FR: BoutiqueStrings = {
@@ -212,6 +225,19 @@ const FR: BoutiqueStrings = {
   categoryFilterLabel: 'Catégorie',
   branchFilterLabel: 'Branche',
   allBranches: 'Toutes les branches',
+  clearSearch: 'Effacer la recherche',
+  resetAllFilters: 'Réinitialiser les filtres',
+  emptyCatalogTitle: 'Aucun article dans le catalogue',
+  emptyCatalogDesc: 'Ajoutez votre premier article ou prestation pour commencer à encaisser.',
+  emptyCustomersTitle: 'Aucun client trouvé',
+  emptyCustomersDesc: 'Vérifiez le nom ou le numéro, ou sélectionnez le passage libre.',
+  emptyPoTitle: 'Aucun bon de commande',
+  emptyPoDesc: 'Créez un bon de commande fournisseur pour réapprovisionner le stock.',
+  emptySuppliersTitle: 'Aucun fournisseur enregistré',
+  emptySuppliersDesc: 'Ajoutez votre premier fournisseur B2B pour gérer les achats.',
+  emptyMovementsTitle: 'Aucun mouvement enregistré',
+  emptyMovementsDesc: 'Les entrées, sorties et ajustements de stock apparaîtront ici.',
+  emptyReturnsTitle: 'Aucun retour disponible',
 };
 
 const EN: BoutiqueStrings = {
@@ -319,6 +345,19 @@ const EN: BoutiqueStrings = {
   categoryFilterLabel: 'Category',
   branchFilterLabel: 'Branch',
   allBranches: 'All branches',
+  clearSearch: 'Clear search',
+  resetAllFilters: 'Reset filters',
+  emptyCatalogTitle: 'No catalog items yet',
+  emptyCatalogDesc: 'Add your first product or service to start ringing up sales.',
+  emptyCustomersTitle: 'No matching customers',
+  emptyCustomersDesc: 'Check the name or phone number, or use walk-in checkout.',
+  emptyPoTitle: 'No purchase orders yet',
+  emptyPoDesc: 'Create your first supplier purchase order to restock inventory.',
+  emptySuppliersTitle: 'No suppliers yet',
+  emptySuppliersDesc: 'Add your first B2B supplier to manage purchasing and GRNs.',
+  emptyMovementsTitle: 'No stock movements logged',
+  emptyMovementsDesc: 'Sales, receipts, and manual stock adjustments will appear here.',
+  emptyReturnsTitle: 'No eligible returns',
 };
 
 const AR: BoutiqueStrings = {
@@ -426,6 +465,19 @@ const AR: BoutiqueStrings = {
   categoryFilterLabel: 'التصنيف',
   branchFilterLabel: 'الفرع',
   allBranches: 'كل الفروع',
+  clearSearch: 'مسح البحث',
+  resetAllFilters: 'إعادة ضبط المرشحات',
+  emptyCatalogTitle: 'لا توجد أصناف في الكتالوج',
+  emptyCatalogDesc: 'أضف أول منتج أو خدمة للبدء في تسجيل المبيعات.',
+  emptyCustomersTitle: 'لم يتم العثور على زبائن',
+  emptyCustomersDesc: 'تحقق من الاسم أو الرقم، أو اختر البيع العابر.',
+  emptyPoTitle: 'لا توجد أوامر شراء بعد',
+  emptyPoDesc: 'أنشئ أول أمر شراء من المورد لتزويد المخزون.',
+  emptySuppliersTitle: 'لا يوجد موردون مسجلون',
+  emptySuppliersDesc: 'أضف أول مورد لإدارة الطلبيات واستلام البضائع.',
+  emptyMovementsTitle: 'لا توجد حركات مخزون',
+  emptyMovementsDesc: 'ستظهر هنا حركات البيع والاستلام والتعديلات اليدوية.',
+  emptyReturnsTitle: 'لا توجد مبيعات للاسترجاع',
 };
 
 export function getBoutiqueStrings(language: SupportedLanguage): BoutiqueStrings {

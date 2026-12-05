@@ -6,13 +6,14 @@ import {
   Eye,
   X,
   Plus,
+  ShoppingBag,
 } from 'lucide-react';
 import {
   ActiveFilterChip,
   KineticFilterModal,
   KineticFilterSection,
 } from '../../ui/kinetic';
-import { AtriumButton } from '../../ui/AtriumButton';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import type { BoutiqueCatalogItem } from './boutiqueTypes';
 import type { BoutiqueStrings } from './boutiqueI18n';
 
@@ -197,6 +198,14 @@ export interface ArticlesCatalogPanelProps {
   extraToolbarSlot?: React.ReactNode;
   language?: string;
   strings: BoutiqueStrings;
+  totalCatalogCount?: number;
+  siteName?: string;
+  canManageCatalogue?: boolean;
+  onAddCatalogItem?: () => void;
+  isOffline?: boolean;
+  isTimedOut?: boolean;
+  lastSyncedAt?: string | null;
+  onRetrySync?: () => Promise<void> | void;
 }
 
 export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.memo(
@@ -224,6 +233,14 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
     extraToolbarSlot,
     language = 'fr',
     strings,
+    totalCatalogCount: totalCatalogCountProp,
+    siteName,
+    canManageCatalogue = false,
+    onAddCatalogItem,
+    isOffline = false,
+    isTimedOut = false,
+    lastSyncedAt,
+    onRetrySync,
   }) => {
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const filterBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -344,9 +361,23 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
     ]);
 
     const totalCatalogCount = useMemo(
-      () => allCategories.reduce((sum, c) => sum + c.count, 0) || items.length,
-      [allCategories, items.length]
+      () =>
+        totalCatalogCountProp ??
+        (allCategories.reduce((sum, c) => sum + c.count, 0) || items.length),
+      [totalCatalogCountProp, allCategories, items.length]
     );
+
+    const esLocale: 'fr' | 'en' | 'ar' =
+      language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+
+    const primaryEmptyAction =
+      onOpenCustomItem ?? (canManageCatalogue ? onAddCatalogItem : undefined);
+    const primaryEmptyActionLabel = onOpenCustomItem
+      ? customItemLabel || strings.addArticle
+      : canManageCatalogue && onAddCatalogItem
+      ? strings.addArticle
+      : undefined;
+    const isEmptyError = Boolean(isTimedOut || (isOffline && items.length === 0));
 
     return (
       <section aria-label={strings.tabCaisse} className="boutique-caisse-articles h-full min-h-0 flex flex-col gap-3 overflow-hidden">
@@ -521,27 +552,38 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
           </div>
         )}
 
-        {/* Quick-Tap Catalog Tile Grid */}
-        <div
-          className="flex-1 min-h-0 overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-3 content-start pt-2.5 px-2.5 pb-2 -mx-2.5"
-          style={{ scrollbarWidth: 'thin' }}
-        >
-          {items.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center justify-center text-center py-12 px-4 gap-2 text-[var(--text-2)]">
-              <strong className="text-[15px] font-semibold text-[var(--text-1)]">
-                {strings.noItemsTitle}
-              </strong>
-              <span className="text-[13px] max-w-[300px]">{strings.noItemsDesc}</span>
-              {(searchQuery || activeFilterCount > 0) && (
-                <div className="mt-2">
-                  <AtriumButton variant="secondary" size="sm" onClick={handleResetFilters}>
-                    {strings.resetFilters}
-                  </AtriumButton>
-                </div>
-              )}
-            </div>
-          ) : (
-            items.map((it) => (
+        {/* Quick-Tap Catalog Tile Grid or Canonical Atrium Empty State */}
+        {items.length === 0 ? (
+          <div
+            className="flex-1 min-h-[330px] overflow-y-auto flex flex-col pt-1 px-0.5 pb-2"
+            style={{ scrollbarWidth: 'thin' }}
+          >
+            <CollectionEmptyState
+              title={strings.emptyCatalogTitle}
+              description={strings.emptyCatalogDesc}
+              icon={<ShoppingBag size={24} />}
+              primaryActionLabel={primaryEmptyActionLabel}
+              onPrimaryAction={primaryEmptyAction}
+              onResetFilters={handleResetFilters}
+              hasActiveFilters={activeFilterCount > 0}
+              searchQuery={searchQuery}
+              onClearSearch={() => onSearchChange('')}
+              totalCount={totalCatalogCount}
+              siteName={siteName}
+              activeFilterLabels={activeChips.map((c) => c.label)}
+              isError={isEmptyError}
+              lastSyncedAt={lastSyncedAt}
+              onRetry={onRetrySync ? () => void onRetrySync() : undefined}
+              width={400}
+              locale={esLocale}
+            />
+          </div>
+        ) : (
+          <div
+            className="flex-1 min-h-0 overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-3 content-start pt-2.5 px-2.5 pb-2 -mx-2.5"
+            style={{ scrollbarWidth: 'thin' }}
+          >
+            {items.map((it) => (
               <ProductTile
                 key={it.id}
                 id={it.id}
@@ -562,9 +604,9 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                 onAdd={onAddItem}
                 onInspect={onInspectItem}
               />
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
 
         <KineticFilterModal
           isOpen={isFilterOpen}

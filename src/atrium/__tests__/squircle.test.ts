@@ -377,6 +377,32 @@ describe('CSS-mask squircle border overflow regression guard', () => {
     expect(indexCss).toMatch(/\[data-atr-liquid\]\[data-sq\]:not\(\[data-sq="none"\]\)[\s\S]*overflow:\s*visible;/);
     expect(indexCss).toMatch(/\.a\[data-sq\]:not\(\[data-sq="none"\]\)\s*\{[^}]*overflow:\s*visible;/s);
   });
+
+  it('closes Option A shell proportions with full 60% squircles and cap masks', () => {
+    // 68px collapsed sidebar at r=20px preserves full s=0.6 (p=32 <= 34)
+    const sbCollapsed = computeSquircleParams(68, 800, 20, 0.6);
+    expect(sbCollapsed.s).toBeCloseTo(0.6, 5);
+    expect(sbCollapsed.p).toBeCloseTo(32, 5);
+
+    // 56px topbar at r=16px preserves full s=0.6 (p=25.6 <= 28)
+    const topBar = computeSquircleParams(1000, 56, 16, 0.6);
+    expect(topBar.s).toBeCloseTo(0.6, 5);
+    expect(topBar.p).toBeCloseTo(25.6, 5);
+
+    const tokensCss = fs.readFileSync(path.resolve(__dirname, '../styles/tokens.css'), 'utf8');
+    expect(tokensCss).toMatch(/--atr-r-sidebar:\s*var\(--r-table\);/);
+    expect(tokensCss).toMatch(/--atr-r-bar:\s*var\(--r-card\);/);
+    expect(tokensCss).toMatch(/--atr-r-shell-inner:\s*var\(--s2\);/);
+    expect(tokensCss).toMatch(/--top-pad-x:\s*var\(--s2\);/);
+
+    const masksSource = fs.readFileSync(path.resolve(__dirname, '../../utils/squircleMasks.ts'), 'utf8');
+    expect(masksSource).toContain("tokens: ['bar-ctl'], radius: 8");
+    expect(masksSource).toContain('sidebar-l');
+    expect(masksSource).toContain('sidebar-r');
+    expect(masksSource).toContain('pill-l');
+    expect(masksSource).toContain('pill-r');
+  });
 });
+
 
 

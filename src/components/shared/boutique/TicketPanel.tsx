@@ -8,6 +8,8 @@ import {
   Check,
   Search,
 } from 'lucide-react';
+import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 import { BoutiqueModalFrame } from './BoutiqueModals';
 import type {
   BoutiqueCustomerOption,
@@ -325,11 +327,19 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           style={{ scrollbarWidth: 'thin' }}
         >
           {lines.length === 0 ? (
-            <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-5 py-6 gap-1.5 text-[var(--text-2)]">
-              <strong className="text-[15px] font-semibold text-[var(--text-1)]">
-                {strings.emptyTicketTitle}
-              </strong>
-              <span className="text-[13px] max-w-[260px]">{strings.emptyTicketDesc}</span>
+            <div className="h-full min-h-[180px] flex flex-col justify-center py-2">
+              <KineticEmptyStateMotion
+                motionKey={`ticket-empty-${strings.emptyTicketTitle}`}
+                className="justify-center"
+              >
+                <EmptyState
+                  variant="compact"
+                  tone="neutral"
+                  icon={<EMPTY_STATE_ICONS.Receipt />}
+                  title={strings.emptyTicketTitle}
+                  description={strings.emptyTicketDesc}
+                />
+              </KineticEmptyStateMotion>
             </div>
           ) : (
             lines.map((line) => (
@@ -471,6 +481,32 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
                   )}
                 </button>
               ))}
+
+              {filteredCustomers.length === 0 && (
+                <div className="pt-1">
+                  <KineticEmptyStateMotion
+                    motionKey={`cust-empty-${customerQuery.trim()}`}
+                    className="h-auto"
+                  >
+                    <EmptyState
+                      variant="compact"
+                      tone="neutral"
+                      icon={<EMPTY_STATE_ICONS.MagnifyingGlass />}
+                      title={strings.emptyCustomersTitle}
+                      description={strings.emptyCustomersDesc}
+                      primaryAction={
+                        customerQuery.trim().length > 0
+                          ? {
+                              label: strings.clearSearch,
+                              icon: <EMPTY_STATE_ICONS.X />,
+                              onClick: () => setCustomerQuery(''),
+                            }
+                          : undefined
+                      }
+                    />
+                  </KineticEmptyStateMotion>
+                </div>
+              )}
             </div>
           </div>
         </BoutiqueModalFrame>

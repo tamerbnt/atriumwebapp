@@ -50,6 +50,7 @@ import { centimesToDzd } from '../../../utils/money';
 import { computeRemainingConvertibleItems, reconcileDeliveryRoundStops } from '../../../utils/tradingDepth';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { CommercialDocComposerModal } from './CommercialDocComposerModal';
 import { CommercialDocPrintModal } from './CommercialDocPrintModal';
 import { UnifiedInvoiceComposerModal, type UnifiedInvoiceComposerPrefill } from '../../common/invoicing/UnifiedInvoiceComposerModal';
@@ -955,15 +956,40 @@ export const TradingSalesView: React.FC = () => {
             )}
           </div>
           {tradingDeliveryRounds.length === 0 ? (
-            <div data-sq="card" data-sq-border="solid" className="p-8 text-center space-y-3 bg-[#FAF7F4] dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
-              <p className="t-body font-medium text-black dark:text-white">
-                {isAr ? 'لا توجد جولات توصيل مسجلة' : isEn ? 'No delivery rounds scheduled' : 'Aucune tournée enregistrée'}
-              </p>
-              {!perms.isReadOnlyAuditor && (
-                <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenNewRound}>
-                  {isAr ? 'بدء أول جولة' : isEn ? 'Create First Round' : 'Créer la Première Tournée'}
-                </AtriumButton>
-              )}
+            <div className="min-h-[330px] flex flex-col">
+              <CollectionEmptyState
+                icon={<Truck size={24} />}
+                title={
+                  isAr
+                    ? 'لا توجد جولات توصيل مسجلة'
+                    : isEn
+                    ? 'No delivery rounds scheduled'
+                    : 'Aucune tournée enregistrée'
+                }
+                description={
+                  isAr
+                    ? 'أنشئ جولة توزيع ميداني لمتابعة محطات الزبائن والمبالغ المحصلة.'
+                    : isEn
+                    ? 'Schedule a field delivery round to track client stops, expected totals, and collected cash.'
+                    : 'Planifiez une tournée terrain pour suivre les arrêts clients et les encaissements.'
+                }
+                totalCount={tradingDeliveryRounds.length}
+                primaryActionLabel={
+                  !perms.isReadOnlyAuditor
+                    ? isAr
+                      ? 'بدء أول جولة'
+                      : isEn
+                      ? 'Create First Round'
+                      : 'Créer la Première Tournée'
+                    : undefined
+                }
+                onPrimaryAction={!perms.isReadOnlyAuditor ? handleOpenNewRound : undefined}
+                siteName={currentBranch?.name}
+                isError={Boolean(isSyncTimeout || (networkMode === 'offline' && tradingDeliveryRounds.length === 0))}
+                lastSyncedAt={lastSyncedAt}
+                onRetry={retryCloudSync}
+                locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+              />
             </div>
           ) : (
             <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
@@ -1317,11 +1343,39 @@ export const TradingSalesView: React.FC = () => {
             }
             return actions;
           }}
-          emptyTitle={isAr ? 'لا توجد معاملات مسجلة' : 'Aucun document commercial trouvé'}
+          totalCount={commercialDocs.length}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeChips={activeChips}
+          hasActiveFilters={activeFiltersCount > 0 || activeTab !== 'all' || searchQuery.trim().length > 0}
+          onResetFilters={() => {
+            setBranchFilter('All');
+            setStatusFilter('all');
+            setActiveTab('all');
+            setSearchQuery('');
+          }}
+          emptyIcon={<FileText size={24} />}
+          emptyTitle={
+            isAr
+              ? 'لا توجد معاملات مسجلة'
+              : isEn
+              ? 'No commercial documents found'
+              : 'Aucun document commercial trouvé'
+          }
           emptyDescription={
             isAr
               ? 'أنشئ أول عرض أسعار أو فاتورة تجارية.'
+              : isEn
+              ? 'Create your first quote, delivery note, or commercial invoice.'
               : 'Créez votre premier devis, bon de livraison ou facture fiscale.'
+          }
+          primaryActionLabel={
+            !perms.isReadOnlyAuditor
+              ? t('trading_sales_new_invoice', 'Nouvelle Facture')
+              : undefined
+          }
+          onAddFirstItem={
+            !perms.isReadOnlyAuditor ? () => handleCreateNew('facture') : undefined
           }
         />
         </TabTransitionPanel>

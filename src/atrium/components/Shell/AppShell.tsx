@@ -10,6 +10,7 @@ import s from './AppShell.module.css';
 export interface ShellContextValue {
   sidebarOpen: boolean;
   setSidebarOpen: (open: boolean) => void;
+  focusMode?: boolean;
 }
 export const ShellContext = createContext<ShellContextValue | null>(null);
 
@@ -28,6 +29,8 @@ export interface AppShellProps {
   barHidden?: boolean;
   defaultBarHidden?: boolean;
   onBarHiddenChange?: (hidden: boolean) => void;
+  /** hide both top bar and sidebar so only content remains visible */
+  focusMode?: boolean;
   /** hide on scroll down, show on scroll up (default true) */
   autoHide?: boolean;
   /** the page's scroll element, for apps that need to scroll it themselves */
@@ -49,30 +52,63 @@ const COOLDOWN = 600; // ms after a move before the next one (the layout settles
 /**
  * The app frame: sidebar rail, top bar, page card.
  *
- * The top bar can leave and return via a spring-driven compositor transform.
- * Pinning/unpinning the sidebar performs an Instant Clean Snap of the grid column
- * in a single frame while the sidebar glides smoothly over ~180ms.
+ * The top bar and sidebar (in Focus Mode) leave and return via a spring-driven compositor transform.
+ * Grid track dimensions snap cleanly in a single frame while transforms prevent visual jumps and
+ * avoid frame-by-frame ResizeObserver squircle recomputation.
  */
 export function AppShell({
   sidebar, topbar, children,
   sidebarOpen: sidebarOpenProp, defaultSidebarOpen, onSidebarOpenChange,
   barHidden: hiddenProp, defaultBarHidden, onBarHiddenChange,
+  focusMode = false,
   autoHide = true, scrollRef, className, style, mainLabel = 'Page', mainId = 'main-content-scroll',
   floatingOverlay,
 }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useControllable<boolean>(sidebarOpenProp, defaultSidebarOpen ?? false, onSidebarOpenChange);
   const [hidden, setHidden] = useControllable<boolean>(hiddenProp, defaultBarHidden ?? false, onBarHiddenChange);
+  const effectiveHidden = Boolean(hidden || focusMode);
+  const effectiveAutoHide = Boolean(autoHide && !focusMode);
+
   const root = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const mainFrame = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
   const body = useRef<BarBody | null>(null);
-  const hiddenRef = useRef(hidden);
+  const hiddenRef = useRef(effectiveHidden);
+  const focusRef = useRef(focusMode);
   const queued = useRef<boolean | null>(null);
   const queueTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastMove = useRef(0);
   const rootTopRef = useRef(0);
+
+  const measureBody = useCallback((b: BarBody) => {
+    if (!root.current || !bar.current) return;
+    rootTopRef.current = root.current.getBoundingClientRect().top;
+    const cs = getComputedStyle(root.current as Element);
+    const topGapRaw = parseFloat(cs.getPropertyValue('--top-to-container'));
+    const topGap = Number.isFinite(topGapRaw) && topGapRaw > 0 ? topGapRaw : 16;
+    b.H = (bar.current as HTMLElement).offsetHeight + topGap;
+
+    const sbGapRaw = parseFloat(cs.getPropertyValue('--sb-to-content'));
+    const sbGap = Number.isFinite(sbGapRaw) && sbGapRaw > 0 ? sbGapRaw : 16;
+    const sideEl = side.current;
+    const measuredSideW = sideEl ? sideEl.offsetWidth : 0;
+    const isExpanded = root.current.hasAttribute('data-expanded');
+    const tokenSideW = parseFloat(
+      cs.getPropertyValue(isExpanded ? '--atr-rail-open' : '--sb-w'),
+    );
+    const sbW = measuredSideW > 0
+      ? measuredSideW
+      : Number.isFinite(tokenSideW) && tokenSideW > 0
+      ? tokenSideW
+      : isExpanded
+      ? 236
+      : 68;
+    b.W = sbW + sbGap;
+    b.isRtl = cs.direction === 'rtl';
+  }, []);
 
   const scheduleQueueFlush = useCallback(() => {
     if (queueTimer.current !== undefined) return;
@@ -86,7 +122,7 @@ export function AppShell({
       }
       const v = queued.current;
       queued.current = null;
-      if (v !== hiddenRef.current) {
+      if (!focusRef.current && v !== hiddenRef.current) {
         lastMove.current = performance.now();
         setHidden(v);
       }
@@ -96,6 +132,10 @@ export function AppShell({
   // request a change; if the bar is still travelling, apply it when it lands
   const request = useCallback(
     (v: boolean) => {
+      if (focusRef.current) {
+        queued.current = null;
+        return;
+      }
       if (v === hiddenRef.current) {
         queued.current = null;
         return;
@@ -126,14 +166,18 @@ export function AppShell({
     if (!root.current || !bar.current || !mainFrame.current || !main.current || !content.current) return;
     initMotionEnv();
     if (scrollRef) (scrollRef as { current: HTMLElement | null }).current = main.current;
-    const b = new BarBody(bar.current, mainFrame.current, root.current, hiddenRef.current);
+    const b = new BarBody(
+      bar.current,
+      mainFrame.current,
+      root.current,
+      hiddenRef.current,
+      focusRef.current,
+      side.current,
+    );
     body.current = b;
 
     const measure = (forceSnap = false) => {
-      if (!root.current || !bar.current) return;
-      rootTopRef.current = root.current.getBoundingClientRect().top;
-      const gap = parseFloat(getComputedStyle(root.current as Element).columnGap) || 12;
-      b.H = (bar.current as HTMLElement).offsetHeight + gap;
+      measureBody(b);
       if (forceSnap || !b.moving) {
         b.snap();
         b.render();
@@ -162,27 +206,47 @@ export function AppShell({
       b.dispose();
       body.current = null;
     };
-  }, []);
+  }, [measureBody]);
 
-  // The bar layout flips in this commit; the body starts its transform in the same layout phase,
+  // The bar/sidebar layout flips in this commit; the body starts its transform in the same layout phase,
   // before paint, so the card never shows the jump.
   useIsoLayoutEffect(() => {
-    if (hiddenRef.current === hidden) return;
-    hiddenRef.current = hidden;
-    const b = body.current;
-    if (!b) return;
-    // keep the card where it was for this frame, then let the spring carry it
-    b.setHidden(hidden);
-    b.render();
-  }, [hidden]);
+    if (bar.current) {
+      bar.current.inert = effectiveHidden;
+    }
+    if (side.current) {
+      side.current.inert = Boolean(focusMode);
+    }
 
-  // scroll direction → hide / show
+    const barChanged = hiddenRef.current !== effectiveHidden;
+    const focusChanged = focusRef.current !== focusMode;
+    hiddenRef.current = effectiveHidden;
+    focusRef.current = focusMode;
+    if (focusMode) {
+      queued.current = null;
+    }
+
+    const b = body.current;
+    if (!b || (!barChanged && !focusChanged)) return;
+
+    measureBody(b);
+    b.setShellState(effectiveHidden, Boolean(focusMode));
+    b.render();
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('atrium:shell-layout-change'));
+    }
+  }, [effectiveHidden, focusMode, measureBody]);
+
+  // scroll direction → hide / show (coalesced via rAF)
   useEffect(() => {
     const el = main.current;
-    if (!el || !autoHide) return;
+    if (!el || !effectiveAutoHide) return;
     let last = el.scrollTop;
     let acc = 0;
-    const onScroll = () => {
+    let scrollRaf = 0;
+    const evaluateScroll = () => {
+      scrollRaf = 0;
       const top = el.scrollTop;
       const d = top - last;
       last = top;
@@ -204,31 +268,41 @@ export function AppShell({
         request(false);
       }
     };
+    const onScroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(evaluateScroll);
+    };
     el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, [autoHide, request]);
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    };
+  }, [effectiveAutoHide, request]);
 
-  // a mouse resting on the top edge brings the bar back (only listening while hidden)
+  // a mouse resting on the top edge brings the bar back (only when topbar-collapsed, disabled in Focus Mode)
   useEffect(() => {
     const el = root.current;
-    if (!el || !hidden) return;
+    if (!el || !effectiveHidden || focusMode) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const move = (e: PointerEvent) => {
-      if (e.pointerType === 'touch' || !hiddenRef.current) return;
+      if (e.pointerType === 'touch' || !hiddenRef.current || focusRef.current) return;
       const edge = e.clientY - rootTopRef.current < 6;
       if (edge && !t) t = setTimeout(() => { t = undefined; request(false); }, 140);
       else if (!edge && t) { clearTimeout(t); t = undefined; }
     };
     el.addEventListener('pointermove', move, { passive: true });
     return () => { el.removeEventListener('pointermove', move); clearTimeout(t); };
-  }, [hidden, request]);
+  }, [effectiveHidden, focusMode, request]);
 
-  // keyboard focus inside the bar always shows it
-  const onBarFocus = () => request(false);
+  // keyboard focus inside the bar always shows it (unless Focus Mode holds it inert)
+  const onBarFocus = () => {
+    if (focusRef.current) return;
+    request(false);
+  };
 
   const shellCtxValue = useMemo(
-    () => ({ sidebarOpen, setSidebarOpen }),
-    [sidebarOpen, setSidebarOpen],
+    () => ({ sidebarOpen, setSidebarOpen, focusMode: Boolean(focusMode) }),
+    [sidebarOpen, setSidebarOpen, focusMode],
   );
 
   return (
@@ -237,13 +311,21 @@ export function AppShell({
         ref={root}
         className={cx(s.root, className)}
         style={style}
-        data-bar={hidden ? 'hidden' : 'shown'}
+        data-bar={effectiveHidden ? 'hidden' : 'shown'}
+        data-focus={focusMode ? 'true' : undefined}
         data-expanded={sidebarOpen ? '' : undefined}
       >
-        <div className={s.side}>{sidebar}</div>
+        <div ref={side} className={s.side} aria-hidden={focusMode || undefined}>{sidebar}</div>
         <div ref={content} className={s.content}>
           <div className={s.slot}>
-            <div ref={bar} className={s.bar} onFocusCapture={onBarFocus}>
+            <div
+              ref={bar}
+              className={s.bar}
+              data-sq="card"
+              data-sq-border="solid"
+              aria-hidden={effectiveHidden || undefined}
+              onFocusCapture={onBarFocus}
+            >
               {topbar}
             </div>
           </div>

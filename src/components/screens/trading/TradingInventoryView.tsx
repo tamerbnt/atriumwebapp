@@ -983,12 +983,34 @@ export const TradingInventoryView: React.FC = () => {
                 onClick: () => setMovementModalOpen(true),
               },
             ]}
-            emptyTitle={isAr ? 'لا توجد مقالات في هذا المستودع' : 'Aucun article dans ce dépôt'}
+            totalCount={products.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            activeChips={activeChips}
+            hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
+            onResetFilters={() => {
+              setBranchFilter('All');
+              setSelectedDepotId('all');
+              setStockAlertOnly(false);
+              setSearchQuery('');
+            }}
+            emptyIcon={<Boxes size={24} />}
+            emptyTitle={
+              isAr
+                ? 'لا توجد مقالات في هذا المستودع'
+                : isEn
+                ? 'No items in this depot'
+                : 'Aucun article dans ce dépôt'
+            }
             emptyDescription={
               isAr
                 ? 'قم بإدخال مواد للمستودع عبر سندات الاستلام.'
+                : isEn
+                ? 'Record a stock reception or movement voucher to populate this warehouse.'
                 : "Effectuez une réception à quai ou un bon de mouvement d'entrée."
             }
+            primaryActionLabel={t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement')}
+            onAddFirstItem={() => setMovementModalOpen(true)}
           />
         ) : (
           <UniversalDataCollection<StockMovementVoucher>
@@ -1055,10 +1077,34 @@ export const TradingInventoryView: React.FC = () => {
                 onClick: () => setMovementModalOpen(true),
               },
             ]}
-            emptyTitle={isAr ? 'لا توجد حركات مخزون مسجلة' : 'Aucun mouvement de stock enregistré'}
-            emptyDescription={
-              isAr ? 'أنشئ أول سند حركة.' : "Créez votre premier bon d'entrée, sortie ou transfert ci-dessus."
+            totalCount={stockVouchers.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            activeChips={activeChips}
+            hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
+            onResetFilters={() => {
+              setBranchFilter('All');
+              setSelectedDepotId('all');
+              setStockAlertOnly(false);
+              setSearchQuery('');
+            }}
+            emptyIcon={<Boxes size={24} />}
+            emptyTitle={
+              isAr
+                ? 'لا توجد حركات مخزون مسجلة'
+                : isEn
+                ? 'No stock movement vouchers recorded'
+                : 'Aucun mouvement de stock enregistré'
             }
+            emptyDescription={
+              isAr
+                ? 'أنشئ أول سند حركة.'
+                : isEn
+                ? 'Create your first entry, exit, or depot transfer voucher.'
+                : "Créez votre premier bon d'entrée, sortie ou transfert ci-dessus."
+            }
+            primaryActionLabel={t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement')}
+            onAddFirstItem={() => setMovementModalOpen(true)}
           />
         )}
         </TabTransitionPanel>

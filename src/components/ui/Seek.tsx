@@ -28,6 +28,7 @@ export interface SeekProps {
   openWidth?: number;
   shutSize?: number;
   shape?: "capsule" | "squircle";
+  squircleSize?: "ctl" | "ctl-sm" | "bar-ctl";
   variant?: "pill" | "ghost";
   onSearch?: (val: string) => void;
   autoFocusOnOpen?: boolean;
@@ -41,6 +42,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   openWidth = 260,
   shutSize = 40,
   shape = "capsule",
+  squircleSize,
   variant = "pill",
   onSearch,
   autoFocusOnOpen = true,
@@ -148,7 +150,9 @@ export const Seek: React.FC<SeekProps> = React.memo(({
   const say = isOpen ? 1 : 0;
 
   const isSquircle = shape === "squircle";
-  const sqToken = isSquircle ? (shutSize <= 34 ? "ctl-sm" : "ctl") : undefined;
+  const sqToken = isSquircle
+    ? squircleSize ?? (shutSize <= 34 ? "ctl-sm" : "ctl")
+    : undefined;
 
   return (
     <div
@@ -186,7 +190,13 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           {
             "--w": `${currentWidth}px`,
             "--shut": `${shutSize}px`,
-            "--sek-r": isSquircle ? (shutSize <= 34 ? "var(--r-ctl-sm, 10px)" : "var(--r-ctl, 12px)") : `${Math.round(shutSize / 2)}px`,
+            "--sek-r": isSquircle
+              ? sqToken === "bar-ctl"
+                ? "var(--atr-r-shell-inner, 8px)"
+                : sqToken === "ctl-sm"
+                ? "var(--r-ctl-sm, 10px)"
+                : "var(--r-ctl, 12px)"
+              : `${Math.round(shutSize / 2)}px`,
             "--lens": `${lensSize}px`,
             "--inset": `${inset}px`,
             "--say": say,

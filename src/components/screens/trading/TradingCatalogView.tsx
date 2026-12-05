@@ -24,6 +24,7 @@ import { runUndoBatch } from '../../../services/undoEngine';
 import { Product, TradingPriceList, TradingPriceListItem, TradingPriceTier } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -284,6 +285,14 @@ export const TradingCatalogView: React.FC = () => {
       return sortDir === 'asc' ? cmp : -cmp;
     });
   }, [filteredItems, pinnedIds, sortBy, sortDir, branchesById, currentBranch, language]);
+
+  const filteredPriceLists = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return tradingPriceLists;
+    return tradingPriceLists.filter(
+      (pl) => pl.name.toLowerCase().includes(q) || pl.tier.toLowerCase().includes(q)
+    );
+  }, [tradingPriceLists, searchQuery]);
 
   const handleExportCSV = useCallback(() => {
     const headers = [
@@ -787,19 +796,44 @@ export const TradingCatalogView: React.FC = () => {
         >
         {displayTab === 'pricelists' ? (
           <div className="pt-4">
-            {tradingPriceLists.length === 0 ? (
-              <div data-sq="card" data-sq-border="solid" className="p-8 text-center space-y-3 bg-[#FAF7F4] dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
-                <p className="t-body font-medium text-black dark:text-white">
-                  {t('trading_pricelists_empty', isAr ? 'لا توجد قوائم أسعار مخصصة بعد' : isEn ? 'No tier price lists configured yet' : 'Aucune grille tarifaire configurée')}
-                </p>
-                <p className="t-cap text-black/55 dark:text-white/60">
-                  {isAr ? 'أنشئ تعريفة حسب الفئة (جملة، VIP، موزع) وتواريخ الصلاحية.' : isEn ? 'Create effective-dated price lists by client tier (Wholesale, VIP, Distributor).' : 'Définissez vos tarifs par catégorie client (Gros, VIP, Distributeur) avec dates de validité.'}
-                </p>
-                {perms.canManageCatalogue && (
-                  <AtriumButton variant="primary" size="sm" icon={<Plus size={14} />} onClick={handleOpenAddPriceList}>
-                    {isAr ? 'إنشاء قائمة أسعار' : isEn ? 'Create Price List' : 'Créer une Grille Tarifaire'}
-                  </AtriumButton>
-                )}
+            {filteredPriceLists.length === 0 ? (
+              <div className="min-h-[330px] flex flex-col">
+                <CollectionEmptyState
+                  icon={<ShoppingBag size={24} />}
+                  title={t(
+                    'trading_pricelists_empty',
+                    isAr
+                      ? 'لا توجد قوائم أسعار مخصصة بعد'
+                      : isEn
+                      ? 'No tier price lists configured yet'
+                      : 'Aucune grille tarifaire configurée'
+                  )}
+                  description={
+                    isAr
+                      ? 'أنشئ تعريفة حسب الفئة (جملة، VIP، موزع) وتواريخ الصلاحية.'
+                      : isEn
+                      ? 'Create effective-dated price lists by client tier (Wholesale, VIP, Distributor).'
+                      : 'Définissez vos tarifs par catégorie client (Gros, VIP, Distributeur) avec dates de validité.'
+                  }
+                  totalCount={tradingPriceLists.length}
+                  searchQuery={searchQuery}
+                  onClearSearch={() => setSearchQuery('')}
+                  primaryActionLabel={
+                    perms.canManageCatalogue
+                      ? isAr
+                        ? 'إنشاء قائمة أسعار'
+                        : isEn
+                        ? 'Create Price List'
+                        : 'Créer une Grille Tarifaire'
+                      : undefined
+                  }
+                  onPrimaryAction={perms.canManageCatalogue ? handleOpenAddPriceList : undefined}
+                  siteName={currentBranch?.name}
+                  isError={Boolean(isSyncTimeout || (networkMode === 'offline' && tradingPriceLists.length === 0))}
+                  lastSyncedAt={lastSyncedAt}
+                  onRetry={retryCloudSync}
+                  locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+                />
               </div>
             ) : (
               <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
@@ -815,9 +849,7 @@ export const TradingCatalogView: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--atr-divider)]">
-                    {tradingPriceLists
-                      .filter((pl) => !searchQuery.trim() || pl.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) || pl.tier.toLowerCase().includes(searchQuery.trim().toLowerCase()))
-                      .map((pl) => (
+                    {filteredPriceLists.map((pl) => (
                         <tr key={pl.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
                           <td className="py-2.5 px-3 font-semibold text-black dark:text-white">{pl.name}</td>
                           <td className="py-2.5 px-3 uppercase font-medium text-black/75 dark:text-white/80">{pl.tier}</td>
@@ -1018,7 +1050,59 @@ export const TradingCatalogView: React.FC = () => {
             }
             return actions;
           }}
-          emptyTitle="Aucun article trouvé"
+          totalCount={displayTab === 'services' ? stats.servicesCount : stats.productsCount}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeChips={activeChips}
+          hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
+          onResetFilters={() => {
+            setBranchFilter('All');
+            setTvaFilter('all');
+            setSearchQuery('');
+          }}
+          emptyIcon={<ShoppingBag size={24} />}
+          emptyTitle={
+            displayTab === 'services'
+              ? isAr
+                ? 'لا توجد خدمات مسجلة'
+                : isEn
+                ? 'No services in catalog'
+                : 'Aucune prestation enregistrée'
+              : isAr
+              ? 'لا توجد مواد في الكتالوج'
+              : isEn
+              ? 'No products in catalog'
+              : 'Aucun article dans le catalogue'
+          }
+          emptyDescription={
+            displayTab === 'services'
+              ? isAr
+                ? 'أضف خدماتك أو باقات العمل لإدراجها في الفواتير وعروض الأسعار.'
+                : isEn
+                ? 'Add services or packages to include them in quotes and invoices.'
+                : 'Ajoutez vos prestations et forfaits pour les facturer dans vos devis et factures.'
+              : isAr
+              ? 'أضف مواد ومستلزمات البيع لبدء إدارة المخزون والفوترة.'
+              : isEn
+              ? 'Add products and supplies to start managing inventory and sales.'
+              : 'Ajoutez vos premiers articles de négoce pour gérer les prix, marges et stocks.'
+          }
+          primaryActionLabel={
+            perms.canManageCatalogue
+              ? displayTab === 'services'
+                ? isAr
+                  ? 'خدمة جديدة'
+                  : isEn
+                  ? 'New Service'
+                  : 'Nouvelle Prestation'
+                : isAr
+                ? 'مادة جديدة'
+                : isEn
+                ? 'New Product'
+                : 'Nouvel Article'
+              : undefined
+          }
+          onAddFirstItem={perms.canManageCatalogue ? handleOpenAdd : undefined}
         />
         )}
         </TabTransitionPanel>

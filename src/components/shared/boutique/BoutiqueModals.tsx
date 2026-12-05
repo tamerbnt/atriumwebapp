@@ -11,6 +11,8 @@ import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import type { BoutiqueReceiptSnapshot } from './boutiqueTypes';
 import type { BoutiqueStrings } from './boutiqueI18n';
+import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 
 export const BoutiqueModalFrame: React.FC<{
   isOpen: boolean;
@@ -237,8 +239,16 @@ export const RetourRefundModal: React.FC<{
       maxWidthClass="max-w-2xl"
     >
       {eligibleSales.length === 0 || !activeSale ? (
-        <div className="py-10 text-center text-[13.5px] text-[var(--text-2)]">
-          {strings.returnEmpty}
+        <div className="py-2">
+          <KineticEmptyStateMotion motionKey={`retour-empty-${strings.emptyReturnsTitle}`} className="h-auto">
+            <EmptyState
+              variant="compact"
+              tone="neutral"
+              icon={<EMPTY_STATE_ICONS.Receipt />}
+              title={strings.emptyReturnsTitle}
+              description={strings.returnEmpty}
+            />
+          </KineticEmptyStateMotion>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">

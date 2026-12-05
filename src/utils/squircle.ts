@@ -8,6 +8,7 @@ const CSS_MASK_TOKENS = new Set([
   'ctl',
   'ctl-sm',
   'thumb',
+  'bar-ctl',
   'tile',
   'tile-lg',
   'check',
@@ -45,6 +46,7 @@ export type SquircleToken =
   | 'ctl'
   | 'ctl-sm'
   | 'thumb'
+  | 'bar-ctl'
   | 'tile'
   | 'tile-lg'
   | 'check'
@@ -61,6 +63,7 @@ const TOKEN_DEFAULTS: Record<SquircleToken, number> = {
   ctl: 12,
   'ctl-sm': 10,
   thumb: 9,
+  'bar-ctl': 8,
   tile: 12,
   'tile-lg': 15,
   check: 6,

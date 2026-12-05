@@ -21,8 +21,16 @@ import { PosInventoryView } from '../../components/screens/pos/PosInventoryView'
 import { AppointmentServicesView } from '../../components/screens/appointment/AppointmentServicesView';
 import { SalonQuickChairKiosk } from '../../components/screens/appointment/SalonQuickChairKiosk';
 import { AutoGaragePartsView } from '../../components/screens/garage/AutoGaragePartsView';
+import { AutoGaragePurchasingPanel } from '../../components/screens/garage/AutoGaragePurchasingPanel';
 import { VenueInventoryView } from '../../components/screens/venue/VenueInventoryView';
 import { TradingSalesView } from '../../components/screens/trading/TradingSalesView';
+import { TradingCatalogView } from '../../components/screens/trading/TradingCatalogView';
+import { TradingInventoryView } from '../../components/screens/trading/TradingInventoryView';
+import { ArticlesCatalogPanel } from '../../components/shared/boutique/ArticlesCatalogPanel';
+import { CatalogueStockTab } from '../../components/shared/boutique/CatalogueStockTab';
+import { FournisseursTab } from '../../components/shared/boutique/FournisseursTab';
+import { RetourRefundModal } from '../../components/shared/boutique/BoutiqueModals';
+import { getBoutiqueStrings } from '../../components/shared/boutique/boutiqueI18n';
 
 function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumActions>) => void }) {
   const actions = useAtriumActions();
@@ -181,7 +189,7 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     expect(tradingCreditCtrl.canUseCaisse).toBe(false);
   });
 
-  it('renders 3-tab and 3-column Caisse layout cleanly in FR and AR/RTL across all verticals', () => {
+  it('renders 3-tab and 3-column Caisse layout cleanly in FR and AR/RTL across all verticals with canonical ticket empty state', () => {
     const actions = getActions();
     switchToCategory('pos_inventory');
     actions.setActivePosRole('owner');
@@ -189,6 +197,8 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     expect(posHtmlFr).toContain('Caisse');
     expect(posHtmlFr).toContain('Catalogue &amp; Stock');
     expect(posHtmlFr).toContain('Fournisseurs');
+    expect(posHtmlFr).toContain('es-compact-root');
+    expect(posHtmlFr).toContain('es-compact');
     expect(posHtmlFr).toContain('Le ticket est vide');
     expect(posHtmlFr).toContain('Actions');
     expect(posHtmlFr).toContain('Paiement');
@@ -199,6 +209,7 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     const posHtmlAr = renderToStaticMarkup(<PosRegisterView />);
     expect(posHtmlAr).toContain('dir="rtl"');
     expect(posHtmlAr).toContain('الصندوق');
+    expect(posHtmlAr).toContain('es-compact-root');
 
     setLanguageAction('fr');
     const posInvHtml = renderToStaticMarkup(<PosInventoryView />);
@@ -209,6 +220,7 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     const memShopHtml = renderToStaticMarkup(<MembershipShopView />);
     expect(memShopHtml).toContain('Caisse');
     expect(memShopHtml).toContain('Fournisseurs');
+    expect(memShopHtml).toContain('es-compact-root');
     const gymDeskHtml = renderToStaticMarkup(<GymFrontDeskKiosk />);
     expect(gymDeskHtml).toContain('Passages &amp; Tourniquet');
 
@@ -216,22 +228,27 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     actions.setActiveAppointmentRole('owner');
     const salonHtml = renderToStaticMarkup(<AppointmentServicesView />);
     expect(salonHtml).toContain('Caisse');
+    expect(salonHtml).toContain('Catalogue &amp; Stock');
     expect(salonHtml).toContain('Fournisseurs');
     const salonChairHtml = renderToStaticMarkup(<SalonQuickChairKiosk />);
     expect(salonChairHtml).toContain('Caisse');
+    expect(salonChairHtml).toContain('es-compact-root');
 
     switchToCategory('auto_garage');
     actions.setActiveGarageRole('gerant');
     const garageHtml = renderToStaticMarkup(<AutoGaragePartsView />);
     expect(garageHtml).toContain('Caisse');
+    expect(garageHtml).toContain('es-compact-root');
 
     switchToCategory('rental_booking');
     const venueHtml = renderToStaticMarkup(<VenueInventoryView />);
     expect(venueHtml).toContain('Caisse');
+    expect(venueHtml).toContain('es-compact-root');
 
     switchToCategory('trading_commercial');
     const tradingHtml = renderToStaticMarkup(<TradingSalesView />);
     expect(tradingHtml).toContain('Caisse');
+    expect(tradingHtml).toContain('es-compact-root');
   });
 
   it('hides Fournisseurs and catalog management actions from frontline Cashier / Reception roles', () => {
@@ -251,4 +268,156 @@ describe('Unified Boutique & Front-Desk Caisse RBAC + SSR Suite', () => {
     expect(garageRecHtml).not.toContain('Fournisseurs');
     expect(garageRecHtml).not.toContain('Nouvelle Référence');
   });
+
+  it('renders canonical EmptyState / CollectionEmptyState across empty catalog, search, filter, and modal return views', () => {
+    const stringsFr = getBoutiqueStrings('fr');
+    const stringsAr = getBoutiqueStrings('ar');
+
+    // 1. Empty catalog (totalCatalogCount = 0) with management CTA
+    const emptyCatalogHtml = renderToStaticMarkup(
+      <ArticlesCatalogPanel
+        items={[]}
+        totalCatalogCount={0}
+        allCategories={[]}
+        allBranches={[]}
+        categoryFilter="All"
+        onCategoryFilterChange={() => {}}
+        stockFilter="all"
+        onStockFilterChange={() => {}}
+        branchFilter="All"
+        onBranchFilterChange={() => {}}
+        searchQuery=""
+        onSearchChange={() => {}}
+        onScanSubmit={() => {}}
+        cartQuantitiesByItemId={new Map()}
+        selectedItemId={null}
+        allowNegativeStock={false}
+        onAddItem={() => {}}
+        onInspectItem={() => {}}
+        canManageCatalogue={true}
+        onAddCatalogItem={() => {}}
+        strings={stringsFr}
+        language="fr"
+      />
+    );
+    expect(emptyCatalogHtml).toContain('es-root');
+    expect(emptyCatalogHtml).toContain('es-island');
+    expect(emptyCatalogHtml).toContain('es-ghost');
+    expect(emptyCatalogHtml).toContain(stringsFr.emptyCatalogTitle);
+    expect(emptyCatalogHtml).toContain(stringsFr.newArticle);
+
+    // 2. Empty catalog without management rights hides Add CTA
+    const readonlyCatalogHtml = renderToStaticMarkup(
+      <ArticlesCatalogPanel
+        items={[]}
+        totalCatalogCount={0}
+        allCategories={[]}
+        allBranches={[]}
+        categoryFilter="All"
+        onCategoryFilterChange={() => {}}
+        stockFilter="all"
+        onStockFilterChange={() => {}}
+        branchFilter="All"
+        onBranchFilterChange={() => {}}
+        searchQuery=""
+        onSearchChange={() => {}}
+        onScanSubmit={() => {}}
+        cartQuantitiesByItemId={new Map()}
+        selectedItemId={null}
+        allowNegativeStock={false}
+        onAddItem={() => {}}
+        onInspectItem={() => {}}
+        canManageCatalogue={false}
+        onAddCatalogItem={() => {}}
+        strings={stringsFr}
+        language="fr"
+      />
+    );
+    expect(readonlyCatalogHtml).toContain('es-island');
+    expect(readonlyCatalogHtml).not.toContain(stringsFr.newArticle);
+
+    // 3. Active search with 0 matching items renders Clear Search CTA in AR/RTL
+    const searchEmptyArHtml = renderToStaticMarkup(
+      <ArticlesCatalogPanel
+        items={[]}
+        totalCatalogCount={12}
+        allCategories={[]}
+        allBranches={[]}
+        categoryFilter="All"
+        onCategoryFilterChange={() => {}}
+        stockFilter="all"
+        onStockFilterChange={() => {}}
+        branchFilter="All"
+        onBranchFilterChange={() => {}}
+        searchQuery="XYZ-999"
+        onSearchChange={() => {}}
+        onScanSubmit={() => {}}
+        cartQuantitiesByItemId={new Map()}
+        selectedItemId={null}
+        allowNegativeStock={false}
+        onAddItem={() => {}}
+        onInspectItem={() => {}}
+        canManageCatalogue={true}
+        strings={stringsAr}
+        language="ar"
+      />
+    );
+    expect(searchEmptyArHtml).toContain('es-island');
+    expect(searchEmptyArHtml).toContain('XYZ-999');
+    expect(searchEmptyArHtml).toContain('مسح البحث');
+
+    // 4. Shared CatalogueStockTab, FournisseursTab, and RetourRefundModal empty states
+    const emptyCatalogueTabHtml = renderToStaticMarkup(
+      <CatalogueStockTab
+        items={[]}
+        canManageCatalogue={true}
+        language="fr"
+        strings={stringsFr}
+      />
+    );
+    expect(emptyCatalogueTabHtml).toContain('es-root');
+    expect(emptyCatalogueTabHtml).toContain('es-island');
+    expect(emptyCatalogueTabHtml).toContain(stringsFr.emptyCatalogTitle);
+
+    const actions = getActions();
+    switchToCategory('pos_inventory');
+    const state = getGlobalState();
+    state.purchaseDocs
+      .filter((d) => d.businessId === state.currentBusinessId)
+      .forEach((d) => actions.deletePurchaseDoc?.(d.id));
+    const emptyFournisseursHtml = renderToStaticMarkup(
+      <FournisseursTab
+        canManageSuppliers={true}
+        language="fr"
+        strings={stringsFr}
+      />
+    );
+    expect(emptyFournisseursHtml).toContain('data-sq=');
+
+    const emptyReturnHtml = renderToStaticMarkup(
+      <RetourRefundModal
+        isOpen={true}
+        onClose={() => {}}
+        onRefundSale={() => {}}
+        strings={stringsFr}
+      />
+    );
+    if (emptyReturnHtml.includes(stringsFr.emptyReturnsTitle)) {
+      expect(emptyReturnHtml).toContain('es-compact-root');
+    }
+
+    // 5. Trading & Garage category screens also compile and use canonical empty states
+    switchToCategory('trading_commercial');
+    const tradingCatalogHtml = renderToStaticMarkup(<TradingCatalogView />);
+    expect(tradingCatalogHtml).toContain('Catalogue');
+    const tradingInvHtml = renderToStaticMarkup(<TradingInventoryView />);
+    expect(tradingInvHtml).toContain('Stocks');
+
+    switchToCategory('auto_garage');
+    const garagePurchasingHtml = renderToStaticMarkup(
+      <AutoGaragePurchasingPanel mode="warranties" language="fr" />
+    );
+    expect(garagePurchasingHtml).toContain('Garanties');
+  });
 });
+

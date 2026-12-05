@@ -107,6 +107,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
     rbacMatrix,
     isSyncing,
     networkMode,
+    lastSyncedAt,
     isSyncTimeout,
   } = useAtriumSelector(
     (s) => ({
@@ -121,6 +122,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode,
+      lastSyncedAt: s.lastSyncedAt,
       isSyncTimeout: s.isSyncTimeout,
     }),
     shallowEqualObjects
@@ -1003,6 +1005,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           perms={perms}
           isActiveTab={displayPartsTab === 'caisse'}
           customerOptionsOverride={garageCustomerOptions}
+          onAddCatalogItem={perms.canManageCatalogue ? openCreateModal : undefined}
           onInspectItem={(item) => {
             const found = parts.find((p) => p.id === item.id);
             if (found) {
@@ -1185,6 +1188,42 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           getDetailActions={getDetailActions}
           onEdit={perms.canManageCatalogue ? openEditModal : undefined}
           onDelete={perms.canManageCatalogue ? handleDelete : undefined}
+          totalCount={parts.length}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeChips={activeChips}
+          hasActiveFilters={categoryFilter !== 'All' || branchFilter !== 'All' || searchQuery.trim().length > 0}
+          onResetFilters={handleResetAllFilters}
+          isLoading={isSyncing || networkMode === 'force_skeleton'}
+          isOffline={networkMode === 'offline'}
+          isTimedOut={isSyncTimeout}
+          lastSyncedAt={lastSyncedAt}
+          onRetrySync={retryCloudSync}
+          emptyIcon={<Package size={24} />}
+          emptyTitle={
+            isAr
+              ? 'لا توجد قطع غيار في المخزون'
+              : isEn
+              ? 'No spare parts in catalog'
+              : 'Aucune pièce en catalogue'
+          }
+          emptyDescription={
+            isAr
+              ? 'أضف مراجع قطع الغيار مع موقع التخزين وحد التنبيه.'
+              : isEn
+              ? 'Add spare part references with bin location and low-stock alert thresholds.'
+              : 'Ajoutez vos références de pièces avec emplacement rayon et seuil de réapprovisionnement.'
+          }
+          primaryActionLabel={
+            perms.canManageCatalogue
+              ? isAr
+                ? 'صنف جديد'
+                : isEn
+                ? 'New Part'
+                : 'Nouvelle Référence'
+              : undefined
+          }
+          onAddFirstItem={perms.canManageCatalogue ? openCreateModal : undefined}
           customActions={(p) => {
             const list = [
               {

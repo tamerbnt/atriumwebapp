@@ -10,6 +10,8 @@ import {
   closeDesktopUpgradeModalAction,
   toggleTopBarCollapsedAction,
   setTopBarCollapsedAction,
+  toggleFocusModeAction,
+  setFocusModeAction,
   loginWithPinAction,
   logoutAction,
   setScreenAction,
@@ -230,7 +232,7 @@ const AtriumIntroOverlay = React.lazy(() =>
   import('./components/ui/AtriumIntroOverlay').then((m) => ({ default: m.AtriumIntroOverlay }))
 );
 import { AppleOverscrollProvider } from './components/common/AppleOverscrollProvider';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Focus } from 'lucide-react';
 import { useTranslation } from './utils/useTranslation';
 import {
   applyFacilityAccentCssVars,
@@ -262,6 +264,7 @@ export default function App() {
     isAuthenticated,
     isTopBarCollapsed,
     isTopBarAutoHide,
+    isFocusMode,
     isListPodExpanded,
   } = useAtriumSelector(
     (s) => ({
@@ -276,6 +279,7 @@ export default function App() {
       isAuthenticated: s.isAuthenticated,
       isTopBarCollapsed: s.isTopBarCollapsed || false,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
+      isFocusMode: s.isFocusMode ?? false,
       isListPodExpanded: s.isListPodExpanded,
     }),
     shallowEqualObjects
@@ -355,6 +359,8 @@ export default function App() {
   const closeDesktopUpgradeModal = closeDesktopUpgradeModalAction;
   const toggleTopBarCollapsed = toggleTopBarCollapsedAction;
   const setTopBarCollapsed = setTopBarCollapsedAction;
+  const toggleFocusMode = toggleFocusModeAction;
+  const setFocusMode = setFocusModeAction;
   const loginWithPin = loginWithPinAction;
 
   const { t } = useTranslation();
@@ -505,11 +511,40 @@ export default function App() {
       ) {
         e.preventDefault();
         void redoLatestForBranch(currentBusinessId, currentBranchId);
-      } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
-        toggleTopBarCollapsed();
-      } else if (e.key === 'Escape' && isTopBarCollapsed) {
-        setTopBarCollapsed(false);
+        toggleFocusMode();
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === '\\') {
+        if (!isFocusMode) {
+          e.preventDefault();
+          toggleTopBarCollapsed();
+        }
+      } else if (e.key === 'Escape') {
+        const hasBlockingOverlay =
+          e.defaultPrevented ||
+          isEditingInput ||
+          isCommandPaletteOpen ||
+          isVoucherModalOpen ||
+          isMemberModalOpen ||
+          isLeadModalOpen ||
+          isFastSwitchOpen ||
+          isOnboardingOpen ||
+          isDesktopUpgradeModalOpen ||
+          isMobileSidebarOpen ||
+          (typeof document !== 'undefined' &&
+            (Boolean(document.fullscreenElement) ||
+              Boolean(
+                document.querySelector(
+                  '[data-atr-popover-open="true"], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], .pnl-inspector[data-open="true"]'
+                )
+              )));
+        if (!hasBlockingOverlay) {
+          if (isFocusMode) {
+            setFocusMode(false);
+          } else if (isTopBarCollapsed) {
+            setTopBarCollapsed(false);
+          }
+        }
       } else if (e.key === '/' && !isEditingInput) {
         e.preventDefault();
         setIsCommandPaletteOpen(true);
@@ -520,8 +555,19 @@ export default function App() {
   }, [
     isTopBarCollapsed,
     isTopBarAutoHide,
+    isFocusMode,
+    isCommandPaletteOpen,
+    isVoucherModalOpen,
+    isMemberModalOpen,
+    isLeadModalOpen,
+    isFastSwitchOpen,
+    isOnboardingOpen,
+    isDesktopUpgradeModalOpen,
+    isMobileSidebarOpen,
     toggleTopBarCollapsed,
     setTopBarCollapsed,
+    toggleFocusMode,
+    setFocusMode,
     currentBusinessId,
     currentBranchId,
   ]);
@@ -2134,6 +2180,7 @@ export default function App() {
           <AppShell
             autoHide={isTopBarAutoHide}
             barHidden={isTopBarCollapsed}
+            focusMode={isFocusMode}
             onBarHiddenChange={(hidden) => {
               setTopBarCollapsed(hidden);
             }}
@@ -2153,13 +2200,32 @@ export default function App() {
               />
             }
             floatingOverlay={
-              activeScreen !== 'home' ? (
-                <ScrollJumpPill targetContainerId="main-content-scroll" />
-              ) : undefined
+              <>
+                {isFocusMode && (
+                  <div className="absolute top-[var(--s2,8px)] left-1/2 -translate-x-1/2 pointer-events-auto print:hidden z-40">
+                    <button
+                      type="button"
+                      data-sq="bar-ctl"
+                      data-sq-border="solid"
+                      data-focus-exit-btn="true"
+                      onClick={() => setFocusMode(false)}
+                      className="h-[var(--btn-sm-h,32px)] min-h-[32px] [@media(pointer:coarse)]:h-[36px] flex items-center gap-[var(--s1-5,6px)] px-[var(--s2-5,10px)] rounded-[8px] bg-white/75 dark:bg-[#1D1B19]/78 backdrop-blur-md text-[var(--text-1)] dark:text-white/90 t-small font-medium opacity-70 hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-85 hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] [--sq-stroke:rgba(23,19,15,0.08)] dark:[--sq-stroke:rgba(255,255,255,0.12)] shadow-[0_4px_16px_rgba(23,19,15,0.08)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.48)] transition-[opacity,color,box-shadow,transform] duration-200 active:scale-95 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-fill)]"
+                      title={`${t('focus_mode_exit', language)} (Esc)`}
+                      aria-label={t('focus_mode_exit', language)}
+                    >
+                      <Focus size={14} strokeWidth={1.75} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
+                      <span className="whitespace-nowrap">{t('focus_mode_exit', language)}</span>
+                    </button>
+                  </div>
+                )}
+                {activeScreen !== 'home' && (
+                  <ScrollJumpPill targetContainerId="main-content-scroll" />
+                )}
+              </>
             }
           >
             {/* Small rounded shape button at top of screen to restore header when collapsed */}
-            {isTopBarCollapsed && (
+            {!isFocusMode && isTopBarCollapsed && (
               <button
                 type="button"
                 onClick={() => setTopBarCollapsed(false)}

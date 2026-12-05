@@ -80,33 +80,55 @@ export class SidebarBody implements Body {
 }
 
 /**
- * Top bar: one spring, `p` (0 = shown, 1 = hidden).
+ * Top bar & Focus Mode shell body:
+ * - `p` (0 = bar shown, 1 = bar hidden)
+ * - `sx` (0 = sidebar shown, 1 = sidebar hidden for Focus Mode)
  *
- * The bar slides by `translateY(-p·H)`. The page card follows with a transform too, so a frame costs
- * two compositor-friendly writes and no layout. The real layout flips once, when the toggle happens
- * (the grid row gets 0 or auto height); the card's transform cancels that jump:
- *
- *   visual top of the card = (1 − p)·H   in both layouts
- *   → hidden layout: translateY = (1 − p)·H      shown layout: translateY = −p·H
+ * The bar slides by `translateY(-p·H)` and the sidebar rail slides offscreen horizontally
+ * (`±sx·W` + fade) while the page card compensates with a single unified `translate3d(tx, ty, 0)`
+ * so grid collapse snaps in 1 frame with zero ResizeObserver / squircle SVG thrashing.
  */
 export class BarBody implements Body {
   private p: Spring;
+  private sx: Spring;
   hidden: boolean;
+  sideHidden: boolean;
   H = 64;
-  constructor(readonly bar: HTMLElement, readonly main: HTMLElement, readonly root: HTMLElement, hidden: boolean) {
+  W = 84;
+  isRtl = false;
+  constructor(
+    readonly bar: HTMLElement,
+    readonly main: HTMLElement,
+    readonly root: HTMLElement,
+    hidden: boolean,
+    sideHidden = false,
+    readonly side: HTMLElement | null = null,
+  ) {
     this.hidden = hidden;
+    this.sideHidden = sideHidden;
     this.p = new Spring(hidden ? 1 : 0, SHELL_SPRING_K, SHELL_SPRING_Z);
+    this.sx = new Spring(sideHidden ? 1 : 0, SHELL_SPRING_K, SHELL_SPRING_Z);
   }
   /** Set before React re-renders the layout, so the transform cancels the jump from frame 0. */
   setHidden(v: boolean): void {
-    const nextTarget = v ? 1 : 0;
-    if (this.hidden === v && this.p.t === nextTarget && this.p.calm(0.002, 0.01)) {
+    this.setShellState(v, this.sideHidden);
+  }
+  setSideHidden(v: boolean): void {
+    this.setShellState(this.hidden, v);
+  }
+  setShellState(barHidden: boolean, sideHidden: boolean): void {
+    const nextP = barHidden ? 1 : 0;
+    const nextS = sideHidden ? 1 : 0;
+    const barCalm = this.hidden === barHidden && this.p.t === nextP && this.p.calm(0.002, 0.01);
+    const sideCalm = this.sideHidden === sideHidden && this.sx.t === nextS && this.sx.calm(0.002, 0.01);
+    if (barCalm && sideCalm) {
       this.snap();
       this.render();
       this.onSleep();
       return;
     }
-    this.hidden = v;
+    this.hidden = barHidden;
+    this.sideHidden = sideHidden;
     if (motion.reduced || motion.instant) {
       this.snap();
       this.render();
@@ -116,30 +138,53 @@ export class BarBody implements Body {
       wake(this);
     }
   }
-  /** true while the bar is still travelling */
+  /** true while the bar or sidebar focus transition is still travelling */
   get moving(): boolean {
-    return !this.p.calm(0.002, 0.01) || this.p.t !== (this.hidden ? 1 : 0);
+    return (
+      !this.p.calm(0.002, 0.01) ||
+      this.p.t !== (this.hidden ? 1 : 0) ||
+      !this.sx.calm(0.002, 0.01) ||
+      this.sx.t !== (this.sideHidden ? 1 : 0)
+    );
   }
   onWake(): void {
     this.root.removeAttribute('data-settled');
   }
   step(dt: number): void {
     this.p.t = this.hidden ? 1 : 0;
+    this.sx.t = this.sideHidden ? 1 : 0;
     this.p.step(dt);
+    this.sx.step(dt);
   }
   render(): void {
     const p = this.p.x;
     const H = this.H;
+    const sx = this.sx.x;
+    const W = this.W;
+    const ty = this.hidden ? (1 - p) * H : -p * H;
+    const tx = this.isRtl || W <= 0 ? 0 : this.sideHidden ? (1 - sx) * W : -sx * W;
     this.bar.style.transform = `translate3d(0,${f3(-p * H)}px,0)`;
-    this.main.style.transform = `translate3d(0,${f3(this.hidden ? (1 - p) * H : -p * H)}px,0)`;
+    if (this.side) {
+      const slideX = this.isRtl ? sx * W : -sx * W;
+      const idleShown = !this.sideHidden && Math.abs(sx) < 0.002;
+      this.side.style.transform = idleShown ? '' : `translate3d(${f3(slideX)}px,0,0)`;
+      this.side.style.opacity = idleShown ? '' : f3(Math.max(0, Math.min(1, 1 - sx)));
+    }
+    this.main.style.transform =
+      Math.abs(tx) < 0.002
+        ? `translate3d(0,${f3(ty)}px,0)`
+        : `translate3d(${f3(tx)}px,${f3(ty)}px,0)`;
   }
   settled(): boolean {
     this.p.t = this.hidden ? 1 : 0;
-    return this.p.calm(0.002, 0.01);
+    this.sx.t = this.sideHidden ? 1 : 0;
+    return this.p.calm(0.002, 0.01) && this.sx.calm(0.002, 0.01);
   }
   snap(): void {
     this.p.t = this.hidden ? 1 : 0;
+    this.sx.t = this.sideHidden ? 1 : 0;
     this.p.snap();
+    this.sx.snap();
   }
   isVisible(): boolean {
     return this.root.isConnected;
@@ -148,6 +193,11 @@ export class BarBody implements Body {
     // at rest: drop the transform entirely so the card is a plain layout box again
     this.main.style.transform = '';
     this.bar.style.transform = this.hidden ? `translate3d(0,${f3(-this.H)}px,0)` : '';
+    if (this.side) {
+      const slideX = this.isRtl ? this.W : -this.W;
+      this.side.style.transform = this.sideHidden ? `translate3d(${f3(slideX)}px,0,0)` : '';
+      this.side.style.opacity = this.sideHidden ? '0' : '';
+    }
     this.root.setAttribute('data-settled', '');
   }
   dispose(): void {

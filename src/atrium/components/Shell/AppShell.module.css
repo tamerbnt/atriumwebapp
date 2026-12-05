@@ -20,6 +20,10 @@
 .root[data-expanded] {
   --sb-w-cur: var(--atr-rail-open, 236px);
 }
+.root[data-focus='true'] {
+  grid-template-columns: 0px minmax(0, 1fr);
+  column-gap: 0;
+}
 
 .side {
   grid-column: 1;
@@ -27,6 +31,16 @@
   height: 100%;
   position: relative;
   z-index: 45;
+}
+.root:not([data-settled]) .side {
+  will-change: transform, opacity;
+}
+.root[data-focus='true'] .side {
+  pointer-events: none;
+}
+.root[data-focus='true'][data-settled] .side {
+  visibility: hidden;
+  will-change: auto;
 }
 
 /* The content wrapper holds both the topbar slot and the main card */
@@ -41,7 +55,10 @@
   grid-template-rows: var(--bar-h) minmax(0, 1fr);
 }
 /* hidden: the row collapses once, and the card's transform (BarBody) cancels the jump */
-.root[data-bar='hidden'] .content { grid-template-rows: 0 minmax(0, 1fr); }
+.root[data-bar='hidden'] .content,
+.root[data-focus='true'] .content {
+  grid-template-rows: 0 minmax(0, 1fr);
+}
 
 .slot { grid-row: 1; position: relative; z-index: 10; }
 .bar {
@@ -52,20 +69,26 @@
   display: flex;
   align-items: center;
   gap: var(--top-gap, 8px);
-  padding: var(--top-pad-y, 8px) var(--s4, 16px);
+  padding: var(--top-pad-y, 8px) var(--top-pad-x, var(--s2, 8px));
   background: var(--atr-elev, var(--atr-card));
   border: 0;
-  border-radius: var(--atr-r-bar, 27px);
-  box-shadow: 0 1px 2px rgba(23, 19, 15, 0.03), 0 4px 12px rgba(23, 19, 15, 0.035);
+  border-radius: var(--atr-r-bar, 16px);
+  --sq-stroke: var(--sq-stroke-app, rgba(23, 19, 15, 0.04));
+  filter: drop-shadow(0 1px 2px rgba(23, 19, 15, 0.03)) drop-shadow(0 4px 12px rgba(23, 19, 15, 0.035));
   will-change: transform;
 }
 :global([data-atrium-theme='dark']) .bar,
 :global([data-theme='dark']) .bar,
 :global(.dark) .bar {
   background: #1D1B19;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.36);
+  --sq-stroke: var(--sq-stroke-obsidian, url(#sq-spec-dark-card));
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.36));
 }
-.root[data-bar='hidden'][data-settled] .bar { visibility: hidden; will-change: auto; }
+.root[data-bar='hidden'][data-settled] .bar,
+.root[data-focus='true'][data-settled] .bar {
+  visibility: hidden;
+  will-change: auto;
+}
 
 .mainFrame {
   grid-row: 2;
@@ -83,7 +106,7 @@
   width: 100%;
   height: 100%;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
   border-radius: var(--r-app, 40px);
   /* scroll-behavior: smooth removed — it queues wheel ticks through the
      browser's smoothing interpolator, making scroll feel floaty/lagging.
@@ -92,7 +115,10 @@
   outline: none;
 }
 
-.root[data-bar='hidden'] .mainFrame { margin-top: 0; }
+.root[data-bar='hidden'] .mainFrame,
+.root[data-focus='true'] .mainFrame {
+  margin-top: 0;
+}
 .root[data-settled] .mainFrame { will-change: auto; }
 
 /* keyboard way back to a hidden bar: invisible until focused */

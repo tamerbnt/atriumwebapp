@@ -107,6 +107,7 @@
   --sb-to-content: 16px;
   --top-h: 56px;
   --top-pad-y: var(--s2);
+  --top-pad-x: var(--s2);
   --top-gap: var(--s2);
   --top-ctl-h: 40px;
   --top-to-container: 16px;
@@ -119,8 +120,9 @@
 
   /* Atrium shell aliases mapped strictly to scale tokens */
   --atr-r-card: var(--r-app);
-  --atr-r-sidebar: 34px;
-  --atr-r-bar: 27px;
+  --atr-r-sidebar: var(--r-table);
+  --atr-r-bar: var(--r-card);
+  --atr-r-shell-inner: var(--s2);
   --atr-rail: var(--sb-w);
   --atr-rail-open: 236px;
   --atr-bar-h: var(--top-h);

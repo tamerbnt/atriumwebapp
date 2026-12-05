@@ -222,7 +222,8 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     clearPendingShopMember,
     openPosCashSession,
   } = useAtriumActions();
-  const { isSyncing, networkMode, isSyncTimeout, retryCloudSync } = useDashboardShellState();
+  const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
+    useDashboardShellState();
 
   const strings = useMemo(() => getBoutiqueStrings(language), [language]);
 
@@ -1248,6 +1249,19 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                   extraToolbarSlot={extraArticlesToolbarSlot}
                   language={language}
                   strings={strings}
+                  totalCatalogCount={catalogItems.length}
+                  siteName={currentBranch?.name}
+                  canManageCatalogue={perms.canManageCatalogue}
+                  onAddCatalogItem={
+                    perms.canManageCatalogue
+                      ? onAddCustomCatalogItem ||
+                        (perms.canViewCatalogue ? () => setActiveTab('catalogue') : undefined)
+                      : undefined
+                  }
+                  isOffline={networkMode === 'offline'}
+                  isTimedOut={isSyncTimeout}
+                  lastSyncedAt={lastSyncedAt}
+                  onRetrySync={retryCloudSync}
                 />
 
                 <TicketPanel

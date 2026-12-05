@@ -41,6 +41,7 @@ import {
   Rows2,
   Rows3,
   Rows4,
+  Focus,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -252,6 +253,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     language,
     isLanguageAuto,
     isTopBarAutoHide,
+    isFocusMode,
     currentUser,
     supabaseStatus,
     syncErrorMessage,
@@ -292,6 +294,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
+      isFocusMode: s.isFocusMode ?? false,
       currentUser: s.currentUser,
       supabaseStatus: s.supabaseStatus,
       syncErrorMessage: s.syncErrorMessage,
@@ -367,6 +370,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setLanguage,
     setSystemDefaultLanguage,
     toggleTopBarAutoHide,
+    toggleFocusMode,
     addBranch,
     registerDevice,
     revokeDevice,
@@ -1207,6 +1211,34 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 checked={isTopBarAutoHide}
                 onCheckedChange={() => {
                   toggleTopBarAutoHide();
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Focus Mode Switch */}
+          <div className="sq-elev-card">
+            <div data-sq="card" className="flex items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt">
+              <div className="flex items-center gap-[var(--card-head-gap,12px)]">
+                <div data-sq="ctl-sm" data-sq-border="none" className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0">
+                  <Focus size={16} strokeWidth={1.5} />
+                </div>
+                <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
+                  <div className="t-card text-[var(--text-1)] dark:text-white">
+                    {t('focus_mode_label', language)}
+                  </div>
+                  <div className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                    {isFocusMode
+                      ? t('focus_mode_active_desc', language)
+                      : t('focus_mode_settings_desc', language)}
+                  </div>
+                </div>
+              </div>
+              <Toggle
+                aria-label="Toggle Focus Mode"
+                checked={isFocusMode}
+                onCheckedChange={() => {
+                  toggleFocusMode();
                 }}
               />
             </div>

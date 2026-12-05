@@ -21,6 +21,7 @@ import {
   showToast,
   useAtriumActions,
   useAtriumSelector,
+  useDashboardShellState,
 } from '../../../services/store';
 import type { RefundLineRequest } from '../../../utils/step6Persistence';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
@@ -85,6 +86,7 @@ export interface BoutiqueCaissePanelProps {
   extraArticlesToolbarSlot?: React.ReactNode;
   extraTicketHeaderSlot?: React.ReactNode;
   onOpenCustomItem?: () => void;
+  onAddCatalogItem?: () => void;
   customItemLabel?: string;
   supportExtendedMethods?: boolean;
   requiresCashSession?: boolean;
@@ -127,6 +129,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
   extraArticlesToolbarSlot,
   extraTicketHeaderSlot,
   onOpenCustomItem,
+  onAddCatalogItem,
   customItemLabel,
   supportExtendedMethods = false,
   requiresCashSession = false,
@@ -181,6 +184,8 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
     clearPendingShopMember,
     openPosCashSession,
   } = useAtriumActions();
+  const { networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
+    useDashboardShellState();
 
   const strings = useMemo(() => getBoutiqueStrings(language), [language]);
   const allowNegativeStock =
@@ -1000,6 +1005,14 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
           extraToolbarSlot={extraArticlesToolbarSlot}
           language={language}
           strings={strings}
+          totalCatalogCount={catalogItems.length}
+          siteName={currentBranch?.name}
+          canManageCatalogue={perms.canManageCatalogue}
+          onAddCatalogItem={onAddCatalogItem}
+          isOffline={networkMode === 'offline'}
+          isTimedOut={isSyncTimeout}
+          lastSyncedAt={lastSyncedAt}
+          onRetrySync={retryCloudSync}
         />
 
         <TicketPanel

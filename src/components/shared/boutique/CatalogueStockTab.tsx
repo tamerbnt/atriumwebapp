@@ -6,6 +6,7 @@ import {
   Eye,
   Printer,
   ShieldAlert,
+  ShoppingBag,
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
@@ -13,11 +14,14 @@ import {
   shallowEqualObjects,
   useAtriumActions,
   useAtriumSelector,
+  useDashboardShellState,
 } from '../../../services/store';
 import type { Product, SupportedLanguage } from '../../../types/index';
 import { formatMoney } from '../../../utils/rules';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
+import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { WmsBarcodePrintModal, BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
@@ -96,6 +100,8 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
       adjustStock,
       batchDeleteProducts,
     } = useAtriumActions();
+    const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
+      useDashboardShellState();
 
     const [searchQuery, setSearchQuery] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('All');
@@ -637,6 +643,27 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
             keyExtractor={(it) => it.id}
             viewMode={viewMode}
             hideToolbar={true}
+            totalCount={items.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            activeChips={activeChips}
+            hasActiveFilters={activeChips.length > 0 || searchQuery.trim().length > 0}
+            onResetFilters={() => {
+              setSearchQuery('');
+              setCategoryFilter('All');
+              setStockStatusFilter('all');
+              setBranchFilter('All');
+            }}
+            isLoading={isSyncing || networkMode === 'force_skeleton'}
+            isOffline={networkMode === 'offline'}
+            isTimedOut={isSyncTimeout}
+            lastSyncedAt={lastSyncedAt}
+            onRetrySync={retryCloudSync}
+            emptyIcon={<ShoppingBag size={24} />}
+            emptyTitle={strings.emptyCatalogTitle}
+            emptyDescription={strings.emptyCatalogDesc}
+            primaryActionLabel={canManageCatalogue ? strings.addArticle : undefined}
+            onAddFirstItem={canManageCatalogue ? openAddModal : undefined}
             getRowMeta={getRowMeta}
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}
@@ -733,11 +760,24 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
               return (
                 <InspectorSection title={isAr ? 'آخر الحركات' : isEn ? 'Recent Movements' : 'Derniers mouvements'}>
                   {inspectedMovements.length === 0 ? (
-                    <InspectorCard>
-                      <span className="text-[13px] text-[var(--text-2)]">
-                        {isAr ? 'لا توجد حركات مسجلة.' : isEn ? 'No stock movements logged.' : 'Aucun mouvement enregistré.'}
-                      </span>
-                    </InspectorCard>
+                    <KineticEmptyStateMotion motionKey={`mvt-empty-${it.id}`} className="h-auto">
+                      <EmptyState
+                        variant="compact"
+                        tone="neutral"
+                        icon={<EMPTY_STATE_ICONS.ClockCounterClockwise />}
+                        title={strings.emptyMovementsTitle}
+                        description={strings.emptyMovementsDesc}
+                        primaryAction={
+                          canManageCatalogue && it.rawProduct
+                            ? {
+                                label: strings.adjustStock,
+                                icon: <EMPTY_STATE_ICONS.Plus />,
+                                onClick: () => setAdjustTarget(it.rawProduct!),
+                              }
+                            : undefined
+                        }
+                      />
+                    </KineticEmptyStateMotion>
                   ) : (
                     inspectedMovements.map((m) => (
                       <InspectorListItem

@@ -6,13 +6,13 @@
   --wr: var(--sb-w, 68px);
   --wx: var(--atr-rail-open, 236px);
   --span: calc(var(--wx) - var(--wr));
-  --r: var(--atr-r-sidebar, 34px);
+  --r: var(--atr-r-sidebar, 20px);
   --sb-top-pad: 18px;
   --sb-bottom-pad: 14px;
   --sb-group-pt: 16px;
   --sb-group-pb: 6px;
   --sb-footer-pt: 14px;
-  --pill-r: calc(var(--sb-item, 40px) / 2);
+  --pill-r: var(--atr-r-shell-inner, 8px);
   --pill-cap: 22px;
   position: relative;
   width: 100%;
@@ -496,14 +496,20 @@
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 
+.footerInner :global(button[data-sq]) {
+  --sq-stroke: transparent;
+}
+
 .root[data-open] .footerInner :global(button:hover) {
   background: rgba(255, 255, 255, 0.07);
   border-color: rgba(255, 255, 255, 0.1);
+  --sq-stroke: rgba(255, 255, 255, 0.1);
 }
 
 .root[data-open] .footerInner :global(button[aria-expanded='true']) {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.18);
+  --sq-stroke: rgba(255, 255, 255, 0.18);
 }
 
 /* Original floating handle on the panel's leading edge: rides on a transform with zero layout work */
@@ -565,7 +571,7 @@
     --sb-group-pt: 9px;
     --sb-group-pb: 3px;
     --sb-footer-pt: 10px;
-    --pill-r: 18px;
+    --pill-r: var(--atr-r-shell-inner, 8px);
   }
 }
 

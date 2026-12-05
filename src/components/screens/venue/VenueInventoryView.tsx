@@ -132,6 +132,8 @@ export const VenueInventoryView: React.FC = () => {
     rbacMatrix,
     isSyncing,
     networkMode,
+    lastSyncedAt,
+    isSyncTimeout,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -152,6 +154,8 @@ export const VenueInventoryView: React.FC = () => {
       rbacMatrix: selectCurrentRbacPermissionsFromState(s),
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
+      lastSyncedAt: s.lastSyncedAt,
+      isSyncTimeout: s.isSyncTimeout || false,
     }),
     shallowEqualObjects
   );
@@ -1073,6 +1077,7 @@ export const VenueInventoryView: React.FC = () => {
           perms={perms}
           isActiveTab={displayTab === 'caisse'}
           customerOptionsOverride={venueCustomerOptions}
+          onAddCatalogItem={perms.canManageCatalogue ? handleOpenAdd : undefined}
           onInspectItem={(item) => {
             const unit = rentableUnits.find((u) => u.id === item.id);
             if (unit) {
@@ -1160,6 +1165,11 @@ export const VenueInventoryView: React.FC = () => {
             setUnitSortBy(key);
             setUnitSortDir(dir);
           }}
+          isLoading={isSyncing || networkMode === 'force_skeleton'}
+          isOffline={networkMode === 'offline'}
+          isTimedOut={isSyncTimeout}
+          lastSyncedAt={lastSyncedAt}
+          onRetrySync={retryCloudSync}
           openItemId={activeUnit?.id || null}
           onItemClick={(u, el) => {
             setDrawerOpenerEl(el || null);
@@ -1360,7 +1370,19 @@ export const VenueInventoryView: React.FC = () => {
             }
             return actions;
           }}
+          totalCount={rentableUnits.length}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          activeChips={activeChips}
+          emptyIcon={<DoorOpen size={24} />}
           emptyTitle={t('venue_no_spaces_filter')}
+          emptyDescription={
+            isAr
+              ? 'أضف أول قاعة أو أصل قابل للحجز لبدء تنظيم الإيجار والتوافر.'
+              : isFr
+              ? 'Ajoutez votre premier espace, salle ou équipement louable.'
+              : 'Add your first rentable hall, vehicle, or equipment unit.'
+          }
           primaryActionLabel={perms.canManageCatalogue ? t('venue_inv_btn_new_space') : undefined}
           onAddFirstItem={perms.canManageCatalogue ? handleOpenAdd : undefined}
           hasActiveFilters={activeFiltersCount > 0 || searchQuery.trim().length > 0}
@@ -1395,58 +1417,90 @@ export const VenueInventoryView: React.FC = () => {
                   </AtriumButton>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {vehicleUnits.map((v) => {
-                  const al = alerts.find((a) => a.unitId === v.id);
-                  return (
-                    <div
-                      key={v.id}
-                      data-sq="card"
-                      data-sq-border="solid"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
-                    >
-                      <div className="flex items-center justify-between">
-                        <strong className="t-small text-black dark:text-white">
-                          {v.name} {v.plateNumber ? `· ${v.plateNumber}` : ''}
-                        </strong>
-                        {al?.needsAttention && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 font-semibold">
-                            <AlertTriangle size={11} /> Attention
+              {vehicleUnits.length === 0 ? (
+                <KineticEmptyStateMotion>
+                  <EmptyState
+                    variant="compact"
+                    tone="neutral"
+                    icon={<DoorOpen size={20} />}
+                    title={
+                      isAr
+                        ? 'لا توجد مركبات في الأسطول'
+                        : isFr
+                        ? 'Aucun véhicule dans la flotte'
+                        : 'No fleet vehicles added yet'
+                    }
+                    description={
+                      isAr
+                        ? 'أضف مركبة لمتابعة الترقيم، العداد، الوقود، التأمين والمراقبة التقنية.'
+                        : isFr
+                        ? 'Ajoutez un véhicule pour suivre immatriculation, kilométrage, assurance et contrôle technique.'
+                        : 'Add a Vehicle unit to track plate, odometer, fuel, insurance & contrôle technique.'
+                    }
+                    primaryAction={
+                      perms.canManageCatalogue
+                        ? {
+                            label: t('venue_type_vehicle'),
+                            icon: <Plus size={14} />,
+                            onClick: () => {
+                              handleOpenAdd();
+                              setType('Vehicle');
+                              setCapacity('5');
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                </KineticEmptyStateMotion>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {vehicleUnits.map((v) => {
+                    const al = alerts.find((a) => a.unitId === v.id);
+                    return (
+                      <div
+                        key={v.id}
+                        data-sq="card"
+                        data-sq-border="solid"
+                        className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
+                      >
+                        <div className="flex items-center justify-between">
+                          <strong className="t-small text-black dark:text-white">
+                            {v.name} {v.plateNumber ? `· ${v.plateNumber}` : ''}
+                          </strong>
+                          {al?.needsAttention && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 font-semibold">
+                              <AlertTriangle size={11} /> Attention
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-black/65 dark:text-white/70 tabular-nums">
+                          {v.makeModel || v.code} · {v.odometerKm ?? 0} km · Fuel {v.fuelLevelPct ?? 100}%
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-[11px]">
+                          <span className={`px-2 py-0.5 rounded ${
+                            al?.insuranceState === 'expired' || al?.insuranceState === 'expiring_soon'
+                              ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                              : al?.insuranceState === 'ok'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                              : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
+                          }`}>
+                            Insurance: {v.insuranceExpiry || '--'} ({al?.insuranceState || 'unset'})
                           </span>
-                        )}
+                          <span className={`px-2 py-0.5 rounded ${
+                            al?.techControlState === 'expired' || al?.techControlState === 'expiring_soon'
+                              ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                              : al?.techControlState === 'ok'
+                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                              : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
+                          }`}>
+                            Tech Control: {v.techControlExpiry || '--'} ({al?.techControlState || 'unset'})
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-black/65 dark:text-white/70 tabular-nums">
-                        {v.makeModel || v.code} · {v.odometerKm ?? 0} km · Fuel {v.fuelLevelPct ?? 100}%
-                      </div>
-                      <div className="flex flex-wrap gap-2 text-[11px]">
-                        <span className={`px-2 py-0.5 rounded ${
-                          al?.insuranceState === 'expired' || al?.insuranceState === 'expiring_soon'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                            : al?.insuranceState === 'ok'
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                            : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
-                        }`}>
-                          Insurance: {v.insuranceExpiry || '--'} ({al?.insuranceState || 'unset'})
-                        </span>
-                        <span className={`px-2 py-0.5 rounded ${
-                          al?.techControlState === 'expired' || al?.techControlState === 'expiring_soon'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                            : al?.techControlState === 'ok'
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                            : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
-                        }`}>
-                          Tech Control: {v.techControlExpiry || '--'} ({al?.techControlState || 'unset'})
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-                {vehicleUnits.length === 0 && (
-                  <div className="t-cap text-black/55 dark:text-white/55">
-                    Add a Vehicle unit to track plate, odometer, fuel, insurance & contrôle technique.
-                  </div>
-                )}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
               {!perms.isReadOnlyAuditor && vehicleUnits.length > 0 && (
                 <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl space-y-3">
                   <div className="t-small font-semibold text-black dark:text-white">
@@ -1543,53 +1597,85 @@ export const VenueInventoryView: React.FC = () => {
                   </AtriumButton>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {gearUnits.map((g) => {
-                  const avail = evaluateGearAssetAvailability(g, rentalAssetLogs);
-                  return (
-                    <div
-                      key={g.id}
-                      data-sq="card"
-                      data-sq-border="solid"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
-                    >
-                      <div className="flex items-center justify-between">
-                        <strong className="t-small text-black dark:text-white">
-                          {g.name} ({g.serialNumber || g.code})
-                        </strong>
-                        <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#2B2825] font-semibold">
-                          {avail.custodyState}
-                        </span>
+              {gearUnits.length === 0 ? (
+                <KineticEmptyStateMotion>
+                  <EmptyState
+                    variant="compact"
+                    tone="neutral"
+                    icon={<Boxes size={20} />}
+                    title={
+                      isAr
+                        ? 'لا توجد معدات مسجلة'
+                        : isFr
+                        ? 'Aucun matériel / équipement enregistré'
+                        : 'No gear or equipment units added yet'
+                    }
+                    description={
+                      isAr
+                        ? 'أضف معدات لتتبع الأرقام التسلسلية، التسليم والاستلام، والأضرار.'
+                        : isFr
+                        ? 'Ajoutez un équipement pour suivre numéros de série, remises et journal d’état.'
+                        : 'Add a Gear / Equipment unit to track serial numbers & custody logs.'
+                    }
+                    primaryAction={
+                      perms.canManageCatalogue
+                        ? {
+                            label: t('venue_type_gear'),
+                            icon: <Plus size={14} />,
+                            onClick: () => {
+                              handleOpenAdd();
+                              setType('Gear');
+                              setCapacity('1');
+                            },
+                          }
+                        : undefined
+                    }
+                  />
+                </KineticEmptyStateMotion>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {gearUnits.map((g) => {
+                    const avail = evaluateGearAssetAvailability(g, rentalAssetLogs);
+                    return (
+                      <div
+                        key={g.id}
+                        data-sq="card"
+                        data-sq-border="solid"
+                        className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
+                      >
+                        <div className="flex items-center justify-between">
+                          <strong className="t-small text-black dark:text-white">
+                            {g.name} ({g.serialNumber || g.code})
+                          </strong>
+                          <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#2B2825] font-semibold">
+                            {avail.custodyState}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-black/65 dark:text-white/65">
+                          <span>Damage ledger: {formatCurrencyAmount(avail.totalDamageChargesDzd, g.currency)}</span>
+                          {!perms.isReadOnlyAuditor && (
+                            <button
+                              type="button"
+                              className="text-[#d4522f] font-semibold cursor-pointer"
+                              onClick={() =>
+                                recordRentalAssetCheckLog({
+                                  unitId: g.id,
+                                  unitName: g.name,
+                                  serialNumber: g.serialNumber,
+                                  logType: avail.custodyState === 'checked_out' ? 'checkin' : 'checkout',
+                                  conditionNotes: 'Custody swap',
+                                })
+                              }
+                            >
+                              Toggle Custody
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex justify-between text-black/65 dark:text-white/65">
-                        <span>Damage ledger: {formatCurrencyAmount(avail.totalDamageChargesDzd, g.currency)}</span>
-                        {!perms.isReadOnlyAuditor && (
-                          <button
-                            type="button"
-                            className="text-[#d4522f] font-semibold cursor-pointer"
-                            onClick={() =>
-                              recordRentalAssetCheckLog({
-                                unitId: g.id,
-                                unitName: g.name,
-                                serialNumber: g.serialNumber,
-                                logType: avail.custodyState === 'checked_out' ? 'checkin' : 'checkout',
-                                conditionNotes: 'Custody swap',
-                              })
-                            }
-                          >
-                            Toggle Custody
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-                {gearUnits.length === 0 && (
-                  <div className="t-cap text-black/55 dark:text-white/55">
-                    Add a Gear / Equipment unit to track serial numbers & custody logs.
-                  </div>
-                )}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </ScreenPod>
         );

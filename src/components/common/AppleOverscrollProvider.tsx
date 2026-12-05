@@ -40,11 +40,12 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
       { overflowY: string; overflowX: string; obY: string; obX: string; ts: number }
     >();
 
-    // Fast-path gesture cache: avoids walking DOM ancestors on every wheel tick during native scrolling
+    // Fast-path gesture cache: avoids walking DOM ancestors on every wheel/touch tick during native scrolling
     let lastWheelTarget: HTMLElement | null = null;
     let lastWheelContainer: HTMLElement | null = null;
     let lastWheelAxis: 'y' | 'x' = 'y';
     let lastWheelTimestamp = 0;
+    let cachedTouchContainer: { y: HTMLElement | null; x: HTMLElement | null; resolvedY: boolean; resolvedX: boolean } | null = null;
 
     // Helper: Find the scrollable container that should either scroll natively or rubber-band
     // deltaSign: < 0 means scrolling toward start (top/left), > 0 means scrolling toward end (bottom/right)
@@ -69,7 +70,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
 
         if (sizeDiff > 2) {
           let cached = styleCache.get(current);
-          if (!cached || now - cached.ts > 400) {
+          if (!cached || now - cached.ts > 2000) {
             const style = window.getComputedStyle(current);
             cached = {
               overflowY: style.overflowY,
@@ -261,7 +262,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
         lastWheelTarget &&
         lastWheelContainer &&
         lastWheelAxis === axis &&
-        now - lastWheelTimestamp < 150 &&
+        now - lastWheelTimestamp < 400 &&
         (targetEl === lastWheelTarget || lastWheelContainer.contains(targetEl))
       ) {
         const isY = axis === 'y';
@@ -384,7 +385,11 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     const handleGlobalTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       const targetEl = e.target as HTMLElement | null;
-      if (!targetEl || targetEl.closest?.('[data-no-rubber-band]')) return;
+      if (!targetEl || targetEl.closest?.('[data-no-rubber-band]')) {
+        touchStartRef.current = null;
+        cachedTouchContainer = null;
+        return;
+      }
 
       if (wheelTimeoutRef.current !== null) {
         window.clearTimeout(wheelTimeoutRef.current);
@@ -396,6 +401,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
         y: e.touches[0].clientY,
         target: targetEl,
       };
+      cachedTouchContainer = { y: null, x: null, resolvedY: false, resolvedX: false };
     };
 
     const handleGlobalTouchMove = (e: TouchEvent) => {
@@ -413,7 +419,38 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
 
       // Positive touchDelta drags content down/right (toward scrollTop = 0, so scroll direction is negative)
       const scrollDeltaSign = -touchDelta;
+
+      // Fast-path: check cached touch container before walking ancestors
+      if (cachedTouchContainer) {
+        const hasCached = axis === 'y' ? cachedTouchContainer.resolvedY : cachedTouchContainer.resolvedX;
+        const cachedEl = axis === 'y' ? cachedTouchContainer.y : cachedTouchContainer.x;
+        if (hasCached) {
+          if (!cachedEl) return;
+          const isY = axis === 'y';
+          const pos = isY ? cachedEl.scrollTop : cachedEl.scrollLeft;
+          const max = isY
+            ? cachedEl.scrollHeight - cachedEl.clientHeight
+            : cachedEl.scrollWidth - cachedEl.clientWidth;
+          const atEdge = (scrollDeltaSign < 0 && pos <= 1) || (scrollDeltaSign > 0 && pos >= max - 1);
+          if (!atEdge) {
+            if (activeRef.current && activeRef.current.direction === axis && activeRef.current.edgeSign * scrollDeltaSign > 0) {
+              clearActive();
+            }
+            return; // Native in-bounds touch scrolling with zero DOM ancestor walk
+          }
+        }
+      }
+
       const resolved = resolveScrollContainer(touchStartRef.current.target, axis, scrollDeltaSign);
+      if (cachedTouchContainer) {
+        if (axis === 'y') {
+          cachedTouchContainer.y = resolved?.container ?? null;
+          cachedTouchContainer.resolvedY = true;
+        } else {
+          cachedTouchContainer.x = resolved?.container ?? null;
+          cachedTouchContainer.resolvedX = true;
+        }
+      }
       if (!resolved || resolved.canScrollNatively) {
         if (activeRef.current && activeRef.current.direction === axis && activeRef.current.edgeSign * scrollDeltaSign > 0) {
           clearActive();
@@ -465,6 +502,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
 
     const handleGlobalTouchEnd = () => {
       touchStartRef.current = null;
+      cachedTouchContainer = null;
       if (activeRef.current && Math.abs(activeRef.current.offset) > 0.05) {
         triggerRelease();
       } else if (activeRef.current) {

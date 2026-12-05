@@ -190,6 +190,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   // Reactive selector: a cheap re-render just to track the current screen for activeId resolution.
   // The expensive dockNavItems useMemo below does NOT depend on this, so it won't re-run.
   const activeScreen = useAtriumSelector((s) => s.activeScreen);
+  const isFocusMode = useAtriumSelector((s) => Boolean(s.isFocusMode));
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const clientSwitcherRef = useRef<HTMLButtonElement>(null);
   const [tasksTick, setTasksTick] = useState(0);
@@ -199,10 +200,17 @@ const SidebarInner: React.FC<SidebarProps> = ({
     businessConfig?.onboardingContext?.selectedTradeId
   );
 
-  // Close client business/branch switcher cleanly when navigating
+  // Close client business/branch switcher cleanly when navigating or entering Focus Mode
   useEffect(() => {
     setClientMenuOpen(false);
   }, [activeScreen]);
+
+  useEffect(() => {
+    if (isFocusMode) {
+      setClientMenuOpen(false);
+      onCloseMobile?.();
+    }
+  }, [isFocusMode, onCloseMobile]);
 
   // Seed tasks once for active business on mount/switch and listen for live task cache updates
   useEffect(() => {
@@ -2726,12 +2734,14 @@ const SidebarInner: React.FC<SidebarProps> = ({
       <button
         ref={clientSwitcherRef}
         type="button"
+        data-sq="bar-ctl"
+        data-sq-border="solid"
         onClick={() => setClientMenuOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={clientMenuOpen}
         aria-label={`${switcherLabel}: ${clientBrandName} · ${clientBranchLabel}`}
         title={`${clientBrandName} · ${clientBranchLabel}`}
-        className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[12px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8F63] focus-visible:outline-offset-2"
+        className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[8px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8F63] focus-visible:outline-offset-2"
       >
         <span data-sb-footer-tile="" className="inline-flex shrink-0">
           <BusinessBrandTile
@@ -2812,7 +2822,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   return (
     <>
       {/* Mobile backdrop */}
-      {isOpenMobile && (
+      {isOpenMobile && !isFocusMode && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-xs z-30 lg:hidden"
           onClick={onCloseMobile}
@@ -2820,7 +2830,15 @@ const SidebarInner: React.FC<SidebarProps> = ({
       )}
 
       {/* Kinetic Spring-Driven Sidebar from Atrium UI */}
-      <div className={"h-full select-none shrink-0 z-40 fixed inset-y-0 left-0 transition-transform lg:static lg:translate-x-0 " + (isOpenMobile ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0")}>
+      <div
+        className={
+          "h-full select-none shrink-0 z-40 fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 transition-transform lg:static lg:translate-x-0 " +
+          (isOpenMobile && !isFocusMode
+            ? "translate-x-0 shadow-2xl"
+            : "-translate-x-full rtl:translate-x-full lg:translate-x-0") +
+          (isFocusMode ? " pointer-events-none" : "")
+        }
+      >
 
         <AtriumSidebar
           items={sidebarItems}

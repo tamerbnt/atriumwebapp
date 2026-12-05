@@ -731,16 +731,16 @@
 }
 
 /* ============================================================
-   Fluid Auto-Hiding Scrollbar Architecture
-   Scrollbars stay invisible when idle, smoothly fading in ONLY
-   when the user is actively scrolling.
+   Deezer-Style Orange Accent Overlay Scrollbar Architecture
+   Native scrollbars are hidden cleanly (zero layout gutter);
+   only the moving orange accent pill renders during scroll and
+   lights up brighter with velocity via GPU opacity + transform.
    ============================================================ */
 
-/* Standard Firefox & Modern CSS */
 html,
 body {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
 }
 .main,
@@ -752,60 +752,89 @@ aside,
 .overflow-auto,
 .scr,
 .members-x-wrap {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 html {
   scroll-behavior: auto;
 }
 
-/* While actively scrolling */
-html.is-scrolling,
-html[data-scrolling="true"],
-.is-scrolling,
-[data-scrolling="true"] {
-  scrollbar-color: rgba(196, 120, 90, 0.45) transparent;
-}
-
-.dark html.is-scrolling,
-.dark html[data-scrolling="true"],
-.dark .is-scrolling,
-.dark [data-scrolling="true"] {
-  scrollbar-color: rgba(220, 140, 110, 0.45) transparent;
-}
-
-/* WebKit / Chromium (Chrome, Edge, Safari, Opera) */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 0;
+  height: 0;
+  display: none;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+#atr-sb-host {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  contain: layout style;
 }
 
-::-webkit-scrollbar-thumb {
-  background-color: transparent;
+.atr-sb-rail {
+  --atr-sb-base: rgba(217, 83, 43, 0.72);
+  --atr-sb-lit: linear-gradient(180deg, #FF9E75 0%, #E8643F 52%, #FF8F63 100%);
+  --atr-sb-shadow: 0 0 10px rgba(232, 100, 63, 0.65), 0 0 3px rgba(255, 143, 99, 0.85);
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 14px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  contain: layout style;
+}
+
+.dark .atr-sb-rail,
+[data-theme="dark"] .atr-sb-rail,
+[data-atrium-theme="dark"] .atr-sb-rail {
+  --atr-sb-base: rgba(232, 100, 63, 0.76);
+  --atr-sb-lit: linear-gradient(180deg, #FFB594 0%, #FF8F63 50%, #FFA37A 100%);
+  --atr-sb-shadow: 0 0 14px rgba(255, 143, 99, 0.82), 0 0 4px rgba(255, 176, 136, 0.92);
+}
+
+.atr-sb-rail[data-visible="true"] {
+  opacity: 1;
+  transition: opacity 110ms ease-out;
+}
+
+@media (pointer: fine) {
+  .atr-sb-rail[data-visible="true"] {
+    pointer-events: auto;
+  }
+}
+
+.atr-sb-thumb {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 4px;
+  width: 4px;
+  min-height: 32px;
   border-radius: 9999px;
-  background-clip: padding-box;
-  transition: background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--atr-sb-base);
+  transform-origin: center center;
+  will-change: transform;
+  transition: width 160ms cubic-bezier(0.16, 1, 0.3, 1), inset-inline-end 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Scrollbar thumb fades in ONLY on the scrolling element (no descendant selector thrash) */
-.is-scrolling::-webkit-scrollbar-thumb,
-[data-scrolling="true"]::-webkit-scrollbar-thumb {
-  background-color: rgba(196, 120, 90, 0.45);
+.atr-sb-rail[data-hover="true"] .atr-sb-thumb,
+.atr-sb-rail[data-dragging="true"] .atr-sb-thumb {
+  width: 6px;
+  inset-inline-end: 3px;
 }
 
-.dark .is-scrolling::-webkit-scrollbar-thumb,
-.dark [data-scrolling="true"]::-webkit-scrollbar-thumb {
-  background-color: rgba(220, 140, 110, 0.45);
-}
-
-/* When hovering directly on the scrollbar thumb to grab/drag it */
-::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-accent, #d4522f) !important;
+.atr-sb-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--atr-sb-lit);
+  box-shadow: var(--atr-sb-shadow);
+  pointer-events: none;
+  will-change: opacity;
 }
 
 /* Fluid scroll physics and touch momentum on all scrollable elements */
@@ -2018,6 +2047,9 @@ div[tabindex],
 .sek[data-variant="ghost"]:not([data-open="true"]) .sek-skin::before {
   border-color: transparent;
 }
+.sek[data-variant="ghost"]:not([data-open="true"]) .sek-skin[data-sq]:not([data-sq="none"]) {
+  --sq-stroke: transparent;
+}
 .sek[data-variant="ghost"]:not([data-open="true"]) .sek-skin:hover {
   background: var(--atr-ghost-hover, rgba(23, 19, 15, 0.055));
   box-shadow: none;
@@ -3055,6 +3087,7 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
 [data-sq="row"]:not([data-sq="none"])     { border-radius: 12px; }
 [data-sq="ctl"]:not([data-sq="none"])     { border-radius: 12px; }
 [data-sq="ctl-sm"]:not([data-sq="none"])  { border-radius: 10px; }
+[data-sq="bar-ctl"]:not([data-sq="none"]) { border-radius: 8px; }
 [data-sq="tile"]:not([data-sq="none"])    { border-radius: 12px; }
 [data-sq="tile-lg"]:not([data-sq="none"]) { border-radius: 15px; }
 [data-sq="check"]:not([data-sq="none"])   { border-radius: 6px; }
@@ -3100,6 +3133,7 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
 
 [data-sq="ctl"]:not([data-atr-liquid]):not([data-atr-tone="accent"]):not([data-atr-tone="ink"]) > svg[data-sq-stroke] path,
 [data-sq="ctl-sm"]:not([data-atr-liquid]):not([data-atr-tone="accent"]):not([data-atr-tone="ink"]) > svg[data-sq-stroke] path,
+[data-sq="bar-ctl"]:not([data-atr-liquid]):not([data-atr-tone="accent"]):not([data-atr-tone="ink"]) > svg[data-sq-stroke] path,
 [data-sq="tile"] > svg[data-sq-stroke] path,
 [data-sq="tile-lg"] > svg[data-sq-stroke] path,
 [data-sq="check"] > svg[data-sq-stroke] path {

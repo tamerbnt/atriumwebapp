@@ -16,6 +16,7 @@ import {
   showToast,
   useAtriumActions,
   useAtriumSelector,
+  useDashboardShellState,
 } from '../../../services/store';
 import type {
   B2bSupplier,
@@ -89,6 +90,8 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
     receivePurchaseDoc,
     createPurchaseOrdersFromReorderSuggestions,
   } = useAtriumActions();
+  const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
+    useDashboardShellState();
 
   const [subMode, setSubMode] = useState<'orders' | 'suppliers'>('orders');
   const [searchQuery, setSearchQuery] = useState('');
@@ -472,6 +475,29 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             keyExtractor={(d) => d.id}
             viewMode={viewMode}
             hideToolbar={true}
+            totalCount={purchaseDocs.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            hasActiveFilters={searchQuery.trim().length > 0}
+            onResetFilters={() => setSearchQuery('')}
+            isLoading={isSyncing || networkMode === 'force_skeleton'}
+            isOffline={networkMode === 'offline'}
+            isTimedOut={isSyncTimeout}
+            lastSyncedAt={lastSyncedAt}
+            onRetrySync={retryCloudSync}
+            emptyIcon={<FileText size={24} />}
+            emptyTitle={strings.emptyPoTitle}
+            emptyDescription={strings.emptyPoDesc}
+            primaryActionLabel={canManageSuppliers ? strings.newPurchaseOrder : undefined}
+            onAddFirstItem={
+              canManageSuppliers
+                ? () => {
+                    setPoSupplierId(b2bSuppliers[0]?.id || '');
+                    setPoProductId(lowStockProducts[0]?.id || products[0]?.id || '');
+                    setIsNewPoOpen(true);
+                  }
+                : undefined
+            }
             getRowMeta={(d): Partial<KineticRowData> => ({
               id: d.id,
               title: `${d.docNumber} · ${d.supplierName}`,
@@ -491,6 +517,28 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
             keyExtractor={(s) => s.id}
             viewMode={viewMode}
             hideToolbar={true}
+            totalCount={b2bSuppliers.length}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            hasActiveFilters={searchQuery.trim().length > 0}
+            onResetFilters={() => setSearchQuery('')}
+            isLoading={isSyncing || networkMode === 'force_skeleton'}
+            isOffline={networkMode === 'offline'}
+            isTimedOut={isSyncTimeout}
+            lastSyncedAt={lastSyncedAt}
+            onRetrySync={retryCloudSync}
+            emptyIcon={<Building2 size={24} />}
+            emptyTitle={strings.emptySuppliersTitle}
+            emptyDescription={strings.emptySuppliersDesc}
+            primaryActionLabel={canManageSuppliers ? strings.newSupplier : undefined}
+            onAddFirstItem={
+              canManageSuppliers
+                ? () => {
+                    setEditingSupplier(null);
+                    setIsSupplierModalOpen(true);
+                  }
+                : undefined
+            }
             getRowMeta={(s): Partial<KineticRowData> => ({
               id: s.id,
               title: s.supplierName,

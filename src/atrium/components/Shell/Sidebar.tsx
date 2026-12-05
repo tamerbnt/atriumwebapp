@@ -209,7 +209,14 @@ function SidebarInner({
     }
   }, [holdOpen]);
 
+  useEffect(() => {
+    if (!shellCtx?.focusMode) return;
+    clearTimeout(hoverTimer.current);
+    setHoverOpen(false);
+  }, [shellCtx?.focusMode]);
+
   const canHoverDesktop = (pointerType?: string) => {
+    if (shellCtx?.focusMode) return false;
     if (expandOn !== 'hover' || pointerType === 'touch') return false;
     if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024) return false;
     return true;
@@ -221,7 +228,7 @@ function SidebarInner({
     clearTimeout(hoverTimer.current);
     if (pinnedRef.current || ignoreHoverUntilLeave.current) return;
     hoverTimer.current = setTimeout(() => {
-      if (!pinnedRef.current && !ignoreHoverUntilLeave.current) {
+      if (!pinnedRef.current && !ignoreHoverUntilLeave.current && !shellCtx?.focusMode) {
         setHoverOpen(true);
       }
     }, HOVER_ENTER_MS);
@@ -297,9 +304,9 @@ function SidebarInner({
       <div className={s.panel}>
         <div className={s.panelBg} aria-hidden="true">
           <span className={s.panelShadow} />
-          <span className={s.panelCapL} />
+          <span className={s.panelCapL} data-sq-cap="sidebar-l" />
           <span className={s.panelMid} />
-          <span className={s.panelCapR} />
+          <span className={s.panelCapR} data-sq-cap="sidebar-r" />
         </div>
 
         <div className={s.brandRow}>
@@ -329,14 +336,14 @@ function SidebarInner({
           onPointerLeave={onListPointerLeave}
         >
           <span ref={magneticHlRef} className={s.magneticHl} aria-hidden="true">
-            <span className={s.pillCapL} />
+            <span className={s.pillCapL} data-sq-cap="pill-l" />
             <span className={s.pillMid} />
-            <span className={s.pillCapR} />
+            <span className={s.pillCapR} data-sq-cap="pill-r" />
           </span>
           <span ref={activeBlobRef} className={s.activeBlob} aria-hidden="true">
-            <span className={s.pillCapL} />
+            <span className={s.pillCapL} data-sq-cap="pill-l" />
             <span className={s.pillMid} />
-            <span className={s.pillCapR} />
+            <span className={s.pillCapR} data-sq-cap="pill-r" />
           </span>
           {items.map((it, i) => {
             const showGroupHeader =

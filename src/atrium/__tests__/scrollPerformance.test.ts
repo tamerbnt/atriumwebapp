@@ -104,14 +104,32 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
     });
   });
 
-  describe('Fluid scrollbar event listeners', () => {
+  describe('Fluid scrollbar event listeners & Deezer-style orange overlay', () => {
     const fluidPath = path.resolve(__dirname, '../../utils/fluidScrollbar.ts');
     const fluidCode = fs.readFileSync(fluidPath, 'utf8');
+    const indexCssPath = path.resolve(__dirname, '../../index.css');
+    const indexCss = fs.readFileSync(indexCssPath, 'utf8');
+    const appShellCssPath = path.resolve(__dirname, '../components/Shell/AppShell.module.css');
+    const appShellCss = fs.readFileSync(appShellCssPath, 'utf8');
 
     it('only listens to real scroll events and avoids wheel/touchmove attribute thrashing', () => {
       expect(fluidCode).toContain("window.addEventListener('scroll', onScrollActivity");
       expect(fluidCode).not.toContain("window.addEventListener('wheel', onScrollActivity");
       expect(fluidCode).not.toContain("window.addEventListener('touchmove', onScrollActivity");
+      expect(fluidCode).not.toContain("classList.add('is-scrolling')");
+    });
+
+    it('uses GPU-composited orange accent overlay pill with hidden native scrollbars', () => {
+      expect(indexCss).toContain('.atr-sb-rail');
+      expect(indexCss).toContain('.atr-sb-thumb');
+      expect(indexCss).toContain('.atr-sb-glow');
+      expect(indexCss).toContain('scrollbar-width: none;');
+      expect(indexCss).toContain('#E8643F');
+    });
+
+    it('keeps AppShell mainInner overscroll-behavior: auto to avoid trapping momentum', () => {
+      expect(appShellCss).toContain('overscroll-behavior: auto;');
+      expect(appShellCss).not.toContain('overscroll-behavior: contain;');
     });
   });
 

@@ -13,6 +13,7 @@ const MASK_PRESETS: ReadonlyArray<MaskPresetSpec> = [
   { tokens: ['row', 'ctl', 'tile', 'empty'], radius: 12 },
   { tokens: ['ctl-sm'], radius: 10 },
   { tokens: ['thumb'], radius: 9 },
+  { tokens: ['bar-ctl'], radius: 8 },
   { tokens: ['tile-lg'], radius: 15 },
   { tokens: ['check'], radius: 6 },
   {
@@ -98,6 +99,49 @@ function buildFillMaskDecls(radius: number): string {
   const overlap = Math.max(0, 2 * P - 1);
   const cornerSize = `min(${P}px,50%) min(${P}px,50%)`;
   const sizes = `${cornerSize},${cornerSize},${cornerSize},${cornerSize},max(0px,calc(100% - ${overlap}px)) 100%,100% max(0px,calc(100% - ${overlap}px))`;
+
+  return [
+    `-webkit-mask-image:${imgs};`,
+    `mask-image:${imgs};`,
+    `-webkit-mask-position:${pos};`,
+    `mask-position:${pos};`,
+    `-webkit-mask-size:${sizes};`,
+    `mask-size:${sizes};`,
+    '-webkit-mask-repeat:no-repeat;',
+    'mask-repeat:no-repeat;',
+    '-webkit-mask-composite:source-over;',
+    'mask-composite:add;',
+  ].join('');
+}
+
+function buildCapMaskDecls(radius: number, side: 'left' | 'right'): string {
+  const params = computeSquircleParams(1000, 1000, radius, SMOOTHING);
+  const p = params.p > 0 ? params.p : radius;
+  const P = Math.ceil(p);
+  const cornerCurve = buildTopLeftCornerCommands(0, p, radius, params);
+  const cornerPath = `M0 ${P}L0 ${f3(p)}${cornerCurve}L${P} 0L${P} ${P}Z`;
+
+  const mkSvg = (transform?: string) =>
+    svgToDataUri(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${P} ${P}" preserveAspectRatio="none">${
+        transform ? `<g transform="${transform}">` : ''
+      }<path d="${cornerPath}" fill="#000"/>${transform ? '</g>' : ''}</svg>`,
+    );
+
+  const band = 'linear-gradient(#000,#000)';
+  const cornerSpan = `${P}px ${P}px`;
+  const vOverlap = Math.max(0, 2 * P - 2);
+  const hOverlap = Math.max(0, P - 1);
+
+  const imgs =
+    side === 'left'
+      ? `${mkSvg()},${mkSvg(`translate(0,${P}) scale(1,-1)`)},${band},${band}`
+      : `${mkSvg(`translate(${P},0) scale(-1,1)`)},${mkSvg(`translate(${P},${P}) scale(-1,-1)`)},${band},${band}`;
+  const pos =
+    side === 'left'
+      ? '0 0,0 100%,0 center,100% 0'
+      : '100% 0,100% 100%,100% center,0 0';
+  const sizes = `${cornerSpan},${cornerSpan},${P}px max(0px,calc(100% - ${vOverlap}px)),max(0px,calc(100% - ${hOverlap}px)) 100%`;
 
   return [
     `-webkit-mask-image:${imgs};`,
@@ -244,6 +288,20 @@ function buildMaskStylesheet(hairlinePx: number): string {
       }
     }
   }
+
+  // 2-corner 60% squircle masks for GPU-animated sidebar & active/hover cap elements (LTR + RTL mirrored)
+  rules.push(
+    `[data-sq-cap="sidebar-l"],[dir="rtl"] [data-sq-cap="sidebar-r"]{${buildCapMaskDecls(20, 'left')}}`,
+  );
+  rules.push(
+    `[data-sq-cap="sidebar-r"],[dir="rtl"] [data-sq-cap="sidebar-l"]{${buildCapMaskDecls(20, 'right')}}`,
+  );
+  rules.push(
+    `[data-sq-cap="pill-l"],[dir="rtl"] [data-sq-cap="pill-r"]{${buildCapMaskDecls(8, 'left')}}`,
+  );
+  rules.push(
+    `[data-sq-cap="pill-r"],[dir="rtl"] [data-sq-cap="pill-l"]{${buildCapMaskDecls(8, 'right')}}`,
+  );
 
   // Respect dark surface attribute + border="none"
   rules.push(

@@ -34,6 +34,7 @@ import {
   LayoutDashboard,
   Globe,
   Layout,
+  Focus,
 } from 'lucide-react';
 import {
   ActiveScreen,
@@ -75,12 +76,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { setScreen, setTheme, setLanguage, setDensity, openFastSwitch, openOnboarding, selectMember } = useAtriumActions();
+  const { setScreen, setTheme, setLanguage, setDensity, toggleFocusMode, openFastSwitch, openOnboarding, selectMember } = useAtriumActions();
   const {
     activeScreen,
     currentBusiness,
     theme,
     density,
+    isFocusMode,
     terminology,
     members,
     products,
@@ -114,6 +116,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       rbacPermissions: s.rbacPermissions,
       theme: s.theme,
       density: s.density || 'default',
+      isFocusMode: s.isFocusMode ?? false,
       terminology: selectTerminologyFromState(s),
       members: selectCurrentMembersFromState(s),
       products: selectCurrentProductsFromState(s),
@@ -455,6 +458,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     });
 
     list.push({
+      id: 'action-focus-mode',
+      title: isFocusMode ? t('focus_mode_exit', language) : t('focus_mode_label', language),
+      subtitle: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ⌘⇧F`,
+      category: actionCategoryLabel,
+      icon: <Focus size={15} />,
+      onSelect: () => {
+        toggleFocusMode();
+        onClose();
+      },
+    });
+
+    list.push({
       id: 'action-wizard',
       title: t('onboarding_title', language),
       subtitle: t('onboarding_subtitle', language),
@@ -589,6 +604,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     terminology,
     category,
     theme,
+    density,
+    isFocusMode,
     members,
     products,
     freelanceClients,

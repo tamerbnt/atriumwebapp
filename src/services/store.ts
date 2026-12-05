@@ -938,6 +938,7 @@ interface AppState {
   desktopUpgradeReason: 'branch_limit' | 'business_limit' | 'general';
   isTopBarCollapsed: boolean;
   isTopBarAutoHide: boolean;
+  isFocusMode: boolean;
   isListPodExpanded: boolean;
   // Supabase Integration & Sync
   supabaseStatus: SupabaseStatus;
@@ -1243,6 +1244,7 @@ const DEFAULT_STATE: AppState = {
   desktopUpgradeReason: 'general',
   isTopBarCollapsed: false,
   isTopBarAutoHide: false,
+  isFocusMode: false,
   isListPodExpanded:
     typeof localStorage !== 'undefined' && localStorage.getItem('atrium_list_pod_expanded') === 'true',
   supabaseStatus: isSupabaseConfigured() ? 'connecting' : 'unconfigured',
@@ -1864,6 +1866,7 @@ let globalState: AppState = backfillTraceability((() => {
           isFastSwitchOpen: false,
           isDesktopUpgradeModalOpen: false,
           desktopUpgradeReason: 'general',
+          isFocusMode: false,
           supabaseStatus: isSupabaseConfigured() ? 'connecting' : 'unconfigured',
           isSyncing: false,
           businessConfigs: {
@@ -3586,6 +3589,7 @@ export function logoutAction() {
     ...globalState,
     isAuthenticated: false,
     isFastSwitchOpen: false,
+    isFocusMode: false,
     actingStaffSession: null,
     sessionLockState: {
       isLocked: false,
@@ -3675,6 +3679,17 @@ export function setTopBarCollapsedAction(collapsed: boolean) {
 
 export function toggleTopBarAutoHideAction() {
   globalState = { ...globalState, isTopBarAutoHide: !globalState.isTopBarAutoHide };
+  notify();
+}
+
+export function toggleFocusModeAction() {
+  globalState = { ...globalState, isFocusMode: !globalState.isFocusMode };
+  notify();
+}
+
+export function setFocusModeAction(focusMode: boolean) {
+  if (globalState.isFocusMode === focusMode) return;
+  globalState = { ...globalState, isFocusMode: focusMode };
   notify();
 }
 
@@ -27317,6 +27332,8 @@ function createAtriumActions() {
   };
   const toggleTopBarCollapsed = toggleTopBarCollapsedAction;
   const toggleTopBarAutoHide = toggleTopBarAutoHideAction;
+  const toggleFocusMode = toggleFocusModeAction;
+  const setFocusMode = setFocusModeAction;
   const setTopBarAutoHide = (autoHide: boolean) => {
     globalState = { ...globalState, isTopBarAutoHide: autoHide };
     notify();
@@ -35068,6 +35085,8 @@ function createAtriumActions() {
     toggleTopBarAutoHide,
     setTopBarAutoHide,
     setTopBarCollapsed,
+    toggleFocusMode,
+    setFocusMode,
     toggleListPodExpanded,
     setListPodExpanded,
     openSettingsTab: openSettingsTabAction,
@@ -35468,6 +35487,7 @@ export function useAtriumStore() {
     desktopUpgradeReason: state.desktopUpgradeReason,
     isTopBarCollapsed: state.isTopBarCollapsed || false,
     isTopBarAutoHide: state.isTopBarAutoHide ?? false,
+    isFocusMode: state.isFocusMode ?? false,
     isListPodExpanded: state.isListPodExpanded || false,
     // Lists
     members: currentMembers,

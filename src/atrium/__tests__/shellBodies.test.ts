@@ -113,6 +113,56 @@ describe('shellBodies', () => {
       expect(barBody.settled()).toBe(true);
       barBody.dispose();
     });
+
+    it('glides BarBody Focus Mode (sidebar + topbar) cleanly in LTR & RTL and drops main transform on settle', () => {
+      const bar = mockNode();
+      const side = mockNode();
+      const mainFrame = mockNode();
+      const root = mockNode();
+
+      const barBody = new BarBody(bar, mainFrame, root, false, false, side);
+      barBody.H = 72;
+      barBody.W = 84;
+      barBody.isRtl = false;
+
+      barBody.setShellState(true, true);
+      barBody.render();
+
+      // At frame 0 in LTR, mainFrame starts offset (+84, +72) to match pre-collapse rect with 0 visual jump
+      expect(mainFrame.style.transform).toBe('translate3d(84px,72px,0)');
+      expect(side.style.transform).toBe('translate3d(0px,0,0)');
+      expect(side.style.opacity).toBe('1');
+
+      for (let i = 1; i <= 120; i++) {
+        barBody.step(1 / 60);
+      }
+      barBody.render();
+      expect(barBody.settled()).toBe(true);
+
+      barBody.onSleep();
+      expect(mainFrame.style.transform).toBe('');
+      expect(bar.style.transform).toBe('translate3d(0,-72px,0)');
+      expect(side.style.transform).toBe('translate3d(-84px,0,0)');
+      expect(side.style.opacity).toBe('0');
+      expect(root.hasAttribute('data-settled')).toBe(true);
+
+      // In RTL, sidebar slides right (+W) and mainFrame left edge stays unshifted horizontally (tx = 0)
+      barBody.isRtl = true;
+      barBody.setShellState(false, false);
+      barBody.render();
+      expect(mainFrame.style.transform).toBe('translate3d(0px,-72px,0)'.replace('0px,-72px', '0,-72px'));
+
+      for (let i = 1; i <= 120; i++) {
+        barBody.step(1 / 60);
+      }
+      barBody.snap();
+      barBody.render();
+      barBody.onSleep();
+      expect(mainFrame.style.transform).toBe('');
+      expect(side.style.transform).toBe('');
+      expect(side.style.opacity).toBe('');
+      barBody.dispose();
+    });
   });
 
   describe('SidebarBody', () => {
