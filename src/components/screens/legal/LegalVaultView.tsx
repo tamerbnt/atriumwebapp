@@ -1044,6 +1044,7 @@ export const LegalVaultView: React.FC<any> = () => {
               ? 'إيداع وثيقة بالخزينة'
               : 'Déposer une Pièce',
           onClick: openCreateModal,
+          dataAction: 'legal-doc',
         }}
       />
 

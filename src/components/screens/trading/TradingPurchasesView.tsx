@@ -557,6 +557,7 @@ export const TradingPurchasesView: React.FC = () => {
           label: t('trading_purchases_new_po', 'Créer Bon de Commande Achat (PO)'),
           icon: <Plus size={15} />,
           onClick: () => setIsPoModalOpen(true),
+          dataAction: 'trading-purchase',
         }}
       />
 

@@ -70,6 +70,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 type ModeKey = 'attendance' | 'gradebook';
 
@@ -98,6 +99,7 @@ export const EducationAttendanceView: React.FC = () => {
   const { recordEduGrade, batchRecordAttendance, retryCloudSync } = useAtriumActions();
 
   const [activeTab, setActiveTab] = useState<ModeKey>('attendance');
+  useGuideEnsureTab(['analytics'], ['attendance', 'gradebook'], setActiveTab);
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
   const [selectedCohortId, setSelectedCohortId] = useState<string>(eduCohorts[0]?.id || 'all');
@@ -756,6 +758,7 @@ export const EducationAttendanceView: React.FC = () => {
                 label: t('edu_btn_roll_call'),
                 icon: <CheckCircle2 size={15} />,
                 onClick: () => setIsRollCallOpen(true),
+                dataAction: 'edu-rollcall',
               }
             : {
                 label: t('edu_btn_record_grade'),
@@ -767,6 +770,7 @@ export const EducationAttendanceView: React.FC = () => {
                   }));
                   setIsGradeModalOpen(true);
                 },
+                dataAction: 'edu-grade',
               }
         }
       />

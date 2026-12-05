@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, startTransition } from 'react';
 import { Motion } from '../utils/atriumSprings';
+import { guideController } from '../guide/guideStore';
 
 export type TabTransitionKind = 'bead' | 'binder' | 'segmented';
 
@@ -115,9 +116,12 @@ export function useTabTransition<T extends string>(
       return;
     }
 
+    const guideMode = guideController.getSnapshot().mode;
+    const isGuideActive = guideMode === 'tour' || guideMode === 'micro';
     const isInstantEnv =
       Motion.isReduced ||
       Motion.isInstant ||
+      isGuideActive ||
       typeof window === 'undefined' ||
       typeof requestAnimationFrame === 'undefined';
 
@@ -192,9 +196,12 @@ export function useDeferredTabHydration(settledKey: string, enabled = true): boo
     if (!enabled) return;
     if (hydratedKey === settledKey) return;
 
+    const guideMode = guideController.getSnapshot().mode;
+    const isGuideActive = guideMode === 'tour' || guideMode === 'micro';
     const isInstantEnv =
       Motion.isReduced ||
       Motion.isInstant ||
+      isGuideActive ||
       typeof window === 'undefined' ||
       typeof requestAnimationFrame === 'undefined';
 

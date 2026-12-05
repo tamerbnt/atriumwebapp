@@ -504,6 +504,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           label: isAr ? 'تحرير وكالة جديدة' : isEn ? 'New Mandate' : 'Nouveau Mandat',
           onClick: () => setIsMandateModalOpen(true),
           icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 're-mandate',
         }}
       />
 

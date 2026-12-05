@@ -69,6 +69,7 @@ import {
   downloadCsvSafe,
   useRetainedModalValue,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 interface ProjectCreaViewProps {
   initialTab?: 'demandes' | 'kanban' | 'production' | 'upload' | 'briefs';
@@ -168,6 +169,12 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
       setActivePmSubScreen(tab);
     },
     [setActivePmSubScreen]
+  );
+
+  useGuideEnsureTab(
+    ['registrations'],
+    ['demandes', 'kanban', 'production', 'upload', 'briefs'],
+    setActiveTab
   );
 
   const [selectedProjectId, setSelectedProjectId] = useState(pmProjects[0]?.id || '');
@@ -976,6 +983,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                         size="xs"
                         variant="primary"
                         className="w-full"
+                        data-guide-action="pm-advance-task"
                         icon={<UploadCloud className="w-3.5 h-3.5" />}
                         onClick={() => {
                           setSelectedOrderId(order.id);

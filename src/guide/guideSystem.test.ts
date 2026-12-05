@@ -30,6 +30,7 @@ import {
   computeGuideProgress,
   filterMissionsForRole,
   GuideController,
+  resolveMissionTargetForRole,
 } from './guideStore';
 import { CATEGORY_EMBLEM_SPECS } from './emblems/v7NativeEmblems';
 
@@ -148,13 +149,41 @@ test('guidePlacement: desktop gaps, viewport clamping, RTL flip, and mobile bott
     autoPlaced.y < autoRightTarget.b + SPOTLIGHT_PADDING &&
     autoPlaced.y + 340 > autoRightTarget.t - SPOTLIGHT_PADDING;
   assert.equal(overlapsTarget, false, 'auto placement must avoid overlapping target');
+
+  // Expanded 236px sidebar at 1024px with responsive cardWidth clears the sidebar cleanly
+  const sidebarRect = { l: 12, t: 12, r: 248, b: 820 };
+  const sidebar1024 = computeGuideCardPlacement({
+    targetRect: sidebarRect,
+    side: 'r',
+    cardWidth: 560,
+    cardHeight: 360,
+    viewportWidth: 1024,
+    viewportHeight: 768,
+    isRtl: false,
+  });
+  assert.ok(sidebar1024.x >= sidebarRect.r + SPOTLIGHT_PADDING, '1024px card must clear expanded sidebar');
+
+  // Mobile (<768px) keeps sheet at bottom when target sits at top of viewport
+  const mobileBottomKeep = computeGuideCardPlacement({
+    targetRect: { l: 20, t: 60, r: 340, b: 140 },
+    side: 'b',
+    cardWidth: 360,
+    cardHeight: 300,
+    viewportWidth: 390,
+    viewportHeight: 844,
+    isRtl: false,
+  });
+  assert.equal(mobileBottomKeep.mobileSheetPosition, 'bottom');
 });
 
 test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC filtering', async () => {
-  assert.equal(SHARED_TOUR_STEPS.length, 11);
+  assert.equal(SHARED_TOUR_STEPS.length, 14);
   const stepIds = new Set(SHARED_TOUR_STEPS.map((s) => s.id));
   for (const requiredId of [
     'website',
+    'sidebar_pin',
+    'settings_language_theme',
+    'settings_focus_mode',
     'settings_motion_sound',
     'settings_notifications',
     'settings_config',
@@ -208,6 +237,32 @@ test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC 
   });
   assert.ok(!staffMissions.some((m) => m.targetScreen === 'finance'));
   assert.ok(staffMissions.some((m) => m.targetScreen === 'dashboard'));
+
+  // Project agency multi-role routing resolves exact targetScreen & targetTab per active role
+  const pmPack = packMap.get('project_milestone')!;
+  const pmBoard = pmPack.missions.find((m) => m.moduleId === 'pm_board')!;
+  const pmApprovals = pmPack.missions.find((m) => m.moduleId === 'pm_approvals')!;
+  const pmReports = pmPack.missions.find((m) => m.moduleId === 'pm_reports')!;
+
+  const chefApproval = resolveMissionTargetForRole(pmApprovals, 'project_milestone', {
+    currentUser: { id: 'u_chef', role: 'chef_projet', roleRank: 50 },
+    activePmRole: 'chef_projet',
+  });
+  assert.equal(chefApproval?.targetScreen, 'scheduler');
+  assert.equal(chefApproval?.targetTab, 'bat');
+
+  const creaBoard = resolveMissionTargetForRole(pmBoard, 'project_milestone', {
+    currentUser: { id: 'u_crea', role: 'crea', roleRank: 30 },
+    activePmRole: 'crea',
+  });
+  assert.equal(creaBoard?.targetScreen, 'registrations');
+  assert.equal(creaBoard?.targetTab, 'kanban');
+
+  const comptaReport = resolveMissionTargetForRole(pmReports, 'project_milestone', {
+    currentUser: { id: 'u_compta', role: 'compta', roleRank: 40 },
+    activePmRole: 'compta',
+  });
+  assert.equal(comptaReport?.targetScreen, 'finance');
 });
 
 test('v7 Native Emblems: 16 categories cover all 4 families & generators with zero animation primitives', () => {
@@ -311,6 +366,14 @@ test('GuideController: tour -> explore -> micro -> end -> closed state machine &
   assert.equal(controller.getSnapshot().mode, 'end');
   assert.equal(computeGuideProgress('end', totalTour - 1, totalTour, 2, 2), 1);
 
+  // Starting a mission with targetTab populates pendingTab for useGuideEnsureTab
+  const shopMission = membershipPack.missions.find((m) => m.moduleId === 'mem_shop')!;
+  controller.setActiveMissions(membershipPack.missions);
+  controller.startMission(shopMission.moduleId);
+  assert.equal(controller.getSnapshot().pendingTab?.screen, 'shop');
+  assert.equal(controller.getSnapshot().pendingTab?.tab, 'catalogue');
+
   controller.closeAll();
   assert.equal(controller.getSnapshot().mode, 'closed');
+  assert.equal(controller.getSnapshot().pendingTab, null);
 });

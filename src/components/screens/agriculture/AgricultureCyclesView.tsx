@@ -57,6 +57,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const AgricultureCyclesView: React.FC = () => {
   const {
@@ -98,6 +99,7 @@ export const AgricultureCyclesView: React.FC = () => {
   } = useAgricultureData();
 
   const [activeTabMode, setActiveTabMode] = useState<'cycles' | 'treatments' | 'pnl'>('cycles');
+  useGuideEnsureTab(['scheduler'], ['cycles', 'treatments', 'pnl'], setActiveTabMode);
   const tabTransition = useTabTransition(activeTabMode, { kind: 'bead' });
   const displayTabMode = tabTransition.settledTab;
   const [allocStockId, setAllocStockId] = useState<string>(() => stockItems[0]?.id || 'stk_01');

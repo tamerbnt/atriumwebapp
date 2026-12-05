@@ -7,11 +7,12 @@ import {
   selectCurrentBusinessFromState,
   setScreenAction,
   openSettingsTabAction,
+  setSettingsTabAction,
   ActiveScreen,
 } from '../../services/store';
 import { useTranslation } from '../../utils/useTranslation';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../../utils/staffRules';
-import type { RolePermissionState } from '../../utils/routePermissions';
+import { canAccessRoute, type RolePermissionState } from '../../utils/routePermissions';
 import { loadCategoryGuidePack } from '../categories';
 import { SHARED_TOUR_STEPS, getGuideUiStrings } from '../tour/sharedTour';
 import {
@@ -35,6 +36,7 @@ import {
   computeGuideProgress,
   filterMissionsForRole,
   guideController,
+  resolveMissionTargetForRole,
   useGuideSnapshot,
 } from '../guideStore';
 import type { CategoryGuidePack, GuideCardSide, RectBox } from '../guideTypes';
@@ -163,12 +165,33 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
   const effectiveRole = getEffectiveUserRole(canonicalCategory, permState);
   const [categoryPack, setCategoryPack] = useState<CategoryGuidePack | null>(null);
+  const canonicalCategoryRef = useRef(canonicalCategory);
+  canonicalCategoryRef.current = canonicalCategory;
+  const permStateRef = useRef(permState);
+  permStateRef.current = permState;
 
   // Register navigation adapters once cleanly
   useEffect(() => {
     guideController.registerNavigationAdapters({
-      navigateScreen: (screen) => setScreenAction(screen as ActiveScreen),
-      openSettingsTab: (tab) => openSettingsTabAction(tab as any),
+      navigateScreen: (screen) => {
+        if (
+          screen === 'settings' &&
+          !canAccessRoute(canonicalCategoryRef.current, permStateRef.current, 'settings')
+        ) {
+          setSettingsTabAction('preferences');
+          setScreenAction('preferences');
+          return;
+        }
+        setScreenAction(screen as ActiveScreen);
+      },
+      openSettingsTab: (tab) => {
+        if (!canAccessRoute(canonicalCategoryRef.current, permStateRef.current, 'settings')) {
+          setSettingsTabAction('preferences');
+          setScreenAction('preferences');
+          return;
+        }
+        openSettingsTabAction(tab as any);
+      },
       ensureHome: () => {
         setScreenAction('home');
       },
@@ -332,10 +355,52 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       ? SHARED_TOUR_STEPS[snap.stepIndex] ?? SHARED_TOUR_STEPS[0]
       : null;
 
+  const isSidebarTourStep =
+    snap.mode === 'tour' &&
+    Boolean(
+      currentTourStep?.id === 'menu' ||
+        currentTourStep?.id === 'sidebar_pin' ||
+        currentTourStep?.targetSelector?.includes('data-guide-nav') ||
+        currentTourStep?.targetSelector?.includes('sidebar-switcher') ||
+        currentTourStep?.targetSelector?.includes('sidebar-pin-toggle')
+    );
+
+  // Prevent hover-overlay sidebar expansion from sliding out and occluding non-sidebar targets
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isModalVisible && !isSidebarTourStep) {
+      document.documentElement.setAttribute('data-guide-block-sb-hover', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-guide-block-sb-hover');
+    }
+    return () => {
+      document.documentElement.removeAttribute('data-guide-block-sb-hover');
+    };
+  }, [isModalVisible, isSidebarTourStep]);
+
   const currentMission = useMemo(() => {
     if (snap.mode !== 'micro' || !snap.activeModuleId) return null;
     return roleMissions.find((m) => m.moduleId === snap.activeModuleId) ?? null;
   }, [snap.mode, snap.activeModuleId, roleMissions]);
+
+  const resolvedMission = useMemo(() => {
+    if (!currentMission) return null;
+    return resolveMissionTargetForRole(
+      currentMission,
+      canonicalCategory,
+      permState,
+      snap.activeNavId
+    );
+  }, [currentMission, canonicalCategory, permState, snap.activeNavId]);
+
+  const [liveButtonLabel, setLiveButtonLabel] = useState<string | null>(null);
+
+  const sanitizeGuideText = (text: string): string =>
+    text
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/!/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
   const modalContent = useMemo(() => {
     if (snap.mode === 'end') {
@@ -355,12 +420,22 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     if (snap.mode === 'micro' && currentMission) {
       const modName =
         currentMission.moduleLabel[language] || currentMission.moduleLabel.fr;
+      const baseHint = resolvedMission
+        ? resolvedMission.hint[language] || resolvedMission.hint.fr
+        : currentMission.hint[language] || currentMission.hint.fr;
+      const syncedHint = liveButtonLabel
+        ? language === 'ar'
+          ? `انقروا على «${liveButtonLabel}»`
+          : language === 'en'
+          ? `Click "${liveButtonLabel}"`
+          : `Cliquez sur « ${liveButtonLabel} »`
+        : baseHint;
       return {
         emblemKey: currentMission.emblemKey,
         label: `${uiStrings.missionLabelPrefix} · ${modName}`,
         title: currentMission.title[language] || currentMission.title.fr,
         body: currentMission.body[language] || currentMission.body.fr,
-        hint: currentMission.hint[language] || currentMission.hint.fr,
+        hint: sanitizeGuideText(syncedHint),
         cta: null as string | null,
         hasSecondarySkip: true,
         skipText: uiStrings.skipMission,
@@ -376,7 +451,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         title: currentTourStep.title[language] || currentTourStep.title.fr,
         body: currentTourStep.body[language] || currentTourStep.body.fr,
         hint: currentTourStep.hint
-          ? currentTourStep.hint[language] || currentTourStep.hint.fr
+          ? sanitizeGuideText(currentTourStep.hint[language] || currentTourStep.hint.fr)
           : null,
         cta:
           currentTourStep.cta?.[language] || currentTourStep.cta?.fr || null,
@@ -390,7 +465,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     }
 
     return null;
-  }, [snap.mode, snap.stepIndex, currentMission, currentTourStep, language, uiStrings]);
+  }, [snap.mode, snap.stepIndex, currentMission, resolvedMission, liveButtonLabel, currentTourStep, language, uiStrings]);
 
   // Apply target geometry to springs cleanly (measuring DOM outside draw())
   const placeAndTarget = useCallback(
@@ -489,6 +564,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
   // Resolve DOM target on step / mission / screen changes (bounded 1500ms observer)
   useEffect(() => {
+    setLiveButtonLabel(null);
     if (!isModalVisible) {
       targetElRef.current = null;
       activeSideRef.current = null;
@@ -499,12 +575,14 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       snap.mode === 'end'
         ? null
         : snap.mode === 'micro'
-        ? currentMission?.actionSelector ?? null
+        ? resolvedMission?.actionSelector ?? currentMission?.actionSelector ?? null
         : currentTourStep?.targetSelector ?? null;
 
     const fallbackSel =
       snap.mode === 'micro'
-        ? currentMission?.fallbackSelector ?? 'main button[data-guide-action], main button[data-sq="ctl"], header button'
+        ? resolvedMission?.fallbackSelector ??
+          currentMission?.fallbackSelector ??
+          'main [data-guide-action]:not([data-guide-action="add-record"]), main button[data-guide-action]'
         : currentTourStep?.fallbackSelector ?? null;
 
     const side: GuideCardSide =
@@ -517,13 +595,43 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     activeSideRef.current = side;
 
     let cancelled = false;
-    let resyncTimerA: ReturnType<typeof setTimeout> | null = null;
-    let resyncTimerB: ReturnType<typeof setTimeout> | null = null;
+    let sbObserver: MutationObserver | null = null;
+    let sbRaf = 0;
+    let sbSafetyTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanupSbTracking = () => {
+      if (sbRaf) {
+        cancelAnimationFrame(sbRaf);
+        sbRaf = 0;
+      }
+      if (sbSafetyTimer !== null) {
+        clearTimeout(sbSafetyTimer);
+        sbSafetyTimer = null;
+      }
+      sbObserver?.disconnect();
+      sbObserver = null;
+    };
 
     const waitHandle = resolveGuideTargetBounded(selector, fallbackSel, (el) => {
       if (cancelled) return;
       targetElRef.current = el;
       guideController.setTargetNotFoundFallback(Boolean(selector) && !el);
+
+      if (snap.mode === 'micro' && el && el.tagName === 'BUTTON') {
+        const rawText = (el.textContent || '')
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+          .replace(/!/g, '')
+          .replace(/[→←↑↓]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (rawText.length >= 2 && rawText.length <= 44) {
+          setLiveButtonLabel(rawText);
+        } else {
+          setLiveButtonLabel(null);
+        }
+      } else {
+        setLiveButtonLabel(null);
+      }
 
       const measureTarget = () => {
         if (cancelled) return;
@@ -536,14 +644,41 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         }
       };
 
+      const navRoot = el?.closest('[data-sb-root]') as HTMLElement | null;
+      const trackSidebarUntilSettled = () => {
+        if (cancelled || !navRoot) return;
+        const startMs = Date.now();
+        const pump = () => {
+          sbRaf = 0;
+          if (cancelled) return;
+          measureTarget();
+          const stillMoving = navRoot.hasAttribute('data-sb-moving');
+          if (stillMoving && Date.now() - startMs < 550) {
+            sbRaf = requestAnimationFrame(pump);
+          }
+        };
+        if (sbRaf) cancelAnimationFrame(sbRaf);
+        sbRaf = requestAnimationFrame(pump);
+      };
+
       // Measure on next frame after scroll + DOM layout settle
       requestAnimationFrame(() => {
         if (cancelled) return;
         measureTarget();
-        // If inside sidebar (which smoothly opens 68->236px over ~180ms), re-sync once spring finishes
-        if (el?.closest('[data-sb-root]')) {
-          resyncTimerA = setTimeout(measureTarget, 140);
-          resyncTimerB = setTimeout(measureTarget, 260);
+        if (navRoot && typeof MutationObserver !== 'undefined') {
+          sbObserver?.disconnect();
+          sbObserver = new MutationObserver(() => {
+            trackSidebarUntilSettled();
+          });
+          sbObserver.observe(navRoot, {
+            attributes: true,
+            attributeFilter: ['data-sb-moving', 'data-open', 'data-overlay'],
+          });
+          // Track any initial glide or drawer slide-in immediately
+          trackSidebarUntilSettled();
+          sbSafetyTimer = setTimeout(() => {
+            if (!cancelled) measureTarget();
+          }, 320);
         }
       });
     });
@@ -563,22 +698,23 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       cancelled = true;
       waitHandle.cancel();
       clearTimeout(focusTimer);
-      if (resyncTimerA !== null) clearTimeout(resyncTimerA);
-      if (resyncTimerB !== null) clearTimeout(resyncTimerB);
+      cleanupSbTracking();
     };
   }, [
     isModalVisible,
     snap.mode,
     snap.stepIndex,
     snap.activeModuleId,
+    snap.activeNavId,
     activeScreen,
     currentTourStep,
     currentMission,
+    resolvedMission,
     placeAndTarget,
     modalContent?.cta,
   ]);
 
-  // Keep spotlight aligned on resize, scroll, or card/target size changes while visible
+  // Keep spotlight aligned on resize, scroll, TopBar size changes, or card/target size changes while visible
   useEffect(() => {
     if (!isModalVisible) return;
     let raf = 0;
@@ -600,6 +736,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       ro = new ResizeObserver(scheduleReposition);
       if (cardRef.current) ro.observe(cardRef.current);
       if (targetElRef.current) ro.observe(targetElRef.current);
+      const topBarEl = document.querySelector('[data-guide-target="topbar-root"]');
+      if (topBarEl) ro.observe(topBarEl);
     }
 
     window.addEventListener('resize', scheduleReposition);

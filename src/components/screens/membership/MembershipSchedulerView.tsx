@@ -743,6 +743,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           label: t('schedule_new_session', language),
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: () => setIsAddModalOpen(true),
+          dataAction: 'add-session',
         }}
       />
 

@@ -836,7 +836,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* Row 1: Language & Regional Localization */}
       <div className="sq-elev-card">
         <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s3,12px)]">
+          <div
+            data-guide-target="settings-lang-theme"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s3,12px)]"
+          >
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
               <div
                 data-sq="tile"
@@ -1269,7 +1272,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           {/* Focus Mode Switch */}
           <div className="sq-elev-card">
-            <div data-sq="card" className="flex items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt">
+            <div
+              data-sq="card"
+              data-guide-target="settings-focus-layout"
+              className="flex items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt"
+            >
               <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                 <div data-sq="ctl-sm" data-sq-border="none" className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0">
                   <Focus size={16} strokeWidth={1.5} />
@@ -1296,7 +1303,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
 
           {/* Motion & Animations + Sound Feedback */}
-          <div data-guide-target="settings-motion-sound" className="flex flex-col gap-[var(--card-gap,12px)]">
+          <div className="flex flex-col gap-[var(--card-gap,12px)]">
           {/* Motion & Animations Tier */}
           <div className="sq-elev-card">
             <div
@@ -1304,7 +1311,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               data-testid="settings-motion-card"
               className="flex flex-col gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
+              <div
+                data-guide-target="settings-motion-sound"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+              >
                 <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                   <div
                     data-sq="ctl-sm"

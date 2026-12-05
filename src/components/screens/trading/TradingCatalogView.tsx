@@ -58,6 +58,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const STATUS_PILL_OK =
   'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
@@ -131,6 +132,7 @@ export const TradingCatalogView: React.FC = () => {
   const configuredDefaultTva = currentBusinessConfig.defaultTvaRate ?? 19;
 
   const [activeTab, setActiveTab] = useState<CatalogTab>('products');
+  useGuideEnsureTab(['trading_catalog'], ['products', 'services', 'pricelists'], setActiveTab);
   const [priceListModalOpen, setPriceListModalOpen] = useState(false);
   const [editingPriceList, setEditingPriceList] = useState<TradingPriceList | null>(null);
   const [plName, setPlName] = useState('');
@@ -685,6 +687,12 @@ export const TradingCatalogView: React.FC = () => {
                     : 'Nouvelle Prestation',
                 icon: <Plus size={15} />,
                 onClick: handleOpenAdd,
+                dataAction:
+                  activeTab === 'products'
+                    ? 'add-product'
+                    : activeTab === 'services'
+                    ? 'add-service'
+                    : 'add-pricelist',
               }
             : undefined
         }

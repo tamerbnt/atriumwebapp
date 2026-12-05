@@ -71,6 +71,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const ManufacturingBomView: React.FC<any> = () => {
   const { account, language, currentBusiness, currentBranch, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
@@ -94,6 +95,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
     useManufacturingData();
 
   const [bomSubTab, setBomSubTab] = useState<'boms' | 'cutting'>('boms');
+  useGuideEnsureTab(['shop'], ['boms', 'cutting'], setBomSubTab);
   const bomSubTabTransition = useTabTransition(bomSubTab, { kind: 'bead' });
   const displayBomSubTab = bomSubTabTransition.settledTab;
   const [cutTitle, setCutTitle] = useState('Débit Aluminium / Panneaux Client');
@@ -642,6 +644,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
           label: isAr ? 'تركيبة جديدة' : 'Nouvelle BOM',
           onClick: openCreateModal,
           icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 'mfg-bom',
         }}
       />
 

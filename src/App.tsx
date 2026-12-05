@@ -49,6 +49,8 @@ import {
 } from './utils/rbacEngine';
 import { isPhase2_5Enabled } from './config/featureFlags';
 import { GuidePortalOverlay } from './guide/components/GuidePortalOverlay';
+import { useGuideSnapshot } from './guide/guideStore';
+import { SHARED_TOUR_STEPS } from './guide/tour/sharedTour';
 
 // Lazy-loaded Onboarding & Global Modals (loaded on-demand only when open)
 const PowerOnboardingScreen = React.lazy(() =>
@@ -367,6 +369,19 @@ export default function App() {
   const loginWithPin = loginWithPinAction;
 
   const { t } = useTranslation();
+  const guideSnap = useGuideSnapshot();
+  const guideWantsMobileDrawer = useMemo(() => {
+    if (guideSnap.mode !== 'tour') return false;
+    const step = SHARED_TOUR_STEPS[guideSnap.stepIndex];
+    if (!step) return false;
+    return Boolean(
+      step.id === 'menu' ||
+        step.id === 'sidebar_pin' ||
+        step.targetSelector?.includes('data-guide-nav') ||
+        step.targetSelector?.includes('sidebar-switcher') ||
+        step.targetSelector?.includes('sidebar-pin-toggle')
+    );
+  }, [guideSnap.mode, guideSnap.stepIndex]);
 
   // User enters directly into the app workspace cleanly
   const [isIntroActive, setIsIntroActive] = useState<boolean>(false);
@@ -604,10 +619,28 @@ export default function App() {
     return () => window.removeEventListener('languagechange', handleSystemLanguageChange);
   }, [isLanguageAuto, setSystemDefaultLanguage]);
 
-  // Close mobile sidebar on screen change
+  const prevGuideWantsDrawerRef = useRef(false);
   useEffect(() => {
-    setIsMobileSidebarOpen(false);
-  }, [activeScreen]);
+    const syncDrawer = () => {
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth < 1024;
+      if (guideWantsMobileDrawer && isNarrow && !isFocusMode) {
+        setIsMobileSidebarOpen(true);
+      } else if (prevGuideWantsDrawerRef.current && (!guideWantsMobileDrawer || !isNarrow)) {
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    syncDrawer();
+    prevGuideWantsDrawerRef.current = guideWantsMobileDrawer;
+    window.addEventListener('resize', syncDrawer);
+    return () => window.removeEventListener('resize', syncDrawer);
+  }, [guideWantsMobileDrawer, isFocusMode]);
+
+  // Close mobile sidebar on screen change unless guide is actively spotlighting the drawer
+  useEffect(() => {
+    if (!guideWantsMobileDrawer) {
+      setIsMobileSidebarOpen(false);
+    }
+  }, [activeScreen, guideWantsMobileDrawer]);
 
   const handleCloseMobileSidebar = useCallback(() => {
     setIsMobileSidebarOpen(false);
@@ -2066,7 +2099,8 @@ export default function App() {
       }
     }
 
-    if (motion.reduced || motion.instant) {
+    const isGuideActive = guideSnap.mode === 'tour' || guideSnap.mode === 'micro';
+    if (motion.reduced || motion.instant || isGuideActive) {
       React.startTransition(() => {
         setSettledRouteKey(currentRouteKey);
       });
@@ -2088,7 +2122,7 @@ export default function App() {
         routeSettleTimerRef.current = null;
       }
     };
-  }, [currentRouteKey, settledRouteKey]);
+  }, [currentRouteKey, settledRouteKey, guideSnap.mode]);
 
   const renderedActiveScreen = useMemo(() => {
     if (isScreenTransitioning) return null;

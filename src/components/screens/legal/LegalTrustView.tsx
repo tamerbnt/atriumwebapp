@@ -1227,6 +1227,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 })
               }
               icon={<Printer size={14} />}
+              data-guide-action="legal-fee"
               className="whitespace-nowrap shrink-0"
             >
               {isAr ? 'طباعة السجل' : 'Imprimer Registre'}
@@ -1813,6 +1814,7 @@ export const LegalTrustView: React.FC<any> = () => {
           primaryAction={{
             label: isAr ? 'قيد محاسبي جديد' : 'Nouvelle Écriture SCF',
             onClick: () => setIsSCFModalOpen(true),
+            dataAction: 'legal-fee',
           }}
         />
 
@@ -2393,6 +2395,7 @@ export const LegalTrustView: React.FC<any> = () => {
           primaryAction={{
             label: isAr ? 'قبض نقدي جديد' : 'Encaisser Espèces',
             onClick: () => setIsNewReceiptModalOpen(true),
+            dataAction: 'legal-fee',
           }}
         />
 
@@ -2928,6 +2931,7 @@ export const LegalTrustView: React.FC<any> = () => {
               })
             }
             icon={<Printer size={14} />}
+            data-guide-action="legal-fee"
             className="whitespace-nowrap shrink-0"
           >
             {isAr ? 'كشف CARPA' : 'Relevé CARPA'}

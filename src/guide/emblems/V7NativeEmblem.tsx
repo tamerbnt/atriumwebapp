@@ -942,6 +942,106 @@ function buildHeroMotif(
       );
       return items;
     }
+
+    case 'sidebar_pin': {
+      items.push(
+        <rect
+          key="sp-frame"
+          x={CX - 84}
+          y={CY - 70}
+          width={168}
+          height={140}
+          rx={18}
+          fill="none"
+          stroke={pal(spec, 1)}
+          strokeWidth={swMid}
+          strokeOpacity={0.72}
+        />,
+        <rect
+          key="sp-rail"
+          x={CX - 74}
+          y={CY - 58}
+          width={58}
+          height={116}
+          rx={12}
+          fill="none"
+          stroke={V7_WARM_IVORY}
+          strokeWidth={swMain}
+        />,
+        <circle
+          key="sp-knob"
+          cx={CX - 16}
+          cy={CY - 22}
+          r={14}
+          fill={V7_DARK_GROUND}
+          stroke={V7_CORE_CREAM}
+          strokeWidth={swMain}
+        />,
+        <polyline
+          key="sp-arr"
+          points={`${CX - 20},${CY - 28} ${CX - 12},${CY - 22} ${CX - 20},${CY - 16}`}
+          fill="none"
+          stroke={V7_CORE_CREAM}
+          strokeWidth={swMid}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />,
+        <line key="sp-l1" x1={CX + 12} y1={CY - 32} x2={CX + 62} y2={CY - 32} stroke={pal(spec, 3)} strokeWidth={swMid} strokeLinecap="round" />,
+        <line key="sp-l2" x1={CX + 12} y1={CY} x2={CX + 62} y2={CY} stroke={pal(spec, 2)} strokeWidth={swMid} strokeLinecap="round" />,
+        <line key="sp-l3" x1={CX + 12} y1={CY + 32} x2={CX + 46} y2={CY + 32} stroke={pal(spec, 4)} strokeWidth={swMid} strokeLinecap="round" />
+      );
+      return items;
+    }
+
+    case 'language_theme': {
+      // Split solar/lunar ring + multilingual meridian axes
+      items.push(
+        <circle key="lt-o" cx={CX} cy={CY} r={74} fill="none" stroke={V7_WARM_IVORY} strokeWidth={swMain} />,
+        <ellipse key="lt-m" cx={CX} cy={CY} rx={36} ry={74} fill="none" stroke={pal(spec, 3)} strokeWidth={swMid} />,
+        <ellipse key="lt-l" cx={CX} cy={CY} rx={74} ry={28} fill="none" stroke={pal(spec, 1)} strokeWidth={swMid} />,
+        <circle key="lt-sun" cx={CX - 54} cy={CY - 54} r={16} fill={V7_DARK_GROUND} stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
+        <circle key="lt-sun-c" cx={CX - 54} cy={CY - 54} r={5} fill={V7_CORE_CREAM} />,
+        <path
+          key="lt-moon"
+          d={`M ${CX + 58} ${CY + 36} A 20 20 0 1 0 ${CX + 58} ${CY + 72} A 14 14 0 1 1 ${CX + 58} ${CY + 36}`}
+          fill="none"
+          stroke={V7_WARM_IVORY}
+          strokeWidth={swMain}
+          strokeLinejoin="round"
+        />
+      );
+      return items;
+    }
+
+    case 'focus_frame': {
+      // Precision viewfinder corners + calm center sanctuary
+      const outer = 76;
+      const leg = 26;
+      [
+        `M ${CX - outer} ${CY - outer + leg} V ${CY - outer} H ${CX - outer + leg}`,
+        `M ${CX + outer - leg} ${CY - outer} H ${CX + outer} V ${CY - outer + leg}`,
+        `M ${CX - outer} ${CY + outer - leg} V ${CY + outer} H ${CX - outer + leg}`,
+        `M ${CX + outer - leg} ${CY + outer} H ${CX + outer} V ${CY + outer - leg}`,
+      ].forEach((d, idx) => {
+        items.push(
+          <path
+            key={`ff-c-${idx}`}
+            d={d}
+            fill="none"
+            stroke={V7_WARM_IVORY}
+            strokeWidth={swMain * 1.1}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        );
+      });
+      items.push(
+        <rect key="ff-in" x={CX - 44} y={CY - 34} width={88} height={68} rx={12} fill="none" stroke={pal(spec, 2)} strokeWidth={swMid} />,
+        <circle key="ff-r" cx={CX} cy={CY} r={16} fill="none" stroke={V7_CORE_CREAM} strokeWidth={swMain} />,
+        <circle key="ff-dot" cx={CX} cy={CY} r={4} fill={V7_CORE_CREAM} />
+      );
+      return items;
+    }
   }
 }
 

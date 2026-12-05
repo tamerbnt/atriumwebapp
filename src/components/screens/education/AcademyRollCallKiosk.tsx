@@ -426,6 +426,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 label: isRtl ? 'تأكيد وقفل ورقة الحضور' : "Valider & Verrouiller l'Appel",
                 icon: <CheckCircle2 size={16} />,
                 onClick: handleSubmitRollCall,
+                dataAction: 'edu-rollcall',
               }
             : undefined
         }

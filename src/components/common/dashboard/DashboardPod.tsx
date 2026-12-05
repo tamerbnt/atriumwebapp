@@ -7,6 +7,7 @@ export interface DashboardPodProps {
   badge?: React.ReactNode;
   rightControls?: React.ReactNode;
   headerRight?: React.ReactNode;
+  headerGuideTarget?: string;
   children: React.ReactNode;
   className?: string;
 }
@@ -18,6 +19,7 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
   badge,
   rightControls,
   headerRight,
+  headerGuideTarget,
   children,
   className = '',
 }) => {
@@ -30,6 +32,7 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
       className={`relative bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col justify-start min-w-0 ${className}`}
     >
       <div
+        data-guide-target={headerGuideTarget}
         className="flex items-start justify-between gap-[var(--card-head-gap,12px)] flex-wrap"
         style={{ padding: 'var(--pod-head-pad, 4px 12px 12px)' }}
       >

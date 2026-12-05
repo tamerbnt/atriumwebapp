@@ -615,6 +615,7 @@ export const TradingDirectoryView: React.FC = () => {
             setEditingEntity(null);
             setEntityModalOpen(true);
           },
+          dataAction: 'trading-partner',
         }}
       />
 

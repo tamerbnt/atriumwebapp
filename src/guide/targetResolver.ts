@@ -112,14 +112,36 @@ export function measureElementRectBox(el: HTMLElement): RectBox {
   let topBound = clip.t;
   let botBound = clip.b;
 
-  // Guard collapsed desktop sidebar: if inside nav[data-sb-root] while collapsed,
-  // keep right edge aligned to the visible rail width instead of inner off-panel 212px button width
+  // Guard sidebar bounds:
+  // - When collapsed (`!data-open`), clamp items to visible rail width (`nr`).
+  // - When expanded (`data-open`) via hover/holdOpen while unpinned, `<nav data-sb-root>` stays 68px wide
+  //   while the visual panel caps glide out to 236px, so measure the visual capL/capR span!
   const navRoot = el.closest('[data-sb-root]') as HTMLElement | null;
-  if (navRoot && !navRoot.hasAttribute('data-open')) {
-    const nr = navRoot.getBoundingClientRect();
-    if (nr.width > 0) {
-      r = Math.min(r, nr.right);
-      l = Math.max(l, nr.left);
+  if (navRoot) {
+    if (!navRoot.hasAttribute('data-open')) {
+      const nr = navRoot.getBoundingClientRect();
+      if (nr.width > 0) {
+        r = Math.min(r, nr.right);
+        l = Math.max(l, nr.left);
+      }
+    } else if (el === navRoot) {
+      const capL = navRoot.querySelector('[data-sq-cap="sidebar-l"]') as HTMLElement | null;
+      const capR = navRoot.querySelector('[data-sq-cap="sidebar-r"]') as HTMLElement | null;
+      if (capL && capR) {
+        const crL = capL.getBoundingClientRect();
+        const crR = capR.getBoundingClientRect();
+        if (crL.width > 0 && crR.width > 0) {
+          l = Math.min(l, crL.left, crR.left);
+          r = Math.max(r, crL.right, crR.right);
+        }
+      } else {
+        const panelEl = navRoot.querySelector('[data-sb-panel="true"]') as HTMLElement | null;
+        const pr = panelEl?.getBoundingClientRect();
+        if (pr && pr.width > 0) {
+          l = Math.min(l, pr.left);
+          r = Math.max(r, pr.right);
+        }
+      }
     }
   }
 
@@ -138,8 +160,8 @@ export function measureElementRectBox(el: HTMLElement): RectBox {
   }
 
   return {
-    l: b.left,
-    t: b.top,
+    l,
+    t,
     r,
     b: b.bottom,
   };
@@ -153,6 +175,18 @@ export function measureElementRectBox(el: HTMLElement): RectBox {
  */
 export function scrollTargetIntoViewIfNeeded(el: HTMLElement): boolean {
   let didScroll = false;
+
+  // Compute sticky TopBar clearance so main-area targets aren't scrolled underneath TopBar
+  let topBarClearance = 20;
+  if (typeof document !== 'undefined' && !el.closest('[data-guide-target="topbar-root"]')) {
+    const topBarEl = document.querySelector('[data-guide-target="topbar-root"]') as HTMLElement | null;
+    if (topBarEl) {
+      const tbRect = topBarEl.getBoundingClientRect();
+      if (tbRect.height > 0 && tbRect.bottom > 0) {
+        topBarClearance = Math.max(topBarClearance, tbRect.bottom + 16);
+      }
+    }
+  }
 
   // 1. Walk up and center inside each scrollable ancestor
   let cur: HTMLElement | null = el.parentElement;
@@ -169,11 +203,13 @@ export function scrollTargetIntoViewIfNeeded(el: HTMLElement): boolean {
         const eRect = el.getBoundingClientRect();
         const padY = Math.min(28, Math.max(12, cRect.height * 0.14));
         const padX = Math.min(20, Math.max(8, cRect.width * 0.1));
+        const minTopVisible = Math.max(cRect.top + padY, topBarClearance);
 
         if (canScrollY) {
-          if (eRect.top < cRect.top + padY || eRect.bottom > cRect.bottom - padY) {
+          if (eRect.top < minTopVisible || eRect.bottom > cRect.bottom - padY) {
             const targetCenter = (eRect.top + eRect.bottom) / 2;
-            const containerCenter = (cRect.top + cRect.bottom) / 2;
+            const visibleTop = Math.max(cRect.top, topBarClearance);
+            const containerCenter = (visibleTop + cRect.bottom) / 2;
             const deltaY = targetCenter - containerCenter;
             if (Math.abs(deltaY) > 1) {
               cur.scrollTop = Math.max(
@@ -208,7 +244,7 @@ export function scrollTargetIntoViewIfNeeded(el: HTMLElement): boolean {
   const b = el.getBoundingClientRect();
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
-  const outVert = b.top < 20 || b.bottom > vh - 20;
+  const outVert = b.top < topBarClearance || b.bottom > vh - 20;
   const outHoriz = b.left < 12 || b.right > vw - 12;
   if (outVert || outHoriz) {
     try {
@@ -243,20 +279,26 @@ export function resolveGuideTargetBounded(
     return { cancel: () => {} };
   }
 
-  // Always prefer immediate primary match; never let generic fallback hijack before Suspense resolves!
-  const immediatePrimary = querySingleGuideSelector(primarySelector);
-  if (immediatePrimary) {
-    scrollTargetIntoViewIfNeeded(immediatePrimary);
-    onResolve(immediatePrimary);
-    return { cancel: () => {} };
-  }
+  const isTabSwitching = () =>
+    typeof document !== 'undefined' &&
+    Boolean(document.querySelector('[data-tab-switching="true"]'));
 
-  if (!primarySelector && fallbackSelector) {
-    const immediateFallback = querySingleGuideSelector(fallbackSelector);
-    if (immediateFallback) {
-      scrollTargetIntoViewIfNeeded(immediateFallback);
-      onResolve(immediateFallback);
+  // Always prefer immediate primary match once any active tab-switch skeleton finishes!
+  if (!isTabSwitching()) {
+    const immediatePrimary = querySingleGuideSelector(primarySelector);
+    if (immediatePrimary) {
+      scrollTargetIntoViewIfNeeded(immediatePrimary);
+      onResolve(immediatePrimary);
       return { cancel: () => {} };
+    }
+
+    if (!primarySelector && fallbackSelector) {
+      const immediateFallback = querySingleGuideSelector(fallbackSelector);
+      if (immediateFallback) {
+        scrollTargetIntoViewIfNeeded(immediateFallback);
+        onResolve(immediateFallback);
+        return { cancel: () => {} };
+      }
     }
   }
 
@@ -282,7 +324,7 @@ export function resolveGuideTargetBounded(
   };
 
   const tryPrimaryMatch = () => {
-    if (finished) return;
+    if (finished || isTabSwitching()) return;
     const found = primarySelector
       ? querySingleGuideSelector(primarySelector)
       : querySingleGuideSelector(fallbackSelector);
@@ -311,6 +353,7 @@ export function resolveGuideTargetBounded(
       'data-guide-nav',
       'data-guide-action',
       'data-action',
+      'data-tab-switching',
       'data-open',
       'class',
       'hidden',

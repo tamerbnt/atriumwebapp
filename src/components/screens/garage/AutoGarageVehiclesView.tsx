@@ -70,6 +70,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const AutoGarageVehiclesView: React.FC<any> = () => {
   const {
@@ -109,6 +110,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
   } = useGarageData();
 
   const [activeMode, setActiveMode] = useState<'vehicles' | 'tires'>('vehicles');
+  useGuideEnsureTab(['members'], ['vehicles', 'tires'], setActiveMode);
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
 
@@ -726,11 +728,13 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                   setTireRack('');
                   setIsTireModalOpen(true);
                 },
+                dataAction: 'garage-tire',
               }
             : {
                 label: isAr ? 'تسجيل مركبة' : isEn ? 'New Vehicle' : 'Nouveau Véhicule',
                 icon: <Plus size={16} strokeWidth={2.5} />,
                 onClick: handleOpenAdd,
+                dataAction: 'garage-vehicle',
               }
         }
       />

@@ -81,6 +81,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const EducationTimetableView: React.FC = () => {
   const { t, isRtl, language } = useTranslation();
@@ -216,6 +217,7 @@ export const EducationTimetableView: React.FC = () => {
   const [k12FormError, setK12FormError] = useState<string | null>(null);
 
   const [activeMode, setActiveMode] = useState<'timetable' | 'driving' | 'k12'>('timetable');
+  useGuideEnsureTab(['scheduler'], ['timetable', 'driving', 'k12'], setActiveMode);
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
   const [drivingForm, setDrivingForm] = useState<{
@@ -920,6 +922,7 @@ export const EducationTimetableView: React.FC = () => {
           label: t('edu_btn_add_session'),
           icon: <Plus size={14} />,
           onClick: () => setIsAddSessionModalOpen(true),
+          dataAction: 'edu-session',
         }}
       />
 

@@ -686,6 +686,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
                 variant="secondary"
                 size="md"
                 icon={<CreditCard size={14} />}
+                data-guide-action="finance-entry"
                 onClick={() => {
                   const pending = members.find((m) => Number(m.balance || 0) > 0) || members[0];
                   setPaymentTarget({
@@ -714,6 +715,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           icon: <Send size={15} />,
           disabled: !isPhase2_5Enabled(),
           tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
+          dataAction: 'finance-reminders',
           onClick: () => {
             if (!isPhase2_5Enabled()) return;
             runReminderEngineScan({ showSummaryToast: true });

@@ -88,6 +88,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const STATUS_PILL_OK =
   'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
@@ -183,6 +184,7 @@ export const TradingSalesView: React.FC = () => {
   const [salesMode, setSalesMode] = useState<'caisse' | 'documents' | 'rounds'>(
     () => (perms.canUseCaisse ? 'caisse' : 'documents')
   );
+  useGuideEnsureTab(['trading_sales', 'registrations'], ['caisse', 'documents', 'rounds'], setSalesMode);
   const salesTabOptions = useMemo(() => {
     const opts: Array<{
       value: 'caisse' | 'documents' | 'rounds';
@@ -859,11 +861,13 @@ export const TradingSalesView: React.FC = () => {
                 label: isAr ? 'جولة توصيل جديدة' : isEn ? 'New Delivery Round' : 'Nouvelle Tournée',
                 icon: <Truck size={15} />,
                 onClick: handleOpenNewRound,
+                dataAction: 'trading-round',
               }
             : {
                 label: t('trading_sales_new_invoice', 'Nouvelle Facture'),
                 icon: <Plus size={15} />,
                 onClick: () => handleCreateNew('facture'),
+                dataAction: 'trading-sale',
               }
         }
         secondaryActions={

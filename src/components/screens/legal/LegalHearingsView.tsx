@@ -803,6 +803,7 @@ export const LegalHearingsView: React.FC<any> = () => {
         primaryAction={{
           label: isAr ? 'برمجة جلسة جديدة' : 'Nouvelle Audience',
           onClick: () => setIsNewHearingModalOpen(true),
+          dataAction: 'legal-hearing',
         }}
       />
 

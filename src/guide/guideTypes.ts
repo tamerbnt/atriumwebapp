@@ -34,6 +34,14 @@ export interface GuideTourStepDef {
   hint?: GuideLocalizedCopy;
 }
 
+export interface GuideMissionNavOverride {
+  targetScreen?: string;
+  targetTab?: string;
+  actionSelector?: string;
+  fallbackSelector?: string;
+  hint?: GuideLocalizedCopy;
+}
+
 export interface GuideMissionDef {
   /** Logical module key used for completion persistence */
   moduleId: string;
@@ -41,10 +49,14 @@ export interface GuideMissionDef {
   navIds: string[];
   /** Screen to navigate to when starting this mission */
   targetScreen: string;
+  /** Optional internal tab within targetScreen to activate automatically */
+  targetTab?: string;
   /** Preferred DOM target selector for spotlighting the primary action on the destination screen */
   actionSelector: string;
   /** Optional fallback DOM selector if the primary CTA is in a sub-tab or alt role view */
   fallbackSelector?: string;
+  /** Optional per-navId route/tab/selector/hint overrides for multi-role workspaces */
+  navOverrides?: Record<string, GuideMissionNavOverride>;
   /** Real action event keys that complete this mission automatically */
   completionActions: string[];
   emblemKey: string;
@@ -79,6 +91,8 @@ export interface GuideRuntimeState {
   mode: GuideMode;
   stepIndex: number;
   activeModuleId: string | null;
+  activeNavId: string | null;
+  pendingTab: { screen: string; tab: string; nonce: number } | null;
   category: BusinessCategory;
   language: SupportedLanguage;
   completedModules: Record<string, boolean>;

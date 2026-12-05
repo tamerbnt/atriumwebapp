@@ -616,6 +616,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
           label: isAr ? 'موعد جديد' : isFr ? 'Nouveau RDV' : 'New Appointment',
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: () => handleOpenBooking(undefined, undefined),
+          dataAction: 'med-appointment',
         }}
       />
 

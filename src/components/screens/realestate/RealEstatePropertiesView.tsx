@@ -670,6 +670,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
           label: isAr ? 'إضافة عقار' : isEn ? 'New Property' : 'Nouveau Bien',
           onClick: handleOpenAdd,
           icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 're-property',
         }}
       />
 

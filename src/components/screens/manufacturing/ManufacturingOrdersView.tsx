@@ -776,6 +776,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
           label: isAr ? 'أمر تصنيع جديد' : 'Nouvel OF',
           onClick: handleOpenAdd,
           icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 'mfg-order',
         }}
       />
 

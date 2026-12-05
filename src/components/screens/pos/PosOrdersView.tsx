@@ -89,6 +89,7 @@ import {
 } from '../../ui/kinetic';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -154,6 +155,7 @@ export const PosOrdersView: React.FC = () => {
 
   const isOpticalTrade = currentBusinessConfig.onboardingContext?.selectedTradeId === 'trade_optical_store';
   const [activeSubTab, setActiveSubTab] = useState<'sales' | 'parked' | 'carnet' | 'optical'>('sales');
+  useGuideEnsureTab(['registrations', 'members'], ['sales', 'parked', 'carnet', 'optical'], setActiveSubTab);
   const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
   const displaySubTab = subTabTransition.activeTab;
   const [saleToVoidWithPin, setSaleToVoidWithPin] = useState<Sale | null>(null);
@@ -829,6 +831,7 @@ export const PosOrdersView: React.FC = () => {
         primaryAction={{
           label: isAr ? 'نقطة البيع' : isEn ? 'Register' : 'Caisse',
           icon: <Receipt size={15} />,
+          dataAction: 'pos-open-register',
           onClick: () => setScreen('shop'),
         }}
       />

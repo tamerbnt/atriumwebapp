@@ -75,6 +75,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const AgricultureHarvestView: React.FC = () => {
   const {
@@ -150,6 +151,7 @@ export const AgricultureHarvestView: React.FC = () => {
   }, []);
 
   const [activeMode, setActiveMode] = useState<'tickets' | 'pointage' | 'stock'>('tickets');
+  useGuideEnsureTab(['shop'], ['tickets', 'pointage', 'stock'], setActiveMode);
   const modeTransition = useTabTransition(activeMode, { kind: 'bead' });
   const displayMode = modeTransition.settledTab;
   const [stockSearch, setStockSearch] = useState('');

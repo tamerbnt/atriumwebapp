@@ -56,6 +56,7 @@ import { ActionsPaymentPanel } from './ActionsPaymentPanel';
 import { CatalogueStockTab } from './CatalogueStockTab';
 import { getBoutiqueStrings } from './boutiqueI18n';
 import { resolveBoutiquePermissions } from './boutiqueRbac';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import type {
   BoutiqueCatalogItem,
   BoutiqueCustomerOption,
@@ -351,6 +352,9 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       }
     }
   }, [externalTabRequest, tabOptions]);
+
+  const tabIdsList = useMemo(() => tabOptions.map((o) => String(o.id)), [tabOptions]);
+  useGuideEnsureTab(['shop', 'scheduler'], tabIdsList, setActiveTab);
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const settledTab = tabTransition.settledTab;

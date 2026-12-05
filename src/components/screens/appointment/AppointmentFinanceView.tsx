@@ -489,6 +489,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         primaryAction={{
           label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
           icon: <CheckCircle2 size={15} />,
+          dataAction: 'finance-entry',
           onClick: () => {
             const pending = stylistPayouts.filter((p) => p.status === 'Pending');
             if (pending.length === 0) return;

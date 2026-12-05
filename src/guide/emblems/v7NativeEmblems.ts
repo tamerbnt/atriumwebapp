@@ -38,7 +38,10 @@ export type EmblemMotif =
   | 'finance_ledger'
   | 'search_lens'
   | 'menu_rails'
-  | 'switcher_branches';
+  | 'switcher_branches'
+  | 'sidebar_pin'
+  | 'language_theme'
+  | 'focus_frame';
 
 export interface EmblemVisualSpec {
   key: string;
@@ -318,6 +321,16 @@ export const TOUR_EMBLEM_SPECS: Record<string, EmblemVisualSpec> = {
     primaryHueIndex: 1,
     ringCount: 12,
   },
+  sidebar_pin: {
+    key: 'sidebar_pin',
+    family: 'radial',
+    generator: 'orbit',
+    motif: 'sidebar_pin',
+    accentHex: '#F29332',
+    palette: buildCategoryPalette('#F29332'),
+    primaryHueIndex: 1,
+    ringCount: 12,
+  },
   switcher: {
     key: 'switcher',
     family: 'stacks',
@@ -366,6 +379,26 @@ export const TOUR_EMBLEM_SPECS: Record<string, EmblemVisualSpec> = {
     accentHex: '#3AB6D1',
     palette: buildCategoryPalette('#3AB6D1'),
     primaryHueIndex: 3,
+    ringCount: 12,
+  },
+  settings_language_theme: {
+    key: 'settings_language_theme',
+    family: 'petals',
+    generator: 'emit',
+    motif: 'language_theme',
+    accentHex: '#3AB6D1',
+    palette: buildCategoryPalette('#3AB6D1'),
+    primaryHueIndex: 3,
+    ringCount: 12,
+  },
+  settings_focus_mode: {
+    key: 'settings_focus_mode',
+    family: 'nested_contours',
+    generator: 'tunnel',
+    motif: 'focus_frame',
+    accentHex: '#7CC86E',
+    palette: buildCategoryPalette('#7CC86E'),
+    primaryHueIndex: 2,
     ringCount: 12,
   },
   settings_motion: {

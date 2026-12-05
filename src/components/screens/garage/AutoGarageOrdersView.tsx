@@ -858,6 +858,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
           label: isAr ? 'فتح أمر تصليح (OR)' : isEn ? 'New Repair Order' : 'Nouvel OR (Entrée)',
           icon: <Plus size={16} strokeWidth={2.5} />,
           onClick: () => setIsOrderModalOpen(true),
+          dataAction: 'garage-wo',
         }}
       />
 

@@ -626,6 +626,7 @@ export const EducationCohortsView: React.FC = () => {
           label: t('edu_modal_add_cohort'),
           icon: <Plus size={15} />,
           onClick: () => setIsAddCohortModalOpen(true),
+          dataAction: 'add-course',
         }}
       />
 

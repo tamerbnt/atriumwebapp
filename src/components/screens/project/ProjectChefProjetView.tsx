@@ -111,6 +111,7 @@ import {
   downloadCsvSafe,
   useRetainedModalValue,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 interface ProjectChefProjetViewProps {
   initialTab?:
@@ -334,6 +335,12 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       setActivePmSubScreen(tab);
     },
     [setActivePmSubScreen]
+  );
+
+  useGuideEnsureTab(
+    ['scheduler'],
+    ['portfolio', 'gantt', 'billing', 'timesheets', 'catalog', 'orders', 'bat', 'expenses'],
+    setActiveTab
   );
   const [cartItems, setCartItems] = useState<PrintCartLine[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -2314,6 +2321,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                             e.stopPropagation();
                             handleApproveBat(bat.id);
                           }}
+                          data-guide-action="pm-approve"
                           data-sq="ctl"
                           className="px-3 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors cursor-pointer"
                         >
@@ -2542,6 +2550,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     variant="primary"
                     className="w-full"
                     disabled={isUploadingReceipt}
+                    data-guide-action="pm-expense"
                     icon={<Plus className="w-4 h-4" />}
                   >
                     {isUploadingReceipt

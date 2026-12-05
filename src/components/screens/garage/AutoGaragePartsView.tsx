@@ -84,6 +84,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const PART_CATEGORIES = [
   'Freinage',
@@ -167,6 +168,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   const [activePartsTab, setActivePartsTab] = useState<'caisse' | 'catalog' | 'purchasing' | 'warranties'>(
     () => (perms.canUseCaisse ? 'caisse' : 'catalog')
   );
+  useGuideEnsureTab(['shop'], ['caisse', 'catalog', 'purchasing', 'warranties'], setActivePartsTab);
   const partsTabOptions = useMemo(() => {
     const lowCount = parts.filter((p) => p.stockQuantity <= p.minThreshold).length;
     const opts: Array<{ value: 'caisse' | 'catalog' | 'purchasing' | 'warranties'; label: string; icon?: React.ReactNode; count?: number }> = [];
@@ -933,6 +935,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 label: isAr ? 'صنف جديد' : isEn ? 'New Part' : 'Nouvelle Référence',
                 icon: <Plus size={16} strokeWidth={2.5} />,
                 onClick: openCreateModal,
+                dataAction: 'garage-part',
               }
             : undefined
         }

@@ -615,6 +615,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
             type="button"
             variant="outline"
             size="sm"
+            data-guide-action="re-quittance"
             onClick={() => {
               if (leases[0]) setPrintPage(buildReceiptPrintPage(leases[0]));
             }}
@@ -627,6 +628,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           label: isAr ? 'حاسبة الموثق (08-243)' : 'Simulateur Notaire (08-243)',
           onClick: () => setIsNotaryModalOpen(true),
           icon: <Calculator size={15} />,
+          dataAction: 're-notary',
         }}
       />
 

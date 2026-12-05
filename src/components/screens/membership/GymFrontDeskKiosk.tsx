@@ -674,6 +674,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
           label: isRtl ? 'بيع تذكرة حصة (Pass)' : 'Vendre Pass Séance',
           icon: <Ticket size={16} />,
           onClick: () => setIsWalkInModalOpen(true),
+          dataAction: 'primary',
         }}
       />
 

@@ -624,6 +624,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
           label: isAr ? 'مريض جديد' : isFr ? 'Nouveau Patient' : 'New Patient',
           onClick: handleOpenAdd,
           icon: <UserPlus size={15} strokeWidth={2.5} />,
+          dataAction: 'med-patient',
         }}
       />
 

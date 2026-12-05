@@ -655,6 +655,7 @@ export const TradingInventoryView: React.FC = () => {
           label: t('trading_inventory_new_movement', 'Nouveau Bon de Mouvement'),
           icon: <Plus size={15} />,
           onClick: () => setMovementModalOpen(true),
+          dataAction: 'trading-transfer',
         }}
         secondaryActions={
           <AtriumButton

@@ -57,6 +57,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -99,6 +100,7 @@ export const MedicalQueueView: React.FC<any> = () => {
   } = useMedicalData();
 
   const [activeSubView, setActiveSubView] = useState<'queue' | 'agenda'>('queue');
+  useGuideEnsureTab(['scheduler'], ['queue', 'agenda'], setActiveSubView);
   const subViewTransition = useTabTransition(activeSubView, { kind: 'bead' });
   const displaySubView = subViewTransition.settledTab;
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
@@ -559,6 +561,7 @@ export const MedicalQueueView: React.FC<any> = () => {
           label: isAr ? 'قبول مريض جديد' : isFr ? 'Admettre un Patient' : 'Admit Patient',
           onClick: () => setIsConsultModalOpen(true),
           icon: <Plus size={15} />,
+          dataAction: 'med-checkin',
         }}
       />
 

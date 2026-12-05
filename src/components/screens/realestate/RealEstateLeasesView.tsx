@@ -605,6 +605,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
           label: isAr ? 'تحرير عقد كراء' : isEn ? 'New Lease' : 'Nouveau Bail',
           onClick: () => setIsLeaseModalOpen(true),
           icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 're-lease',
         }}
       />
 

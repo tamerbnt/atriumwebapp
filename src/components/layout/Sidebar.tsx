@@ -118,7 +118,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
   const guideWantsSidebarOpen = Boolean(
     activeGuideStep?.targetSelector?.includes('data-guide-nav') ||
       activeGuideStep?.targetSelector?.includes('sidebar-switcher') ||
-      activeGuideStep?.id === 'menu'
+      activeGuideStep?.targetSelector?.includes('sidebar-pin-toggle') ||
+      activeGuideStep?.id === 'menu' ||
+      activeGuideStep?.id === 'sidebar_pin'
   );
   // Stable selector: only re-renders when business / role / language changes (not on every navigation).
   const {
@@ -2858,7 +2860,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
       {/* Kinetic Spring-Driven Sidebar from Atrium UI */}
       <div
         className={
-          "h-full select-none shrink-0 z-40 fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 transition-transform lg:static lg:translate-x-0 " +
+          "h-full w-[var(--atr-rail-open,236px)] lg:w-auto select-none shrink-0 z-40 fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 transition-transform lg:static lg:translate-x-0 " +
           (isOpenMobile && !isFocusMode
             ? "translate-x-0 shadow-2xl"
             : "-translate-x-full rtl:translate-x-full lg:translate-x-0") +

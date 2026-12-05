@@ -90,6 +90,7 @@ import {
   downloadCsvSafe,
   useRetainedModalValue,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const ManufacturingMaterialsView: React.FC<any> = () => {
   const { account, language, currentBusiness, currentBusinessConfig, currentBranch, branches, unifiedDocuments, currentUser, isSyncing, networkMode } = useAtriumSelector(
@@ -126,6 +127,11 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
   } = useManufacturingData();
 
   const [activeSubTab, setActiveSubTab] = useState<'inventory' | 'vouchers' | 'finished_goods' | 'shortages' | 'traceability'>('inventory');
+  useGuideEnsureTab(
+    ['members', 'shop', 'finance'],
+    ['inventory', 'vouchers', 'finished_goods', 'shortages', 'traceability'],
+    setActiveSubTab
+  );
   const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
   const displaySubTab = subTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
@@ -1075,6 +1081,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           label: isAr ? 'مادة أولية جديدة' : 'Nouvelle Matière',
           onClick: handleOpenAdd,
           icon: <Plus size={16} strokeWidth={2.2} />,
+          dataAction: 'mfg-material',
         }}
       />
 

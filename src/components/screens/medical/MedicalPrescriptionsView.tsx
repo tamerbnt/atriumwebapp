@@ -72,6 +72,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const getInitials2 = (name: string): string => {
   const parts = (name || '').trim().split(/\s+/).filter(Boolean);
@@ -119,6 +120,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   } = useMedicalData();
 
   const [activeMainTab, setActiveMainTab] = useState<'prescriptions' | 'ngap'>('prescriptions');
+  useGuideEnsureTab(['shop'], ['prescriptions', 'ngap'], setActiveMainTab);
   const mainTabTransition = useTabTransition(activeMainTab, { kind: 'bead' });
   const displayMainTab = mainTabTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
@@ -726,6 +728,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
           label: isAr ? 'وصفة جديدة' : isFr ? 'Nouvelle Ordonnance' : 'New Prescription',
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: () => setIsComposerOpen(true),
+          dataAction: 'med-prescription',
         }}
       />
 

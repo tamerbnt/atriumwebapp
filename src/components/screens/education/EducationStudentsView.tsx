@@ -822,6 +822,7 @@ export const EducationStudentsView: React.FC = () => {
           label: t('edu_modal_add_student'),
           icon: <Plus size={15} />,
           onClick: handleOpenAdd,
+          dataAction: 'add-student',
         }}
       />
 

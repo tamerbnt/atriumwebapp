@@ -80,6 +80,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const AutoGarageBillingView: React.FC<any> = () => {
   const {
@@ -133,6 +134,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
   } = useGarageData();
 
   const [activeScreenTab, setActiveScreenTab] = useState<'orders' | 'fleets' | 'invoices'>('orders');
+  useGuideEnsureTab(['finance'], ['orders', 'fleets', 'invoices'], setActiveScreenTab);
   const screenTabTransition = useTabTransition(activeScreenTab, { kind: 'bead' });
   const displayScreenTab = screenTabTransition.settledTab;
   const [billingFilter, setBillingFilter] = useState<string>('all');
@@ -1107,6 +1109,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           label: isAr ? 'حالة الصندوق (Z Caisse)' : 'Point de Caisse (Z)',
           icon: <Wallet size={15} />,
           onClick: () => setIsTillModalOpen(true),
+          dataAction: 'garage-invoice',
         }}
       />
 

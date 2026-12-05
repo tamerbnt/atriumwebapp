@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { BusinessCategory, SupportedLanguage } from '../types/index';
 import type {
+  GuideLocalizedCopy,
   GuideMissionDef,
   GuideMode,
   GuidePersistedSnapshot,
@@ -91,13 +92,79 @@ export function computeGuideProgress(
   return 0.5 + 0.5 * (Math.min(completedCount, totalMissions) / totalMissions);
 }
 
+export interface ResolvedMissionTarget {
+  navId: string;
+  targetScreen: string;
+  targetTab?: string;
+  actionSelector: string;
+  fallbackSelector?: string;
+  hint: GuideLocalizedCopy;
+}
+
+function buildResolvedForNav(
+  mission: GuideMissionDef,
+  navId: string,
+  fallbackScreen: string
+): ResolvedMissionTarget {
+  const ov = mission.navOverrides?.[navId];
+  return {
+    navId,
+    targetScreen: ov?.targetScreen ?? fallbackScreen,
+    targetTab: ov?.targetTab ?? mission.targetTab,
+    actionSelector: ov?.actionSelector ?? mission.actionSelector,
+    fallbackSelector: ov?.fallbackSelector ?? mission.fallbackSelector,
+    hint: ov?.hint ?? mission.hint,
+  };
+}
+
+export function resolveMissionTargetForRole(
+  mission: GuideMissionDef,
+  category: BusinessCategory | string,
+  permState: RolePermissionState | null,
+  preferredNavId?: string | null
+): ResolvedMissionTarget | null {
+  const checkAccess = (screen: string) =>
+    permState ? canAccessRoute(category, permState, screen) : true;
+
+  if (preferredNavId && mission.navIds.includes(preferredNavId)) {
+    const ov = mission.navOverrides?.[preferredNavId];
+    const prefScreen =
+      ov?.targetScreen ??
+      (preferredNavId === mission.targetScreen ? mission.targetScreen : preferredNavId);
+    if (checkAccess(prefScreen)) {
+      return buildResolvedForNav(mission, preferredNavId, prefScreen);
+    }
+    if (checkAccess(mission.targetScreen)) {
+      return buildResolvedForNav(mission, preferredNavId, mission.targetScreen);
+    }
+  }
+
+  for (const nid of mission.navIds) {
+    const ov = mission.navOverrides?.[nid];
+    const candidateScreen =
+      ov?.targetScreen ??
+      (mission.navIds.length === 1 || nid === mission.targetScreen
+        ? mission.targetScreen
+        : nid);
+    if (checkAccess(candidateScreen)) {
+      return buildResolvedForNav(mission, nid, candidateScreen);
+    }
+  }
+
+  if (checkAccess(mission.targetScreen)) {
+    return buildResolvedForNav(mission, mission.navIds[0] || mission.targetScreen, mission.targetScreen);
+  }
+
+  return null;
+}
+
 export function filterMissionsForRole(
   missions: GuideMissionDef[],
   category: BusinessCategory | string,
   permState: RolePermissionState
 ): GuideMissionDef[] {
-  return missions.filter((m) =>
-    canAccessRoute(category, permState, m.targetScreen)
+  return missions.filter(
+    (m) => resolveMissionTargetForRole(m, category, permState) !== null
   );
 }
 
@@ -108,6 +175,8 @@ export class GuideController {
   private listeners = new Set<Listener>();
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private activeMissions: GuideMissionDef[] = [];
+  private lastPermState: RolePermissionState | null = null;
+  private tabReqNonce = 0;
   private navCallback: ((screen: string) => void) | null = null;
   private settingsTabCallback: ((tab: string) => void) | null = null;
   private ensureHomeCallback: (() => void) | null = null;
@@ -116,6 +185,8 @@ export class GuideController {
     mode: 'closed',
     stepIndex: 0,
     activeModuleId: null,
+    activeNavId: null,
+    pendingTab: null,
     category: 'membership_session',
     language: 'fr',
     completedModules: {},
@@ -163,6 +234,7 @@ export class GuideController {
   }
 
   syncContext(scope: GuideScopeContext, autoStartIfFirstRun: boolean): void {
+    this.lastPermState = scope.permState;
     const canonicalCat = normalizeBusinessCategory(scope.category) as BusinessCategory;
     const nextKey = buildGuideStorageKey({
       accountId: scope.accountId,
@@ -188,6 +260,8 @@ export class GuideController {
         mode: shouldAutoBoot ? 'tour' : 'closed',
         stepIndex: 0,
         activeModuleId: null,
+        activeNavId: null,
+        pendingTab: null,
         category: canonicalCat,
         language: scope.language,
         completedModules: persisted.completedModules,
@@ -249,6 +323,8 @@ export class GuideController {
       mode: 'tour',
       stepIndex: clamped,
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       targetNotFoundFallback: false,
     };
     this.emit();
@@ -260,6 +336,8 @@ export class GuideController {
       mode: 'tour',
       stepIndex: 0,
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       completedModules: {},
       hasCompletedTour: false,
       targetNotFoundFallback: false,
@@ -304,6 +382,8 @@ export class GuideController {
       mode: 'explore',
       hasCompletedTour: true,
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       targetNotFoundFallback: false,
     };
     this.persistCurrent({ hasCompletedTour: true, tourSkipped: false });
@@ -317,6 +397,8 @@ export class GuideController {
         ...this.state,
         mode: 'explore',
         activeModuleId: null,
+        activeNavId: null,
+        pendingTab: null,
         targetNotFoundFallback: false,
       };
       this.emit();
@@ -327,6 +409,8 @@ export class GuideController {
       mode: 'explore',
       hasCompletedTour: true,
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       targetNotFoundFallback: false,
     };
     this.persistCurrent({ hasCompletedTour: true, tourSkipped: true });
@@ -341,6 +425,8 @@ export class GuideController {
       ...this.state,
       mode: 'closed',
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       hasCompletedTour:
         this.state.mode === 'tour' || this.state.mode === 'end'
           ? true
@@ -350,14 +436,55 @@ export class GuideController {
     this.emit();
   }
 
-  startMission(moduleId: string): void {
+  getPendingTabForScreen(
+    screens: string | string[]
+  ): { screen: string; tab: string; nonce: number } | null {
+    if (this.state.mode !== 'micro' || !this.state.pendingTab) return null;
+    const screenList = Array.isArray(screens) ? screens : [screens];
+    return screenList.includes(this.state.pendingTab.screen)
+      ? this.state.pendingTab
+      : null;
+  }
+
+  startMission(moduleId: string, preferredNavId?: string): void {
     const mission = this.activeMissions.find((m) => m.moduleId === moduleId);
     if (!mission) return;
-    this.navCallback?.(mission.targetScreen);
+    const resolved =
+      resolveMissionTargetForRole(
+        mission,
+        this.state.category,
+        this.lastPermState,
+        preferredNavId
+      ) ?? {
+        navId: preferredNavId || mission.navIds[0] || mission.targetScreen,
+        targetScreen: mission.targetScreen,
+        targetTab: mission.targetTab,
+        actionSelector: mission.actionSelector,
+        fallbackSelector: mission.fallbackSelector,
+        hint: mission.hint,
+      };
+
+    const nextPendingTab = resolved.targetTab
+      ? {
+          screen: resolved.targetScreen,
+          tab: resolved.targetTab,
+          nonce: ++this.tabReqNonce,
+        }
+      : null;
+
+    this.navCallback?.(resolved.targetScreen);
+    if (nextPendingTab && typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('atrium:guide-ensure-tab', { detail: nextPendingTab })
+      );
+    }
+
     this.state = {
       ...this.state,
       mode: 'micro',
       activeModuleId: moduleId,
+      activeNavId: resolved.navId,
+      pendingTab: nextPendingTab,
       targetNotFoundFallback: false,
     };
     this.emit();
@@ -370,7 +497,7 @@ export class GuideController {
       (m) => m.navIds.includes(navId) && !this.state.completedModules[m.moduleId]
     );
     if (!match) return false;
-    this.startMission(match.moduleId);
+    this.startMission(match.moduleId, navId);
     return true;
   }
 
@@ -420,6 +547,8 @@ export class GuideController {
       completedModules: updatedCompleted,
       mode: showFinaleIfAllDone && allDone ? 'end' : 'explore',
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       hasCompletedTour: true,
       targetNotFoundFallback: false,
     };
@@ -444,6 +573,8 @@ export class GuideController {
       completedModules: updatedCompleted,
       mode: 'end',
       activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
       hasCompletedTour: true,
       targetNotFoundFallback: false,
     };

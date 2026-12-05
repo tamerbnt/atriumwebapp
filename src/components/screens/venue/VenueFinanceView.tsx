@@ -555,6 +555,18 @@ export const VenueFinanceView: React.FC = () => {
       <ScreenHeaderBar
         icon={<ShieldCheck size={22} />}
         title={t('venue_fin_page_title')}
+        secondaryActions={
+          <AtriumButton
+            type="button"
+            variant="outline"
+            size="md"
+            data-guide-action="finance-entry"
+            onClick={handleExportCautionCSV}
+            icon={<Printer size={15} />}
+          >
+            {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
+          </AtriumButton>
+        }
       />
 
       <ScreenKpiBanner

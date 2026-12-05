@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   User,
+  UserPlus,
   Scissors,
   Calendar,
   Plus,
@@ -87,7 +88,7 @@ interface AppointmentClientsViewProps {
 type ClientSegmentFilter = 'all' | 'vip' | 'walkin' | 'allergies';
 
 export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = React.memo(
-  ({ onEditMember }) => {
+  ({ onAddMember, onEditMember }) => {
     const {
       members,
       appointments,
@@ -779,9 +780,23 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         <ScreenHeaderBar
           icon={<Scissors size={22} />}
           title={isAr ? 'العملاء' : 'Clients'}
+          secondaryActions={
+            onAddMember ? (
+              <AtriumButton
+                variant="secondary"
+                size="md"
+                icon={<UserPlus size={15} />}
+                data-guide-action="add-member"
+                onClick={onAddMember}
+              >
+                {isAr ? 'عميل جديد' : isEn ? 'New Client' : 'Nouveau Client'}
+              </AtriumButton>
+            ) : undefined
+          }
           primaryAction={{
             label: isAr ? 'حجز موعد' : isEn ? 'Book Appointment' : 'Prendre RDV',
             icon: <Plus size={15} strokeWidth={2.5} />,
+            dataAction: 'book-appointment',
             onClick: () => {
               setBookingClientId(undefined);
               setIsNewBookingModalOpen(true);

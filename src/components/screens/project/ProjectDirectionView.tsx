@@ -146,6 +146,7 @@ import {
 import { selectProjectDashboard } from '../../../utils/dashboardSelectors/coreVerticals';
 import { getDashboardHelpText } from '../../../utils/dashboardSelectors/dashboardHelpText';
 import { getDashboardPodTitle } from '../../../utils/dashboardSelectors/dashboardPodTitles';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 interface ProjectDirectionViewProps {
   initialTab?:
@@ -289,6 +290,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     approvePmTimesheet,
     deletePmTimesheet,
   } = useAtriumActions();
+
+  useGuideEnsureTab(
+    ['pm_dir_dashboard', 'pm_dir_new_project', 'pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports'],
+    ['dashboard', 'projects', 'gantt', 'billing', 'timesheets', 'new_project', 'approvals', 'reports'],
+    setActivePmSubScreen
+  );
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 

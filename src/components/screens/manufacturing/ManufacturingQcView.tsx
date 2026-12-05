@@ -507,6 +507,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
           <AtriumButton
             type="button"
             variant="outline"
+            data-guide-action="mfg-qc"
             onClick={() => {
               const refCode = `QC-${new Date().toISOString().slice(0, 10)}`;
               setQcReportPage({

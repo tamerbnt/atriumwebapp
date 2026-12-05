@@ -78,6 +78,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 export const FreelanceProposalsView: React.FC = () => {
   const { t, language } = useTranslation();
@@ -118,6 +119,7 @@ export const FreelanceProposalsView: React.FC = () => {
   } = useAtriumActions();
 
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<'proposals' | 'contracts'>('proposals');
+  useGuideEnsureTab(['registrations'], ['proposals', 'contracts'], setActiveWorkspaceTab);
   const tabTransition = useTabTransition(activeWorkspaceTab, { kind: 'bead' });
   const displayWorkspaceTab = tabTransition.settledTab;
   const [isNewContractOpen, setIsNewContractOpen] = useState(false);

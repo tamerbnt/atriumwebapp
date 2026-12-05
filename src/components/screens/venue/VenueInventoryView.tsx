@@ -95,6 +95,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const STATUS_PILL_OK =
   'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
@@ -197,6 +198,12 @@ export const VenueInventoryView: React.FC = () => {
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<
     'caisse' | 'catalog' | 'fournisseurs' | 'fleet' | 'gear' | 'coworking' | 'rules'
   >(() => (perms.canUseCaisse ? 'caisse' : 'catalog'));
+
+  useGuideEnsureTab(
+    ['shop'],
+    ['caisse', 'catalog', 'fournisseurs', 'fleet', 'gear', 'coworking', 'rules'],
+    setActiveWorkspaceTab
+  );
 
   const workspaceTabOptions = useMemo(() => {
     const maintenanceAlertCount =

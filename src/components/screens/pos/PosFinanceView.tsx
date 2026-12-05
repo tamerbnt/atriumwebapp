@@ -687,6 +687,7 @@ export const PosFinanceView: React.FC = () => {
               variant="secondary"
               size="md"
               disabled={isClosingZ}
+              data-guide-action="pos-close-z"
               onClick={handleRequestCloseZReport}
               icon={<Printer size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
             >
@@ -697,6 +698,7 @@ export const PosFinanceView: React.FC = () => {
         primaryAction={{
           label: isAr ? 'تسجيل مصاريف الصندوق' : isEn ? 'Cash Payout' : 'Sortie de Caisse',
           icon: <Plus size={15} />,
+          dataAction: 'finance-entry',
           onClick: () => setIsExpenseModalOpen(true),
         }}
       />

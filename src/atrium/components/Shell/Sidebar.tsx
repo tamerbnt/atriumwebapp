@@ -217,9 +217,14 @@ function SidebarInner({
     setHoverOpen(false);
   }, [shellCtx?.focusMode]);
 
+  const isHoverBlockedByGuide = () =>
+    typeof document !== 'undefined' &&
+    document.documentElement.hasAttribute('data-guide-block-sb-hover');
+
   const canHoverDesktop = (pointerType?: string) => {
     if (shellCtx?.focusMode) return false;
     if (expandOn !== 'hover' || pointerType === 'touch') return false;
+    if (isHoverBlockedByGuide()) return false;
     if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024) return false;
     return true;
   };
@@ -230,7 +235,12 @@ function SidebarInner({
     clearTimeout(hoverTimer.current);
     if (pinnedRef.current || ignoreHoverUntilLeave.current) return;
     hoverTimer.current = setTimeout(() => {
-      if (!pinnedRef.current && !ignoreHoverUntilLeave.current && !shellCtx?.focusMode) {
+      if (
+        !pinnedRef.current &&
+        !ignoreHoverUntilLeave.current &&
+        !shellCtx?.focusMode &&
+        !isHoverBlockedByGuide()
+      ) {
         setHoverOpen(true);
       }
     }, HOVER_ENTER_MS);
@@ -305,7 +315,7 @@ function SidebarInner({
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
-      <div className={s.panel}>
+      <div className={s.panel} data-sb-panel="true">
         <div className={s.panelBg} aria-hidden="true">
           <span className={s.panelShadow} />
           <span className={s.panelCapL} data-sq-cap="sidebar-l" />
@@ -411,6 +421,7 @@ function SidebarInner({
       <button
         ref={edge}
         type="button"
+        data-guide-target="sidebar-pin-toggle"
         className={s.edge}
         aria-expanded={pinned}
         aria-label={pinned ? 'Collapse sidebar' : 'Expand sidebar'}

@@ -142,11 +142,12 @@ export function computeGuideCardPlacement({
   const p = SPOTLIGHT_PADDING;
   const margin = VIEWPORT_CLAMP_MARGIN;
 
-  // Mobile (<768px): full-width bottom sheet that flips to top if it would occlude the target
+  // Mobile (<768px): compact sheet that compares actual overlap at bottom vs top
   if (viewportWidth < MOBILE_BREAKPOINT_PX) {
     const mobileMargin = 12;
     const sheetX = mobileMargin;
-    const clampedSheetH = Math.min(cardHeight || 340, viewportHeight - mobileMargin * 2);
+    const clampedSheetW = Math.max(0, viewportWidth - mobileMargin * 2);
+    const clampedSheetH = Math.min(cardHeight || 300, viewportHeight - mobileMargin * 2);
     const bottomY = Math.max(mobileMargin, viewportHeight - clampedSheetH - mobileMargin);
 
     if (!targetRect) {
@@ -157,9 +158,29 @@ export function computeGuideCardPlacement({
       };
     }
 
-    const targetCenterY = (targetRect.t + targetRect.b) / 2;
-    const wouldCoverBottom = targetRect.b + p > bottomY;
-    if (wouldCoverBottom && targetCenterY > viewportHeight * 0.45) {
+    const paddedTarget: RectBox = {
+      l: targetRect.l - p,
+      t: targetRect.t - p,
+      r: targetRect.r + p,
+      b: targetRect.b + p,
+    };
+    const bottomBox: RectBox = {
+      l: sheetX,
+      t: bottomY,
+      r: sheetX + clampedSheetW,
+      b: bottomY + clampedSheetH,
+    };
+    const topBox: RectBox = {
+      l: sheetX,
+      t: mobileMargin,
+      r: sheetX + clampedSheetW,
+      b: mobileMargin + clampedSheetH,
+    };
+
+    const bottomOverlap = overlapArea(bottomBox, paddedTarget);
+    const topOverlap = overlapArea(topBox, paddedTarget);
+
+    if (bottomOverlap > 0 && topOverlap < bottomOverlap) {
       return {
         x: sheetX,
         y: mobileMargin,
@@ -174,9 +195,9 @@ export function computeGuideCardPlacement({
     };
   }
 
-  // Desktop placement
+  // Desktop placement (>=768px)
   const cw = Math.min(cardWidth || DESKTOP_MODAL_WIDTH, viewportWidth - margin * 2);
-  const ch = cardHeight || 280;
+  const ch = Math.min(cardHeight || 280, viewportHeight - margin * 2);
 
   if (!targetRect || !side) {
     const x = viewportWidth / 2 - cw / 2;
@@ -188,94 +209,88 @@ export function computeGuideCardPlacement({
     };
   }
 
-  // Auto non-overlapping placement: picks best side avoiding the spotlight box completely
+  const paddedHole: RectBox = {
+    l: targetRect.l - p - 12,
+    t: targetRect.t - p - 12,
+    r: targetRect.r + p + 12,
+    b: targetRect.b + p + 12,
+  };
+
+  type SideKey = 'r' | 'l' | 'b' | 't' | 'bl' | 'br' | 'tr' | 'tl';
+
+  const baseOrder: SideKey[] = isRtl
+    ? ['b', 'br', 't', 'tr', 'l', 'r', 'bl', 'tl']
+    : ['bl', 'b', 'tr', 't', 'r', 'l', 'br', 'tl'];
+
+  let candidateOrder: SideKey[];
+
   if (side === 'auto') {
-    const paddedHole: RectBox = {
-      l: targetRect.l - p - 12,
-      t: targetRect.t - p - 12,
-      r: targetRect.r + p + 12,
-      b: targetRect.b + p + 12,
+    candidateOrder = baseOrder;
+  } else {
+    // Logical horizontal flip in RTL ('r' <-> 'l', 'bl' <-> 'br')
+    let resolvedSide: SideKey = side;
+    if (isRtl) {
+      if (side === 'r') resolvedSide = 'l';
+      else if (side === 'l') resolvedSide = 'r';
+      else if (side === 'bl') resolvedSide = 'br';
+      else if (side === 'br') resolvedSide = 'bl';
+    }
+
+    const oppositeMap: Record<SideKey, SideKey[]> = {
+      r: ['r', 'l', 'b', 't', 'br', 'tr', 'bl', 'tl'],
+      l: ['l', 'r', 'b', 't', 'bl', 'tl', 'br', 'tr'],
+      b: ['b', 't', 'bl', 'br', 'r', 'l', 'tl', 'tr'],
+      t: ['t', 'b', 'tl', 'tr', 'r', 'l', 'bl', 'br'],
+      bl: ['bl', 'br', 'tl', 'tr', 'b', 't', 'l', 'r'],
+      br: ['br', 'bl', 'tr', 'tl', 'b', 't', 'r', 'l'],
+      tl: ['tl', 'tr', 'bl', 'br', 't', 'b', 'l', 'r'],
+      tr: ['tr', 'tl', 'br', 'bl', 't', 'b', 'r', 'l'],
     };
-    const order: Array<'r' | 'l' | 'b' | 't' | 'bl' | 'br' | 'tr' | 'tl'> = isRtl
-      ? ['b', 'br', 't', 'tr', 'l', 'r']
-      : ['bl', 'b', 'tr', 't', 'r', 'l'];
 
-    let bestCoord = candidateCoords(order[0], targetRect, cw, ch, viewportWidth, viewportHeight, margin);
-    let bestOverlap = Number.POSITIVE_INFINITY;
+    candidateOrder = oppositeMap[resolvedSide] ?? [resolvedSide, ...baseOrder];
+  }
 
-    for (const cSide of order) {
-      const pos = candidateCoords(cSide, targetRect, cw, ch, viewportWidth, viewportHeight, margin);
-      const cardBox: RectBox = { l: pos.x, t: pos.y, r: pos.x + cw, b: pos.y + ch };
-      const ov = overlapArea(cardBox, paddedHole);
-      if (ov === 0) {
+  let bestCoord = candidateCoords(candidateOrder[0], targetRect, cw, ch, viewportWidth, viewportHeight, margin);
+  let bestOverlap = Number.POSITIVE_INFINITY;
+
+  for (const cSide of candidateOrder) {
+    const pos = candidateCoords(cSide, targetRect, cw, ch, viewportWidth, viewportHeight, margin);
+    const cardBox: RectBox = { l: pos.x, t: pos.y, r: pos.x + cw, b: pos.y + ch };
+    const ov = overlapArea(cardBox, paddedHole);
+    if (ov === 0) {
+      return {
+        x: pos.x,
+        y: pos.y,
+        mobileSheetPosition: 'center',
+      };
+    }
+    if (ov < bestOverlap) {
+      bestOverlap = ov;
+      bestCoord = pos;
+    }
+
+    // For horizontal sides with tall targets, also test aligning card bottom to target bottom
+    if ((cSide === 'r' || cSide === 'l') && targetRect.b - ch >= margin) {
+      const altY = clampNum(targetRect.b - ch, margin, Math.max(margin, viewportHeight - ch - margin));
+      const altBox: RectBox = { l: pos.x, t: altY, r: pos.x + cw, b: altY + ch };
+      const altOv = overlapArea(altBox, paddedHole);
+      if (altOv === 0) {
         return {
           x: pos.x,
-          y: pos.y,
+          y: altY,
           mobileSheetPosition: 'center',
         };
       }
-      if (ov < bestOverlap) {
-        bestOverlap = ov;
-        bestCoord = pos;
+      if (altOv < bestOverlap) {
+        bestOverlap = altOv;
+        bestCoord = { x: pos.x, y: altY };
       }
-    }
-
-    return {
-      x: bestCoord.x,
-      y: bestCoord.y,
-      mobileSheetPosition: 'center',
-    };
-  }
-
-  // Effective logical horizontal side flip in RTL ('r' <-> 'l', 'bl' <-> 'br')
-  let resolvedSide = side;
-  if (isRtl) {
-    if (side === 'r') resolvedSide = 'l';
-    else if (side === 'l') resolvedSide = 'r';
-    else if (side === 'bl') resolvedSide = 'br';
-    else if (side === 'br') resolvedSide = 'bl';
-  }
-
-  let x: number;
-  let y: number;
-
-  if (resolvedSide === 'r') {
-    x = targetRect.r + p + 24;
-    y = targetRect.t;
-    // Flip to left if target is too close to the right edge for the card to fit cleanly
-    if (x + cw + margin > viewportWidth && targetRect.l - p - 24 - cw >= margin) {
-      x = targetRect.l - cw - p - 24;
-    }
-  } else if (resolvedSide === 'l') {
-    x = targetRect.l - cw - p - 24;
-    y = targetRect.t;
-    if (x < margin && targetRect.r + p + 24 + cw + margin <= viewportWidth) {
-      x = targetRect.r + p + 24;
-    }
-  } else if (resolvedSide === 't') {
-    x = targetRect.l;
-    y = targetRect.t - ch - p - 20;
-    if (y < margin && targetRect.b + p + 20 + ch + margin <= viewportHeight) {
-      y = targetRect.b + p + 20;
-    }
-  } else if (resolvedSide === 'b' || resolvedSide === 'br') {
-    x = targetRect.l;
-    y = targetRect.b + p + 20;
-    if (y + ch + margin > viewportHeight && targetRect.t - p - 20 - ch >= margin) {
-      y = targetRect.t - ch - p - 20;
-    }
-  } else {
-    // 'bl': align right edge with target right edge, sit below target
-    x = targetRect.r - cw;
-    y = targetRect.b + p + 20;
-    if (y + ch + margin > viewportHeight && targetRect.t - p - 20 - ch >= margin) {
-      y = targetRect.t - ch - p - 20;
     }
   }
 
   return {
-    x: clampNum(x, margin, Math.max(margin, viewportWidth - cw - margin)),
-    y: clampNum(y, margin, Math.max(margin, viewportHeight - ch - margin)),
+    x: bestCoord.x,
+    y: bestCoord.y,
     mobileSheetPosition: 'center',
   };
 }

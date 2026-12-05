@@ -969,6 +969,7 @@ export const LegalMattersView: React.FC<any> = () => {
               setIsMatterModalOpen(true);
             }
           },
+          dataAction: 'legal-matter',
         }}
       />
 

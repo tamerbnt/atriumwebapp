@@ -643,6 +643,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
           label: t('salon_btn_new_appointment', language),
           icon: <Plus size={15} strokeWidth={2.5} />,
           onClick: () => handleOpenAddModal('10:00'),
+          dataAction: 'add-appointment',
         }}
       />
 
