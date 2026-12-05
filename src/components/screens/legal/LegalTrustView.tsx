@@ -24,6 +24,7 @@ import {
   selectCurrentScfPostingFailuresFromState,
   showToast,
 } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { useLegalData } from './legalData';
@@ -1198,7 +1199,7 @@ export const LegalTrustView: React.FC<any> = () => {
           secondaryActions={
             <AtriumButton
               variant="outline"
-              onClick={() =>
+              onClick={() => {
                 setCustomPrintSheet({
                   title: isAr ? 'كشف حسابات الودائع العقارية' : 'Registre des Comptes Séquestres Notariaux',
                   subtitle: `${escrowAccounts.length} ${isAr ? 'حسابات' : 'mandats'}`,
@@ -1224,8 +1225,9 @@ export const LegalTrustView: React.FC<any> = () => {
                       signatureRight: 'Contrôle Chambre des Notaires',
                     },
                   ],
-                })
-              }
+                });
+                emitGuideAction('legal_add_escrow');
+              }}
               icon={<Printer size={14} />}
               data-guide-action="legal-fee"
               className="whitespace-nowrap shrink-0"
@@ -2902,7 +2904,7 @@ export const LegalTrustView: React.FC<any> = () => {
         secondaryActions={
           <AtriumButton
             variant="outline"
-            onClick={() =>
+            onClick={() => {
               setCustomPrintSheet({
                 title: isAr ? 'كشف حساب الودائع CARPA' : 'Relevé Portefeuille Séquestre CARPA',
                 subtitle: `${filteredCarpaMatters.length} ${isAr ? 'ملفات' : 'dossiers'}`,
@@ -2928,8 +2930,9 @@ export const LegalTrustView: React.FC<any> = () => {
                     signatureRight: "Contrôle Conseil de l'Ordre / CARPA",
                   },
                 ],
-              })
-            }
+              });
+              emitGuideAction('legal_add_escrow');
+            }}
             icon={<Printer size={14} />}
             data-guide-action="legal-fee"
             className="whitespace-nowrap shrink-0"

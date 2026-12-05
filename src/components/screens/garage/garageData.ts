@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { atriumActions, useAtriumSelector } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
   cloneSnapshot,
@@ -1672,6 +1673,7 @@ export const useGarageData = () => {
     const prevBays = scopedOrder.assignedBayId ? cloneSnapshot(latestRef.current.bays) : null;
 
     setOrders((prev) => [scopedOrder, ...prev]);
+    emitGuideAction('garage_create_wo');
     void garageService.upsertWorkOrder(scopedOrder, garageCtx).catch(() => {});
     if (scopedOrder.assignedBayId) {
       setBays((prevBaysState) =>
@@ -2002,6 +2004,7 @@ export const useGarageData = () => {
   );
 
   const addVehicle = (vehicle: VehicleAsset) => {
+    emitGuideAction('garage_add_vehicle');
     void vehiclesContract.create(vehicle, {
       entityLabel: vehicle.plateNumber,
       summary: {
@@ -2042,6 +2045,7 @@ export const useGarageData = () => {
     const scoped = withBranch(part);
     const snap = cloneSnapshot(scoped);
     setParts((prev) => [scoped, ...prev]);
+    emitGuideAction('garage_add_part');
     void garageService.upsertPart(scoped, garageCtx).catch(() => {});
 
     registerUndoEntry({
@@ -2332,6 +2336,7 @@ export const useGarageData = () => {
     const prevOrderSnap = linkedOrder ? cloneSnapshot(linkedOrder) : null;
 
     setInvoices((prev) => [scopedInv, ...prev]);
+    emitGuideAction('garage_create_invoice');
     void garageService.upsertInvoice(scopedInv).catch(() => {});
     setOrders((prev) =>
       prev.map((o) => {
@@ -2484,6 +2489,7 @@ export const useGarageData = () => {
     };
 
     setCashClosures((prev) => [closure, ...prev]);
+    emitGuideAction('add_finance_entry');
 
     registerUndoEntry({
       vertical: 'auto_garage',

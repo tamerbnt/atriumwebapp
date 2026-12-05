@@ -33,6 +33,7 @@ import {
   showToast,
 } from '../../../services/store';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
+import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
   pickLocalizedText,
@@ -1374,6 +1375,7 @@ export const useManufacturingData = () => {
     const scoped = withBranch(enriched);
     const snap = cloneSnapshot(scoped);
     setOrders((prev) => [scoped, ...prev]);
+    emitGuideAction('mfg_create_order');
     void manufacturingService.upsertOrder(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1507,6 +1509,7 @@ export const useManufacturingData = () => {
     const scoped = withBranch(bom);
     const snap = cloneSnapshot(scoped);
     setBoms((prev) => [scoped, ...prev]);
+    emitGuideAction('mfg_add_bom');
     void manufacturingService.upsertBom(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1655,6 +1658,7 @@ export const useManufacturingData = () => {
   );
 
   const addMaterial = (mat: RawMaterialStockItem) => {
+    emitGuideAction('mfg_add_material');
     void materialsContract.create(mat, {
       entityLabel: mat.name,
       summary: {
@@ -1759,6 +1763,7 @@ export const useManufacturingData = () => {
     const scoped = withBranch(record);
     const snap = cloneSnapshot(scoped);
     setQcRecords((prev) => [scoped, ...prev]);
+    emitGuideAction('mfg_record_qc');
     void manufacturingService.upsertQcInspection(scoped).catch(() => {});
 
     registerUndoEntry({

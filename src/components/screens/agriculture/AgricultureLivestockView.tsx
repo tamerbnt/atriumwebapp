@@ -70,6 +70,7 @@ import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons'
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -150,6 +151,11 @@ export const AgricultureLivestockView: React.FC = () => {
   const [activeTabMode, setActiveTabMode] = useState<
     'cheptel' | 'milking' | 'health' | 'cold_storage' | 'multi_trade'
   >('cheptel');
+  useGuideEnsureTab(
+    ['registrations'],
+    ['cheptel', 'milking', 'health', 'cold_storage', 'multi_trade'],
+    setActiveTabMode
+  );
   const tabTransition = useTabTransition(activeTabMode, { kind: 'bead' });
   const displayTabMode = tabTransition.settledTab;
   const tradeModeTransition = useTabTransition(activeTradeMode, { kind: 'bead' });

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   selectCurrentBranchFromState,
   showToast,
@@ -100,6 +100,8 @@ import {
   downloadCsvSafe,
   useRetainedModalValue,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { emitGuideAction } from '../../../guide/guideStore';
 
 interface ProjectComptaViewProps {
   initialTab?: 'payroll' | 'ccp' | 'expenses' | 'stock' | 'receivables';
@@ -230,6 +232,20 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
     },
     [setActivePmSubScreen]
   );
+
+  useGuideEnsureTab(
+    ['finance', 'shop', 'pm_compta_payroll', 'pm_compta_ccp', 'pm_compta_expenses', 'pm_compta_stock'],
+    ['payroll', 'ccp', 'expenses', 'stock', 'receivables'],
+    setActiveTab
+  );
+
+  const prevInitialTabRef = useRef(initialTab);
+  useEffect(() => {
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActivePmSubScreen(initialTab);
+    }
+  }, [initialTab, setActivePmSubScreen]);
 
   const [selectedSlip, setSelectedSlip] = useState<PMCcpSlip | null>(null);
   const [selectedReceiptUrl, setSelectedReceiptUrl] = useState<string | null>(null);
@@ -437,6 +453,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
       headers,
       rows
     );
+    emitGuideAction('pm_export_report');
     showToast(isAr ? 'تم تصدير جدول صكوك CCP CSV' : 'Export CSV CCP SFP 01 généré', 'info');
   }, [sortedSlips, isAr]);
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -292,10 +292,18 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   } = useAtriumActions();
 
   useGuideEnsureTab(
-    ['pm_dir_dashboard', 'pm_dir_new_project', 'pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports'],
+    ['dashboard', 'pm_dir_dashboard', 'pm_dir_new_project', 'pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports'],
     ['dashboard', 'projects', 'gantt', 'billing', 'timesheets', 'new_project', 'approvals', 'reports'],
     setActivePmSubScreen
   );
+
+  const prevInitialTabRef = useRef(initialTab);
+  useEffect(() => {
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActivePmSubScreen(initialTab);
+    }
+  }, [initialTab]);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 

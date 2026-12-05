@@ -939,6 +939,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             {!activeTimer.isRunning ? (
               <button
                 type="button"
+                data-guide-action="solo-timer"
                 data-no-liquid="true"
                 data-sq="ctl"
                 data-sq-border="none"

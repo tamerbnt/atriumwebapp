@@ -18,6 +18,7 @@ import {
   useAtriumActions,
 } from '../../../services/store';
 import { SecurityDepositRecord } from '../../../types/index';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { formatCurrencyAmount, localizeStatus } from '../../../utils/rules';
 import { validateDepositDeduction } from '../../../utils/rentalDepth';
 import { t as i18nT } from '../../../utils/i18n';
@@ -421,6 +422,7 @@ export const VenueFinanceView: React.FC = () => {
       headers,
       rows
     );
+    emitGuideAction('add_finance_entry');
     showToast({
       type: 'success',
       title: 'CSV Exported',

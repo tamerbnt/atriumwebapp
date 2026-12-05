@@ -748,6 +748,7 @@ export const PosOrdersView: React.FC = () => {
           <div className="flex items-center gap-2 justify-end">
             <button
               type="button"
+              data-guide-action="orders-action"
               onClick={(e) => {
                 e.stopPropagation();
                 resumeParkedOrder(po.id);

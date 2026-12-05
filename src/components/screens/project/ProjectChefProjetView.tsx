@@ -338,10 +338,26 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
   );
 
   useGuideEnsureTab(
-    ['scheduler'],
+    [
+      'scheduler',
+      'pm_cp_projects',
+      'pm_cp_catalog',
+      'pm_cp_orders',
+      'pm_cp_files',
+      'pm_cp_deliverables',
+      'pm_cp_expenses',
+    ],
     ['portfolio', 'gantt', 'billing', 'timesheets', 'catalog', 'orders', 'bat', 'expenses'],
     setActiveTab
   );
+
+  const prevInitialTabRef = useRef(initialTab);
+  useEffect(() => {
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActivePmSubScreen(initialTab);
+    }
+  }, [initialTab, setActivePmSubScreen]);
   const [cartItems, setCartItems] = useState<PrintCartLine[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
 

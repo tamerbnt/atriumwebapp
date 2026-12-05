@@ -17,6 +17,7 @@ import {
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import {
   cloneSnapshot,
   pickLocalizedText,
@@ -381,6 +382,7 @@ export const AgricultureWholesaleView: React.FC = () => {
     }
     setTicketForPrint(target);
     setIsPrintModalOpen(true);
+    emitGuideAction('agri_add_ticket');
   }, [activeTicket, sortedTickets, harvestTickets, isAr]);
 
   const handleExportCsv = useCallback(() => {

@@ -100,9 +100,8 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
   }
 
   return (
-    <div className="w-full">
+    <div data-guide-target="home-setup-pod" className="w-full">
       <DashboardPod
-      headerGuideTarget="home-setup-pod"
       title={strings.setupPodTitle}
       subtitle={strings.setupPodSubtitle}
       icon={<Sparkles size={17} />}

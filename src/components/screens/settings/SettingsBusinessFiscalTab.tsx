@@ -409,6 +409,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       <form
         ref={identityRef}
         onSubmit={handleSaveIdentity}
+        data-guide-target="settings-business-fiscal"
         className="sq-elev-card"
       >
         <div
@@ -418,7 +419,6 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
           }`}
         >
           <div
-            data-guide-target="settings-business-fiscal"
             className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]"
           >
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">

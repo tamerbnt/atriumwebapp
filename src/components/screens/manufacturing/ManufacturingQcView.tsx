@@ -17,6 +17,7 @@ import {
   selectCurrentBranchFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { formatMoney } from '../../../utils/rules';
 import { t } from '../../../utils/i18n';
 import { useManufacturingData } from './manufacturingData';
@@ -530,6 +531,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 signatureLeft: 'Ingénieur Métrologie & CQ',
                 signatureRight: 'Direction Qualité',
               });
+              emitGuideAction('mfg_record_qc');
             }}
             icon={<Printer size={14} />}
           >

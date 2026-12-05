@@ -29,12 +29,14 @@ import {
 } from '../guidePlacement';
 import {
   measureElementRectBox,
+  querySingleGuideSelector,
   resolveGuideTargetBounded,
   scrollTargetIntoViewIfNeeded,
 } from '../targetResolver';
 import {
   computeGuideProgress,
   filterMissionsForRole,
+  getVisibleTourSteps,
   guideController,
   resolveMissionTargetForRole,
   useGuideSnapshot,
@@ -350,10 +352,19 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     snap.mode === 'tour' || snap.mode === 'micro' || snap.mode === 'end';
 
   const uiStrings = getGuideUiStrings(language);
+  const visibleTourSteps = useMemo(
+    () => getVisibleTourSteps(canonicalCategory, permState, accountId),
+    [canonicalCategory, permState, accountId]
+  );
   const currentTourStep =
     snap.mode === 'tour'
       ? SHARED_TOUR_STEPS[snap.stepIndex] ?? SHARED_TOUR_STEPS[0]
       : null;
+  const visibleTourIndex = useMemo(() => {
+    if (!currentTourStep) return 0;
+    const found = visibleTourSteps.findIndex((s) => s.id === currentTourStep.id);
+    return found >= 0 ? found : 0;
+  }, [visibleTourSteps, currentTourStep]);
 
   const isSidebarTourStep =
     snap.mode === 'tour' &&
@@ -394,6 +405,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
   }, [currentMission, canonicalCategory, permState, snap.activeNavId]);
 
   const [liveButtonLabel, setLiveButtonLabel] = useState<string | null>(null);
+  const [resolvedElVersion, setResolvedElVersion] = useState(0);
 
   const sanitizeGuideText = (text: string): string =>
     text
@@ -445,9 +457,19 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
     if (currentTourStep) {
       const hasActionHint = Boolean(currentTourStep.hint);
+      const totalVisible = Math.max(1, visibleTourSteps.length);
+      const shownNum = Math.min(totalVisible, visibleTourIndex + 1);
+      const stepLabel =
+        totalVisible === SHARED_TOUR_STEPS.length
+          ? currentTourStep.label[language] || currentTourStep.label.fr
+          : language === 'ar'
+          ? `الخطوة ${shownNum} / ${totalVisible}`
+          : language === 'en'
+          ? `Step ${shownNum} / ${totalVisible}`
+          : `Étape ${shownNum} / ${totalVisible}`;
       return {
         emblemKey: currentTourStep.emblemKey,
-        label: currentTourStep.label[language] || currentTourStep.label.fr,
+        label: stepLabel,
         title: currentTourStep.title[language] || currentTourStep.title.fr,
         body: currentTourStep.body[language] || currentTourStep.body.fr,
         hint: currentTourStep.hint
@@ -457,15 +479,15 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
           currentTourStep.cta?.[language] || currentTourStep.cta?.fr || null,
         hasSecondarySkip: hasActionHint,
         skipText:
-          snap.stepIndex === SHARED_TOUR_STEPS.length - 1
+          visibleTourIndex >= totalVisible - 1
             ? null
             : uiStrings.skipTour,
-        pipIndex: snap.stepIndex,
+        pipIndex: visibleTourIndex,
       };
     }
 
     return null;
-  }, [snap.mode, snap.stepIndex, currentMission, resolvedMission, liveButtonLabel, currentTourStep, language, uiStrings]);
+  }, [snap.mode, visibleTourSteps.length, visibleTourIndex, currentMission, resolvedMission, liveButtonLabel, currentTourStep, language, uiStrings]);
 
   // Apply target geometry to springs cleanly (measuring DOM outside draw())
   const placeAndTarget = useCallback(
@@ -521,8 +543,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
     const p = computeGuideProgress(
       snap.mode,
-      snap.stepIndex,
-      SHARED_TOUR_STEPS.length,
+      visibleTourIndex,
+      visibleTourSteps.length,
       doneCount,
       roleMissions.length
     );
@@ -542,7 +564,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     loop.wake();
   }, [
     snap.mode,
-    snap.stepIndex,
+    visibleTourIndex,
+    visibleTourSteps.length,
     snap.completedModules,
     roleMissions,
     isModalVisible,
@@ -582,7 +605,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       snap.mode === 'micro'
         ? resolvedMission?.fallbackSelector ??
           currentMission?.fallbackSelector ??
-          'main [data-guide-action]:not([data-guide-action="add-record"]), main button[data-guide-action]'
+          null
         : currentTourStep?.fallbackSelector ?? null;
 
     const side: GuideCardSide =
@@ -615,9 +638,16 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     const waitHandle = resolveGuideTargetBounded(selector, fallbackSel, (el) => {
       if (cancelled) return;
       targetElRef.current = el;
+      setResolvedElVersion((v) => v + 1);
       guideController.setTargetNotFoundFallback(Boolean(selector) && !el);
 
-      if (snap.mode === 'micro' && el && el.tagName === 'BUTTON') {
+      const primaryMatched = Boolean(
+        snap.mode === 'micro' &&
+          el &&
+          selector &&
+          querySingleGuideSelector(selector) === el
+      );
+      if (primaryMatched && el && el.tagName === 'BUTTON') {
         const rawText = (el.textContent || '')
           .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
           .replace(/!/g, '')
@@ -748,7 +778,15 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       window.removeEventListener('resize', scheduleReposition);
       window.removeEventListener('scroll', scheduleReposition, true);
     };
-  }, [isModalVisible, placeAndTarget, snap.stepIndex, snap.activeModuleId]);
+  }, [
+    isModalVisible,
+    placeAndTarget,
+    snap.stepIndex,
+    snap.activeModuleId,
+    snap.activeNavId,
+    activeScreen,
+    resolvedElVersion,
+  ]);
 
   // Focus save/restore + Escape handling
   useEffect(() => {
@@ -788,17 +826,27 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (cardRef.current?.contains(target)) return;
+      if (target.closest('input, textarea, select')) return;
       const el = targetElRef.current;
-      if (el && (el === target || el.contains(target))) {
-        setTimeout(() => {
-          if (
-            guideController.getSnapshot().mode === 'micro' &&
-            guideController.getSnapshot().activeModuleId === currentMission.moduleId
-          ) {
-            guideController.completeMission(currentMission.moduleId, true);
-          }
-        }, 120);
+      if (!el || !(el === target || el.contains(target))) return;
+      const clickable = target.closest('button, a, [role="button"]') as
+        | (HTMLElement & { disabled?: boolean })
+        | null;
+      if (clickable?.disabled || clickable?.getAttribute('aria-disabled') === 'true') return;
+      if (
+        el.hasAttribute('data-guide-no-autocomplete') ||
+        target.closest('[data-guide-no-autocomplete="true"]')
+      ) {
+        return;
       }
+      setTimeout(() => {
+        if (
+          guideController.getSnapshot().mode === 'micro' &&
+          guideController.getSnapshot().activeModuleId === currentMission.moduleId
+        ) {
+          guideController.completeMission(currentMission.moduleId, true);
+        }
+      }, 120);
     };
     document.addEventListener('click', onDocClick, true);
     return () => document.removeEventListener('click', onDocClick, true);
@@ -877,7 +925,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       >
         {modalContent ? (
           <>
-            <div className="atrium-guide-content">
+            <div className="atrium-guide-content" dir={isRtl ? 'rtl' : 'ltr'}>
               {/* Row 1: Small-caps label + 44x44 Atrium progressive mark */}
               <div className="atrium-guide-headrow">
                 <span className="atrium-guide-label">{modalContent.label}</span>
@@ -942,7 +990,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
               {/* Row 6: Full-width segmented Tour Progress Bars */}
               {modalContent.pipIndex !== null ? (
                 <div className="atrium-guide-pips" aria-hidden="true">
-                  {SHARED_TOUR_STEPS.map((st, idx) => (
+                  {visibleTourSteps.map((st, idx) => (
                     <b
                       key={st.id}
                       className={idx <= (modalContent.pipIndex ?? -1) ? 'is-on' : ''}

@@ -1161,7 +1161,7 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
   const gridColsClass = kpiLayout || (kpiCount === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3');
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading collection view">
+    <div data-skeleton="true" aria-busy="true" className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading collection view">
       <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} lastSyncedAt={lastSyncedAt} onRetry={onRetry} />
       
       {/* 1. Member-style Header Bar */}

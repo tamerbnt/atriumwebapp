@@ -288,6 +288,56 @@ export function computeGuideCardPlacement({
     }
   }
 
+  // Secondary sweep when primary 8 anchors still overlap (wide/tall targets or medium viewports)
+  if (bestOverlap > 0) {
+    const maxX = Math.max(margin, viewportWidth - cw - margin);
+    const maxY = Math.max(margin, viewportHeight - ch - margin);
+    const midY = clampNum((targetRect.t + targetRect.b - ch) / 2, margin, maxY);
+    const midX = clampNum((targetRect.l + targetRect.r - cw) / 2, margin, maxX);
+    const aboveY = clampNum(targetRect.t - ch - p - 20, margin, maxY);
+    const belowY = clampNum(targetRect.b + p + 20, margin, maxY);
+    const leftX = clampNum(targetRect.l - cw - p - 24, margin, maxX);
+    const rightX = clampNum(targetRect.r + p + 24, margin, maxX);
+
+    const extraCandidates: Array<{ x: number; y: number }> = [
+      // Above / below centered or pinned horizontally
+      { x: midX, y: belowY },
+      { x: margin, y: belowY },
+      { x: maxX, y: belowY },
+      { x: midX, y: aboveY },
+      { x: margin, y: aboveY },
+      { x: maxX, y: aboveY },
+      // Left / right vertically centered or pinned top/bottom
+      { x: rightX, y: midY },
+      { x: rightX, y: margin },
+      { x: rightX, y: maxY },
+      { x: leftX, y: midY },
+      { x: leftX, y: margin },
+      { x: leftX, y: maxY },
+      // 4 viewport corners
+      { x: maxX, y: maxY },
+      { x: margin, y: maxY },
+      { x: maxX, y: margin },
+      { x: margin, y: margin },
+    ];
+
+    for (const cand of extraCandidates) {
+      const box: RectBox = { l: cand.x, t: cand.y, r: cand.x + cw, b: cand.y + ch };
+      const ov = overlapArea(box, paddedHole);
+      if (ov === 0) {
+        return {
+          x: cand.x,
+          y: cand.y,
+          mobileSheetPosition: 'center',
+        };
+      }
+      if (ov < bestOverlap) {
+        bestOverlap = ov;
+        bestCoord = cand;
+      }
+    }
+  }
+
   return {
     x: bestCoord.x,
     y: bestCoord.y,

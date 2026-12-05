@@ -27,6 +27,7 @@ import {
   createDefaultArbitrationMilestones,
 } from '../../../utils/legalDepth';
 import { useAtriumSelector } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
@@ -1029,6 +1030,7 @@ export const useLegalData = () => {
     const scoped = withBranch(matter);
     const snap = cloneSnapshot(scoped);
     setMatters((prev) => [scoped, ...prev]);
+    emitGuideAction('legal_create_matter');
     void legalService.upsertMatter(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1128,6 +1130,7 @@ export const useLegalData = () => {
     const scoped = withBranch(hearing);
     const snap = cloneSnapshot(scoped);
     setHearings((prev) => [scoped, ...prev]);
+    emitGuideAction('legal_add_hearing');
     void legalService.upsertHearing(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1227,6 +1230,7 @@ export const useLegalData = () => {
     const scoped = withBranch(dl);
     const snap = cloneSnapshot(scoped);
     setDeadlines((prev) => [scoped, ...prev]);
+    emitGuideAction('legal_add_hearing');
     void legalService.upsertCpcaDeadline(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1294,6 +1298,7 @@ export const useLegalData = () => {
     const snap = cloneSnapshot(scoped);
     const defaultMatterId = latestRef.current.matters[0]?.id;
     setNotaryDeeds((prev) => [scoped, ...prev]);
+    emitGuideAction('legal_add_document');
     void legalService.upsertNotaryDeed(scoped, defaultMatterId).catch(() => {});
 
     registerUndoEntry({
@@ -1365,6 +1370,7 @@ export const useLegalData = () => {
     setEscrowAccounts((prev) => prev.map((a) => (a.id === scoped.id ? scoped : a)));
     void legalService.upsertEscrowSnapshot(scoped).catch(() => {});
     if (scoped.transactions.length > (prevAcc?.transactions.length ?? 0)) {
+      emitGuideAction('legal_add_escrow');
       const existingIds = new Set((prevAcc?.transactions || []).map((t) => t.id));
       const newTxs = scoped.transactions.filter((t) => !existingIds.has(t.id));
       newTxs.forEach((tx) => {
@@ -1412,6 +1418,7 @@ export const useLegalData = () => {
     const snap = cloneSnapshot(scoped);
     const defaultMatterId = latestRef.current.matters[0]?.id;
     setScfEntries((prev) => [scoped, ...prev]);
+    emitGuideAction('add_finance_entry');
     void legalService.upsertScfEntry(scoped, defaultMatterId).catch(() => {});
 
     registerUndoEntry({
@@ -1454,6 +1461,7 @@ export const useLegalData = () => {
     const nextClosureSnap = cloneSnapshot(nextClosure);
 
     setCashReceipts((prev) => [scopedRc, ...prev]);
+    emitGuideAction('add_finance_entry');
     void legalService.upsertCashReceipt(scopedRc).catch(() => {});
     setDailyClosure(nextClosure);
 
@@ -1661,6 +1669,7 @@ export const useLegalData = () => {
         upsert: (entry) => legalService.upsertFeeInvoice(entry),
       },
     });
+    emitGuideAction('add_finance_entry');
     void feeInvoicesContract.create(built.invoice, {
       entityLabel: built.invoice.invoiceNumber,
       summary: {

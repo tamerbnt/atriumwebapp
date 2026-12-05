@@ -839,7 +839,7 @@ export const LogisticsScannerView: React.FC = () => {
           )}
 
           <form onSubmit={handleScanSubmit} className="space-y-2">
-            <div className="relative sq-elev-card" data-guide-action="log-scan">
+            <div className="relative sq-elev-card">
               <div
                 data-sq="ctl"
                 data-sq-border="none"
@@ -871,7 +871,7 @@ export const LogisticsScannerView: React.FC = () => {
                 >
                   {isAr ? 'كاميرا' : 'Cam'}
                 </AtriumButton>
-                <AtriumButton variant="primary" size="sm" type="submit">
+                <AtriumButton variant="primary" size="sm" type="submit" data-guide-action="log-scan">
                   {isAr ? 'تأكيد المسح' : 'Valider'}
                 </AtriumButton>
               </div>

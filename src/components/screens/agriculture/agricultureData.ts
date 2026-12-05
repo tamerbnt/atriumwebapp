@@ -17,6 +17,7 @@ import {
   AgriTradeGapMode,
 } from '../../../types/index';
 import { showToast, useAtriumSelector } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
@@ -1323,6 +1324,7 @@ export const useAgricultureData = () => {
   );
 
   const addParcel = (parcel: AgriParcel) => {
+    emitGuideAction('agri_add_parcel');
     void parcelsContract.create(parcel, {
       entityLabel: parcel.code || parcel.name,
       summary: {
@@ -1364,6 +1366,7 @@ export const useAgricultureData = () => {
     const snap = cloneSnapshot(scoped);
     const parcelName = latestRef.current.parcels.find((p) => p.id === scoped.parcelId)?.name;
     setCropCycles((prev) => [scoped, ...prev]);
+    emitGuideAction('agri_add_crop');
     void agricultureService.upsertCropCycle(scoped, parcelName).catch(() => {});
 
     registerUndoEntry({
@@ -1501,6 +1504,7 @@ export const useAgricultureData = () => {
     const nextParcelSnap = updatedParcel ? cloneSnapshot(updatedParcel) : null;
 
     setTreatmentLogs((prev) => [scopedTreatment, ...prev]);
+    emitGuideAction('agri_add_crop');
     void agricultureService.upsertTreatment(scopedTreatment).catch(() => {});
 
     if (updatedCycle) {
@@ -1814,6 +1818,7 @@ export const useAgricultureData = () => {
 
     const snap = cloneSnapshot(scoped);
     setPointages((prev) => [scoped, ...prev]);
+    emitGuideAction('agri_record_pointage');
     void agricultureService.upsertPointage(scoped, pieceRate).catch(() => {});
 
     registerUndoEntry({
@@ -1959,6 +1964,7 @@ export const useAgricultureData = () => {
     const scoped = withBranch(cow);
     const snap = cloneSnapshot(scoped);
     setDairyCows((prev) => [scoped, ...prev]);
+    emitGuideAction('agri_add_livestock');
     void agricultureService.upsertLivestock(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -2109,6 +2115,7 @@ export const useAgricultureData = () => {
     });
     const snap = cloneSnapshot(scoped);
     setMilkingRecords((prev) => [scoped, ...prev]);
+    emitGuideAction('agri_add_livestock');
     void agricultureService.upsertMilkingLog(scoped, cows).catch(() => {});
 
     registerUndoEntry({
@@ -2221,6 +2228,7 @@ export const useAgricultureData = () => {
     });
     const snap = cloneSnapshot(scoped);
     setWeighbridgeTickets((prev) => [scoped, ...prev]);
+    emitGuideAction('agri_add_ticket');
     void agricultureService.upsertHarvestTicket(scoped, fallbackParcelId).catch(() => {});
 
     registerUndoEntry({

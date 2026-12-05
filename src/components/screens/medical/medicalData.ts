@@ -19,6 +19,7 @@ import {
   showToast,
   useAtriumSelector,
 } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
   cloneSnapshot,
@@ -1568,6 +1569,7 @@ export const useMedicalData = () => {
         ar: `تمت إضافة المريض ${patient.fullName}`,
       },
     });
+    emitGuideAction('med_add_patient');
   };
 
   const updatePatient = (updated: MedicalPatient) => {
@@ -1657,6 +1659,7 @@ export const useMedicalData = () => {
           .catch(() => {});
       },
     });
+    emitGuideAction('med_add_queue');
   };
 
   const deleteConsultation = (id: string) => {
@@ -1816,6 +1819,7 @@ export const useMedicalData = () => {
       },
     });
 
+    emitGuideAction('med_add_appointment');
     return { ok: true as const, slot: scoped };
   };
 
@@ -1917,6 +1921,7 @@ export const useMedicalData = () => {
           .catch(() => {});
       },
     });
+    emitGuideAction('med_add_prescription');
   };
 
   const saveDoctorConfig = (doctorId: string, config: DoctorOrdonnanceConfig) => {

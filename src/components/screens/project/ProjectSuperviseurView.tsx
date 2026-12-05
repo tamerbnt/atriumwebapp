@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   selectCurrentBranchFromState,
   showToast,
@@ -71,6 +71,7 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 interface ProjectSuperviseurViewProps {
   initialTab?: 'missions' | 'attendance' | 'staffing' | 'expense';
@@ -211,6 +212,20 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
     },
     [setActivePmSubScreen]
   );
+
+  useGuideEnsureTab(
+    ['analytics', 'pm_sup_missions', 'pm_sup_attendance', 'pm_sup_staffing', 'pm_sup_expenses'],
+    ['missions', 'attendance', 'staffing', 'expense'],
+    setActiveTab
+  );
+
+  const prevInitialTabRef = useRef(initialTab);
+  useEffect(() => {
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActivePmSubScreen(initialTab);
+    }
+  }, [initialTab, setActivePmSubScreen]);
 
   const [selectedMissionId, setSelectedMissionId] = useState<string>(pmMissions[0]?.id || '');
 

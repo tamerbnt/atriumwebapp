@@ -18,6 +18,7 @@ import {
   selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { formatMoney } from '../../../utils/rules';
 import { buildRealEstateScfJournalDraft, formatRealEstateSequentialCode } from '../../../utils/realEstateDepth';
 import { useRealEstateData } from './realEstateData';
@@ -617,7 +618,10 @@ export const RealEstateFinanceView: React.FC<any> = () => {
             size="sm"
             data-guide-action="re-quittance"
             onClick={() => {
-              if (leases[0]) setPrintPage(buildReceiptPrintPage(leases[0]));
+              if (leases[0]) {
+                setPrintPage(buildReceiptPrintPage(leases[0]));
+                emitGuideAction('re_issue_receipt');
+              }
             }}
             icon={<Printer size={14} />}
           >

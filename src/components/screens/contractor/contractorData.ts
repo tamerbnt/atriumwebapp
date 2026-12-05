@@ -21,6 +21,7 @@ import {
   ContractorQuickQuote,
 } from '../../../types/index';
 import { useAtriumSelector } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
@@ -1443,6 +1444,7 @@ export const useContractorData = () => {
     const scoped = withBranch(project);
     const snap = cloneSnapshot(scoped);
     setProjects((prev) => [scoped, ...prev]);
+    emitGuideAction('btp_create_project');
     void contractorService.upsertProject(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1542,6 +1544,7 @@ export const useContractorData = () => {
     const scoped = withBranch(item);
     const snap = cloneSnapshot(scoped);
     setBoqItems((prev) => [...prev, scoped]);
+    emitGuideAction('btp_add_boq_item');
     void contractorService.upsertBoqItem(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1641,6 +1644,7 @@ export const useContractorData = () => {
     const scoped = withBranch(log);
     const snap = cloneSnapshot(scoped);
     setDailyLogs((prev) => [scoped, ...prev]);
+    emitGuideAction('btp_add_daily_log');
     void contractorService.upsertDailyLog(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1673,6 +1677,7 @@ export const useContractorData = () => {
     const scoped = withBranch(dgp);
     const snap = cloneSnapshot(scoped);
     setDgps((prev) => [scoped, ...prev]);
+    emitGuideAction('btp_add_situation');
     void contractorService.upsertDgp(scoped).catch(() => {});
 
     registerUndoEntry({

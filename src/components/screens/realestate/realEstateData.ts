@@ -30,6 +30,7 @@ import {
   transitionSaleDealStage,
 } from '../../../utils/realEstateDepth';
 import { useAtriumSelector } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import {
   cloneSnapshot,
@@ -1251,6 +1252,7 @@ export const useRealEstateData = () => {
   );
 
   const addProperty = (prop: RealEstateProperty) => {
+    emitGuideAction('re_add_property');
     void propertiesContract.create(prop, {
       entityLabel: prop.title,
       summary: {
@@ -1290,6 +1292,7 @@ export const useRealEstateData = () => {
     const scoped = withBranch(mandate);
     const snap = cloneSnapshot(scoped);
     setMandates((prev) => [scoped, ...prev]);
+    emitGuideAction('re_create_mandate');
     void realEstateService.upsertMandate(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1389,6 +1392,7 @@ export const useRealEstateData = () => {
     const scoped = withBranch(lease);
     const snap = cloneSnapshot(scoped);
     setLeases((prev) => [scoped, ...prev]);
+    emitGuideAction('re_add_lease');
     void realEstateService.upsertLease(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1488,6 +1492,7 @@ export const useRealEstateData = () => {
     const scoped = withBranch(quittance);
     const snap = cloneSnapshot(scoped);
     setQuittances((prev) => [scoped, ...prev]);
+    emitGuideAction('re_issue_receipt');
     void realEstateService.upsertQuittance(scoped).catch(() => {});
 
     registerUndoEntry({

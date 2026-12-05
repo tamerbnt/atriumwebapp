@@ -409,6 +409,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             {isSessionLocked ? (
               <button
                 type="button"
+                data-guide-action="edu-rollcall-unlock"
                 data-sq="ctl"
                 data-sq-border="solid"
                 onClick={() => setIsPinModalOpen(true)}

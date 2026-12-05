@@ -6,10 +6,20 @@ import type {
   GuideMode,
   GuidePersistedSnapshot,
   GuideRuntimeState,
+  GuideTourStepDef,
 } from './guideTypes';
 import { GUIDE_TOAST_DURATION_MS } from './guidePhysics';
 import { SHARED_TOUR_STEPS } from './tour/sharedTour';
-import { canAccessRoute, type RolePermissionState } from '../utils/routePermissions';
+import {
+  canAccessRoute,
+  getEffectivePermissionContext,
+  type RolePermissionState,
+} from '../utils/routePermissions';
+import {
+  isPhase2_5Enabled,
+  isTasksModuleEnabled,
+  isWebsitesModuleEnabled,
+} from '../config/featureFlags';
 import { normalizeBusinessCategory } from '../utils/staffRules';
 
 export interface GuideScopeContext {
@@ -123,8 +133,49 @@ export function resolveMissionTargetForRole(
   permState: RolePermissionState | null,
   preferredNavId?: string | null
 ): ResolvedMissionTarget | null {
+  const canonicalCategory = normalizeBusinessCategory(category);
+  const roleCtx = permState ? getEffectivePermissionContext(canonicalCategory, permState) : null;
+  const effectiveRole = roleCtx?.normalizedRole || '';
+
+  const isRuntimeActionable = (screen: string): boolean => {
+    if (!permState || !roleCtx) return true;
+    // Real estate role-specific guards enforced in App.tsx
+    if (canonicalCategory === 'real_estate') {
+      if (effectiveRole === 'negociateur' && (screen === 'scheduler' || screen === 'finance')) {
+        return false;
+      }
+      if (
+        effectiveRole === 'gestionnaire_locatif' &&
+        (screen === 'realestate_mandates' || screen === 'shop')
+      ) {
+        return false;
+      }
+      if (
+        effectiveRole === 'notaire_compta' &&
+        (screen === 'registrations' || screen === 'members')
+      ) {
+        return false;
+      }
+    }
+    // Manufacturing magasinier routes shop & finance to MaterialsView without BOM/QC primary actions
+    if (canonicalCategory === 'manufacturing_production' && effectiveRole === 'magasinier') {
+      if (screen === 'shop' || screen === 'finance') return false;
+    }
+    // Auto garage mechanic sees read-only PartsView (canManageCatalogue=false)
+    if (canonicalCategory === 'auto_garage' && effectiveRole === 'mecanicien') {
+      if (screen === 'shop') return false;
+    }
+    // Salon stylist/workshop-tech cannot use Caisse or manage services catalogue on shop
+    if (canonicalCategory === 'appointment_service' && effectiveRole === 'stylist') {
+      if (screen === 'shop') return false;
+    }
+    return true;
+  };
+
   const checkAccess = (screen: string) =>
-    permState ? canAccessRoute(category, permState, screen) : true;
+    permState
+      ? canAccessRoute(canonicalCategory, permState, screen) && isRuntimeActionable(screen)
+      : true;
 
   if (preferredNavId && mission.navIds.includes(preferredNavId)) {
     const ov = mission.navOverrides?.[preferredNavId];
@@ -168,6 +219,34 @@ export function filterMissionsForRole(
   );
 }
 
+export function isTourStepRelevant(
+  step: GuideTourStepDef,
+  category: BusinessCategory | string,
+  permState: RolePermissionState | null,
+  accountId?: string | null
+): boolean {
+  if (!permState) return true;
+  if (step.id === 'website') {
+    return isWebsitesModuleEnabled(accountId) && canAccessRoute(category, permState, 'website');
+  }
+  if (step.id === 'settings_notifications') {
+    const exec = getEffectivePermissionContext(category, permState).isExecutive;
+    return isPhase2_5Enabled() && isTasksModuleEnabled(accountId) && exec;
+  }
+  if (step.id === 'settings_config') {
+    return getEffectivePermissionContext(category, permState).isExecutive;
+  }
+  return true;
+}
+
+export function getVisibleTourSteps(
+  category: BusinessCategory | string,
+  permState: RolePermissionState | null,
+  accountId?: string | null
+): GuideTourStepDef[] {
+  return SHARED_TOUR_STEPS.filter((s) => isTourStepRelevant(s, category, permState, accountId));
+}
+
 type Listener = () => void;
 
 export class GuideController {
@@ -176,6 +255,7 @@ export class GuideController {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private activeMissions: GuideMissionDef[] = [];
   private lastPermState: RolePermissionState | null = null;
+  private lastAccountId: string | null | undefined = null;
   private tabReqNonce = 0;
   private navCallback: ((screen: string) => void) | null = null;
   private settingsTabCallback: ((tab: string) => void) | null = null;
@@ -235,6 +315,7 @@ export class GuideController {
 
   syncContext(scope: GuideScopeContext, autoStartIfFirstRun: boolean): void {
     this.lastPermState = scope.permState;
+    this.lastAccountId = scope.accountId;
     const canonicalCat = normalizeBusinessCategory(scope.category) as BusinessCategory;
     const nextKey = buildGuideStorageKey({
       accountId: scope.accountId,
@@ -306,8 +387,28 @@ export class GuideController {
     writePersistedSnapshot(this.scopeKey, next);
   }
 
+  private findNextRelevantStepIndex(fromIndex: number): number {
+    for (let i = Math.max(0, fromIndex); i < SHARED_TOUR_STEPS.length; i++) {
+      if (
+        isTourStepRelevant(
+          SHARED_TOUR_STEPS[i],
+          this.state.category,
+          this.lastPermState,
+          this.lastAccountId
+        )
+      ) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   startTour(stepIndex = 0): void {
-    const clamped = Math.max(0, Math.min(stepIndex, SHARED_TOUR_STEPS.length - 1));
+    const resolvedIdx = this.findNextRelevantStepIndex(stepIndex);
+    const clamped =
+      resolvedIdx >= 0
+        ? resolvedIdx
+        : Math.max(0, Math.min(stepIndex, SHARED_TOUR_STEPS.length - 1));
     const step = SHARED_TOUR_STEPS[clamped];
     if (step?.ensureScreen === 'home') {
       this.ensureHomeCallback?.();
@@ -353,11 +454,11 @@ export class GuideController {
 
   advanceTour(): void {
     if (this.state.mode !== 'tour') return;
-    if (this.state.stepIndex >= SHARED_TOUR_STEPS.length - 1) {
+    const nextIdx = this.findNextRelevantStepIndex(this.state.stepIndex + 1);
+    if (nextIdx < 0) {
       this.finishTourToExplore();
       return;
     }
-    const nextIdx = this.state.stepIndex + 1;
     const nextStep = SHARED_TOUR_STEPS[nextIdx];
     if (nextStep?.ensureScreen === 'home') {
       this.ensureHomeCallback?.();

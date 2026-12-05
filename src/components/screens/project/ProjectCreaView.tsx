@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -172,10 +172,18 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
   );
 
   useGuideEnsureTab(
-    ['registrations'],
+    ['registrations', 'pm_crea_kanban', 'pm_crea_production', 'pm_crea_upload', 'pm_crea_briefs'],
     ['demandes', 'kanban', 'production', 'upload', 'briefs'],
     setActiveTab
   );
+
+  const prevInitialTabRef = useRef(initialTab);
+  useEffect(() => {
+    if (initialTab && prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActivePmSubScreen(initialTab);
+    }
+  }, [initialTab, setActivePmSubScreen]);
 
   const [selectedProjectId, setSelectedProjectId] = useState(pmProjects[0]?.id || '');
   const [selectedOrderId, setSelectedOrderId] = useState('');
@@ -834,12 +842,16 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             ? 'الموجزات'
             : 'Briefs'
         }
-        primaryAction={{
-          label: isAr ? 'إيداع BAT' : isEn ? 'Upload Proof' : 'Déposer un BAT',
-          icon: <UploadCloud size={15} />,
-          onClick: () => setActiveTab('upload'),
-          dataAction: 'upload-bat',
-        }}
+        primaryAction={
+          activeTab !== 'upload'
+            ? {
+                label: isAr ? 'إيداع BAT' : isEn ? 'Upload Proof' : 'Déposer un BAT',
+                icon: <UploadCloud size={15} />,
+                onClick: () => setActiveTab('upload'),
+                dataAction: 'nav-upload-bat',
+              }
+            : undefined
+        }
       />
 
       <BeadTabs
@@ -1476,6 +1488,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 type="submit"
                 variant="primary"
                 size="md"
+                data-guide-action="upload-bat"
                 className="w-full justify-center"
                 disabled={
                   !batFile ||

@@ -4266,11 +4266,12 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   position: fixed;
   top: 0;
   left: 0;
-  width: clamp(360px, 44vw, 680px);
+  direction: ltr;
+  width: clamp(500px, 53vw, 760px);
   max-width: calc(100vw - 40px);
   max-height: calc(100vh - 40px);
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(220px, 0.95fr);
+  grid-template-columns: minmax(0, 1.04fr) minmax(240px, 0.96fr);
   padding: 0;
   box-sizing: border-box;
   background: var(--atr-card, #FBF8F5);
@@ -4304,6 +4305,7 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
 
 .atrium-guide-content {
   grid-column: 1;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   padding: clamp(18px, 2.4vh, 26px) clamp(20px, 2.2vw, 28px) clamp(16px, 2vh, 22px);
@@ -4504,20 +4506,21 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
 
 .atrium-guide-art {
   grid-column: 2;
-  min-height: clamp(220px, 32vh, 360px);
+  grid-row: 1;
+  min-height: clamp(260px, 34vh, 380px);
   background: #100D0B;
   display: block;
   overflow: hidden;
   padding: 0;
   margin: 0;
   position: relative;
-  border-inline-start: 1px solid var(--atr-line, rgba(23, 19, 15, 0.08));
+  border-left: 1px solid var(--atr-line, rgba(23, 19, 15, 0.08));
 }
 
 [data-theme='dark'] .atrium-guide-art,
 [data-atrium-theme='dark'] .atrium-guide-art,
 .dark .atrium-guide-art {
-  border-inline-start-color: rgba(255, 255, 255, 0.08);
+  border-left-color: rgba(255, 255, 255, 0.08);
 }
 
 .atrium-guide-art svg {
@@ -4552,31 +4555,31 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
 
 @media (max-width: 1079px) and (min-width: 768px) {
   .atrium-guide-card {
-    width: clamp(340px, 48vw, 520px);
-    max-height: min(62vh, 460px);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(104px, 16vh, 140px) minmax(0, 1fr);
+    width: clamp(460px, 60vw, 620px);
+    max-height: min(68vh, 420px);
+    grid-template-columns: minmax(0, 1.12fr) minmax(175px, 0.88fr);
+    grid-template-rows: auto;
     border-radius: var(--r-card, 20px);
-  }
-
-  .atrium-guide-art {
-    grid-column: 1;
-    grid-row: 1;
-    min-height: 0;
-    height: 100%;
-    border-inline-start: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .atrium-guide-content {
     grid-column: 1;
-    grid-row: 2;
-    max-height: none;
+    grid-row: 1;
+    max-height: min(68vh, 420px);
     padding: 16px 20px 18px;
   }
 
+  .atrium-guide-art {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: clamp(210px, 28vh, 300px);
+    height: 100%;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 0;
+  }
+
   .atrium-guide-title {
-    font-size: clamp(24px, 3vw, 30px);
+    font-size: clamp(22px, 2.8vw, 28px);
   }
 }
 
@@ -4590,6 +4593,7 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   }
 
   .atrium-guide-content {
+    max-height: calc(100vh - 28px);
     padding: 16px 20px 16px;
   }
 
@@ -4623,29 +4627,29 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   .atrium-guide-card {
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
-    max-height: min(46vh, 360px);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(84px, 14vh, 118px) minmax(0, 1fr);
+    max-height: min(50vh, 360px);
+    grid-template-columns: minmax(0, 1.15fr) minmax(136px, 0.85fr);
+    grid-template-rows: auto;
     border-radius: var(--r-card, 16px);
-  }
-
-  .atrium-guide-art {
-    grid-column: 1;
-    grid-row: 1;
-    min-height: 0;
-    height: 100%;
-    border-inline-start: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .atrium-guide-content {
     grid-column: 1;
-    grid-row: 2;
-    max-height: none;
+    grid-row: 1;
+    max-height: min(50vh, 360px);
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px 16px 14px;
+    padding: 14px 16px;
+  }
+
+  .atrium-guide-art {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 160px;
+    height: 100%;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 0;
   }
 
   .atrium-guide-headrow {
@@ -4654,11 +4658,11 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   }
 
   .atrium-guide-title {
-    font-size: 26px;
+    font-size: 24px;
     margin-bottom: 6px;
   }
   [dir='rtl'] .atrium-guide-title {
-    font-size: 24px;
+    font-size: 22px;
   }
   .atrium-guide-body {
     font-size: 13.5px;
@@ -4676,6 +4680,31 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   }
   .atrium-guide-pips {
     margin-top: 10px;
+  }
+}
+
+@media (max-width: 499px) {
+  .atrium-guide-card {
+    max-height: min(58vh, 410px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) clamp(68px, 11vh, 88px);
+  }
+
+  .atrium-guide-content {
+    grid-column: 1;
+    grid-row: 1;
+    max-height: none;
+    padding: 12px 16px 12px;
+  }
+
+  .atrium-guide-art {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+    height: 100%;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 0;
   }
 }
 

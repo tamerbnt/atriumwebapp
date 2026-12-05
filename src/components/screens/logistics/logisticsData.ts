@@ -21,6 +21,7 @@ import {
 import { computeAlgerianFiscalStamp, calculateCcpKey } from '../../../utils/logisticsRules';
 import { validateRemittanceCcpBatch, buildMerchantFeeInvoiceSummary } from '../../../utils/logisticsDepth';
 import { useAtriumSelector } from '../../../services/store';
+import { emitGuideAction } from '../../../guide/guideStore';
 import { useIdlePersist } from '../../../hooks/useIdlePersist';
 import type { Dispatch, SetStateAction } from 'react';
 import {
@@ -1049,6 +1050,7 @@ export const useLogisticsData = () => {
   );
 
   const addShipment = (shipment: LogisticsShipment) => {
+    emitGuideAction('log_create_parcel');
     void shipmentsContract.create(shipment, {
       entityLabel: shipment.trackingCode,
       summary: {
@@ -1194,6 +1196,7 @@ export const useLogisticsData = () => {
     const scoped = withBranch(manifest);
     const snap = cloneSnapshot(scoped);
     setManifests((prev) => [scoped, ...prev]);
+    emitGuideAction('log_dispatch_run');
     void logisticsService.upsertManifest(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1293,6 +1296,7 @@ export const useLogisticsData = () => {
     const scoped = withBranch(discharge);
     const snap = cloneSnapshot(scoped);
     setDischarges((prev) => [scoped, ...prev]);
+    emitGuideAction('log_settle_payout');
     void logisticsService.upsertDischarge(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1325,6 +1329,7 @@ export const useLogisticsData = () => {
     const scoped = withBranch(remittance);
     const snap = cloneSnapshot(scoped);
     setRemittances((prev) => [scoped, ...prev]);
+    emitGuideAction('log_settle_payout');
     void logisticsService.upsertRemittance(scoped).catch(() => {});
 
     registerUndoEntry({
@@ -1433,6 +1438,7 @@ export const useLogisticsData = () => {
       occurredAt: new Date().toISOString(),
     });
     setParcelEvents((prev) => [record, ...prev]);
+    emitGuideAction('log_scan_parcel');
     void logisticsService.upsertParcelEvent(record, depthCtx).catch(() => {});
     return record;
   };
@@ -1481,6 +1487,7 @@ export const useLogisticsData = () => {
       createdAt: new Date().toISOString(),
     });
     setDriverPayouts((prev) => [payout, ...prev]);
+    emitGuideAction('log_settle_payout');
     void logisticsService.upsertDriverPayout(payout, depthCtx).catch(() => {});
     return payout;
   };

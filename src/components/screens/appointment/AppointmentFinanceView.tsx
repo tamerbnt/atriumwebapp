@@ -490,6 +490,15 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           label: isAr ? 'اعتماد العمولات' : isEn ? 'Approve Pending' : 'Valider les Commissions',
           icon: <CheckCircle2 size={15} />,
           dataAction: 'finance-entry',
+          disabled: metrics.pendingCount === 0,
+          tooltip:
+            metrics.pendingCount === 0
+              ? isAr
+                ? 'لا توجد عمولات قيد الانتظار'
+                : isEn
+                ? 'No pending commissions to approve'
+                : 'Aucune commission en attente'
+              : undefined,
           onClick: () => {
             const pending = stylistPayouts.filter((p) => p.status === 'Pending');
             if (pending.length === 0) return;

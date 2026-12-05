@@ -61,6 +61,7 @@ import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons'
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
@@ -139,6 +140,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   } = useContractorData();
 
   const [activeSection, setActiveSection] = useState<'logs' | 'concrete' | 'equipment' | 'hse' | 'materials' | 'payroll'>('logs');
+  useGuideEnsureTab(['scheduler'], ['logs', 'concrete', 'equipment', 'hse', 'materials', 'payroll'], setActiveSection);
   const sectionTransition = useTabTransition(activeSection, { kind: 'bead' });
   const displaySection = sectionTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');

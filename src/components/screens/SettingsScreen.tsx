@@ -834,10 +834,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {displayTab === 'preferences' && (
         <>
       {/* Row 1: Language & Regional Localization */}
-      <div className="sq-elev-card">
+      <div data-guide-target="settings-lang-theme" className="sq-elev-card">
         <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
           <div
-            data-guide-target="settings-lang-theme"
             className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s3,12px)]"
           >
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
@@ -1303,7 +1302,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
 
           {/* Motion & Animations + Sound Feedback */}
-          <div className="flex flex-col gap-[var(--card-gap,12px)]">
+          <div data-guide-target="settings-motion-sound" className="flex flex-col gap-[var(--card-gap,12px)]">
           {/* Motion & Animations Tier */}
           <div className="sq-elev-card">
             <div
@@ -1312,7 +1311,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               className="flex flex-col gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt"
             >
               <div
-                data-guide-target="settings-motion-sound"
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
               >
                 <div className="flex items-center gap-[var(--card-head-gap,12px)]">
