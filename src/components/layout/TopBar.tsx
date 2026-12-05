@@ -112,11 +112,16 @@ import { isSupabaseConfigured as checkSupabaseConfigured } from '../../lib/supab
 import { LiveButton, LiveIconButton } from '../ui/live';
 import { canAccessRoute } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
+import {
+  TopBarSearchDropdown,
+  type TopBarSearchDropdownHandle,
+} from './TopBarSearchDropdown';
 
 interface TopBarProps {
   onOpenVoucherModal: () => void;
   onToggleMobileMenu?: () => void;
-  onOpenCommandPalette?: () => void;
+  onOpenCommandPalette?: (initialQuery?: string) => void;
+  onOpenMemberModal?: (memberId?: string) => void;
 }
 
 const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = React.memo(
@@ -202,6 +207,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   onOpenVoucherModal,
   onToggleMobileMenu,
   onOpenCommandPalette,
+  onOpenMemberModal,
 }) => {
   const { t } = useTranslation();
   const {
@@ -304,6 +310,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
   const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
 
@@ -320,6 +327,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
   useEffect(() => {
     if (isFocusMode) {
       setNotificationsOpen(false);
+      setSearchOpen(false);
+      setUserMenuOpen(false);
     }
   }, [isFocusMode]);
 
@@ -335,6 +344,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const userButtonRef = useRef<HTMLButtonElement>(null);
   const networkMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+  const seekContainerRef = useRef<HTMLDivElement | null>(null);
+  const searchDropdownRef = useRef<TopBarSearchDropdownHandle | null>(null);
 
   // Exclusive toggle handlers: opening one closes all other dropdowns
   const toggleUserMenu = (e?: React.MouseEvent) => {
@@ -344,6 +355,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (next) {
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
+        setSearchOpen(false);
       }
       return next;
     });
@@ -356,6 +368,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (next) {
         setUserMenuOpen(false);
         setNotificationsOpen(false);
+        setSearchOpen(false);
       }
       return next;
     });
@@ -368,6 +381,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (next) {
         setUserMenuOpen(false);
         setNetworkMenuOpen(false);
+        setSearchOpen(false);
       }
       return next;
     });
@@ -423,6 +437,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     setUserMenuOpen(false);
     setNetworkMenuOpen(false);
     setNotificationsOpen(false);
+    setSearchOpen(false);
   }, [activeScreen]);
 
   const isFreelance = currentBusiness?.category === 'freelance_solo';
@@ -1075,21 +1090,88 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
       {/* Right Controls */}
       <div className="flex items-center gap-[var(--top-gap,8px)] shrink-0 relative z-[2]">
-        {/* Expanding Search Lens / Command Palette Trigger */}
+        {/* Expanding Search Lens / Inline Contextual Dropdown & Command Palette Trigger */}
         {onOpenCommandPalette && (
-          <Seek
-            value={topBarSearch}
-            onChange={setTopBarSearch}
-            placeholder={language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...'}
-            openWidth={260}
-            shutSize={40}
-            shape="squircle"
-            squircleSize="bar-ctl"
-            variant="ghost"
-            onSearch={() => {
-              onOpenCommandPalette();
-            }}
-          />
+          <>
+            <Seek
+              value={topBarSearch}
+              onChange={(val) => {
+                setTopBarSearch(val);
+                if (!searchOpen) {
+                  setNotificationsOpen(false);
+                  setUserMenuOpen(false);
+                  setNetworkMenuOpen(false);
+                  setSearchOpen(true);
+                }
+              }}
+              placeholder={language === 'ar' ? 'بحث...' : language === 'fr' ? 'Rechercher...' : 'Search...'}
+              openWidth={260}
+              shutSize={40}
+              shape="squircle"
+              squircleSize="bar-ctl"
+              variant="ghost"
+              containerRefExternal={seekContainerRef}
+              outsideIgnoreSelector='[data-atr-search-dropdown="true"]'
+              ariaControls="topbar-search-listbox"
+              ariaExpanded={searchOpen}
+              ariaHasPopup="listbox"
+              ariaActiveDescendant={
+                searchOpen ? searchDropdownRef.current?.getActiveOptionId() : undefined
+              }
+              onFocusChange={(focused) => {
+                if (focused) {
+                  setNotificationsOpen(false);
+                  setUserMenuOpen(false);
+                  setNetworkMenuOpen(false);
+                  setSearchOpen(true);
+                } else {
+                  setSearchOpen(false);
+                }
+              }}
+              onArrowNavigate={(delta) => {
+                if (!searchOpen) {
+                  setNotificationsOpen(false);
+                  setUserMenuOpen(false);
+                  setNetworkMenuOpen(false);
+                  setSearchOpen(true);
+                }
+                searchDropdownRef.current?.moveSelection(delta);
+              }}
+              onEnterKey={(e) => {
+                if (searchOpen && searchDropdownRef.current?.activateSelected(e.shiftKey)) {
+                  return true;
+                }
+                return false;
+              }}
+              onEscapeKey={() => {
+                if (searchOpen && topBarSearch.trim().length > 0) {
+                  setSearchOpen(false);
+                  return true;
+                }
+                setSearchOpen(false);
+                return false;
+              }}
+              onSearch={(val) => {
+                setSearchOpen(false);
+                onOpenCommandPalette(val);
+              }}
+            />
+            <TopBarSearchDropdown
+              ref={searchDropdownRef}
+              isOpen={searchOpen}
+              query={topBarSearch}
+              anchorRef={seekContainerRef}
+              listboxId="topbar-search-listbox"
+              onClose={() => setSearchOpen(false)}
+              onOpenCommandPalette={(q) => {
+                setSearchOpen(false);
+                onOpenCommandPalette(q);
+              }}
+              onOpenVoucherModal={onOpenVoucherModal}
+              onOpenMemberModal={onOpenMemberModal}
+              onAfterSelect={() => setTopBarSearch('')}
+            />
+          </>
         )}
 
         {/* Focus Mode / Collapse Header Button */}
@@ -1168,8 +1250,17 @@ const TopBarInner: React.FC<TopBarProps> = ({
         </div>
 
         {/* User Identity Menu using Atrium Menu with liquid blooming panel */}
-        <div className="relative">
+        <div ref={userMenuRef} className="relative">
           <Menu
+            open={userMenuOpen}
+            onOpenChange={(open) => {
+              setUserMenuOpen(open);
+              if (open) {
+                setNotificationsOpen(false);
+                setNetworkMenuOpen(false);
+                setSearchOpen(false);
+              }
+            }}
             placement="bottom-end"
             aria-label="Account menu"
             items={[

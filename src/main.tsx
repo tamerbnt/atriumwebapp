@@ -5,14 +5,14 @@ import '@fontsource/space-grotesk/400.css';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/600.css';
 import './index.css';
-import { configureMotion } from '@/atrium/core';
+import { initUnifiedMotionFromStorage } from './utils/motionCoordinator';
 import { initFluidScrollbar } from './utils/fluidScrollbar';
 import { initSquircleEngine } from './utils/squircle';
 import { ensureModalTriggerTracking } from './components/ui/kinetic/kineticModalTrigger';
 import { loadLocale } from './utils/i18n';
 import { getResolvedInitialLanguage } from './services/store';
 
-configureMotion({ tier: 'auto' });
+initUnifiedMotionFromStorage();
 initFluidScrollbar();
 initSquircleEngine();
 ensureModalTriggerTracking();

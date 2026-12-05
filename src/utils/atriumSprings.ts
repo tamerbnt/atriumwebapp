@@ -32,6 +32,8 @@ class MotionSettings {
   private listeners = new Set<() => void>();
   private initialized = false;
 
+  private explicitlyConfigured = false;
+
   constructor() {
     if (isClient) {
       this.init();
@@ -56,9 +58,11 @@ class MotionSettings {
       }
     }
 
-    const mem = (navigator as any).deviceMemory;
-    if (typeof mem === 'number' && mem <= 2 && this.tier === 'full') {
-      this.tier = 'lite';
+    if (!this.explicitlyConfigured) {
+      const mem = (navigator as any).deviceMemory;
+      if (typeof mem === 'number' && mem <= 2 && this.tier === 'full') {
+        this.tier = 'lite';
+      }
     }
     this.notify();
   }
@@ -70,6 +74,27 @@ class MotionSettings {
 
   get isInstant() {
     return this.tier === 'off';
+  }
+
+  configure(cfg: { tier?: MotionTier | 'auto'; respectReducedMotion?: boolean }) {
+    this.explicitlyConfigured = true;
+    if (!this.initialized && isClient) this.init();
+    if (cfg.respectReducedMotion !== undefined) {
+      this.respectReduced = cfg.respectReducedMotion;
+    }
+    if (cfg.tier !== undefined) {
+      if (cfg.tier === 'auto') {
+        this.auto = true;
+        this.tier = 'full';
+      } else {
+        this.auto = false;
+        this.tier = cfg.tier;
+      }
+    }
+    if (this.tier === 'off' && globalEngine) {
+      globalEngine.snapAll();
+    }
+    this.notify();
   }
 
   zeta(z: number): number {
@@ -229,6 +254,20 @@ class AnimationEngine {
   sleep(body: SpringBody) {
     this.awake.delete(body);
     body.onSleep?.();
+  }
+
+  snapAll() {
+    for (const body of Array.from(this.awake)) {
+      try {
+        body.snap();
+        body.render();
+        this.sleep(body);
+      } catch (err) {
+        this.awake.delete(body);
+        console.error('[Atrium Live Controls] Spring snap error:', err);
+      }
+    }
+    this.idle();
   }
 
   private idle() {
@@ -953,7 +992,7 @@ function getMicroController(el: Element, mode: 'scale' | 'rotate'): MicroSpringC
  * Pops badge scale on count increment
  */
 export function popBadge(el: Element, delta = 14) {
-  if (Motion.isReduced) return;
+  if (Motion.isReduced || Motion.isInstant || Motion.tier !== 'full') return;
   const c = getMicroController(el, 'scale');
   c.s.v += delta;
   wakeBody(c);
@@ -963,7 +1002,7 @@ export function popBadge(el: Element, delta = 14) {
  * Rotates an icon 360 degrees on angular spring
  */
 export function spinIcon(el: Element, deg = 360) {
-  if (Motion.isReduced) return;
+  if (Motion.isReduced || Motion.isInstant || Motion.tier !== 'full') return;
   const c = getMicroController(el, 'rotate');
   c.s.t += deg;
   wakeBody(c);

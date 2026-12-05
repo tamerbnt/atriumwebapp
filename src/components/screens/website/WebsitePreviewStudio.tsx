@@ -253,7 +253,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
     triggerFeedback(
       previewLang === 'ar' ? `تم اختيار: ${title}` : `Sélectionné : ${title}`
     );
-    requestFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    requestFormRef.current?.scrollIntoView({ behavior: motion.instant ? 'auto' : 'smooth', block: 'nearest' });
   };
 
   const surfaceBgClass =
@@ -529,7 +529,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                 <button
                   type="button"
                   onClick={() => {
-                    requestFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    requestFormRef.current?.scrollIntoView({ behavior: motion.instant ? 'auto' : 'smooth', block: 'nearest' });
                     triggerFeedback(
                       previewLang === 'ar'
                         ? `${totalSelectedQty} عناصر في الطلب`
@@ -604,7 +604,7 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                   <button
                     type="button"
                     onClick={() => {
-                      requestFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      requestFormRef.current?.scrollIntoView({ behavior: motion.instant ? 'auto' : 'smooth', block: 'nearest' });
                       triggerFeedback(ctaLabel);
                     }}
                     className="h-10 px-4 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-2 shadow-sm cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"

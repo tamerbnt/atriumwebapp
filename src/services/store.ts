@@ -7,6 +7,7 @@ import {
   AppointmentStatus,
   AppTheme,
   AppDensity,
+  AppMotionTier,
   Business,
   BusinessCategory,
   Branch,
@@ -596,6 +597,16 @@ import {
   prepareDepositReceiptPrint,
 } from '../utils/step5Actions';
 import { registerScanLookupEntries } from './scanBus';
+import {
+  applyUnifiedMotionTier,
+  clearUserMotionOverride,
+  getNextMotionTier,
+  normalizeMotionTier,
+  readUserMotionOverride,
+  resolveEffectiveMotionTier,
+  writeCachedWorkspaceMotionDefault,
+  writeUserMotionOverride,
+} from '../utils/motionCoordinator';
 import { dzdToCentimes, centimesToDzd } from '../utils/money';
 import {
   calculateUnifiedDocumentTotals,
@@ -897,7 +908,7 @@ export type ActiveScreen =
 
 export type SupabaseStatus = 'connected' | 'connecting' | 'offline' | 'unconfigured';
 
-interface AppState {
+export interface AppState {
   storageVersion: number;
   account: Account;
   subscription: AccountSubscription;
@@ -908,6 +919,7 @@ interface AppState {
   activeScreen: ActiveScreen;
   theme: AppTheme;
   density: AppDensity;
+  motionTier: AppMotionTier;
   language: SupportedLanguage;
   isLanguageAuto: boolean;
   members: Member[];
@@ -1214,6 +1226,7 @@ const DEFAULT_STATE: AppState = {
   activeScreen: 'home',
   theme: 'light',
   density: (typeof localStorage !== 'undefined' && (localStorage.getItem('atrium_density') === 'compact' || localStorage.getItem('atrium_density') === 'comfortable')) ? (localStorage.getItem('atrium_density') as AppDensity) : 'default',
+  motionTier: resolveEffectiveMotionTier({}),
   language: initialLangConfig.language,
   isLanguageAuto: initialLangConfig.isAuto,
   members: INITIAL_MEMBERS,
@@ -1626,11 +1639,25 @@ let globalState: AppState = backfillTraceability((() => {
           return isSalonMember ? normalizeSalonMemberRecord(m) : m;
         });
 
+        const loadedBizCfg = parsed.businessConfigs?.[currentBusinessId];
+        const loadedWsMotionDefault =
+          normalizeMotionTier(loadedBizCfg?.defaultMotionTier) ??
+          normalizeMotionTier(loadedBizCfg?.categorySettings?.defaultMotionTier);
+        if (loadedWsMotionDefault) {
+          writeCachedWorkspaceMotionDefault(currentBusinessId, loadedWsMotionDefault);
+        }
+        const resolvedMotionTier = resolveEffectiveMotionTier({
+          userId: parsed.currentUser?.id || parsed.account?.id || null,
+          businessId: currentBusinessId,
+          workspaceDefault: loadedWsMotionDefault,
+        });
+
         return {
           ...DEFAULT_STATE,
           ...parsed,
           storageVersion: ATRIUM_STORAGE_VERSION,
           density: parsed.density === 'compact' || parsed.density === 'comfortable' ? parsed.density : DEFAULT_STATE.density,
+          motionTier: resolvedMotionTier,
           language: effectiveLanguage,
           isLanguageAuto: effectiveIsAuto,
           businesses,
@@ -2075,6 +2102,7 @@ if (typeof window !== 'undefined') {
                 ...globalState,
                 ...sanitized,
               });
+              syncResolvedMotionTierFromGlobalState();
               lastPersistedSnapshot = globalState;
               hasPendingPersist = false;
               notify(false, true);
@@ -3444,6 +3472,89 @@ export function setDensityAction(density: AppDensity) {
   notify();
 }
 
+function getCurrentWorkspaceMotionDefaultFromState(state: AppState): AppMotionTier | null {
+  const cfg = state.businessConfigs?.[state.currentBusinessId];
+  return (
+    normalizeMotionTier(cfg?.defaultMotionTier) ??
+    normalizeMotionTier((cfg?.categorySettings as any)?.defaultMotionTier) ??
+    null
+  );
+}
+
+function syncResolvedMotionTierFromGlobalState(cloudMeta?: {
+  tier?: AppMotionTier | null;
+  updatedAt?: number | null;
+}): AppMotionTier {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const businessId = globalState.currentBusinessId;
+  const workspaceDefault = getCurrentWorkspaceMotionDefaultFromState(globalState);
+  writeCachedWorkspaceMotionDefault(businessId, workspaceDefault);
+
+  const cloudTier = normalizeMotionTier(cloudMeta?.tier);
+  const cloudStamp = typeof cloudMeta?.updatedAt === 'number' ? cloudMeta.updatedAt : 0;
+  if (cloudTier && !staffId) {
+    const existingLocal = readUserMotionOverride({ userId });
+    if (!existingLocal || cloudStamp > existingLocal.updatedAt) {
+      writeUserMotionOverride(cloudTier, {
+        userId,
+        updatedAt: cloudStamp || Date.now(),
+      });
+    }
+  }
+
+  const resolved = resolveEffectiveMotionTier({
+    staffId,
+    userId,
+    businessId,
+    workspaceDefault,
+    cloudMetadataTier: cloudTier,
+    cloudUpdatedAt: cloudStamp,
+  });
+
+  if (globalState.motionTier !== resolved) {
+    globalState = { ...globalState, motionTier: resolved };
+  }
+  applyUnifiedMotionTier(resolved);
+  return resolved;
+}
+
+export function setMotionTierAction(
+  tier: AppMotionTier,
+  options?: { syncCloud?: boolean }
+) {
+  const normalized = normalizeMotionTier(tier) ?? 'full';
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const now = Date.now();
+
+  writeUserMotionOverride(normalized, { staffId, userId, updatedAt: now });
+  globalState = { ...globalState, motionTier: normalized };
+  applyUnifiedMotionTier(normalized);
+  notify(true);
+
+  if (options?.syncCloud !== false && !staffId && isSupabaseConfigured()) {
+    void authService.updateUserMotionPreference(normalized, now);
+  }
+}
+
+export function clearPersonalMotionOverrideAction() {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  clearUserMotionOverride({ staffId, userId });
+  syncResolvedMotionTierFromGlobalState();
+  notify(true);
+  if (!staffId && isSupabaseConfigured()) {
+    void authService.updateUserMotionPreference(null, Date.now());
+  }
+}
+
+export function cycleMotionTierAction(): AppMotionTier {
+  const next = getNextMotionTier(globalState.motionTier || 'full');
+  setMotionTierAction(next);
+  return next;
+}
+
 export function setScreenAction(activeScreen: ActiveScreen) {
   const currentBusiness = selectCurrentBusinessFromState(globalState);
   const effectiveScreen = resolveSemanticRoute(
@@ -3606,6 +3717,7 @@ export function setActingStaffSessionAction(session: ActingStaffSession | null) 
     ...globalState,
     actingStaffSession: session,
   };
+  syncResolvedMotionTierFromGlobalState();
   notify();
 }
 
@@ -3614,6 +3726,7 @@ export function clearActingStaffSessionAction() {
     ...globalState,
     actingStaffSession: null,
   };
+  syncResolvedMotionTierFromGlobalState();
   notify();
 }
 
@@ -4002,6 +4115,7 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
     isDetailOpen: false,
   };
   applyFacilityAccentCssVars(targetBusiness?.category, globalState.theme);
+  syncResolvedMotionTierFromGlobalState();
   ensureBranchSubscription(targetBranchId);
   notify();
 
@@ -6649,6 +6763,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       const mergedState = { ...globalState, ...updates };
       const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
       globalState = { ...mergedState, ...postDeletePatch };
+      syncResolvedMotionTierFromGlobalState();
       notify();
 
       if (activeCategory === 'pos_inventory' && globalState.networkMode !== 'offline') {
@@ -6804,6 +6919,11 @@ export function useAtriumStoreLifecycle() {
           },
           isAuthenticated: true,
         };
+        const metaMotionTier = normalizeMotionTier(session.user.user_metadata?.motion_tier);
+        const metaMotionUpdatedAt = Number(session.user.user_metadata?.motion_tier_updated_at || 0);
+        syncResolvedMotionTierFromGlobalState(
+          metaMotionTier ? { tier: metaMotionTier, updatedAt: metaMotionUpdatedAt } : undefined
+        );
         notify();
 
         const isDuplicateInitialSession =
@@ -7909,6 +8029,7 @@ if (typeof document !== 'undefined') {
     selectCurrentBusinessFromState(globalState)?.category,
     globalState.theme
   );
+  syncResolvedMotionTierFromGlobalState();
 }
 
 
@@ -7917,6 +8038,9 @@ function createAtriumActions() {
   const setScreen = setScreenAction;
   const setTheme = setThemeAction;
   const setDensity = setDensityAction;
+  const setMotionTier = setMotionTierAction;
+  const clearPersonalMotionOverride = clearPersonalMotionOverrideAction;
+  const cycleMotionTier = cycleMotionTierAction;
   const setLanguage = setLanguageAction;
   const setSystemDefaultLanguage = setSystemDefaultLanguageAction;
   const switchFacility = switchFacilityAction;
@@ -24179,9 +24303,11 @@ function createAtriumActions() {
       language: globalState.language,
       theme: globalState.theme,
       density: globalState.density,
+      motionTier: globalState.motionTier,
       currentUser: globalState.currentUser,
       toasts: globalState.toasts,
     };
+    applyUnifiedMotionTier(globalState.motionTier);
     notify();
     const afterSnapshot = cloneSnapshot(globalState);
     registerUndoEntry({
@@ -27529,6 +27655,9 @@ function createAtriumActions() {
       categorySettings: {
         ...current.categorySettings,
         ...(patch.categorySettings || {}),
+        ...('defaultMotionTier' in patch
+          ? { defaultMotionTier: patch.defaultMotionTier ?? undefined }
+          : {}),
       },
       setupState: {
         ...current.setupState,
@@ -27543,7 +27672,10 @@ function createAtriumActions() {
         [biz.id]: nextConfig,
       },
     };
-    notify();
+    if ('defaultMotionTier' in patch) {
+      syncResolvedMotionTierFromGlobalState();
+    }
+    notify(true);
     if (isSupabaseConfigured()) {
       configService.upsertBusinessConfig(nextConfig).catch((err) => {
         console.warn('[store] Failed to sync business configuration:', err);
@@ -35097,6 +35229,17 @@ function createAtriumActions() {
     clearSettingsFocusSection: clearSettingsFocusSectionAction,
     updateBusinessIdentity: updateBusinessIdentityAction,
     updateBusinessConfig: updateBusinessConfigAction,
+    setWorkspaceDefaultMotionTier: (tier: AppMotionTier | null) => {
+      const updated = updateBusinessConfigAction({ defaultMotionTier: tier });
+      if (updated) {
+        syncResolvedMotionTierFromGlobalState();
+        notify(true);
+      }
+      return updated;
+    },
+    setMotionTier,
+    clearPersonalMotionOverride,
+    cycleMotionTier,
     updateBusinessSize: updateBusinessSizeAction,
     applyTradePreset: applyTradePresetAction,
     dismissSetupBanner: dismissSetupBannerAction,
@@ -35451,6 +35594,14 @@ export function useAtriumStore() {
     activeScreen: state.activeScreen,
     theme: state.theme,
     density: state.density || 'default',
+    motionTier: state.motionTier || 'full',
+    workspaceDefaultMotionTier: getCurrentWorkspaceMotionDefaultFromState(state),
+    hasPersonalMotionOverride: Boolean(
+      readUserMotionOverride({
+        staffId: state.actingStaffSession?.staffId || null,
+        userId: state.currentUser?.id || state.account?.id || null,
+      })
+    ),
     language: state.language,
     isLanguageAuto: state.isLanguageAuto,
     terminology,

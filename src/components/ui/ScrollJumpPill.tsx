@@ -159,19 +159,20 @@ export const ScrollJumpPill: React.FC<ScrollJumpPillProps> = React.memo(({
   const handleScrollJump = () => {
     const container = getContainer();
     if (!container) return;
+    const scrollBehavior: ScrollBehavior = motion.instant ? 'auto' : 'smooth';
 
     if (direction === 'down') {
       const scrollHeight = container === document.documentElement ? document.body.scrollHeight : container.scrollHeight;
       if (container === document.documentElement) {
-        window.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+        window.scrollTo({ top: scrollHeight, behavior: scrollBehavior });
       } else {
-        container.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+        container.scrollTo({ top: scrollHeight, behavior: scrollBehavior });
       }
     } else {
       if (container === document.documentElement) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: scrollBehavior });
       } else {
-        container.scrollTo({ top: 0, behavior: 'smooth' });
+        container.scrollTo({ top: 0, behavior: scrollBehavior });
       }
     }
   };

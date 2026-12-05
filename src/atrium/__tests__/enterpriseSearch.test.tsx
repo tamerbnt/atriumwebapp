@@ -107,9 +107,9 @@ describe('Enterprise Contextual TopBar Search & Command Palette', () => {
     const arabizi = expandSearchTokens(['3iyada'], 'medical_clinic');
     expect(arabizi.expandedTerms.some((e) => e.term === 'clinique' || e.term === 'عياده')).toBe(true);
 
-    // Transposition & missing-char typos: "fcature" -> "facture" (1), "ordonanse" -> "ordonnance" (1), "ordnance" -> "ordonnance" (2)
+    // Transposition & missing-char typos: "fcature" -> "facture" (1), "ordonance" -> "ordonnance" (1), "ordnance" -> "ordonnance" (2)
     expect(boundedDamerauLevenshtein('fcature', 'facture', 1)).toBe(1);
-    expect(boundedDamerauLevenshtein('ordonanse', 'ordonnance', 1)).toBe(1);
+    expect(boundedDamerauLevenshtein('ordonance', 'ordonnance', 1)).toBe(1);
     expect(boundedDamerauLevenshtein('ordnance', 'ordonnance', 2)).toBe(2);
   });
 

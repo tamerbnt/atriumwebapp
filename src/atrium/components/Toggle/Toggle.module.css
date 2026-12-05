@@ -1,7 +1,7 @@
 .root {
   /* the tube is a little shorter than a button of the same --atr-h */
   --tube: calc(var(--atr-h, 34px) * 0.82);
-  --r: calc(var(--tube) * 0.18);
+  --r: 9999px;
 
   position: relative;
   display: inline-flex;
@@ -36,46 +36,64 @@
   overflow: hidden;
   border-radius: var(--r);
   background: var(--atr-sw-body);
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.22),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.16);
+  transition: filter 160ms ease, box-shadow 160ms ease;
   pointer-events: none;
+}
+
+.root:hover:not(:disabled) .track {
+  filter: brightness(1.05);
 }
 
 .pool {
   position: absolute;
   inset: 0;
   background: var(--atr-sw-liquid);
-  /* server render / no JS: the pool rests on the correct side */
-  clip-path: inset(0 50% 0 0 round var(--r));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1.5px 3px rgba(23, 19, 15, 0.08);
+  /* server render / no JS: inset pill slug rests concentrically on the active side */
+  clip-path: inset(8% 47% 8% 4% round 999px);
 }
 .root[aria-checked='true'] .pool {
-  clip-path: inset(0 0 0 50% round var(--r));
+  clip-path: inset(8% 4% 8% 47% round 999px);
 }
 
 .knob {
   position: absolute;
   top: 50%;
   left: 0;
-  width: calc(var(--tube) / 3);
-  height: calc(var(--tube) / 3);
-  margin-top: calc(var(--tube) / -6);
-  border-radius: calc(var(--r) * 0.8);
+  width: calc(var(--tube) * 0.42);
+  height: calc(var(--tube) * 0.42);
+  margin-top: calc(var(--tube) * -0.21);
+  border-radius: 9999px;
   background: var(--atr-sw-knob);
-  transform: translateX(calc(var(--tube) * 0.5 - var(--tube) / 6));
+  box-shadow:
+    0 1.5px 4px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateX(calc(var(--tube) * 0.29));
 }
 .root[aria-checked='true'] .knob {
-  transform: translateX(calc(var(--tube) * 1.5 - var(--tube) / 6));
+  transform: translateX(calc(var(--tube) * 1.29));
 }
 
 @media (forced-colors: active) {
   .track {
     border: 1px solid CanvasText;
     background: Canvas;
+    box-shadow: none;
   }
   .pool {
     background: Highlight;
+    box-shadow: none;
     forced-color-adjust: none;
   }
   .knob {
     background: HighlightText;
+    box-shadow: none;
     forced-color-adjust: none;
   }
 }

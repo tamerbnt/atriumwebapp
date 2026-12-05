@@ -201,7 +201,10 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         ? fiscalRef
         : rulesRef;
     setHighlighted(focusSection);
-    targetRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    targetRef.current?.scrollIntoView?.({
+      behavior: motion.instant ? 'auto' : 'smooth',
+      block: 'start',
+    });
     const timer = setTimeout(() => {
       setHighlighted(null);
       onClearFocus?.();

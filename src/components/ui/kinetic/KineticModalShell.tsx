@@ -6,6 +6,7 @@ import {
   subscribeCleanup,
   wake,
   checkReducedMotion,
+  checkInstantMotion,
 } from './kineticMotion';
 import {
   MODAL_SPRING_COEFFS,
@@ -312,7 +313,21 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         dialog.style.transformOrigin = 'center center';
       }
 
-      if (reduced) {
+      const instant = checkInstantMotion();
+      const reduced = checkReducedMotion();
+
+      if (instant) {
+        lifecycleRef.current = 'open';
+        scrim.style.transition = '';
+        scrim.style.willChange = '';
+        scrim.style.opacity = '1';
+        dialog.style.transform = 'none';
+        dialog.style.willChange = '';
+        dialog.setAttribute('data-settled', 'true');
+        s.x = 100;
+        s.v = 0;
+        s.t = 100;
+      } else if (reduced) {
         lifecycleRef.current = 'opening';
         scrim.style.willChange = 'opacity';
         scrim.style.transition = `opacity ${REDUCED_FADE_MS}ms linear`;
@@ -371,8 +386,11 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
         }
       }
 
+      const instant = checkInstantMotion();
       const reduced = checkReducedMotion();
-      if (reduced) {
+      if (instant) {
+        finishClose();
+      } else if (reduced) {
         scrim.style.willChange = 'opacity';
         scrim.style.transition = `opacity ${REDUCED_FADE_MS}ms linear`;
         scrim.style.opacity = '0';

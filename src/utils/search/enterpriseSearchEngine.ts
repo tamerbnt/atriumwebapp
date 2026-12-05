@@ -24,9 +24,9 @@ import {
   selectCurrentProductsFromState,
   selectCurrentRentalBookingsFromState,
   selectCurrentRentalRentersFromState,
-  selectCurrentRentalUnitsFromState,
+  selectCurrentRentableUnitsFromState,
   selectCurrentSalesFromState,
-  selectCurrentScheduleEventsFromState,
+  selectCurrentScheduleFromState,
   selectCurrentServicesFromState,
   selectCurrentStaffFromState,
   selectCurrentUnifiedDocumentsFromState,
@@ -296,9 +296,9 @@ function computeStamp(state: AppState, permState: RolePermissionState): CacheSta
     sliceSig(state.crmParties),
     sliceSig(state.staff),
     sliceSig(state.appointments),
-    sliceSig(state.services),
-    sliceSig(state.scheduleEvents),
-    sliceSig(state.rentalUnits),
+    sliceSig(state.servicesCatalog),
+    sliceSig(state.schedule),
+    sliceSig(state.rentableUnits),
     sliceSig(state.rentalBookings),
     sliceSig(state.rentalRenters),
     sliceSig(state.eduCourses),
@@ -316,7 +316,7 @@ function computeStamp(state: AppState, permState: RolePermissionState): CacheSta
     sliceSig(state.posKitchenOrders),
     sliceSig(state.posCustomerCreditEntries),
     sliceSig(state.posOpticalPrescriptions),
-    sliceSig(state.formules),
+    sliceSig(state.categoryFormules),
     sliceSig(permState.rbacMatrix),
   ].join('|');
 
@@ -685,7 +685,11 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
         kind: 'client',
         category,
         title: c.displayName,
-        subtitle: [c.partyType, c.phone || c.email, c.companyName || c.nif || c.rc]
+        subtitle: [
+          c.partyKind,
+          c.phoneLocal || c.phoneRaw || c.phoneE164 || c.email,
+          c.nif || c.rc || c.address,
+        ]
           .filter(Boolean)
           .join(' · '),
         metaBadge: L('Partner', 'Tiers', 'شريك'),
@@ -693,10 +697,15 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
         icon: 'building',
         priorityWeight: 0.91,
         updatedAtMs: parseTimestampMs(c.updatedAt || c.createdAt),
-        identifiers: [c.id, c.phone || '', c.email || '', c.nif || '', c.rc || '', c.nis || ''].filter(
-          Boolean
-        ),
-        keywords: [c.partyType, c.city || '', c.wilayaCode || '', 'client', 'fournisseur', 'عميل'],
+        identifiers: [
+          c.id,
+          c.phoneLocal || c.phoneRaw || c.phoneE164 || '',
+          c.email || '',
+          c.nif || '',
+          c.rc || '',
+          c.nis || '',
+        ].filter(Boolean),
+        keywords: [c.partyKind, c.address || '', c.wilayaCode || '', 'client', 'fournisseur', 'عميل'],
         primaryAction: {
           type: 'navigate',
           screen: targetScreen,
@@ -979,7 +988,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
         }
       }
       if (canAccessRoute(category, permState, 'scheduler')) {
-        for (const ev of selectCurrentScheduleEventsFromState(state)) {
+        for (const ev of selectCurrentScheduleFromState(state)) {
           addDoc({
             id: `event:${ev.id}`,
             group: 'data',
@@ -1081,7 +1090,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
       }
       if (canAccessRoute(category, permState, 'scheduler') || canAccessRoute(category, permState, 'shop')) {
         const unitScreen = canAccessRoute(category, permState, 'shop') ? 'shop' : 'scheduler';
-        for (const u of selectCurrentRentalUnitsFromState(state)) {
+        for (const u of selectCurrentRentableUnitsFromState(state)) {
           addDoc({
             id: `unit:${u.id}`,
             group: 'data',
@@ -1424,7 +1433,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
       if (canAccessRoute(category, permState, 'shop')) {
         const rxs = safeReadLocalArray<MedicalPrescription>('atrium_medical_prescriptions_v2', branchId);
         for (const rx of rxs) {
-          const medNames = (rx.items || []).map((i) => i.medicationName || '').filter(Boolean).slice(0, 3).join(', ');
+          const medNames = (rx.items || []).map((i) => i.drugName || '').filter(Boolean).slice(0, 3).join(', ');
           addDoc({
             id: `med_rx:${rx.id}`,
             group: 'data',

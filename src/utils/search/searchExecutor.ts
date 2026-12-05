@@ -18,7 +18,7 @@ import { tasksService } from '../../lib/supabase/services/tasksService';
 import { bumpSearchStorageRevision, recordRecentSearchSelection } from './enterpriseSearchEngine';
 import type { SearchDocument, SearchNavigationAction } from './searchTypes';
 
-let pendingTransitionFocusTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingTransitionFocusTimer: number | null = null;
 
 function dispatchEntityFocusEvent(
   focusMode: 'client' | 'entity' | 'member' | undefined,
@@ -58,8 +58,8 @@ function dispatchNavigationWithFocus(
   const state = getGlobalState();
   const isSameScreen = state.activeScreen === targetScreen;
 
-  if (pendingTransitionFocusTimer) {
-    clearTimeout(pendingTransitionFocusTimer);
+  if (pendingTransitionFocusTimer !== null) {
+    window.clearTimeout(pendingTransitionFocusTimer);
     pendingTransitionFocusTimer = null;
   }
 
@@ -163,7 +163,7 @@ export async function executeSearchNavigationAction(
       if (wasShop) {
         dispatchPosAdd();
       } else if (typeof window !== 'undefined') {
-        if (pendingTransitionFocusTimer) clearTimeout(pendingTransitionFocusTimer);
+        if (pendingTransitionFocusTimer !== null) window.clearTimeout(pendingTransitionFocusTimer);
         pendingTransitionFocusTimer = window.setTimeout(() => {
           pendingTransitionFocusTimer = null;
           dispatchPosAdd();
@@ -175,12 +175,11 @@ export async function executeSearchNavigationAction(
 
     case 'toggle_task_done': {
       try {
-        await tasksService.updateTask(
-          action.businessId,
-          action.taskId,
-          { status: 'done' },
-          state.currentUser?.id
-        );
+        tasksService.updateTask({
+          taskId: action.taskId,
+          status: 'done',
+          actorStaffId: state.currentUser?.id,
+        });
         bumpSearchStorageRevision();
         const lang = state.language || 'fr';
         showToastAction({
@@ -242,8 +241,8 @@ export async function executeSearchNavigationAction(
 }
 
 export function resetSearchExecutionTimers(): void {
-  if (pendingTransitionFocusTimer) {
-    clearTimeout(pendingTransitionFocusTimer);
+  if (pendingTransitionFocusTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(pendingTransitionFocusTimer);
     pendingTransitionFocusTimer = null;
   }
   void atriumActions;

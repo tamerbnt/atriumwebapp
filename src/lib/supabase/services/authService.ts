@@ -127,9 +127,29 @@ export const authService = {
       });
 
       return user.id;
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[authService] ensureUserAccount fallback:', err);
       return user.id;
+    }
+  },
+
+  async updateUserMotionPreference(
+    tier: 'full' | 'lite' | 'off' | null,
+    updatedAt = Date.now()
+  ): Promise<void> {
+    const client = getSupabaseClient();
+    if (!client) return;
+    try {
+      const { data } = await client.auth.getSession();
+      if (!data?.session?.user) return;
+      await client.auth.updateUser({
+        data: {
+          motion_tier: tier,
+          motion_tier_updated_at: updatedAt,
+        },
+      });
+    } catch (err) {
+      console.warn('[authService] Failed to sync user motion preference:', err);
     }
   },
 };

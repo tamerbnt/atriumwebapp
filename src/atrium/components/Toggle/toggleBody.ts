@@ -7,12 +7,13 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /* All positions are in units of the tube's height H, so the switch is the same shape at any size.
    The tube is 2H wide. The pool is a liquid slug between L and R; it is half the tube wide and
    overhangs the end it rests against. */
-const OFF_L = -0.19;
-const OFF_R = 1;
-const ON_L = 1;
-const ON_R = 2.19;
-const HALF = 0.595; // half the pool's width while dragging
-const KNOB = 1 / 6; // knob radius
+const OFF_L = -0.06;
+const OFF_R = 1.06;
+const ON_L = 0.94;
+const ON_R = 2.06;
+const HALF = 0.56; // half the pool's width while dragging
+const PAD = 0.08; // vertical & outer-cap inset around the liquid slug
+const KNOB = 0.21; // knob radius (matches 42% diameter in Toggle.module.css)
 
 /**
  * A tilted tube of liquid. The pool runs to the low side with a stretchy leading edge (its two ends
@@ -49,7 +50,7 @@ export class ToggleBody implements Body {
 
   private aim(): void {
     if (this.drag !== null) {
-      const c = clamp(this.drag, 0.405, 1.595);
+      const c = clamp(this.drag, 0.5, 1.5);
       this.L.t = c - HALF;
       this.R.t = c + HALF;
     } else {
@@ -78,10 +79,11 @@ export class ToggleBody implements Body {
 
   render(): void {
     const H = this.H;
+    const pad = H * PAD;
     this.track.style.transform = `rotate(${f(this.rot.x)}deg) scale(${f(this.sc.x)})`;
-    const left = clamp(this.L.x, 0, 2) * H;
-    const right = clamp(2 - this.R.x, 0, 2) * H;
-    this.pool.style.clipPath = `inset(0 ${f(right)}px 0 ${f(left)}px round ${f(H * 0.18)}px)`;
+    const left = clamp(this.L.x, PAD, 2 - PAD) * H;
+    const right = clamp(2 - this.R.x, PAD, 2 - PAD) * H;
+    this.pool.style.clipPath = `inset(${f(pad)}px ${f(right)}px ${f(pad)}px ${f(left)}px round ${f(H * 0.5)}px)`;
     // the knob is a drop: it elongates along its direction of travel
     const e = 1 + clamp(Math.abs(this.R.v) * 0.336, 0, 0.5);
     const cx = ((this.L.x + this.R.x) / 2) * H;

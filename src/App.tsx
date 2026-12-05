@@ -19,6 +19,7 @@ import {
   showToastAction,
   atriumActions,
   shallowEqualObjects,
+  getGlobalState,
 } from './services/store';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
@@ -660,6 +661,19 @@ export default function App() {
     setIsCommandPaletteOpen(false);
     setCommandPaletteInitialQuery('');
   }, []);
+  const handleOpenSearchMemberModal = useCallback(
+    (memberId?: string) => {
+      if (memberId) {
+        const target = getGlobalState().members.find((m) => m.id === memberId);
+        if (target) {
+          handleOpenEditMember(target);
+          return;
+        }
+      }
+      handleOpenAddMember();
+    },
+    [handleOpenAddMember, handleOpenEditMember]
+  );
 
   const canonicalCategory = useMemo(
     () => normalizeBusinessCategory(currentBusiness?.category),
@@ -2204,6 +2218,7 @@ export default function App() {
                 onOpenVoucherModal={handleOpenVoucherModal}
                 onToggleMobileMenu={handleToggleMobileSidebar}
                 onOpenCommandPalette={handleOpenCommandPalette}
+                onOpenMemberModal={handleOpenSearchMemberModal}
               />
             }
             floatingOverlay={
@@ -2289,6 +2304,7 @@ export default function App() {
             onClose={handleCloseCommandPalette}
             initialQuery={commandPaletteInitialQuery}
             onOpenVoucherModal={handleOpenVoucherModal}
+            onOpenMemberModal={handleOpenSearchMemberModal}
           />
         </React.Suspense>
       )}

@@ -32,6 +32,7 @@ const state = {
 
 const listeners = new Set<Listener>();
 let inited = false;
+let explicitlyConfigured = false;
 
 function publish(): void {
   if (isBrowser) document.documentElement.setAttribute('data-atr-motion', state.tier);
@@ -54,9 +55,11 @@ export function initMotionEnv(): void {
     else if (typeof mq.addListener === 'function') mq.addListener(onChange);
   }
 
-  // Chrome-only hint. A device reporting <= 2 GB starts on the lite tier.
-  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  if (typeof mem === 'number' && mem <= 2 && state.tier === 'full') state.tier = 'lite';
+  // Chrome-only hint. A device reporting <= 2 GB starts on the lite tier unless explicitly configured.
+  if (!explicitlyConfigured) {
+    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    if (typeof mem === 'number' && mem <= 2 && state.tier === 'full') state.tier = 'lite';
+  }
 
   if (state.tier !== 'full') publish();
 }
@@ -93,6 +96,7 @@ export interface MotionConfig {
 
 /** Call once, e.g. in a client provider, if the defaults don't suit the app. */
 export function configureMotion(cfg: MotionConfig): void {
+  explicitlyConfigured = true;
   initMotionEnv();
   if (cfg.respectReducedMotion !== undefined) state.respectReduced = cfg.respectReducedMotion;
   if (cfg.tier !== undefined) {
@@ -133,5 +137,7 @@ export function __resetMotionEnvForTests(): void {
   state.tier = 'full';
   state.auto = true;
   state.respectReduced = true;
+  explicitlyConfigured = false;
+  inited = false;
   listeners.clear();
 }

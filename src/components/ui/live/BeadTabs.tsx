@@ -187,7 +187,7 @@ export const BeadTabs = React.memo(
       if (Math.abs(delta) > 1) {
         scroller.scrollTo({
           left: scroller.scrollLeft + delta,
-          behavior: smooth && !Motion.isReduced ? 'smooth' : 'auto',
+          behavior: smooth && !Motion.isReduced && !Motion.isInstant ? 'smooth' : 'auto',
         });
       }
     }, []);

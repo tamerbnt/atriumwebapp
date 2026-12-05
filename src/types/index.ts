@@ -22,6 +22,7 @@ export type SupportedLanguage = 'en' | 'fr' | 'ar';
 export type BusinessSize = 'solo' | 'small' | 'mid' | 'large';
 export type AppTheme = 'light' | 'dark';
 export type AppDensity = 'compact' | 'default' | 'comfortable';
+export type AppMotionTier = 'full' | 'lite' | 'off';
 
 export type MemberStatus =
   | 'Active'
@@ -6680,6 +6681,7 @@ export interface BusinessCategoryConfig {
   accountingPeriodClosedMonths?: string[];
   invoiceFooter?: string;
   systemLanguage?: SupportedLanguage;
+  defaultMotionTier?: AppMotionTier | null;
   negativeVariancePinThresholdCentimes?: number;
   version?: number;
   updatedAt?: string;

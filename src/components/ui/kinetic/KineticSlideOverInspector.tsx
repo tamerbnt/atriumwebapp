@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
-import { Sp, TUNES, subscribeFrame, wake } from './kineticMotion';
+import { Sp, TUNES, subscribeFrame, wake, checkInstantMotion } from './kineticMotion';
 import { clamp, computePanelMetrics } from './kineticMath';
 import { BinderTabs } from '../live/BinderTabs';
 import { useTabTransition } from '../../../hooks/useTabTransition';
@@ -236,6 +236,12 @@ function KineticSlideOverInspectorInner<T>({
       }
 
       pp.setTarget(100);
+      if (checkInstantMotion()) {
+        pp.snap();
+        drawPanel();
+        closeBtnRef.current?.focus({ preventScroll: true });
+        return;
+      }
       drawPanel();
       wake();
 
@@ -249,8 +255,13 @@ function KineticSlideOverInspectorInner<T>({
       if (panelRef.current) {
         panelRef.current.setAttribute('aria-hidden', 'true');
       }
+      if (checkInstantMotion()) {
+        pp.snap();
+      }
       drawPanel();
-      wake();
+      if (!checkInstantMotion()) {
+        wake();
+      }
 
       if (openerRef.current && openerRef.current.isConnected) {
         openerRef.current.focus({ preventScroll: true });

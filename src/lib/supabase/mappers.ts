@@ -535,6 +535,14 @@ export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => {
     { businessSize: row.business_size, onboardingContext, category },
     category
   );
+  const categorySettings = (
+    row.category_settings && typeof row.category_settings === 'object' ? row.category_settings : {}
+  ) as any;
+  const rawMotionTier = categorySettings.defaultMotionTier;
+  const defaultMotionTier =
+    rawMotionTier === 'full' || rawMotionTier === 'lite' || rawMotionTier === 'off'
+      ? rawMotionTier
+      : undefined;
   return {
     id: row.id,
     accountId: row.account_id || undefined,
@@ -550,7 +558,8 @@ export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => {
       ...onboardingContext,
       teamScale: onboardingContext.teamScale || resolvedSize,
     },
-    categorySettings: (row.category_settings && typeof row.category_settings === 'object' ? row.category_settings : {}) as any,
+    categorySettings,
+    defaultMotionTier,
     setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as any,
     negativeVariancePinThresholdCentimes:
       row.neg_variance_pin_threshold_centimes != null

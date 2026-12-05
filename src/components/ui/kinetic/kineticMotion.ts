@@ -22,6 +22,7 @@ import {
 export { clamp, TUNES, ROW_H, ROW_G, ROW_DH, ROW_B, CARD_H };
 
 let isReducedMotionOverride: boolean | null = null;
+let isInstantMotionOverride: boolean | null = null;
 let cachedReducedMotion: boolean | null = null;
 let reducedMotionListenerBound = false;
 
@@ -29,7 +30,20 @@ export const setReducedMotionOverride = (override: boolean | null): void => {
   isReducedMotionOverride = override;
 };
 
+export const setInstantMotionOverride = (override: boolean | null): void => {
+  isInstantMotionOverride = override;
+};
+
+export const checkInstantMotion = (): boolean => {
+  if (isInstantMotionOverride !== null) return isInstantMotionOverride;
+  if (typeof document !== 'undefined') {
+    return document.documentElement.getAttribute('data-atr-motion') === 'off';
+  }
+  return false;
+};
+
 export const checkReducedMotion = (): boolean => {
+  if (isInstantMotionOverride === true) return true;
   if (isReducedMotionOverride !== null) return isReducedMotionOverride;
   if (cachedReducedMotion !== null) return cachedReducedMotion;
   if (typeof window !== 'undefined' && window.matchMedia) {
@@ -178,6 +192,22 @@ export const wake = (): void => {
   if (!rafId && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
     rafId = requestAnimationFrame(frame);
   }
+};
+
+export const snapAllKineticSprings = (): void => {
+  if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+    window.cancelAnimationFrame(rafId);
+  }
+  rafId = 0;
+  prevTime = 0;
+  if (runningSprings.size > 0) {
+    Array.from(runningSprings).forEach((s) => {
+      s.snap();
+    });
+    runningSprings.clear();
+  }
+  notifyFrameSubscribers();
+  notifyCleanupSubscribers();
 };
 
 export class Sp {

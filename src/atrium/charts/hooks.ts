@@ -30,8 +30,20 @@ function getSharedObserver(): IntersectionObserver | null {
 }
 
 export function prefersReducedMotion(): boolean {
+  if (typeof document !== 'undefined') {
+    const tier = document.documentElement.getAttribute('data-atr-motion');
+    if (tier === 'off' || tier === 'lite') return true;
+    if (tier === 'full') return false;
+  }
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function isInstantMotion(): boolean {
+  if (typeof document !== 'undefined') {
+    return document.documentElement.getAttribute('data-atr-motion') === 'off';
+  }
+  return false;
 }
 
 /**
