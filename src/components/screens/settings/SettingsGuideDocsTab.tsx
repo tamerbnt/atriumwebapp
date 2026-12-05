@@ -316,7 +316,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
           pendingBadge: 'جاهز',
           docsTitle: 'الوثائق والأدلة المرجعية',
           docsSub: 'بطاقات مرجعية سريعة لمساحة عملك',
-          tourStepsTitle: 'مسار الجولة المشتركة (8 خطوات)',
+          tourStepsTitle: `مسار الجولة المشتركة (${SHARED_TOUR_STEPS.length} خطوات)`,
         }
       : language === 'en'
       ? {
@@ -333,7 +333,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
           pendingBadge: 'Ready',
           docsTitle: 'Workspace documentation',
           docsSub: 'Operational reference guides for daily teams',
-          tourStepsTitle: 'Shared shell tour (8 steps)',
+          tourStepsTitle: `Shared shell tour (${SHARED_TOUR_STEPS.length} steps)`,
         }
       : {
           title: 'Guide & Documentation',
@@ -349,7 +349,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
           pendingBadge: 'À faire',
           docsTitle: 'Documentation & repères',
           docsSub: 'Guides synthétiques pour vos équipes au quotidien',
-          tourStepsTitle: 'Parcours partagé (8 étapes)',
+          tourStepsTitle: `Parcours partagé (${SHARED_TOUR_STEPS.length} étapes)`,
         };
 
   return (

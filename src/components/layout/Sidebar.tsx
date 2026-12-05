@@ -94,6 +94,7 @@ import {
   isWebsitesModuleEnabled,
 } from '../../config/featureFlags';
 import { guideController, useGuideSnapshot } from '../../guide/guideStore';
+import { SHARED_TOUR_STEPS } from '../../guide/tour/sharedTour';
 
 interface SidebarProps {
   onOpenVoucherModal?: () => void;
@@ -112,6 +113,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
 }) => {
   const { t } = useTranslation();
   const guideSnap = useGuideSnapshot();
+  const activeGuideStep =
+    guideSnap.mode === 'tour' ? SHARED_TOUR_STEPS[guideSnap.stepIndex] : undefined;
+  const guideWantsSidebarOpen = Boolean(
+    activeGuideStep?.targetSelector?.includes('data-guide-nav') ||
+      activeGuideStep?.targetSelector?.includes('sidebar-switcher') ||
+      activeGuideStep?.id === 'menu'
+  );
   // Stable selector: only re-renders when business / role / language changes (not on every navigation).
   const {
     terminology,
@@ -2866,7 +2874,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           open={openProp}
           onOpenChange={onOpenChangeProp}
           expandOn="hover"
-          holdOpen={clientMenuOpen}
+          holdOpen={clientMenuOpen || guideWantsSidebarOpen}
           brand={brandConfig}
           footer={footerContent}
         />

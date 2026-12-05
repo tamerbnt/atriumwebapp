@@ -2389,7 +2389,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 >
                   Réinitialiser
                 </button>
-                <AtriumButton type="submit" variant="primary" size="md" icon={<Sparkles className="w-4 h-4" />}>
+                <AtriumButton
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  icon={<Sparkles className="w-4 h-4" />}
+                  data-guide-action="pm-create-project"
+                >
                   Lancer le Projet & Dispatcher →
                 </AtriumButton>
               </div>
@@ -2522,6 +2528,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                           type="button"
                           onClick={() => approvePmPayrollBatch(batch.id)}
                           data-sq="ctl"
+                          data-guide-action="pm-approve"
                           className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-2 cursor-pointer"
                         >
                           <CheckCircle className="w-4 h-4" />
@@ -2625,6 +2632,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               }
                             }}
                             data-sq="ctl"
+                            data-guide-action="pm-approve"
                             className="px-4 py-2 t-small font-semibold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center gap-1 cursor-pointer"
                           >
                             <CheckCircle className="w-3.5 h-3.5" />
@@ -2698,6 +2706,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     size="md"
                     icon={<Download size={15} />}
                     onClick={handleExportAuditCsv}
+                    data-guide-action="pm-export"
                   >
                     {isAr
                       ? 'تحميل التدقيق المالي'

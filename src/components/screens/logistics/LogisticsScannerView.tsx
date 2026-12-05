@@ -839,7 +839,7 @@ export const LogisticsScannerView: React.FC = () => {
           )}
 
           <form onSubmit={handleScanSubmit} className="space-y-2">
-            <div className="relative sq-elev-card">
+            <div className="relative sq-elev-card" data-guide-action="log-scan">
               <div
                 data-sq="ctl"
                 data-sq-border="none"

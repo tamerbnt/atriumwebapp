@@ -1,7 +1,51 @@
 import type { RectBox } from './guideTypes';
 
-export const TARGET_WAIT_TIMEOUT_MS = 1200;
+export const TARGET_WAIT_TIMEOUT_MS = 1500;
 
+const SCROLL_OVERFLOW_RE = /(auto|scroll|overlay)/;
+const CLIP_OVERFLOW_RE = /(auto|scroll|overlay|hidden|clip)/;
+
+/**
+ * Computes the intersection of all clipping/scrollable ancestors and the viewport.
+ */
+export function getAncestorClipBounds(el: HTMLElement): RectBox {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+
+  let l = 0;
+  let t = 0;
+  let r = vw;
+  let b = vh;
+
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur && cur !== document.documentElement) {
+    const st = typeof window !== 'undefined' ? window.getComputedStyle(cur) : null;
+    if (st) {
+      const ovY = st.overflowY;
+      const ovX = st.overflowX;
+      if (CLIP_OVERFLOW_RE.test(ovY) || CLIP_OVERFLOW_RE.test(ovX)) {
+        const cr = cur.getBoundingClientRect();
+        if (cr.width > 0 && cr.height > 0) {
+          l = Math.max(l, cr.left);
+          t = Math.max(t, cr.top);
+          r = Math.min(r, cr.right);
+          b = Math.min(b, cr.bottom);
+        }
+      }
+    }
+    cur = cur.parentElement;
+  }
+
+  return { l, t, r, b };
+}
+
+/**
+ * Checks whether an element has active DOM rendering (non-zero box, visible CSS,
+ * and not translated cleanly offscreen such as a closed mobile slide-over drawer).
+ * Note: an element inside a scrollable container (`ul`, `<main>`) that is currently
+ * scrolled below/above the scrollport IS still considered selectable so we can scroll
+ * it into view rather than wrongly jumping to the fallback!
+ */
 export function isElementVisibleInViewportLayout(el: Element | null): el is HTMLElement {
   if (!el || !(el instanceof HTMLElement)) return false;
   if (!el.isConnected) return false;
@@ -9,59 +53,173 @@ export function isElementVisibleInViewportLayout(el: Element | null): el is HTML
   if (style && (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0)) {
     return false;
   }
+
   const rect = el.getBoundingClientRect();
-  return rect.width > 2 && rect.height > 2;
+  if (rect.width <= 2 || rect.height <= 2) return false;
+
+  // Reject elements translated cleanly offscreen horizontally (e.g. closed mobile drawer)
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  if (rect.right <= 2 || rect.left >= vw - 2) {
+    return false;
+  }
+
+  // If element belongs to a fixed/hidden ancestor panel with opacity 0 or visibility hidden, reject
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur && cur !== document.body) {
+    const pst = typeof window !== 'undefined' ? window.getComputedStyle(cur) : null;
+    if (pst && (pst.display === 'none' || pst.visibility === 'hidden' || Number(pst.opacity) === 0)) {
+      return false;
+    }
+    cur = cur.parentElement;
+  }
+
+  return true;
+}
+
+export function querySingleGuideSelector(selector: string | null | undefined): HTMLElement | null {
+  if (typeof document === 'undefined' || !selector) return null;
+  const candidates = document.querySelectorAll(selector);
+  for (let i = 0; i < candidates.length; i++) {
+    const node = candidates[i];
+    if (isElementVisibleInViewportLayout(node)) {
+      return node;
+    }
+  }
+  return null;
 }
 
 export function queryGuideTargetElement(
   primarySelector: string | null | undefined,
   fallbackSelector?: string | null
 ): HTMLElement | null {
-  if (typeof document === 'undefined') return null;
-  if (primarySelector) {
-    const candidates = document.querySelectorAll(primarySelector);
-    for (let i = 0; i < candidates.length; i++) {
-      const node = candidates[i];
-      if (isElementVisibleInViewportLayout(node)) {
-        return node;
-      }
-    }
-  }
-  if (fallbackSelector) {
-    const candidates = document.querySelectorAll(fallbackSelector);
-    for (let i = 0; i < candidates.length; i++) {
-      const node = candidates[i];
-      if (isElementVisibleInViewportLayout(node)) {
-        return node;
-      }
-    }
-  }
-  return null;
+  const primary = querySingleGuideSelector(primarySelector);
+  if (primary) return primary;
+  return querySingleGuideSelector(fallbackSelector);
 }
 
+/**
+ * Measures element bounds clamped cleanly against clipping scroll containers (e.g.
+ * sidebar list above footer switcher) and optional collapsed rail width so the
+ * spotlight never bleeds onto adjacent UI.
+ */
 export function measureElementRectBox(el: HTMLElement): RectBox {
   const b = el.getBoundingClientRect();
+  const clip = getAncestorClipBounds(el);
+
+  let l = b.left;
+  let t = b.top;
+  let r = b.right;
+  let topBound = clip.t;
+  let botBound = clip.b;
+
+  // Guard collapsed desktop sidebar: if inside nav[data-sb-root] while collapsed,
+  // keep right edge aligned to the visible rail width instead of inner off-panel 212px button width
+  const navRoot = el.closest('[data-sb-root]') as HTMLElement | null;
+  if (navRoot && !navRoot.hasAttribute('data-open')) {
+    const nr = navRoot.getBoundingClientRect();
+    if (nr.width > 0) {
+      r = Math.min(r, nr.right);
+      l = Math.max(l, nr.left);
+    }
+  }
+
+  // Clamp top/bottom strictly to visible scrollable clip container when inside scrollport
+  if (botBound > topBound) {
+    t = Math.max(t, topBound);
+    const clampedB = Math.min(b.bottom, botBound);
+    if (clampedB > t + 4) {
+      return {
+        l: Math.max(l, clip.l),
+        t,
+        r: Math.min(r, clip.r),
+        b: clampedB,
+      };
+    }
+  }
+
   return {
     l: b.left,
     t: b.top,
-    r: b.right,
+    r,
     b: b.bottom,
   };
 }
 
-export function scrollTargetIntoViewIfNeeded(el: HTMLElement): void {
+/**
+ * Explicitly scrolls EVERY scrollable ancestor (sidebar `ul[data-sb-list]`, `<main>`,
+ * modal/tab bodies) so the target sits comfortably inside the container's visible window
+ * with clearance from top/bottom edges (like sticky headers or sidebar footers).
+ * Returns `true` if any scroll offset was adjusted.
+ */
+export function scrollTargetIntoViewIfNeeded(el: HTMLElement): boolean {
+  let didScroll = false;
+
+  // 1. Walk up and center inside each scrollable ancestor
+  let cur: HTMLElement | null = el.parentElement;
+  while (cur && cur !== document.documentElement) {
+    const st = typeof window !== 'undefined' ? window.getComputedStyle(cur) : null;
+    if (st) {
+      const canScrollY =
+        SCROLL_OVERFLOW_RE.test(st.overflowY) && cur.scrollHeight > cur.clientHeight + 2;
+      const canScrollX =
+        SCROLL_OVERFLOW_RE.test(st.overflowX) && cur.scrollWidth > cur.clientWidth + 2;
+
+      if (canScrollY || canScrollX) {
+        const cRect = cur.getBoundingClientRect();
+        const eRect = el.getBoundingClientRect();
+        const padY = Math.min(28, Math.max(12, cRect.height * 0.14));
+        const padX = Math.min(20, Math.max(8, cRect.width * 0.1));
+
+        if (canScrollY) {
+          if (eRect.top < cRect.top + padY || eRect.bottom > cRect.bottom - padY) {
+            const targetCenter = (eRect.top + eRect.bottom) / 2;
+            const containerCenter = (cRect.top + cRect.bottom) / 2;
+            const deltaY = targetCenter - containerCenter;
+            if (Math.abs(deltaY) > 1) {
+              cur.scrollTop = Math.max(
+                0,
+                Math.min(cur.scrollHeight - cur.clientHeight, cur.scrollTop + deltaY)
+              );
+              didScroll = true;
+            }
+          }
+        }
+
+        if (canScrollX) {
+          if (eRect.left < cRect.left + padX || eRect.right > cRect.right - padX) {
+            const targetCenterX = (eRect.left + eRect.right) / 2;
+            const containerCenterX = (cRect.left + cRect.right) / 2;
+            const deltaX = targetCenterX - containerCenterX;
+            if (Math.abs(deltaX) > 1) {
+              cur.scrollLeft = Math.max(
+                0,
+                Math.min(cur.scrollWidth - cur.clientWidth, cur.scrollLeft + deltaX)
+              );
+              didScroll = true;
+            }
+          }
+        }
+      }
+    }
+    cur = cur.parentElement;
+  }
+
+  // 2. Ensure overall document viewport also frames the element cleanly
   const b = el.getBoundingClientRect();
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
-  const outVert = b.top < 16 || b.bottom > vh - 16;
-  const outHoriz = b.left < 8 || b.right > vw - 8;
+  const outVert = b.top < 20 || b.bottom > vh - 20;
+  const outHoriz = b.left < 12 || b.right > vw - 12;
   if (outVert || outHoriz) {
     try {
       el.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+      didScroll = true;
     } catch {
       // ignore unsupported scrollIntoView environments
     }
   }
+
+  return didScroll;
 }
 
 export interface TargetWaitHandle {
@@ -69,8 +227,10 @@ export interface TargetWaitHandle {
 }
 
 /**
- * Resolves a DOM target immediately if present/visible, or waits up to 1200ms via
- * a single bounded MutationObserver before falling back cleanly (`onResolve(null)`).
+ * Resolves a DOM target strictly preferring `primarySelector` before falling back to
+ * `fallbackSelector`. If `primarySelector` is temporarily absent (e.g. lazy screen Suspense
+ * or settings tab mounting), it waits up to `timeoutMs` via MutationObserver before
+ * resorting to `fallbackSelector`.
  */
 export function resolveGuideTargetBounded(
   primarySelector: string | null | undefined,
@@ -83,15 +243,25 @@ export function resolveGuideTargetBounded(
     return { cancel: () => {} };
   }
 
-  const immediate = queryGuideTargetElement(primarySelector, fallbackSelector);
-  if (immediate) {
-    scrollTargetIntoViewIfNeeded(immediate);
-    onResolve(immediate);
+  // Always prefer immediate primary match; never let generic fallback hijack before Suspense resolves!
+  const immediatePrimary = querySingleGuideSelector(primarySelector);
+  if (immediatePrimary) {
+    scrollTargetIntoViewIfNeeded(immediatePrimary);
+    onResolve(immediatePrimary);
     return { cancel: () => {} };
   }
 
+  if (!primarySelector && fallbackSelector) {
+    const immediateFallback = querySingleGuideSelector(fallbackSelector);
+    if (immediateFallback) {
+      scrollTargetIntoViewIfNeeded(immediateFallback);
+      onResolve(immediateFallback);
+      return { cancel: () => {} };
+    }
+  }
+
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
-    onResolve(null);
+    onResolve(queryGuideTargetElement(primarySelector, fallbackSelector));
     return { cancel: () => {} };
   }
 
@@ -111,9 +281,11 @@ export function resolveGuideTargetBounded(
     observer.disconnect();
   };
 
-  const tryMatch = () => {
+  const tryPrimaryMatch = () => {
     if (finished) return;
-    const found = queryGuideTargetElement(primarySelector, fallbackSelector);
+    const found = primarySelector
+      ? querySingleGuideSelector(primarySelector)
+      : querySingleGuideSelector(fallbackSelector);
     if (found) {
       finished = true;
       cleanup();
@@ -126,7 +298,7 @@ export function resolveGuideTargetBounded(
     if (finished || rafCheck) return;
     rafCheck = requestAnimationFrame(() => {
       rafCheck = 0;
-      tryMatch();
+      tryPrimaryMatch();
     });
   });
 
@@ -134,14 +306,27 @@ export function resolveGuideTargetBounded(
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['data-guide-target', 'data-guide-nav', 'class', 'hidden', 'style'],
+    attributeFilter: [
+      'data-guide-target',
+      'data-guide-nav',
+      'data-guide-action',
+      'data-action',
+      'data-open',
+      'class',
+      'hidden',
+      'style',
+    ],
   });
 
   timer = setTimeout(() => {
     if (finished) return;
     finished = true;
     cleanup();
-    onResolve(queryGuideTargetElement(primarySelector, fallbackSelector));
+    const resolved = queryGuideTargetElement(primarySelector, fallbackSelector);
+    if (resolved) {
+      scrollTargetIntoViewIfNeeded(resolved);
+    }
+    onResolve(resolved);
   }, timeoutMs);
 
   return {

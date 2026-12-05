@@ -540,6 +540,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                 size="lg"
                 disabled={cantPay}
                 onClick={handleCheckoutSubmit}
+                data-guide-action="pos-checkout"
                 icon={<Check size={18} />}
                 className="boutique-pay-cta w-full mt-auto !h-[52px] xl:!h-[56px] text-[15px] font-semibold"
               >
@@ -552,6 +553,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               size="lg"
               disabled={!hasCartItems}
               onClick={handleCheckoutSubmit}
+              data-guide-action="pos-checkout"
               icon={<Check size={18} />}
               className="boutique-pay-cta w-full mt-auto !h-[52px] xl:!h-[56px] text-[15px] font-semibold"
             >

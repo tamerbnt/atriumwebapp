@@ -338,6 +338,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
       size="md"
       icon={<Plus size={15} />}
       onClick={handleOpenCreateModal}
+      data-guide-action="add-service"
     >
       {L('New Service', 'Nouvelle Prestation', 'خدمة جديدة')}
     </AtriumButton>

@@ -2,7 +2,7 @@ import type { BusinessCategory, SupportedLanguage } from '../types/index';
 
 export type GuideMode = 'tour' | 'explore' | 'micro' | 'end' | 'closed';
 
-export type GuideCardSide = 'r' | 'l' | 'b' | 'bl' | 'br' | null;
+export type GuideCardSide = 'r' | 'l' | 'b' | 't' | 'bl' | 'br' | 'auto' | null;
 
 export type EmblemFamily = 'radial' | 'petals' | 'nested_contours' | 'stacks';
 export type EmblemGenerator = 'emit' | 'tunnel' | 'orbit' | 'ripple';

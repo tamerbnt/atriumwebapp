@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { UserPlus } from 'lucide-react';
 import {
   CapacityWaffle,
   ConversionFunnel,
@@ -8,6 +9,7 @@ import {
   KpiSparkCard,
   StackedBarChart,
 } from '@/atrium';
+import { AtriumButton } from '../../ui/AtriumButton';
 import {
   useAtriumSelector,
   useDashboardShellState,
@@ -50,7 +52,9 @@ export interface MembershipDashboardViewProps {
   onOpenVoucherModal?: () => void;
 }
 
-export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = () => {
+export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = ({
+  onAddMember,
+}) => {
   const { language, isRtl } = useTranslation();
   const {
     theme,
@@ -205,7 +209,21 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
       onRetry={retryCloudSync}
       data-testid="membership-dashboard"
     >
-      <DashboardHeader />
+      <DashboardHeader
+        extraActions={
+          onAddMember ? (
+            <AtriumButton
+              variant="primary"
+              size="md"
+              icon={<UserPlus size={15} />}
+              onClick={onAddMember}
+              data-guide-action="primary"
+            >
+              {localizeText(language, 'Nouveau membre', 'New member', 'عضو جديد')}
+            </AtriumButton>
+          ) : undefined
+        }
+      />
 
       <DashboardPod title={getDashboardPodTitle('membership', 'kpis', language)}>
         <DashboardPodGrid layout="equal">

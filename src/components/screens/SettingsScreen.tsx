@@ -789,14 +789,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {/* Single-line Horizontal Tab Bar */}
-      <BeadTabs
-        value={effectiveTab}
-        onValueChange={handleSettingsTabChange}
-        onTransitionSettle={tabTransition.notifySettled}
-        onTabHover={handleSettingsTabHover}
-        aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
-        options={settingsTabOptions}
-      />
+      <div data-guide-target="settings-tabs">
+        <BeadTabs
+          value={effectiveTab}
+          onValueChange={handleSettingsTabChange}
+          onTransitionSettle={tabTransition.notifySettled}
+          onTabHover={handleSettingsTabHover}
+          aria-label={language === 'ar' ? 'أقسام الإعدادات' : language === 'fr' ? 'Onglets des paramètres' : 'Settings sections'}
+          options={settingsTabOptions}
+        />
+      </div>
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
@@ -1293,6 +1295,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           </div>
 
+          {/* Motion & Animations + Sound Feedback */}
+          <div data-guide-target="settings-motion-sound" className="flex flex-col gap-[var(--card-gap,12px)]">
           {/* Motion & Animations Tier */}
           <div className="sq-elev-card">
             <div
@@ -1571,6 +1575,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
               </div>
             </div>
+          </div>
           </div>
 
           {/* Feature summary pills */}

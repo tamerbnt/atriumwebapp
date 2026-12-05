@@ -93,6 +93,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           progress={exportProgress}
           onPress={handleExport}
           id="dash-header-export-btn"
+          data-guide-action="dashboard-export"
           labels={{
             idle: language === 'ar' ? 'تصدير' : language === 'fr' ? 'Exporter' : 'Export',
             busy: language === 'ar' ? 'جاري التصدير' : language === 'fr' ? 'Exportation' : 'Exporting',

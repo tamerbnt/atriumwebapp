@@ -26,7 +26,11 @@ import {
   computeSpotlightHole,
   DESKTOP_MODAL_WIDTH,
 } from '../guidePlacement';
-import { measureElementRectBox, resolveGuideTargetBounded } from '../targetResolver';
+import {
+  measureElementRectBox,
+  resolveGuideTargetBounded,
+  scrollTargetIntoViewIfNeeded,
+} from '../targetResolver';
 import {
   computeGuideProgress,
   filterMissionsForRole,
@@ -40,6 +44,10 @@ import { GuideAtriumMark, type GuideAtriumMarkHandle } from './GuideAtriumMark';
 export interface GuidePortalOverlayProps {
   /** Guard preventing first-run auto-boot while login, intro, onboarding, or blocking modal is active */
   autoBootBlocked: boolean;
+}
+
+function snapDpr(val: number, dpr: number): number {
+  return Math.round(val * dpr) / dpr;
 }
 
 export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
@@ -237,6 +245,13 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
   const drawFrame = useCallback((bank: GuideSpringBank) => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const dpr = typeof window !== 'undefined' ? Math.max(1, window.devicePixelRatio || 1) : 1;
+
+    const cardMoving =
+      Math.abs(bank.cx.v) > 0.08 ||
+      Math.abs(bank.cy.v) > 0.08 ||
+      Math.abs(bank.cv.v) > 0.015 ||
+      Math.abs(bank.cv.t - bank.cv.x) > 0.004;
 
     const { hx, hy, hw, hh, rv } = computeSpotlightHole(
       bank.L.x,
@@ -245,29 +260,39 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       bank.B.x
     );
 
+    const sx = snapDpr(hx, dpr);
+    const sy = snapDpr(hy, dpr);
+    const sw = snapDpr(hw, dpr);
+    const sh = snapDpr(hh, dpr);
+
     if (scrimRef.current) {
-      scrimRef.current.style.clipPath = buildScrimClipPath(vw, vh, hx, hy, hw, hh);
+      scrimRef.current.style.clipPath = buildScrimClipPath(vw, vh, sx, sy, sw, sh);
       scrimRef.current.style.opacity = String(clampNum(bank.scr.x, 0, 1));
     }
 
     if (reticleRef.current) {
-      reticleRef.current.style.transform = `translate3d(${hx}px, ${hy}px, 0)`;
-      reticleRef.current.style.width = `${hw}px`;
-      reticleRef.current.style.height = `${hh}px`;
+      reticleRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
+      reticleRef.current.style.width = `${sw}px`;
+      reticleRef.current.style.height = `${sh}px`;
       reticleRef.current.style.opacity = String(clampNum(bank.scr.x, 0, 1) * rv);
     }
 
     if (cardRef.current) {
       const o = clampNum(bank.cv.x, 0, 1);
       const liftY = (1 - bank.cv.x) * 16;
+      // Snap card coordinates cleanly to device pixels on settle to keep SVG lines and text sharp
+      const cxOut = cardMoving ? bank.cx.x : snapDpr(bank.cx.x, dpr);
+      const cyOut = cardMoving ? bank.cy.x + liftY : snapDpr(bank.cy.x + liftY, dpr);
+
+      cardRef.current.classList.toggle('is-animating', cardMoving);
       cardRef.current.style.opacity = String(o);
-      cardRef.current.style.transform = `translate3d(${bank.cx.x}px, ${bank.cy.x + liftY}px, 0)`;
+      cardRef.current.style.transform = `translate3d(${cxOut}px, ${cyOut}px, 0)`;
     }
 
     if (toastRef.current) {
       const to = clampNum(bank.ty.x, 0, 1);
       toastRef.current.style.opacity = String(to);
-      toastRef.current.style.transform = `translate3d(-50%, ${(1 - bank.ty.x) * 22}px, 0)`;
+      toastRef.current.style.transform = `translate3d(-50%, ${snapDpr((1 - bank.ty.x) * 22, dpr)}px, 0)`;
     }
 
     if (markRef.current) {
@@ -462,7 +487,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     loop.wake();
   }, [snap.toastMessage, snap.toastNonce]);
 
-  // Resolve DOM target on step / mission / screen changes (bounded 1200ms observer)
+  // Resolve DOM target on step / mission / screen changes (bounded 1500ms observer)
   useEffect(() => {
     if (!isModalVisible) {
       targetElRef.current = null;
@@ -479,27 +504,47 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 
     const fallbackSel =
       snap.mode === 'micro'
-        ? currentMission?.fallbackSelector ?? 'main button[data-sq="ctl"], header button'
+        ? currentMission?.fallbackSelector ?? 'main button[data-guide-action], main button[data-sq="ctl"], header button'
         : currentTourStep?.fallbackSelector ?? null;
 
     const side: GuideCardSide =
       snap.mode === 'end'
         ? null
         : snap.mode === 'micro'
-        ? 'bl'
+        ? 'auto'
         : currentTourStep?.side ?? null;
 
     activeSideRef.current = side;
 
     let cancelled = false;
+    let resyncTimerA: ReturnType<typeof setTimeout> | null = null;
+    let resyncTimerB: ReturnType<typeof setTimeout> | null = null;
+
     const waitHandle = resolveGuideTargetBounded(selector, fallbackSel, (el) => {
       if (cancelled) return;
       targetElRef.current = el;
       guideController.setTargetNotFoundFallback(Boolean(selector) && !el);
-      // Measure on next animation frame after DOM commit
+
+      const measureTarget = () => {
+        if (cancelled) return;
+        const activeEl = targetElRef.current;
+        if (activeEl && activeEl.isConnected) {
+          scrollTargetIntoViewIfNeeded(activeEl);
+          placeAndTarget(activeEl, side);
+        } else {
+          placeAndTarget(null, null);
+        }
+      };
+
+      // Measure on next frame after scroll + DOM layout settle
       requestAnimationFrame(() => {
         if (cancelled) return;
-        placeAndTarget(el, el ? side : null);
+        measureTarget();
+        // If inside sidebar (which smoothly opens 68->236px over ~180ms), re-sync once spring finishes
+        if (el?.closest('[data-sb-root]')) {
+          resyncTimerA = setTimeout(measureTarget, 140);
+          resyncTimerB = setTimeout(measureTarget, 260);
+        }
       });
     });
 
@@ -518,6 +563,8 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       cancelled = true;
       waitHandle.cancel();
       clearTimeout(focusTimer);
+      if (resyncTimerA !== null) clearTimeout(resyncTimerA);
+      if (resyncTimerB !== null) clearTimeout(resyncTimerB);
     };
   }, [
     isModalVisible,
@@ -531,7 +578,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     modalContent?.cta,
   ]);
 
-  // Keep spotlight aligned on resize or scroll while visible
+  // Keep spotlight aligned on resize, scroll, or card/target size changes while visible
   useEffect(() => {
     if (!isModalVisible) return;
     let raf = 0;
@@ -547,14 +594,23 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         }
       });
     };
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(scheduleReposition);
+      if (cardRef.current) ro.observe(cardRef.current);
+      if (targetElRef.current) ro.observe(targetElRef.current);
+    }
+
     window.addEventListener('resize', scheduleReposition);
     window.addEventListener('scroll', scheduleReposition, true);
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      ro?.disconnect();
       window.removeEventListener('resize', scheduleReposition);
       window.removeEventListener('scroll', scheduleReposition, true);
     };
-  }, [isModalVisible, placeAndTarget]);
+  }, [isModalVisible, placeAndTarget, snap.stepIndex, snap.activeModuleId]);
 
   // Focus save/restore + Escape handling
   useEffect(() => {
@@ -587,7 +643,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     }
   }, [isModalVisible, snap.mode]);
 
-  // Also allow clicking the spotlighted primary action button during micro-mission if no store event fires yet
+  // Allow clicking spotlighted primary action button during micro-mission if no custom store event fires
   useEffect(() => {
     if (snap.mode !== 'micro' || !currentMission) return;
     const onDocClick = (e: MouseEvent) => {
@@ -596,7 +652,6 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       if (cardRef.current?.contains(target)) return;
       const el = targetElRef.current;
       if (el && (el === target || el.contains(target))) {
-        // Defer slightly so modal opens cleanly or action executes, while marking mission done
         setTimeout(() => {
           if (
             guideController.getSnapshot().mode === 'micro' &&
@@ -672,7 +727,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         <i className="atrium-guide-ret-br" />
       </div>
 
-      {/* 2-Column CSS Grid Modal Card — NEVER set inline display on this node */}
+      {/* 2-Column CSS Grid Modal Card — Native --r-panel crisp rounded container */}
       <div
         ref={cardRef}
         id="gd-card"
@@ -680,83 +735,84 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         aria-modal={isModalVisible ? 'true' : undefined}
         aria-hidden={!isModalVisible}
         aria-labelledby="gd-title"
-        data-sq="modal"
         className={`atrium-guide-card ${isModalVisible ? 'is-live' : ''}`}
       >
         {modalContent ? (
           <>
-            {/* Row 1: Small-caps label + 44x44 Atrium progressive mark */}
-            <div className="atrium-guide-headrow">
-              <span className="atrium-guide-label">{modalContent.label}</span>
-              <GuideAtriumMark
-                markRef={markRef}
-                size={44}
-                className="ms-auto"
-              />
-            </div>
-
-            {/* Row 2: Condensed uppercase display title */}
-            <h3 id="gd-title" className="atrium-guide-title">
-              {modalContent.title}
-            </h3>
-
-            {/* Row 3: Concise concrete body copy */}
-            <p className="atrium-guide-body">{modalContent.body}</p>
-
-            {/* Row 4: Action Hint (only on clickable steps) */}
-            {modalContent.hint ? (
-              <div className="atrium-guide-hint">
-                <Pointer size={16} strokeWidth={2} className="shrink-0" />
-                <span>{modalContent.hint}</span>
+            <div className="atrium-guide-content">
+              {/* Row 1: Small-caps label + 44x44 Atrium progressive mark */}
+              <div className="atrium-guide-headrow">
+                <span className="atrium-guide-label">{modalContent.label}</span>
+                <GuideAtriumMark
+                  markRef={markRef}
+                  size={44}
+                  className="ms-auto"
+                />
               </div>
-            ) : null}
 
-            {/* Row 5: Action Controls Row */}
-            <div className="atrium-guide-actions">
-              {modalContent.cta ? (
-                <button
-                  ref={ctaRef}
-                  type="button"
-                  data-sq="ctl"
-                  className="atrium-guide-cta"
-                  onClick={handlePrimaryCta}
-                >
-                  {modalContent.cta}
-                </button>
+              {/* Row 2: Condensed uppercase display title */}
+              <h3 id="gd-title" className="atrium-guide-title">
+                {modalContent.title}
+              </h3>
+
+              {/* Row 3: Concise concrete body copy */}
+              <p className="atrium-guide-body">{modalContent.body}</p>
+
+              {/* Row 4: Action Hint (only on clickable steps) */}
+              {modalContent.hint ? (
+                <div className="atrium-guide-hint">
+                  <Pointer size={16} strokeWidth={2} className="shrink-0" />
+                  <span>{modalContent.hint}</span>
+                </div>
               ) : null}
 
-              {modalContent.hasSecondarySkip ? (
-                <button
-                  type="button"
-                  className="atrium-guide-lnk atrium-guide-alt"
-                  onClick={handleSecondaryNext}
-                >
-                  {uiStrings.secondarySkipAction}
-                </button>
-              ) : null}
+              {/* Row 5: Action Controls Row */}
+              <div className="atrium-guide-actions">
+                {modalContent.cta ? (
+                  <button
+                    ref={ctaRef}
+                    type="button"
+                    data-sq="ctl"
+                    className="atrium-guide-cta"
+                    onClick={handlePrimaryCta}
+                  >
+                    {modalContent.cta}
+                  </button>
+                ) : null}
 
-              {modalContent.skipText ? (
-                <button
-                  type="button"
-                  className="atrium-guide-lnk ms-auto"
-                  onClick={handleSkip}
-                >
-                  {modalContent.skipText}
-                </button>
+                {modalContent.hasSecondarySkip ? (
+                  <button
+                    type="button"
+                    className="atrium-guide-lnk atrium-guide-alt"
+                    onClick={handleSecondaryNext}
+                  >
+                    {uiStrings.secondarySkipAction}
+                  </button>
+                ) : null}
+
+                {modalContent.skipText ? (
+                  <button
+                    type="button"
+                    className="atrium-guide-lnk ms-auto"
+                    onClick={handleSkip}
+                  >
+                    {modalContent.skipText}
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Row 6: Full-width segmented Tour Progress Bars */}
+              {modalContent.pipIndex !== null ? (
+                <div className="atrium-guide-pips" aria-hidden="true">
+                  {SHARED_TOUR_STEPS.map((st, idx) => (
+                    <b
+                      key={st.id}
+                      className={idx <= (modalContent.pipIndex ?? -1) ? 'is-on' : ''}
+                    />
+                  ))}
+                </div>
               ) : null}
             </div>
-
-            {/* Row 6: Tour Pips */}
-            {modalContent.pipIndex !== null ? (
-              <div className="atrium-guide-pips" aria-hidden="true">
-                {SHARED_TOUR_STEPS.map((st, idx) => (
-                  <b
-                    key={st.id}
-                    className={idx <= (modalContent.pipIndex ?? -1) ? 'is-on' : ''}
-                  />
-                ))}
-              </div>
-            ) : null}
 
             {/* Column 2 Full-Bleed Static v7 Native Emblem */}
             <div className="atrium-guide-art" aria-hidden="true">

@@ -80,6 +80,7 @@ export const StaffHeaderTray: React.FC<StaffHeaderTrayProps> = React.memo(({
                   (isAr ? 'إضافة موظف' : isEn ? 'Add Staff' : 'Nouveau Collaborateur'),
                 icon: <Plus size={16} strokeWidth={1.5} />,
                 onClick: onOpenCreate,
+                dataAction: 'add-staff',
               }
             : undefined
         }

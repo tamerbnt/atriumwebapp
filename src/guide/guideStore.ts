@@ -237,8 +237,12 @@ export class GuideController {
     const step = SHARED_TOUR_STEPS[clamped];
     if (step?.ensureScreen === 'home') {
       this.ensureHomeCallback?.();
-    } else if (step?.ensureScreen === 'settings' && step.ensureSettingsTab) {
-      this.settingsTabCallback?.(step.ensureSettingsTab);
+    } else if (step?.ensureScreen === 'settings') {
+      if (step.ensureSettingsTab) {
+        this.settingsTabCallback?.(step.ensureSettingsTab);
+      } else {
+        this.navCallback?.('settings');
+      }
     }
     this.state = {
       ...this.state,

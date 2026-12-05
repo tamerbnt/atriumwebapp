@@ -83,6 +83,7 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
               disabled={resolvedAction.disabled}
               title={resolvedAction.tooltip}
               data-action={resolvedAction.dataAction || addButtonDataAction}
+              data-guide-action={resolvedAction.dataAction || addButtonDataAction}
               onClick={(e) => resolvedAction.onClick(e.currentTarget)}
               icon={resolvedAction.icon ?? <Plus size={16} strokeWidth={1.5} />}
               className="shadow-xs"

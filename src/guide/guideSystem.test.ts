@@ -129,10 +129,38 @@ test('guidePlacement: desktop gaps, viewport clamping, RTL flip, and mobile bott
   });
   assert.equal(mobileTopFlip.mobileSheetPosition, 'top');
   assert.equal(mobileTopFlip.y, 12);
+
+  // 'auto' placement picks a non-overlapping side for screen mission primary actions
+  const autoRightTarget = { l: 1120, t: 36, r: 1280, b: 84 };
+  const autoPlaced = computeGuideCardPlacement({
+    targetRect: autoRightTarget,
+    side: 'auto',
+    cardWidth: 700,
+    cardHeight: 340,
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    isRtl: false,
+  });
+  // Must not overlap target horizontal+vertical box
+  const overlapsTarget =
+    autoPlaced.x < autoRightTarget.r + SPOTLIGHT_PADDING &&
+    autoPlaced.x + 700 > autoRightTarget.l - SPOTLIGHT_PADDING &&
+    autoPlaced.y < autoRightTarget.b + SPOTLIGHT_PADDING &&
+    autoPlaced.y + 340 > autoRightTarget.t - SPOTLIGHT_PADDING;
+  assert.equal(overlapsTarget, false, 'auto placement must avoid overlapping target');
 });
 
 test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC filtering', async () => {
-  assert.equal(SHARED_TOUR_STEPS.length, 8);
+  assert.equal(SHARED_TOUR_STEPS.length, 11);
+  const stepIds = new Set(SHARED_TOUR_STEPS.map((s) => s.id));
+  for (const requiredId of [
+    'website',
+    'settings_motion_sound',
+    'settings_notifications',
+    'settings_config',
+  ]) {
+    assert.ok(stepIds.has(requiredId), `Missing expanded tour step ${requiredId}`);
+  }
   for (const step of SHARED_TOUR_STEPS) {
     for (const lang of ['fr', 'en', 'ar'] as const) {
       assert.ok(step.label[lang].length > 0);
@@ -254,15 +282,16 @@ test('GuideController: tour -> explore -> micro -> end -> closed state machine &
 
   assert.equal(controller.getSnapshot().mode, 'tour');
   assert.equal(controller.getSnapshot().stepIndex, 0);
-  assert.equal(computeGuideProgress('tour', 0, 8, 0, 2), 0);
+  const totalTour = SHARED_TOUR_STEPS.length;
+  assert.equal(computeGuideProgress('tour', 0, totalTour, 0, 2), 0);
 
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < totalTour; i++) {
     controller.advanceTour();
   }
   assert.equal(controller.getSnapshot().mode, 'explore');
   assert.equal(controller.getSnapshot().hasCompletedTour, true);
   assert.equal(navTo, 'home');
-  assert.equal(computeGuideProgress('explore', 7, 8, 0, 2), 0.5);
+  assert.equal(computeGuideProgress('explore', totalTour - 1, totalTour, 0, 2), 0.5);
 
   // Clicking first nav item opens its micro mission
   controller.maybeStartMissionForNav(twoMissions[0].navIds[0]);
@@ -280,7 +309,7 @@ test('GuideController: tour -> explore -> micro -> end -> closed state machine &
   assert.equal(controller.getSnapshot().mode, 'micro');
   controller.emitAction(twoMissions[1].completionActions[0]);
   assert.equal(controller.getSnapshot().mode, 'end');
-  assert.equal(computeGuideProgress('end', 7, 8, 2, 2), 1);
+  assert.equal(computeGuideProgress('end', totalTour - 1, totalTour, 2, 2), 1);
 
   controller.closeAll();
   assert.equal(controller.getSnapshot().mode, 'closed');

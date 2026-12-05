@@ -413,6 +413,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       >
         <div
           data-sq="panel"
+          data-guide-target="settings-business-fiscal"
           className={`bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
             highlighted === 'business_identity' ? 'ring-2 ring-[var(--brand-text)]' : ''
           }`}

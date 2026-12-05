@@ -629,6 +629,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
                     size="md"
                     icon={<Plus size={15} />}
                     onClick={openAddModal}
+                    data-guide-action="add-product"
                   >
                     {strings.addArticle}
                   </AtriumButton>

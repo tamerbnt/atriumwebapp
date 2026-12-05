@@ -76,6 +76,60 @@ export interface PlacementResult {
   mobileSheetPosition: 'center' | 'bottom' | 'top';
 }
 
+function overlapArea(a: RectBox, b: RectBox): number {
+  const ix = Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l));
+  const iy = Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  return ix * iy;
+}
+
+function candidateCoords(
+  candidateSide: 'r' | 'l' | 'b' | 't' | 'bl' | 'br' | 'tr' | 'tl',
+  targetRect: RectBox,
+  cw: number,
+  ch: number,
+  vw: number,
+  vh: number,
+  margin: number
+): { x: number; y: number } {
+  const p = SPOTLIGHT_PADDING;
+  let x = margin;
+  let y = margin;
+
+  switch (candidateSide) {
+    case 'r':
+      x = targetRect.r + p + 24;
+      y = targetRect.t;
+      break;
+    case 'l':
+      x = targetRect.l - cw - p - 24;
+      y = targetRect.t;
+      break;
+    case 'b':
+    case 'br':
+      x = targetRect.l;
+      y = targetRect.b + p + 20;
+      break;
+    case 'bl':
+      x = targetRect.r - cw;
+      y = targetRect.b + p + 20;
+      break;
+    case 't':
+    case 'tl':
+      x = targetRect.l;
+      y = targetRect.t - ch - p - 20;
+      break;
+    case 'tr':
+      x = targetRect.r - cw;
+      y = targetRect.t - ch - p - 20;
+      break;
+  }
+
+  return {
+    x: clampNum(x, margin, Math.max(margin, vw - cw - margin)),
+    y: clampNum(y, margin, Math.max(margin, vh - ch - margin)),
+  };
+}
+
 export function computeGuideCardPlacement({
   targetRect,
   side,
@@ -120,9 +174,9 @@ export function computeGuideCardPlacement({
     };
   }
 
-  // Desktop placement: mirrors REFERENCE_HTML exact gaps (+24 right/left, +20 below) + RTL logical flip
+  // Desktop placement
   const cw = Math.min(cardWidth || DESKTOP_MODAL_WIDTH, viewportWidth - margin * 2);
-  const ch = cardHeight || 260;
+  const ch = cardHeight || 280;
 
   if (!targetRect || !side) {
     const x = viewportWidth / 2 - cw / 2;
@@ -130,6 +184,45 @@ export function computeGuideCardPlacement({
     return {
       x: clampNum(x, margin, Math.max(margin, viewportWidth - cw - margin)),
       y: clampNum(y, margin, Math.max(margin, viewportHeight - ch - margin)),
+      mobileSheetPosition: 'center',
+    };
+  }
+
+  // Auto non-overlapping placement: picks best side avoiding the spotlight box completely
+  if (side === 'auto') {
+    const paddedHole: RectBox = {
+      l: targetRect.l - p - 12,
+      t: targetRect.t - p - 12,
+      r: targetRect.r + p + 12,
+      b: targetRect.b + p + 12,
+    };
+    const order: Array<'r' | 'l' | 'b' | 't' | 'bl' | 'br' | 'tr' | 'tl'> = isRtl
+      ? ['b', 'br', 't', 'tr', 'l', 'r']
+      : ['bl', 'b', 'tr', 't', 'r', 'l'];
+
+    let bestCoord = candidateCoords(order[0], targetRect, cw, ch, viewportWidth, viewportHeight, margin);
+    let bestOverlap = Number.POSITIVE_INFINITY;
+
+    for (const cSide of order) {
+      const pos = candidateCoords(cSide, targetRect, cw, ch, viewportWidth, viewportHeight, margin);
+      const cardBox: RectBox = { l: pos.x, t: pos.y, r: pos.x + cw, b: pos.y + ch };
+      const ov = overlapArea(cardBox, paddedHole);
+      if (ov === 0) {
+        return {
+          x: pos.x,
+          y: pos.y,
+          mobileSheetPosition: 'center',
+        };
+      }
+      if (ov < bestOverlap) {
+        bestOverlap = ov;
+        bestCoord = pos;
+      }
+    }
+
+    return {
+      x: bestCoord.x,
+      y: bestCoord.y,
       mobileSheetPosition: 'center',
     };
   }
@@ -159,13 +252,13 @@ export function computeGuideCardPlacement({
     if (x < margin && targetRect.r + p + 24 + cw + margin <= viewportWidth) {
       x = targetRect.r + p + 24;
     }
-  } else if (resolvedSide === 'b') {
+  } else if (resolvedSide === 't') {
     x = targetRect.l;
-    y = targetRect.b + p + 20;
-    if (y + ch + margin > viewportHeight && targetRect.t - p - 20 - ch >= margin) {
-      y = targetRect.t - ch - p - 20;
+    y = targetRect.t - ch - p - 20;
+    if (y < margin && targetRect.b + p + 20 + ch + margin <= viewportHeight) {
+      y = targetRect.b + p + 20;
     }
-  } else if (resolvedSide === 'br') {
+  } else if (resolvedSide === 'b' || resolvedSide === 'br') {
     x = targetRect.l;
     y = targetRect.b + p + 20;
     if (y + ch + margin > viewportHeight && targetRect.t - p - 20 - ch >= margin) {
