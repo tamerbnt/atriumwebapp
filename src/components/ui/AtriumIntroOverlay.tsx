@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getAppliedMotionTier } from '../../utils/motionCoordinator';
 
 declare global {
   interface Window {
@@ -1160,6 +1161,45 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       }
     }, 7200);
 
+    const isInstantMode = () => {
+      if (typeof document !== 'undefined') {
+        const attr = document.documentElement.getAttribute('data-atr-motion');
+        if (attr) return attr === 'off';
+      }
+      return getAppliedMotionTier() === 'off';
+    };
+
+    const isReducedOrLite = () => {
+      if (typeof document !== 'undefined') {
+        const attr = document.documentElement.getAttribute('data-atr-motion');
+        if (attr === 'lite' || attr === 'off') return true;
+        if (attr === 'full') return false;
+      }
+      return (
+        getAppliedMotionTier() !== 'full' ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      );
+    };
+
+    function completeIntroNow() {
+      phase = 'done';
+      if (intro) intro.style.display = 'none';
+      if (cv) cv.style.filter = 'none';
+      try {
+        sessionStorage.setItem('atrium-intro-seen', '1');
+      } catch (err) {
+        console.warn('[AtriumIntroOverlay] Failed to store intro marker:', err);
+      }
+      try {
+        document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
+      } catch (err) {
+        console.warn('[AtriumIntroOverlay] Failed to dispatch introcomplete event:', err);
+      }
+      setIsVisible(false);
+      onComplete?.();
+    }
+
     function finish() {
       if (phase !== 'run' && phase !== 'idle') return;
       phase = 'dissolve';
@@ -1167,23 +1207,13 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       if (intro) {
         intro.classList.add('off');
       }
+      if (isInstantMode()) {
+        completeIntroNow();
+        return;
+      }
       dissolveTimeout = window.setTimeout(() => {
         if (phase === 'dissolve') {
-          phase = 'done';
-          if (intro) intro.style.display = 'none';
-          if (cv) cv.style.filter = 'none';
-          try {
-            sessionStorage.setItem('atrium-intro-seen', '1');
-          } catch (err) {
-            console.warn('[AtriumIntroOverlay] Failed to store intro marker:', err);
-          }
-          try {
-            document.dispatchEvent(new CustomEvent('atrium:introcomplete'));
-          } catch (err) {
-            console.warn('[AtriumIntroOverlay] Failed to dispatch introcomplete event:', err);
-          }
-          setIsVisible(false);
-          onComplete?.();
+          completeIntroNow();
         }
       }, 720);
     }
@@ -1210,9 +1240,14 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       intro.style.transition = '';
       phase = 'run';
 
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (isInstantMode()) {
         render(END);
-        setTimeout(finish, 600);
+        finish();
+        return;
+      }
+      if (isReducedOrLite()) {
+        render(END);
+        dissolveTimeout = window.setTimeout(finish, 600);
         return;
       }
       render(0);

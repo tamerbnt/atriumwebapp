@@ -105,6 +105,7 @@ interface CacheStamp {
   language: SupportedLanguage;
   theme: 'light' | 'dark';
   isFocusMode: boolean;
+  motionTier: 'full' | 'lite' | 'off';
   storageRev: number;
   refSignature: string;
 }
@@ -328,6 +329,7 @@ function computeStamp(state: AppState, permState: RolePermissionState): CacheSta
     language: state.language || 'fr',
     theme: state.theme || 'light',
     isFocusMode: Boolean(state.isFocusMode),
+    motionTier: state.motionTier || 'full',
     storageRev: storageRevision,
     refSignature,
   };
@@ -342,6 +344,7 @@ function stampsEqual(a: CacheStamp, b: CacheStamp): boolean {
     a.language === b.language &&
     a.theme === b.theme &&
     a.isFocusMode === b.isFocusMode &&
+    a.motionTier === b.motionTier &&
     a.storageRev === b.storageRev &&
     a.refSignature === b.refSignature
   );
@@ -378,6 +381,7 @@ export function buildAllSearchDocuments(state: AppState): SearchDocument[] {
     language,
     theme: state.theme || 'light',
     isFocusMode: Boolean(state.isFocusMode),
+    motionTier: state.motionTier || 'full',
     terminology,
   });
   quickActions.forEach(addDoc);

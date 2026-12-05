@@ -49,7 +49,8 @@ export type SearchIconKey =
   | 'play'
   | 'check'
   | 'printer'
-  | 'activity';
+  | 'activity'
+  | 'zap';
 
 export type SearchNavigationAction =
   | {
@@ -78,6 +79,7 @@ export type SearchNavigationAction =
       command:
         | 'toggle_theme'
         | 'cycle_density'
+        | 'cycle_motion'
         | 'toggle_focus'
         | 'open_fast_switch'
         | 'open_onboarding'

@@ -294,6 +294,7 @@ function SidebarInner({
     <nav
       ref={root}
       aria-label={label}
+      data-sb-root="true"
       data-open={visualOpen ? '' : undefined}
       data-overlay={isOverlay ? '' : undefined}
       className={cx(s.root, className)}
@@ -330,6 +331,7 @@ function SidebarInner({
 
         <ul
           ref={listRef}
+          data-sb-list="true"
           className={s.list}
           onPointerOver={handleListPointer}
           onPointerMove={handleListPointer}
@@ -364,6 +366,7 @@ function SidebarInner({
                     }}
                     type="button"
                     data-id={it.id}
+                    data-sound="select"
                     className={s.item}
                     aria-current={it.id === activeId ? 'page' : undefined}
                     aria-label={it.label}

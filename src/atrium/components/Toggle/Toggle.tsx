@@ -5,6 +5,7 @@ import type { ButtonHTMLAttributes, PointerEvent } from 'react';
 import { cx, sizeProps, useControllable, useIsoLayoutEffect, useMergedRef } from '../../hooks';
 import type { Size } from '../../hooks';
 import { wake } from '../../motion/loop';
+import { playSelectionSound } from '../../../utils/soundEngine';
 import { ToggleBody } from './toggleBody';
 import s from './Toggle.module.css';
 
@@ -109,7 +110,12 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle
       const v = body.drag > 1; // past the middle of the tube
       body.drag = null;
       gesture.current.suppressClick = true;
-      if (commit && v !== checkedRef.current) setChecked(v);
+      if (commit && v !== checkedRef.current) {
+        setChecked(v);
+        if (rest['data-sound' as keyof typeof rest] !== 'none') {
+          playSelectionSound();
+        }
+      }
     }
     wake(body);
   };
@@ -120,6 +126,7 @@ export const Toggle = forwardRef<HTMLButtonElement, ToggleProps>(function Toggle
         ref={merged}
         type="button"
         role="switch"
+        data-sound="select"
         aria-checked={checked}
         disabled={disabled}
         className={cx(s.root, className)}

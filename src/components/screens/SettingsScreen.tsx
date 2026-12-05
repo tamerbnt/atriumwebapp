@@ -42,7 +42,12 @@ import {
   Rows3,
   Rows4,
   Focus,
+  Zap,
+  RotateCcw,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { previewSoundLevel } from '../../utils/soundEngine';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -72,6 +77,7 @@ import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../ui/live/BeadTabs';
 import { AtriumButton } from '../ui/AtriumButton';
 import { t, getSystemDefaultLanguage, SUPPORTED_LANGUAGES } from '../../utils/i18n';
+import { readUserMotionOverride } from '../../utils/motionCoordinator';
 import { useSkeletonLoading } from '../../hooks/useSkeletonLoading';
 import { SkeletonSettingsView } from '../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, preloadTabModule } from '../../hooks/useTabTransition';
@@ -278,6 +284,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     activeFreelanceRole,
     currentBusinessId,
     rbacPermissions,
+    motionTier,
+    soundMuted,
+    soundVolume,
+    actingStaffSession,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -291,6 +301,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       rbacPermissions: s.rbacPermissions,
       theme: s.theme,
       density: s.density || 'default',
+      motionTier: s.motionTier || 'full',
+      soundMuted: Boolean(s.soundMuted),
+      soundVolume: typeof s.soundVolume === 'number' ? s.soundVolume : 75,
+      actingStaffSession: s.actingStaffSession,
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
@@ -382,7 +396,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setSettingsTab,
     clearSettingsFocusSection,
     restoreSetupBanner,
+    setMotionTier,
+    clearPersonalMotionOverride,
+    setWorkspaceDefaultMotionTier,
+    setSoundMuted,
+    setSoundVolume,
   } = useAtriumActions();
+
+  const workspaceMotionDefault =
+    currentBusinessConfig.defaultMotionTier ??
+    (currentBusinessConfig.categorySettings as { defaultMotionTier?: 'full' | 'lite' | 'off' | null } | undefined)
+      ?.defaultMotionTier ??
+    null;
+  const personalMotionOverride = readUserMotionOverride({
+    staffId: actingStaffSession?.staffId || null,
+    userId: currentUser?.id || account?.id || null,
+  });
 
   const handleSettingsTabChange = useCallback(
     (val: string) => {
@@ -1241,6 +1270,286 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   toggleFocusMode();
                 }}
               />
+            </div>
+          </div>
+
+          {/* Motion & Animations Tier */}
+          <div className="sq-elev-card">
+            <div
+              data-sq="card"
+              data-testid="settings-motion-card"
+              className="flex flex-col gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
+                <div className="flex items-center gap-[var(--card-head-gap,12px)]">
+                  <div
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
+                  >
+                    <Zap size={16} strokeWidth={1.5} />
+                  </div>
+                  <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
+                    <div className="t-card text-[var(--text-1)] dark:text-white">
+                      {language === 'ar'
+                        ? 'الحركة والرسوم المتحركة'
+                        : language === 'fr'
+                        ? 'Mouvement et animations'
+                        : 'Motion & Animations'}
+                    </div>
+                    <div className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                      {motionTier === 'off'
+                        ? language === 'ar'
+                          ? 'فوري: بدون رسوم متحركة (0ms)، استجابة مباشرة'
+                          : language === 'fr'
+                          ? 'Instantané : zéro animation (0 ms), réponse directe'
+                          : 'Instant: zero animations (0ms), crisp response'
+                        : motionTier === 'lite'
+                        ? language === 'ar'
+                          ? 'خفيف: انتقالات هادئة وتقليل الحركة'
+                          : language === 'fr'
+                          ? 'Léger : transitions douces, mouvement réduit'
+                          : 'Lite: calm fades, reduced motion'
+                        : language === 'ar'
+                        ? 'كامل: حركة ناعمة وتفاعلات دقيقة'
+                        : language === 'fr'
+                        ? 'Complet : ressorts fluides et micro-interactions'
+                        : 'Full: fluid springs & micro-interactions'}
+                    </div>
+                  </div>
+                </div>
+                <LiveSegmentedControl
+                  size="md"
+                  className="whitespace-nowrap shrink-0"
+                  aria-label={
+                    language === 'ar'
+                      ? 'وضع الحركة'
+                      : language === 'fr'
+                      ? 'Mode d’animation'
+                      : 'Motion mode'
+                  }
+                  value={motionTier}
+                  onValueChange={(val) => setMotionTier(val as 'full' | 'lite' | 'off')}
+                  options={[
+                    {
+                      value: 'full',
+                      label: language === 'ar' ? 'كامل' : language === 'fr' ? 'Complet' : 'Full',
+                    },
+                    {
+                      value: 'lite',
+                      label: language === 'ar' ? 'خفيف' : language === 'fr' ? 'Léger' : 'Lite',
+                    },
+                    {
+                      value: 'off',
+                      label: language === 'ar' ? 'فوري' : language === 'fr' ? 'Instantané' : 'Instant',
+                    },
+                  ]}
+                />
+              </div>
+
+              {workspaceMotionDefault && (personalMotionOverride || motionTier !== workspaceMotionDefault) && (
+                <div className="flex items-center justify-between gap-[var(--s2,8px)] pt-[var(--s2,8px)] border-t border-black/[0.06] dark:border-white/[0.08]">
+                  <span className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                    {language === 'ar'
+                      ? `الافتراضي لمساحة العمل: ${workspaceMotionDefault === 'off' ? 'فوري' : workspaceMotionDefault === 'lite' ? 'خفيف' : 'كامل'}`
+                      : language === 'fr'
+                      ? `Défaut de l’espace : ${workspaceMotionDefault === 'off' ? 'Instantané' : workspaceMotionDefault === 'lite' ? 'Léger' : 'Complet'}`
+                      : `Workspace default: ${workspaceMotionDefault === 'off' ? 'Instant' : workspaceMotionDefault === 'lite' ? 'Lite' : 'Full'}`}
+                  </span>
+                  <AtriumButton
+                    size="xs"
+                    variant="secondary"
+                    icon={<RotateCcw size={13} strokeWidth={1.6} />}
+                    onClick={() => clearPersonalMotionOverride()}
+                    className="whitespace-nowrap shrink-0"
+                  >
+                    {language === 'ar'
+                      ? 'إعادة للافتراضي'
+                      : language === 'fr'
+                      ? 'Rétablir par défaut'
+                      : 'Reset to workspace default'}
+                  </AtriumButton>
+                </div>
+              )}
+
+              {permissionContext.isExecutive && (
+                <div className="flex items-center justify-between gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-black/[0.06] dark:border-white/[0.08]">
+                  <div className="flex flex-col gap-[2px]">
+                    <span className="t-small font-medium text-[var(--text-1)] dark:text-white">
+                      {language === 'ar'
+                        ? 'تطبيق كافتراضي لمساحة العمل'
+                        : language === 'fr'
+                        ? 'Appliquer par défaut à l’espace'
+                        : 'Apply to Workspace Default'}
+                    </span>
+                    <span className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                      {language === 'ar'
+                        ? 'يُطبّق هذا المستوى افتراضياً على فريق العمل ما لم يُخصص شخصياً'
+                        : language === 'fr'
+                        ? 'Applique ce mode par défaut à l’équipe sauf préférence personnelle'
+                        : 'Sets the default motion tier for team members without a personal override'}
+                    </span>
+                  </div>
+                  <Toggle
+                    aria-label={
+                      language === 'ar'
+                        ? 'تطبيق كافتراضي لمساحة العمل'
+                        : language === 'fr'
+                        ? 'Appliquer par défaut à l’espace'
+                        : 'Apply to Workspace Default'
+                    }
+                    checked={workspaceMotionDefault === motionTier}
+                    onCheckedChange={(checked) => {
+                      setWorkspaceDefaultMotionTier(checked ? motionTier : null);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Sound & Audio Feedback */}
+          <div className="sq-elev-card">
+            <div
+              data-sq="card"
+              data-testid="settings-sound-card"
+              className="flex flex-col gap-[var(--s3,12px)] p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] card-opt"
+            >
+              <div className="flex items-center justify-between gap-[var(--s3,12px)]">
+                <div className="flex items-center gap-[var(--card-head-gap,12px)]">
+                  <div
+                    data-sq="ctl-sm"
+                    data-sq-border="none"
+                    className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
+                  >
+                    {soundMuted || soundVolume <= 0 ? (
+                      <VolumeX size={16} strokeWidth={1.5} />
+                    ) : (
+                      <Volume2 size={16} strokeWidth={1.5} />
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
+                    <div className="t-card text-[var(--text-1)] dark:text-white">
+                      {language === 'ar'
+                        ? 'الأصوات والتنبيهات الصوتية'
+                        : language === 'fr'
+                        ? 'Sons et retours audio'
+                        : 'Sound & Audio Feedback'}
+                    </div>
+                    <div className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                      {soundMuted
+                        ? language === 'ar'
+                          ? 'الأصوات مكتومة حالياً لجميع الأزرار والتنبيهات'
+                          : language === 'fr'
+                          ? 'Tous les sons de l’interface sont actuellement coupés'
+                          : 'Interface sounds are currently muted across the app'
+                        : language === 'ar'
+                        ? 'مؤثرات مائية فائقة الخفة للأزرار والقوائم والإشعارات'
+                        : language === 'fr'
+                        ? 'Micro-sons fluides pour les actions, sélections et notifications'
+                        : 'Lightweight water-inspired cues for actions, selections, and alerts'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
+                  <span className="t-small font-medium text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                    {soundMuted
+                      ? language === 'ar'
+                        ? 'مكتوم'
+                        : language === 'fr'
+                        ? 'Muet'
+                        : 'Muted'
+                      : language === 'ar'
+                      ? 'مفعّل'
+                      : language === 'fr'
+                      ? 'Activé'
+                      : 'Active'}
+                  </span>
+                  <Toggle
+                    data-sound="none"
+                    data-testid="settings-sound-mute-toggle"
+                    aria-label={
+                      language === 'ar'
+                        ? 'كتم أصوات التطبيق'
+                        : language === 'fr'
+                        ? 'Couper les sons de l’application'
+                        : 'Mute application sounds'
+                    }
+                    checked={soundMuted}
+                    onCheckedChange={(nextMuted) => {
+                      setSoundMuted(nextMuted);
+                      if (!nextMuted && soundVolume > 0) {
+                        previewSoundLevel(soundVolume);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-[var(--s3,12px)] pt-[var(--s2,8px)] border-t border-black/[0.06] dark:border-white/[0.08]">
+                <label
+                  htmlFor="settings-sound-volume-slider"
+                  className="t-small font-medium text-[var(--text-1)] dark:text-white shrink-0"
+                >
+                  {language === 'ar'
+                    ? 'مستوى الصوت'
+                    : language === 'fr'
+                    ? 'Volume sonore'
+                    : 'Volume'}
+                </label>
+                <div className="flex items-center gap-[var(--s3,12px)] flex-1 max-w-[280px]">
+                  <input
+                    id="settings-sound-volume-slider"
+                    data-testid="settings-sound-volume-slider"
+                    data-sound="none"
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={soundMuted ? 0 : soundVolume}
+                    aria-label={
+                      language === 'ar'
+                        ? 'مستوى صوت الواجهة'
+                        : language === 'fr'
+                        ? 'Volume des retours sonores'
+                        : 'Audio feedback volume'
+                    }
+                    onChange={(e) => {
+                      const nextVol = Number(e.target.value);
+                      if (soundMuted && nextVol > 0) {
+                        setSoundMuted(false);
+                      }
+                      setSoundVolume(nextVol);
+                    }}
+                    onPointerUp={(e) => {
+                      const val = Number((e.target as HTMLInputElement).value);
+                      if (val > 0) {
+                        previewSoundLevel(val);
+                      }
+                    }}
+                    onKeyUp={(e) => {
+                      if (
+                        e.key === 'ArrowLeft' ||
+                        e.key === 'ArrowRight' ||
+                        e.key === 'ArrowUp' ||
+                        e.key === 'ArrowDown'
+                      ) {
+                        const val = Number((e.target as HTMLInputElement).value);
+                        if (val > 0) {
+                          previewSoundLevel(val);
+                        }
+                      }
+                    }}
+                    className="w-full accent-[#d4522f] cursor-pointer"
+                  />
+                  <span
+                    data-testid="settings-sound-volume-value"
+                    className="t-small font-semibold tabular-nums text-[var(--text-1)] dark:text-white w-[42px] text-end shrink-0"
+                  >
+                    {soundMuted ? 0 : soundVolume}%
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 

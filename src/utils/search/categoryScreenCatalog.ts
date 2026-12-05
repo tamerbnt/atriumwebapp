@@ -857,6 +857,7 @@ export function buildCategoryQuickActionDocuments(params: {
   language: SupportedLanguage;
   theme: 'light' | 'dark';
   isFocusMode: boolean;
+  motionTier?: 'full' | 'lite' | 'off';
   terminology: {
     members: string;
     memberSingle: string;
@@ -866,7 +867,7 @@ export function buildCategoryQuickActionDocuments(params: {
     plan: string;
   };
 }): SearchDocument[] {
-  const { category, permState, language, theme, isFocusMode, terminology } = params;
+  const { category, permState, language, theme, isFocusMode, motionTier = 'full', terminology } = params;
   const L = (en: string, fr: string, ar: string) =>
     language === 'ar' ? ar : language === 'en' ? en : fr;
 
@@ -1014,6 +1015,45 @@ export function buildCategoryQuickActionDocuments(params: {
       identifiers: ['qa-fast-switch'],
       keywords: ['switch', 'role', 'staff', 'pin', 'changer', 'تبديل'],
       primaryAction: { type: 'ui_action', command: 'open_fast_switch' },
+    },
+    {
+      id: 'qa-cycle-motion',
+      group: 'actions',
+      kind: 'ui_command',
+      category,
+      title: L(
+        'Cycle Motion Mode (Full / Lite / Instant)',
+        'Changer le mode d’animation (Complet / Léger / Instantané)',
+        'تبديل وضع الحركة (كامل / خفيف / فوري)'
+      ),
+      subtitle:
+        motionTier === 'off'
+          ? L('Current: Instant (0ms)', 'Actuel : Instantané (0 ms)', 'الحالي: فوري (0ms)')
+          : motionTier === 'lite'
+          ? L('Current: Lite', 'Actuel : Léger', 'الحالي: خفيف')
+          : L('Current: Full', 'Actuel : Complet', 'الحالي: كامل'),
+      metaBadge: L('UI', 'Interface', 'واجهة'),
+      tone: 'neutral',
+      icon: 'zap',
+      priorityWeight: 0.71,
+      identifiers: ['qa-cycle-motion'],
+      keywords: [
+        'motion',
+        'animation',
+        'animations',
+        'instant',
+        'lite',
+        'full',
+        'mouvement',
+        'instantane',
+        'leger',
+        'complet',
+        'حركة',
+        'فوري',
+        'خفيف',
+        'كامل',
+      ],
+      primaryAction: { type: 'ui_action', command: 'cycle_motion' },
     }
   );
 

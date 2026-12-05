@@ -152,4 +152,25 @@ export const authService = {
       console.warn('[authService] Failed to sync user motion preference:', err);
     }
   },
+
+  async updateUserSoundPreference(
+    pref: { muted: boolean; volume: number } | null,
+    updatedAt = Date.now()
+  ): Promise<void> {
+    const client = getSupabaseClient();
+    if (!client) return;
+    try {
+      const { data } = await client.auth.getSession();
+      if (!data?.session?.user) return;
+      await client.auth.updateUser({
+        data: {
+          sound_muted: pref ? pref.muted : null,
+          sound_volume: pref ? pref.volume : null,
+          sound_updated_at: updatedAt,
+        },
+      });
+    } catch (err) {
+      console.warn('[authService] Failed to sync user sound preference:', err);
+    }
+  },
 };

@@ -280,7 +280,6 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
       if (st === 'opening' || st === 'open') return;
 
       clearReducedTimer();
-      const reduced = checkReducedMotion();
       if (!hasLockedScrollRef.current) {
         hasLockedScrollRef.current = true;
         acquireScrollLock();

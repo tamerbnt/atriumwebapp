@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { useTranslation } from '../../utils/useTranslation';
+import { motion } from '../../atrium/motion/env';
 
 export interface ScrollJumpPillProps {
   /** Optional target scroll container ref. If omitted, targets targetContainerId or #main-content-scroll */

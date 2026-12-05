@@ -173,7 +173,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
       )}
 
       {/* Enclosed Notification Rows List */}
-      <div className="flex flex-col gap-[var(--s2,8px)] p-[var(--s3,12px)] max-h-[380px] overflow-y-auto no-scrollbar">
+      <div className="flex flex-col gap-[var(--s2,8px)] p-[var(--s3,12px)] max-h-[380px] overflow-y-auto">
         <AnimatePresence mode="popLayout">
           {notifications.length === 0 ? (
             <motion.div

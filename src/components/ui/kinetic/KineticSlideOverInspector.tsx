@@ -581,7 +581,6 @@ function KineticSlideOverInspectorInner<T>({
                     className={`pb flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pt-3.5 ${
                       onDelete ? 'pb-16' : 'pb-5'
                     } select-text`}
-                    style={{ scrollbarWidth: 'thin' }}
                   >
                     <div
                       ref={binderPanelRef}
@@ -615,7 +614,6 @@ function KineticSlideOverInspectorInner<T>({
                 className={`pb flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-5 pt-2 ${
                   onDelete ? 'pb-16' : 'pb-5'
                 } select-text`}
-                style={{ scrollbarWidth: 'thin' }}
               >
                 <div className="flex flex-col gap-[var(--drawer-section-gap,24px)]">
                   {renderBody(activeItem, activeTab, entranceEpoch)}

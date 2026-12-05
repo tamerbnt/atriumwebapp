@@ -244,6 +244,7 @@ import {
   isTasksModuleEnabled,
   isWebsitesModuleEnabled,
 } from './config/featureFlags';
+import { installSoundDelegation } from './utils/soundEngine';
 
 export default function App() {
   useAtriumStoreLifecycle();
@@ -453,6 +454,8 @@ export default function App() {
     window.addEventListener('popstate', syncVerifyFromUrl);
     return () => window.removeEventListener('popstate', syncVerifyFromUrl);
   }, []);
+
+  useEffect(() => installSoundDelegation(), []);
 
   useEffect(() => {
     setActivatedModals((prev) => {

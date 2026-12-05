@@ -1,6 +1,7 @@
 import {
   ActiveScreen,
   atriumActions,
+  cycleMotionTierAction,
   getGlobalState,
   openFastSwitchAction,
   openOnboardingAction,
@@ -215,6 +216,39 @@ export async function executeSearchNavigationAction(
               : 'compact'
           );
           break;
+        case 'cycle_motion': {
+          const nextTier = cycleMotionTierAction();
+          const lang = state.language || 'fr';
+          const tierLabel =
+            nextTier === 'off'
+              ? lang === 'ar'
+                ? 'فوري (0ms)'
+                : lang === 'fr'
+                ? 'Instantané (0 ms)'
+                : 'Instant (0ms)'
+              : nextTier === 'lite'
+              ? lang === 'ar'
+                ? 'خفيف'
+                : lang === 'fr'
+                ? 'Léger'
+                : 'Lite'
+              : lang === 'ar'
+              ? 'كامل'
+              : lang === 'fr'
+              ? 'Complet'
+              : 'Full';
+          showToastAction({
+            type: 'info',
+            title:
+              lang === 'ar'
+                ? 'وضع الحركة'
+                : lang === 'fr'
+                ? 'Mode d’animation'
+                : 'Motion Mode',
+            message: tierLabel,
+          });
+          break;
+        }
         case 'toggle_focus':
           toggleFocusModeAction();
           break;

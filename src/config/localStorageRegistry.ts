@@ -103,6 +103,30 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     preserveOnCacheReset: true,
     notes: 'List pod expanded preference',
   },
+  {
+    key: 'atrium_motion_tier',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Fast-boot unified motion tier cache (full|lite|off)',
+  },
+  {
+    key: 'atrium_user_motion_prefs',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Per-user/staff/device personal motion tier overrides',
+  },
+  {
+    key: 'atrium_workspace_motion_defaults',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Cached per-workspace default motion tier configured by owner/admin',
+  },
+  {
+    key: 'atrium_user_sound_prefs',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Per-user/staff/device Web Audio mute and volume preferences',
+  },
 
   // Step 7 Payroll & Attendance Migration keys (retained 1 release as read-only backup)
   {

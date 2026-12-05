@@ -37,6 +37,7 @@ import {
   Truck,
   User,
   Users,
+  Zap,
 } from 'lucide-react';
 import type { SupportedLanguage } from '../../types/index';
 import type {
@@ -157,6 +158,8 @@ export function renderSearchEntityIcon(icon: SearchIconKey, size = 15): React.Re
       return <Check {...props} />;
     case 'printer':
       return <Printer {...props} />;
+    case 'zap':
+      return <Zap {...props} />;
     default:
       return <Activity {...props} />;
   }

@@ -17,11 +17,5 @@
     }
   },
   "include": ["src", "server.ts", "vite.config.ts"],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "**/*.test.ts",
-    "**/*.test.tsx",
-    "**/*.stories.tsx"
-  ]
+  "exclude": ["node_modules", "dist", "**/*.test.*", "**/*.stories.*", "**/__tests__/**"]
 }

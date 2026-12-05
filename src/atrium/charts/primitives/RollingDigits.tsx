@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { prefersReducedMotion } from '../hooks';
 
 export interface RollingDigitsProps {
   value: string | number;
@@ -37,7 +38,7 @@ export const RollingDigits: React.FC<RollingDigitsProps> = React.memo(
 
     const chars = str.split('');
     const phase = phaseRef.current;
-    const animate = hasChangedRef.current && !rapidScrubRef.current;
+    const animate = hasChangedRef.current && !rapidScrubRef.current && !prefersReducedMotion();
 
     return (
       <span dir="ltr" className={`ax-roll ${className}`} aria-live="off">

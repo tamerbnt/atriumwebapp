@@ -17,6 +17,7 @@ import {
   BinderTabsController,
   wakeBinderBody,
 } from './binderPhysics';
+import { playSelectionSound } from '../../../utils/soundEngine';
 
 export type BinderTabOption = BeadTabOption;
 
@@ -381,6 +382,7 @@ export const BinderTabs = React.memo(
       for (let attempts = 0; attempts < n; attempts++) {
         if (!options[target]?.disabled) {
           commitSelect(target, true);
+          playSelectionSound();
           return;
         }
         target = (target + step + n) % n;

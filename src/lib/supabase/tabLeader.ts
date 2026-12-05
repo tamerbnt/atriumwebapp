@@ -3,7 +3,9 @@ export type TabSyncTopic =
   | 'quarantine_updated'
   | 'sequence_block_updated'
   | 'cursor_updated'
-  | 'state_updated';
+  | 'state_updated'
+  | 'motion_updated'
+  | 'sound_updated';
 
 export interface TabSyncEvent {
   topic: TabSyncTopic;
@@ -24,6 +26,10 @@ const STORAGE_KEY_TO_TOPIC: Record<string, TabSyncTopic> = {
   atrium_device_seq_blocks_v1: 'sequence_block_updated',
   atrium_delta_sync_cursors_v1: 'cursor_updated',
   atrium_erp_desktop_v2: 'state_updated',
+  atrium_motion_tier: 'motion_updated',
+  atrium_user_motion_prefs: 'motion_updated',
+  atrium_workspace_motion_defaults: 'motion_updated',
+  atrium_user_sound_prefs: 'sound_updated',
 };
 
 const inMemoryLocks = new Map<string, Promise<unknown>>();

@@ -598,6 +598,8 @@ import {
 } from '../utils/step5Actions';
 import { registerScanLookupEntries } from './scanBus';
 import {
+  USER_MOTION_PREFS_KEY,
+  WORKSPACE_MOTION_DEFAULTS_KEY,
   applyUnifiedMotionTier,
   clearUserMotionOverride,
   getNextMotionTier,
@@ -607,6 +609,17 @@ import {
   writeCachedWorkspaceMotionDefault,
   writeUserMotionOverride,
 } from '../utils/motionCoordinator';
+import {
+  DEFAULT_SOUND_VOLUME,
+  USER_SOUND_PREFS_KEY,
+  applySoundPref,
+  normalizeSoundVolume,
+  playFeedbackSound,
+  playNotificationSound,
+  readUserSoundPref,
+  resolveEffectiveSoundPref,
+  writeUserSoundPref,
+} from '../utils/soundEngine';
 import { dzdToCentimes, centimesToDzd } from '../utils/money';
 import {
   calculateUnifiedDocumentTotals,
@@ -920,6 +933,8 @@ export interface AppState {
   theme: AppTheme;
   density: AppDensity;
   motionTier: AppMotionTier;
+  soundMuted: boolean;
+  soundVolume: number;
   language: SupportedLanguage;
   isLanguageAuto: boolean;
   members: Member[];
@@ -1227,6 +1242,8 @@ const DEFAULT_STATE: AppState = {
   theme: 'light',
   density: (typeof localStorage !== 'undefined' && (localStorage.getItem('atrium_density') === 'compact' || localStorage.getItem('atrium_density') === 'comfortable')) ? (localStorage.getItem('atrium_density') as AppDensity) : 'default',
   motionTier: resolveEffectiveMotionTier({}),
+  soundMuted: resolveEffectiveSoundPref({}).muted,
+  soundVolume: resolveEffectiveSoundPref({}).volume,
   language: initialLangConfig.language,
   isLanguageAuto: initialLangConfig.isAuto,
   members: INITIAL_MEMBERS,
@@ -1647,17 +1664,26 @@ let globalState: AppState = backfillTraceability((() => {
           writeCachedWorkspaceMotionDefault(currentBusinessId, loadedWsMotionDefault);
         }
         const resolvedMotionTier = resolveEffectiveMotionTier({
+          staffId: parsed.actingStaffSession?.staffId || null,
           userId: parsed.currentUser?.id || parsed.account?.id || null,
           businessId: currentBusinessId,
           workspaceDefault: loadedWsMotionDefault,
+        });
+        const resolvedSoundPref = resolveEffectiveSoundPref({
+          staffId: parsed.actingStaffSession?.staffId || null,
+          userId: parsed.currentUser?.id || parsed.account?.id || null,
         });
 
         return {
           ...DEFAULT_STATE,
           ...parsed,
+          activeScreen:
+            (parsed.activeScreen as string) === 'sound_demo' ? 'home' : parsed.activeScreen,
           storageVersion: ATRIUM_STORAGE_VERSION,
           density: parsed.density === 'compact' || parsed.density === 'comfortable' ? parsed.density : DEFAULT_STATE.density,
           motionTier: resolvedMotionTier,
+          soundMuted: resolvedSoundPref.muted,
+          soundVolume: resolvedSoundPref.volume,
           language: effectiveLanguage,
           isLanguageAuto: effectiveIsAuto,
           businesses,
@@ -1917,7 +1943,13 @@ let globalState: AppState = backfillTraceability((() => {
   } catch (e) {
     console.warn('Failed to load Atrium state from localStorage, falling back to clean default state', e);
   }
-  return DEFAULT_STATE;
+  const fallbackSound = resolveEffectiveSoundPref({});
+  return {
+    ...DEFAULT_STATE,
+    motionTier: resolveEffectiveMotionTier({}),
+    soundMuted: fallbackSound.muted,
+    soundVolume: fallbackSound.volume,
+  };
 })());
 
 const listeners = new Set<Listener>();
@@ -2103,6 +2135,7 @@ if (typeof window !== 'undefined') {
                 ...sanitized,
               });
               syncResolvedMotionTierFromGlobalState();
+              syncResolvedSoundPrefFromGlobalState();
               lastPersistedSnapshot = globalState;
               hasPendingPersist = false;
               notify(false, true);
@@ -2112,6 +2145,16 @@ if (typeof window !== 'undefined') {
       } catch (err) {
         console.warn('[store] Failed to merge cross-tab state snapshot:', err);
       }
+      return;
+    }
+    if (ev.topic === 'motion_updated') {
+      syncResolvedMotionTierFromGlobalState();
+      notify(false, true);
+      return;
+    }
+    if (ev.topic === 'sound_updated') {
+      syncResolvedSoundPrefFromGlobalState();
+      notify(false, true);
       return;
     }
     if (
@@ -3532,6 +3575,7 @@ export function setMotionTierAction(
   globalState = { ...globalState, motionTier: normalized };
   applyUnifiedMotionTier(normalized);
   notify(true);
+  publishTabSyncEvent('motion_updated', USER_MOTION_PREFS_KEY);
 
   if (options?.syncCloud !== false && !staffId && isSupabaseConfigured()) {
     void authService.updateUserMotionPreference(normalized, now);
@@ -3544,6 +3588,7 @@ export function clearPersonalMotionOverrideAction() {
   clearUserMotionOverride({ staffId, userId });
   syncResolvedMotionTierFromGlobalState();
   notify(true);
+  publishTabSyncEvent('motion_updated', USER_MOTION_PREFS_KEY);
   if (!staffId && isSupabaseConfigured()) {
     void authService.updateUserMotionPreference(null, Date.now());
   }
@@ -3553,6 +3598,121 @@ export function cycleMotionTierAction(): AppMotionTier {
   const next = getNextMotionTier(globalState.motionTier || 'full');
   setMotionTierAction(next);
   return next;
+}
+
+function syncResolvedSoundPrefFromGlobalState(cloudMeta?: {
+  muted?: boolean | null;
+  volume?: number | null;
+  updatedAt?: number | null;
+}): { muted: boolean; volume: number } {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const cloudStamp = typeof cloudMeta?.updatedAt === 'number' ? cloudMeta.updatedAt : 0;
+  const hasCloudPref =
+    typeof cloudMeta?.muted === 'boolean' || typeof cloudMeta?.volume === 'number';
+
+  if (hasCloudPref && !staffId) {
+    const existingLocal = readUserSoundPref({ userId });
+    if (!existingLocal || cloudStamp > existingLocal.updatedAt) {
+      writeUserSoundPref(
+        {
+          muted:
+            typeof cloudMeta?.muted === 'boolean'
+              ? cloudMeta.muted
+              : existingLocal?.muted ?? false,
+          volume: normalizeSoundVolume(
+            cloudMeta?.volume,
+            existingLocal?.volume ?? DEFAULT_SOUND_VOLUME
+          ),
+          updatedAt: cloudStamp || Date.now(),
+        },
+        { userId }
+      );
+    }
+  }
+
+  const resolved = resolveEffectiveSoundPref({
+    staffId,
+    userId,
+    cloudMuted: cloudMeta?.muted,
+    cloudVolume: cloudMeta?.volume,
+    cloudUpdatedAt: cloudStamp,
+  });
+
+  if (
+    globalState.soundMuted !== resolved.muted ||
+    globalState.soundVolume !== resolved.volume
+  ) {
+    globalState = {
+      ...globalState,
+      soundMuted: resolved.muted,
+      soundVolume: resolved.volume,
+    };
+  }
+  applySoundPref(resolved);
+  return resolved;
+}
+
+export function setSoundMutedAction(
+  muted: boolean,
+  options?: { syncCloud?: boolean }
+): void {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const now = Date.now();
+  const normalizedMuted = Boolean(muted);
+  const currentVolume = normalizeSoundVolume(globalState.soundVolume, DEFAULT_SOUND_VOLUME);
+
+  writeUserSoundPref(
+    { muted: normalizedMuted, volume: currentVolume, updatedAt: now },
+    { staffId, userId }
+  );
+  globalState = {
+    ...globalState,
+    soundMuted: normalizedMuted,
+    soundVolume: currentVolume,
+  };
+  applySoundPref({ muted: normalizedMuted, volume: currentVolume });
+  notify(true);
+  publishTabSyncEvent('sound_updated', USER_SOUND_PREFS_KEY);
+
+  if (options?.syncCloud !== false && !staffId && isSupabaseConfigured()) {
+    void authService.updateUserSoundPreference(
+      { muted: normalizedMuted, volume: currentVolume },
+      now
+    );
+  }
+}
+
+export function setSoundVolumeAction(
+  volume: number,
+  options?: { syncCloud?: boolean }
+): void {
+  const staffId = globalState.actingStaffSession?.staffId || null;
+  const userId = globalState.currentUser?.id || globalState.account?.id || null;
+  const now = Date.now();
+  const normalizedVolume = normalizeSoundVolume(volume, DEFAULT_SOUND_VOLUME);
+  const currentMuted = Boolean(globalState.soundMuted);
+
+  writeUserSoundPref(
+    { muted: currentMuted, volume: normalizedVolume, updatedAt: now },
+    { staffId, userId }
+  );
+  globalState = {
+    ...globalState,
+    soundMuted: currentMuted,
+    soundVolume: normalizedVolume,
+  };
+  applySoundPref({ muted: currentMuted, volume: normalizedVolume });
+  notify(true);
+  publishTabSyncEvent('sound_updated', USER_SOUND_PREFS_KEY);
+
+  if (options?.syncCloud !== false && !staffId && isSupabaseConfigured()) {
+    void authService.updateUserSoundPreference(
+      { muted: currentMuted, volume: normalizedVolume },
+      now
+    );
+  }
 }
 
 export function setScreenAction(activeScreen: ActiveScreen) {
@@ -3709,6 +3869,8 @@ export function logoutAction() {
       lastActivityAtMs: Date.now(),
     },
   };
+  syncResolvedMotionTierFromGlobalState();
+  syncResolvedSoundPrefFromGlobalState();
   notify();
 }
 
@@ -3718,6 +3880,7 @@ export function setActingStaffSessionAction(session: ActingStaffSession | null) 
     actingStaffSession: session,
   };
   syncResolvedMotionTierFromGlobalState();
+  syncResolvedSoundPrefFromGlobalState();
   notify();
 }
 
@@ -3727,6 +3890,7 @@ export function clearActingStaffSessionAction() {
     actingStaffSession: null,
   };
   syncResolvedMotionTierFromGlobalState();
+  syncResolvedSoundPrefFromGlobalState();
   notify();
 }
 
@@ -4004,6 +4168,8 @@ export function loginWithPinAction(pin: string) {
       activeScreen: 'home',
       ...resolveSubRolesForUserGlobal(user),
     };
+    syncResolvedMotionTierFromGlobalState();
+    syncResolvedSoundPrefFromGlobalState();
     notify();
     void issueActingStaffTokenFromServer({
       businessId: globalState.currentBusinessId,
@@ -4038,6 +4204,8 @@ export function loginWithPinAction(pin: string) {
       activeScreen: 'home',
       ...resolveSubRolesForUserGlobal(ownerUser),
     };
+    syncResolvedMotionTierFromGlobalState();
+    syncResolvedSoundPrefFromGlobalState();
     notify();
     void issueActingStaffTokenFromServer({
       businessId: globalState.currentBusinessId,
@@ -6764,6 +6932,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
       globalState = { ...mergedState, ...postDeletePatch };
       syncResolvedMotionTierFromGlobalState();
+      syncResolvedSoundPrefFromGlobalState();
       notify();
 
       if (activeCategory === 'pos_inventory' && globalState.networkMode !== 'offline') {
@@ -6923,6 +7092,20 @@ export function useAtriumStoreLifecycle() {
         const metaMotionUpdatedAt = Number(session.user.user_metadata?.motion_tier_updated_at || 0);
         syncResolvedMotionTierFromGlobalState(
           metaMotionTier ? { tier: metaMotionTier, updatedAt: metaMotionUpdatedAt } : undefined
+        );
+        const rawMetaSoundMuted = session.user.user_metadata?.sound_muted;
+        const rawMetaSoundVolume = session.user.user_metadata?.sound_volume;
+        const metaSoundUpdatedAt = Number(session.user.user_metadata?.sound_updated_at || 0);
+        const hasSoundMeta =
+          typeof rawMetaSoundMuted === 'boolean' || typeof rawMetaSoundVolume === 'number';
+        syncResolvedSoundPrefFromGlobalState(
+          hasSoundMeta
+            ? {
+                muted: typeof rawMetaSoundMuted === 'boolean' ? rawMetaSoundMuted : null,
+                volume: typeof rawMetaSoundVolume === 'number' ? rawMetaSoundVolume : null,
+                updatedAt: metaSoundUpdatedAt,
+              }
+            : undefined
         );
         notify();
 
@@ -7841,6 +8024,9 @@ export function addNotification(
     ...globalState,
     notifications: [newNotif, ...(globalState.notifications || [])].slice(0, 50),
   };
+  if (!newNotif.read) {
+    playNotificationSound();
+  }
   notify();
   return newNotif;
 }
@@ -8002,6 +8188,7 @@ export function showToast(
     toasts: [newToast],
     notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
   };
+  playFeedbackSound(type);
   notify();
 
   if (duration > 0) {
@@ -8030,6 +8217,7 @@ if (typeof document !== 'undefined') {
     globalState.theme
   );
   syncResolvedMotionTierFromGlobalState();
+  syncResolvedSoundPrefFromGlobalState();
 }
 
 
@@ -8041,6 +8229,8 @@ function createAtriumActions() {
   const setMotionTier = setMotionTierAction;
   const clearPersonalMotionOverride = clearPersonalMotionOverrideAction;
   const cycleMotionTier = cycleMotionTierAction;
+  const setSoundMuted = setSoundMutedAction;
+  const setSoundVolume = setSoundVolumeAction;
   const setLanguage = setLanguageAction;
   const setSystemDefaultLanguage = setSystemDefaultLanguageAction;
   const switchFacility = switchFacilityAction;
@@ -14565,6 +14755,8 @@ function createAtriumActions() {
         isAuthenticated: true,
         ...resolveSubRolesForUser(user),
       };
+      syncResolvedMotionTierFromGlobalState();
+      syncResolvedSoundPrefFromGlobalState();
       notify();
       return { success: true, user };
     }
@@ -14593,6 +14785,8 @@ function createAtriumActions() {
         isAuthenticated: true,
         ...resolveSubRolesForUser(ownerUser),
       };
+      syncResolvedMotionTierFromGlobalState();
+      syncResolvedSoundPrefFromGlobalState();
       notify();
       return { success: true, user: ownerUser };
     }
@@ -14646,6 +14840,8 @@ function createAtriumActions() {
         activeScreen: 'home',
         ...resolveSubRolesForUser(user),
       };
+      syncResolvedMotionTierFromGlobalState();
+      syncResolvedSoundPrefFromGlobalState();
       notify();
       return { success: true, user };
     }
@@ -14670,6 +14866,8 @@ function createAtriumActions() {
         activeScreen: 'home',
         ...resolveSubRolesForUser(ownerUser),
       };
+      syncResolvedMotionTierFromGlobalState();
+      syncResolvedSoundPrefFromGlobalState();
       notify();
       return { success: true, user: ownerUser };
     }
@@ -14713,6 +14911,8 @@ function createAtriumActions() {
       isFastSwitchOpen: false,
       ...resolveSubRolesForUser(nextUser),
     };
+    syncResolvedMotionTierFromGlobalState();
+    syncResolvedSoundPrefFromGlobalState();
     notify();
   };
 
@@ -24304,10 +24504,13 @@ function createAtriumActions() {
       theme: globalState.theme,
       density: globalState.density,
       motionTier: globalState.motionTier,
+      soundMuted: globalState.soundMuted,
+      soundVolume: globalState.soundVolume,
       currentUser: globalState.currentUser,
       toasts: globalState.toasts,
     };
-    applyUnifiedMotionTier(globalState.motionTier);
+    syncResolvedMotionTierFromGlobalState();
+    syncResolvedSoundPrefFromGlobalState();
     notify();
     const afterSnapshot = cloneSnapshot(globalState);
     registerUndoEntry({
@@ -27620,6 +27823,7 @@ function createAtriumActions() {
         | 'accountingPeriodClosedMonths'
         | 'systemLanguage'
         | 'negativeVariancePinThresholdCentimes'
+        | 'defaultMotionTier'
       >
     >
   ) => {
@@ -35234,12 +35438,15 @@ function createAtriumActions() {
       if (updated) {
         syncResolvedMotionTierFromGlobalState();
         notify(true);
+        publishTabSyncEvent('motion_updated', WORKSPACE_MOTION_DEFAULTS_KEY);
       }
       return updated;
     },
     setMotionTier,
     clearPersonalMotionOverride,
     cycleMotionTier,
+    setSoundMuted,
+    setSoundVolume,
     updateBusinessSize: updateBusinessSizeAction,
     applyTradePreset: applyTradePresetAction,
     dismissSetupBanner: dismissSetupBannerAction,

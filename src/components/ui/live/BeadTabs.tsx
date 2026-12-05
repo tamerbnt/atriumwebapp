@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import { BeadTabsController, wakeBeadBody } from './beadPhysics';
 import { Motion } from '../../../utils/atriumSprings';
+import { playSelectionSound } from '../../../utils/soundEngine';
 
 export interface BeadTabOption {
   value?: string;
@@ -363,6 +364,7 @@ export const BeadTabs = React.memo(
       const idx = tabRefs.current.indexOf(btn);
       if (idx >= 0 && idx < options.length && idx !== indexRef.current && !options[idx]?.disabled) {
         commitSelect(idx, false);
+        playSelectionSound();
       }
     };
 
@@ -403,6 +405,7 @@ export const BeadTabs = React.memo(
       for (let attempts = 0; attempts < n; attempts++) {
         if (!options[target]?.disabled) {
           commitSelect(target, true);
+          playSelectionSound();
           return;
         }
         target = (target + step + n) % n;

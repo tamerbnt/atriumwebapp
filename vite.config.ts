@@ -14,8 +14,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
-      includeAssets: ['icons/apple-touch-icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: [
+        'icons/apple-touch-icon-180.png',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'sw-push.js',
+      ],
       manifest: {
         name: 'Atrium ERP & CRM',
         short_name: 'Atrium',
@@ -39,18 +43,19 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['/sw-push.js'],
-        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(__dirname, 'src'),
     },
   },
   server: {
     host: '0.0.0.0',
     port: 3000,
     allowedHosts: true,
+    hmr: process.env.DISABLE_HMR !== 'true',
   },
 });

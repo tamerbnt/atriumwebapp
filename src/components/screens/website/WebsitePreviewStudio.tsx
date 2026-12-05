@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, Segmented } from '@/atrium/core';
+import { motion } from '@/atrium/motion/env';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, ScreenPod } from '../../ui/kinetic';
 import { useTabTransition } from '../../../hooks/useTabTransition';

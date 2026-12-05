@@ -8,5 +8,5 @@
 @media (prefers-reduced-motion: reduce) {
   .pulse { animation: atr-breathe 2.4s ease-in-out infinite; }
 }
-:global(html[data-atr-motion='off']) .pulse { animation: atr-breathe 2.4s ease-in-out infinite; }
+:global(html[data-atr-motion='off']) .pulse { animation: atr-breathe 2.4s ease-in-out infinite !important; }
 @keyframes atr-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }

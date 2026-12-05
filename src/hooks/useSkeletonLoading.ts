@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Motion } from '../utils/atriumSprings';
+import { getAppliedMotionTier, subscribeMotionTierChange } from '../utils/motionCoordinator';
 
 export interface UseSkeletonLoadingOptions {
   isLoading: boolean;
@@ -27,6 +29,13 @@ export function useSkeletonLoading({
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [isTimedOut, setIsTimedOut] = useState(false);
   const [isOffline, setIsOffline] = useState(() => !navigator.onLine);
+  const [isInstant, setIsInstant] = useState(() => Motion.isInstant || getAppliedMotionTier() === 'off');
+
+  useEffect(() => {
+    return subscribeMotionTierChange((tier) => {
+      setIsInstant(tier === 'off');
+    });
+  }, []);
 
   const shownTimestampRef = useRef<number | null>(null);
   const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,12 +81,20 @@ export function useSkeletonLoading({
 
   // Flicker prevention & minimum display floor lifecycle
   useEffect(() => {
+    const effectiveDelay = isInstant ? 0 : delayMs;
+    const effectiveMinDisplay = isInstant ? 0 : minDisplayMs;
+
     if (isLoading && !isTimedOut) {
-      // Delay initial skeleton rendering to avoid flicker on fast data arrival (<180ms)
-      delayTimerRef.current = setTimeout(() => {
+      if (effectiveDelay <= 0) {
         setShowSkeleton(true);
         shownTimestampRef.current = Date.now();
-      }, delayMs);
+      } else {
+        // Delay initial skeleton rendering to avoid flicker on fast data arrival (<180ms)
+        delayTimerRef.current = setTimeout(() => {
+          setShowSkeleton(true);
+          shownTimestampRef.current = Date.now();
+        }, effectiveDelay);
+      }
     } else {
       // Data arrived or timed out
       if (delayTimerRef.current) {
@@ -87,7 +104,7 @@ export function useSkeletonLoading({
 
       if (shownTimestampRef.current !== null) {
         const elapsed = Date.now() - shownTimestampRef.current;
-        const remaining = Math.max(0, minDisplayMs - elapsed);
+        const remaining = effectiveMinDisplay <= 0 ? 0 : Math.max(0, effectiveMinDisplay - elapsed);
 
         if (remaining > 0) {
           minDisplayTimerRef.current = setTimeout(() => {
@@ -107,7 +124,7 @@ export function useSkeletonLoading({
       if (delayTimerRef.current) clearTimeout(delayTimerRef.current);
       if (minDisplayTimerRef.current) clearTimeout(minDisplayTimerRef.current);
     };
-  }, [isLoading, isTimedOut, delayMs, minDisplayMs]);
+  }, [isLoading, isTimedOut, delayMs, minDisplayMs, isInstant]);
 
   const retry = useCallback(() => {
     setIsTimedOut(false);

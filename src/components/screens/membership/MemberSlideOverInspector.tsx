@@ -787,7 +787,6 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   data-binder-motion={binderMotion}
                   role="tabpanel"
                   className="pb flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pt-3.5 pb-16 select-text"
-                  style={{ scrollbarWidth: 'thin' }}
                 >
                   <div
                     ref={binderPanelRef}

@@ -1037,3 +1037,36 @@
     transform: none !important;
   }
 }
+
+[data-atr-motion='off'] .ax-card,
+[data-atr-motion='off'] .ax-reveal,
+[data-atr-motion='off'] .ax-pop,
+[data-atr-motion='off'] .ax-seg-th,
+[data-atr-motion='off'] .ax-bar-y,
+[data-atr-motion='off'] .ax-bar-x,
+[data-atr-motion='off'] .ax-tip,
+[data-atr-motion='off'] .ax-ring,
+[data-atr-motion='off'] .ax-col-ring {
+  transition: none !important;
+}
+
+[data-atr-motion='off'] .ax-roll-in,
+[data-atr-motion='off'] .ax-skel-block,
+[data-atr-motion='off'] .ax-col-enter,
+[data-atr-motion='off'] .ax-col-neg-enter,
+[data-atr-motion='off'] .ax-line-draw,
+[data-atr-motion='off'] .ax-area-fade,
+[data-atr-motion='off'] .ax-pop-item,
+[data-atr-motion='off'] .ax-donut-arc {
+  animation: none !important;
+}
+
+[data-atr-motion='off'] .ax-reveal,
+[data-atr-motion='lite'] .ax-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+[data-atr-motion='off'] .ax-card[data-kpi='true']:hover {
+  transform: none !important;
+}

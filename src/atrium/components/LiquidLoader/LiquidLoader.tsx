@@ -85,6 +85,7 @@ export const LiquidLoader = forwardRef<HTMLSpanElement, LiquidLoaderProps>(funct
       }}
       role="status"
       aria-label={label}
+      data-atr-loader={active ? 'true' : undefined}
       className={cx(s.root, active && s.pulse, stirrable && s.stir, className)}
       style={{ width: size, height: size, ...style }}
       onPointerDown={onPointerDown}

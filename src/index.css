@@ -1,6 +1,18 @@
 @import "tailwindcss";
 @import "./atrium/styles/tokens.css";
 
+/* Global Instant Mode CSS Enforcement Layer — snaps transitions/animations to 0ms while preserving loading indicators */
+html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true']),
+html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true'])::before,
+html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true'])::after {
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+  animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
 @theme {
   --color-pod: #F3EDE7;
   --color-pod-border: rgba(23, 19, 15, 0.04);
@@ -322,6 +334,18 @@
   .pb section {
     animation: none !important;
   }
+}
+
+[data-atr-motion='off'] .act,
+[data-atr-motion='off'] .rb,
+[data-atr-motion='off'] .slab,
+[data-atr-motion='off'] .th-adherents,
+[data-atr-motion='off'] .qa button,
+[data-atr-motion='off'] .bar2 i {
+  transition: none !important;
+}
+[data-atr-motion='off'] .pb section {
+  animation: none !important;
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -737,6 +761,13 @@
    lights up brighter with velocity via GPU opacity + transform.
    ============================================================ */
 
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
 html,
 body {
   scrollbar-width: none;
@@ -770,18 +801,18 @@ html {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 9990;
+  z-index: 2147483000;
   contain: layout style;
 }
 
-.atr-sb-rail {
-  --atr-sb-base: rgba(217, 83, 43, 0.72);
+.atr-sb-rail,
+.atr-sb-rail-x {
+  --atr-sb-base: rgba(217, 83, 43, 0.76);
   --atr-sb-lit: linear-gradient(180deg, #FF9E75 0%, #E8643F 52%, #FF8F63 100%);
   --atr-sb-shadow: 0 0 10px rgba(232, 100, 63, 0.65), 0 0 3px rgba(255, 143, 99, 0.85);
   position: fixed;
   top: 0;
   left: 0;
-  width: 14px;
   opacity: 0;
   pointer-events: none;
   will-change: transform, opacity;
@@ -789,21 +820,41 @@ html {
   contain: layout style;
 }
 
+.atr-sb-rail {
+  width: 18px;
+}
+
+.atr-sb-rail-x {
+  height: 18px;
+  --atr-sb-lit: linear-gradient(90deg, #FF9E75 0%, #E8643F 52%, #FF8F63 100%);
+}
+
 .dark .atr-sb-rail,
+.dark .atr-sb-rail-x,
 [data-theme="dark"] .atr-sb-rail,
-[data-atrium-theme="dark"] .atr-sb-rail {
-  --atr-sb-base: rgba(232, 100, 63, 0.76);
+[data-theme="dark"] .atr-sb-rail-x,
+[data-atrium-theme="dark"] .atr-sb-rail,
+[data-atrium-theme="dark"] .atr-sb-rail-x {
+  --atr-sb-base: rgba(232, 100, 63, 0.82);
   --atr-sb-lit: linear-gradient(180deg, #FFB594 0%, #FF8F63 50%, #FFA37A 100%);
   --atr-sb-shadow: 0 0 14px rgba(255, 143, 99, 0.82), 0 0 4px rgba(255, 176, 136, 0.92);
 }
 
-.atr-sb-rail[data-visible="true"] {
+.dark .atr-sb-rail-x,
+[data-theme="dark"] .atr-sb-rail-x,
+[data-atrium-theme="dark"] .atr-sb-rail-x {
+  --atr-sb-lit: linear-gradient(90deg, #FFB594 0%, #FF8F63 50%, #FFA37A 100%);
+}
+
+.atr-sb-rail[data-visible="true"],
+.atr-sb-rail-x[data-visible="true"] {
   opacity: 1;
   transition: opacity 110ms ease-out;
 }
 
 @media (pointer: fine) {
-  .atr-sb-rail[data-visible="true"] {
+  .atr-sb-rail[data-visible="true"],
+  .atr-sb-rail-x[data-visible="true"] {
     pointer-events: auto;
   }
 }
@@ -812,19 +863,49 @@ html {
   position: absolute;
   top: 0;
   inset-inline-end: 4px;
-  width: 4px;
-  min-height: 32px;
+  width: 7px;
+  min-height: 36px;
   border-radius: 9999px;
   background: var(--atr-sb-base);
   transform-origin: center center;
   will-change: transform;
-  transition: width 160ms cubic-bezier(0.16, 1, 0.3, 1), inset-inline-end 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width 160ms cubic-bezier(0.16, 1, 0.3, 1), inset-inline-end 160ms cubic-bezier(0.16, 1, 0.3, 1), left 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atr-sb-rail[data-rtl="true"] .atr-sb-thumb {
+  inset-inline-end: auto;
+  left: 4px;
 }
 
 .atr-sb-rail[data-hover="true"] .atr-sb-thumb,
 .atr-sb-rail[data-dragging="true"] .atr-sb-thumb {
-  width: 6px;
+  width: 10px;
   inset-inline-end: 3px;
+}
+
+.atr-sb-rail[data-rtl="true"][data-hover="true"] .atr-sb-thumb,
+.atr-sb-rail[data-rtl="true"][data-dragging="true"] .atr-sb-thumb {
+  inset-inline-end: auto;
+  left: 3px;
+}
+
+.atr-sb-thumb-x {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  height: 7px;
+  min-width: 36px;
+  border-radius: 9999px;
+  background: var(--atr-sb-base);
+  transform-origin: center center;
+  will-change: transform;
+  transition: height 160ms cubic-bezier(0.16, 1, 0.3, 1), bottom 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atr-sb-rail-x[data-hover="true"] .atr-sb-thumb-x,
+.atr-sb-rail-x[data-dragging="true"] .atr-sb-thumb-x {
+  height: 10px;
+  bottom: 3px;
 }
 
 .atr-sb-glow {
@@ -1826,6 +1907,12 @@ div[tabindex],
   .lbi-field { animation: none; }
 }
 
+[data-atr-motion='off'] .lbi-ring path,
+[data-atr-motion='off'] .lbi-gap,
+[data-atr-motion='off'] .lbi-label { transition-duration: 0ms !important; }
+[data-atr-motion='off'] .lbi[data-focus="true"] .lbi-label span,
+[data-atr-motion='off'] .lbi-field { animation: none !important; }
+
 @keyframes lbi-hop {
   0% { transform: translateY(0); }
   38% { transform: translateY(-3px); }
@@ -2445,6 +2532,14 @@ div[tabindex],
   }
 }
 
+[data-atr-motion='off'] .atrium-toast-card {
+  animation: none !important;
+}
+[data-atr-motion='off'] .atrium-toast-card.exiting {
+  animation: none !important;
+  opacity: 0;
+}
+
 /* Universal Shimmer & Skeleton Animations */
 @keyframes atrium-shimmer {
   0% { transform: translateX(-100%); }
@@ -2460,6 +2555,11 @@ div[tabindex],
   .animate-pulse {
     animation: none !important;
   }
+}
+
+[data-atr-motion='off'] .animate-shimmer,
+[data-atr-motion='lite'] .animate-shimmer {
+  animation: none !important;
 }
 
 /* ============================================================
@@ -2534,6 +2634,17 @@ div[tabindex],
   .atrium-shader-core-pulse {
     animation: none !important;
   }
+}
+
+[data-atr-motion='lite'] .atrium-shader-node-1,
+[data-atr-motion='lite'] .atrium-shader-node-2,
+[data-atr-motion='lite'] .atrium-shader-node-3,
+[data-atr-motion='lite'] .atrium-shader-core-pulse,
+[data-atr-motion='off'] .atrium-shader-node-1,
+[data-atr-motion='off'] .atrium-shader-node-2,
+[data-atr-motion='off'] .atrium-shader-node-3,
+[data-atr-motion='off'] .atrium-shader-core-pulse {
+  animation: none !important;
 }
 
 /* ==========================================================================
@@ -3875,6 +3986,11 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   }
 }
 
+[data-atr-motion='off'] .atr-binder-fab-del,
+[data-atr-motion='off'] .atr-binder-fab-del-text-clip {
+  transition: none !important;
+}
+
 /* ==========================================================================
    SYNCHRONIZED TAB TRANSITION CONTAINMENT & COMPOSITOR REVEAL
    ========================================================================== */
@@ -3904,6 +4020,10 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   .atr-tab-reveal {
     animation: none !important;
   }
+}
+
+[data-atr-motion='off'] .atr-tab-reveal {
+  animation: none !important;
 }
 
 /* ==========================================================================

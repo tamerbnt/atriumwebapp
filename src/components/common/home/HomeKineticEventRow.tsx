@@ -5,6 +5,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import {
   Sp,
   TUNES,
+  checkInstantMotion,
   checkReducedMotion,
   subscribeFrame,
   wake,
@@ -79,6 +80,10 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
         setDetailMounted(true);
       }
       if (!isExpanded && detailMounted) {
+        if (checkInstantMotion() || checkReducedMotion()) {
+          setDetailMounted(false);
+          return undefined;
+        }
         const t = setTimeout(() => setDetailMounted(false), 320);
         return () => clearTimeout(t);
       }

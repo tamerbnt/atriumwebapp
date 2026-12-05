@@ -310,11 +310,16 @@
   }
 }
 
-/* Accessibility: Disable motion when user requests reduced motion */
+/* Accessibility: Disable motion when user requests reduced motion or selects lite/off motion tier */
 @media (prefers-reduced-motion: reduce) {
   .onboarding-glow {
     animation: none !important;
   }
+}
+
+[data-atr-motion='lite'] .onboarding-glow,
+[data-atr-motion='off'] .onboarding-glow {
+  animation: none !important;
 }
 
 /* Print/PDF Disablement: Strip decorative shaders for clean printer output */

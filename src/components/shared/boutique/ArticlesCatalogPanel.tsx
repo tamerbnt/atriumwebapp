@@ -564,7 +564,6 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             data-sq="panel"
             data-sq-border="solid"
             className="relative flex-1 min-h-[350px] overflow-y-auto bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col"
-            style={{ scrollbarWidth: 'thin' }}
           >
             <CollectionEmptyState
               title={strings.emptyCatalogTitle}
@@ -590,7 +589,6 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
         ) : (
           <div
             className="flex-1 min-h-0 overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-3 content-start pt-2.5 px-2.5 pb-2 -mx-2.5"
-            style={{ scrollbarWidth: 'thin' }}
           >
             {items.map((it) => (
               <ProductTile

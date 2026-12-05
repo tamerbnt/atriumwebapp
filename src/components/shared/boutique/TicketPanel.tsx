@@ -324,7 +324,6 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           role="list"
           aria-label={strings.ticketTitle}
           className="flex-1 min-h-0 overflow-y-auto px-3 py-1"
-          style={{ scrollbarWidth: 'thin' }}
         >
           {lines.length === 0 ? (
             <div className="h-full min-h-[180px] flex flex-col justify-center py-2">

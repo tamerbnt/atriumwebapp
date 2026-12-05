@@ -1,6 +1,7 @@
 import React, { forwardRef, useRef, useState, useEffect, useLayoutEffect, useImperativeHandle, useTransition } from 'react';
 import { SegmentedBlobController } from '../../../utils/atriumSprings';
 import { compactFilterLabel } from '../../../utils/filterLexicon';
+import { playSelectionSound } from '../../../utils/soundEngine';
 import { LiveButtonSize } from './LiveButton';
 
 export interface SegmentedOption {
@@ -268,6 +269,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
         if (next >= 0 && next < total) {
           const nextOpt = options[next];
           handleSelect(getOptVal(nextOpt), next);
+          playSelectionSound();
           itemRefs.current[next]?.focus();
         }
       }

@@ -149,7 +149,7 @@ export function readFastBootMotionTier(): MotionTier | null {
   const storage = safeGetStorage();
   if (!storage) return null;
   try {
-    return normalizeMotionTier(storage.getItem(MOTION_TIER_FAST_BOOT_KEY));
+    return normalizeMotionTier(storage.getItem(MOTION_FAST_BOOT_KEY));
   } catch {
     return null;
   }
@@ -159,7 +159,7 @@ export function writeFastBootMotionTier(tier: MotionTier): void {
   const storage = safeGetStorage();
   if (!storage) return;
   try {
-    storage.setItem(MOTION_TIER_FAST_BOOT_KEY, tier);
+    storage.setItem(MOTION_FAST_BOOT_KEY, tier);
   } catch {
     // ignore storage errors
   }
@@ -272,6 +272,7 @@ export function initUnifiedMotionFromStorage(): MotionTier {
       const raw = storage.getItem('atrium_erp_desktop_v2');
       if (raw) {
         const parsed = JSON.parse(raw);
+        staffId = parsed?.actingStaffSession?.staffId || null;
         userId = parsed?.currentUser?.id || parsed?.account?.id || null;
         businessId = parsed?.currentBusinessId || null;
         if (businessId && parsed?.businessConfigs?.[businessId]?.defaultMotionTier) {

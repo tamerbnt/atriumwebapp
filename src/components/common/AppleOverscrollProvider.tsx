@@ -5,6 +5,7 @@ import {
   DEFAULT_APPLE_SPRING,
   APPLE_RESISTANCE_COEFFICIENT,
 } from '../../utils/applePhysics';
+import { getAppliedMotionTier, subscribeMotionTierChange } from '../../utils/motionCoordinator';
 
 interface ActiveOverscroll {
   container: HTMLElement;
@@ -31,9 +32,18 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
   const touchStartRef = useRef<{ x: number; y: number; target: HTMLElement | null } | null>(null);
 
   useEffect(() => {
-    // Respect user's reduced-motion preference
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    const computeMotionDisabled = () => {
+      const tier = getAppliedMotionTier();
+      if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-atr-motion')) {
+        return tier !== 'full';
+      }
+      return (
+        tier !== 'full' ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      );
+    };
+    let motionDisabled = computeMotionDisabled();
 
     const styleCache = new WeakMap<
       HTMLElement,
@@ -234,6 +244,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
 
     // Global Wheel Listener (Trackpads and Mouse Wheels)
     const handleGlobalWheel = (e: WheelEvent) => {
+      if (motionDisabled) return;
       const targetEl = e.target as HTMLElement | null;
       if (!targetEl || targetEl.closest?.('[data-no-rubber-band]')) return;
 
@@ -383,6 +394,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
 
     // Global Touch Listeners (Mobile & Touch Devices)
     const handleGlobalTouchStart = (e: TouchEvent) => {
+      if (motionDisabled) return;
       if (e.touches.length !== 1) return;
       const targetEl = e.target as HTMLElement | null;
       if (!targetEl || targetEl.closest?.('[data-no-rubber-band]')) {
@@ -405,6 +417,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     };
 
     const handleGlobalTouchMove = (e: TouchEvent) => {
+      if (motionDisabled) return;
       if (!touchStartRef.current) return;
       if (e.touches.length !== 1) return;
 
@@ -503,12 +516,25 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     const handleGlobalTouchEnd = () => {
       touchStartRef.current = null;
       cachedTouchContainer = null;
+      if (motionDisabled) {
+        clearActive();
+        return;
+      }
       if (activeRef.current && Math.abs(activeRef.current.offset) > 0.05) {
         triggerRelease();
       } else if (activeRef.current) {
         clearActive();
       }
     };
+
+    const unsubMotion = subscribeMotionTierChange((tier) => {
+      motionDisabled = tier !== 'full';
+      if (motionDisabled) {
+        touchStartRef.current = null;
+        cachedTouchContainer = null;
+        clearActive();
+      }
+    });
 
     window.addEventListener('wheel', handleGlobalWheel, { passive: true });
     window.addEventListener('touchstart', handleGlobalTouchStart, { passive: true });
@@ -517,6 +543,7 @@ export const AppleOverscrollProvider: React.FC<{ children: React.ReactNode }> = 
     window.addEventListener('touchcancel', handleGlobalTouchEnd, { passive: true });
 
     return () => {
+      unsubMotion();
       window.removeEventListener('wheel', handleGlobalWheel);
       window.removeEventListener('touchstart', handleGlobalTouchStart);
       window.removeEventListener('touchmove', handleGlobalTouchMove);

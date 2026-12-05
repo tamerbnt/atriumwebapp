@@ -4,42 +4,50 @@
  * Architecture:
  * 1. Native scrollbars are hidden cleanly (zero layout shift / zero gutter).
  * 2. Only the moving pill is visible — no static track background.
- * 3. Renders a single GPU-composited floating thumb per active scroll container
+ * 3. Renders GPU-composited floating vertical & horizontal thumbs per active
+ *    scroll container (content area, sidebar, modals, drawers, popovers, tables)
  *    using strictly `transform` and `opacity` (zero DOM subtree class thrashing).
  * 4. Lights up in luminous Atrium orange proportionally to scroll velocity / drag,
  *    then smoothly dims and fades out when scrolling stops.
  */
+import { getAppliedMotionTier, subscribeMotionTierChange } from './motionCoordinator';
 
 interface CachedContainerMeta {
   isRtl: boolean;
   borderRadius: number;
+  overflowY: string;
+  overflowX: string;
   ts: number;
 }
 
+type ScrollAxis = 'y' | 'x';
+
 interface ThumbRecord {
   el: HTMLElement;
+  axis: ScrollAxis;
   rail: HTMLDivElement;
   thumb: HTMLDivElement;
   glow: HTMLDivElement;
-  lastScrollTop: number;
+  lastScrollPos: number;
   lastTime: number;
-  lastThumbH: number;
-  trackTop: number;
-  trackH: number;
-  thumbH: number;
+  lastThumbSize: number;
+  trackStart: number;
+  trackLen: number;
+  thumbSize: number;
   energy: number;
   visible: boolean;
   hovering: boolean;
   dragging: boolean;
-  dragStartY: number;
-  dragStartScrollTop: number;
+  dragStartCoord: number;
+  dragStartScrollPos: number;
   idleTimer: ReturnType<typeof setTimeout> | null;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
 }
 
 const SKIP_SELECTOR = '.no-scrollbar, .scrollbar-none, .atr-bead-scroll, .ax-head-actions, [data-no-scrollbar]';
-const IDLE_HIDE_DELAY_MS = 720;
+const IDLE_HIDE_DELAY_MS = 750;
 const CLEANUP_DETACH_DELAY_MS = 380;
+const RAIL_THICKNESS_PX = 18;
 
 let isInitialized = false;
 
@@ -49,17 +57,28 @@ export function initFluidScrollbar(): () => void {
   }
   isInitialized = true;
 
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isMotionReduced = () => {
+    const tier = getAppliedMotionTier();
+    if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-atr-motion')) {
+      return tier !== 'full';
+    }
+    return (
+      tier !== 'full' ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    );
+  };
 
   let hostEl: HTMLDivElement | null = null;
-  const records = new Map<HTMLElement, ThumbRecord>();
+  const yRecords = new Map<HTMLElement, ThumbRecord>();
+  const xRecords = new Map<HTMLElement, ThumbRecord>();
   const metaCache = new WeakMap<HTMLElement, CachedContainerMeta>();
-  const pendingTargets = new Set<HTMLElement>();
+  const pendingScrollTargets = new Set<HTMLElement>();
   let scrollRafId: number | null = null;
   let energyRafId: number | null = null;
   let lastEnergyTick = 0;
+
+  const getMapForAxis = (axis: ScrollAxis) => (axis === 'y' ? yRecords : xRecords);
 
   const ensureHost = (): HTMLDivElement | null => {
     if (hostEl && hostEl.isConnected) return hostEl;
@@ -85,6 +104,8 @@ export function initFluidScrollbar(): () => void {
     const next: CachedContainerMeta = {
       isRtl,
       borderRadius: Number.isFinite(rawRadius) ? rawRadius : 0,
+      overflowY: cs.overflowY,
+      overflowX: cs.overflowX,
       ts: now,
     };
     metaCache.set(el, next);
@@ -99,56 +120,62 @@ export function initFluidScrollbar(): () => void {
       rec.cleanupTimer = null;
       if (!rec.visible && !rec.hovering && !rec.dragging) {
         rec.rail.remove();
-        records.delete(rec.el);
+        getMapForAxis(rec.axis).delete(rec.el);
       }
     }, CLEANUP_DETACH_DELAY_MS);
   };
 
-  const scheduleIdleHide = (rec: ThumbRecord) => {
+  const scheduleIdleHide = (rec: ThumbRecord, delayMs = IDLE_HIDE_DELAY_MS) => {
     if (rec.idleTimer) clearTimeout(rec.idleTimer);
     rec.idleTimer = setTimeout(() => {
       rec.idleTimer = null;
       if (!rec.hovering && !rec.dragging) {
         hideRecord(rec);
       }
-    }, IDLE_HIDE_DELAY_MS);
+    }, delayMs);
+  };
+
+  const tickEnergyForMap = (map: Map<HTMLElement, ThumbRecord>, dt: number): boolean => {
+    let anyActive = false;
+    map.forEach((rec) => {
+      if (rec.dragging || rec.hovering) {
+        const target = rec.dragging ? 1 : 0.85;
+        if (Math.abs(rec.energy - target) > 0.01) {
+          rec.energy += (target - rec.energy) * Math.min(1, 14 * dt);
+          rec.glow.style.opacity = rec.energy.toFixed(3);
+          anyActive = true;
+        } else {
+          rec.energy = target;
+          rec.glow.style.opacity = target.toFixed(3);
+        }
+        return;
+      }
+
+      if (rec.energy > 0.015) {
+        rec.energy *= Math.exp(-7.5 * dt);
+        if (rec.energy <= 0.015) {
+          rec.energy = 0;
+        } else {
+          anyActive = true;
+        }
+        rec.glow.style.opacity = rec.energy.toFixed(3);
+      }
+    });
+    return anyActive;
   };
 
   const startEnergyLoop = () => {
-    if (energyRafId !== null || prefersReducedMotion) return;
+    if (energyRafId !== null || isMotionReduced()) return;
     lastEnergyTick = performance.now();
 
     const tick = (now: number) => {
       const dt = Math.min(Math.max((now - lastEnergyTick) / 1000, 0.001), 0.05);
       lastEnergyTick = now;
 
-      let anyActive = false;
-      records.forEach((rec) => {
-        if (rec.dragging || rec.hovering) {
-          const target = rec.dragging ? 1 : 0.85;
-          if (Math.abs(rec.energy - target) > 0.01) {
-            rec.energy += (target - rec.energy) * Math.min(1, 14 * dt);
-            rec.glow.style.opacity = rec.energy.toFixed(3);
-            anyActive = true;
-          } else {
-            rec.energy = target;
-            rec.glow.style.opacity = target.toFixed(3);
-          }
-          return;
-        }
+      const activeY = tickEnergyForMap(yRecords, dt);
+      const activeX = tickEnergyForMap(xRecords, dt);
 
-        if (rec.energy > 0.015) {
-          rec.energy *= Math.exp(-7.5 * dt);
-          if (rec.energy <= 0.015) {
-            rec.energy = 0;
-          } else {
-            anyActive = true;
-          }
-          rec.glow.style.opacity = rec.energy.toFixed(3);
-        }
-      });
-
-      if (anyActive) {
+      if (activeY || activeX) {
         energyRafId = requestAnimationFrame(tick);
       } else {
         energyRafId = null;
@@ -158,17 +185,17 @@ export function initFluidScrollbar(): () => void {
     energyRafId = requestAnimationFrame(tick);
   };
 
-  const createRecord = (el: HTMLElement): ThumbRecord | null => {
+  const createRecord = (el: HTMLElement, axis: ScrollAxis): ThumbRecord | null => {
     const host = ensureHost();
     if (!host) return null;
 
     const rail = document.createElement('div');
-    rail.className = 'atr-sb-rail';
+    rail.className = axis === 'y' ? 'atr-sb-rail' : 'atr-sb-rail-x';
     rail.setAttribute('data-visible', 'false');
     rail.setAttribute('data-dragging', 'false');
 
     const thumb = document.createElement('div');
-    thumb.className = 'atr-sb-thumb';
+    thumb.className = axis === 'y' ? 'atr-sb-thumb' : 'atr-sb-thumb-x';
 
     const glow = document.createElement('div');
     glow.className = 'atr-sb-glow';
@@ -178,23 +205,34 @@ export function initFluidScrollbar(): () => void {
     rail.appendChild(thumb);
     host.appendChild(rail);
 
+    const isDoc = el === document.documentElement || el === document.body;
+    const initialPos =
+      axis === 'y'
+        ? isDoc
+          ? window.scrollY
+          : el.scrollTop || 0
+        : isDoc
+        ? window.scrollX
+        : el.scrollLeft || 0;
+
     const rec: ThumbRecord = {
       el,
+      axis,
       rail,
       thumb,
       glow,
-      lastScrollTop: el.scrollTop || 0,
+      lastScrollPos: initialPos,
       lastTime: performance.now(),
-      lastThumbH: -1,
-      trackTop: 0,
-      trackH: 0,
-      thumbH: 36,
+      lastThumbSize: -1,
+      trackStart: 0,
+      trackLen: 0,
+      thumbSize: 36,
       energy: 0,
       visible: false,
       hovering: false,
       dragging: false,
-      dragStartY: 0,
-      dragStartScrollTop: 0,
+      dragStartCoord: 0,
+      dragStartScrollPos: 0,
       idleTimer: null,
       cleanupTimer: null,
     };
@@ -228,9 +266,17 @@ export function initFluidScrollbar(): () => void {
       if (ev.button !== 0) return;
       ev.preventDefault();
       ev.stopPropagation();
+      const docTarget = rec.el === document.documentElement || rec.el === document.body;
       rec.dragging = true;
-      rec.dragStartY = ev.clientY;
-      rec.dragStartScrollTop = rec.el.scrollTop || 0;
+      rec.dragStartCoord = axis === 'y' ? ev.clientY : ev.clientX;
+      rec.dragStartScrollPos =
+        axis === 'y'
+          ? docTarget
+            ? window.scrollY
+            : rec.el.scrollTop || 0
+          : docTarget
+          ? window.scrollX
+          : rec.el.scrollLeft || 0;
       rec.rail.setAttribute('data-dragging', 'true');
       rec.energy = 1;
       rec.glow.style.opacity = '1';
@@ -246,16 +292,32 @@ export function initFluidScrollbar(): () => void {
 
       const onPointerMove = (moveEv: PointerEvent) => {
         if (!rec.dragging) return;
-        const isDoc = rec.el === document.documentElement || rec.el === document.body;
-        const clientH = isDoc ? window.innerHeight : rec.el.clientHeight;
-        const maxScroll = Math.max(0, rec.el.scrollHeight - clientH);
-        const travel = Math.max(1, rec.trackH - rec.thumbH);
-        const dy = moveEv.clientY - rec.dragStartY;
-        const nextTop = Math.min(maxScroll, Math.max(0, rec.dragStartScrollTop + (dy / travel) * maxScroll));
-        if (isDoc) {
-          window.scrollTo(window.scrollX, nextTop);
+        const viewportSize =
+          axis === 'y'
+            ? docTarget
+              ? window.innerHeight
+              : rec.el.clientHeight
+            : docTarget
+            ? window.innerWidth
+            : rec.el.clientWidth;
+        const scrollExtent = axis === 'y' ? rec.el.scrollHeight : rec.el.scrollWidth;
+        const maxScroll = Math.max(0, scrollExtent - viewportSize);
+        const travel = Math.max(1, rec.trackLen - rec.thumbSize);
+        const deltaCoord = (axis === 'y' ? moveEv.clientY : moveEv.clientX) - rec.dragStartCoord;
+        const nextPos = Math.min(
+          maxScroll,
+          Math.max(0, rec.dragStartScrollPos + (deltaCoord / travel) * maxScroll)
+        );
+        if (axis === 'y') {
+          if (docTarget) {
+            window.scrollTo(window.scrollX, nextPos);
+          } else {
+            rec.el.scrollTop = nextPos;
+          }
+        } else if (docTarget) {
+          window.scrollTo(nextPos, window.scrollY);
         } else {
-          rec.el.scrollTop = nextTop;
+          rec.el.scrollLeft = nextPos;
         }
       };
 
@@ -279,48 +341,100 @@ export function initFluidScrollbar(): () => void {
       window.addEventListener('pointercancel', onPointerUp);
     });
 
-    records.set(el, rec);
+    getMapForAxis(axis).set(el, rec);
     return rec;
   };
 
-  const updateThumbPosition = (el: HTMLElement, now: number) => {
+  const getVisualRect = (el: HTMLElement, isDocScroller: boolean, isRtl: boolean) => {
+    if (isDocScroller) {
+      return {
+        top: 0,
+        left: 0,
+        right: window.innerWidth,
+        bottom: window.innerHeight,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      };
+    }
+    const raw = el.getBoundingClientRect();
+    let left = raw.left;
+    let right = raw.right;
+    const top = raw.top;
+    const bottom = raw.bottom;
+
+    // Collapsed Sidebar keeps an internal 236px .panel/.list width while visually clipped to 68px rail
+    if (el.hasAttribute('data-sb-list')) {
+      const sbRoot = el.closest('[data-sb-root]') as HTMLElement | null;
+      if (sbRoot && !sbRoot.hasAttribute('data-open')) {
+        const navRect = sbRoot.getBoundingClientRect();
+        if (isRtl) {
+          left = Math.max(left, navRect.left);
+        } else {
+          right = Math.min(right, navRect.right);
+        }
+      }
+    }
+
+    return {
+      top,
+      left,
+      right,
+      bottom,
+      width: Math.max(0, right - left),
+      height: Math.max(0, bottom - top),
+    };
+  };
+
+  const updateAxisThumb = (
+    el: HTMLElement,
+    axis: ScrollAxis,
+    now: number
+  ) => {
+    const map = getMapForAxis(axis);
     if (!el.isConnected) {
-      const stale = records.get(el);
+      const stale = map.get(el);
       if (stale) {
         stale.rail.remove();
-        records.delete(el);
+        map.delete(el);
       }
       return;
     }
 
     const isDocScroller = el === document.documentElement || el === document.body;
-    const scrollTop = isDocScroller ? window.scrollY : el.scrollTop;
-    const clientHeight = isDocScroller ? window.innerHeight : el.clientHeight;
-    const scrollHeight = isDocScroller ? el.scrollHeight : el.scrollHeight;
-    const maxScroll = scrollHeight - clientHeight;
+    const scrollPos =
+      axis === 'y'
+        ? isDocScroller
+          ? window.scrollY
+          : el.scrollTop
+        : isDocScroller
+        ? window.scrollX
+        : el.scrollLeft;
+    const clientExtent =
+      axis === 'y'
+        ? isDocScroller
+          ? window.innerHeight
+          : el.clientHeight
+        : isDocScroller
+        ? window.innerWidth
+        : el.clientWidth;
+    const scrollExtent = axis === 'y' ? el.scrollHeight : el.scrollWidth;
+    const maxScroll = scrollExtent - clientExtent;
 
-    if (maxScroll <= 2 || clientHeight <= 24) {
-      const existing = records.get(el);
+    if (maxScroll <= 2 || clientExtent <= 24) {
+      const existing = map.get(el);
       if (existing && existing.visible) hideRecord(existing);
       return;
     }
 
-    const rect = isDocScroller
-      ? {
-          top: 0,
-          left: 0,
-          right: window.innerWidth,
-          bottom: window.innerHeight,
-          width: window.innerWidth,
-          height: window.innerHeight,
-        }
-      : el.getBoundingClientRect();
-
+    const meta = getContainerMeta(el, now);
+    const rect = getVisualRect(el, isDocScroller, meta.isRtl);
     if (rect.height <= 24 || rect.width <= 24) {
       return;
     }
 
-    const rec = records.get(el) || createRecord(el);
+    const existing = map.get(el);
+    const isNewRecord = !existing;
+    const rec = existing || createRecord(el, axis);
     if (!rec) return;
 
     if (rec.cleanupTimer) {
@@ -328,42 +442,69 @@ export function initFluidScrollbar(): () => void {
       rec.cleanupTimer = null;
     }
 
-    const meta = getContainerMeta(el, now);
     const cornerInset = Math.max(8, Math.min(22, Math.round(meta.borderRadius * 0.42)));
-    const trackTop = rect.top + cornerInset;
-    const trackH = Math.max(24, rect.height - cornerInset * 2);
-    const thumbH = Math.max(32, Math.min(trackH * 0.65, (clientHeight / scrollHeight) * trackH));
-    const progress = Math.min(1, Math.max(0, scrollTop / maxScroll));
-    const thumbY = progress * Math.max(0, trackH - thumbH);
-    const railX = meta.isRtl ? rect.left + 2 : rect.right - 16;
 
-    rec.trackTop = trackTop;
-    rec.trackH = trackH;
-    rec.thumbH = thumbH;
+    if (axis === 'y') {
+      const trackTop = rect.top + cornerInset;
+      const trackH = Math.max(24, rect.height - cornerInset * 2);
+      const thumbH = Math.max(36, Math.min(trackH * 0.65, (clientExtent / scrollExtent) * trackH));
+      const progress = Math.min(1, Math.max(0, scrollPos / maxScroll));
+      const thumbY = progress * Math.max(0, trackH - thumbH);
+      const railX = meta.isRtl ? rect.left : rect.right - RAIL_THICKNESS_PX;
 
-    rec.rail.style.transform = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
-    rec.rail.style.height = `${trackH.toFixed(1)}px`;
+      rec.trackStart = trackTop;
+      rec.trackLen = trackH;
+      rec.thumbSize = thumbH;
 
-    if (Math.abs(thumbH - rec.lastThumbH) >= 0.5) {
-      rec.lastThumbH = thumbH;
-      rec.thumb.style.height = `${thumbH.toFixed(1)}px`;
+      rec.rail.setAttribute('data-rtl', meta.isRtl ? 'true' : 'false');
+      rec.rail.style.transform = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
+      rec.rail.style.height = `${trackH.toFixed(1)}px`;
+
+      if (Math.abs(thumbH - rec.lastThumbSize) >= 0.5) {
+        rec.lastThumbSize = thumbH;
+        rec.thumb.style.height = `${thumbH.toFixed(1)}px`;
+      }
+      rec.thumb.style.transform = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+    } else {
+      const trackLeft = rect.left + cornerInset;
+      const trackW = Math.max(24, rect.width - cornerInset * 2);
+      const thumbW = Math.max(36, Math.min(trackW * 0.65, (clientExtent / scrollExtent) * trackW));
+      const rawProgress = Math.min(1, Math.max(0, Math.abs(scrollPos) / maxScroll));
+      const progress = meta.isRtl ? 1 - rawProgress : rawProgress;
+      const thumbX = progress * Math.max(0, trackW - thumbW);
+      const railY = rect.bottom - RAIL_THICKNESS_PX;
+
+      rec.trackStart = trackLeft;
+      rec.trackLen = trackW;
+      rec.thumbSize = thumbW;
+
+      rec.rail.style.transform = `translate3d(${trackLeft.toFixed(1)}px, ${railY.toFixed(1)}px, 0)`;
+      rec.rail.style.width = `${trackW.toFixed(1)}px`;
+
+      if (Math.abs(thumbW - rec.lastThumbSize) >= 0.5) {
+        rec.lastThumbSize = thumbW;
+        rec.thumb.style.width = `${thumbW.toFixed(1)}px`;
+      }
+      rec.thumb.style.transform = `translate3d(${thumbX.toFixed(1)}px, 0, 0)`;
     }
-    rec.thumb.style.transform = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
 
     const dtMs = Math.max(4, now - rec.lastTime);
-    const delta = Math.abs(scrollTop - rec.lastScrollTop);
-    const velocity = delta / dtMs; // px/ms
+    const delta = Math.abs(scrollPos - rec.lastScrollPos);
+    const velocity = delta / dtMs;
 
-    rec.lastScrollTop = scrollTop;
+    rec.lastScrollPos = scrollPos;
     rec.lastTime = now;
 
-    if (delta > 0.2) {
-      const nextEnergy = prefersReducedMotion
+    if (delta > 0.2 || isNewRecord) {
+      const reduced = isMotionReduced();
+      const nextEnergy = reduced
         ? 0.65
-        : Math.min(1, Math.max(rec.energy, 0.22 + velocity * 0.44));
+        : delta > 0.2
+        ? Math.min(1, Math.max(rec.energy, 0.28 + velocity * 0.44))
+        : Math.max(rec.energy, 0.42);
       rec.energy = nextEnergy;
       rec.glow.style.opacity = nextEnergy.toFixed(3);
-      if (!prefersReducedMotion) {
+      if (!reduced) {
         startEnergyLoop();
       }
     }
@@ -375,13 +516,18 @@ export function initFluidScrollbar(): () => void {
     scheduleIdleHide(rec);
   };
 
+  const updateContainerScrollbars = (el: HTMLElement, now: number) => {
+    updateAxisThumb(el, 'y', now);
+    updateAxisThumb(el, 'x', now);
+  };
+
   const flushPendingScrolls = () => {
     scrollRafId = null;
     const now = performance.now();
-    pendingTargets.forEach((el) => {
-      updateThumbPosition(el, now);
+    pendingScrollTargets.forEach((el) => {
+      updateContainerScrollbars(el, now);
     });
-    pendingTargets.clear();
+    pendingScrollTargets.clear();
   };
 
   const onScrollActivity = (e: Event) => {
@@ -397,29 +543,47 @@ export function initFluidScrollbar(): () => void {
     if (!el) return;
     if (el.matches?.(SKIP_SELECTOR)) return;
 
-    pendingTargets.add(el);
+    pendingScrollTargets.add(el);
     if (scrollRafId === null) {
       scrollRafId = requestAnimationFrame(flushPendingScrolls);
     }
   };
 
   const onShellLayoutChange = () => {
-    records.forEach((rec) => {
-      if (rec.idleTimer) {
-        clearTimeout(rec.idleTimer);
-        rec.idleTimer = null;
-      }
-      if (!rec.dragging) {
-        hideRecord(rec);
-      }
+    [yRecords, xRecords].forEach((map) => {
+      map.forEach((rec) => {
+        if (rec.idleTimer) {
+          clearTimeout(rec.idleTimer);
+          rec.idleTimer = null;
+        }
+        if (!rec.dragging) {
+          hideRecord(rec);
+        }
+      });
     });
   };
+
+  const unsubMotion = subscribeMotionTierChange((tier) => {
+    if (tier !== 'full') {
+      if (energyRafId !== null) {
+        cancelAnimationFrame(energyRafId);
+        energyRafId = null;
+      }
+      [yRecords, xRecords].forEach((map) => {
+        map.forEach((rec) => {
+          rec.energy = rec.visible ? 0.65 : 0;
+          rec.glow.style.opacity = rec.energy.toFixed(3);
+        });
+      });
+    }
+  });
 
   // Capture scroll events across containers (passive; zero forced reflow)
   window.addEventListener('scroll', onScrollActivity, { capture: true, passive: true });
   window.addEventListener('atrium:shell-layout-change', onShellLayoutChange);
 
   return () => {
+    unsubMotion();
     window.removeEventListener('scroll', onScrollActivity, { capture: true });
     window.removeEventListener('atrium:shell-layout-change', onShellLayoutChange);
     if (scrollRafId !== null) {
@@ -430,13 +594,15 @@ export function initFluidScrollbar(): () => void {
       cancelAnimationFrame(energyRafId);
       energyRafId = null;
     }
-    records.forEach((rec) => {
-      if (rec.idleTimer) clearTimeout(rec.idleTimer);
-      if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
-      rec.rail.remove();
+    [yRecords, xRecords].forEach((map) => {
+      map.forEach((rec) => {
+        if (rec.idleTimer) clearTimeout(rec.idleTimer);
+        if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
+        rec.rail.remove();
+      });
+      map.clear();
     });
-    records.clear();
-    pendingTargets.clear();
+    pendingScrollTargets.clear();
     hostEl?.remove();
     hostEl = null;
     isInitialized = false;
