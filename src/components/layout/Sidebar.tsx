@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Sidebar as AtriumSidebar, AtriumLogo, SidebarItem } from '@/atrium/core';
 import {
   Home,
@@ -11,6 +11,7 @@ import {
   Wallet,
   Settings,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   ChevronLeft,
   Clock,
@@ -50,6 +51,9 @@ import {
   Activity,
   CheckSquare,
   Globe,
+  Check,
+  Plus,
+  GitBranch,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -59,12 +63,22 @@ import {
   selectCurrentBusinessConfigFromState,
   selectCurrentCardBrandingFromState,
   selectTerminologyFromState,
+  selectCurrentLeadsFromState,
+  selectCurrentMembersFromState,
+  selectCurrentAppointmentsFromState,
+  selectCurrentParkedOrdersFromState,
+  selectCurrentStaffFromState,
   setScreenAction as setScreen,
   openSettingsTabAction as openSettingsTab,
+  switchBusinessAction as switchBusiness,
+  switchFacilityAction as switchFacility,
+  openOnboardingAction as openOnboarding,
   ActiveScreen,
 } from '../../services/store';
 import { BusinessBrandTile } from '../common/BusinessBrandTile';
-import { FiveCubesLogo } from '../auth/AtriumMonolith';
+import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
+import { DEFAULT_ATRIUM_BRAND_HEX } from '../../lib/cards';
+import { tasksService } from '../../lib/supabase/services/tasksService';
 import { useTranslation } from '../../utils/useTranslation';
 import {
   canAccessStaffScreen,
@@ -101,8 +115,16 @@ const SidebarInner: React.FC<SidebarProps> = ({
     terminology,
     currentBusiness,
     currentBranch,
+    businesses,
+    branches,
+    businessConfigs,
     businessConfig,
     cardBranding,
+    leads,
+    members,
+    appointments,
+    parkedOrders,
+    staffList,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -121,6 +143,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeFreelanceRole,
     currentUser,
     currentBusinessId,
+    currentBranchId,
     accountId,
     rbacPermissions,
     language,
@@ -129,9 +152,18 @@ const SidebarInner: React.FC<SidebarProps> = ({
       terminology: selectTerminologyFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      businesses: s.businesses || [],
+      branches: s.branches || [],
+      businessConfigs: s.businessConfigs || {},
       businessConfig: selectCurrentBusinessConfigFromState(s),
       cardBranding: selectCurrentCardBrandingFromState(s),
+      leads: selectCurrentLeadsFromState(s),
+      members: selectCurrentMembersFromState(s),
+      appointments: selectCurrentAppointmentsFromState(s),
+      parkedOrders: selectCurrentParkedOrdersFromState(s),
+      staffList: selectCurrentStaffFromState(s),
       currentBusinessId: s.currentBusinessId,
+      currentBranchId: s.currentBranchId,
       accountId: s.account?.id || null,
       rbacPermissions: s.rbacPermissions,
       activePmRole: s.activePmRole || 'direction',
@@ -158,12 +190,47 @@ const SidebarInner: React.FC<SidebarProps> = ({
   // Reactive selector: a cheap re-render just to track the current screen for activeId resolution.
   // The expensive dockNavItems useMemo below does NOT depend on this, so it won't re-run.
   const activeScreen = useAtriumSelector((s) => s.activeScreen);
-  const isRtl = language === 'ar';
+  const [clientMenuOpen, setClientMenuOpen] = useState(false);
+  const clientSwitcherRef = useRef<HTMLButtonElement>(null);
+  const [tasksTick, setTasksTick] = useState(0);
 
   const category = normalizeBusinessCategory(currentBusiness?.category);
   const isNonPrintProjectTrade = isNonPrintProjectPreset(
     businessConfig?.onboardingContext?.selectedTradeId
   );
+
+  // Close client business/branch switcher cleanly when navigating
+  useEffect(() => {
+    setClientMenuOpen(false);
+  }, [activeScreen]);
+
+  // Seed tasks once for active business on mount/switch and listen for live task cache updates
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (accountId && currentBusinessId && isTasksModuleEnabled(accountId)) {
+      if (!tasksService.hasCachedWorkspace(currentBusinessId)) {
+        tasksService.loadWorkspace({
+          accountId,
+          businessId: currentBusinessId,
+          branchId: currentBranchId,
+          category,
+          staff: staffList,
+        });
+      }
+    }
+    const onTasksUpdated = () => setTasksTick((n) => n + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'atrium_tasks_cache_v1') {
+        setTasksTick((n) => n + 1);
+      }
+    };
+    window.addEventListener('atrium:tasks-updated', onTasksUpdated);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('atrium:tasks-updated', onTasksUpdated);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [accountId, currentBusinessId, currentBranchId, category, staffList]);
 
   // Memoize the entire nav-item construction so it only reruns when category/role/language
   // changes — NOT on every screen navigation. This is the single biggest perf win.
@@ -172,6 +239,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
     icon: React.ReactNode;
     title: string;
     label: string;
+    groupId?: string;
+    groupLabel?: string;
   }>>(() => {
     const dashboardLabel =
       language === 'ar' ? 'لوحة القيادة' : language === 'fr' ? 'Tableau de bord' : 'Dashboard';
@@ -2194,10 +2263,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: terminology.members,
         },
         {
-          id: 'history',
-          icon: <History size={19} />,
-          title: t('nav_history', language),
-          label: t('nav_history', language),
+          id: 'scheduler',
+          icon: <Calendar size={19} />,
+          title: terminology.scheduler,
+          label: terminology.scheduler,
         },
         {
           id: 'shop',
@@ -2206,16 +2275,16 @@ const SidebarInner: React.FC<SidebarProps> = ({
           label: terminology.shop,
         },
         {
-          id: 'scheduler',
-          icon: <Calendar size={19} />,
-          title: terminology.scheduler,
-          label: terminology.scheduler,
-        },
-        {
           id: 'finance',
           icon: <CreditCard size={19} />,
           title: t('nav_finance', language),
           label: t('nav_finance', language),
+        },
+        {
+          id: 'history',
+          icon: <History size={19} />,
+          title: t('nav_history', language),
+          label: t('nav_history', language),
         },
         {
           id: 'settings',
@@ -2347,7 +2416,122 @@ const SidebarInner: React.FC<SidebarProps> = ({
     }
   }
 
-  return items.filter((item) => canAccessRoute(category, permState, item.id));
+  const visibleItems = items.filter((item) => canAccessRoute(category, permState, item.id));
+
+  // Contextual grouping & adaptive sorting across categories and RBAC-scoped views
+  type GroupKey = 'principal' | 'operations' | 'gestion' | 'systeme';
+  const PRINCIPAL_IDS = new Set<string>([
+    'home',
+    'dashboard',
+    'pm_dir_dashboard',
+    'trading_dashboard',
+  ]);
+  const SYSTEME_IDS = new Set<string>(['settings', 'preferences']);
+  const GESTION_IDS = new Set<string>([
+    'finance',
+    'trading_finance',
+    'history',
+    'tasks',
+    'website',
+    'bi_reports',
+    'pm_dir_reports',
+    'pm_cp_expenses',
+    'pm_sup_expenses',
+    'pm_compta_payroll',
+    'pm_compta_ccp',
+    'pm_compta_expenses',
+    'pm_compta_stock',
+  ]);
+  const GESTION_ORDER: Record<string, number> = {
+    finance: 1,
+    trading_finance: 2,
+    pm_compta_payroll: 3,
+    pm_compta_ccp: 4,
+    pm_compta_expenses: 5,
+    pm_cp_expenses: 6,
+    pm_sup_expenses: 7,
+    pm_compta_stock: 8,
+    history: 9,
+    tasks: 10,
+    website: 11,
+    pm_dir_reports: 12,
+    bi_reports: 13,
+  };
+
+  const OPS_GROUP_LABELS: Record<string, { fr: string; en: string; ar: string }> = {
+    membership_session: { fr: 'CLUB', en: 'CLUB', ar: 'النادي' },
+    membership_club: { fr: 'CLUB', en: 'CLUB', ar: 'النادي' },
+    pos_inventory: { fr: 'BOUTIQUE & CAISSE', en: 'RETAIL & POS', ar: 'المتجر والصندوق' },
+    appointment_service: { fr: 'SALON & RDV', en: 'BOOKINGS', ar: 'المواعيد' },
+    rental_booking: { fr: 'LOCATIONS', en: 'RENTALS', ar: 'الإيجار' },
+    education_cohort: { fr: 'ACADÉMIE', en: 'ACADEMY', ar: 'الأكاديمية' },
+    trading_commercial: { fr: 'NÉGOCE', en: 'TRADING', ar: 'التجارة' },
+    medical_clinic: { fr: 'CLINIQUE', en: 'CLINIC', ar: 'العيادة' },
+    auto_garage: { fr: 'ATELIER', en: 'GARAGE', ar: 'الورشة' },
+    real_estate: { fr: 'IMMOBILIER', en: 'REAL ESTATE', ar: 'العقارات' },
+    manufacturing_production: { fr: 'PRODUCTION', en: 'PRODUCTION', ar: 'الإنتاج' },
+    legal_accounting: { fr: 'CABINET', en: 'PRACTICE', ar: 'المكتب' },
+    logistics_delivery: { fr: 'LOGISTIQUE', en: 'LOGISTICS', ar: 'اللوجستيك' },
+    contractor_project: { fr: 'CHANTIERS', en: 'PROJECTS', ar: 'المشاريع' },
+    agri_farm: { fr: 'EXPLOITATION', en: 'FARM', ar: 'المزرعة' },
+    freelance_solo: { fr: 'ACTIVITÉ', en: 'STUDIO', ar: 'النشاط' },
+    project_milestone: isNonPrintProjectTrade
+      ? { fr: 'AGENCE & PROJETS', en: 'AGENCY OPS', ar: 'الوكالة' }
+      : { fr: 'STUDIO & PROJETS', en: 'PROJECTS', ar: 'المشاريع' },
+  };
+
+  const langKey = language === 'ar' ? 'ar' : language === 'en' ? 'en' : 'fr';
+  const groupLabels: Record<GroupKey, string> = {
+    principal:
+      langKey === 'ar' ? 'الرئيسية' : langKey === 'en' ? 'PRIMARY' : 'PRINCIPAL',
+    operations: (OPS_GROUP_LABELS[category] || OPS_GROUP_LABELS.membership_session)[langKey],
+    gestion:
+      langKey === 'ar' ? 'الإدارة' : langKey === 'en' ? 'MANAGEMENT' : 'GESTION',
+    systeme:
+      langKey === 'ar' ? 'النظام' : langKey === 'en' ? 'SYSTEM' : 'SYSTÈME',
+  };
+
+  const rawBucketed = visibleItems.map((it, idx) => {
+    let g: GroupKey = 'operations';
+    if (PRINCIPAL_IDS.has(it.id)) g = 'principal';
+    else if (SYSTEME_IDS.has(it.id)) g = 'systeme';
+    else if (GESTION_IDS.has(it.id)) g = 'gestion';
+    return { item: it, rawGroup: g, idx };
+  });
+
+  // Compact tiny role menus (<= 4 visible items) into clean 2-group layout (Principal + Context Operations)
+  const useCompactTwoGroups = visibleItems.length <= 4;
+  const bucketed = rawBucketed.map((entry) => {
+    let group: GroupKey = entry.rawGroup;
+    if (useCompactTwoGroups && (group === 'gestion' || group === 'systeme')) {
+      group = 'operations';
+    }
+    return { ...entry, group };
+  });
+
+  const GROUP_ORDER: Record<GroupKey, number> = {
+    principal: 0,
+    operations: 1,
+    gestion: 2,
+    systeme: 3,
+  };
+
+  bucketed.sort((a, b) => {
+    const gDiff = GROUP_ORDER[a.group] - GROUP_ORDER[b.group];
+    if (gDiff !== 0) return gDiff;
+    if (a.group === 'gestion') {
+      const aOrd = GESTION_ORDER[a.item.id] ?? 100;
+      const bOrd = GESTION_ORDER[b.item.id] ?? 100;
+      if (aOrd !== bOrd) return aOrd - bOrd;
+    }
+    return a.idx - b.idx;
+  });
+
+  return bucketed.map((entry) => ({
+    ...entry.item,
+    groupId: entry.group,
+    groupLabel: groupLabels[entry.group],
+  }));
   }, [category, currentBusinessId, accountId, rbacPermissions, activePmRole, activeGarageRole, activeRealEstateRole,
      activeManufacturingRole, activeLegalRole, activeLogisticsRole,
      activeContractorRole, activeAgriRole, activeMembershipRole,
@@ -2387,44 +2571,96 @@ const SidebarInner: React.FC<SidebarProps> = ({
     preloadScreen(id, category);
   }, [category]);
 
+  // Live operational & open-task badge counts (hidden when 0)
+  const badgeCounts = useMemo(() => {
+    const openTasksCount =
+      currentBusinessId && isTasksModuleEnabled(accountId)
+        ? tasksService.getOpenTaskCount({
+            businessId: currentBusinessId,
+            branchId: currentBranchId,
+            category,
+          })
+        : 0;
+    const pendingLeadsCount = (leads || []).filter(
+      (l) => l.status === 'Pending'
+    ).length;
+    const pendingMembersCount = (members || []).filter(
+      (m) => m.status === 'Pending'
+    ).length;
+    const pendingAppointmentsCount = (appointments || []).filter(
+      (a) => a.status === 'Booked'
+    ).length;
+    const activeParkedOrdersCount = (parkedOrders || []).length;
+
+    const hasRegistrationsItem = dockNavItems.some((it) => it.id === 'registrations');
+    const membersPending =
+      pendingMembersCount + (!hasRegistrationsItem ? pendingLeadsCount : 0);
+    const registrationsPending =
+      pendingLeadsCount + (category === 'pos_inventory' ? activeParkedOrdersCount : 0);
+    const schedulerPending =
+      category === 'appointment_service' || category === 'medical_clinic'
+        ? pendingAppointmentsCount
+        : 0;
+
+    return {
+      tasks: openTasksCount,
+      members: membersPending,
+      registrations: registrationsPending,
+      scheduler: schedulerPending,
+    };
+  }, [
+    accountId,
+    currentBusinessId,
+    currentBranchId,
+    category,
+    leads,
+    members,
+    appointments,
+    parkedOrders,
+    dockNavItems,
+    tasksTick,
+  ]);
+
   // Stable array & props: prevent AtriumSidebar from re-rendering mid-flight.
-  const sidebarItems = useMemo<SidebarItem[]>(() => dockNavItems.map(item => ({
-    id: item.id,
-    label: item.label,
-    icon: item.icon,
-  })), [dockNavItems]);
+  const sidebarItems = useMemo<SidebarItem[]>(
+    () =>
+      dockNavItems.map((item) => {
+        const rawCount =
+          item.id === 'tasks'
+            ? badgeCounts.tasks
+            : item.id === 'members'
+            ? badgeCounts.members
+            : item.id === 'registrations'
+            ? badgeCounts.registrations
+            : item.id === 'scheduler'
+            ? badgeCounts.scheduler
+            : 0;
+        return {
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+          groupId: item.groupId,
+          groupLabel: item.groupLabel,
+          badge: rawCount > 0 ? rawCount : undefined,
+        };
+      }),
+    [dockNavItems, badgeCounts]
+  );
 
   const brandConfig = useMemo(() => ({
-    mark: <AtriumLogo variant="mark" height={24} style={{ color: '#E8643F' }} />,
+    mark: <AtriumLogo variant="mark" height={28} style={{ color: '#F2793F' }} />,
     title: 'ATRIUM',
   }), []);
 
   const clientBrandName =
     currentBusiness?.displayName || currentBusiness?.name || 'Atrium';
-
-  const clientBrandConfig = useMemo(
-    () => ({
-      mark: (
-        <BusinessBrandTile
-          name={clientBrandName}
-          logoUrl={cardBranding.logoUrl || currentBusiness?.logoUrl}
-          accentHex={cardBranding.brandHex}
-          logoHasTransparency={cardBranding.logoHasTransparency}
-          size="sm"
-        />
-      ),
-      title: clientBrandName,
-      subtitle: currentBranch?.name,
-    }),
-    [
-      clientBrandName,
-      cardBranding.logoUrl,
-      cardBranding.brandHex,
-      cardBranding.logoHasTransparency,
-      currentBusiness?.logoUrl,
-      currentBranch?.name,
-    ]
-  );
+  const clientBranchLabel =
+    currentBranch?.name ||
+    (language === 'ar'
+      ? 'المقر الرئيسي'
+      : language === 'fr'
+      ? 'Siège Principal'
+      : 'Main Branch');
 
   const canOpenBusinessSettings = useMemo(() => {
     const rbacMatrix = (rbacPermissions || []).filter(
@@ -2478,43 +2714,72 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeFreelanceRole,
   ]);
 
-  const handleClientBrandClick = useCallback(() => {
-    if (canOpenBusinessSettings) {
-      if (onCloseMobile) onCloseMobile();
-      openSettingsTab('business_fiscal', 'business_identity');
-    }
-  }, [canOpenBusinessSettings, onCloseMobile]);
+  const switcherLabel =
+    language === 'ar'
+      ? 'تبديل المنشأة والفرع'
+      : language === 'fr'
+      ? 'Changer de commerce ou succursale'
+      : 'Switch business or branch';
 
-  const footerContent = useMemo(() => (
-    category === 'project_milestone' ? (
-      <div className="flex flex-col items-center gap-[var(--s1,4px)] px-[var(--s2,8px)]">
-        <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--brand-fill)] text-white flex items-center justify-center font-semibold t-small shrink-0 shadow-xs">
-          {activePmRole === 'direction'
-            ? 'D'
-            : activePmRole === 'chef_projet'
-            ? 'Y'
-            : activePmRole === 'crea'
-            ? 'M'
-            : activePmRole === 'superviseur'
-            ? 'S'
-            : activePmRole === 'rh'
-            ? 'R'
-            : activePmRole === 'account_director'
-            ? 'A'
-            : activePmRole === 'cfo_auditor'
-            ? 'F'
-            : 'N'}
-        </div>
-        <span className="t-cap text-white/75 truncate">
-          Atrium
+  const footerContent = useMemo(
+    () => (
+      <button
+        ref={clientSwitcherRef}
+        type="button"
+        onClick={() => setClientMenuOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={clientMenuOpen}
+        aria-label={`${switcherLabel}: ${clientBrandName} · ${clientBranchLabel}`}
+        title={`${clientBrandName} · ${clientBranchLabel}`}
+        className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[12px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8F63] focus-visible:outline-offset-2"
+      >
+        <span data-sb-footer-tile="" className="inline-flex shrink-0">
+          <BusinessBrandTile
+            size="sm"
+            name={clientBrandName}
+            logoUrl={cardBranding.logoUrl || currentBusiness?.logoUrl}
+            accentHex={cardBranding.brandHex || DEFAULT_ATRIUM_BRAND_HEX}
+            logoHasTransparency={cardBranding.logoHasTransparency}
+            className="ring-1 ring-white/15"
+          />
         </span>
-      </div>
-    ) : (
-      <span className="t-cap text-white/75 block select-none">
-        Atrium
-      </span>
-    )
-  ), [category, activePmRole]);
+        <span
+          className="flex-1 min-w-0 flex flex-col"
+          style={{
+            opacity: 'clamp(0, (var(--open, 1) - 0.36) * 2.5, 1)',
+            fontFamily: "var(--font-sidebar, 'Space Grotesk', sans-serif)",
+          }}
+        >
+          <span className="text-[13.5px] font-semibold leading-[17px] text-white truncate">
+            {clientBrandName}
+          </span>
+          <span className="text-[10.5px] font-normal leading-[13px] uppercase tracking-[0.14em] text-[#CFC6BC] truncate">
+            {clientBranchLabel}
+          </span>
+        </span>
+        <span
+          data-atr-chev=""
+          aria-hidden="true"
+          className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-[6px] text-[#CFC6BC]"
+          style={{
+            opacity: 'clamp(0, (var(--open, 1) - 0.5) * 2.4, 1)',
+          }}
+        >
+          <ChevronUp size={15} strokeWidth={1.8} />
+        </span>
+      </button>
+    ),
+    [
+      clientMenuOpen,
+      switcherLabel,
+      clientBrandName,
+      clientBranchLabel,
+      cardBranding.logoUrl,
+      cardBranding.brandHex,
+      cardBranding.logoHasTransparency,
+      currentBusiness?.logoUrl,
+    ]
+  );
 
   // Resolve current active item id
   let activeId: string = activeScreen;
@@ -2565,12 +2830,188 @@ const SidebarInner: React.FC<SidebarProps> = ({
           open={openProp}
           onOpenChange={onOpenChangeProp}
           expandOn="hover"
+          holdOpen={clientMenuOpen}
           brand={brandConfig}
-          clientBrand={clientBrandConfig}
-          onClientBrandClick={canOpenBusinessSettings ? handleClientBrandClick : undefined}
           footer={footerContent}
         />
       </div>
+
+      <LivePopoverPanel
+        anchor={clientSwitcherRef.current}
+        open={clientMenuOpen}
+        onRequestClose={() => setClientMenuOpen(false)}
+        placement="top-start"
+        width={308}
+        className="!border !border-solid !border-[#17130F]/12 dark:!border-white/16 !shadow-[0_20px_50px_rgba(17,15,13,0.28)] dark:!shadow-[0_22px_56px_rgba(0,0,0,0.72)]"
+        aria-label={
+          language === 'ar'
+            ? 'المنشآت والفروع'
+            : language === 'fr'
+            ? 'Vos commerces et succursales'
+            : 'Your businesses & branches'
+        }
+      >
+        <div className="px-3 pt-1.5 pb-1 text-[11px] font-semibold tracking-wider uppercase text-[var(--text-3)] dark:text-[var(--text-dark-2)]">
+          {language === 'ar' ? 'منشآتك وفروعك' : language === 'fr' ? 'Vos commerces' : 'Your businesses'}
+        </div>
+
+        {businesses.map((biz) => {
+          const bizBranding = businessConfigs?.[biz.id]?.categorySettings?.cardBranding;
+          const bizLogo = bizBranding?.logoUrl ?? biz.logoUrl ?? '';
+          const bizAccent = bizBranding?.brandHex || DEFAULT_ATRIUM_BRAND_HEX;
+          const bizHasTransparency = bizBranding?.logoHasTransparency;
+          const bizName = biz.displayName || biz.name;
+          const bizBranches = branches.filter((br) => br.businessId === biz.id);
+          const isBizActive = biz.id === currentBusinessId;
+          const singleBranch = bizBranches.length <= 1 ? bizBranches[0] : undefined;
+          const branchSubtitle = singleBranch
+            ? singleBranch.address
+              ? `${singleBranch.name} · ${singleBranch.address}`
+              : singleBranch.name
+            : `${bizBranches.length} ${language === 'ar' ? 'فروع' : language === 'fr' ? 'succursales' : 'branches'}`;
+
+          return (
+            <div key={biz.id} className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={isBizActive}
+                data-atr-item=""
+                tabIndex={-1}
+                onClick={() => {
+                  switchBusiness(biz.id);
+                  setClientMenuOpen(false);
+                }}
+                className={`${popoverClasses.item} ${
+                  isBizActive ? 'bg-[#FDF4F0] dark:bg-[#2E201C]' : ''
+                }`}
+              >
+                <BusinessBrandTile
+                  size="md"
+                  name={bizName}
+                  logoUrl={bizLogo}
+                  accentHex={bizAccent}
+                  logoHasTransparency={bizHasTransparency}
+                />
+                <span className={popoverClasses.text}>
+                  <b className="truncate">{bizName}</b>
+                  {branchSubtitle ? <small className="truncate">{branchSubtitle}</small> : null}
+                </span>
+                {isBizActive && bizBranches.length <= 1 && (
+                  <Check
+                    size={16}
+                    strokeWidth={2}
+                    className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                  />
+                )}
+              </button>
+
+              {bizBranches.length > 1 && (
+                <div className="flex flex-col gap-0.5 ps-4">
+                  {bizBranches.map((br) => {
+                    const isBranchActive = br.id === currentBranchId;
+                    return (
+                      <button
+                        key={br.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isBranchActive}
+                        data-atr-item=""
+                        tabIndex={-1}
+                        onClick={() => {
+                          switchFacility(biz.id, br.id);
+                          setClientMenuOpen(false);
+                        }}
+                        className={`${popoverClasses.item} !py-1.5 ${
+                          isBranchActive ? 'bg-[#FDF4F0] dark:bg-[#2E201C]' : ''
+                        }`}
+                      >
+                        <GitBranch
+                          size={14}
+                          strokeWidth={1.6}
+                          className={
+                            isBranchActive
+                              ? 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0'
+                              : 'text-[var(--text-3)] shrink-0'
+                          }
+                        />
+                        <span className={popoverClasses.text}>
+                          <b className="truncate !text-[12.5px]">
+                            {br.name}
+                            {br.code ? (
+                              <span className="ms-1.5 text-[11px] font-normal text-[var(--text-3)]">
+                                · {br.code}
+                              </span>
+                            ) : null}
+                          </b>
+                          {br.address ? <small className="truncate">{br.address}</small> : null}
+                        </span>
+                        {isBranchActive && (
+                          <Check
+                            size={15}
+                            strokeWidth={2}
+                            className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        <div className={popoverClasses.hr} />
+
+        <button
+          type="button"
+          role="menuitem"
+          data-atr-item=""
+          tabIndex={-1}
+          onClick={() => {
+            setClientMenuOpen(false);
+            openOnboarding();
+          }}
+          className={popoverClasses.item}
+        >
+          <Plus size={16} strokeWidth={1.75} className="text-[var(--text-2)] shrink-0" />
+          <span className={popoverClasses.text}>
+            <b>
+              {language === 'ar'
+                ? 'إضافة منشأة'
+                : language === 'fr'
+                ? 'Ajouter un commerce'
+                : 'Add business'}
+            </b>
+          </span>
+        </button>
+
+        {canOpenBusinessSettings && (
+          <button
+            type="button"
+            role="menuitem"
+            data-atr-item=""
+            tabIndex={-1}
+            onClick={() => {
+              setClientMenuOpen(false);
+              openSettingsTab('branches_devices');
+            }}
+            className={popoverClasses.item}
+          >
+            <Building2 size={15} strokeWidth={1.6} className="text-[var(--text-2)] shrink-0" />
+            <span className={popoverClasses.text}>
+              <b>
+                {language === 'ar'
+                  ? 'إدارة الفروع'
+                  : language === 'fr'
+                  ? 'Gérer les succursales'
+                  : 'Manage branches'}
+              </b>
+            </span>
+          </button>
+        )}
+      </LivePopoverPanel>
     </>
   );
 };

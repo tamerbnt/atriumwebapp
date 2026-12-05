@@ -64,11 +64,6 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
     return (
       <div
         role="listitem"
-        style={{
-          contentVisibility: 'auto',
-          containIntrinsicSize: '74px',
-          contain: 'layout style',
-        }}
         className={`grid grid-cols-[40px_minmax(0,1fr)_auto] gap-x-2.5 gap-y-1.5 items-center p-2.5 mb-1.5 rounded-[14px] border transition-colors ${
           isSelected
             ? 'bg-[var(--atr-bg)] border-[var(--brand-fill,#C9461F)]'
@@ -120,7 +115,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
             data-no-liquid="true"
             aria-label={strings.removeLine}
             onClick={() => onStepQty(line.lineKey, -1)}
-            className="w-9 h-9 grid place-items-center border-0 bg-transparent hover:bg-[var(--atr-hl)] rounded-[9px] text-[var(--text-1)] cursor-pointer"
+            className="w-10 h-10 grid place-items-center border-0 bg-transparent hover:bg-[var(--atr-hl)] rounded-[9px] text-[var(--text-1)] cursor-pointer"
           >
             <Minus size={15} />
           </button>
@@ -132,7 +127,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
             data-no-liquid="true"
             aria-label="+"
             onClick={() => onStepQty(line.lineKey, 1)}
-            className="w-9 h-9 grid place-items-center border-0 bg-transparent hover:bg-[var(--atr-hl)] rounded-[9px] text-[var(--text-1)] cursor-pointer"
+            className="w-10 h-10 grid place-items-center border-0 bg-transparent hover:bg-[var(--atr-hl)] rounded-[9px] text-[var(--text-1)] cursor-pointer"
           >
             <Plus size={15} />
           </button>
@@ -256,10 +251,10 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
         aria-label={strings.ticketTitle}
         data-sq="card"
         data-sq-border="solid"
-        className="min-h-0 flex flex-col rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] overflow-hidden"
+        className="boutique-caisse-ticket h-full min-h-0 flex flex-col rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 gap-2">
+        <div className="shrink-0 flex items-center justify-between px-4 pt-3.5 pb-2.5 gap-2">
           <h2 className="m-0 text-[17px] font-semibold flex items-center gap-2 text-[var(--text-1)]">
             <span>{strings.ticketTitle}</span>
             <span className="font-mono text-[12px] font-medium text-[var(--text-2)]">
@@ -292,7 +287,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           data-sq="row"
           data-sq-border="solid"
           onClick={() => setCustomerModalOpen(true)}
-          className="mx-3 mb-1.5 px-3 py-2.5 rounded-[12px] bg-[var(--atr-bg)] border border-[var(--atr-line)] hover:border-[var(--brand-fill,#C9461F)] flex items-center gap-3 text-start cursor-pointer transition-colors"
+          className="shrink-0 mx-3 mb-1.5 px-3 py-2.5 rounded-[12px] bg-[var(--atr-bg)] border border-[var(--atr-line)] hover:border-[var(--brand-fill,#C9461F)] flex items-center gap-3 text-start cursor-pointer transition-colors"
         >
           <span
             aria-hidden="true"
@@ -330,7 +325,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
           style={{ scrollbarWidth: 'thin' }}
         >
           {lines.length === 0 ? (
-            <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-5 py-8 gap-1.5 text-[var(--text-2)]">
+            <div className="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-5 py-6 gap-1.5 text-[var(--text-2)]">
               <strong className="text-[15px] font-semibold text-[var(--text-1)]">
                 {strings.emptyTicketTitle}
               </strong>
@@ -354,7 +349,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
         </div>
 
         {/* Summary Footer */}
-        <div className="px-4 pt-3 pb-4 border-t border-[var(--atr-line)] flex flex-col gap-1.5">
+        <div className="shrink-0 px-4 pt-3 pb-4 border-t border-[var(--atr-line)] flex flex-col gap-1.5">
           <div className="flex justify-between text-[13px] text-[var(--text-2)]">
             <span>{strings.subtotal}</span>
             <span className="font-mono tabular-nums">
@@ -380,13 +375,13 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
             </div>
           )}
 
-          <div className="flex items-baseline justify-between mt-1">
-            <span className="font-condensed font-semibold text-[13px] tracking-[0.14em] uppercase text-[var(--text-2)]">
+          <div className="flex items-baseline justify-between mt-1 gap-2">
+            <span className="font-condensed font-semibold text-[13px] tracking-[0.14em] uppercase text-[var(--text-2)] shrink-0">
               {strings.totalToPay}
             </span>
-            <span className="font-condensed font-bold text-[48px] leading-none tabular-nums text-[var(--text-1)]">
+            <span className="font-condensed font-bold text-[clamp(32px,3.1vw,52px)] leading-none tabular-nums text-[var(--text-1)] truncate">
               {totalToPay.toLocaleString('fr-FR')}
-              <small className="ms-1.5 text-[17px] font-semibold text-[var(--text-2)]">
+              <small className="ms-1.5 text-[clamp(14px,1.2vw,18px)] font-semibold text-[var(--text-2)]">
                 DZD
               </small>
             </span>

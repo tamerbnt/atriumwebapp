@@ -960,10 +960,17 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
   );
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="flex flex-col gap-3">
-      {extraRegisterHeaderSlot}
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className={`flex flex-col gap-3 ${
+        isActiveTab ? 'boutique-caisse-locked flex-1 min-h-0' : ''
+      }`}
+    >
+      {extraRegisterHeaderSlot && (
+        <div className="shrink-0">{extraRegisterHeaderSlot}</div>
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_360px] min-[1101px]:grid-cols-[minmax(0,1fr)_360px_270px] min-[1281px]:grid-cols-[minmax(0,1fr)_400px_292px] gap-4 lg:h-[calc(100vh-205px)] min-h-[580px]">
+      <div className="boutique-caisse-grid boutique-caisse-panel-grid">
         <ArticlesCatalogPanel
           items={visibleCatalogItems}
           allCategories={allCategories}
@@ -1019,7 +1026,7 @@ export const BoutiqueCaissePanel: React.FC<BoutiqueCaissePanelProps> = ({
           strings={strings}
         />
 
-        <div className="md:col-span-2 min-[1101px]:col-span-1 min-h-0 flex flex-col">
+        <div className="boutique-caisse-actions">
           <ActionsPaymentPanel
             hasCartItems={ticketLines.length > 0}
             totalToPay={totalToPay}

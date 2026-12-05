@@ -165,10 +165,10 @@ export class BarBody implements Body {
  */
 export class SidebarHoverBody implements Body {
   hy = new Spring(0, 420, 0.55);
-  hh = new Spring(44, 300, 0.7);
+  hh = new Spring(40, 300, 0.7);
   ho = new Spring(0, 300, 1);
   hover: [number, number] | null = null;
-  private baseH = 44;
+  private baseH = 40;
 
   constructor(readonly hl: HTMLElement) {}
 
@@ -265,10 +265,10 @@ export class SidebarHoverBody implements Body {
  */
 export class SidebarActiveBody implements Body {
   T = new Spring(0, 480);
-  B = new Spring(44, 700);
+  B = new Spring(40, 700);
   geo: Array<[number, number]> = [];
   index = -1;
-  private baseH = 44;
+  private baseH = 40;
   private lastTransform = '';
   private lastOpacity = '';
 
@@ -292,20 +292,20 @@ export class SidebarActiveBody implements Body {
       if (listRect && typeof o.getBoundingClientRect === 'function') {
         const oRect = o.getBoundingClientRect();
         const top = oRect.top - listRect.top + scrollTop;
-        const height = o.offsetHeight || oRect.height || 44;
+        const height = o.offsetHeight || oRect.height || 40;
         return [top, top + height];
       }
       const top =
         o.offsetParent === this.list
           ? o.offsetTop
           : (o.parentElement ? o.parentElement.offsetTop : 0) + o.offsetTop;
-      const height = o.offsetHeight || 44;
+      const height = o.offsetHeight || 40;
       return [top, top + height];
     });
 
     const measuredBlobH = this.blob?.offsetHeight || 0;
     const firstH = this.geo[0] ? this.geo[0][1] - this.geo[0][0] : 0;
-    this.baseH = measuredBlobH > 0 ? measuredBlobH : firstH > 0 ? firstH : 44;
+    this.baseH = measuredBlobH > 0 ? measuredBlobH : firstH > 0 ? firstH : 40;
   }
 
   private aim(): void {
@@ -360,8 +360,8 @@ export class SidebarActiveBody implements Body {
     this.B.step(dt);
 
     // Liquid surface tension cohesion clamp:
-    // Caps maximum liquid elongation to 58px (44px + 14px maximum stretch).
-    const maxSpan = 58;
+    // Caps maximum liquid elongation to +14px beyond base row height.
+    const maxSpan = Math.max(48, this.baseH + 14);
     if (this.B.x - this.T.x > maxSpan) {
       if (this.B.k > this.T.k) {
         this.T.x = this.B.x - maxSpan;

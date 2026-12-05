@@ -101,9 +101,9 @@
   --inset: 12px;
   --sb-w: 68px;
   --sb-pad: var(--s3);
-  --sb-item: 44px;
+  --sb-item: 40px;
   --sb-icon: var(--s5);
-  --sb-gap: 4px;
+  --sb-gap: 0px;
   --sb-to-content: 16px;
   --top-h: 56px;
   --top-pad-y: var(--s2);
@@ -122,15 +122,16 @@
   --atr-r-sidebar: 34px;
   --atr-r-bar: 27px;
   --atr-rail: var(--sb-w);
-  --atr-rail-open: 244px;
+  --atr-rail-open: 236px;
   --atr-bar-h: var(--top-h);
   --atr-shell-gap: var(--sb-to-content);
 
   /* Sidebar is dark obsidian in both themes */
-  --atr-side: #151413;
+  --atr-side: #1A1715;
   --atr-side-ink: #ffffff;
-  --atr-side-mut: rgba(255, 255, 255, 0.78);
+  --atr-side-mut: #D9D0C6;
   --atr-side-hl: rgba(255, 255, 255, 0.08);
+  --atr-side-active: #D1431A;
 
   /* 4) Pods & Cards */
   --pod-pad: 12px;
@@ -222,6 +223,7 @@
 
   /* 10) Typography Families & Strict Scale (minimum 12px anywhere) */
   --font-display: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
+  --font-sidebar: 'Space Grotesk', var(--font-ui, sans-serif);
   --font-ui: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --atr-font-ui: var(--font-ui);
   --atr-font-brand: var(--font-display);

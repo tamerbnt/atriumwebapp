@@ -1141,39 +1141,52 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     (isSyncing || networkMode === 'force_skeleton') && catalogItems.length === 0;
 
   const activeVerticalTab = verticalTabs.find((v) => v.id === settledTab);
+  const isCaisseLocked =
+    settledTab === 'caisse' && perms.canUseCaisse && !showInitialSkeleton;
 
   return (
-    <div
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className="flex flex-col gap-4 pb-16 md:pb-4"
-    >
+      <div
+        className={`flex flex-col gap-3 pb-16 ${
+          isCaisseLocked ? 'boutique-caisse-locked md:pb-0' : 'md:pb-3'
+        }`}
+        dir={isRtl ? 'rtl' : 'ltr'}
+      >
       <OfflineRetryBanner
         isOffline={networkMode === 'offline'}
         isTimedOut={isSyncTimeout}
         onRetry={retryCloudSync}
       />
 
-      <ScreenHeaderBar
-        icon={headerIcon || <ShoppingBag size={22} />}
-        title={headerTitle || strings.boutiqueTitle}
-        subtitle={headerSubtitle}
-        secondaryActions={headerSecondaryActions}
-      />
-
-      {/* Top 3-Tab Strip (+ Specialized Vertical Tabs) */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <BeadTabs
-          options={tabOptions}
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v)}
-          onTransitionSettle={tabTransition.notifySettled}
-          onTabHover={(id) => {
-            if (id === 'fournisseurs') void loadFournisseursTab();
-            const vt = verticalTabs.find((v) => v.id === id);
-            vt?.onHover?.();
-          }}
-          aria-label={strings.boutiqueTitle}
+      <div
+        className={
+          headerSecondaryActions
+            ? 'flex flex-col gap-3 shrink-0'
+            : 'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 flex-wrap shrink-0'
+        }
+      >
+        <ScreenHeaderBar
+          icon={headerIcon || <ShoppingBag size={22} />}
+          title={headerTitle || strings.boutiqueTitle}
+          subtitle={headerSubtitle}
+          secondaryActions={headerSecondaryActions}
+          className={headerSecondaryActions ? '' : 'min-w-0'}
         />
+
+        {/* Top 3-Tab Strip (+ Specialized Vertical Tabs) */}
+        <div className="flex items-center justify-between gap-3 flex-wrap shrink-0">
+          <BeadTabs
+            options={tabOptions}
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v)}
+            onTransitionSettle={tabTransition.notifySettled}
+            onTabHover={(id) => {
+              if (id === 'fournisseurs') void loadFournisseursTab();
+              const vt = verticalTabs.find((v) => v.id === id);
+              vt?.onHover?.();
+            }}
+            aria-label={strings.boutiqueTitle}
+          />
+        </div>
       </div>
 
       {showInitialSkeleton ? (
@@ -1182,6 +1195,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         <TabTransitionPanel
           isSwitching={tabTransition.isSwitching}
           revealKey={tabTransition.revealKey}
+          className={isCaisseLocked ? 'flex-1 min-h-0 flex flex-col' : ''}
           skeleton={
             <VerticalTabSkeleton
               preset={
@@ -1195,11 +1209,13 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
           }
         >
           {settledTab === 'caisse' && perms.canUseCaisse && (
-            <div className="flex flex-col gap-3">
-              {extraRegisterHeaderSlot}
+            <div className="flex flex-col gap-3 flex-1 min-h-0">
+              {extraRegisterHeaderSlot && (
+                <div className="shrink-0">{extraRegisterHeaderSlot}</div>
+              )}
 
               {/* Exact 3-Column Reference Workspace: Articles | Ticket en cours | Actions & Paiement */}
-              <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_360px] min-[1101px]:grid-cols-[minmax(0,1fr)_360px_270px] min-[1281px]:grid-cols-[minmax(0,1fr)_400px_292px] gap-4 lg:h-[calc(100vh-205px)] min-h-[580px]">
+              <div className="boutique-caisse-grid">
                 <ArticlesCatalogPanel
                   items={visibleCatalogItems}
                   allCategories={allCategories}
@@ -1258,7 +1274,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                   strings={strings}
                 />
 
-                <div className="md:col-span-2 min-[1101px]:col-span-1 min-h-0 flex flex-col">
+                <div className="boutique-caisse-actions min-h-0 flex flex-col">
                   <ActionsPaymentPanel
                     hasCartItems={ticketLines.length > 0}
                     totalToPay={totalToPay}

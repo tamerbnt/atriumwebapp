@@ -45,7 +45,7 @@ export const BusinessBrandTile: React.FC<BusinessBrandTileProps> = ({
   const showLogo = Boolean(!forceMonogram && !imgFailed && isSafeLogoUrl(logoUrl));
   const dims = SIZE_MAP[size];
 
-  const bg = showLogo && logoHasTransparency === false ? '#FFFFFF' : cleanAccent;
+  const bg = showLogo ? (logoHasTransparency ? cleanAccent : '#FFFFFF') : cleanAccent;
 
   return (
     <span

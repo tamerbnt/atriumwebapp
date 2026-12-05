@@ -1,19 +1,25 @@
-/* The rail takes layout space (--sb-w) when unpinned, and --atr-rail-open when pinned.
-   Expanding draws a 3-part GPU capsule driven strictly by --open (0..1), so hover overlays float
-   at 120fps with zero layout reflow and zero per-frame shadow re-blur. */
+/* 1B Sidebar Geometry & GPU Capsule Transitions
+   Collapsed rail: 68px (--sb-w) -> Expanded panel: 236px (--atr-rail-open).
+   Expanding drives --open (0..1) via SidebarBody with zero per-frame layout work. */
 .root {
   --open: 0;
   --wr: var(--sb-w, 68px);
-  --wx: var(--atr-rail-open, 244px);
+  --wx: var(--atr-rail-open, 236px);
   --span: calc(var(--wx) - var(--wr));
   --r: var(--atr-r-sidebar, 34px);
-  --pill-r: calc(var(--sb-item, 44px) / 2);
+  --sb-top-pad: 18px;
+  --sb-bottom-pad: 14px;
+  --sb-group-pt: 16px;
+  --sb-group-pb: 6px;
+  --sb-footer-pt: 14px;
+  --pill-r: calc(var(--sb-item, 40px) / 2);
+  --pill-cap: 22px;
   position: relative;
   width: 100%;
   height: 100%;
   z-index: 20;
-  color: var(--atr-side-ink);
-  font-family: var(--font-ui, inherit);
+  color: var(--atr-side-ink, #ffffff);
+  font-family: var(--font-sidebar, 'Space Grotesk', var(--font-ui, sans-serif));
 }
 
 .panel {
@@ -23,8 +29,8 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--sb-pad, 12px);
-  padding: var(--sb-pad, 12px) 0;
+  gap: 0;
+  padding: var(--sb-top-pad) var(--sb-pad, 12px) var(--sb-bottom-pad);
   background: transparent;
   border-radius: var(--r);
   pointer-events: none;
@@ -35,8 +41,7 @@
   pointer-events: auto;
 }
 
-/* 3-part GPU-composited backdrop: left 34px radius cap + scaleX center fill + translating right 34px radius cap.
-   Preserves exact 34px corner radii with zero clip-path or layout work per frame. */
+/* 3-part GPU-composited backdrop: left 34px radius cap + scaleX center fill + translating right 34px radius cap. */
 .panelBg {
   position: absolute;
   inset: 0;
@@ -44,7 +49,7 @@
   z-index: 0;
   contain: layout style;
 }
-/* Overlay elevation sits behind the 3 opaque backdrop pieces so its blur never bleeds leftward onto .panelMid */
+
 .panelShadow {
   position: absolute;
   top: 0;
@@ -56,15 +61,18 @@
   transform: translate3d(calc(var(--span) * max(0, var(--open))), 0, 0);
   opacity: 0;
 }
+
 .root[data-overlay] .panelShadow {
   opacity: 1;
   box-shadow: 10px 0 28px -4px rgba(17, 15, 13, 0.24), 4px 0 12px -2px rgba(17, 15, 13, 0.14);
 }
+
 :global([data-atrium-theme='dark']) .root[data-overlay] .panelShadow,
 :global([data-theme='dark']) .root[data-overlay] .panelShadow,
 :global(.dark) .root[data-overlay] .panelShadow {
   box-shadow: 12px 0 34px -4px rgba(0, 0, 0, 0.56), 4px 0 14px -2px rgba(0, 0, 0, 0.38);
 }
+
 .panelCapL {
   position: absolute;
   top: 0;
@@ -72,18 +80,20 @@
   left: 0;
   width: 35px;
   border-radius: var(--r) 0 0 var(--r);
-  background: var(--atr-side);
+  background: var(--atr-side, #1A1715);
 }
+
 .panelMid {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 34px;
   width: calc(var(--span) + 2px);
-  background: var(--atr-side);
+  background: var(--atr-side, #1A1715);
   transform-origin: 0 50%;
   transform: scaleX(max(0, var(--open)));
 }
+
 .panelCapR {
   position: absolute;
   top: 0;
@@ -91,128 +101,102 @@
   left: 34px;
   width: 34px;
   border-radius: 0 var(--r) var(--r) 0;
-  background: var(--atr-side);
+  background: var(--atr-side, #1A1715);
   transform: translate3d(calc(var(--span) * max(0, var(--open))), 0, 0);
 }
+
 .root[data-sb-moving] .panelShadow,
 .root[data-sb-moving] .panelMid,
 .root[data-sb-moving] .panelCapR {
   will-change: transform;
 }
 
-.brandHeader {
+/* Logo row: padding 0 8 4 -> 28x28 mark spans 20..48px (center 34px), wordmark starts at 56px */
+.brandRow {
   position: relative;
   z-index: 2;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 4px;
   flex: none;
 }
 
 .brand {
-  position: relative;
-  z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--s2, 8px);
-  height: var(--sb-item, 44px);
-  padding: 0 var(--sb-pad, 12px);
-  flex: none;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
   pointer-events: none;
+  min-width: 0;
 }
+
 .root[data-open] .brand,
 .brandMark {
   pointer-events: auto;
 }
+
+.brand:focus-visible {
+  outline: 2px solid var(--brand-on-dark, #FF8F63);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
 .brandMark {
-  width: var(--sb-item, 44px);
-  height: var(--sb-item, 44px);
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   flex: none;
 }
+
 .brandMark svg {
-  width: var(--icon-l, 24px);
-  height: var(--icon-l, 24px);
+  width: 28px;
+  height: 28px;
 }
-.brandTitle {
-  font: var(--t-dialog);
-  letter-spacing: 0.08em;
-  color: var(--atr-side-ink);
+
+.brandWordmark {
   display: inline-flex;
   align-items: center;
+  height: 28px;
+  padding-top: 2px;
+  box-sizing: border-box;
+  font-family: var(--font-display, 'Barlow Condensed', sans-serif);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  white-space: nowrap;
+  user-select: none;
+  opacity: clamp(0, (var(--open) - 0.34) * 2.5, 1);
+  transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * -8px), 0, 0);
 }
 
-.clientBrand {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--s2, 8px);
-  height: 38px;
-  padding: 0 var(--sb-pad, 12px);
-  flex: none;
-  pointer-events: none;
-  border-radius: var(--r-ctl, 12px);
-}
-.root[data-open] .clientBrand,
-.clientBrandMark {
-  pointer-events: auto;
-}
-.clientBrandMark {
-  width: var(--sb-item, 44px);
-  height: 38px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.clientBrandTitle {
-  min-width: 0;
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  font: var(--t-label);
-  font-weight: 600;
-  color: var(--atr-side-ink);
-  overflow: hidden;
-}
-.clientBrandName {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.brandDivider {
-  position: relative;
-  z-index: 2;
-  margin: 2px var(--sb-pad, 12px) 0;
-  width: calc(var(--sb-item, 44px) + var(--span));
-  height: 1px;
-  flex: none;
+.root:not([data-open]) .brandWordmark {
   pointer-events: none;
 }
-.brandDividerLine {
-  display: block;
-  width: 100%;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.14);
-  transform-origin: 0 50%;
-  transform: scaleX(calc(0.2 + 0.8 * clamp(0, var(--open), 1)));
-}
-.root[data-sb-moving] .brandDividerLine {
-  will-change: transform;
+
+.root[data-sb-moving] .brandMark,
+.root[data-sb-moving] .brandWordmark {
+  will-change: transform, opacity;
 }
 
+/* Scrollable nav list spanning exact 212px inner width (236 - 12 - 12) */
 .list {
   position: relative;
   z-index: 2;
   list-style: none;
   margin: 0;
   padding: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--sb-gap, 4px);
+  gap: var(--sb-gap, 0px);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -220,6 +204,7 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
+
 .list::-webkit-scrollbar {
   display: none;
   width: 0;
@@ -235,14 +220,40 @@
   flex: none;
 }
 
-/* Fluid terracotta magnetic hover & active pills: 3-part GPU capsule (static geometry, compositor transforms only) */
+/* Group label: 16 top, 12 L/R, 6 bottom -> 24px from outer edge; no divider lines */
+.list > li.groupItem {
+  padding: var(--sb-group-pt) 12px var(--sb-group-pb);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.groupLabel {
+  display: block;
+  font-family: var(--font-sidebar, 'Space Grotesk', sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: #A89F95;
+  white-space: nowrap;
+  user-select: none;
+  opacity: clamp(0, (var(--open) - 0.36) * 2.5, 1);
+  transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * -8px), 0, 0);
+}
+
+.root[data-sb-moving] .groupLabel {
+  will-change: transform, opacity;
+}
+
+/* 3-part GPU pills aligned inside .list (x=0..44 collapsed [12..56 outer], x=0..212 expanded [12..224 outer]) */
 .magneticHl,
 .activeBlob {
   position: absolute;
-  left: var(--sb-pad, 12px);
+  left: 0;
   top: 0;
-  width: var(--sb-item, 44px);
-  height: var(--sb-item, 44px);
+  width: calc(var(--pill-cap) * 2);
+  height: var(--sb-item, 40px);
   opacity: 0;
   pointer-events: none;
   transform-origin: center top;
@@ -251,12 +262,12 @@
 
 .magneticHl {
   z-index: 1;
-  --pill-bg: rgba(212, 82, 47, 0.18);
+  --pill-bg: rgba(255, 255, 255, 0.06);
 }
 
 .activeBlob {
   z-index: 2;
-  --pill-bg: var(--brand-fill, #C9461F);
+  --pill-bg: var(--atr-side-active, #D1431A);
 }
 
 .pillCapL {
@@ -264,201 +275,238 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: var(--pill-r);
+  width: var(--pill-cap);
   border-radius: var(--pill-r) 0 0 var(--pill-r);
   background: var(--pill-bg);
 }
+
 .pillMid {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--pill-r);
+  left: var(--pill-cap);
   width: var(--span);
   background: var(--pill-bg);
   transform-origin: 0 50%;
   transform: scaleX(clamp(0, var(--open), 1));
 }
+
 .pillCapR {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: var(--pill-r);
-  width: var(--pill-r);
+  left: var(--pill-cap);
+  width: var(--pill-cap);
   border-radius: 0 var(--pill-r) var(--pill-r) 0;
   background: var(--pill-bg);
   transform: translate3d(calc(var(--span) * clamp(0, var(--open), 1)), 0, 0);
 }
+
 /* Opaque active pill: 1px internal overlap prevents fractional-DPI seams while keeping exact outer capsule bounds */
 .activeBlob .pillCapL {
-  width: calc(var(--pill-r) + 1px);
+  width: calc(var(--pill-cap) + 1px);
 }
+
 .activeBlob .pillMid {
   width: calc(var(--span) + 1px);
 }
-/* Unified outer glow on the composited capsule when settled — never creates internal seams between pieces */
-.root:not([data-sb-moving]) .activeBlob:not([data-moving]) {
-  filter: drop-shadow(0 4px 10px rgba(201, 70, 31, 0.34));
-}
+
 .root[data-open] .activeBlob {
   will-change: transform;
 }
+
 .root[data-sb-moving] .pillMid,
 .root[data-sb-moving] .pillCapR {
   will-change: transform;
 }
-.root[data-sb-moving] .activeBlob,
-.activeBlob[data-moving] {
-  filter: none;
-}
 
+/* Nav row: 40px height, 0 12 padding, 12 gap -> icons @24px, labels @56px, badges end @24px */
 .item {
   position: relative;
   z-index: 3;
   display: flex;
   align-items: center;
+  gap: 12px;
   box-sizing: border-box;
-  /* Static full width; parent clip-path controls visible area — no per-frame layout */
-  width: calc(var(--sb-item, 44px) + var(--span));
-  height: var(--sb-item, 44px);
-  margin: 0 var(--sb-pad, 12px);
-  padding: 0;
+  width: 100%;
+  height: var(--sb-item, 40px);
+  margin: 0;
+  padding: 0 12px;
   border: 0;
   background: transparent;
-  color: var(--atr-side-mut);
-  font: var(--t-body);
-  letter-spacing: var(--tr-13);
+  color: var(--atr-side-mut, #D9D0C6);
+  font-family: var(--font-sidebar, 'Space Grotesk', sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
   text-align: left;
   cursor: pointer;
   border-radius: var(--pill-r);
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
-  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s ease;
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.15s ease;
 }
+
 .root:not([data-open]) .item {
   pointer-events: none;
 }
+
 .root:not([data-open]) .ico {
   pointer-events: auto;
 }
+
 .list[data-live='true'] .item {
   transition: color 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.item:hover { color: var(--atr-side-ink); }
-.item:hover:not([aria-current='page']) .ico svg {
-  stroke: var(--brand-on-dark, #FF8F63);
-  transition: stroke 130ms ease;
+
+.item:hover:not([aria-current='page']) {
+  color: #ffffff;
 }
-.item:hover:not([aria-current='page']) .lab {
-  color: var(--atr-side-ink);
+
+.item:focus-visible {
+  outline: 2px solid var(--brand-on-dark, #FF8F63);
+  outline-offset: -2px;
 }
-.item:focus-visible { outline: 2px solid var(--brand-on-dark, #FF8F63); outline-offset: 2px; }
 
 .list:not([data-live]) .item[aria-current='page'] {
-  background: var(--brand-fill, #C9461F);
-  box-shadow: 0 4px 14px rgba(201, 70, 31, 0.38);
+  background: var(--atr-side-active, #D1431A);
   color: #ffffff;
-  font-weight: 500;
 }
+
 .list[data-live='true'] .item[aria-current='page'] {
   background: transparent;
-  box-shadow: none;
   color: #ffffff;
-  font-weight: 500;
 }
-.list:not([data-live]) .item[aria-current='page'] .ico svg {
+
+.item[aria-current='page'] .lab {
+  color: #ffffff;
+}
+
+.item[aria-current='page'] .ico svg {
   stroke: #ffffff;
-}
-.list:not([data-live]) .item[aria-current='page'] .lab {
-  color: #ffffff;
-  font-weight: 500;
-}
-.list[data-live='true'] .item[aria-current='page'] .lab {
-  color: #ffffff;
-  font-weight: 500;
-}
-.list[data-live='true'] .item[aria-current='page'] .ico svg {
-  stroke: #ffffff;
-}
-.list[data-live='true'] .item .lab,
-.list[data-live='true'] .item:hover .lab {
-  color: inherit;
-}
-.list[data-live='true'] .item .ico svg,
-.list[data-live='true'] .item:hover .ico svg {
-  stroke: currentColor;
 }
 
 .ico {
   position: relative;
   z-index: 2;
-  width: var(--sb-item, 44px);
-  height: var(--sb-item, 44px);
+  width: 20px;
+  height: 20px;
   flex: none;
   display: grid;
   place-items: center;
 }
+
 .ico svg {
-  width: var(--sb-icon, 20px);
-  height: var(--sb-icon, 20px);
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* labels fade and slide in after the panel has started to open, one row after another */
 .lab {
   position: relative;
   z-index: 2;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  opacity: clamp(0, (var(--open) - 0.32 - var(--i, 0) * 0.03) * 2.6, 1);
+  opacity: clamp(0, (var(--open) - 0.32 - var(--i, 0) * 0.022) * 2.6, 1);
   transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * -10px), 0, 0);
 }
+
 .root[data-sb-moving] .lab,
-.root[data-sb-moving] .badge,
-.root[data-sb-moving] .footer {
+.root[data-sb-moving] .badge {
   will-change: transform, opacity;
 }
 
-/* In collapsed state: prevent mouse interactions while collapsed */
 .root:not([data-open]) .lab,
-.root:not([data-open]) .badge,
-.root:not([data-open]) .brandTitle,
-.root:not([data-open]) .clientBrandTitle,
-.root:not([data-open]) .footer {
+.root:not([data-open]) .badge {
   pointer-events: none;
 }
+
+/* Badge: yellow pill #F5B83D with #1A1715 ink, 11px/600, padding 1 7, ends at 24px from edge */
 .badge {
-  position: relative;
-  margin-left: auto;
-  margin-right: var(--s3, 12px);
-  min-width: var(--badge-h, 22px);
-  padding: 0 var(--badge-px, 6px);
-  height: var(--badge-h, 22px);
-  border-radius: 9999px;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  font: var(--t-small);
-  letter-spacing: var(--tr-12);
-  background: var(--brand-fill, #C9461F);
-  color: #ffffff;
-  opacity: clamp(0, (var(--open) - 0.5) * 2.4, 1);
-}
-.footer {
   position: relative;
   z-index: 2;
   flex: none;
-  padding: 0 var(--sb-pad, 12px);
-  opacity: clamp(0, (var(--open) - 0.4) * 2.4, 1);
-  font: var(--t-cap);
-  letter-spacing: var(--tr-12);
-  text-align: center;
-  color: var(--atr-side-mut);
+  padding: 1px 7px;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sidebar, 'Space Grotesk', sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  background: #F5B83D;
+  color: #1A1715;
+  opacity: clamp(0, (var(--open) - 0.5) * 2.4, 1);
 }
 
-/* the little handle on the panel's leading edge: rides on a transform, so it costs no layout */
+/* Bottom client identity & switcher slot: pinned to bottom via margin-top:auto, #3A342F hairline */
+.footer {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.footerDivider {
+  width: 100%;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.footerDividerLine {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: #3A342F;
+  transform-origin: 0 50%;
+  transform: scaleX(calc(0.2075 + 0.7925 * clamp(0, var(--open), 1)));
+}
+
+.root[data-sb-moving] .footerDividerLine {
+  will-change: transform;
+}
+
+.footerInner {
+  padding: var(--sb-footer-pt) 0 0;
+  box-sizing: border-box;
+}
+
+.root:not([data-open]) .footerInner :global(button) {
+  pointer-events: none;
+}
+
+.root:not([data-open]) .footerInner [data-sb-footer-tile] {
+  pointer-events: auto;
+}
+
+.root[data-open] .footerInner :global(button) {
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.root[data-open] .footerInner :global(button:hover) {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.root[data-open] .footerInner :global(button[aria-expanded='true']) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Original floating handle on the panel's leading edge: rides on a transform with zero layout work */
 .edge {
   position: absolute;
   top: var(--s6, 24px);
@@ -476,10 +524,12 @@
   transform: translate3d(calc((var(--wx) - var(--wr)) * max(0, var(--open))), 0, 0);
   box-shadow: 0 0 0 3px var(--atr-bg);
 }
+
 .root[data-sb-moving] .edge,
 .root[data-sb-moving] .edge svg {
   will-change: transform;
 }
+
 .edge svg {
   width: var(--s3, 12px);
   height: var(--s3, 12px);
@@ -490,7 +540,34 @@
   stroke-linejoin: round;
   transform: rotate(calc(clamp(0, var(--open), 1) * 180deg));
 }
-.edge:focus-visible { outline: 2px solid var(--atr-ink); outline-offset: 2px; }
+
+.edge:focus-visible {
+  outline: 2px solid var(--atr-ink);
+  outline-offset: 2px;
+}
+
+/* Responsive vertical rhythm for desktop & laptop viewports (mobile screens excluded) */
+@media (max-height: 830px) {
+  .root {
+    --sb-top-pad: 14px;
+    --sb-bottom-pad: 12px;
+    --sb-group-pt: 12px;
+    --sb-group-pb: 4px;
+    --sb-footer-pt: 12px;
+  }
+}
+
+@media (max-height: 750px) {
+  .root {
+    --sb-item: 36px;
+    --sb-top-pad: 12px;
+    --sb-bottom-pad: 10px;
+    --sb-group-pt: 9px;
+    --sb-group-pb: 3px;
+    --sb-footer-pt: 10px;
+    --pill-r: 18px;
+  }
+}
 
 @media (forced-colors: active) {
   .panelBg { display: none; }
@@ -499,84 +576,101 @@
   .item[aria-current='page'] { background: Highlight !important; color: HighlightText !important; forced-color-adjust: none; }
 }
 
-/* RTL layout optical adjustments */
+/* RTL optical mirroring */
 [dir="rtl"] .panel {
   inset: 0 0 0 auto;
 }
+
 [dir="rtl"] .panelCapL {
   left: auto;
   right: 0;
   border-radius: 0 var(--r) var(--r) 0;
 }
+
 [dir="rtl"] .panelMid {
   left: auto;
   right: 34px;
   transform-origin: 100% 50%;
   transform: scaleX(max(0, var(--open)));
 }
+
 [dir="rtl"] .panelShadow {
   left: auto;
   right: 34px;
   border-radius: var(--r) 0 0 var(--r);
   transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
+
 [dir="rtl"] .root[data-overlay] .panelShadow {
   box-shadow: -10px 0 28px -4px rgba(17, 15, 13, 0.24), -4px 0 12px -2px rgba(17, 15, 13, 0.14);
 }
+
 :global([data-atrium-theme='dark']) [dir="rtl"] .root[data-overlay] .panelShadow,
 :global([data-theme='dark']) [dir="rtl"] .root[data-overlay] .panelShadow,
 :global(.dark) [dir="rtl"] .root[data-overlay] .panelShadow {
   box-shadow: -12px 0 34px -4px rgba(0, 0, 0, 0.56), -4px 0 14px -2px rgba(0, 0, 0, 0.38);
 }
+
 [dir="rtl"] .panelCapR {
   left: auto;
   right: 34px;
   border-radius: var(--r) 0 0 var(--r);
   transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
+
+[dir="rtl"] .brandWordmark {
+  letter-spacing: 0.04em;
+  transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * 8px), 0, 0);
+}
+
 [dir="rtl"] .edge {
   left: auto;
   right: calc(var(--wr) - 11px);
   transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
+
 [dir="rtl"] .edge svg {
   transform: rotate(calc(clamp(0, var(--open), 1) * -180deg + 180deg));
 }
-[dir="rtl"] .brandTitle {
+
+[dir="rtl"] .groupLabel {
   letter-spacing: 0;
-  transform-origin: right center;
+  transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * 8px), 0, 0);
 }
-[dir="rtl"] .brandDividerLine {
-  transform-origin: 100% 50%;
-}
+
 [dir="rtl"] .item {
   text-align: right;
 }
+
 [dir="rtl"] .magneticHl,
 [dir="rtl"] .activeBlob {
   left: auto;
-  right: var(--sb-pad, 12px);
+  right: 0;
 }
+
 [dir="rtl"] .pillCapL {
   left: auto;
   right: 0;
   border-radius: 0 var(--pill-r) var(--pill-r) 0;
 }
+
 [dir="rtl"] .pillMid {
   left: auto;
-  right: var(--pill-r);
+  right: var(--pill-cap);
   transform-origin: 100% 50%;
 }
+
 [dir="rtl"] .pillCapR {
   left: auto;
-  right: var(--pill-r);
+  right: var(--pill-cap);
   border-radius: var(--pill-r) 0 0 var(--pill-r);
   transform: translate3d(calc(var(--span) * -1 * clamp(0, var(--open), 1)), 0, 0);
 }
+
 [dir="rtl"] .lab {
   transform: translate3d(calc((1 - min(1, max(0, var(--open)))) * 10px), 0, 0);
 }
-[dir="rtl"] .badge {
-  margin-left: var(--s3, 12px);
-  margin-right: auto;
+
+[dir="rtl"] .footerDividerLine {
+  transform-origin: 100% 50%;
 }

@@ -83,6 +83,9 @@ function readAllStored(): StoredTasksState {
 function writeAllStored(state: StoredTasksState): void {
   try {
     setLocalStorageItem('atrium_tasks_cache_v1', JSON.stringify(state));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('atrium:tasks-updated'));
+    }
   } catch {
     // ignore storage quota errors gracefully
   }
@@ -1500,6 +1503,37 @@ export const tasksService = {
     latestStored.runLogs = [log, ...latestStored.runLogs].slice(0, 50);
     writeAllStored(latestStored);
     return { log, createdTasks, updatedRule };
+  },
+
+  hasCachedWorkspace(businessId: string): boolean {
+    const stored = readAllStored();
+    return (
+      stored.tasks.some((t) => t.businessId === businessId && !t.deletedAt) ||
+      stored.automationRules.some((r) => r.businessId === businessId)
+    );
+  },
+
+  getOpenTaskCount(params: {
+    businessId: string;
+    branchId?: string | null;
+    category: BusinessCategory | string;
+  }): number {
+    const stored = readAllStored();
+    const bizTasks = stored.tasks.filter(
+      (t) => t.businessId === params.businessId && !t.deletedAt
+    );
+    const hasRules = stored.automationRules.some(
+      (r) => r.businessId === params.businessId
+    );
+    if (bizTasks.length === 0 && !hasRules) {
+      return getTaskPresetsForCategory(normalizeBusinessCategory(params.category)).length;
+    }
+    return bizTasks.filter(
+      (t) =>
+        !t.archivedAt &&
+        t.status !== 'done' &&
+        (!params.branchId || !t.branchId || t.branchId === params.branchId)
+    ).length;
   },
 
   computeSummaryMetrics(tasks: AtriumTask[]) {

@@ -140,24 +140,34 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
     return (
       <aside
         aria-label={`${strings.actionsTitle} & ${strings.paymentTitle}`}
-        className="min-h-0 overflow-y-auto flex flex-col gap-3"
-        style={{ scrollbarWidth: 'none' }}
+        className="boutique-caisse-actions-aside flex-1 min-h-0 md:overflow-hidden flex flex-col gap-2.5 xl:gap-3"
       >
         {/* 2x4 Actions Keypad Card */}
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] p-3.5 flex flex-col gap-2.5"
+          className="boutique-caisse-actions-card relative shrink-0 rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] p-3 xl:p-3.5 flex flex-col gap-2"
         >
           <span className="font-condensed font-semibold text-[13px] tracking-[0.14em] uppercase text-[var(--text-2)]">
             {strings.actionsTitle}
           </span>
 
           {discDrawerOpen && (
-            <div className="p-2.5 rounded-[12px] bg-[var(--atr-bg)] border border-[var(--atr-line)] flex flex-col gap-2">
-              <small className="text-[12px] text-[var(--text-2)]">
-                {strings.ticketDiscountTitle}
-              </small>
+            <div className="md:absolute md:inset-x-3 md:top-9 md:z-20 md:shadow-lg p-2.5 rounded-[12px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border border-[var(--brand-fill,#C9461F)] flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <small className="text-[12px] font-semibold text-[var(--text-2)]">
+                  {strings.ticketDiscountTitle}
+                </small>
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  aria-label="Fermer"
+                  onClick={() => setDiscDrawerOpen(false)}
+                  className="w-6 h-6 rounded-[6px] grid place-items-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--atr-soft)] cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {[5, 10, 15, 20].map((v) => (
                   <button
@@ -165,11 +175,14 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                     type="button"
                     data-no-liquid="true"
                     aria-pressed={ticketDiscountPct === v}
-                    onClick={() => onChangeTicketDiscountPct(ticketDiscountPct === v ? 0 : v)}
+                    onClick={() => {
+                      onChangeTicketDiscountPct(ticketDiscountPct === v ? 0 : v);
+                      setDiscDrawerOpen(false);
+                    }}
                     className={`h-[32px] px-2.5 rounded-[9px] border text-[12.5px] font-medium cursor-pointer ${
                       ticketDiscountPct === v
                         ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
-                        : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+                        : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
                     }`}
                   >
                     {v} %
@@ -179,11 +192,14 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                   type="button"
                   data-no-liquid="true"
                   aria-pressed={ticketDiscountPct === 0}
-                  onClick={() => onChangeTicketDiscountPct(0)}
+                  onClick={() => {
+                    onChangeTicketDiscountPct(0);
+                    setDiscDrawerOpen(false);
+                  }}
                   className={`h-[32px] px-2.5 rounded-[9px] border text-[12.5px] font-medium cursor-pointer ${
                     ticketDiscountPct === 0
                       ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
-                      : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border-[var(--atr-line)] text-[var(--text-1)]'
+                      : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)]'
                   }`}
                 >
                   {strings.noDiscount}
@@ -193,14 +209,25 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
           )}
 
           {recallDrawerOpen && heldTickets.length > 0 && (
-            <div className="p-2.5 rounded-[12px] bg-[var(--atr-bg)] border border-[var(--atr-line)] flex flex-col gap-1.5 max-h-[180px] overflow-y-auto">
-              <small className="text-[12px] font-semibold text-[var(--text-2)]">
-                {strings.heldTicketsTitle}
-              </small>
+            <div className="md:absolute md:inset-x-3 md:top-9 md:z-20 md:shadow-lg p-2.5 rounded-[12px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border border-[var(--brand-fill,#C9461F)] flex flex-col gap-1.5 max-h-[190px] overflow-y-auto">
+              <div className="flex items-center justify-between gap-2">
+                <small className="text-[12px] font-semibold text-[var(--text-2)]">
+                  {strings.heldTicketsTitle}
+                </small>
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  aria-label="Fermer"
+                  onClick={() => setRecallDrawerOpen(false)}
+                  className="w-6 h-6 rounded-[6px] grid place-items-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--atr-soft)] cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
               {heldTickets.map((h) => (
                 <div
                   key={h.id}
-                  className="flex items-center justify-between gap-2 p-2 rounded-[9px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border border-[var(--atr-line)]"
+                  className="flex items-center justify-between gap-2 p-2 rounded-[9px] bg-[var(--atr-bg)] border border-[var(--atr-line)]"
                 >
                   <button
                     type="button"
@@ -233,24 +260,27 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
           )}
 
           {/* 2x4 Grid */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5 xl:gap-2">
             <button
               type="button"
               data-no-liquid="true"
               aria-pressed={discDrawerOpen}
-              onClick={() => setDiscDrawerOpen((p) => !p)}
-              className={`h-[52px] px-2.5 rounded-[11px] border flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer transition-colors ${
+              onClick={() => {
+                setRecallDrawerOpen(false);
+                setDiscDrawerOpen((p) => !p);
+              }}
+              className={`boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer transition-colors ${
                 discDrawerOpen || ticketDiscountPct > 0
                   ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
                   : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
               }`}
             >
               <span
-                className={`w-8 h-8 rounded-[9px] grid place-items-center shrink-0 ${
+                className={`w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 ${
                   discDrawerOpen || ticketDiscountPct > 0 ? 'bg-black/15' : 'bg-[var(--atr-soft)]'
                 }`}
               >
-                <Percent size={16} />
+                <Percent size={15} />
               </span>
               <span className="truncate">{strings.actDiscount}</span>
             </button>
@@ -259,10 +289,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               type="button"
               data-no-liquid="true"
               onClick={onGiveSelectedFree}
-              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                <Gift size={16} />
+              <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Gift size={15} />
               </span>
               <span className="truncate">{strings.actFree}</span>
             </button>
@@ -272,10 +302,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               data-no-liquid="true"
               disabled={!hasCartItems}
               onClick={onHoldTicket}
-              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                <Pause size={16} />
+              <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Pause size={15} />
               </span>
               <span className="truncate">{strings.actHold}</span>
             </button>
@@ -284,15 +314,18 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               type="button"
               data-no-liquid="true"
               disabled={heldTickets.length === 0}
-              onClick={handleRecallClick}
-              className="relative h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              onClick={() => {
+                setDiscDrawerOpen(false);
+                handleRecallClick();
+              }}
+              className="boutique-action-btn relative h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                <RotateCcw size={16} />
+              <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <RotateCcw size={15} />
               </span>
               <span className="truncate">{strings.actRecall}</span>
               {heldTickets.length > 0 && (
-                <span className="absolute -top-1.5 -end-1.5 min-w-[20px] h-[20px] px-1 rounded-[6px] bg-[var(--text-1)] text-[var(--atr-bg)] text-[12px] font-semibold leading-[20px] text-center tabular-nums">
+                <span className="absolute -top-1.5 -end-1.5 min-w-[20px] h-[20px] px-1 rounded-[6px] bg-[var(--text-1)] text-[var(--atr-bg)] text-[11px] font-semibold leading-[20px] text-center tabular-nums">
                   {heldTickets.length}
                 </span>
               )}
@@ -302,10 +335,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               type="button"
               data-no-liquid="true"
               onClick={onOpenNoteModal}
-              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                <FileText size={16} />
+              <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <FileText size={15} />
               </span>
               <span className="truncate">{strings.actNote}</span>
             </button>
@@ -314,10 +347,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               type="button"
               data-no-liquid="true"
               onClick={onOpenQtyModal}
-              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                <Hash size={16} />
+              <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Hash size={15} />
               </span>
               <span className="truncate">{strings.actQuantity}</span>
             </button>
@@ -327,10 +360,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                 type="button"
                 data-no-liquid="true"
                 onClick={onOpenReturnModal}
-                className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+                className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
               >
-                <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                  <Undo2 size={16} />
+                <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                  <Undo2 size={15} />
                 </span>
                 <span className="truncate">{strings.actReturn}</span>
               </button>
@@ -340,10 +373,10 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               type="button"
               data-no-liquid="true"
               onClick={onOpenPrintModal}
-              className="h-[52px] px-2.5 rounded-[11px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2.5 text-[13px] font-medium text-start cursor-pointer"
+              className="boutique-action-btn h-[46px] xl:h-[52px] px-2 xl:px-2.5 rounded-[10px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[var(--text-1)] flex items-center gap-2 text-[12.5px] xl:text-[13px] font-medium text-start cursor-pointer"
             >
-              <span className="w-8 h-8 rounded-[9px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
-                <Printer size={16} />
+              <span className="w-7 h-7 xl:w-8 xl:h-8 rounded-[8px] grid place-items-center shrink-0 bg-[var(--atr-soft)]">
+                <Printer size={15} />
               </span>
               <span className="truncate">{strings.actPrint}</span>
             </button>
@@ -354,7 +387,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] p-3.5 flex flex-col gap-2.5"
+          className="boutique-caisse-payment-card flex-1 min-h-0 rounded-[var(--r-card,16px)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] p-3 xl:p-3.5 flex flex-col gap-2"
         >
           <span className="font-condensed font-semibold text-[13px] tracking-[0.14em] uppercase text-[var(--text-2)]">
             {strings.paymentTitle}
@@ -363,7 +396,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
           {canSettleCash ? (
             <>
               <LiveSegmentedControl
-                size="md"
+                size={40}
                 aria-label={strings.paymentTitle}
                 className="w-full grid grid-cols-2"
                 value={segmentedPrimaryValue}
@@ -390,7 +423,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                     type="button"
                     data-no-liquid="true"
                     onClick={() => onChangePaymentMode('BankTransfer')}
-                    className={`h-[30px] px-2 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
+                    className={`h-[28px] px-2 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
                       paymentMode === 'BankTransfer'
                         ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
                         : 'bg-[var(--atr-bg)] border-[var(--atr-line)] text-[var(--text-2)] hover:text-[var(--text-1)]'
@@ -403,7 +436,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                       type="button"
                       data-no-liquid="true"
                       onClick={() => onChangePaymentMode('MemberBalance')}
-                      className={`h-[30px] px-2 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
+                      className={`h-[28px] px-2 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
                         paymentMode === 'MemberBalance'
                           ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
                           : 'bg-[var(--atr-bg)] border-[var(--atr-line)] text-[var(--text-2)] hover:text-[var(--text-1)]'
@@ -418,7 +451,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                       data-no-liquid="true"
                       disabled={!hasCartItems}
                       onClick={onOpenSplitModal}
-                      className="h-[30px] px-2 rounded-[8px] border border-[var(--atr-line)] bg-[var(--atr-bg)] text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer disabled:opacity-45"
+                      className="h-[28px] px-2 rounded-[8px] border border-[var(--atr-line)] bg-[var(--atr-bg)] text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer disabled:opacity-45"
                     >
                       {strings.paySplit}
                     </button>
@@ -427,7 +460,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               )}
 
               {drawerBlocked && onOpenCashSession && (
-                <div className="p-2.5 rounded-[11px] bg-[var(--wbg,rgba(232,179,63,0.18))] text-[var(--atr-warn,#8A5200)] dark:text-[#F0C25A] flex flex-col gap-2">
+                <div className="p-2 rounded-[11px] bg-[var(--wbg,rgba(232,179,63,0.18))] text-[var(--atr-warn,#8A5200)] dark:text-[#F0C25A] flex flex-col gap-1.5">
                   <span className="text-[12px] font-semibold">
                     {strings.drawerClosedWarning}
                   </span>
@@ -438,7 +471,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                       value={openingFloatInput}
                       onChange={(e) => setOpeningFloatInput(e.target.value)}
                       placeholder={strings.openingFloatPlaceholder}
-                      className="flex-1 min-w-0 h-[34px] px-2.5 rounded-[8px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] text-[12.5px] font-mono text-[var(--text-1)]"
+                      className="flex-1 min-w-0 h-[32px] px-2.5 rounded-[8px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] text-[12.5px] font-mono text-[var(--text-1)]"
                     />
                     <button
                       type="button"
@@ -446,7 +479,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                       onClick={() =>
                         onOpenCashSession(Math.max(0, Number(openingFloatInput) || 0))
                       }
-                      className="h-[34px] px-2.5 rounded-[8px] bg-[var(--brand-fill,#C9461F)] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      className="h-[32px] px-2.5 rounded-[8px] bg-[var(--brand-fill,#C9461F)] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <LockOpen size={13} />
                       <span>{strings.openDrawerBtn}</span>
@@ -457,9 +490,9 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
 
               {isCashMode ? (
                 <>
-                  <div className="grid grid-cols-2 gap-2.5 items-end">
+                  <div className="grid grid-cols-2 gap-2 items-end">
                     <label className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
-                      <span>{strings.receivedDzd}</span>
+                      <span className="truncate">{strings.receivedDzd}</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -469,18 +502,18 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                         }
                         placeholder={String(totalToPay)}
                         autoComplete="off"
-                        className="w-full h-[42px] px-3 rounded-[10px] border border-[var(--atr-line)] focus:border-[var(--brand-fill,#C9461F)] bg-[var(--atr-bg)] text-[14px] font-mono tabular-nums text-[var(--text-1)] outline-none"
+                        className="boutique-pay-input w-full h-[40px] xl:h-[42px] px-2.5 rounded-[10px] border border-[var(--atr-line)] focus:border-[var(--brand-fill,#C9461F)] bg-[var(--atr-bg)] text-[13.5px] font-mono tabular-nums text-[var(--text-1)] outline-none"
                       />
                     </label>
                     <div className="flex flex-col gap-1 text-[12px] font-medium text-[var(--text-2)]">
-                      <span>{strings.changeDue}</span>
-                      <strong className="h-[42px] px-3 rounded-[10px] bg-[var(--atr-soft)] flex items-center text-[14px] font-mono tabular-nums text-[var(--text-1)]">
+                      <span className="truncate">{strings.changeDue}</span>
+                      <strong className="boutique-pay-input h-[40px] xl:h-[42px] px-2.5 rounded-[10px] bg-[var(--atr-soft)] flex items-center text-[13.5px] font-mono tabular-nums text-[var(--text-1)] truncate">
                         {changeDue.toLocaleString('fr-FR')} DZD
                       </strong>
                     </div>
                   </div>
 
-                  {quickCashOptions.length > 0 && (
+                  {!drawerBlocked && quickCashOptions.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {quickCashOptions.map((qa) => (
                         <button
@@ -488,7 +521,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                           type="button"
                           data-no-liquid="true"
                           onClick={() => setTenderedInput(String(qa.value))}
-                          className="h-[34px] px-3 rounded-[9px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[12.5px] font-medium tabular-nums text-[var(--text-1)] cursor-pointer"
+                          className="boutique-pay-chip h-[32px] xl:h-[34px] px-2.5 rounded-[9px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] hover:border-[var(--brand-fill,#C9461F)] text-[12px] font-medium tabular-nums text-[var(--text-1)] cursor-pointer"
                         >
                           {qa.label}
                         </button>
@@ -497,7 +530,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                   )}
                 </>
               ) : isCibMode ? (
-                <div className="p-3 rounded-[10px] bg-[var(--atr-soft)] text-[12.5px] text-[var(--text-2)]">
+                <div className="p-2.5 rounded-[10px] bg-[var(--atr-soft)] text-[12px] text-[var(--text-2)]">
                   {strings.cibPrompt}
                 </div>
               ) : null}
@@ -508,7 +541,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
                 disabled={cantPay}
                 onClick={handleCheckoutSubmit}
                 icon={<Check size={18} />}
-                className="w-full !h-[54px] text-[15px] font-semibold"
+                className="boutique-pay-cta w-full mt-auto !h-[52px] xl:!h-[56px] text-[15px] font-semibold"
               >
                 {strings.chargeCta(totalToPay.toLocaleString('fr-FR'))}
               </AtriumButton>
@@ -520,7 +553,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
               disabled={!hasCartItems}
               onClick={handleCheckoutSubmit}
               icon={<Check size={18} />}
-              className="w-full !h-[54px] text-[15px] font-semibold"
+              className="boutique-pay-cta w-full mt-auto !h-[52px] xl:!h-[56px] text-[15px] font-semibold"
             >
               {strings.sendToKitchenCta}
             </AtriumButton>

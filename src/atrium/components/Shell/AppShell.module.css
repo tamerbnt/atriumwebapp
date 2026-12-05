@@ -18,7 +18,7 @@
   font-family: var(--font-ui, inherit);
 }
 .root[data-expanded] {
-  --sb-w-cur: var(--atr-rail-open, 244px);
+  --sb-w-cur: var(--atr-rail-open, 236px);
 }
 
 .side {

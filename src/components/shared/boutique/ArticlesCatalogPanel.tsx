@@ -125,7 +125,7 @@ const ProductTile = React.memo<ProductTileProps>(
               {mono}
             </span>
             <span
-              className={`inline-flex items-center h-[22px] px-2 rounded-[7px] text-[12px] font-semibold tabular-nums whitespace-nowrap ${stockColorClass}`}
+              className={`inline-flex items-center h-[22px] px-2 rounded-[7px] text-[11px] font-semibold tabular-nums whitespace-nowrap ${stockColorClass}`}
             >
               {stockLabel}
             </span>
@@ -137,10 +137,10 @@ const ProductTile = React.memo<ProductTileProps>(
 
           <div className="flex items-baseline justify-between gap-2 w-full">
             <span className="tabular-nums">
-              <strong className="font-condensed font-bold text-[26px] leading-none text-[var(--text-1)]">
+              <strong className="font-condensed font-bold text-[28px] leading-none text-[var(--text-1)]">
                 {priceDzd.toLocaleString('fr-FR')}
               </strong>
-              <small className="ms-1 text-[12px] font-semibold text-[var(--text-2)]">DZD</small>
+              <small className="ms-1 text-[11px] font-semibold text-[var(--text-2)]">DZD</small>
             </span>
           </div>
         </button>
@@ -148,7 +148,7 @@ const ProductTile = React.memo<ProductTileProps>(
         {inCartQty > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 -end-2 min-w-[26px] h-[24px] px-1.5 rounded-[8px] bg-[var(--brand-fill,#C9461F)] text-white text-[12px] font-semibold leading-[24px] text-center tabular-nums shadow-xs"
+            className="pointer-events-none absolute -top-2 -end-2 min-w-[28px] h-[26px] px-1.5 rounded-[8px] bg-[var(--brand-fill,#C9461F)] text-white text-[12.5px] font-semibold leading-[26px] text-center tabular-nums shadow-xs"
           >
             ×{inCartQty}
           </span>
@@ -343,10 +343,15 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
       onBranchFilterChange,
     ]);
 
+    const totalCatalogCount = useMemo(
+      () => allCategories.reduce((sum, c) => sum + c.count, 0) || items.length,
+      [allCategories, items.length]
+    );
+
     return (
-      <section aria-label={strings.tabCaisse} className="min-h-0 flex flex-col gap-3">
+      <section aria-label={strings.tabCaisse} className="boutique-caisse-articles h-full min-h-0 flex flex-col gap-3 overflow-hidden">
         {/* Search + SKU/Barcode bar + Atrium Filter trigger */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -354,7 +359,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             }}
             data-sq="ctl"
             data-sq-border="solid"
-            className="flex-1 min-w-[210px] h-[44px] px-3.5 rounded-[12px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] focus-within:border-[var(--brand-fill,#C9461F)] flex items-center gap-2.5"
+            className="flex-1 min-w-[140px] sm:min-w-[180px] h-[44px] px-3.5 rounded-[12px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] focus-within:border-[var(--brand-fill,#C9461F)] flex items-center gap-2.5"
           >
             <Search size={17} className="text-[var(--text-2)] shrink-0" />
             <input
@@ -430,32 +435,95 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
           {extraToolbarSlot}
         </div>
 
-        {/* Active Atrium filter chips */}
-        {activeChips.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            {activeChips.map((ch: ActiveFilterChip) => (
+        {/* Inline Category Chips (.cats from design) */}
+        {allCategories.length > 0 && (
+          <div
+            role="group"
+            aria-label={strings.categoryFilterLabel}
+            className="flex items-center gap-2 flex-wrap shrink-0"
+          >
+            <button
+              type="button"
+              data-no-liquid="true"
+              aria-pressed={categoryFilter === 'All'}
+              onClick={() => onCategoryFilterChange('All')}
+              className={`h-[38px] px-3.5 rounded-[10px] border inline-flex items-center gap-2 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                categoryFilter === 'All'
+                  ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                  : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+              }`}
+            >
+              <span>{strings.allCategories}</span>
               <span
-                key={ch.key}
-                className="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-[#d4522f]/12 dark:bg-[#d4522f]/20 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-small"
+                className={`min-w-[20px] h-[20px] px-1.5 rounded-[6px] text-[11px] font-semibold leading-[20px] text-center tabular-nums ${
+                  categoryFilter === 'All'
+                    ? 'bg-black/15 text-white'
+                    : 'bg-[var(--atr-soft)] text-[var(--text-2)]'
+                }`}
               >
-                <span>{ch.label}</span>
+                {totalCatalogCount}
+              </span>
+            </button>
+
+            {allCategories.map((cat) => {
+              const isOn = categoryFilter === cat.value;
+              return (
                 <button
+                  key={cat.value}
                   type="button"
                   data-no-liquid="true"
-                  onClick={ch.onRemove}
-                  className="hover:text-[var(--text-1)] cursor-pointer"
-                  aria-label={`Remove ${ch.label}`}
+                  aria-pressed={isOn}
+                  onClick={() => onCategoryFilterChange(isOn ? 'All' : cat.value)}
+                  className={`h-[38px] px-3.5 rounded-[10px] border inline-flex items-center gap-2 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    isOn
+                      ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
+                      : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+                  }`}
                 >
-                  <X size={12} />
+                  <span>{cat.label}</span>
+                  <span
+                    className={`min-w-[20px] h-[20px] px-1.5 rounded-[6px] text-[11px] font-semibold leading-[20px] text-center tabular-nums ${
+                      isOn
+                        ? 'bg-black/15 text-white'
+                        : 'bg-[var(--atr-soft)] text-[var(--text-2)]'
+                    }`}
+                  >
+                    {cat.count}
+                  </span>
                 </button>
-              </span>
-            ))}
+              );
+            })}
+          </div>
+        )}
+
+        {/* Active Atrium non-category filter chips (stock / branch) */}
+        {activeChips.filter((c) => c.key !== 'cat').length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {activeChips
+              .filter((c) => c.key !== 'cat')
+              .map((ch: ActiveFilterChip) => (
+                <span
+                  key={ch.key}
+                  className="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-[#d4522f]/12 dark:bg-[#d4522f]/20 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-small"
+                >
+                  <span>{ch.label}</span>
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    onClick={ch.onRemove}
+                    className="hover:text-[var(--text-1)] cursor-pointer"
+                    aria-label={`Remove ${ch.label}`}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
           </div>
         )}
 
         {/* Quick-Tap Catalog Tile Grid */}
         <div
-          className="flex-1 min-h-0 overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(172px,1fr))] gap-3 content-start p-2 -m-2"
+          className="flex-1 min-h-0 overflow-y-auto grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-3 content-start pt-2.5 px-2.5 pb-2 -mx-2.5"
           style={{ scrollbarWidth: 'thin' }}
         >
           {items.length === 0 ? (

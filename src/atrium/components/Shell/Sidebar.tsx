@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useContext, useEffect, useRef, useState, memo } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useRef, useState, memo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { cx, useControllable, useIsoLayoutEffect } from '../../hooks';
 import { initMotionEnv } from '../../motion/env';
@@ -14,6 +14,9 @@ export interface SidebarItem {
   /** any inline SVG, e.g. a Lucide icon */
   icon: ReactNode;
   badge?: number;
+  /** optional contextual group identifier & heading rendered inline above the group's first item */
+  groupId?: string;
+  groupLabel?: string;
 }
 
 export interface SidebarProps {
@@ -29,12 +32,10 @@ export interface SidebarProps {
   brand?: { mark: ReactNode; title: string };
   /** optional custom brand click override (defaults to toggling pinned state) */
   onBrandClick?: () => void;
-  /** active client/business identity shown under the platform brand and separated from nav items */
-  clientBrand?: { mark: ReactNode; title: string; subtitle?: string };
-  /** optional click handler when pressing the client business identity */
-  onClientBrandClick?: () => void;
   footer?: ReactNode;
-  /** how hover behaves: the edge handle and brand always toggle pin; 'hover' also opens a temporary overlay (120ms intent delay) */
+  /** keep sidebar expanded while a portaled footer popover/dropdown is open */
+  holdOpen?: boolean;
+  /** how hover behaves: the collapse button and brand always toggle pin; 'hover' also opens a temporary overlay (120ms intent delay) */
   expandOn?: 'click' | 'hover';
   /** accessible name of the landmark */
   label?: string;
@@ -55,12 +56,12 @@ const Chevron = () => (
  * Dual-mode navigation sidebar with ~180ms zero-bounce GPU glide:
  * - Hover Overlay (120ms intent, 200ms leave grace): floats over content with zero layout reflow;
  *   clicking nav items switches screens without closing or reshaping until the pointer exits.
- * - Click-to-Pin (Brand Logo/Title or Orange Edge Button): toggles persistent layout width via
+ * - Click-to-Pin (Brand Logo/Title or Header Collapse Circle): toggles persistent layout width via
  *   Instant Clean Snap on the shell grid while the panel glides smoothly.
  */
 function SidebarInner({
-  items, activeId, onSelect, onItemHover, open: openProp, defaultOpen, onOpenChange, brand, onBrandClick, clientBrand, onClientBrandClick, footer,
-  expandOn = 'hover', label = 'Main navigation', className, style,
+  items, activeId, onSelect, onItemHover, open: openProp, defaultOpen, onOpenChange, brand, onBrandClick, footer,
+  holdOpen = false, expandOn = 'hover', label = 'Main navigation', className, style,
 }: SidebarProps) {
   const shellCtx = useContext(ShellContext);
   const [pinned, setPinned] = useControllable<boolean>(
@@ -72,8 +73,8 @@ function SidebarInner({
     }
   );
   const [hoverOpen, setHoverOpen] = useState(false);
-  const visualOpen = pinned || hoverOpen;
-  const isOverlay = hoverOpen && !pinned;
+  const visualOpen = pinned || hoverOpen || holdOpen;
+  const isOverlay = (hoverOpen || holdOpen) && !pinned;
 
   const root = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -95,9 +96,12 @@ function SidebarInner({
   const activeIdx = items.findIndex((it) => it.id === activeId);
   const activeIdxRef = useRef(activeIdx);
   activeIdxRef.current = activeIdx;
-  const itemsSig = items.map((it) => it.id).join('|');
+  const itemsSig = items.map((it) => `${it.groupId || ''}:${it.id}`).join('|');
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ignoreHoverUntilLeave = useRef(false);
+  const pointerInsideRef = useRef(false);
+  const holdOpenRef = useRef(holdOpen);
+  holdOpenRef.current = holdOpen;
 
   useIsoLayoutEffect(() => {
     if (!root.current) return;
@@ -134,6 +138,7 @@ function SidebarInner({
 
     const sync = () => {
       ab.measure();
+      hoverBody.current?.measure();
       if (ab.settled()) {
         ab.setIndex(activeIdxRef.current, false);
       }
@@ -193,6 +198,17 @@ function SidebarInner({
     };
   }, [pinned, hoverOpen, setPinned]);
 
+  useEffect(() => {
+    if (!holdOpen && !pointerInsideRef.current && hoverOpenRef.current) {
+      clearTimeout(hoverTimer.current);
+      hoverTimer.current = setTimeout(() => {
+        if (!holdOpenRef.current && !pointerInsideRef.current) {
+          setHoverOpen(false);
+        }
+      }, HOVER_LEAVE_MS);
+    }
+  }, [holdOpen]);
+
   const canHoverDesktop = (pointerType?: string) => {
     if (expandOn !== 'hover' || pointerType === 'touch') return false;
     if (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024) return false;
@@ -200,6 +216,7 @@ function SidebarInner({
   };
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
+    pointerInsideRef.current = true;
     if (!canHoverDesktop(e.pointerType)) return;
     clearTimeout(hoverTimer.current);
     if (pinnedRef.current || ignoreHoverUntilLeave.current) return;
@@ -212,11 +229,14 @@ function SidebarInner({
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === 'touch') return;
+    pointerInsideRef.current = false;
     clearTimeout(hoverTimer.current);
     ignoreHoverUntilLeave.current = false;
-    if (!hoverOpenRef.current) return;
+    if (!hoverOpenRef.current || holdOpenRef.current) return;
     hoverTimer.current = setTimeout(() => {
-      setHoverOpen(false);
+      if (!holdOpenRef.current && !pointerInsideRef.current) {
+        setHoverOpen(false);
+      }
     }, HOVER_LEAVE_MS);
   };
 
@@ -251,7 +271,7 @@ function SidebarInner({
     if (!btn || !listRef.current) return;
     if (btn === lastTargetBtn.current) return;
     lastTargetBtn.current = btn;
-    hoverBody.current?.setHover([btn.offsetTop, btn.offsetHeight || 44]);
+    hoverBody.current?.setHover([btn.offsetTop, btn.offsetHeight || 40]);
     const itemId = btn.getAttribute('data-id');
     if (itemId) onItemHover?.(itemId);
   };
@@ -281,61 +301,26 @@ function SidebarInner({
           <span className={s.panelMid} />
           <span className={s.panelCapR} />
         </div>
-        <div className={s.brandHeader}>
+
+        <div className={s.brandRow}>
           {brand ? (
-            <div
+            <button
+              type="button"
               className={s.brand}
-              role="button"
-              tabIndex={0}
               onClick={handleBrandClick}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleBrandClick();
-                }
-              }}
-              style={{ cursor: 'pointer' }}
               title={brand.title}
+              aria-label={pinned ? `${brand.title} — Collapse sidebar` : `${brand.title} — Expand sidebar`}
             >
               <span className={s.brandMark}>{brand.mark}</span>
-              <span className={s.brandTitle} style={{ ['--i' as string]: 0 } as CSSProperties}>
-                <span className={s.lab}>{brand.title}</span>
+              <span className={s.brandWordmark} aria-hidden="true">
+                {brand.title}
               </span>
-            </div>
+            </button>
           ) : (
             <div className={s.brand} />
           )}
-          {clientBrand ? (
-            <div
-              className={s.clientBrand}
-              role={onClientBrandClick ? 'button' : undefined}
-              tabIndex={onClientBrandClick ? 0 : undefined}
-              onClick={onClientBrandClick}
-              onKeyDown={
-                onClientBrandClick
-                  ? (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onClientBrandClick();
-                      }
-                    }
-                  : undefined
-              }
-              style={onClientBrandClick ? { cursor: 'pointer' } : undefined}
-              title={clientBrand.subtitle ? `${clientBrand.title} · ${clientBrand.subtitle}` : clientBrand.title}
-            >
-              <span className={s.clientBrandMark}>{clientBrand.mark}</span>
-              <span className={s.clientBrandTitle} style={{ ['--i' as string]: 0.5 } as CSSProperties}>
-                <span className={cx(s.lab, s.clientBrandName)}>{clientBrand.title}</span>
-              </span>
-            </div>
-          ) : null}
-          {clientBrand ? (
-            <div className={s.brandDivider} role="separator" aria-hidden="true">
-              <span className={s.brandDividerLine} />
-            </div>
-          ) : null}
         </div>
+
         <ul
           ref={listRef}
           className={s.list}
@@ -353,36 +338,57 @@ function SidebarInner({
             <span className={s.pillMid} />
             <span className={s.pillCapR} />
           </span>
-          {items.map((it, i) => (
-            <li key={it.id}>
-              <button
-                ref={(el) => {
-                  itemRefs.current[i] = el;
-                }}
-                type="button"
-                data-id={it.id}
-                className={s.item}
-                aria-current={it.id === activeId ? 'page' : undefined}
-                aria-label={it.label}
-                title={visualOpen ? undefined : it.label}
-                style={{ ['--i' as string]: i + 1 } as CSSProperties}
-                onPointerDown={() => {
-                  onItemHover?.(it.id);
-                }}
-                onClick={() => {
-                  hoverBody.current?.setHover(null);
-                  activeBody.current?.setIndex(i, true);
-                  onSelect?.(it.id);
-                }}
-              >
-                <span className={s.ico}>{it.icon}</span>
-                <span className={s.lab} aria-hidden="true">{it.label}</span>
-                {it.badge ? <span className={s.badge}>{it.badge}</span> : null}
-              </button>
-            </li>
-          ))}
+          {items.map((it, i) => {
+            const showGroupHeader =
+              Boolean(it.groupLabel) &&
+              (i === 0 || items[i - 1]?.groupId !== it.groupId);
+            const hasBadge = typeof it.badge === 'number' && it.badge > 0;
+            return (
+              <Fragment key={it.id}>
+                {showGroupHeader ? (
+                  <li role="presentation" className={s.groupItem}>
+                    <span className={s.groupLabel}>{it.groupLabel}</span>
+                  </li>
+                ) : null}
+                <li className={s.navLi}>
+                  <button
+                    ref={(el) => {
+                      itemRefs.current[i] = el;
+                    }}
+                    type="button"
+                    data-id={it.id}
+                    className={s.item}
+                    aria-current={it.id === activeId ? 'page' : undefined}
+                    aria-label={it.label}
+                    title={visualOpen ? undefined : it.label}
+                    style={{ ['--i' as string]: i + 1 } as CSSProperties}
+                    onPointerDown={() => {
+                      onItemHover?.(it.id);
+                    }}
+                    onClick={() => {
+                      hoverBody.current?.setHover(null);
+                      activeBody.current?.setIndex(i, true);
+                      onSelect?.(it.id);
+                    }}
+                  >
+                    <span className={s.ico}>{it.icon}</span>
+                    <span className={s.lab} aria-hidden="true">{it.label}</span>
+                    {hasBadge ? <span className={s.badge}>{it.badge}</span> : null}
+                  </button>
+                </li>
+              </Fragment>
+            );
+          })}
         </ul>
-        {footer ? <div className={s.footer}>{footer}</div> : null}
+
+        {footer ? (
+          <div className={s.footer}>
+            <div className={s.footerDivider} aria-hidden="true">
+              <span className={s.footerDividerLine} />
+            </div>
+            <div className={s.footerInner}>{footer}</div>
+          </div>
+        ) : null}
       </div>
       <button
         ref={edge}

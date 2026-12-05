@@ -998,7 +998,7 @@ export function calculatePopoverPlacement(
   left = Math.min(Math.max(padding, left), Math.max(padding, viewport.width - panelWidth - padding));
 
   return {
-    top: flipToTop ? targetRect.top - offset - panelHeight : targetRect.bottom + offset,
+    top: flipToTop ? Math.max(padding, targetRect.top - offset - panelHeight) : targetRect.bottom + offset,
     left,
     side: flipToTop ? 'up' : 'down',
   };
