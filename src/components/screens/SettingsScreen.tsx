@@ -46,6 +46,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  BookOpen,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
 import {
@@ -93,6 +94,7 @@ const loadSecurityRbacWorkspace = () => import('../common/security/SecurityRbacW
 const loadPlatformGovernanceWorkspace = () => import('../common/platform/PlatformGovernanceWorkspace');
 const loadPayrollMigrationDryRunPanel = () => import('../common/staff/PayrollMigrationDryRunPanel');
 const loadNotificationsPwaTab = () => import('./settings/NotificationsPwaTab');
+const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
 
 const SettingsBusinessFiscalTab = React.lazy(() =>
   loadSettingsBusinessFiscalTab().then((m) => ({ default: m.SettingsBusinessFiscalTab }))
@@ -124,6 +126,9 @@ const PayrollMigrationDryRunPanel = React.lazy(() =>
 const NotificationsPwaTab = React.lazy(() =>
   loadNotificationsPwaTab().then((m) => ({ default: m.NotificationsPwaTab }))
 );
+const SettingsGuideDocsTab = React.lazy(() =>
+  loadSettingsGuideDocsTab().then((m) => ({ default: m.SettingsGuideDocsTab }))
+);
 
 const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>>> = {
   business_fiscal: loadSettingsBusinessFiscalTab,
@@ -136,6 +141,7 @@ const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>
   platform_governance: loadPlatformGovernanceWorkspace,
   cloud_backup: loadPayrollMigrationDryRunPanel,
   branches_devices: loadAutoIdPeripheralsPod,
+  guide: loadSettingsGuideDocsTab,
 };
 const QUARANTINED_SETTINGS_TABS = new Set<SettingsTabId>([
   'reminders',
@@ -366,9 +372,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const effectivePreferencesOnly =
     Boolean(preferencesOnly) || (!permissionContext.isExecutive && !isLaw1807Only);
   const effectiveTab: SettingsTabId = effectivePreferencesOnly
-    ? 'preferences'
+    ? settingsTab === 'guide'
+      ? 'guide'
+      : 'preferences'
     : isLaw1807Only
-    ? phase2_5On && settingsTab === 'security_rbac'
+    ? settingsTab === 'guide'
+      ? 'guide'
+      : phase2_5On && settingsTab === 'security_rbac'
       ? 'security_rbac'
       : 'preferences'
     : !phase2_5On && QUARANTINED_SETTINGS_TABS.has(settingsTab)
@@ -494,14 +504,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         label: language === 'ar' ? 'السحابة والنسخ' : language === 'fr' ? 'Cloud & Sauvegardes' : 'Cloud & Backup',
         icon: <Cloud size={15} strokeWidth={1.5} />,
       },
+      {
+        value: 'guide',
+        label: language === 'ar' ? 'الدليل والوثائق' : language === 'fr' ? 'Guide & Docs' : 'Guide & Docs',
+        icon: <BookOpen size={15} strokeWidth={1.5} />,
+      },
     ];
 
     if (effectivePreferencesOnly) {
-      return tabs.filter((tab) => tab.value === 'preferences');
+      return tabs.filter((tab) => tab.value === 'preferences' || tab.value === 'guide');
     }
     if (isLaw1807Only) {
       return tabs.filter(
-        (tab) => tab.value === 'preferences' || (phase2_5On && tab.value === 'security_rbac')
+        (tab) =>
+          tab.value === 'preferences' ||
+          tab.value === 'guide' ||
+          (phase2_5On && tab.value === 'security_rbac')
       );
     }
     if (phase2_5On) {
@@ -808,6 +826,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {phase2_5On && displayTab === 'platform_governance' && <PlatformGovernanceWorkspace />}
+
+      {displayTab === 'guide' && <SettingsGuideDocsTab />}
 
       {displayTab === 'preferences' && (
         <>

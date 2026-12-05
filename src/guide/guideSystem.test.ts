@@ -1,0 +1,287 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  assignSpotlightEdgesWithAsymmetry,
+  createGuideSpringBank,
+  GUIDE_DT,
+  GUIDE_MAX_FRAME_SEC,
+  GUIDE_TOAST_DURATION_MS,
+  GUIDE_ZETA_DEFAULT,
+  isGuideSpringCalm,
+  stepGuideSpring,
+} from './guidePhysics';
+import {
+  buildScrimClipPath,
+  computeGuideCardPlacement,
+  DESKTOP_MODAL_WIDTH,
+  SPOTLIGHT_PADDING,
+  SPOTLIGHT_RADIUS,
+  VIEWPORT_CLAMP_MARGIN,
+} from './guidePlacement';
+import {
+  ALL_16_GUIDE_CATEGORIES,
+  loadAllCategoryGuidePacks,
+} from './categories/index';
+import { SHARED_TOUR_STEPS, getGuideUiStrings } from './tour/sharedTour';
+import {
+  buildGuideStorageKey,
+  computeGuideProgress,
+  filterMissionsForRole,
+  GuideController,
+} from './guideStore';
+import { CATEGORY_EMBLEM_SPECS } from './emblems/v7NativeEmblems';
+
+const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
+test('guidePhysics: reference constants and Euler spring convergence', () => {
+  assert.equal(GUIDE_DT, 1 / 240);
+  assert.equal(GUIDE_ZETA_DEFAULT, 0.618);
+  assert.equal(GUIDE_MAX_FRAME_SEC, 0.05);
+  assert.equal(GUIDE_TOAST_DURATION_MS, 2200);
+
+  const bank = createGuideSpringBank(500, 400);
+  assert.equal(bank.L.k, 300);
+  assert.equal(bank.cx.k, 160);
+  assert.equal(bank.cv.k, 260);
+  assert.equal(bank.scr.k, 120);
+  assert.equal(bank.scr.z, 1);
+  assert.equal(bank.pg.k, 90);
+  assert.equal(bank.pg.z, 1);
+  assert.equal(bank.ty.k, 260);
+
+  // Asymmetric spotlight edges when shifting right and down
+  assignSpotlightEdgesWithAsymmetry(bank, { l: 600, t: 500, r: 700, b: 560 });
+  assert.equal(bank.R.k, 420);
+  assert.equal(bank.L.k, 200);
+  assert.equal(bank.B.k, 420);
+  assert.equal(bank.T.k, 200);
+
+  // Under reduced motion (z = 1), step response never overshoots target=1
+  const reducedSpring = { x: 0, v: 0, t: 1, k: 260, z: null };
+  let maxVal = 0;
+  for (let i = 0; i < 480; i++) {
+    stepGuideSpring(reducedSpring, GUIDE_DT, { reducedMotion: true });
+    if (reducedSpring.x > maxVal) maxVal = reducedSpring.x;
+  }
+  assert.ok(maxVal <= 1.0001, `expected no overshoot, got ${maxVal}`);
+  assert.ok(isGuideSpringCalm(reducedSpring), 'expected spring to settle calmly');
+});
+
+test('guidePlacement: desktop gaps, viewport clamping, RTL flip, and mobile bottom/top flip', () => {
+  assert.equal(SPOTLIGHT_PADDING, 8);
+  assert.equal(SPOTLIGHT_RADIUS, 9);
+  assert.equal(VIEWPORT_CLAMP_MARGIN, 20);
+  assert.equal(DESKTOP_MODAL_WIDTH, 760);
+
+  const clip = buildScrimClipPath(1440, 900, 100, 100, 200, 40);
+  assert.ok(clip.startsWith("path(evenodd,'M0 0H1440V900H0Z "));
+
+  // Centered modal when target is null
+  const centered = computeGuideCardPlacement({
+    targetRect: null,
+    side: null,
+    cardWidth: 760,
+    cardHeight: 380,
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    isRtl: false,
+  });
+  assert.equal(centered.x, (1440 - 760) / 2);
+  assert.equal(centered.y, (900 - 380) / 2);
+  assert.equal(centered.mobileSheetPosition, 'center');
+
+  // Side 'r' exact gap: target.r + 8 + 24 = target.r + 32
+  const rightSide = computeGuideCardPlacement({
+    targetRect: { l: 12, t: 12, r: 80, b: 800 },
+    side: 'r',
+    cardWidth: 760,
+    cardHeight: 380,
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    isRtl: false,
+  });
+  assert.equal(rightSide.x, 80 + 8 + 24);
+  assert.equal(rightSide.y, 20); // clamped from 12 to 20 viewport margin
+
+  // RTL logical mirror for 'r' flips to 'l' when placed near right rail
+  const rtlFlip = computeGuideCardPlacement({
+    targetRect: { l: 1340, t: 40, r: 1420, b: 800 },
+    side: 'r',
+    cardWidth: 760,
+    cardHeight: 380,
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    isRtl: true,
+  });
+  assert.equal(rtlFlip.x, 1340 - 760 - 8 - 24);
+
+  // Mobile (<768px) flips sheet to top if target sits in lower viewport
+  const mobileTopFlip = computeGuideCardPlacement({
+    targetRect: { l: 20, t: 620, r: 340, b: 700 },
+    side: 'b',
+    cardWidth: 360,
+    cardHeight: 320,
+    viewportWidth: 390,
+    viewportHeight: 844,
+    isRtl: false,
+  });
+  assert.equal(mobileTopFlip.mobileSheetPosition, 'top');
+  assert.equal(mobileTopFlip.y, 12);
+});
+
+test('tour & 16-category packs: trilingual parity, zero exclamation/emoji, RBAC filtering', async () => {
+  assert.equal(SHARED_TOUR_STEPS.length, 8);
+  for (const step of SHARED_TOUR_STEPS) {
+    for (const lang of ['fr', 'en', 'ar'] as const) {
+      assert.ok(step.label[lang].length > 0);
+      assert.ok(step.title[lang].length > 0);
+      assert.ok(step.body[lang].length > 0);
+      assert.ok(!step.title[lang].includes('!'), `title contains !: ${step.title[lang]}`);
+      assert.ok(!step.body[lang].includes('!'), `body contains !: ${step.body[lang]}`);
+      assert.ok(!EMOJI_RE.test(step.title[lang]));
+      assert.ok(!EMOJI_RE.test(step.body[lang]));
+    }
+  }
+
+  for (const lang of ['fr', 'en', 'ar'] as const) {
+    const ui = getGuideUiStrings(lang);
+    assert.ok(!ui.endTitle.includes('!'));
+    assert.ok(!ui.endBody.includes('!'));
+  }
+
+  const packs = await loadAllCategoryGuidePacks();
+  assert.equal(packs.length, 16);
+  const packMap = new Map(packs.map((p) => [p.category, p]));
+
+  for (const cat of ALL_16_GUIDE_CATEGORIES) {
+    const pack = packMap.get(cat);
+    assert.ok(pack, `Missing guide pack for category ${cat}`);
+    assert.ok(pack.missions.length >= 4, `Expected >=4 missions for ${cat}`);
+    for (const m of pack.missions) {
+      assert.ok(m.completionActions.length >= 1, `Missing completionActions in ${m.moduleId}`);
+      for (const lang of ['fr', 'en', 'ar'] as const) {
+        assert.ok(m.title[lang].length > 0);
+        assert.ok(m.body[lang].length > 0);
+        assert.ok(m.hint[lang].length > 0);
+        assert.ok(!m.title[lang].includes('!'), `title ! in ${m.moduleId}`);
+        assert.ok(!m.body[lang].includes('!'), `body ! in ${m.moduleId}`);
+        assert.ok(!EMOJI_RE.test(m.body[lang]), `emoji in ${m.moduleId}`);
+      }
+    }
+  }
+
+  // Staff role filtering excludes management-only missions like finance
+  const gymPack = packMap.get('membership_session')!;
+  const staffMissions = filterMissionsForRole(gymPack.missions, 'membership_session', {
+    currentUser: { id: 'u1', role: 'staff', roleRank: 10 },
+    activeMembershipRole: 'staff',
+  });
+  assert.ok(!staffMissions.some((m) => m.targetScreen === 'finance'));
+  assert.ok(staffMissions.some((m) => m.targetScreen === 'dashboard'));
+});
+
+test('v7 Native Emblems: 16 categories cover all 4 families & generators with zero animation primitives', () => {
+  const families = new Set<string>();
+  const generators = new Set<string>();
+  for (const cat of ALL_16_GUIDE_CATEGORIES) {
+    const spec = CATEGORY_EMBLEM_SPECS[cat];
+    assert.ok(spec, `Missing emblem spec for ${cat}`);
+    families.add(spec.family);
+    generators.add(spec.generator);
+  }
+  assert.deepEqual(
+    Array.from(families).sort(),
+    ['nested_contours', 'petals', 'radial', 'stacks']
+  );
+  assert.deepEqual(
+    Array.from(generators).sort(),
+    ['emit', 'orbit', 'ripple', 'tunnel']
+  );
+
+  const rendererSrc = fs.readFileSync(
+    path.resolve('src/guide/emblems/V7NativeEmblem.tsx'),
+    'utf8'
+  );
+  assert.ok(!rendererSrc.includes('<animate'), 'v7 emblems must remain static (no <animate>)');
+  assert.ok(!rendererSrc.includes('@keyframes'), 'v7 emblems must remain static (no keyframes)');
+});
+
+test('GuideController: tour -> explore -> micro -> end -> closed state machine & scoped storage', async () => {
+  const packs = await loadAllCategoryGuidePacks();
+  const membershipPack = packs.find((p) => p.category === 'membership_session')!;
+  const scopeKeyA = buildGuideStorageKey({
+    accountId: 'acc1',
+    businessId: 'biz1',
+    category: 'membership_session',
+    role: 'owner',
+  });
+  const scopeKeyB = buildGuideStorageKey({
+    accountId: 'acc1',
+    businessId: 'biz2',
+    category: 'pos_inventory',
+    role: 'staff',
+  });
+  assert.notEqual(scopeKeyA, scopeKeyB);
+
+  const controller = new GuideController();
+  let navTo = '';
+  controller.registerNavigationAdapters({
+    navigateScreen: (s) => {
+      navTo = s;
+    },
+    openSettingsTab: () => {},
+    ensureHome: () => {
+      navTo = 'home';
+    },
+  });
+
+  // Load 2 missions so completing both transitions cleanly to 'end'
+  const twoMissions = membershipPack.missions.slice(0, 2);
+  controller.setActiveMissions(twoMissions);
+  controller.syncContext(
+    {
+      accountId: 'acc1',
+      businessId: 'biz1',
+      category: 'membership_session',
+      role: 'owner',
+      language: 'fr',
+      permState: { currentUser: { id: 'u_owner', role: 'owner', roleRank: 100 } },
+    },
+    true
+  );
+
+  assert.equal(controller.getSnapshot().mode, 'tour');
+  assert.equal(controller.getSnapshot().stepIndex, 0);
+  assert.equal(computeGuideProgress('tour', 0, 8, 0, 2), 0);
+
+  for (let i = 0; i < 8; i++) {
+    controller.advanceTour();
+  }
+  assert.equal(controller.getSnapshot().mode, 'explore');
+  assert.equal(controller.getSnapshot().hasCompletedTour, true);
+  assert.equal(navTo, 'home');
+  assert.equal(computeGuideProgress('explore', 7, 8, 0, 2), 0.5);
+
+  // Clicking first nav item opens its micro mission
+  controller.maybeStartMissionForNav(twoMissions[0].navIds[0]);
+  assert.equal(controller.getSnapshot().mode, 'micro');
+  assert.equal(controller.getSnapshot().activeModuleId, twoMissions[0].moduleId);
+
+  // Emitting matching action completes mission 1 and opens explore + toast
+  controller.emitAction(twoMissions[0].completionActions[0]);
+  assert.equal(controller.getSnapshot().mode, 'explore');
+  assert.ok(controller.getSnapshot().completedModules[twoMissions[0].moduleId]);
+  assert.ok(controller.getSnapshot().toastMessage);
+
+  // Start mission 2 and complete it -> triggers 'end' finale!
+  controller.startMission(twoMissions[1].moduleId);
+  assert.equal(controller.getSnapshot().mode, 'micro');
+  controller.emitAction(twoMissions[1].completionActions[0]);
+  assert.equal(controller.getSnapshot().mode, 'end');
+  assert.equal(computeGuideProgress('end', 7, 8, 2, 2), 1);
+
+  controller.closeAll();
+  assert.equal(controller.getSnapshot().mode, 'closed');
+});

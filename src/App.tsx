@@ -48,6 +48,7 @@ import {
   isSensitiveVerticalScreen,
 } from './utils/rbacEngine';
 import { isPhase2_5Enabled } from './config/featureFlags';
+import { GuidePortalOverlay } from './guide/components/GuidePortalOverlay';
 
 // Lazy-loaded Onboarding & Global Modals (loaded on-demand only when open)
 const PowerOnboardingScreen = React.lazy(() =>
@@ -2377,6 +2378,24 @@ export default function App() {
 
       {/* Global Quick Task Modal */}
       {isTasksModuleEnabled(accountId) && <QuickTaskModal />}
+
+      {/* Atrium First-Run Guide & Category Mission Overlay */}
+      <GuidePortalOverlay
+        autoBootBlocked={
+          isIntroActive ||
+          showPowerOnboarding ||
+          isOnboardingOpen ||
+          !isAuthenticated ||
+          Boolean(verifyParamToken) ||
+          isCommandPaletteOpen ||
+          isVoucherModalOpen ||
+          isMemberModalOpen ||
+          isLeadModalOpen ||
+          isFastSwitchOpen ||
+          isDesktopUpgradeModalOpen ||
+          hasConcurrencyConflicts
+        }
+      />
 
       {/* Kinetic Category-Dedicated ToastStack */}
       <ToastStack />

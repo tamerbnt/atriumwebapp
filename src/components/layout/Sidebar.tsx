@@ -93,6 +93,7 @@ import {
   isTasksModuleEnabled,
   isWebsitesModuleEnabled,
 } from '../../config/featureFlags';
+import { guideController, useGuideSnapshot } from '../../guide/guideStore';
 
 interface SidebarProps {
   onOpenVoucherModal?: () => void;
@@ -110,6 +111,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   onOpenChange: onOpenChangeProp,
 }) => {
   const { t } = useTranslation();
+  const guideSnap = useGuideSnapshot();
   // Stable selector: only re-renders when business / role / language changes (not on every navigation).
   const {
     terminology,
@@ -2573,6 +2575,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     // Commit route synchronously so App.tsx swaps in the lightweight CSS-mask destination skeleton on Frame 0
     // while keeping the main thread clear for the sidebar pill glide.
     setScreen(target);
+    guideController.maybeStartMissionForNav(target);
   }, [dockNavItems, category, onCloseMobile]);
 
   const handleItemHover = useCallback((id: string) => {
@@ -2629,6 +2632,19 @@ const SidebarInner: React.FC<SidebarProps> = ({
     tasksTick,
   ]);
 
+  const pendingNavIds = useMemo(() => {
+    void guideSnap.completedModules;
+    void guideSnap.missionDotsEnabled;
+    void guideSnap.mode;
+    void guideSnap.category;
+    return guideController.getPendingNavIds();
+  }, [
+    guideSnap.completedModules,
+    guideSnap.missionDotsEnabled,
+    guideSnap.mode,
+    guideSnap.category,
+  ]);
+
   // Stable array & props: prevent AtriumSidebar from re-rendering mid-flight.
   const sidebarItems = useMemo<SidebarItem[]>(
     () =>
@@ -2650,9 +2666,10 @@ const SidebarInner: React.FC<SidebarProps> = ({
           groupId: item.groupId,
           groupLabel: item.groupLabel,
           badge: rawCount > 0 ? rawCount : undefined,
+          missionPending: pendingNavIds.has(item.id),
         };
       }),
-    [dockNavItems, badgeCounts]
+    [dockNavItems, badgeCounts, pendingNavIds]
   );
 
   const brandConfig = useMemo(() => ({
@@ -2736,6 +2753,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
         type="button"
         data-sq="bar-ctl"
         data-sq-border="solid"
+        data-guide-target="sidebar-switcher"
         onClick={() => setClientMenuOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={clientMenuOpen}

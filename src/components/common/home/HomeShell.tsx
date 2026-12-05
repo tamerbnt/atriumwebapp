@@ -260,7 +260,10 @@ export const HomeShell: React.FC<HomeShellProps> = ({
           </div>
 
           {/* Navigation & Quick Action Controls */}
-          <div className="flex items-center gap-[var(--top-ctrl-gap,8px)] flex-wrap sm:flex-nowrap shrink-0">
+          <div
+            data-guide-target="home-actions"
+            className="flex items-center gap-[var(--top-ctrl-gap,8px)] flex-wrap sm:flex-nowrap shrink-0"
+          >
             {extraHeaderActions}
 
             {menuItems.length > 0 && (

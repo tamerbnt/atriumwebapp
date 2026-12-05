@@ -6468,7 +6468,8 @@ export type SettingsTabId =
   | 'platform_governance'
   | 'branches_devices'
   | 'license'
-  | 'cloud_backup';
+  | 'cloud_backup'
+  | 'guide';
 
 export interface FiscalProfile {
   companyLegalName?: string;

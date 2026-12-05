@@ -406,6 +406,23 @@
   stroke-linejoin: round;
 }
 
+.missionDot {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--atr-acc, #D9532B);
+  box-shadow: 0 0 0 1.5px var(--atr-side, #1A1715);
+  pointer-events: none;
+}
+
+.item[aria-current='page'] .missionDot {
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px var(--atr-side-active, #D1431A);
+}
+
 .lab {
   position: relative;
   z-index: 2;

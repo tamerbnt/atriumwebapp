@@ -1,0 +1,544 @@
+import { useSyncExternalStore } from 'react';
+import type { BusinessCategory, SupportedLanguage } from '../types/index';
+import type {
+  GuideMissionDef,
+  GuideMode,
+  GuidePersistedSnapshot,
+  GuideRuntimeState,
+} from './guideTypes';
+import { GUIDE_TOAST_DURATION_MS } from './guidePhysics';
+import { SHARED_TOUR_STEPS } from './tour/sharedTour';
+import { canAccessRoute, type RolePermissionState } from '../utils/routePermissions';
+import { normalizeBusinessCategory } from '../utils/staffRules';
+
+export interface GuideScopeContext {
+  accountId: string | null | undefined;
+  businessId: string | null | undefined;
+  category: BusinessCategory | string;
+  role: string;
+  language: SupportedLanguage;
+  permState: RolePermissionState;
+}
+
+const STORAGE_PREFIX = 'atrium_guide_v1';
+
+export function buildGuideStorageKey(scope: {
+  accountId?: string | null;
+  businessId?: string | null;
+  category: string;
+  role: string;
+}): string {
+  const acc = scope.accountId || 'anon';
+  const biz = scope.businessId || 'default';
+  const cat = normalizeBusinessCategory(scope.category);
+  const role = scope.role || 'owner';
+  return `${STORAGE_PREFIX}:${acc}:${biz}:${cat}:${role}`;
+}
+
+function readPersistedSnapshot(key: string): GuidePersistedSnapshot {
+  const empty: GuidePersistedSnapshot = {
+    version: 1,
+    hasCompletedTour: false,
+    tourSkipped: false,
+    missionDotsEnabled: true,
+    completedModules: {},
+    updatedAt: '',
+  };
+  try {
+    if (typeof localStorage === 'undefined') return empty;
+    const raw = localStorage.getItem(key);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<GuidePersistedSnapshot>;
+    return {
+      version: 1,
+      hasCompletedTour: Boolean(parsed.hasCompletedTour),
+      tourSkipped: Boolean(parsed.tourSkipped),
+      missionDotsEnabled:
+        parsed.missionDotsEnabled === undefined ? true : Boolean(parsed.missionDotsEnabled),
+      completedModules:
+        parsed.completedModules && typeof parsed.completedModules === 'object'
+          ? { ...parsed.completedModules }
+          : {},
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function writePersistedSnapshot(key: string, snap: GuidePersistedSnapshot): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, JSON.stringify({ ...snap, updatedAt: new Date().toISOString() }));
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
+
+export function computeGuideProgress(
+  mode: GuideMode,
+  stepIndex: number,
+  tourLength: number,
+  completedCount: number,
+  totalMissions: number
+): number {
+  if (mode === 'end') return 1;
+  if (mode === 'tour') {
+    if (tourLength <= 1) return 0.5;
+    return (Math.max(0, Math.min(stepIndex, tourLength - 1)) / (tourLength - 1)) * 0.5;
+  }
+  if (totalMissions <= 0) return mode === 'closed' || mode === 'explore' ? 1 : 0.5;
+  return 0.5 + 0.5 * (Math.min(completedCount, totalMissions) / totalMissions);
+}
+
+export function filterMissionsForRole(
+  missions: GuideMissionDef[],
+  category: BusinessCategory | string,
+  permState: RolePermissionState
+): GuideMissionDef[] {
+  return missions.filter((m) =>
+    canAccessRoute(category, permState, m.targetScreen)
+  );
+}
+
+type Listener = () => void;
+
+export class GuideController {
+  private scopeKey = buildGuideStorageKey({ category: 'membership_session', role: 'owner' });
+  private listeners = new Set<Listener>();
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeMissions: GuideMissionDef[] = [];
+  private navCallback: ((screen: string) => void) | null = null;
+  private settingsTabCallback: ((tab: string) => void) | null = null;
+  private ensureHomeCallback: (() => void) | null = null;
+
+  private state: GuideRuntimeState = {
+    mode: 'closed',
+    stepIndex: 0,
+    activeModuleId: null,
+    category: 'membership_session',
+    language: 'fr',
+    completedModules: {},
+    missionDotsEnabled: true,
+    hasCompletedTour: false,
+    toastMessage: null,
+    toastNonce: 0,
+    targetNotFoundFallback: false,
+  };
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getSnapshot = (): GuideRuntimeState => this.state;
+
+  private emit(): void {
+    this.listeners.forEach((fn) => fn());
+  }
+
+  registerNavigationAdapters(adapters: {
+    navigateScreen: (screen: string) => void;
+    openSettingsTab: (tab: string) => void;
+    ensureHome: () => void;
+  }): void {
+    this.navCallback = adapters.navigateScreen;
+    this.settingsTabCallback = adapters.openSettingsTab;
+    this.ensureHomeCallback = adapters.ensureHome;
+  }
+
+  setActiveMissions(missions: GuideMissionDef[]): void {
+    const prevSig = this.activeMissions.map((m) => m.moduleId).join('|');
+    const nextSig = missions.map((m) => m.moduleId).join('|');
+    this.activeMissions = missions;
+    if (prevSig !== nextSig) {
+      this.emit();
+    }
+  }
+
+  getActiveMissions(): GuideMissionDef[] {
+    return this.activeMissions;
+  }
+
+  syncContext(scope: GuideScopeContext, autoStartIfFirstRun: boolean): void {
+    const canonicalCat = normalizeBusinessCategory(scope.category) as BusinessCategory;
+    const nextKey = buildGuideStorageKey({
+      accountId: scope.accountId,
+      businessId: scope.businessId,
+      category: canonicalCat,
+      role: scope.role,
+    });
+
+    const scopeChanged = nextKey !== this.scopeKey;
+    const langChanged = this.state.language !== scope.language;
+    const catChanged = this.state.category !== canonicalCat;
+
+    if (scopeChanged) {
+      this.scopeKey = nextKey;
+      const persisted = readPersistedSnapshot(nextKey);
+      const shouldAutoBoot =
+        autoStartIfFirstRun &&
+        !persisted.hasCompletedTour &&
+        !persisted.tourSkipped;
+
+      this.state = {
+        ...this.state,
+        mode: shouldAutoBoot ? 'tour' : 'closed',
+        stepIndex: 0,
+        activeModuleId: null,
+        category: canonicalCat,
+        language: scope.language,
+        completedModules: persisted.completedModules,
+        missionDotsEnabled: persisted.missionDotsEnabled,
+        hasCompletedTour: persisted.hasCompletedTour,
+        targetNotFoundFallback: false,
+      };
+      this.emit();
+      return;
+    }
+
+    if (langChanged || catChanged) {
+      this.state = {
+        ...this.state,
+        category: canonicalCat,
+        language: scope.language,
+      };
+      this.emit();
+    } else if (
+      autoStartIfFirstRun &&
+      this.state.mode === 'closed' &&
+      !this.state.hasCompletedTour
+    ) {
+      const persisted = readPersistedSnapshot(nextKey);
+      if (!persisted.hasCompletedTour && !persisted.tourSkipped) {
+        this.startTour(0);
+      }
+    }
+  }
+
+  private persistCurrent(partial: Partial<GuidePersistedSnapshot> = {}): void {
+    const current = readPersistedSnapshot(this.scopeKey);
+    const next: GuidePersistedSnapshot = {
+      ...current,
+      hasCompletedTour: this.state.hasCompletedTour,
+      missionDotsEnabled: this.state.missionDotsEnabled,
+      completedModules: this.state.completedModules,
+      ...partial,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    writePersistedSnapshot(this.scopeKey, next);
+  }
+
+  startTour(stepIndex = 0): void {
+    const clamped = Math.max(0, Math.min(stepIndex, SHARED_TOUR_STEPS.length - 1));
+    const step = SHARED_TOUR_STEPS[clamped];
+    if (step?.ensureScreen === 'home') {
+      this.ensureHomeCallback?.();
+    } else if (step?.ensureScreen === 'settings' && step.ensureSettingsTab) {
+      this.settingsTabCallback?.(step.ensureSettingsTab);
+    }
+    this.state = {
+      ...this.state,
+      mode: 'tour',
+      stepIndex: clamped,
+      activeModuleId: null,
+      targetNotFoundFallback: false,
+    };
+    this.emit();
+  }
+
+  replayTourFull(): void {
+    this.state = {
+      ...this.state,
+      mode: 'tour',
+      stepIndex: 0,
+      activeModuleId: null,
+      completedModules: {},
+      hasCompletedTour: false,
+      targetNotFoundFallback: false,
+    };
+    this.persistCurrent({
+      hasCompletedTour: false,
+      tourSkipped: false,
+      completedModules: {},
+    });
+    this.ensureHomeCallback?.();
+    this.emit();
+  }
+
+  advanceTour(): void {
+    if (this.state.mode !== 'tour') return;
+    if (this.state.stepIndex >= SHARED_TOUR_STEPS.length - 1) {
+      this.finishTourToExplore();
+      return;
+    }
+    const nextIdx = this.state.stepIndex + 1;
+    const nextStep = SHARED_TOUR_STEPS[nextIdx];
+    if (nextStep?.ensureScreen === 'home') {
+      this.ensureHomeCallback?.();
+    } else if (nextStep?.ensureScreen === 'settings') {
+      if (nextStep.ensureSettingsTab) {
+        this.settingsTabCallback?.(nextStep.ensureSettingsTab);
+      } else {
+        this.navCallback?.('settings');
+      }
+    }
+    this.state = {
+      ...this.state,
+      stepIndex: nextIdx,
+      targetNotFoundFallback: false,
+    };
+    this.emit();
+  }
+
+  finishTourToExplore(): void {
+    this.state = {
+      ...this.state,
+      mode: 'explore',
+      hasCompletedTour: true,
+      activeModuleId: null,
+      targetNotFoundFallback: false,
+    };
+    this.persistCurrent({ hasCompletedTour: true, tourSkipped: false });
+    this.ensureHomeCallback?.();
+    this.emit();
+  }
+
+  skipTour(): void {
+    if (this.state.mode === 'micro') {
+      this.state = {
+        ...this.state,
+        mode: 'explore',
+        activeModuleId: null,
+        targetNotFoundFallback: false,
+      };
+      this.emit();
+      return;
+    }
+    this.state = {
+      ...this.state,
+      mode: 'explore',
+      hasCompletedTour: true,
+      activeModuleId: null,
+      targetNotFoundFallback: false,
+    };
+    this.persistCurrent({ hasCompletedTour: true, tourSkipped: true });
+    this.emit();
+  }
+
+  closeAll(): void {
+    if (this.state.mode === 'tour' || this.state.mode === 'end') {
+      this.persistCurrent({ hasCompletedTour: true });
+    }
+    this.state = {
+      ...this.state,
+      mode: 'closed',
+      activeModuleId: null,
+      hasCompletedTour:
+        this.state.mode === 'tour' || this.state.mode === 'end'
+          ? true
+          : this.state.hasCompletedTour,
+      targetNotFoundFallback: false,
+    };
+    this.emit();
+  }
+
+  startMission(moduleId: string): void {
+    const mission = this.activeMissions.find((m) => m.moduleId === moduleId);
+    if (!mission) return;
+    this.navCallback?.(mission.targetScreen);
+    this.state = {
+      ...this.state,
+      mode: 'micro',
+      activeModuleId: moduleId,
+      targetNotFoundFallback: false,
+    };
+    this.emit();
+  }
+
+  maybeStartMissionForNav(navId: string): boolean {
+    if (this.state.mode !== 'explore') return false;
+    if (!this.state.missionDotsEnabled) return false;
+    const match = this.activeMissions.find(
+      (m) => m.navIds.includes(navId) && !this.state.completedModules[m.moduleId]
+    );
+    if (!match) return false;
+    this.startMission(match.moduleId);
+    return true;
+  }
+
+  isNavPendingMission(navId: string): boolean {
+    if (!this.state.missionDotsEnabled) return false;
+    return this.activeMissions.some(
+      (m) => m.navIds.includes(navId) && !this.state.completedModules[m.moduleId]
+    );
+  }
+
+  getPendingNavIds(): Set<string> {
+    const out = new Set<string>();
+    if (!this.state.missionDotsEnabled) return out;
+    for (const m of this.activeMissions) {
+      if (!this.state.completedModules[m.moduleId]) {
+        for (const nid of m.navIds) {
+          out.add(nid);
+        }
+      }
+    }
+    return out;
+  }
+
+  completeMission(moduleId: string, showFinaleIfAllDone = true): void {
+    const mission = this.activeMissions.find((m) => m.moduleId === moduleId);
+    const updatedCompleted = {
+      ...this.state.completedModules,
+      [moduleId]: true,
+    };
+
+    const doneLabel = mission
+      ? mission.moduleLabel[this.state.language] || mission.moduleLabel.fr
+      : moduleId;
+    const toastMsg =
+      this.state.language === 'ar'
+        ? `${doneLabel}: اكتملت المهمة الأولى`
+        : this.state.language === 'en'
+        ? `${doneLabel}: first mission complete`
+        : `${doneLabel} : première mission faite`;
+
+    const allDone =
+      this.activeMissions.length > 0 &&
+      this.activeMissions.every((m) => Boolean(updatedCompleted[m.moduleId]));
+
+    this.state = {
+      ...this.state,
+      completedModules: updatedCompleted,
+      mode: showFinaleIfAllDone && allDone ? 'end' : 'explore',
+      activeModuleId: null,
+      hasCompletedTour: true,
+      targetNotFoundFallback: false,
+    };
+    this.persistCurrent({
+      hasCompletedTour: true,
+      completedModules: updatedCompleted,
+    });
+    this.triggerToast(toastMsg);
+    if (showFinaleIfAllDone && allDone) {
+      this.ensureHomeCallback?.();
+    }
+    this.emit();
+  }
+
+  completeAllMissionsDemo(): void {
+    const updatedCompleted: Record<string, boolean> = { ...this.state.completedModules };
+    this.activeMissions.forEach((m) => {
+      updatedCompleted[m.moduleId] = true;
+    });
+    this.state = {
+      ...this.state,
+      completedModules: updatedCompleted,
+      mode: 'end',
+      activeModuleId: null,
+      hasCompletedTour: true,
+      targetNotFoundFallback: false,
+    };
+    this.persistCurrent({
+      hasCompletedTour: true,
+      completedModules: updatedCompleted,
+    });
+    this.ensureHomeCallback?.();
+    this.emit();
+  }
+
+  emitAction(actionId: string): void {
+    // 1. If an active micro mission matches this actionId, complete it
+    if (this.state.mode === 'micro' && this.state.activeModuleId) {
+      const active = this.activeMissions.find(
+        (m) => m.moduleId === this.state.activeModuleId
+      );
+      if (active && active.completionActions.includes(actionId)) {
+        this.completeMission(active.moduleId, true);
+        return;
+      }
+    }
+
+    // 2. Also track silent progress for explore/closed users if they perform a module action organically
+    const matching = this.activeMissions.filter(
+      (m) =>
+        m.completionActions.includes(actionId) &&
+        !this.state.completedModules[m.moduleId]
+    );
+    if (matching.length > 0) {
+      const updated = { ...this.state.completedModules };
+      matching.forEach((m) => {
+        updated[m.moduleId] = true;
+      });
+      this.state = {
+        ...this.state,
+        completedModules: updated,
+      };
+      this.persistCurrent({ completedModules: updated });
+      this.emit();
+    }
+  }
+
+  setMissionDotsEnabled(enabled: boolean): void {
+    this.state = {
+      ...this.state,
+      missionDotsEnabled: enabled,
+    };
+    this.persistCurrent({ missionDotsEnabled: enabled });
+    this.emit();
+  }
+
+  setTargetNotFoundFallback(flag: boolean): void {
+    if (this.state.targetNotFoundFallback === flag) return;
+    this.state = {
+      ...this.state,
+      targetNotFoundFallback: flag,
+    };
+    this.emit();
+  }
+
+  triggerToast(message: string): void {
+    if (this.toastTimer !== null) {
+      clearTimeout(this.toastTimer);
+    }
+    this.state = {
+      ...this.state,
+      toastMessage: message,
+      toastNonce: this.state.toastNonce + 1,
+    };
+    this.emit();
+    this.toastTimer = setTimeout(() => {
+      this.toastTimer = null;
+      this.state = {
+        ...this.state,
+        toastMessage: null,
+      };
+      this.emit();
+    }, GUIDE_TOAST_DURATION_MS);
+  }
+
+  dispose(): void {
+    if (this.toastTimer !== null) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+  }
+}
+
+export const guideController = new GuideController();
+
+export function emitGuideAction(actionId: string): void {
+  guideController.emitAction(actionId);
+}
+
+export function useGuideSnapshot(): GuideRuntimeState {
+  return useSyncExternalStore(
+    guideController.subscribe,
+    guideController.getSnapshot,
+    guideController.getSnapshot
+  );
+}

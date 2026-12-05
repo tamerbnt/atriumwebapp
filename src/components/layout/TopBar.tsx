@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  RotateCw,
   Rocket,
   Menu as MenuIcon,
   ChevronRight,
@@ -74,6 +73,7 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentStaffFromState,
   selectSelectedMemberFromState,
   selectTerminologyFromState,
   selectUnreadNotificationCountFromState,
@@ -84,7 +84,6 @@ import {
   toggleTopBarCollapsedAction as toggleTopBarCollapsed,
   toggleTopBarAutoHideAction as toggleTopBarAutoHide,
   setFocusModeAction as setFocusMode,
-  syncWithSupabaseAction as syncWithSupabase,
   openFastSwitchAction as openFastSwitch,
   openOnboardingAction as openOnboarding,
   logoutAction as logout,
@@ -107,8 +106,8 @@ import {
 import { Seek } from '../ui/Seek';
 import { useTranslation } from '../../utils/useTranslation';
 import { NotificationDropdown } from './NotificationDropdown';
+import { TaskDropdown, resolveUserCurrentTasks } from './TaskDropdown';
 import { Menu, MenuTriggerProps } from '@/atrium/core';
-import { isSupabaseConfigured as checkSupabaseConfigured } from '../../lib/supabase/client';
 import { LiveButton, LiveIconButton } from '../ui/live';
 import { canAccessRoute } from '../../utils/routePermissions';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
@@ -216,9 +215,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
     language,
     currentUser,
     terminology,
-    isSyncing,
     currentBusiness,
     currentBusinessId,
+    currentBranchId,
+    staffList,
     activePmRole,
     activeGarageRole,
     activeRealEstateRole,
@@ -249,9 +249,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
       language: s.language,
       currentUser: s.currentUser,
       terminology: selectTerminologyFromState(s),
-      isSyncing: s.isSyncing,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessId: s.currentBusinessId,
+      currentBranchId: s.currentBranchId,
+      staffList: selectCurrentStaffFromState(s),
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
       activeRealEstateRole: s.activeRealEstateRole || 'direction',
@@ -305,10 +306,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
   };
   const canOpenSettings = canAccessRoute(topBarCategory, topBarPermState, 'settings');
   const canOpenPreferences = canAccessRoute(topBarCategory, topBarPermState, 'preferences');
-  const isSupabaseConfigured = checkSupabaseConfigured();
 
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [tasksTick, setTasksTick] = useState(0);
   const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
@@ -325,8 +327,58 @@ const TopBarInner: React.FC<TopBarProps> = ({
   }, []);
 
   useEffect(() => {
+    const bumpTasks = () => setTasksTick((v) => v + 1);
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'atrium_tasks_cache_v1') bumpTasks();
+    };
+    window.addEventListener('atrium:tasks-updated', bumpTasks);
+    window.addEventListener('atrium-task-created', bumpTasks);
+    window.addEventListener('atrium-task-updated', bumpTasks);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('atrium:tasks-updated', bumpTasks);
+      window.removeEventListener('atrium-task-created', bumpTasks);
+      window.removeEventListener('atrium-task-updated', bumpTasks);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const openUserTasksCount = useMemo(() => {
+    void tasksTick;
+    if (!currentBusinessId) return 0;
+    return resolveUserCurrentTasks({
+      accountId: currentBusiness?.accountId || accountId || 'acc_01',
+      businessId: currentBusinessId,
+      branchId: currentBranchId,
+      category: currentBusiness?.category || topBarCategory,
+      staffList,
+      currentUserId: currentUser?.id,
+      currentUserFullName: currentUser?.fullName,
+      currentUserEmail: currentUser?.email,
+      actingStaffId: actingStaffSession?.staffId,
+      actingStaffName: actingStaffSession?.staffName,
+      seedIfMissing: typeof window !== 'undefined',
+    }).openCount;
+  }, [
+    tasksTick,
+    currentBusiness?.accountId,
+    currentBusiness?.category,
+    accountId,
+    currentBusinessId,
+    currentBranchId,
+    topBarCategory,
+    staffList,
+    currentUser?.id,
+    currentUser?.fullName,
+    currentUser?.email,
+    actingStaffSession?.staffId,
+    actingStaffSession?.staffName,
+  ]);
+
+  useEffect(() => {
     if (isFocusMode) {
       setNotificationsOpen(false);
+      setTasksOpen(false);
       setSearchOpen(false);
       setUserMenuOpen(false);
     }
@@ -344,6 +396,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const userButtonRef = useRef<HTMLButtonElement>(null);
   const networkMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+  const taskMenuRef = useRef<HTMLDivElement>(null);
+  const taskButtonRef = useRef<HTMLButtonElement>(null);
   const seekContainerRef = useRef<HTMLDivElement | null>(null);
   const searchDropdownRef = useRef<TopBarSearchDropdownHandle | null>(null);
 
@@ -355,6 +409,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (next) {
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
+        setTasksOpen(false);
         setSearchOpen(false);
       }
       return next;
@@ -368,6 +423,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (next) {
         setUserMenuOpen(false);
         setNotificationsOpen(false);
+        setTasksOpen(false);
         setSearchOpen(false);
       }
       return next;
@@ -381,6 +437,21 @@ const TopBarInner: React.FC<TopBarProps> = ({
       if (next) {
         setUserMenuOpen(false);
         setNetworkMenuOpen(false);
+        setTasksOpen(false);
+        setSearchOpen(false);
+      }
+      return next;
+    });
+  };
+
+  const toggleTasksMenu = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setTasksOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setUserMenuOpen(false);
+        setNetworkMenuOpen(false);
+        setNotificationsOpen(false);
         setSearchOpen(false);
       }
       return next;
@@ -389,7 +460,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
   // Auto-close any open dropdown when clicking or touching anywhere outside, or when pressing Escape
   useEffect(() => {
-    const isAnyOpen = userMenuOpen || networkMenuOpen || notificationsOpen;
+    const isAnyOpen = userMenuOpen || networkMenuOpen || notificationsOpen || tasksOpen;
     if (!isAnyOpen) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
@@ -413,6 +484,15 @@ const TopBarInner: React.FC<TopBarProps> = ({
           setNotificationsOpen(false);
         }
       }
+
+      if (tasksOpen && taskMenuRef.current && !taskMenuRef.current.contains(target)) {
+        const taskPortal = document.querySelector(
+          '[role="dialog"][aria-label="Current tasks"], [role="dialog"][aria-label="Tâches en cours"], [role="dialog"][aria-label="المهام الحالية"]'
+        );
+        if (!taskPortal || !taskPortal.contains(target)) {
+          setTasksOpen(false);
+        }
+      }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -420,6 +500,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
         setUserMenuOpen(false);
         setNetworkMenuOpen(false);
         setNotificationsOpen(false);
+        setTasksOpen(false);
       }
     };
 
@@ -430,13 +511,14 @@ const TopBarInner: React.FC<TopBarProps> = ({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [userMenuOpen, networkMenuOpen, notificationsOpen]);
+  }, [userMenuOpen, networkMenuOpen, notificationsOpen, tasksOpen]);
 
   // Close dropdowns upon screen navigation
   useEffect(() => {
     setUserMenuOpen(false);
     setNetworkMenuOpen(false);
     setNotificationsOpen(false);
+    setTasksOpen(false);
     setSearchOpen(false);
   }, [activeScreen]);
 
@@ -1064,6 +1146,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   return (
     <>
     <header
+      data-guide-target="topbar-root"
       className="w-full h-full flex items-center justify-between gap-[var(--top-gap,8px)] shrink-0 select-none"
     >
       {/* Left: Mobile Toggle, Interactive Breadcrumbs */}
@@ -1092,13 +1175,14 @@ const TopBarInner: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-[var(--top-gap,8px)] shrink-0 relative z-[2]">
         {/* Expanding Search Lens / Inline Contextual Dropdown & Command Palette Trigger */}
         {onOpenCommandPalette && (
-          <>
+          <div data-guide-target="topbar-search" className="relative flex items-center shrink-0">
             <Seek
               value={topBarSearch}
               onChange={(val) => {
                 setTopBarSearch(val);
                 if (!searchOpen) {
                   setNotificationsOpen(false);
+                  setTasksOpen(false);
                   setUserMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
@@ -1121,6 +1205,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
               onFocusChange={(focused) => {
                 if (focused) {
                   setNotificationsOpen(false);
+                  setTasksOpen(false);
                   setUserMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
@@ -1131,6 +1216,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
               onArrowNavigate={(delta) => {
                 if (!searchOpen) {
                   setNotificationsOpen(false);
+                  setTasksOpen(false);
                   setUserMenuOpen(false);
                   setNetworkMenuOpen(false);
                   setSearchOpen(true);
@@ -1171,9 +1257,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
               onOpenMemberModal={onOpenMemberModal}
               onAfterSelect={() => setTopBarSearch('')}
             />
-          </>
+          </div>
         )}
 
+        <div data-guide-target="topbar-tools" className="flex items-center gap-[var(--top-gap,8px)] shrink-0">
         {/* Focus Mode / Collapse Header Button */}
         <LiveIconButton
           icon={<ChevronUp size={20} strokeWidth={1.5} />}
@@ -1204,30 +1291,30 @@ const TopBarInner: React.FC<TopBarProps> = ({
           aria-label="Open universal Auto-ID scanner"
         />
 
-        {/* Sync / Refresh Button */}
-        <LiveIconButton
-          icon={<RotateCw size={16} strokeWidth={1.5} className={isSyncing ? 'animate-spin' : ''} />}
-          kick="spin"
-          tone="ghost"
-          shape="squircle"
-          data-sq="bar-ctl"
-          onClick={() => syncWithSupabase()}
-          className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
-          title={
-            isSupabaseConfigured
-              ? language === 'ar'
-                ? 'مزامنة'
-                : language === 'fr'
-                ? 'Synchroniser'
-                : 'Sync'
-              : language === 'ar'
-              ? 'تحديث'
-              : language === 'fr'
-              ? 'Actualiser'
-              : 'Refresh'
-          }
-          aria-label="Refresh and sync"
-        />
+        {/* Current User Tasks Menu & Quick Check/Uncheck Dropdown */}
+        <div ref={taskMenuRef} className="relative">
+          <LiveIconButton
+            ref={taskButtonRef}
+            icon={<CheckSquare size={18} strokeWidth={1.5} />}
+            badge={openUserTasksCount > 0 ? (openUserTasksCount > 9 ? '9+' : openUserTasksCount) : null}
+            tone={tasksOpen ? 'accent' : 'ghost'}
+            shape="squircle"
+            data-sq="bar-ctl"
+            onClick={toggleTasksMenu}
+            className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[8px]"
+            title={language === 'ar' ? 'المهام الحالية' : language === 'fr' ? 'Tâches en cours' : 'Current tasks'}
+            aria-label="Open current tasks menu"
+            aria-expanded={tasksOpen}
+            aria-haspopup="dialog"
+          />
+
+          <TaskDropdown
+            isOpen={tasksOpen}
+            onClose={() => setTasksOpen(false)}
+            anchorRef={taskButtonRef}
+            canOpenTasksScreen={isTasksModuleEnabled(accountId) && canAccessRoute(topBarCategory, topBarPermState, 'tasks')}
+          />
+        </div>
 
         {/* TopBar Notification Bell & Center Trigger */}
         <div ref={notificationMenuRef} className="relative">
@@ -1257,6 +1344,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
               setUserMenuOpen(open);
               if (open) {
                 setNotificationsOpen(false);
+                setTasksOpen(false);
                 setNetworkMenuOpen(false);
                 setSearchOpen(false);
               }
@@ -1431,6 +1519,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
               </LiveButton>
             )}
           />
+        </div>
         </div>
       </div>
 

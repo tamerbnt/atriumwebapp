@@ -54,6 +54,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         data-testid="home-setup-banner-complete"
+        data-guide-target="home-setup-pod"
         className={`relative bg-[#EFF7F1] dark:bg-[#19231D] px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] ${className}`}
       >
         <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
@@ -99,7 +100,8 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
   }
 
   return (
-    <DashboardPod
+    <div data-guide-target="home-setup-pod" className="w-full">
+      <DashboardPod
       title={strings.setupPodTitle}
       subtitle={strings.setupPodSubtitle}
       icon={<Sparkles size={17} />}
@@ -191,5 +193,6 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
         </div>
       </div>
     </DashboardPod>
+    </div>
   );
 };

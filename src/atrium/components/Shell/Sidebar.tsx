@@ -17,6 +17,8 @@ export interface SidebarItem {
   /** optional contextual group identifier & heading rendered inline above the group's first item */
   groupId?: string;
   groupLabel?: string;
+  /** subtle first-run mission dot indicator when module onboarding action is pending */
+  missionPending?: boolean;
 }
 
 export interface SidebarProps {
@@ -295,6 +297,7 @@ function SidebarInner({
       ref={root}
       aria-label={label}
       data-sb-root="true"
+      data-guide-target="sidebar-rail"
       data-open={visualOpen ? '' : undefined}
       data-overlay={isOverlay ? '' : undefined}
       className={cx(s.root, className)}
@@ -366,6 +369,8 @@ function SidebarInner({
                     }}
                     type="button"
                     data-id={it.id}
+                    data-guide-nav={it.id}
+                    data-mission-pending={it.missionPending ? 'true' : undefined}
                     data-sound="select"
                     className={s.item}
                     aria-current={it.id === activeId ? 'page' : undefined}
@@ -381,7 +386,10 @@ function SidebarInner({
                       onSelect?.(it.id);
                     }}
                   >
-                    <span className={s.ico}>{it.icon}</span>
+                    <span className={s.ico}>
+                      {it.icon}
+                      {it.missionPending ? <span className={s.missionDot} aria-hidden="true" /> : null}
+                    </span>
                     <span className={s.lab} aria-hidden="true">{it.label}</span>
                     {hasBadge ? <span className={s.badge}>{it.badge}</span> : null}
                   </button>
