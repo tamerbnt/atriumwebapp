@@ -78,7 +78,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
@@ -394,10 +394,10 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
-  const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented' });
-  const ordersViewTransition = useTabTransition(ordersViewMode, { kind: 'segmented' });
-  const batViewTransition = useTabTransition(batViewMode, { kind: 'segmented' });
-  const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented' });
+  const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const ordersViewTransition = useTabTransition(ordersViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const batViewTransition = useTabTransition(batViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
 
   const selectedProject: PMProject | undefined = currentSelectedProject;
 

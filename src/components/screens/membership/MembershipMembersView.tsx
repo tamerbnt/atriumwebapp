@@ -53,7 +53,7 @@ import {
 } from '../../common/autoid/ClientSmartPassModal';
 import { t } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen, SkeletonTable, SkeletonCardGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -198,7 +198,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
   const [branchFilter, setBranchFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
   const deferredSearchQuery = useDeferredValue(searchQuery);

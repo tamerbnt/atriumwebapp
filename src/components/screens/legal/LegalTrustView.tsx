@@ -51,7 +51,7 @@ import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -167,7 +167,7 @@ export const LegalTrustView: React.FC<any> = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);

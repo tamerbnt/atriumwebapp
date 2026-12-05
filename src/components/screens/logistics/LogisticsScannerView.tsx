@@ -39,7 +39,7 @@ import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/
 import { extractAutoIdTokenFromInput, parseAtriumToken } from '../../../utils/autoIdEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -130,7 +130,7 @@ export const LogisticsScannerView: React.FC = () => {
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());

@@ -31,7 +31,7 @@ import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -143,7 +143,7 @@ export const TradingCatalogView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayTab = tabTransition.settledTab;
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);

@@ -18,7 +18,7 @@ import { StaffInspectorDrawer } from '../StaffInspectorDrawer';
 import { StaffMember, BusinessCategory } from '../../../types/index';
 import { useStaffFoundation } from './useStaffFoundation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -80,7 +80,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
     hasCachedData: foundation.facilityStaff.length > 0,
   });
 
-  const viewTransition = useTabTransition(foundation.viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(foundation.viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
   const getStaffStatusMeta = useCallback(

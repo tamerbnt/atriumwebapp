@@ -7,6 +7,7 @@ import {
   useTabTransition,
   useDeferredTabHydration,
   preloadTabModule,
+  COLLECTION_MORPH_MODES,
 } from '../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../components/ui/skeleton/TabTransitionPanel';
 import {
@@ -379,6 +380,71 @@ describe('Synchronized Tab Transitions, Skeletons & Non-Blocking Performance', (
     disabledHook.unmount();
   });
 
+  it('preserves mounted stage without skeleton across list <-> grid while keeping skeleton transitions for calendar', () => {
+    Motion.tier = 'full';
+    Motion.reduced = false;
+
+    const viewHook = mountHook(
+      (p: { mode: 'list' | 'grid' | 'calendar'; enabled?: boolean }) =>
+        useTabTransition(p.mode, {
+          kind: 'segmented',
+          enabled: p.enabled,
+          preserveLayoutBetween: COLLECTION_MORPH_MODES,
+        }),
+      { mode: 'list', enabled: true }
+    );
+
+    expect(viewHook.result.settledTab).toBe('list');
+    expect(viewHook.result.isSwitching).toBe(false);
+    expect(viewHook.result.revealKey).toBe('list|grid');
+
+    // Switching list -> grid commits immediately with isSwitching=false and unchanged revealKey
+    viewHook.rerender({ mode: 'grid', enabled: true });
+    expect(viewHook.result.activeTab).toBe('grid');
+    expect(viewHook.result.settledTab).toBe('grid');
+    expect(viewHook.result.isSwitching).toBe(false);
+    expect(viewHook.result.revealKey).toBe('list|grid');
+
+    // Switching back grid -> list also stays mounted in place
+    viewHook.rerender({ mode: 'list', enabled: true });
+    expect(viewHook.result.activeTab).toBe('list');
+    expect(viewHook.result.settledTab).toBe('list');
+    expect(viewHook.result.isSwitching).toBe(false);
+    expect(viewHook.result.revealKey).toBe('list|grid');
+
+    // Switching list -> calendar runs normal segmented skeleton transition
+    viewHook.rerender({ mode: 'calendar', enabled: true });
+    expect(viewHook.result.activeTab).toBe('calendar');
+    expect(viewHook.result.settledTab).toBe('list');
+    expect(viewHook.result.isSwitching).toBe(true);
+    expect(viewHook.result.revealKey).toBe('list|grid');
+
+    vi.advanceTimersByTime(150);
+    expect(viewHook.result.isSwitching).toBe(false);
+    expect(viewHook.result.settledTab).toBe('calendar');
+    expect(viewHook.result.revealKey).toBe('calendar');
+
+    // Switching calendar -> grid also runs normal segmented skeleton transition before settling on shared morph revealKey
+    viewHook.rerender({ mode: 'grid', enabled: true });
+    expect(viewHook.result.activeTab).toBe('grid');
+    expect(viewHook.result.settledTab).toBe('calendar');
+    expect(viewHook.result.isSwitching).toBe(true);
+    expect(viewHook.result.revealKey).toBe('calendar');
+
+    vi.advanceTimersByTime(150);
+    expect(viewHook.result.isSwitching).toBe(false);
+    expect(viewHook.result.settledTab).toBe('grid');
+    expect(viewHook.result.revealKey).toBe('list|grid');
+
+    // Even with enabled={false} (e.g. UniversalDataCollection hideToolbar), revealKey stays stable across list/grid
+    viewHook.rerender({ mode: 'list', enabled: false });
+    expect(viewHook.result.settledTab).toBe('list');
+    expect(viewHook.result.isSwitching).toBe(false);
+    expect(viewHook.result.revealKey).toBe('list|grid');
+
+    viewHook.unmount();
+  });
+
   it('deduplicates preloadTabModule calls and allows retry after rejection', async () => {
     let calls = 0;
     const okLoader = () => {
@@ -601,5 +667,18 @@ describe('Synchronized Tab Transitions, Skeletons & Non-Blocking Performance', (
       expect(src).toContain('useDeferredTabHydration');
       expect(src).toContain('atr-cv-auto');
     }
+
+    expect(readSrc('src/components/ui/collection/UniversalDataCollection.tsx')).toContain(
+      'preserveLayoutBetween: COLLECTION_MORPH_MODES'
+    );
+    expect(readSrc('src/components/screens/membership/MembershipMembersView.tsx')).toContain(
+      'preserveLayoutBetween: COLLECTION_MORPH_MODES'
+    );
+    expect(readSrc('src/components/screens/tasks/TasksWorkspace.tsx')).toContain(
+      'preserveLayoutBetween: COLLECTION_MORPH_MODES'
+    );
+    expect(readSrc('src/components/ui/kinetic/useKineticCollectionLayout.ts')).toContain(
+      'place(rowHeightChanged);'
+    );
   });
 });

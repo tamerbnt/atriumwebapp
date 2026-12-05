@@ -15,7 +15,7 @@ import { CollectionEmptyState } from './CollectionEmptyState';
 import { KebabMenuItem } from './CollectionKebabMenu';
 import { SkeletonTable, SkeletonCardGrid } from '../skeleton/StructuralSkeletons';
 import { SkeletonText, SkeletonBox } from '../skeleton/SkeletonPrimitives';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
@@ -420,6 +420,7 @@ export function UniversalDataCollection<T>({
   const viewTransition = useTabTransition(viewMode, {
     kind: 'segmented',
     enabled: !hideToolbar,
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
   });
   const displayViewMode = hideToolbar ? viewMode : viewTransition.settledTab;
   const setViewMode = useCallback(

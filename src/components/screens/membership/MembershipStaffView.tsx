@@ -35,7 +35,7 @@ import {
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { AccessRestrictedView } from '../../common/AccessRestrictedView';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
@@ -43,7 +43,7 @@ export const MembershipStaffView: React.FC<any> = () => {
   const foundation = useStaffFoundation({ category: 'membership_session' });
   const subTabTransition = useTabTransition(foundation.activeSubTab, { kind: 'bead' });
   const displaySubTab = subTabTransition.settledTab;
-  const viewTransition = useTabTransition(foundation.viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(foundation.viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const { isAr, isEn, language } = foundation;
   const currentBranch = useAtriumSelector(selectCurrentBranchFromState);

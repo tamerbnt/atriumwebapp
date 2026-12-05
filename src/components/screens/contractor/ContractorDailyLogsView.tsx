@@ -58,7 +58,7 @@ import {
 } from '../../../utils/contractorDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -145,7 +145,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [weatherFilter, setWeatherFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -156,7 +156,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [pinnedEquipmentIds, setPinnedEquipmentIds] = useState<Set<string>>(() => new Set<string>());
   const [eqSearchQuery, setEqSearchQuery] = useState('');
   const [eqViewMode, setEqViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const eqViewTransition = useTabTransition(eqViewMode, { kind: 'segmented' });
+  const eqViewTransition = useTabTransition(eqViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayEqViewMode = eqViewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');

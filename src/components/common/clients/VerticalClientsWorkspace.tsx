@@ -103,7 +103,7 @@ import { UnifiedPaymentModal } from '../invoicing/UnifiedPaymentModal';
 import { UnifiedInvoiceComposerModal } from '../invoicing/UnifiedInvoiceComposerModal';
 import { UnifiedInvoicePrintModal } from '../invoicing/UnifiedInvoicePrintModal';
 import { EmptyState, resolveCompactInvoicesEmptyState } from '../../../atrium/components/EmptyState';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 
@@ -395,7 +395,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     kind: 'segmented',
     enabled: roleTabs.length > 0,
   });
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');

@@ -53,7 +53,7 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -157,7 +157,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
   const [unitTypeFilter, setUnitTypeFilter] = useState<string>('All');
   const [internalViewMode, setInternalViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const effectiveViewMode = controlledViewMode ?? internalViewMode;
-  const viewTransition = useTabTransition(effectiveViewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(effectiveViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);

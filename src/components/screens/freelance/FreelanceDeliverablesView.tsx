@@ -66,7 +66,7 @@ import { compactFilterLabel } from '../../../utils/filterLexicon';
 import { TranslationKey } from '../../../utils/i18n';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -205,7 +205,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
   const layoutTransition = useTabTransition(viewLayout, { kind: 'bead' });
   const displayViewLayout = layoutTransition.settledTab;
   const [collectionViewMode, setCollectionViewMode] = useState<'list' | 'grid'>('list');
-  const collectionViewTransition = useTabTransition(collectionViewMode, { kind: 'segmented' });
+  const collectionViewTransition = useTabTransition(collectionViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayCollectionViewMode = collectionViewTransition.settledTab;
   const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
   const [stageFilter, setStageFilter] = useState<string>('all');

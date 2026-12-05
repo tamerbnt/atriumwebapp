@@ -443,7 +443,6 @@ export function useKineticCollectionLayout<T>({
   const viewportHRef = useRef<number>(640);
   const isInitialPaintRef = useRef<boolean>(true);
   const prevFilterKeyRef = useRef<string>(filterKey);
-  const prevViewModeRef = useRef<string>(viewMode);
   const prevRowHeightRef = useRef<number>(rowHeight);
 
   const onPruneRef = useRef(onPruneSelection);
@@ -1233,8 +1232,6 @@ export function useKineticCollectionLayout<T>({
   useLayoutEffect(() => {
     const filterChanged = prevFilterKeyRef.current !== filterKey;
     prevFilterKeyRef.current = filterKey;
-    const modeChanged = prevViewModeRef.current !== viewMode;
-    prevViewModeRef.current = viewMode;
     const rowHeightChanged = prevRowHeightRef.current !== rowHeight;
     prevRowHeightRef.current = rowHeight;
 
@@ -1245,7 +1242,7 @@ export function useKineticCollectionLayout<T>({
       }
     }
 
-    place(modeChanged || rowHeightChanged);
+    place(rowHeightChanged);
   }, [items, expandedIds, viewMode, rowHeight, filterKey, place, scrollContainerRef]);
 
   useEffect(() => {

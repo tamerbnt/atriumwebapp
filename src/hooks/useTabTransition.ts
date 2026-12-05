@@ -3,6 +3,8 @@ import { Motion } from '../utils/atriumSprings';
 
 export type TabTransitionKind = 'bead' | 'binder' | 'segmented';
 
+export const COLLECTION_MORPH_MODES = ['list', 'grid'] as const;
+
 export interface UseTabTransitionOptions {
   /** Animation family to align default minHoldMs / maxWaitMs with physics springs */
   kind?: TabTransitionKind;
@@ -14,6 +16,12 @@ export interface UseTabTransitionOptions {
   enabled?: boolean;
   /** Optional context key (e.g. drawer record id); when it changes, activeValue snaps without skeleton */
   resetKey?: string | number | boolean | null;
+  /**
+   * Modes that share a single mounted layout container and morph in place (e.g. ['list', 'grid']).
+   * Switching between any two modes in this list commits immediately with isSwitching=false and
+   * keeps revealKey constant so the stage never unmounts or flashes a skeleton.
+   */
+  preserveLayoutBetween?: readonly string[];
 }
 
 export interface TabTransitionState<T extends string> {
@@ -47,20 +55,29 @@ export function useTabTransition<T extends string>(
   const kind = options?.kind ?? 'bead';
   const enabled = options?.enabled !== false;
   const resetKey = options?.resetKey;
+  const preserveLayoutBetween = options?.preserveLayoutBetween;
   const defaults = DEFAULT_WINDOWS[kind];
   const minHoldMs = options?.minHoldMs ?? defaults.min;
   const maxWaitMs = options?.maxWaitMs ?? defaults.max;
 
+  const isInPreserveGroup = (val: string) =>
+    Boolean(preserveLayoutBetween && preserveLayoutBetween.includes(val));
+
   const [settledTab, setSettledTab] = useState<T>(activeValue);
   const prevResetKeyRef = useRef(resetKey);
+  const resetKeyChanged = prevResetKeyRef.current !== resetKey;
+  const samePreserveGroup =
+    isInPreserveGroup(activeValue) && isInPreserveGroup(settledTab);
   const effectiveSettled =
-    !enabled || prevResetKeyRef.current !== resetKey ? activeValue : settledTab;
+    !enabled || resetKeyChanged || samePreserveGroup ? activeValue : settledTab;
 
-  if (prevResetKeyRef.current !== resetKey) {
+  if (resetKeyChanged) {
     prevResetKeyRef.current = resetKey;
     if (settledTab !== activeValue) {
       setSettledTab(activeValue);
     }
+  } else if (samePreserveGroup && settledTab !== activeValue) {
+    setSettledTab(activeValue);
   }
 
   const activeRef = useRef<T>(activeValue);
@@ -150,13 +167,17 @@ export function useTabTransition<T extends string>(
   );
 
   const isSwitching = enabled && activeValue !== effectiveSettled;
+  const revealKey =
+    preserveLayoutBetween && isInPreserveGroup(effectiveSettled)
+      ? preserveLayoutBetween.join('|')
+      : effectiveSettled;
 
   return {
     activeTab: activeValue,
     settledTab: effectiveSettled,
     isSwitching,
     notifySettled,
-    revealKey: effectiveSettled,
+    revealKey,
   };
 }
 

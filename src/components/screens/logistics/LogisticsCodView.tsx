@@ -33,7 +33,7 @@ import { PrintSheetModal } from '../../modals/PrintSheetModal';
 import { aggregateDriverPayrollSummaries } from '../../../utils/logisticsDepth';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -122,7 +122,7 @@ export const LogisticsCodView: React.FC<any> = () => {
   const [settlementFilter, setSettlementFilter] = useState<string>('All');
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -134,11 +134,11 @@ export const LogisticsCodView: React.FC<any> = () => {
   const [pinnedRemittanceIds, setPinnedRemittanceIds] = useState<Set<string>>(() => new Set<string>());
   const [dischargeSearchQuery, setDischargeSearchQuery] = useState('');
   const [dischargeViewMode, setDischargeViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const dischargeViewTransition = useTabTransition(dischargeViewMode, { kind: 'segmented' });
+  const dischargeViewTransition = useTabTransition(dischargeViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayDischargeViewMode = dischargeViewTransition.settledTab;
   const [remittanceSearchQuery, setRemittanceSearchQuery] = useState('');
   const [remittanceViewMode, setRemittanceViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const remittanceViewTransition = useTabTransition(remittanceViewMode, { kind: 'segmented' });
+  const remittanceViewTransition = useTabTransition(remittanceViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayRemittanceViewMode = remittanceViewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('trackingCode');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');

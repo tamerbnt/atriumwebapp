@@ -23,7 +23,7 @@ import { MedicalAppointmentSlot } from '../../../types';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonSchedulerView } from '../../ui/skeleton/StructuralSkeletons';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -100,7 +100,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
   const [slotIntervalMinutes, setSlotIntervalMinutes] = useState<number>(30);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('calendar');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('startTime');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');

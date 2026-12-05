@@ -71,7 +71,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonFinanceAudit } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
@@ -278,9 +278,9 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
-  const ccpViewTransition = useTabTransition(ccpViewMode, { kind: 'segmented' });
-  const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented' });
-  const stockViewTransition = useTabTransition(stockViewMode, { kind: 'segmented' });
+  const ccpViewTransition = useTabTransition(ccpViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const expenseViewTransition = useTabTransition(expenseViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const stockViewTransition = useTabTransition(stockViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
 
   const filteredSlips = useMemo(() => {
     const q = ccpSearch.toLowerCase().trim();

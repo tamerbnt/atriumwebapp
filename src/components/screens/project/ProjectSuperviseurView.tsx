@@ -43,7 +43,7 @@ import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
@@ -253,9 +253,9 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
-  const missionsViewTransition = useTabTransition(missionsViewMode, { kind: 'segmented' });
-  const attendanceViewTransition = useTabTransition(attendanceViewMode, { kind: 'segmented' });
-  const staffingViewTransition = useTabTransition(staffingViewMode, { kind: 'segmented' });
+  const missionsViewTransition = useTabTransition(missionsViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const attendanceViewTransition = useTabTransition(attendanceViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
+  const staffingViewTransition = useTabTransition(staffingViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
 
   const selectedMission = useMemo(
     () => pmMissions.find((m) => m.id === selectedMissionId) || pmMissions[0],

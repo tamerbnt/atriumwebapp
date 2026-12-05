@@ -34,7 +34,7 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKanbanPipeline, SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton, BinderTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -95,6 +95,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   const collectionTransition = useTabTransition(collectionViewMode, {
     kind: 'segmented',
     resetKey: displayViewLayout,
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
   });
   const displayCollectionViewMode = collectionTransition.settledTab;
   const [branchFilter, setBranchFilter] = useState<string>('All');

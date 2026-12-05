@@ -46,7 +46,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { MedicalOrdonnancePersonalizerModal } from './MedicalOrdonnancePersonalizerModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -126,7 +126,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const [branchFilter, setBranchFilter] = useState<string>('All');
   const [doctorFilter, setDoctorFilter] = useState<string>('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [sortBy, setSortBy] = useState<string>('prescriptionDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -136,7 +136,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
   const [pinnedNgapCodes, setPinnedNgapCodes] = useState<Set<string>>(() => new Set<string>());
   const [ngapSearch, setNgapSearch] = useState('');
   const [ngapViewMode, setNgapViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const ngapViewTransition = useTabTransition(ngapViewMode, { kind: 'segmented' });
+  const ngapViewTransition = useTabTransition(ngapViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayNgapViewMode = ngapViewTransition.settledTab;
   const [inspectedRx, setInspectedRx] = useState<MedicalPrescription | null>(null);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);

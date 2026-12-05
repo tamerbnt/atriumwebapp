@@ -68,7 +68,7 @@ import {
   SkeletonTable,
 } from '../../ui/skeleton/StructuralSkeletons';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition, preloadTabModule } from '../../../hooks/useTabTransition';
+import { useTabTransition, preloadTabModule, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
@@ -310,7 +310,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [deliveryFilter, setDeliveryFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [inboxViewMode, setInboxViewMode] = useState<'list' | 'grid'>('list');
-  const inboxViewTransition = useTabTransition(inboxViewMode, { kind: 'segmented' });
+  const inboxViewTransition = useTabTransition(inboxViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayInboxViewMode = inboxViewTransition.settledTab;
   const [inboxSortBy, setInboxSortBy] = useState<string>('date');
   const [inboxSortDir, setInboxSortDir] = useState<'asc' | 'desc'>('desc');
@@ -325,7 +325,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [catalogSourceFilter, setCatalogSourceFilter] = useState<string>('all');
   const [catalogStockFilter, setCatalogStockFilter] = useState<string>('all');
   const [catalogViewMode, setCatalogViewMode] = useState<'list' | 'grid'>('list');
-  const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented' });
+  const catalogViewTransition = useTabTransition(catalogViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayCatalogViewMode = catalogViewTransition.settledTab;
   const [catalogSortBy, setCatalogSortBy] = useState<string>('title');
   const [catalogSortDir, setCatalogSortDir] = useState<'asc' | 'desc'>('asc');

@@ -41,7 +41,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { ContractorDecomptePrintModal } from './ContractorDecomptePrintModal';
 import { CacobatphDossierModal } from './CacobatphDossierModal';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
@@ -124,6 +124,7 @@ export const ContractorBillingView: React.FC<any> = () => {
   const viewTransition = useTabTransition(viewMode, {
     kind: 'segmented',
     enabled: billingSection === 'dgps',
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
   });
   const displayViewMode = viewTransition.settledTab;
 

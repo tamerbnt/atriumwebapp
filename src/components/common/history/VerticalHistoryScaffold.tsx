@@ -6,7 +6,7 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { SegmentedOption } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
@@ -165,7 +165,7 @@ export function VerticalHistoryScaffold<T>({
   const activeHistoryTab: 'history' | 'annulations' = isAnnulationsTab ? 'annulations' : 'history';
   const tabTransition = useTabTransition(activeHistoryTab, { kind: 'bead' });
   const displayHistoryTab = tabTransition.settledTab;
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
   const { showSkeleton, isTimedOut, isOffline, retry } = useSkeletonLoading({

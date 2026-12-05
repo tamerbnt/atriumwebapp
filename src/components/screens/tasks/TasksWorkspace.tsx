@@ -55,7 +55,7 @@ import {
   SkeletonCardGrid,
 } from '../../ui/skeleton/StructuralSkeletons';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
-import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
+import { preloadTabModule, useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { TasksTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { LabelInput } from '../../ui/LabelInput';
@@ -245,7 +245,7 @@ export const TasksWorkspace: React.FC = () => {
   const [viewMode, setViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = tabTransition.settledTab;
-  const viewTransition = useTabTransition(viewMode, { kind: 'segmented' });
+  const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
@@ -267,7 +267,7 @@ export const TasksWorkspace: React.FC = () => {
   const deferredRuleSearch = useDeferredValue(ruleSearch);
   const [ruleStatusFilter, setRuleStatusFilter] = useState<'All' | 'Enabled' | 'Paused'>('All');
   const [ruleViewMode, setRuleViewMode] = useState<'list' | 'grid'>('list');
-  const ruleViewTransition = useTabTransition(ruleViewMode, { kind: 'segmented' });
+  const ruleViewTransition = useTabTransition(ruleViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayRuleViewMode = ruleViewTransition.settledTab;
   const [selectedRuleIds, setSelectedRuleIds] = useState<Set<string>>(() => new Set());
   const [expandedRuleIds, setExpandedRuleIds] = useState<Set<string>>(() => new Set());

@@ -87,7 +87,7 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { SkeletonDashboardProject } from '../../ui/skeleton/StructuralSkeletons';
-import { useTabTransition } from '../../../hooks/useTabTransition';
+import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -384,7 +384,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   const [projectClientFilter, setProjectClientFilter] = useState('All');
   const [projectMarginFilter, setProjectMarginFilter] = useState('All');
   const [projectViewMode, setProjectViewMode] = useState<'list' | 'grid' | 'calendar'>('list');
-  const projectViewTransition = useTabTransition(projectViewMode, { kind: 'segmented' });
+  const projectViewTransition = useTabTransition(projectViewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayProjectViewMode = projectViewTransition.activeTab;
   const [isProjectFilterOpen, setIsProjectFilterOpen] = useState(false);
   const projectFilterBtnRef = useRef<HTMLButtonElement | null>(null);
