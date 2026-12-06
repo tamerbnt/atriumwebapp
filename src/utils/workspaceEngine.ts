@@ -326,6 +326,12 @@ export function buildPlanSnapshotFromSubscription(
   };
 }
 
+export interface DynamicTenantEntitlementResult extends LicenseEntitlementResult {
+  used: number;
+  limit: number | null;
+  planName: string | null;
+}
+
 /**
  * Dynamically evaluates live subscription entitlements with ZERO hardcoded plan names.
  */
@@ -333,9 +339,16 @@ export function evaluateDynamicTenantEntitlement(
   subscription: AccountSubscription | null | undefined,
   resource: LicenseEntitlementResource,
   activeCount: number
-): LicenseEntitlementResult {
+): DynamicTenantEntitlementResult {
   const snapshot = buildPlanSnapshotFromSubscription(subscription);
-  return evaluateLicenseEntitlement(snapshot, resource, activeCount);
+  const res = evaluateLicenseEntitlement(snapshot, resource, activeCount);
+  const limit = res.limit_value >= 999 || res.limit_value < 0 ? null : res.limit_value;
+  return {
+    ...res,
+    used: res.current_count,
+    limit,
+    planName: res.plan_name,
+  };
 }
 
 export function getActiveBusinesses(businesses: Business[]): Business[] {
@@ -760,8 +773,8 @@ export function evaluateWorkspacePortfolio(params: {
       wmsStockLots: params.wmsStockLots,
       payrollRuns: params.payrollRuns,
       purchaseDocs: params.purchaseDocs,
-      pmExpenses: params.pmExpenses,
-      freelanceExpenses: params.freelanceExpenses,
+      pmExpenses: params.pmExpenses as unknown as import('../types/index').PMExpense[],
+      freelanceExpenses: params.freelanceExpenses as unknown as import('../types/index').FreelanceExpense[],
       scfJournalEntries: params.scfJournalEntries,
       preset: params.preset,
       customStart: params.customStart,
@@ -834,7 +847,7 @@ export function evaluateWorkspacePortfolio(params: {
           t.businessId === biz.id &&
           (!t.branchId || t.branchId === br.id) &&
           t.status !== 'done' &&
-          t.status !== 'canceled'
+          t.status !== 'cancelled'
       ).length;
 
       const targetCentimes =
@@ -913,7 +926,7 @@ export function evaluateWorkspacePortfolio(params: {
         t.businessId === biz.id &&
         (!t.branchId || bizBranchSet.has(t.branchId)) &&
         t.status !== 'done' &&
-        t.status !== 'canceled' &&
+        t.status !== 'cancelled' &&
         Boolean(t.dueAt) &&
         Date.parse(String(t.dueAt)) < nowMs
     ).length;
@@ -1039,15 +1052,17 @@ export function buildIsolatedBusinessCustomerRows(params: {
       businessName: business.displayName || business.name,
       category: business.category,
       fullName: p.displayName || '—',
-      phone: strictPrivacy ? '••••••' + String(p.normalizedPhone || '').slice(-4) : p.phoneRaw || p.normalizedPhone || '—',
+      phone: strictPrivacy
+        ? '••••••' + String(p.phoneE164 || p.phoneLocal || p.phoneRaw || '').slice(-4)
+        : p.phoneRaw || p.phoneLocal || p.phoneE164 || '—',
       email: strictPrivacy ? undefined : p.email,
       homeBranchId: bId,
       homeBranchName: bName,
       branchIds: bId ? [bId] : [],
       branchNames: bName ? [bName] : [],
-      lastVisitAt: p.lastInteractionAt,
-      lifetimeValueCentimes: Number(p.lifetimeSpendCentimes || 0),
-      balanceCentimes: Number(p.outstandingBalanceCentimes || 0),
+      lastVisitAt: p.updatedAt,
+      lifetimeValueCentimes: Math.max(0, Number(p.walletBalanceCentimes || 0)),
+      balanceCentimes: Math.max(0, -(Number(p.walletBalanceCentimes || 0))),
       segment: p.lifecycleStage || 'customer',
       consentSms: Boolean(p.consentSms),
       consentWhatsapp: Boolean(p.consentWhatsapp),

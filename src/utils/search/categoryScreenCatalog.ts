@@ -130,11 +130,11 @@ const DEFAULT_SCREEN_META: Record<string, ScreenMetadata> = {
     keywords: ['website', 'site web', 'storefront', 'inbox', 'الموقع'],
   },
   bi_reports: {
-    en: 'BI & Reports',
-    fr: 'Rapports BI',
-    ar: 'تقارير الذكاء التجاري',
+    en: 'Workspace & BI',
+    fr: 'Espace Groupe & BI',
+    ar: 'مساحة العمل والتقارير',
     icon: 'bi',
-    keywords: ['bi', 'reports', 'rapports', 'analytics', 'kpi', 'التقارير'],
+    keywords: ['workspace', 'espace', 'group', 'branches', 'bi', 'reports', 'rapports', 'analytics', 'kpi', 'مساحة العمل', 'التقارير'],
   },
   realestate_mandates: {
     en: 'Mandates',

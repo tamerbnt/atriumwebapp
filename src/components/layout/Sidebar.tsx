@@ -54,6 +54,9 @@ import {
   Check,
   Plus,
   GitBranch,
+  Edit3,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -72,7 +75,7 @@ import {
   openSettingsTabAction as openSettingsTab,
   switchBusinessAction as switchBusiness,
   switchFacilityAction as switchFacility,
-  openOnboardingAction as openOnboarding,
+  openTenantLifecycleModalAction as openTenantLifecycleModal,
   ActiveScreen,
 } from '../../services/store';
 import { BusinessBrandTile } from '../common/BusinessBrandTile';
@@ -86,7 +89,17 @@ import {
   getEffectiveUserRole,
   normalizeBusinessCategory,
 } from '../../utils/staffRules';
-import { canAccessRoute, isWebsiteScopedToInboxOnly } from '../../utils/routePermissions';
+import {
+  canAccessRoute,
+  getEffectivePermissionContext,
+  isWebsiteScopedToInboxOnly,
+} from '../../utils/routePermissions';
+import {
+  getActiveBranches,
+  getActiveBusinesses,
+  getArchivedBranches,
+  getArchivedBusinesses,
+} from '../../utils/workspaceEngine';
 import { isNonPrintProjectPreset } from '../../utils/projectDepth';
 import { preloadCategoryScreens, preloadScreen } from '../screens/lazyScreens';
 import {
@@ -159,6 +172,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     currentBranchId,
     accountId,
     rbacPermissions,
+    regionalBranchAssignments,
     language,
   } = useAtriumSelector(
     (s) => ({
@@ -179,6 +193,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
       currentBranchId: s.currentBranchId,
       accountId: s.account?.id || null,
       rbacPermissions: s.rbacPermissions,
+      regionalBranchAssignments: s.regionalBranchAssignments || [],
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
       activeRealEstateRole: s.activeRealEstateRole || 'direction',
@@ -2358,6 +2373,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     activeRentalRole,
     activeFreelanceRole,
     rbacMatrix,
+    regionalBranchAssignments,
   };
 
   // Unified Staff / Workforce Screen Injection Across All Categories
@@ -2429,7 +2445,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     }
   }
 
-  // Unified BI & Cross-Vertical Reports Injection Across All Categories (Phase 2-5 gated)
+  // Unified Workspace & Cross-Vertical Reports Injection Across All Categories (Phase 2-5 gated)
   if (
     isPhase2_5Enabled() &&
     canAccessRoute(category, permState, 'bi_reports') &&
@@ -2437,7 +2453,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   ) {
     const biNavItem = {
       id: 'bi_reports' as ActiveScreen,
-      icon: <BarChart2 size={19} />,
+      icon: <Layers size={19} />,
       title: t('phase2_bi_nav', language),
       label: t('phase2_bi_nav', language),
     };
@@ -2565,7 +2581,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     groupId: entry.group,
     groupLabel: groupLabels[entry.group],
   }));
-  }, [category, currentBusinessId, accountId, rbacPermissions, activePmRole, activeGarageRole, activeRealEstateRole,
+  }, [category, currentBusinessId, accountId, rbacPermissions, regionalBranchAssignments, activePmRole, activeGarageRole, activeRealEstateRole,
      activeManufacturingRole, activeLegalRole, activeLogisticsRole,
      activeContractorRole, activeAgriRole, activeMembershipRole,
      activeAppointmentRole, activePosRole, activeEducationRole,
@@ -2709,6 +2725,64 @@ const SidebarInner: React.FC<SidebarProps> = ({
       : language === 'fr'
       ? 'Siège Principal'
       : 'Main Branch');
+
+  const isExecutiveOwner = useMemo(() => {
+    const rbacMatrix = (rbacPermissions || []).filter(
+      (r) => r.businessId === currentBusinessId && !r.deletedAt
+    );
+    return getEffectivePermissionContext(category, {
+      currentUser,
+      businessId: currentBusinessId,
+      activePmRole,
+      activeGarageRole,
+      activeRealEstateRole,
+      activeManufacturingRole,
+      activeLegalRole,
+      activeLogisticsRole,
+      activeContractorRole,
+      activeAgriRole,
+      activeMembershipRole,
+      activeAppointmentRole,
+      activePosRole,
+      activeEducationRole,
+      activeTradingRole,
+      activeMedicalRole,
+      activeRentalRole,
+      activeFreelanceRole,
+      rbacMatrix,
+    }).isExecutive;
+  }, [
+    rbacPermissions,
+    currentBusinessId,
+    category,
+    currentUser,
+    activePmRole,
+    activeGarageRole,
+    activeRealEstateRole,
+    activeManufacturingRole,
+    activeLegalRole,
+    activeLogisticsRole,
+    activeContractorRole,
+    activeAgriRole,
+    activeMembershipRole,
+    activeAppointmentRole,
+    activePosRole,
+    activeEducationRole,
+    activeTradingRole,
+    activeMedicalRole,
+    activeRentalRole,
+    activeFreelanceRole,
+  ]);
+
+  const activeSwitcherBusinesses = useMemo(
+    () => getActiveBusinesses(businesses),
+    [businesses]
+  );
+
+  const archivedSwitcherCount = useMemo(
+    () => getArchivedBusinesses(businesses).length + getArchivedBranches(branches).length,
+    [businesses, branches]
+  );
 
   const canOpenBusinessSettings = useMemo(() => {
     const rbacMatrix = (rbacPermissions || []).filter(
@@ -2903,8 +2977,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
         open={clientMenuOpen}
         onRequestClose={() => setClientMenuOpen(false)}
         placement="top-start"
-        width={308}
-        className="!border !border-solid !border-[var(--line)] !shadow-[var(--atr-shadow-pop)]"
+        width={324}
+        className="!border !border-solid !border-[var(--line)] !shadow-[var(--atr-shadow-pop)] max-h-[75vh] overflow-y-auto"
         aria-label={
           language === 'ar'
             ? 'المنشآت والفروع'
@@ -2917,13 +2991,13 @@ const SidebarInner: React.FC<SidebarProps> = ({
           {language === 'ar' ? 'منشآتك وفروعك' : language === 'fr' ? 'Vos commerces' : 'Your businesses'}
         </div>
 
-        {businesses.map((biz) => {
+        {activeSwitcherBusinesses.map((biz) => {
           const bizBranding = businessConfigs?.[biz.id]?.categorySettings?.cardBranding;
           const bizLogo = bizBranding?.logoUrl ?? biz.logoUrl ?? '';
           const bizAccent = bizBranding?.brandHex || DEFAULT_ATRIUM_BRAND_HEX;
           const bizHasTransparency = bizBranding?.logoHasTransparency;
           const bizName = biz.displayName || biz.name;
-          const bizBranches = branches.filter((br) => br.businessId === biz.id);
+          const bizBranches = getActiveBranches(branches, biz.id);
           const isBizActive = biz.id === currentBusinessId;
           const singleBranch = bizBranches.length <= 1 ? bizBranches[0] : undefined;
           const branchSubtitle = singleBranch
@@ -2934,90 +3008,192 @@ const SidebarInner: React.FC<SidebarProps> = ({
 
           return (
             <div key={biz.id} className="flex flex-col gap-0.5">
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={isBizActive}
-                data-atr-item=""
-                tabIndex={-1}
-                onClick={() => {
-                  switchBusiness(biz.id);
-                  setClientMenuOpen(false);
-                }}
-                className={`${popoverClasses.item} ${
-                  isBizActive ? 'bg-[var(--atr-hl)]' : ''
-                }`}
-              >
-                <BusinessBrandTile
-                  size="md"
-                  name={bizName}
-                  logoUrl={bizLogo}
-                  accentHex={bizAccent}
-                  logoHasTransparency={bizHasTransparency}
-                />
-                <span className={popoverClasses.text}>
-                  <b className="truncate">{bizName}</b>
-                  {branchSubtitle ? <small className="truncate">{branchSubtitle}</small> : null}
-                </span>
-                {isBizActive && bizBranches.length <= 1 && (
-                  <Check
-                    size={16}
-                    strokeWidth={2}
-                    className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isBizActive}
+                  data-atr-item=""
+                  tabIndex={-1}
+                  onClick={() => {
+                    switchBusiness(biz.id);
+                    setClientMenuOpen(false);
+                  }}
+                  className={`${popoverClasses.item} flex-1 min-w-0 ${
+                    isBizActive ? 'bg-[var(--atr-hl)]' : ''
+                  }`}
+                >
+                  <BusinessBrandTile
+                    size="md"
+                    name={bizName}
+                    logoUrl={bizLogo}
+                    accentHex={bizAccent}
+                    logoHasTransparency={bizHasTransparency}
                   />
+                  <span className={popoverClasses.text}>
+                    <b className="truncate">{bizName}</b>
+                    {branchSubtitle ? <small className="truncate">{branchSubtitle}</small> : null}
+                  </span>
+                  {isBizActive && bizBranches.length <= 1 && (
+                    <Check
+                      size={16}
+                      strokeWidth={2}
+                      className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                    />
+                  )}
+                </button>
+                {isExecutiveOwner && (
+                  <div className="flex items-center gap-0.5 pe-1.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={language === 'ar' ? 'تعديل المنشأة' : language === 'fr' ? 'Modifier l’établissement' : 'Edit business'}
+                      title={language === 'ar' ? 'تعديل المنشأة' : language === 'fr' ? 'Modifier l’établissement' : 'Edit business'}
+                      onClick={() => {
+                        setClientMenuOpen(false);
+                        openTenantLifecycleModal({ mode: 'edit_business', businessId: biz.id });
+                      }}
+                      className="p-1.5 rounded-lg text-[var(--text-3)] hover:text-[var(--ink)] hover:bg-[var(--tile)] cursor-pointer"
+                    >
+                      <Edit3 size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={language === 'ar' ? 'أرشفة أو حذف المنشأة' : language === 'fr' ? 'Archiver ou supprimer' : 'Archive or delete'}
+                      title={language === 'ar' ? 'أرشفة أو حذف المنشأة' : language === 'fr' ? 'Archiver ou supprimer' : 'Archive or delete'}
+                      onClick={() => {
+                        setClientMenuOpen(false);
+                        openTenantLifecycleModal({
+                          mode: 'delete_or_archive',
+                          entityType: 'business',
+                          businessId: biz.id,
+                        });
+                      }}
+                      className="p-1.5 rounded-lg text-[var(--text-3)] hover:text-[var(--atr-danger)] hover:bg-[var(--tile)] cursor-pointer"
+                    >
+                      <Archive size={13} />
+                    </button>
+                  </div>
                 )}
-              </button>
+              </div>
 
               {bizBranches.length > 1 && (
                 <div className="flex flex-col gap-0.5 ps-4">
                   {bizBranches.map((br) => {
                     const isBranchActive = br.id === currentBranchId;
                     return (
-                      <button
-                        key={br.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={isBranchActive}
-                        data-atr-item=""
-                        tabIndex={-1}
-                        onClick={() => {
-                          switchFacility(biz.id, br.id);
-                          setClientMenuOpen(false);
-                        }}
-                        className={`${popoverClasses.item} !py-1.5 ${
-                          isBranchActive ? 'bg-[var(--atr-hl)]' : ''
-                        }`}
-                      >
-                        <GitBranch
-                          size={14}
-                          strokeWidth={1.6}
-                          className={
-                            isBranchActive
-                              ? 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0'
-                              : 'text-[var(--text-3)] shrink-0'
-                          }
-                        />
-                        <span className={popoverClasses.text}>
-                          <b className="truncate !text-[12.5px]">
-                            {br.name}
-                            {br.code ? (
-                              <span className="ms-1.5 text-[11px] font-normal text-[var(--text-3)]">
-                                · {br.code}
-                              </span>
-                            ) : null}
-                          </b>
-                          {br.address ? <small className="truncate">{br.address}</small> : null}
-                        </span>
-                        {isBranchActive && (
-                          <Check
-                            size={15}
-                            strokeWidth={2}
-                            className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                      <div key={br.id} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isBranchActive}
+                          data-atr-item=""
+                          tabIndex={-1}
+                          onClick={() => {
+                            switchFacility(biz.id, br.id);
+                            setClientMenuOpen(false);
+                          }}
+                          className={`${popoverClasses.item} flex-1 min-w-0 !py-1.5 ${
+                            isBranchActive ? 'bg-[var(--atr-hl)]' : ''
+                          }`}
+                        >
+                          <GitBranch
+                            size={14}
+                            strokeWidth={1.6}
+                            className={
+                              isBranchActive
+                                ? 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0'
+                                : 'text-[var(--text-3)] shrink-0'
+                            }
                           />
+                          <span className={popoverClasses.text}>
+                            <b className="truncate !text-[12.5px]">
+                              {br.name}
+                              {br.code ? (
+                                <span className="ms-1.5 text-[11px] font-normal text-[var(--text-3)]">
+                                  · {br.code}
+                                </span>
+                              ) : null}
+                            </b>
+                            {br.address ? <small className="truncate">{br.address}</small> : null}
+                          </span>
+                          {isBranchActive && (
+                            <Check
+                              size={15}
+                              strokeWidth={2}
+                              className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                            />
+                          )}
+                        </button>
+                        {isExecutiveOwner && (
+                          <div className="flex items-center gap-0.5 pe-1.5 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={language === 'ar' ? 'تعديل الفرع' : language === 'fr' ? 'Modifier la succursale' : 'Edit branch'}
+                              title={language === 'ar' ? 'تعديل الفرع' : language === 'fr' ? 'Modifier la succursale' : 'Edit branch'}
+                              onClick={() => {
+                                setClientMenuOpen(false);
+                                openTenantLifecycleModal({
+                                  mode: 'edit_branch',
+                                  businessId: biz.id,
+                                  branchId: br.id,
+                                });
+                              }}
+                              className="p-1 rounded-lg text-[var(--text-3)] hover:text-[var(--ink)] hover:bg-[var(--tile)] cursor-pointer"
+                            >
+                              <Edit3 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={language === 'ar' ? 'أرشفة أو حذف الفرع' : language === 'fr' ? 'Archiver la succursale' : 'Archive branch'}
+                              title={language === 'ar' ? 'أرشفة أو حذف الفرع' : language === 'fr' ? 'Archiver la succursale' : 'Archive branch'}
+                              onClick={() => {
+                                setClientMenuOpen(false);
+                                openTenantLifecycleModal({
+                                  mode: 'delete_or_archive',
+                                  entityType: 'branch',
+                                  businessId: biz.id,
+                                  branchId: br.id,
+                                });
+                              }}
+                              className="p-1 rounded-lg text-[var(--text-3)] hover:text-[var(--atr-danger)] hover:bg-[var(--tile)] cursor-pointer"
+                            >
+                              <Archive size={12} />
+                            </button>
+                          </div>
                         )}
-                      </button>
+                      </div>
                     );
                   })}
+                </div>
+              )}
+
+              {isExecutiveOwner && (
+                <div className="ps-4">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-atr-item=""
+                    tabIndex={-1}
+                    onClick={() => {
+                      setClientMenuOpen(false);
+                      openTenantLifecycleModal({
+                        mode: 'create_branch',
+                        businessId: biz.id,
+                      });
+                    }}
+                    className={`${popoverClasses.item} !py-1 text-[var(--text-2)]`}
+                  >
+                    <Plus size={13} strokeWidth={1.75} className="text-[var(--pri)] shrink-0" />
+                    <span className={popoverClasses.text}>
+                      <b className="!text-[12px] font-medium">
+                        {language === 'ar'
+                          ? 'إضافة فرع'
+                          : language === 'fr'
+                          ? 'Ajouter une succursale'
+                          : 'Add branch'}
+                      </b>
+                    </span>
+                  </button>
                 </div>
               )}
             </div>
@@ -3026,28 +3202,55 @@ const SidebarInner: React.FC<SidebarProps> = ({
 
         <div className={popoverClasses.hr} />
 
-        <button
-          type="button"
-          role="menuitem"
-          data-atr-item=""
-          tabIndex={-1}
-          onClick={() => {
-            setClientMenuOpen(false);
-            openOnboarding();
-          }}
-          className={popoverClasses.item}
-        >
-          <Plus size={16} strokeWidth={1.75} className="text-[var(--text-2)] shrink-0" />
-          <span className={popoverClasses.text}>
-            <b>
-              {language === 'ar'
-                ? 'إضافة منشأة'
-                : language === 'fr'
-                ? 'Ajouter un commerce'
-                : 'Add business'}
-            </b>
-          </span>
-        </button>
+        {isExecutiveOwner && (
+          <button
+            type="button"
+            role="menuitem"
+            data-atr-item=""
+            tabIndex={-1}
+            onClick={() => {
+              setClientMenuOpen(false);
+              openTenantLifecycleModal({ mode: 'create_business' });
+            }}
+            className={popoverClasses.item}
+          >
+            <Plus size={16} strokeWidth={1.75} className="text-[var(--text-2)] shrink-0" />
+            <span className={popoverClasses.text}>
+              <b>
+                {language === 'ar'
+                  ? 'إضافة منشأة'
+                  : language === 'fr'
+                  ? 'Ajouter un commerce'
+                  : 'Add business'}
+              </b>
+            </span>
+          </button>
+        )}
+
+        {isExecutiveOwner && archivedSwitcherCount > 0 && (
+          <button
+            type="button"
+            role="menuitem"
+            data-atr-item=""
+            tabIndex={-1}
+            onClick={() => {
+              setClientMenuOpen(false);
+              openTenantLifecycleModal({ mode: 'restore_archived' });
+            }}
+            className={popoverClasses.item}
+          >
+            <ArchiveRestore size={15} strokeWidth={1.6} className="text-[var(--text-2)] shrink-0" />
+            <span className={popoverClasses.text}>
+              <b>
+                {language === 'ar'
+                  ? `الأرشيف (${archivedSwitcherCount})`
+                  : language === 'fr'
+                  ? `Archives (${archivedSwitcherCount})`
+                  : `Restore archived (${archivedSwitcherCount})`}
+              </b>
+            </span>
+          </button>
+        )}
 
         {canOpenBusinessSettings && (
           <button

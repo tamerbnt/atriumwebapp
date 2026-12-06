@@ -63,6 +63,7 @@ export interface Business {
   email?: string;
   logoUrl?: string;
   isActive: boolean;
+  defaultBranchId?: string;
   archivedAt?: string;
   archivedBy?: string;
   version?: number;
@@ -6465,6 +6466,8 @@ export interface StaffPayrollRunRecord {
   version?: number;
 }
 
+export type StaffPayrollRun = StaffPayrollRunRecord;
+
 // ============================================================================
 // PER-CATEGORY CONFIGURATION, FISCAL RULES, FORMULES & HOME SETUP ENGINE
 // ============================================================================
@@ -6991,6 +6994,7 @@ export interface UnifiedDocument {
   version?: number;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
 }
 
 export interface UnifiedPaymentAllocation {
@@ -7034,6 +7038,7 @@ export interface UnifiedPayment {
   version?: number;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
 }
 
 // ==========================================
@@ -9360,9 +9365,39 @@ export interface WorkspaceBranchSnapshot {
   collectionsCentimes: number;
   receivablesCentimes: number;
   expensesCentimes: number;
+  stockValuationCentimes?: number;
   marginPct: number;
   activeCustomersCount: number;
   openTasksCount: number;
   lastSyncedAt: string;
+}
+
+export interface CustomerFeedback {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  partyId?: string;
+  customerName?: string;
+  rating: number;
+  npsScore?: number;
+  comment?: string;
+  channel?: string;
+  createdAt: string;
+  deletedAt?: string;
+}
+
+export interface TenantLifecycleModalState {
+  isOpen: boolean;
+  mode:
+    | 'create_business'
+    | 'edit_business'
+    | 'create_branch'
+    | 'edit_branch'
+    | 'delete_or_archive'
+    | 'restore_archived';
+  businessId?: string;
+  branchId?: string;
+  entityType?: 'business' | 'branch';
 }
 

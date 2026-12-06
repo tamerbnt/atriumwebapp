@@ -639,7 +639,7 @@ describe('Synchronized Tab Transitions, Skeletons & Non-Blocking Performance', (
     }
 
     for (const workspacePath of [
-      'src/components/common/bi/BiAnalyticsWorkspace.tsx',
+      'src/components/common/workspace/WorkspaceScreen.tsx',
       'src/components/common/accounting/ScfAccountingWorkspace.tsx',
       'src/components/common/wms/WmsWorkspace.tsx',
       'src/components/common/security/SecurityRbacWorkspace.tsx',

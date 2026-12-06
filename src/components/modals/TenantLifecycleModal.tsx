@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   ArchiveRestore,
   ArrowRightLeft,
   Building2,
@@ -552,7 +553,7 @@ export const TenantLifecycleModal: React.FC = () => {
               searchable
               options={CATEGORY_ORDER.map((cat) => ({
                 value: cat,
-                label: CATEGORY_LABELS[cat][language] || TERMINOLOGY_STORE[cat]?.facilityLabel || cat,
+                label: CATEGORY_LABELS[cat][language] || TERMINOLOGY_STORE[cat]?.facility?.[language] || cat,
               }))}
             />
           </div>

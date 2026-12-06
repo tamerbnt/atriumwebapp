@@ -73,7 +73,7 @@ describe('Sidebar 1B Layout, Contextual Groups, Live Badges & Bottom Switcher', 
       'Historique',
       'Tâches',
       'Site Web',
-      'BI &amp; Rapports',
+      'Espace Groupe',
       'Paramètres',
     ];
     let prevPos = -1;

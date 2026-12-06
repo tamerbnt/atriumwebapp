@@ -84,6 +84,11 @@ const ConcurrencyConflictModal = React.lazy(() =>
     default: m.ConcurrencyConflictModal,
   }))
 );
+const TenantLifecycleModal = React.lazy(() =>
+  import('./components/modals/TenantLifecycleModal').then((m) => ({
+    default: m.TenantLifecycleModal,
+  }))
+);
 const PublicVerifyScreen = React.lazy(() =>
   import('./components/common/autoid/PublicVerifyScreen').then((m) => ({
     default: m.PublicVerifyScreen,
@@ -305,6 +310,7 @@ export default function App() {
     isFastSwitchOpen,
     isDesktopUpgradeModalOpen,
     desktopUpgradeReason,
+    isTenantLifecycleModalOpen,
     hasConcurrencyConflicts,
     subscription,
   } = useAtriumSelector(
@@ -313,6 +319,7 @@ export default function App() {
       isFastSwitchOpen: s.isFastSwitchOpen,
       isDesktopUpgradeModalOpen: s.isDesktopUpgradeModalOpen,
       desktopUpgradeReason: s.desktopUpgradeReason,
+      isTenantLifecycleModalOpen: Boolean(s.tenantLifecycleModal?.isOpen),
       hasConcurrencyConflicts: (s.concurrencyConflicts?.length || 0) > 0,
       subscription: s.subscription,
     }),
@@ -340,6 +347,7 @@ export default function App() {
     activeRentalRole,
     activeFreelanceRole,
     rbacPermissions,
+    regionalBranchAssignments,
     securityPolicyByBusiness,
     sessionLockState,
   } = useAtriumSelector(
@@ -363,6 +371,7 @@ export default function App() {
       activeRentalRole: s.activeRentalRole,
       activeFreelanceRole: s.activeFreelanceRole,
       rbacPermissions: s.rbacPermissions,
+      regionalBranchAssignments: s.regionalBranchAssignments || [],
       securityPolicyByBusiness: s.securityPolicyByBusiness,
       sessionLockState: s.sessionLockState,
     }),
@@ -442,6 +451,7 @@ export default function App() {
     fastSwitch: false,
     desktopUpgrade: false,
     concurrency: false,
+    tenantLifecycle: false,
   });
   const [memberToEdit, setMemberToEdit] = useState<Member | null>(null);
   const [memberPrefillName, setMemberPrefillName] = useState<string>('');
@@ -493,6 +503,7 @@ export default function App() {
         fastSwitch: prev.fastSwitch || isFastSwitchOpen,
         desktopUpgrade: prev.desktopUpgrade || isDesktopUpgradeModalOpen,
         concurrency: prev.concurrency || hasConcurrencyConflicts,
+        tenantLifecycle: prev.tenantLifecycle || isTenantLifecycleModalOpen,
       };
       if (
         next.cmd === prev.cmd &&
@@ -500,7 +511,8 @@ export default function App() {
         next.lead === prev.lead &&
         next.fastSwitch === prev.fastSwitch &&
         next.desktopUpgrade === prev.desktopUpgrade &&
-        next.concurrency === prev.concurrency
+        next.concurrency === prev.concurrency &&
+        next.tenantLifecycle === prev.tenantLifecycle
       ) {
         return prev;
       }
@@ -513,6 +525,7 @@ export default function App() {
     isFastSwitchOpen,
     isDesktopUpgradeModalOpen,
     hasConcurrencyConflicts,
+    isTenantLifecycleModalOpen,
   ]);
 
   // Global keyboard shortcuts (Ctrl+K, Cmd+K, Ctrl+Z/Cmd+Z, '/')
@@ -562,6 +575,7 @@ export default function App() {
           isFastSwitchOpen ||
           isOnboardingOpen ||
           isDesktopUpgradeModalOpen ||
+          isTenantLifecycleModalOpen ||
           isMobileSidebarOpen ||
           (typeof document !== 'undefined' &&
             (Boolean(document.fullscreenElement) ||
@@ -595,6 +609,7 @@ export default function App() {
     isFastSwitchOpen,
     isOnboardingOpen,
     isDesktopUpgradeModalOpen,
+    isTenantLifecycleModalOpen,
     isMobileSidebarOpen,
     toggleTopBarCollapsed,
     setTopBarCollapsed,
@@ -787,6 +802,7 @@ export default function App() {
       activeRentalRole,
       activeFreelanceRole,
       rbacMatrix: currentRbacMatrix,
+      regionalBranchAssignments,
     }),
     [
       currentUser,
@@ -810,6 +826,7 @@ export default function App() {
       activeRentalRole,
       activeFreelanceRole,
       currentRbacMatrix,
+      regionalBranchAssignments,
     ]
   );
 
@@ -884,6 +901,7 @@ export default function App() {
         isMemberModalOpen ||
         isLeadModalOpen ||
         isFastSwitchOpen ||
+        isTenantLifecycleModalOpen ||
         Boolean(sessionLockState?.isLocked),
       alreadyAutoOpenedThisLaunch: hasAutoOpenedUpgradeRef.current,
       guideMode: guideSnap.mode,
@@ -918,6 +936,7 @@ export default function App() {
     isLeadModalOpen,
     isFastSwitchOpen,
     isDesktopUpgradeModalOpen,
+    isTenantLifecycleModalOpen,
     sessionLockState?.isLocked,
     accountId,
     currentBusinessId,
@@ -2525,6 +2544,13 @@ export default function App() {
         </React.Suspense>
       )}
 
+      {/* In-App Business & Branch Lifecycle Modal */}
+      {(activatedModals.tenantLifecycle || isTenantLifecycleModalOpen) && (
+        <React.Suspense fallback={null}>
+          <TenantLifecycleModal />
+        </React.Suspense>
+      )}
+
       {/* Global Quick Task Modal */}
       {isTasksModuleEnabled(accountId) && <QuickTaskModal />}
 
@@ -2542,6 +2568,7 @@ export default function App() {
           isLeadModalOpen ||
           isFastSwitchOpen ||
           isDesktopUpgradeModalOpen ||
+          isTenantLifecycleModalOpen ||
           hasConcurrencyConflicts
         }
       />

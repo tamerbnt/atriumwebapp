@@ -125,7 +125,7 @@ describe('14 · Binder Liquid Drawer Tabs Physics & Architecture', () => {
       'utf8'
     );
     const otherTabsScreen = fs.readFileSync(
-      path.resolve(process.cwd(), 'src/components/common/bi/BiAnalyticsWorkspace.tsx'),
+      path.resolve(process.cwd(), 'src/components/common/workspace/WorkspaceScreen.tsx'),
       'utf8'
     );
 

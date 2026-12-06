@@ -1,4 +1,4 @@
-import { BusinessCategory, RbacPermissionRule } from '../types/index';
+import { BusinessCategory, RbacPermissionRule, RegionalBranchAssignment } from '../types/index';
 import {
   canAccessStaffScreen,
   getEffectiveUserRole,
@@ -36,6 +36,7 @@ export interface RolePermissionState {
   activeRentalRole?: string;
   activeFreelanceRole?: string;
   rbacMatrix?: RbacPermissionRule[];
+  regionalBranchAssignments?: RegionalBranchAssignment[];
 }
 
 export interface EffectivePermissionContext {
@@ -269,7 +270,15 @@ export function canAccessRoute(
   }
 
   if (targetScreen === 'bi_reports') {
-    return isPhase2_5Enabled() && Boolean(roleDef?.biReportsDefault);
+    if (!isPhase2_5Enabled()) return false;
+    if (roleDef?.biReportsDefault) return true;
+    const staffId = state.currentUser?.id;
+    const hasRegionalAssignments =
+      Boolean(staffId) &&
+      (state.regionalBranchAssignments || []).some(
+        (a) => !a.deletedAt && a.staffId === staffId
+      );
+    return hasRegionalAssignments && roleDef?.biReportsDefault !== false;
   }
 
   if (targetScreen === 'tasks') {

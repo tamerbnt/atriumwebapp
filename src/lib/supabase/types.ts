@@ -164,6 +164,8 @@ export interface Database {
           email?: string | null;
           logo_url: string | null;
           is_active: boolean;
+          archived_at?: string | null;
+          archived_by?: string | null;
           version?: number;
           created_at: string;
           updated_at: string;
@@ -179,6 +181,8 @@ export interface Database {
           email?: string | null;
           logo_url?: string | null;
           is_active?: boolean;
+          archived_at?: string | null;
+          archived_by?: string | null;
           version?: number;
           created_at?: string;
           updated_at?: string;
@@ -197,6 +201,12 @@ export interface Database {
           phone: string | null;
           is_main_branch: boolean;
           is_active: boolean;
+          operational_status?: string | null;
+          ramp_up_until?: string | null;
+          capacity_unit?: string | null;
+          capacity_count?: number | null;
+          archived_at?: string | null;
+          archived_by?: string | null;
           version?: number;
           created_at: string;
           updated_at: string;
@@ -211,6 +221,12 @@ export interface Database {
           phone?: string | null;
           is_main_branch?: boolean;
           is_active?: boolean;
+          operational_status?: string | null;
+          ramp_up_until?: string | null;
+          capacity_unit?: string | null;
+          capacity_count?: number | null;
+          archived_at?: string | null;
+          archived_by?: string | null;
           version?: number;
           created_at?: string;
           updated_at?: string;
@@ -1974,6 +1990,186 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['category_formules']['Insert']>;
         Relationships: [];
       };
+      regional_branch_assignments: {
+        Row: {
+          id: string;
+          account_id: string;
+          staff_id: string;
+          business_id: string;
+          branch_id: string;
+          scope_label: string | null;
+          granted_by_staff_id: string | null;
+          version: number;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          staff_id: string;
+          business_id: string;
+          branch_id: string;
+          scope_label?: string | null;
+          granted_by_staff_id?: string | null;
+          version?: number;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['regional_branch_assignments']['Insert']>;
+        Relationships: [];
+      };
+      bi_daily_branch_snapshots: {
+        Row: {
+          id: string;
+          account_id: string;
+          business_id: string;
+          branch_id: string;
+          day_date: string;
+          kpi_code: string;
+          value_numeric: number;
+          currency_code: string;
+          basis: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          business_id: string;
+          branch_id: string;
+          day_date: string;
+          kpi_code: string;
+          value_numeric?: number;
+          currency_code?: string;
+          basis?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['bi_daily_branch_snapshots']['Insert']>;
+        Relationships: [];
+      };
+      workspace_goals: {
+        Row: {
+          id: string;
+          account_id: string;
+          business_id: string | null;
+          branch_id: string | null;
+          title: string;
+          kpi_code: string | null;
+          target_value: number;
+          current_value: number;
+          unit_type: string;
+          period_label: string;
+          owner_staff_id: string | null;
+          status: string;
+          last_checkin_note: string | null;
+          last_checkin_at: string | null;
+          version: number;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          business_id?: string | null;
+          branch_id?: string | null;
+          title: string;
+          kpi_code?: string | null;
+          target_value?: number;
+          current_value?: number;
+          unit_type?: string;
+          period_label: string;
+          owner_staff_id?: string | null;
+          status?: string;
+          last_checkin_note?: string | null;
+          last_checkin_at?: string | null;
+          version?: number;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['workspace_goals']['Insert']>;
+        Relationships: [];
+      };
+      workspace_alerts: {
+        Row: {
+          id: string;
+          account_id: string;
+          business_id: string;
+          branch_id: string;
+          rule_code: string;
+          severity: string;
+          title: string;
+          metric_value: string | null;
+          status: string;
+          owner_staff_id: string | null;
+          snoozed_until: string | null;
+          resolution_note: string | null;
+          linked_task_id: string | null;
+          version: number;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          business_id: string;
+          branch_id: string;
+          rule_code: string;
+          severity?: string;
+          title: string;
+          metric_value?: string | null;
+          status?: string;
+          owner_staff_id?: string | null;
+          snoozed_until?: string | null;
+          resolution_note?: string | null;
+          linked_task_id?: string | null;
+          version?: number;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['workspace_alerts']['Insert']>;
+        Relationships: [];
+      };
+      workspace_branch_visits: {
+        Row: {
+          id: string;
+          account_id: string;
+          business_id: string;
+          branch_id: string;
+          visitor_staff_id: string | null;
+          visitor_name: string;
+          visit_date: string;
+          audit_score: number | null;
+          summary: string;
+          follow_up_action: string | null;
+          version: number;
+          created_at: string;
+          updated_at: string;
+          deleted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          account_id: string;
+          business_id: string;
+          branch_id: string;
+          visitor_staff_id?: string | null;
+          visitor_name: string;
+          visit_date?: string;
+          audit_score?: number | null;
+          summary: string;
+          follow_up_action?: string | null;
+          version?: number;
+          created_at?: string;
+          updated_at?: string;
+          deleted_at?: string | null;
+        };
+        Update: Partial<Database['public']['Tables']['workspace_branch_visits']['Insert']>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -2154,6 +2350,90 @@ export interface Database {
           p_facility_id?: string | null;
         };
         Returns: Database['public']['Tables']['staff']['Row'][];
+      };
+      can_access_branch: {
+        Args: { p_branch_id: string };
+        Returns: boolean;
+      };
+      create_business_atomic: {
+        Args: {
+          p_account_id: string;
+          p_name: string;
+          p_category: string;
+          p_address?: string | null;
+          p_phone?: string | null;
+          p_main_branch_name?: string | null;
+          p_main_branch_code?: string | null;
+          p_business_id?: string | null;
+          p_branch_id?: string | null;
+        };
+        Returns: Json;
+      };
+      create_branch_atomic: {
+        Args: {
+          p_account_id: string;
+          p_business_id: string;
+          p_name: string;
+          p_code?: string | null;
+          p_address?: string | null;
+          p_phone?: string | null;
+          p_operational_status?: string | null;
+          p_capacity_unit?: string | null;
+          p_capacity_count?: number | null;
+          p_branch_id?: string | null;
+        };
+        Returns: Json;
+      };
+      update_business_details: {
+        Args: {
+          p_account_id: string;
+          p_business_id: string;
+          p_name: string;
+          p_display_name?: string | null;
+          p_address?: string | null;
+          p_phone?: string | null;
+        };
+        Returns: Json;
+      };
+      update_branch_details: {
+        Args: {
+          p_account_id: string;
+          p_branch_id: string;
+          p_name: string;
+          p_code?: string | null;
+          p_address?: string | null;
+          p_phone?: string | null;
+          p_operational_status?: string | null;
+          p_capacity_unit?: string | null;
+          p_capacity_count?: number | null;
+          p_set_main?: boolean | null;
+        };
+        Returns: Json;
+      };
+      inspect_tenant_deletion_impact: {
+        Args: {
+          p_account_id: string;
+          p_entity_type: string;
+          p_entity_id: string;
+        };
+        Returns: Json;
+      };
+      archive_or_delete_tenant_entity: {
+        Args: {
+          p_account_id: string;
+          p_entity_type: string;
+          p_entity_id: string;
+          p_mode: string;
+        };
+        Returns: Json;
+      };
+      restore_tenant_entity: {
+        Args: {
+          p_account_id: string;
+          p_entity_type: string;
+          p_entity_id: string;
+        };
+        Returns: Json;
       };
     };
     Enums: {

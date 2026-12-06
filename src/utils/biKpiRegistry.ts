@@ -21,6 +21,7 @@ import type {
   UnifiedPayment,
   WmsStockLot,
 } from '../types/index';
+export type { BiBranchComparisonRow } from '../types/index';
 import { centimesToDzd, dzdToCentimes } from './money';
 
 const DAY_MS = 86_400_000;

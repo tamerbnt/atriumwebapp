@@ -4627,20 +4627,20 @@ export function captureWorkspaceSnapshotForBranch(branchId: string): WorkspaceBr
       !d.deletedAt &&
       d.branchId === branchId &&
       ['invoice', 'receipt', 'sale'].includes(d.docType) &&
-      d.status !== 'void' &&
-      d.status !== 'cancelled'
+      d.status !== 'Voided' &&
+      d.status !== 'Canceled'
   );
   const branchSales = (globalState.sales || []).filter(
-    (s) => s.facilityId === branchId && s.status !== 'Refunded'
+    (s) => s.facilityId === branchId && s.status !== 'Refunded' && s.status !== 'Voided'
   );
   const revenueCentimes =
     branchDocs.reduce((sum, d) => sum + convertCentimesCurrency(d.totalTtcCentimes || 0, d.currency || currency, currency, d.fxRate), 0) +
-    branchSales.reduce((sum, s) => sum + dzdToCentimes(Number(s.total || 0)), 0);
+    branchSales.reduce((sum, s) => sum + dzdToCentimes(Number(s.totalAmount || 0)), 0);
   const collectionsCentimes =
     (globalState.unifiedPayments || [])
-      .filter((p) => !p.deletedAt && p.branchId === branchId && p.direction === 'inbound' && p.status !== 'bounced' && p.status !== 'void')
+      .filter((p) => !p.deletedAt && p.branchId === branchId && p.direction === 'inflow' && p.status !== 'bounced' && p.status !== 'reversed')
       .reduce((sum, p) => sum + convertCentimesCurrency(p.amountCentimes || 0, p.currency || currency, currency, p.fxRate), 0) +
-    branchSales.reduce((sum, s) => sum + dzdToCentimes(Number(s.total || 0)), 0);
+    branchSales.reduce((sum, s) => sum + dzdToCentimes(Number(s.totalAmount || 0)), 0);
   const receivablesCentimes = branchDocs.reduce(
     (sum, d) => sum + Math.max(0, convertCentimesCurrency(d.balanceDueCentimes || 0, d.currency || currency, currency, d.fxRate)),
     0
@@ -4648,23 +4648,30 @@ export function captureWorkspaceSnapshotForBranch(branchId: string): WorkspaceBr
   const stockValuationCentimes = (globalState.wmsStockLots || [])
     .filter((l) => !l.deletedAt && l.branchId === branchId && l.qtyOnHand > 0)
     .reduce((sum, l) => sum + Math.round(l.qtyOnHand * (l.unitCostCentimes || 0)), 0);
+
+  const nowIso = new Date().toISOString();
   const snapshot: WorkspaceBranchSnapshot = {
     branchId,
     businessId: br.businessId,
     category: biz?.category || 'membership_session',
+    dayDate: nowIso.slice(0, 10),
+    currency,
     revenueCentimes,
     collectionsCentimes,
     receivablesCentimes,
     expensesCentimes: 0,
     stockValuationCentimes,
+    marginPct:
+      revenueCentimes > 0
+        ? Math.round((revenueCentimes / revenueCentimes) * 1000) / 10
+        : 0,
     activeCustomersCount:
       (globalState.crmParties || []).filter((p) => !p.deletedAt && p.businessId === br.businessId && p.branchId === branchId).length ||
       (globalState.members || []).filter((m) => m.facilityId === branchId).length,
-    staffCount: (globalState.staff || []).filter((s) => s.facilityId === branchId && s.status !== 'terminated').length,
     openTasksCount: (globalState.crmFollowUpTasks || []).filter(
       (t) => !t.deletedAt && t.branchId === branchId && t.status !== 'done'
     ).length,
-    syncedAt: new Date().toISOString(),
+    lastSyncedAt: nowIso,
   };
   writeCachedWorkspaceSnapshot(snapshot);
   return snapshot;
@@ -15162,7 +15169,7 @@ function createAtriumActions() {
     const after = captureStoreSlices(['businesses']);
     registerUndoEntry({
       vertical: existing.category,
-      operationType: 'update',
+      operationType: 'edit',
       summary: ul(
         `Updated business: ${updated.name}`,
         `Établissement mis à jour : ${updated.name}`,
@@ -15253,7 +15260,7 @@ function createAtriumActions() {
     const after = captureStoreSlices(['branches']);
     registerUndoEntry({
       vertical: getActiveCategoryForBranch(updated.id),
-      operationType: 'update',
+      operationType: 'edit',
       summary: ul(
         `Updated branch: ${updated.name}`,
         `Succursale mise à jour : ${updated.name}`,
