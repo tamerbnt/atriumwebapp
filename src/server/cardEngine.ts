@@ -12,8 +12,10 @@ import {
   type CardEventRecord,
   type CardEventType,
   type CardLocale,
+  type CardLogoStyle,
   type CardRecord,
   type CardStatus,
+  type CardTypographyPreset,
 } from '../lib/cards';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -136,6 +138,9 @@ export interface IssueCardParams {
   requestKey?: string;
   actorId?: string | null;
   origin?: string;
+  baseLogoStyle?: CardLogoStyle;
+  baseTypography?: CardTypographyPreset;
+  baseUppercase?: boolean;
 }
 
 export function issueOrGetServerCard(params: IssueCardParams): {
@@ -202,6 +207,9 @@ export function issueOrGetServerCard(params: IssueCardParams): {
     activatedAt: nowIso,
     revokedAt: null,
     qrShortUrl: buildCardShortUrl(plainToken, params.origin),
+    baseLogoStyle: params.baseLogoStyle || 'square_mono',
+    baseTypography: params.baseTypography || 'atrium',
+    baseUppercase: params.baseUppercase !== false,
   };
 
   cardStore.set(card.id, card);
@@ -252,6 +260,9 @@ export function updateServerCard(
     validUntil: string | null;
     printBatchId: string | null;
     status: CardStatus;
+    baseLogoStyle: CardLogoStyle;
+    baseTypography: CardTypographyPreset;
+    baseUppercase: boolean;
   }>
 ): CardRecord | null {
   const existing = cardStore.get(cardId);
@@ -293,6 +304,9 @@ export function updateServerCard(
     validUntil: patch.validUntil !== undefined ? patch.validUntil : existing.validUntil,
     printBatchId: patch.printBatchId !== undefined ? patch.printBatchId : existing.printBatchId,
     status: patch.status !== undefined ? patch.status : existing.status,
+    baseLogoStyle: patch.baseLogoStyle !== undefined ? patch.baseLogoStyle : existing.baseLogoStyle,
+    baseTypography: patch.baseTypography !== undefined ? patch.baseTypography : existing.baseTypography,
+    baseUppercase: patch.baseUppercase !== undefined ? patch.baseUppercase : existing.baseUppercase,
   };
 
   cardStore.set(updated.id, updated);
@@ -500,6 +514,9 @@ export function renderCardFragmentOnServer(params: {
     barcodeSvg,
     nfc: { fitted: params.card.nfcFitted },
     locale: params.locale,
+    baseLogoStyle: params.card.baseLogoStyle,
+    baseTypography: params.card.baseTypography,
+    baseUppercase: params.card.baseUppercase,
   });
 
   return result.html;

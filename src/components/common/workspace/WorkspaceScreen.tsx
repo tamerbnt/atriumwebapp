@@ -14,6 +14,7 @@ import {
   Plus,
   Printer,
   ShieldCheck,
+  Sliders,
   Sparkles,
   Target,
   TrendingUp,
@@ -35,6 +36,7 @@ import {
 import type {
   AtriumTask,
   BiDateRangePreset,
+  BiReportSnapshot,
   SupportedLanguage,
   WorkspaceAccountingBasis,
   WorkspaceMode,
@@ -71,6 +73,12 @@ import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransit
 import { AtriumButton } from '../../ui/AtriumButton';
 import { AccessRestrictedView } from '../AccessRestrictedView';
 import { WorkspaceOverviewTab } from './WorkspaceOverviewAndBranchesTabs';
+import {
+  WorkspaceSlideOverInspector,
+  type WorkspaceInspectRequest,
+  type WorkspaceInspectorItem,
+} from './WorkspaceSlideOverInspector';
+import { WorkspaceSwitchConfirmModal } from '../../modals/WorkspaceSwitchConfirmModal';
 
 const loadOverviewAndBranches = () => import('./WorkspaceOverviewAndBranchesTabs');
 const loadOperationsTabs = () => import('./WorkspaceOperationsTabs');
@@ -202,6 +210,7 @@ export const WorkspaceScreen: React.FC = () => {
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       language: s.language,
+      motionTier: s.motionTier,
       businesses: s.businesses || [],
       branches: s.branches || [],
       businessConfigs: s.businessConfigs || {},
@@ -289,6 +298,13 @@ export const WorkspaceScreen: React.FC = () => {
   const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().slice(0, 10));
   const [basis, setBasis] = useState<WorkspaceAccountingBasis>('accrual');
   const [displayCurrency, setDisplayCurrency] = useState<string>('DZD');
+  const [inspectRequest, setInspectRequest] = useState<WorkspaceInspectRequest | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{
+    businessId: string;
+    branchId?: string;
+    screen: string;
+    contextTitle?: string;
+  } | null>(null);
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = (tabTransition.settledTab || activeTab) as WorkspaceTabId;
@@ -612,17 +628,148 @@ export const WorkspaceScreen: React.FC = () => {
   );
 
   const handleDrilldown = useCallback(
-    (businessId: string, branchId: string | undefined, screen: string) => {
-      if (businessId && branchId) {
-        switchFacility(businessId, branchId);
-      } else if (businessId) {
-        switchBusiness(businessId);
+    (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => {
+      const targetBizId = businessId || state.currentBusinessId;
+      const targetBiz = businesses.find((b) => b.id === targetBizId);
+      const targetBranchId = branchId || targetBiz?.defaultBranchId || undefined;
+      const isBusinessChange = Boolean(targetBizId && targetBizId !== state.currentBusinessId);
+      const isBranchChange = Boolean(targetBranchId && targetBranchId !== state.currentBranchId);
+
+      if (isBusinessChange || isBranchChange) {
+        setPendingSwitch({
+          businessId: targetBizId,
+          branchId: targetBranchId,
+          screen: screen || 'home',
+          contextTitle,
+        });
+        return;
       }
+
+      setInspectRequest(null);
       if (screen) {
         setScreen(screen as ActiveScreen);
       }
     },
-    [switchFacility, switchBusiness, setScreen]
+    [state.currentBusinessId, state.currentBranchId, businesses, setScreen]
+  );
+
+  const handleConfirmSwitch = useCallback(() => {
+    if (!pendingSwitch) return;
+    const { businessId, branchId, screen } = pendingSwitch;
+    setPendingSwitch(null);
+    setInspectRequest(null);
+    if (businessId && branchId) {
+      switchFacility(businessId, branchId);
+    } else if (businessId) {
+      switchBusiness(businessId);
+    }
+    if (screen) {
+      setScreen(screen as ActiveScreen);
+    }
+  }, [pendingSwitch, switchFacility, switchBusiness, setScreen]);
+
+  const syncedInspectItems = useMemo<WorkspaceInspectorItem[]>(() => {
+    if (!inspectRequest) return [];
+    const goalsById = new Map(state.workspaceGoals.filter((g) => !g.deletedAt).map((g) => [g.id, g]));
+    const alertsById = new Map(state.workspaceAlerts.filter((a) => !a.deletedAt).map((a) => [a.id, a]));
+    const defsByCode = new Map(state.biDefinitions.map((d) => [d.kpiCode, d]));
+    const evalsByCode = new Map(evaluatedBi.evaluations.map((e) => [e.kpiCode, e]));
+    const reportsById = new Map(state.biSavedReports.map((r) => [r.id, r]));
+    const transfersById = new Map(state.wmsStockTransfers.map((t) => [t.id, t]));
+    const assignmentsById = new Map(state.regionalBranchAssignments.filter((a) => !a.deletedAt).map((a) => [a.id, a]));
+    const approvalsById = new Map(
+      state.platformApprovalRequests.filter((r) => !r.deletedAt && r.status === 'pending').map((r) => [r.id, r])
+    );
+    const tasksById = new Map(scopedTasks.map((t) => [t.id, t]));
+
+    const next: WorkspaceInspectorItem[] = [];
+    for (const item of inspectRequest.items) {
+      if (item.kind === 'goal') {
+        const fresh = goalsById.get(item.goal.id);
+        if (!fresh) continue;
+        next.push({ ...item, goal: fresh });
+      } else if (item.kind === 'alert') {
+        const fresh = alertsById.get(item.alert.id);
+        if (!fresh) continue;
+        next.push({ ...item, alert: fresh });
+      } else if (item.kind === 'kpi') {
+        const freshDef = defsByCode.get(item.definition.kpiCode) || item.definition;
+        next.push({ ...item, definition: freshDef, evaluation: evalsByCode.get(freshDef.kpiCode) });
+      } else if (item.kind === 'report') {
+        const fresh = reportsById.get(item.report.id);
+        if (!fresh) continue;
+        next.push({ ...item, report: fresh });
+      } else if (item.kind === 'transfer') {
+        const fresh = transfersById.get(item.transfer.id);
+        if (!fresh) continue;
+        next.push({ ...item, transfer: fresh });
+      } else if (item.kind === 'regional_assignment') {
+        const fresh = assignmentsById.get(item.assignment.id);
+        if (!fresh) continue;
+        next.push({ ...item, assignment: fresh });
+      } else if (item.kind === 'approval') {
+        const fresh = approvalsById.get(item.approval.id);
+        if (!fresh) continue;
+        next.push({ ...item, approval: fresh });
+      } else if (item.kind === 'task') {
+        const fresh = tasksById.get(item.task.id);
+        next.push(fresh ? { ...item, task: fresh } : item);
+      } else {
+        next.push(item);
+      }
+    }
+    return next;
+  }, [
+    inspectRequest,
+    state.workspaceGoals,
+    state.workspaceAlerts,
+    state.biDefinitions,
+    evaluatedBi.evaluations,
+    state.biSavedReports,
+    state.wmsStockTransfers,
+    state.regionalBranchAssignments,
+    state.platformApprovalRequests,
+    scopedTasks,
+  ]);
+
+  const activeInspectItem = useMemo(
+    () =>
+      inspectRequest
+        ? syncedInspectItems.find((it) => it.id === inspectRequest.activeId) ?? null
+        : null,
+    [inspectRequest, syncedInspectItems]
+  );
+
+  const openItemId = activeInspectItem ? activeInspectItem.id : null;
+
+  const handleDownloadSnapshotHtml = useCallback(
+    (snap: BiReportSnapshot) => {
+      const html = buildBiReportPrintHtml({
+        businessName: state.currentBusiness?.displayName || state.currentBusiness?.name || 'Atrium ERP',
+        reportTitle: snap.title,
+        bounds: {
+          periodStart: snap.periodStart,
+          periodEnd: snap.periodEnd,
+          previousPeriodStart: snap.previousPeriodStart,
+          previousPeriodEnd: snap.previousPeriodEnd,
+          startMs: Date.parse(snap.periodStart),
+          endMs: Date.parse(snap.periodEnd),
+          prevStartMs: Date.parse(snap.previousPeriodStart),
+          prevEndMs: Date.parse(snap.previousPeriodEnd),
+        },
+        evaluations: evaluatedBi.evaluations.map((ev) => ({
+          ...ev,
+          currentValue: snap.metricsJson[ev.kpiCode] ?? ev.currentValue,
+        })),
+        agingBuckets: snap.agingBucketsJson.length > 0 ? snap.agingBucketsJson : evaluatedBi.agingBuckets,
+        branchComparison:
+          snap.branchBreakdownJson.length > 0 ? snap.branchBreakdownJson : evaluatedBi.branchComparison,
+        printTemplate: activePrintTemplate,
+        language,
+      });
+      triggerClientDownload(html, 'text/html;charset=utf-8', `atrium-workspace-${snap.id}.html`);
+    },
+    [state.currentBusiness, evaluatedBi, activePrintTemplate, language]
   );
 
   const handleExportCsv = useCallback(() => {
@@ -898,6 +1045,26 @@ export const WorkspaceScreen: React.FC = () => {
         data-sq-border="solid"
         className="relative bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
       >
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              data-sq="tile"
+              className="w-8 h-8 bg-[var(--tile)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+            >
+              <Sliders size={16} />
+            </div>
+            <h2 className="t-pod dark:font-medium text-[var(--ink)] truncate">
+              {wtxt(language, 'Scope, Period & Sections', 'Périmètre, Période & Sections', 'النطاق والفترة والأقسام')}
+            </h2>
+            <span className="h-[var(--badge-h,22px)] px-2.5 rounded-full t-small font-semibold inline-flex items-center bg-[var(--atr-hl)] text-[var(--brand-text)] shrink-0">
+              {modeBadgeLabel[modeInfo.effectiveMode]}
+            </span>
+          </div>
+          <span className="t-small text-[var(--muted)] tabular-nums shrink-0">
+            {displayCurrency} · {basis === 'cash' ? wtxt(language, 'Cash', 'Trésorerie', 'نقدي') : wtxt(language, 'Accrual', 'Engagement', 'استحقاق')}
+          </span>
+        </div>
+
         <div
           data-sq="card"
           data-sq-border="solid"
@@ -929,16 +1096,16 @@ export const WorkspaceScreen: React.FC = () => {
                     aria-label="Custom period start"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="h-8 px-2.5 text-xs bg-[var(--tile)] border border-[var(--line)] text-[var(--ink)] tabular-nums"
+                    className="h-8 px-2.5 t-small bg-[var(--tile)] border border-[var(--line)] text-[var(--ink)] tabular-nums"
                   />
-                  <span className="text-xs text-[var(--muted)]">→</span>
+                  <span className="t-small text-[var(--muted)]">→</span>
                   <input
                     type="date"
                     data-sq="ctl-sm"
                     aria-label="Custom period end"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="h-8 px-2.5 text-xs bg-[var(--tile)] border border-[var(--line)] text-[var(--ink)] tabular-nums"
+                    className="h-8 px-2.5 t-small bg-[var(--tile)] border border-[var(--line)] text-[var(--ink)] tabular-nums"
                   />
                 </div>
               )}
@@ -1068,6 +1235,8 @@ export const WorkspaceScreen: React.FC = () => {
                 openAlerts={effectiveOpenAlerts}
                 tasks={scopedTasks}
                 isOwnerOrExecutive={authScope.isOwnerOrExecutive}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
                 onAddBranch={(bizId) =>
                   openTenantLifecycleModal({ mode: 'create_branch', businessId: bizId })
@@ -1084,6 +1253,8 @@ export const WorkspaceScreen: React.FC = () => {
                 businesses={portfolio.scopedBusinesses}
                 branches={portfolio.scopedBranches}
                 isOwnerOrExecutive={authScope.isOwnerOrExecutive}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
                 onOpenLifecycleModal={(params) => openTenantLifecycleModal(params)}
                 onLogVisit={() => setActiveTab('control')}
@@ -1102,6 +1273,8 @@ export const WorkspaceScreen: React.FC = () => {
                 staff={state.staff}
                 displayCurrency={displayCurrency}
                 businessCurrencies={businessCurrencies}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
               />
             )}
@@ -1116,6 +1289,8 @@ export const WorkspaceScreen: React.FC = () => {
                 sales={state.sales}
                 displayCurrency={displayCurrency}
                 businessCurrencies={businessCurrencies}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
               />
             )}
@@ -1131,6 +1306,9 @@ export const WorkspaceScreen: React.FC = () => {
                 purchaseDocs={state.purchaseDocs}
                 displayCurrency={displayCurrency}
                 businessCurrencies={businessCurrencies}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
+                onDrilldown={handleDrilldown}
               />
             )}
 
@@ -1144,6 +1322,8 @@ export const WorkspaceScreen: React.FC = () => {
                 wmsStockLots={state.wmsStockLots}
                 wmsStockTransfers={state.wmsStockTransfers}
                 displayCurrency={displayCurrency}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onCreateInterBranchTransfer={(p) => {
                   createInterBranchStockTransfer(p);
                   showToast({
@@ -1166,6 +1346,8 @@ export const WorkspaceScreen: React.FC = () => {
                 allowedBranchIds={authScope.allowedBranchIds}
                 staff={state.staff}
                 payrollRuns={state.payrollRuns}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
               />
             )}
@@ -1179,6 +1361,8 @@ export const WorkspaceScreen: React.FC = () => {
                 allowedBranchIds={authScope.allowedBranchIds}
                 staff={state.staff}
                 crmFollowUpTasks={state.crmFollowUpTasks}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
               />
             )}
@@ -1190,6 +1374,8 @@ export const WorkspaceScreen: React.FC = () => {
                 branches={portfolio.scopedBranches}
                 allowedBranchIds={authScope.allowedBranchIds}
                 leads={state.leads}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onDrilldown={handleDrilldown}
               />
             )}
@@ -1200,6 +1386,8 @@ export const WorkspaceScreen: React.FC = () => {
                 scopedBusinesses={portfolio.scopedBusinesses}
                 branches={portfolio.scopedBranches}
                 workspaceGoals={state.workspaceGoals}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onUpsertGoal={(input) => upsertWorkspaceGoal(input)}
                 onDeleteGoal={(goalId) => deleteWorkspaceGoal(goalId)}
               />
@@ -1214,6 +1402,8 @@ export const WorkspaceScreen: React.FC = () => {
                 workspaceAlerts={state.workspaceAlerts}
                 products={state.products}
                 unifiedDocuments={state.unifiedDocuments}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onUpsertAlert={(input) => upsertWorkspaceAlert(input)}
                 onUpdateAlertStatus={(id, status, note) =>
                   updateWorkspaceAlertStatus(id, status, note)
@@ -1233,6 +1423,8 @@ export const WorkspaceScreen: React.FC = () => {
                 agingBuckets={evaluatedBi.agingBuckets}
                 branchComparison={evaluatedBi.branchComparison}
                 activePrintTemplate={activePrintTemplate}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onExportCsv={handleExportCsv}
                 onGenerateSnapshotAndA4={handleGenerateSnapshotAndA4}
                 onUpsertKpiTarget={(kpiCode, targetValue) =>
@@ -1252,6 +1444,8 @@ export const WorkspaceScreen: React.FC = () => {
                 regionalBranchAssignments={state.regionalBranchAssignments}
                 platformApprovalRequests={state.platformApprovalRequests}
                 workspaceBranchVisits={state.workspaceBranchVisits}
+                openItemId={openItemId}
+                onInspectItem={setInspectRequest}
                 onUpsertRegionalAssignment={(input) => upsertRegionalBranchAssignment(input)}
                 onRemoveRegionalAssignment={(id) => removeRegionalBranchAssignment(id)}
                 onDecideApproval={(input) => decidePlatformApprovalRequest(input)}
@@ -1272,6 +1466,77 @@ export const WorkspaceScreen: React.FC = () => {
           </>
         )}
       </TabTransitionPanel>
+
+      <WorkspaceSlideOverInspector
+        isOpen={Boolean(activeInspectItem)}
+        item={activeInspectItem}
+        allItems={syncedInspectItems}
+        openerElement={inspectRequest?.opener}
+        language={language}
+        displayCurrency={displayCurrency}
+        isOwnerOrExecutive={authScope.isOwnerOrExecutive}
+        onClose={() => setInspectRequest(null)}
+        onSelectItem={(next) =>
+          setInspectRequest((prev) => (prev ? { ...prev, activeId: next.id } : null))
+        }
+        onRequestSwitch={handleDrilldown}
+        onOpenLifecycleModal={(opts) => {
+          if (opts.isOpen && opts.mode) {
+            openTenantLifecycleModal({
+              mode: opts.mode,
+              businessId: opts.businessId,
+              branchId: opts.branchId,
+              entityType: opts.entityType,
+            });
+          }
+        }}
+        onLogVisitTab={() => {
+          setInspectRequest(null);
+          setActiveTab('control');
+        }}
+        onTransitionTransfer={(transferId, action) =>
+          transitionWmsStockTransfer(transferId, action)
+        }
+        onUpsertAlert={(input) => upsertWorkspaceAlert(input)}
+        onUpdateAlertStatus={(alertId, status, note) =>
+          updateWorkspaceAlertStatus(alertId, status, note)
+        }
+        onUpsertGoal={(input) => upsertWorkspaceGoal(input)}
+        onDeleteGoal={(goalId) => deleteWorkspaceGoal(goalId)}
+        onGenerateSnapshotAndA4={handleGenerateSnapshotAndA4}
+        onDownloadSnapshotHtml={handleDownloadSnapshotHtml}
+        onDeleteScheduledReport={(reportId) => deleteBiSavedReport(reportId)}
+        onUpsertKpiTarget={(kpiCode, targetValue) =>
+          upsertBiKpiDefinition({ kpiCode, targetValue })
+        }
+        onRemoveRegionalAssignment={(id) => removeRegionalBranchAssignment(id)}
+        onDecideApproval={(input) => decidePlatformApprovalRequest(input)}
+      />
+
+      <WorkspaceSwitchConfirmModal
+        isOpen={Boolean(pendingSwitch)}
+        onClose={() => setPendingSwitch(null)}
+        onConfirm={handleConfirmSwitch}
+        language={language}
+        motionTier={state.motionTier}
+        fromBusiness={state.currentBusiness}
+        fromBranch={branches.find((b) => b.id === state.currentBranchId) || null}
+        targetBusiness={
+          pendingSwitch
+            ? businesses.find((b) => b.id === pendingSwitch.businessId) || state.currentBusiness
+            : null
+        }
+        targetBranch={
+          pendingSwitch?.branchId
+            ? branches.find((b) => b.id === pendingSwitch.branchId) || null
+            : null
+        }
+        targetScreen={pendingSwitch?.screen}
+        contextTitle={pendingSwitch?.contextTitle}
+        targetCurrency={
+          pendingSwitch ? businessCurrencies[pendingSwitch.businessId] : displayCurrency
+        }
+      />
     </div>
   );
 };

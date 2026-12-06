@@ -8,6 +8,7 @@ import {
 } from '@zxing/library';
 import {
   ARTBOARD_BRAND_SWATCHES,
+  CARD_TEMPLATE_ASSETS,
   CARD_TEMPLATE_REGISTRY,
   DEFAULT_ATRIUM_BRAND_HEX,
   computeCanonicalSlotBoxes,
@@ -17,11 +18,14 @@ import {
   generateCardQrSvg,
   getSuggestedTemplateForVertical,
   inspectLogoMagicBytes,
+  listCardTemplates,
   normalizeCardNumber,
   renderCard,
   resolveBrandColorForTemplate,
   sanitizeLogoSvg,
+  type CardLogoStyle,
 } from '../index';
+import { buildStandaloneCardSvgDocument } from '../cardExporter';
 import {
   deriveCardPlainToken,
   hashCardPlainToken,
@@ -85,21 +89,34 @@ function rasterizeCode128SvgToLuminance(svg: string, scaleX = 4, height = 64): R
 }
 
 describe('Atrium Branded Client Cards — Quality Gates', () => {
-  it('registers all 32 immutable templates (16 Series 1 + 16 Series 2) with valid vertical suggestions', () => {
-    expect(CARD_TEMPLATE_REGISTRY).toHaveLength(32);
-    const s1 = CARD_TEMPLATE_REGISTRY.filter((t) => t.series === 1);
-    const s2 = CARD_TEMPLATE_REGISTRY.filter((t) => t.series === 2);
-    expect(s1).toHaveLength(16);
-    expect(s2).toHaveLength(16);
+  it('registers all 80 immutable templates (5 series × 16) with unique keys, SVG defs integrity, and vertical suggestions', () => {
+    expect(CARD_TEMPLATE_REGISTRY).toHaveLength(80);
+    for (const series of [0, 1, 2, 3, 4] as const) {
+      expect(listCardTemplates(series)).toHaveLength(16);
+    }
 
     const uniqueKeys = new Set(CARD_TEMPLATE_REGISTRY.map((t) => t.key));
-    expect(uniqueKeys.size).toBe(32);
+    expect(uniqueKeys.size).toBe(80);
+
+    const nonBaseCss = CARD_TEMPLATE_REGISTRY.filter((t) => t.series > 0).map((t) => t.cssClass);
+    expect(new Set(nonBaseCss).size).toBe(64);
 
     for (const tpl of CARD_TEMPLATE_REGISTRY) {
       expect(tpl.version).toBe(1);
       expect(tpl.finish).toBe('print');
       expect(tpl.nameFr.length).toBeGreaterThan(2);
       expect(tpl.nameAr.length).toBeGreaterThan(2);
+      if (tpl.series === 0) {
+        expect(tpl.baseLayout).toBeDefined();
+        expect(tpl.baseSurface).toBeDefined();
+        expect(tpl.cssClass).toBe(`k-b-${tpl.baseLayout} k-s-${tpl.baseSurface}`);
+      }
+      const asset = CARD_TEMPLATE_ASSETS[tpl.key];
+      expect(asset, `Missing CARD_TEMPLATE_ASSETS for ${tpl.key}`).toBeDefined();
+      const urlMatches = [...asset.ornInner.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]);
+      for (const refId of urlMatches) {
+        expect(asset.defIds, `Missing defId '${refId}' in TEMPLATE_ASSETS['${tpl.key}']`).toContain(refId);
+      }
     }
 
     expect(getSuggestedTemplateForVertical('legal_accounting').key).toBe('s1-goth');
@@ -107,7 +124,7 @@ describe('Atrium Branded Client Cards — Quality Gates', () => {
     expect(getSuggestedTemplateForVertical('unknown_custom_vertical').series).toBe(1);
   });
 
-  it('renders all 32 templates front & back with complete data-slot markers, locked Atrium mark, and zero sample leakage', () => {
+  it('renders all 80 templates front & back with complete data-slot markers, locked Atrium mark, and zero sample leakage', () => {
     const qrSvg = generateCardQrSvg('https://atrium.dz/c/N7R4K9P2Q8X3M5W6T9Z2B4C7D8');
     const barcodeSvg = generateCardBarcodeSvg('613001002003');
 
@@ -173,13 +190,16 @@ describe('Atrium Branded Client Cards — Quality Gates', () => {
       for (const slot of backSlots) {
         expect(back.html).toContain(slot);
       }
+      if (tpl.key === 's4-ter') {
+        expect(front.html).toContain('data-slot="cli"');
+      }
       expect(back.html).toContain('6130 0100 2003');
       expect(back.html).toContain('14 Rue Didouche, Alger');
       expect(back.html).toContain('by Atrium');
     }
   });
 
-  it('passes bounding-box collision & 4mm safe-zone geometry for all 32 templates in LTR & Arabic RTL', () => {
+  it('passes bounding-box collision & 4mm safe-zone geometry for all 80 templates and all 6 Series 0 logo modes in LTR & RTL', () => {
     for (const tpl of CARD_TEMPLATE_REGISTRY) {
       for (const side of ['front', 'back'] as const) {
         for (const isRtl of [false, true]) {
@@ -212,6 +232,50 @@ describe('Atrium Branded Client Cards — Quality Gates', () => {
               expect(
                 intersects,
                 `Overlap on ${tpl.key} (${side}, rtl=${isRtl}) between ${a.slot} and ${b.slot}`
+              ).toBe(false);
+            }
+          }
+        }
+      }
+    }
+
+    const logoModes: CardLogoStyle[] = [
+      'square_mono',
+      'round_color',
+      'wide_mono',
+      'tall_color',
+      'wide_color',
+      'none',
+    ];
+    for (const tpl of listCardTemplates(0)) {
+      for (const logoStyle of logoModes) {
+        for (const isRtl of [false, true]) {
+          const boxes = computeCanonicalSlotBoxes({
+            templateKey: tpl.key,
+            side: 'front',
+            isRtl,
+            logoStyle,
+          });
+          for (const box of boxes) {
+            if (!box.lockedEdgeExempt) {
+              expect(box.x).toBeGreaterThanOrEqual(14);
+              expect(box.y).toBeGreaterThanOrEqual(14);
+              expect(box.x + box.width).toBeLessThanOrEqual(282);
+              expect(box.y + box.height).toBeLessThanOrEqual(173);
+            }
+          }
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i];
+              const b = boxes[j];
+              const intersects =
+                a.x < b.x + b.width &&
+                a.x + a.width > b.x &&
+                a.y < b.y + b.height &&
+                a.y + a.height > b.y;
+              expect(
+                intersects,
+                `Overlap on ${tpl.key} (logo=${logoStyle}, rtl=${isRtl}) between ${a.slot} and ${b.slot}`
               ).toBe(false);
             }
           }
@@ -397,5 +461,80 @@ describe('Atrium Branded Client Cards — Quality Gates', () => {
     });
     expect(revokedScan.valid).toBe(false);
     expect(revokedScan.status).toBe('revoked');
+  });
+
+  it('applies Series 0 logo modes, typography presets, Arabic RTL override, and full-bleed SVG brand backgrounds', () => {
+    const qrSvg = generateCardQrSvg('https://atrium.dz/c/BASECARDTEST1234567890ABCD');
+    const baseRtl = renderCard({
+      templateKey: 'base-her-cou',
+      side: 'front',
+      brandHex: '#E8643F',
+      businessName: 'Studio Atlas',
+      clientName: 'Lina Meziane',
+      clientNumber: '613111222333',
+      kindLabel: 'CARTE MEMBRE',
+      qrSvg,
+      nfc: { fitted: true },
+      locale: 'fr',
+      baseLogoStyle: 'wide_color',
+      baseTypography: 'arabic_rtl',
+      baseUppercase: false,
+      instanceId: 's0_custom',
+    });
+
+    expect(baseRtl.isRtl).toBe(true);
+    expect(baseRtl.html).toContain('dir="rtl"');
+    expect(baseRtl.html).toContain('data-logo-style="wide_color"');
+    expect(baseRtl.html).toContain('data-typo="arabic_rtl"');
+    expect(baseRtl.html).toContain('data-upper="0"');
+
+    const couSvg = buildStandaloneCardSvgDocument(
+      {
+        templateKey: 'base-cla-cou',
+        side: 'front',
+        brandHex: '#E8643F',
+        businessName: 'Atrium Base',
+        clientName: 'Amira Cherif',
+        clientNumber: '613001002003',
+        kindLabel: 'CARTE CLIENT',
+        qrSvg,
+        nfc: { fitted: true },
+        locale: 'fr',
+      },
+      { withBleed: true }
+    );
+    expect(couSvg).toContain('background: #E8643F');
+
+    const papSvg = buildStandaloneCardSvgDocument(
+      {
+        templateKey: 's3-pap',
+        side: 'front',
+        brandHex: '#1F6F5C',
+        businessName: 'Papier Atelier',
+        clientName: 'Amira Cherif',
+        clientNumber: '613001002003',
+        kindLabel: 'CARTE CLIENT',
+        qrSvg,
+        nfc: { fitted: true },
+        locale: 'fr',
+      },
+      { withBleed: true }
+    );
+    expect(papSvg).toContain('background: #1F6F5C');
+
+    const baseIssued = issueOrGetServerCard({
+      tenantId: 'tenant_s0',
+      businessId: 'biz_s0',
+      clientId: 'cli_s0',
+      clientName: 'Lina Meziane',
+      templateKey: 'base-ban-duo',
+      brandHex: '#2563EB',
+      baseLogoStyle: 'tall_color',
+      baseTypography: 'slab',
+      baseUppercase: false,
+    });
+    expect(baseIssued.card.baseLogoStyle).toBe('tall_color');
+    expect(baseIssued.card.baseTypography).toBe('slab');
+    expect(baseIssued.card.baseUppercase).toBe(false);
   });
 });

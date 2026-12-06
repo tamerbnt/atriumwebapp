@@ -1,4 +1,23 @@
-export type CardSeries = 1 | 2;
+export type CardSeries = 0 | 1 | 2 | 3 | 4;
+
+export type CardBaseLayout = 'cla' | 'ban' | 'tra' | 'her';
+
+export type CardBaseSurface = 'cla' | 'som' | 'cou' | 'duo';
+
+export type CardLogoStyle =
+  | 'square_mono'
+  | 'round_color'
+  | 'wide_mono'
+  | 'tall_color'
+  | 'wide_color'
+  | 'none';
+
+export type CardTypographyPreset =
+  | 'atrium'
+  | 'serif'
+  | 'geometric'
+  | 'slab'
+  | 'arabic_rtl';
 
 export type CardFinish = 'print' | 'foil';
 
@@ -7,8 +26,8 @@ export type CardBrandBehavior = 'accent' | 'surface' | 'material';
 export type CardContrastTarget = 'lines' | 'text';
 
 export interface CardTemplateDefinition {
-  key: string; // 's1-roman', 's2-egy'
-  cssClass: string; // 'k-roman', 'k-egy'
+  key: string; // 'base-cla-cla', 's1-roman', 's2-egy', 's3-ama', 's4-cun'
+  cssClass: string; // 'k-b-cla k-s-cla', 'k-roman', 'k-s4neo', 'k-marb'
   series: CardSeries;
   order: number; // 1..16 within series
   name: string;
@@ -28,6 +47,8 @@ export interface CardTemplateDefinition {
   defaultSampleKind: string;
   defaultSampleBusinessName: string;
   defaultFor?: string[]; // vertical keys
+  baseLayout?: CardBaseLayout;
+  baseSurface?: CardBaseSurface;
 }
 
 export type CardLocale = 'fr' | 'ar' | 'en';
@@ -56,6 +77,9 @@ export interface CardRenderInput {
   showGuides?: boolean;
   showBleed?: boolean;
   instanceId?: string;
+  baseLogoStyle?: CardLogoStyle;
+  baseTypography?: CardTypographyPreset;
+  baseUppercase?: boolean;
 }
 
 export interface CardRenderResult {
@@ -118,6 +142,9 @@ export interface CardRecord {
   logoUrl?: string | null;
   logoHasTransparency?: boolean;
   logoEngraved?: boolean;
+  baseLogoStyle?: CardLogoStyle;
+  baseTypography?: CardTypographyPreset;
+  baseUppercase?: boolean;
   displayName: string;
   kindLabel?: string;
   cardNumber: string; // 12 numeric digits
@@ -159,6 +186,9 @@ export interface TenantCardBrandingConfig {
   logoAssetId?: string;
   logoHasTransparency?: boolean;
   logoEngraved?: boolean;
+  baseLogoStyle?: CardLogoStyle;
+  baseTypography?: CardTypographyPreset;
+  baseUppercase?: boolean;
   displayName: string;
   returnAddress?: string;
   returnPhone?: string;
@@ -177,7 +207,8 @@ export type CardSlotId =
   | 'atrium-signature'
   | 'barcode'
   | 'nfc-hint'
-  | 'return-info';
+  | 'return-info'
+  | 'cli';
 
 export interface CardSlotBox {
   slot: CardSlotId;

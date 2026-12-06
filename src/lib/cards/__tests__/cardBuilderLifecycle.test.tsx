@@ -34,7 +34,7 @@ describe('Atrium Client Cards — React StrictMode & UI Integration Lifecycle', 
     expect(login.success).toBe(true);
   });
 
-  it('renders CardCanvasPreview cleanly under React.StrictMode across all 32 templates (front & back)', () => {
+  it('renders CardCanvasPreview cleanly under React.StrictMode across all 80 templates (front & back)', () => {
     for (const tpl of CARD_TEMPLATE_REGISTRY) {
       const html = renderToStaticMarkup(
         <React.StrictMode>
@@ -48,6 +48,9 @@ describe('Atrium Client Cards — React StrictMode & UI Integration Lifecycle', 
               cardNumber="613001002003"
               qrPayload="https://atrium.dz/c/STRICTTEST1234567890ABCD"
               locale="fr"
+              baseLogoStyle={tpl.series === 0 ? 'round_color' : undefined}
+              baseTypography={tpl.series === 0 ? 'geometric' : undefined}
+              baseUppercase={tpl.series === 0 ? false : undefined}
               lazy={false}
               instanceId={`strict_${tpl.key}_f`}
             />
@@ -60,6 +63,9 @@ describe('Atrium Client Cards — React StrictMode & UI Integration Lifecycle', 
               cardNumber="613001002003"
               qrPayload="https://atrium.dz/c/STRICTTEST1234567890ABCD"
               locale="fr"
+              baseLogoStyle={tpl.series === 0 ? 'round_color' : undefined}
+              baseTypography={tpl.series === 0 ? 'geometric' : undefined}
+              baseUppercase={tpl.series === 0 ? false : undefined}
               lazy={false}
               instanceId={`strict_${tpl.key}_b`}
             />
@@ -73,13 +79,24 @@ describe('Atrium Client Cards — React StrictMode & UI Integration Lifecycle', 
     }
   });
 
-  it('renders CardBrandingDefaultsPod inside Settings without errors and includes 32 templates + color controls', () => {
+  it('renders CardBrandingDefaultsPod inside Settings with all 5 series tabs, 80 templates copy, and Series 0 controls', () => {
+    atriumActions.updateBusinessCardBranding({
+      defaultTemplateKey: 'base-cla-cla',
+      baseLogoStyle: 'wide_color',
+      baseTypography: 'serif',
+      baseUppercase: false,
+    });
     const html = renderToStaticMarkup(
       <React.StrictMode>
         <CardBrandingDefaultsPod canEdit={true} />
       </React.StrictMode>
     );
+    expect(html).toContain('80 Modèles');
+    expect(html).toContain('0 · Base');
     expect(html).toContain('Série 1');
+    expect(html).toContain('Série 3');
+    expect(html).toContain('Série 4');
+    expect(html).toContain('Options Cartes de Base');
     expect(html).toContain('Texte sur la couleur');
     expect(html).toContain('by Atrium');
   });

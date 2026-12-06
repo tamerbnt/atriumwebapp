@@ -884,7 +884,9 @@ import {
   resolveBrandColorForTemplate,
   type CardEventRecord,
   type CardEventType,
+  type CardLogoStyle,
   type CardRecord,
+  type CardTypographyPreset,
   type TenantCardBrandingConfig,
 } from '../lib/cards';
 
@@ -3124,6 +3126,9 @@ export function selectCurrentCardBrandingFromState(state: AppState): TenantCardB
     returnPhone: saved?.returnPhone ?? biz.phone ?? '',
     savedPalettes: Array.isArray(saved?.savedPalettes) ? saved!.savedPalettes : [],
     proofAcknowledgedAt: saved?.proofAcknowledgedAt,
+    baseLogoStyle: saved?.baseLogoStyle || 'square_mono',
+    baseTypography: saved?.baseTypography || 'atrium',
+    baseUppercase: saved?.baseUppercase !== false,
   };
 }
 
@@ -22303,7 +22308,7 @@ function createAtriumActions() {
   };
 
   // =========================================================================
-  // ATRIUM 32-TEMPLATE BRANDED CLIENT CARDS (BRANDING, ISSUANCE, REVOKE/REISSUE)
+  // ATRIUM 80-TEMPLATE BRANDED CLIENT CARDS (BRANDING, ISSUANCE, REVOKE/REISSUE)
   // =========================================================================
   const updateBusinessCardBranding = (
     patch: Partial<TenantCardBrandingConfig>
@@ -22382,6 +22387,9 @@ function createAtriumActions() {
     nfcFitted?: boolean;
     validUntil?: string | null;
     requestKey?: string;
+    baseLogoStyle?: CardLogoStyle;
+    baseTypography?: CardTypographyPreset;
+    baseUppercase?: boolean;
   }): Promise<CardRecord> => {
     const ctx = resolveUnifiedContext();
     const branding = selectCurrentCardBrandingFromState(globalState);
@@ -22417,6 +22425,9 @@ function createAtriumActions() {
           nfcFitted: Boolean(input.nfcFitted || input.nfcUid),
           validUntil: input.validUntil || null,
           requestKey: input.requestKey,
+          baseLogoStyle: input.baseLogoStyle ?? branding.baseLogoStyle ?? 'square_mono',
+          baseTypography: input.baseTypography ?? branding.baseTypography ?? 'atrium',
+          baseUppercase: (input.baseUppercase ?? branding.baseUppercase) !== false,
         }),
       });
       if (res.ok) {
@@ -22466,6 +22477,9 @@ function createAtriumActions() {
       activatedAt: serverCard?.activatedAt || nowIso,
       revokedAt: null,
       qrShortUrl: resolvedShortUrl,
+      baseLogoStyle: input.baseLogoStyle ?? branding.baseLogoStyle ?? 'square_mono',
+      baseTypography: input.baseTypography ?? branding.baseTypography ?? 'atrium',
+      baseUppercase: (input.baseUppercase ?? branding.baseUppercase) !== false,
     };
 
     globalState = {
@@ -22551,6 +22565,9 @@ function createAtriumActions() {
       nfcNdefWrittenAt: string | null;
       validUntil: string | null;
       status: CardRecord['status'];
+      baseLogoStyle: CardLogoStyle;
+      baseTypography: CardTypographyPreset;
+      baseUppercase: boolean;
     }>
   ): CardRecord | null => {
     const existing = (globalState.clientCards || []).find((c) => c.id === cardId);

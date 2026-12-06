@@ -39,8 +39,11 @@ import {
   processUploadedLogoFile,
   resolveBrandColorForTemplate,
   type CardLocale,
+  type CardLogoStyle,
   type CardRecord,
   type CardRenderInput,
+  type CardSeries,
+  type CardTypographyPreset,
 } from '../../../lib/cards';
 import {
   buildStandaloneCardSvgDocument,
@@ -174,7 +177,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
   const [templateKey, setTemplateKey] = useState<string>(
     () => activeCard?.templateKey || branding.defaultTemplateKey || suggestedTpl.key
   );
-  const [seriesTab, setSeriesTab] = useState<1 | 2>(
+  const [seriesTab, setSeriesTab] = useState<CardSeries>(
     () => getCardTemplateByKey(activeCard?.templateKey || branding.defaultTemplateKey || suggestedTpl.key).series
   );
   const [brandHex, setBrandHex] = useState<string>(
@@ -201,6 +204,15 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
   const [logoEngraved, setLogoEngraved] = useState<boolean>(
     () => Boolean(activeCard?.logoEngraved ?? branding.logoEngraved)
   );
+  const [baseLogoStyle, setBaseLogoStyle] = useState<CardLogoStyle>(
+    () => activeCard?.baseLogoStyle || branding.baseLogoStyle || 'square_mono'
+  );
+  const [baseTypography, setBaseTypography] = useState<CardTypographyPreset>(
+    () => activeCard?.baseTypography || branding.baseTypography || 'atrium'
+  );
+  const [baseUppercase, setBaseUppercase] = useState<boolean>(
+    () => (activeCard?.baseUppercase ?? branding.baseUppercase) !== false
+  );
   const [logoError, setLogoError] = useState<string | null>(null);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
 
@@ -222,6 +234,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
     setLogoUrl(activeCard?.logoUrl ?? branding.logoUrl ?? '');
     setLogoHasTransparency(Boolean(activeCard?.logoHasTransparency ?? branding.logoHasTransparency));
     setLogoEngraved(Boolean(activeCard?.logoEngraved ?? branding.logoEngraved));
+    setBaseLogoStyle(activeCard?.baseLogoStyle || branding.baseLogoStyle || 'square_mono');
+    setBaseTypography(activeCard?.baseTypography || branding.baseTypography || 'atrium');
+    setBaseUppercase((activeCard?.baseUppercase ?? branding.baseUppercase) !== false);
     setIncludeFoilMask(false);
   }, [activeCard, branding, subject, suggestedTpl.key]);
 
@@ -291,7 +306,10 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
     [activeCard, clientCardEvents]
   );
 
-  const effectiveLocale: CardLocale = rtlPreview ? 'ar' : locale;
+  const effectiveLocale: CardLocale =
+    rtlPreview || (activeTemplate.series === 0 && baseTypography === 'arabic_rtl')
+      ? 'ar'
+      : locale;
 
   const buildRenderInput = useCallback(
     (side: 'front' | 'back'): CardRenderInput => {
@@ -320,6 +338,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         barcodeSvg,
         nfc: { fitted: Boolean(activeCard?.nfcFitted ?? (activeNfc || activeRfid || true)) },
         locale: effectiveLocale,
+        baseLogoStyle,
+        baseTypography,
+        baseUppercase,
       };
     },
     [
@@ -341,6 +362,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       activeNfc,
       activeRfid,
       effectiveLocale,
+      baseLogoStyle,
+      baseTypography,
+      baseUppercase,
     ]
   );
 
@@ -398,6 +422,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
           nfcUid: activeNfc || activeRfid || null,
           nfcFitted: Boolean(activeNfc || activeRfid || true),
           validUntil: validUntil || null,
+          baseLogoStyle,
+          baseTypography,
+          baseUppercase,
         });
         if (onBindCredential && created.qrShortUrl) {
           await onBindCredential({
@@ -419,6 +446,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
           displayName,
           kindLabel,
           validUntil: validUntil || null,
+          baseLogoStyle,
+          baseTypography,
+          baseUppercase,
         });
         showToast(L('Card design updated', 'Carte mise à jour', 'تم تحديث البطاقة'));
       }
@@ -435,6 +465,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       logoUrl: logoUrl || undefined,
       logoHasTransparency,
       logoEngraved,
+      baseLogoStyle,
+      baseTypography,
+      baseUppercase,
       proofAcknowledgedAt: new Date().toISOString(),
     });
     showToast(
@@ -606,6 +639,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
             qrSvg: generateCardQrSvg(qr),
             nfc: { fitted: Boolean(matched?.nfcFitted ?? true) },
             locale: effectiveLocale,
+            baseLogoStyle: matched?.baseLogoStyle ?? baseLogoStyle,
+            baseTypography: matched?.baseTypography ?? baseTypography,
+            baseUppercase: matched?.baseUppercase ?? baseUppercase,
           },
           backInput: {
             templateKey: tpl.key,
@@ -624,6 +660,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
             barcodeSvg: generateCardBarcodeSvg(cardNum),
             nfc: { fitted: Boolean(matched?.nfcFitted ?? true) },
             locale: effectiveLocale,
+            baseLogoStyle: matched?.baseLogoStyle ?? baseLogoStyle,
+            baseTypography: matched?.baseTypography ?? baseTypography,
+            baseUppercase: matched?.baseUppercase ?? baseUppercase,
           },
         };
       });
@@ -869,7 +908,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               {(
                 [
                   { id: 'studio', label: L('Design & Issue', 'Édition & Émission', 'التصميم والإصدار') },
-                  { id: 'templates', label: L('32 Templates', '32 Modèles', '32 قالباً') },
+                  { id: 'templates', label: L('80 Templates', '80 Modèles', '80 قالباً') },
                   { id: 'hardware', label: L('NFC / RFID', 'NFC / RFID', 'NFC / RFID') },
                 ] as const
               ).map((t) => (
@@ -1030,6 +1069,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       qrPayload={qr}
                       nfcFitted={Boolean(matched?.nfcFitted ?? true)}
                       locale={effectiveLocale}
+                      baseLogoStyle={matched?.baseLogoStyle ?? baseLogoStyle}
+                      baseTypography={matched?.baseTypography ?? baseTypography}
+                      baseUppercase={matched?.baseUppercase ?? baseUppercase}
                       widthPx={268}
                       lazy={true}
                       instanceId={`batch_${idx}_f`}
@@ -1051,6 +1093,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       qrPayload={qr}
                       nfcFitted={Boolean(matched?.nfcFitted ?? true)}
                       locale={effectiveLocale}
+                      baseLogoStyle={matched?.baseLogoStyle ?? baseLogoStyle}
+                      baseTypography={matched?.baseTypography ?? baseTypography}
+                      baseUppercase={matched?.baseUppercase ?? baseUppercase}
                       widthPx={268}
                       lazy={true}
                       instanceId={`batch_${idx}_b`}
@@ -1062,23 +1107,26 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
           ) : activeTab === 'templates' ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    tone={seriesTab === 1 ? 'accent' : 'soft'}
-                    size={32}
-                    onClick={() => setSeriesTab(1)}
-                  >
-                    {L('Series 1 · Historical (16)', 'Série 1 · Historique (16)', 'السلسلة 1 (16)')}
-                  </Button>
-                  <Button
-                    type="button"
-                    tone={seriesTab === 2 ? 'accent' : 'soft'}
-                    size={32}
-                    onClick={() => setSeriesTab(2)}
-                  >
-                    {L('Series 2 · World & Pop (16)', 'Série 2 · Universel (16)', 'السلسلة 2 (16)')}
-                  </Button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 0 as CardSeries, label: L('0 · Base Cards (16)', '0 · Cartes de base (16)', '0 · الأساسية (16)') },
+                      { id: 1 as CardSeries, label: L('Series 1 · Historical (16)', 'Série 1 · Historique (16)', 'السلسلة 1 (16)') },
+                      { id: 2 as CardSeries, label: L('Series 2 · World & Pop (16)', 'Série 2 · Universel (16)', 'السلسلة 2 (16)') },
+                      { id: 3 as CardSeries, label: L('Series 3 · Crafts (16)', 'Série 3 · Techniques (16)', 'السلسلة 3 (16)') },
+                      { id: 4 as CardSeries, label: L('Series 4 · Heritage (16)', 'Série 4 · Patrimoines (16)', 'السلسلة 4 (16)') },
+                    ]
+                  ).map((tab) => (
+                    <Button
+                      key={tab.id}
+                      type="button"
+                      tone={seriesTab === tab.id ? 'accent' : 'soft'}
+                      size={32}
+                      onClick={() => setSeriesTab(tab.id)}
+                    >
+                      {tab.label}
+                    </Button>
+                  ))}
                 </div>
                 <span className="text-xs text-[var(--muted)]">
                   {L('Suggested for your vertical:', 'Suggéré pour votre secteur :', 'مقترح لنشاطك:')}{' '}
@@ -1119,6 +1167,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                           qrPayload={activeQrPayload}
                           nfcFitted={true}
                           locale={effectiveLocale}
+                          baseLogoStyle={baseLogoStyle}
+                          baseTypography={baseTypography}
+                          baseUppercase={baseUppercase}
                           widthPx={228}
                           lazy={true}
                           instanceId={`tpl_grid_${tpl.key}`}
@@ -1332,6 +1383,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         qrPayload={activeQrPayload}
                         nfcFitted={Boolean(activeCard?.nfcFitted ?? true)}
                         locale={effectiveLocale}
+                        baseLogoStyle={baseLogoStyle}
+                        baseTypography={baseTypography}
+                        baseUppercase={baseUppercase}
                         showGuides={showGuides}
                         showBleed={withBleed}
                         widthPx={332}
@@ -1364,6 +1418,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         qrPayload={activeQrPayload}
                         nfcFitted={Boolean(activeCard?.nfcFitted ?? true)}
                         locale={effectiveLocale}
+                        baseLogoStyle={baseLogoStyle}
+                        baseTypography={baseTypography}
+                        baseUppercase={baseUppercase}
                         showGuides={showGuides}
                         showBleed={withBleed}
                         widthPx={332}
@@ -1400,9 +1457,78 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                     </div>
                     <Button type="button" tone="soft" size={30} onClick={() => setActiveTab('templates')}>
                       <Layers className="w-3.5 h-3.5 mr-1" />
-                      {L('Browse 32', 'Choisir (32)', 'تصفح 32')}
+                      {L('Browse 80', 'Choisir (80)', 'تصفح 80')}
                     </Button>
                   </div>
+
+                  {activeTemplate.series === 0 && (
+                    <div className="pt-2 border-t border-[var(--line)] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">
+                          {L('Base Card Styling', 'Options Carte de Base', 'تنسيق البطاقة الأساسية')}
+                        </span>
+                        <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                          <LiveSwitch
+                            checked={baseUppercase}
+                            aria-label="Uppercase titles"
+                            onCheckedChange={setBaseUppercase}
+                          />
+                          <span>{L('Uppercase', 'Majuscules', 'أحرف كبيرة')}</span>
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {(
+                          [
+                            { id: 'square_mono' as CardLogoStyle, label: L('Square 1c', 'Carré 1c', 'مربع 1') },
+                            { id: 'round_color' as CardLogoStyle, label: L('Round', 'Rond', 'دائري') },
+                            { id: 'wide_mono' as CardLogoStyle, label: L('Wide 1c', 'Large 1c', 'عريض 1') },
+                            { id: 'tall_color' as CardLogoStyle, label: L('Tall', 'Haut', 'طويل') },
+                            { id: 'wide_color' as CardLogoStyle, label: L('Wide', 'Large', 'عريض') },
+                            { id: 'none' as CardLogoStyle, label: L('No logo', 'Aucun', 'بدون') },
+                          ]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setBaseLogoStyle(opt.id)}
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold border cursor-pointer ${
+                              baseLogoStyle === opt.id
+                                ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1">
+                        {(
+                          [
+                            { id: 'atrium' as CardTypographyPreset, label: 'Atrium' },
+                            { id: 'serif' as CardTypographyPreset, label: 'Serif' },
+                            { id: 'geometric' as CardTypographyPreset, label: L('Geometric', 'Géom.', 'هندسي') },
+                            { id: 'slab' as CardTypographyPreset, label: 'Slab' },
+                            { id: 'arabic_rtl' as CardTypographyPreset, label: 'Cairo RTL' },
+                          ]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setBaseTypography(opt.id)}
+                            className={`px-2 py-0.5 rounded text-[11px] font-semibold border cursor-pointer ${
+                              baseTypography === opt.id
+                                ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                                : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Color Swatches + Scrubber + WCAG Readability */}
                   <div className="space-y-2 pt-2 border-t border-[var(--line)]">

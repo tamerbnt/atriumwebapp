@@ -64,6 +64,10 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { COLLECTION_MORPH_MODES, useTabTransition } from '../../../hooks/useTabTransition';
 import { showToast } from '../../../services/store';
+import type {
+  WorkspaceInspectRequest,
+  WorkspaceInspectorItem,
+} from './WorkspaceSlideOverInspector';
 
 function otxt(lang: SupportedLanguage, en: string, fr: string, ar: string): string {
   return lang === 'ar' ? ar : lang === 'en' ? en : fr;
@@ -88,7 +92,9 @@ export const WorkspaceCustomersTab: React.FC<{
   staff: StaffMember[];
   displayCurrency: string;
   businessCurrencies: Record<string, string>;
-  onDrilldown: (businessId: string, branchId: string | undefined, screen: string) => void;
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
+  onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
 }> = ({
   language,
   scopedBusinesses,
@@ -99,6 +105,8 @@ export const WorkspaceCustomersTab: React.FC<{
   leads,
   staff,
   businessCurrencies,
+  openItemId,
+  onInspectItem,
   onDrilldown,
 }) => {
   const [selectedBizId, setSelectedBizId] = useState<string>(scopedBusinesses[0]?.id || '');
@@ -561,6 +569,7 @@ export const WorkspaceCustomersTab: React.FC<{
                 filterKey={`${activeBiz?.id || ''}|${balanceFilter}|${segmentFilter}|${searchQuery}`}
                 expandedIds={expandedIds}
                 selectedIds={selectedIds}
+                openItemId={openItemId}
                 sortBy={sortBy}
                 sortDir={sortDir}
                 language={language}
@@ -613,15 +622,17 @@ export const WorkspaceCustomersTab: React.FC<{
                     return next;
                   })
                 }
-                onOpenDetails={(id) => {
-                  const row = sortedCustomers.find((r) => r.partyId === id);
-                  if (row) {
-                    onDrilldown(
-                      row.businessId,
-                      row.homeBranchId,
-                      resolveWorkspaceDrilldownScreen(row.category, 'customer')
-                    );
-                  }
+                onOpenDetails={(id, originEl) => {
+                  onInspectItem({
+                    items: sortedCustomers.map((row): WorkspaceInspectorItem => ({
+                      kind: 'customer',
+                      id: row.partyId,
+                      customer: row,
+                      currency: bizCurrency,
+                    })),
+                    activeId: id,
+                    opener: originEl,
+                  });
                 }}
                 getFanActions={getCustomerFanActions}
                 getDetailActions={getCustomerDetailActions}
@@ -701,6 +712,7 @@ export const WorkspaceCustomersTab: React.FC<{
             filterKey={`leads|${leadStatusFilter}|${searchQuery}`}
             expandedIds={leadExpandedIds}
             selectedIds={leadSelectedIds}
+            openItemId={openItemId}
             sortBy="name"
             sortDir="asc"
             language={language}
@@ -739,16 +751,36 @@ export const WorkspaceCustomersTab: React.FC<{
                 return next;
               })
             }
-            onOpenDetails={(id) => {
-              const ld = bizLeads.find((x) => x.id === id);
-              if (ld && activeBiz) onDrilldown(activeBiz.id, ld.facilityId, 'registrations');
+            onOpenDetails={(id, originEl) => {
+              if (!activeBiz) return;
+              onInspectItem({
+                items: bizLeads.map((ld): WorkspaceInspectorItem => ({
+                  kind: 'lead',
+                  id: ld.id,
+                  lead: ld,
+                  businessId: activeBiz.id,
+                  businessName: activeBiz.displayName || activeBiz.name,
+                  branchName: branches.find((br) => br.id === ld.facilityId)?.name || '—',
+                  category: activeBiz.category,
+                })),
+                activeId: id,
+                opener: originEl,
+              });
             }}
             getFanActions={(ld) => [
               {
                 id: 'follow',
                 label: otxt(language, 'Follow up', 'Suivre', 'متابعة'),
                 icon: <ArrowUpRight className="w-4 h-4" />,
-                onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations'),
+                onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
+              },
+            ]}
+            getDetailActions={(ld) => [
+              {
+                id: 'follow',
+                label: otxt(language, 'Open Registrations', 'Ouvrir inscriptions', 'فتح التسجيلات'),
+                icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                onClick: () => activeBiz && onDrilldown(activeBiz.id, ld.facilityId, 'registrations', ld.fullName),
               },
             ]}
           />
@@ -847,7 +879,9 @@ export const WorkspaceSalesTab: React.FC<{
   sales: Sale[];
   displayCurrency: string;
   businessCurrencies: Record<string, string>;
-  onDrilldown: (businessId: string, branchId: string, screen: string) => void;
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
+  onDrilldown: (businessId: string, branchId: string, screen: string, contextTitle?: string) => void;
 }> = ({
   language,
   businesses,
@@ -857,6 +891,8 @@ export const WorkspaceSalesTab: React.FC<{
   sales,
   displayCurrency,
   businessCurrencies,
+  openItemId,
+  onInspectItem,
   onDrilldown,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -1142,6 +1178,7 @@ export const WorkspaceSalesTab: React.FC<{
             filterKey={`${statusFilter}|${businessFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
+            openItemId={openItemId}
             sortBy={sortBy}
             sortDir={sortDir}
             language={language}
@@ -1188,11 +1225,16 @@ export const WorkspaceSalesTab: React.FC<{
                 return next;
               })
             }
-            onOpenDetails={(id) => {
-              const r = sortedRows.find((x) => x.id === id);
-              if (r) {
-                onDrilldown(r.businessId, r.branchId, resolveWorkspaceDrilldownScreen(r.category, 'sale'));
-              }
+            onOpenDetails={(id, originEl) => {
+              onInspectItem({
+                items: sortedRows.map((r): WorkspaceInspectorItem => ({
+                  kind: 'sale',
+                  id: r.id,
+                  sale: r,
+                })),
+                activeId: id,
+                opener: originEl,
+              });
             }}
             getFanActions={(r) => [
               {
@@ -1200,7 +1242,16 @@ export const WorkspaceSalesTab: React.FC<{
                 label: otxt(language, 'Open', 'Ouvrir', 'فتح'),
                 icon: <ArrowUpRight className="w-4 h-4" />,
                 onClick: () =>
-                  onDrilldown(r.businessId, r.branchId, resolveWorkspaceDrilldownScreen(r.category, 'sale')),
+                  onDrilldown(r.businessId, r.branchId, resolveWorkspaceDrilldownScreen(r.category, 'sale'), r.number),
+              },
+            ]}
+            getDetailActions={(r) => [
+              {
+                id: 'open',
+                label: otxt(language, 'Open Screen', 'Ouvrir écran', 'فتح الشاشة'),
+                icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                onClick: () =>
+                  onDrilldown(r.businessId, r.branchId, resolveWorkspaceDrilldownScreen(r.category, 'sale'), r.number),
               },
             ]}
           />
@@ -1260,6 +1311,9 @@ export const WorkspaceFinanceTab: React.FC<{
   purchaseDocs: PurchaseDocument[];
   displayCurrency: string;
   businessCurrencies: Record<string, string>;
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
+  onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
 }> = ({
   language,
   businesses,
@@ -1270,6 +1324,9 @@ export const WorkspaceFinanceTab: React.FC<{
   purchaseDocs,
   displayCurrency,
   businessCurrencies,
+  openItemId,
+  onInspectItem,
+  onDrilldown,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
@@ -1396,6 +1453,7 @@ export const WorkspaceFinanceTab: React.FC<{
               ),
             0
           );
+        const defaultBrId = bizBranches[0]?.id;
         return {
           id: biz.id,
           name: biz.displayName || biz.name,
@@ -1403,6 +1461,7 @@ export const WorkspaceFinanceTab: React.FC<{
           branchCount: bizBranches.length,
           inboundCentimes: bizIn,
           receivableCentimes: bizDue,
+          defaultBranchId: defaultBrId,
         };
       })
       .filter((r): r is NonNullable<typeof r> => Boolean(r))
@@ -1551,6 +1610,7 @@ export const WorkspaceFinanceTab: React.FC<{
             filterKey={searchQuery}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
+            openItemId={openItemId}
             sortBy="in"
             sortDir="desc"
             language={language}
@@ -1578,7 +1638,33 @@ export const WorkspaceFinanceTab: React.FC<{
                 return next;
               })
             }
-            onOpenDetails={() => {}}
+            onOpenDetails={(id, originEl) => {
+              onInspectItem({
+                items: cashflowRows.map((r): WorkspaceInspectorItem => ({
+                  kind: 'cashflow',
+                  id: r.id,
+                  cashflow: r,
+                })),
+                activeId: id,
+                opener: originEl,
+              });
+            }}
+            getFanActions={(r) => [
+              {
+                id: 'finance',
+                label: otxt(language, 'Open Finance', 'Finances', 'المالية'),
+                icon: <ArrowUpRight className="w-4 h-4" />,
+                onClick: () => onDrilldown(r.id, r.defaultBranchId, 'finance', r.name),
+              },
+            ]}
+            getDetailActions={(r) => [
+              {
+                id: 'finance',
+                label: otxt(language, 'Open Business Finance', 'Ouvrir finances', 'فتح المالية'),
+                icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                onClick: () => onDrilldown(r.id, r.defaultBranchId, 'finance', r.name),
+              },
+            ]}
           />
         </TabTransitionPanel>
       </ScreenPod>
@@ -1607,6 +1693,8 @@ export const WorkspaceStockTab: React.FC<{
     notes?: string;
   }) => void;
   onTransitionTransfer: (transferId: string, action: 'dispatch' | 'receive') => void;
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
 }> = ({
   language,
   scopedBusinesses,
@@ -1618,6 +1706,8 @@ export const WorkspaceStockTab: React.FC<{
   displayCurrency,
   onCreateInterBranchTransfer,
   onTransitionTransfer,
+  openItemId,
+  onInspectItem,
 }) => {
   const multiBranchBusinesses = useMemo(
     () =>
@@ -1835,6 +1925,7 @@ export const WorkspaceStockTab: React.FC<{
             filterKey={`${statusFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
+            openItemId={openItemId}
             sortBy="ref"
             sortDir="desc"
             language={language}
@@ -1868,7 +1959,22 @@ export const WorkspaceStockTab: React.FC<{
                 return next;
               })
             }
-            onOpenDetails={() => {}}
+            onOpenDetails={(id, originEl) => {
+              onInspectItem({
+                items: filteredTransfers.map((trf): WorkspaceInspectorItem => {
+                  const biz = scopedBusinesses.find((b) => b.id === trf.businessId);
+                  return {
+                    kind: 'transfer',
+                    id: trf.id,
+                    transfer: trf,
+                    businessName: biz?.displayName || biz?.name,
+                    category: biz?.category,
+                  };
+                }),
+                activeId: id,
+                opener: originEl,
+              });
+            }}
             getFanActions={(trf) => {
               const acts: KineticRowFanAction[] = [];
               if (trf.status === 'draft') {
@@ -1927,8 +2033,10 @@ export const WorkspaceStaffTab: React.FC<{
   allowedBranchIds: Set<string>;
   staff: StaffMember[];
   payrollRuns: StaffPayrollRunRecord[];
-  onDrilldown: (businessId: string, branchId: string, screen: string) => void;
-}> = ({ language, businesses, branches, allowedBranchIds, staff, payrollRuns, onDrilldown }) => {
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
+  onDrilldown: (businessId: string, branchId: string, screen: string, contextTitle?: string) => void;
+}> = ({ language, businesses, branches, allowedBranchIds, staff, payrollRuns, openItemId, onInspectItem, onDrilldown }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [roleFilter, setRoleFilter] = useState<string>('All');
@@ -2135,6 +2243,7 @@ export const WorkspaceStaffTab: React.FC<{
             filterKey={`${statusFilter}|${roleFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
+            openItemId={openItemId}
             sortBy={sortBy}
             sortDir={sortDir}
             language={language}
@@ -2174,14 +2283,25 @@ export const WorkspaceStaffTab: React.FC<{
                 return next;
               })
             }
-            onOpenDetails={(id) => {
-              const s = sortedStaff.find((x) => x.id === id);
-              if (!s) return;
-              const br = brMap.get(s.branchId || s.facilityId);
-              const biz = br ? bizMap.get(br.businessId) : undefined;
-              if (biz && br) {
-                onDrilldown(biz.id, br.id, resolveWorkspaceDrilldownScreen(biz.category, 'staff'));
-              }
+            onOpenDetails={(id, originEl) => {
+              onInspectItem({
+                items: sortedStaff.map((s): WorkspaceInspectorItem => {
+                  const br = brMap.get(s.branchId || s.facilityId);
+                  const biz = br ? bizMap.get(br.businessId) : undefined;
+                  return {
+                    kind: 'staff',
+                    id: s.id,
+                    member: s,
+                    businessId: biz?.id,
+                    businessName: biz?.displayName || biz?.name || '—',
+                    branchId: br?.id || s.branchId || s.facilityId,
+                    branchName: br?.name || '—',
+                    category: biz?.category,
+                  };
+                }),
+                activeId: id,
+                opener: originEl,
+              });
             }}
             getFanActions={(s) => {
               const br = brMap.get(s.branchId || s.facilityId);
@@ -2193,7 +2313,21 @@ export const WorkspaceStaffTab: React.FC<{
                   label: otxt(language, 'Open', 'Ouvrir', 'فتح'),
                   icon: <ArrowUpRight className="w-4 h-4" />,
                   onClick: () =>
-                    onDrilldown(biz.id, br.id, resolveWorkspaceDrilldownScreen(biz.category, 'staff')),
+                    onDrilldown(biz.id, br.id, resolveWorkspaceDrilldownScreen(biz.category, 'staff'), s.fullName),
+                },
+              ];
+            }}
+            getDetailActions={(s) => {
+              const br = brMap.get(s.branchId || s.facilityId);
+              const biz = br ? bizMap.get(br.businessId) : undefined;
+              if (!biz || !br) return [];
+              return [
+                {
+                  id: 'open',
+                  label: otxt(language, 'Open Staff Screen', 'Ouvrir équipe', 'فتح شاشة الفريق'),
+                  icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+                  onClick: () =>
+                    onDrilldown(biz.id, br.id, resolveWorkspaceDrilldownScreen(biz.category, 'staff'), s.fullName),
                 },
               ];
             }}

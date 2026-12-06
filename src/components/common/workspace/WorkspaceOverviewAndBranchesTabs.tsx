@@ -8,6 +8,8 @@ import {
   ClipboardCheck,
   Edit3,
   GitBranch,
+  LayoutGrid,
+  List,
   Plus,
   Wallet,
 } from 'lucide-react';
@@ -52,8 +54,13 @@ import {
 import { EmptyState, EMPTY_STATE_ICONS } from '../../../atrium/components/EmptyState';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { COLLECTION_MORPH_MODES, useTabTransition } from '../../../hooks/useTabTransition';
 import { showToast } from '../../../services/store';
+import type {
+  WorkspaceInspectRequest,
+  WorkspaceInspectorItem,
+} from './WorkspaceSlideOverInspector';
 
 function wtxt(lang: SupportedLanguage, en: string, fr: string, ar: string): string {
   return lang === 'ar' ? ar : lang === 'en' ? en : fr;
@@ -84,7 +91,9 @@ export interface WorkspaceOverviewTabProps {
   openAlerts: WorkspaceAlert[];
   tasks: AtriumTask[];
   isOwnerOrExecutive: boolean;
-  onDrilldown: (businessId: string, branchId: string | undefined, screen: string) => void;
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
+  onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
   onAddBranch: (businessId: string) => void;
   onOpenTab: (tab: 'branches' | 'alerts' | 'tasks' | 'goals') => void;
 }
@@ -99,16 +108,79 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
   openAlerts,
   tasks,
   isOwnerOrExecutive,
+  openItemId,
+  onInspectItem,
   onDrilldown,
   onAddBranch,
   onOpenTab,
 }) => {
+  const [scorecardView, setScorecardView] = useState<'grid' | 'list'>('grid');
+  const [alertsView, setAlertsView] = useState<'list' | 'grid'>('list');
+  const [tasksView, setTasksView] = useState<'list' | 'grid'>('list');
+
+  const scorecardTransition = useTabTransition(scorecardView, {
+    kind: 'segmented',
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
+  });
+  const alertsTransition = useTabTransition(alertsView, {
+    kind: 'segmented',
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
+  });
+  const tasksTransition = useTabTransition(tasksView, {
+    kind: 'segmented',
+    preserveLayoutBetween: COLLECTION_MORPH_MODES,
+  });
+
   const dueOrOverdueTasks = useMemo(
     () =>
       tasks
         .filter((t) => !t.deletedAt && t.status !== 'done' && t.status !== 'cancelled')
         .slice(0, 6),
     [tasks]
+  );
+
+  const scorecardInspectorItems = useMemo<WorkspaceInspectorItem[]>(
+    () =>
+      businessScorecards.map((sc) => ({
+        kind: 'scorecard',
+        id: sc.businessId,
+        scorecard: sc,
+      })),
+    [businessScorecards]
+  );
+
+  const alertInspectorItems = useMemo<WorkspaceInspectorItem[]>(
+    () =>
+      openAlerts.slice(0, 5).map((al) => {
+        const sc = businessScorecards.find((b) => b.businessId === al.businessId);
+        const br = branchRows.find((r) => r.branchId === al.branchId);
+        return {
+          kind: 'alert',
+          id: al.id,
+          alert: al,
+          businessName: sc?.businessName || '—',
+          branchName: br?.branchName || al.branchId,
+          category: sc?.category,
+        };
+      }),
+    [openAlerts, businessScorecards, branchRows]
+  );
+
+  const taskInspectorItems = useMemo<WorkspaceInspectorItem[]>(
+    () =>
+      dueOrOverdueTasks.map((tk) => {
+        const sc = businessScorecards.find((b) => b.businessId === tk.businessId);
+        const br = branchRows.find((r) => r.branchId === tk.branchId);
+        return {
+          kind: 'task',
+          id: tk.id,
+          task: tk,
+          businessName: sc?.businessName || '—',
+          branchName: br?.branchName || wtxt(language, 'Business-wide', 'Tout l’établissement', 'كامل المنشأة'),
+          category: sc?.category,
+        };
+      }),
+    [dueOrOverdueTasks, businessScorecards, branchRows, language]
   );
 
   const revenueDzd = Math.round(centimesToDzd(totals.revenueCentimes));
@@ -249,16 +321,30 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
         )}
         icon={<Building2 size={16} />}
         rightControls={
-          mode === 'B' || mode === 'G' ? (
-            <AtriumButton
-              variant="outline"
+          <div className="flex items-center gap-2 flex-wrap">
+            <LiveSegmentedControl
               size="sm"
-              onClick={() => onOpenTab('branches')}
-              icon={<GitBranch size={14} />}
-            >
-              {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
-            </AtriumButton>
-          ) : undefined
+              className="seg-surface-white"
+              value={scorecardView}
+              onValueChange={(v) => setScorecardView(v === 'list' ? 'list' : 'grid')}
+              onTransitionSettle={scorecardTransition.notifySettled}
+              aria-label={wtxt(language, 'Scorecards View', 'Vue tableaux de bord', 'طريقة العرض')}
+              options={[
+                { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': 'List View' },
+                { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': 'Grid View' },
+              ]}
+            />
+            {(mode === 'B' || mode === 'G') && (
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenTab('branches')}
+                icon={<GitBranch size={14} />}
+              >
+                {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
+              </AtriumButton>
+            )}
+          </div>
         }
       >
         {businessScorecards.length === 0 ? (
@@ -274,23 +360,53 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
             )}
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
-            {businessScorecards.map((sc) => {
-              const initials = extractInitials(sc.businessName);
-              const avBg = computeInitialsColor(sc.businessName);
-              const goalPct = Math.max(0, Math.min(100, sc.goalsOnTrackPct));
-              return (
-                <div
-                  key={sc.businessId}
-                  className="group sq-elev-card sq-elev-card-hover h-full"
-                >
-                  <div
-                    data-sq="card"
-                    data-sq-border="solid"
-                    className="h-full bg-[var(--card)] hover:bg-[var(--hover)] p-[var(--card-pad,20px)] card-opt flex flex-col gap-3.5 transition-colors duration-200"
-                  >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-center gap-3 min-w-0">
+          <TabTransitionPanel
+            isSwitching={scorecardTransition.isSwitching}
+            revealKey={scorecardTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={scorecardView === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
+            {scorecardTransition.settledTab === 'list' ? (
+              <div className="flex flex-col gap-2">
+                {businessScorecards.map((sc) => {
+                  const initials = extractInitials(sc.businessName);
+                  const avBg = computeInitialsColor(sc.businessName);
+                  const isOpen = openItemId === sc.businessId;
+                  return (
+                    <div
+                      key={sc.businessId}
+                      role="button"
+                      tabIndex={0}
+                      data-sq="row"
+                      data-sq-border="solid"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        onInspectItem({
+                          items: scorecardInspectorItems,
+                          activeId: sc.businessId,
+                          opener: e.currentTarget,
+                        });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectItem({
+                            items: scorecardInspectorItems,
+                            activeId: sc.businessId,
+                            opener: e.currentTarget,
+                          });
+                        }
+                      }}
+                      className={`px-4 py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors ${
+                        isOpen
+                          ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
+                          : 'bg-[var(--card)] hover:bg-[var(--hover)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
                         <span
                           className="w-10 h-10 rounded-full grid place-items-center t-label font-semibold text-[var(--ink)] shrink-0 select-none"
                           style={{ backgroundColor: avBg }}
@@ -299,90 +415,184 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
                           {initials}
                         </span>
                         <div className="min-w-0">
-                          <h4 className="t-card text-[var(--ink)] truncate">{sc.businessName}</h4>
-                          <p className="t-cap text-[var(--muted)] mt-0.5">
-                            {sc.branchCount}{' '}
-                            {wtxt(language, 'branches', 'succursale(s)', 'فروع')} · {sc.currency}
-                          </p>
+                          <div className="t-label font-bold text-[var(--ink)] truncate">{sc.businessName}</div>
+                          <div className="t-cap text-[var(--muted)] tabular-nums truncate">
+                            {sc.branchCount} {wtxt(language, 'branches', 'succursale(s)', 'فروع')} · {sc.currency} ·{' '}
+                            {wtxt(language, 'Margin', 'Marge', 'الهامش')}: {sc.marginPct.toFixed(1)}%
+                          </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        {isOwnerOrExecutive && (
-                          <AtriumButton
-                            variant="ghost"
-                            size="xs"
-                            icon={<Plus size={13} />}
-                            onClick={() => onAddBranch(sc.businessId)}
-                            title={wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع')}
-                          />
-                        )}
-                        <AtriumButton
-                          variant="outline"
-                          size="xs"
-                          icon={<ArrowUpRight size={13} />}
-                          onClick={() => onDrilldown(sc.businessId, undefined, 'home')}
-                        >
-                          {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
-                        </AtriumButton>
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--atr-divider)]">
-                      <div>
-                        <div className="t-cap text-[var(--muted)]">
-                          {wtxt(language, 'Revenue', 'CA', 'الإيرادات')}
+                      <div className="flex items-center gap-3 shrink-0 flex-wrap">
+                        <div className="text-end">
+                          <div className="t-label font-semibold text-[var(--ink)] tabular-nums">
+                            {fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency)}
+                          </div>
+                          <div className="t-cap text-[var(--ok-fg)] tabular-nums">
+                            {wtxt(language, 'Goals', 'Objectifs', 'الأهداف')}: {sc.goalsOnTrackPct}%
+                          </div>
                         </div>
-                        <div className="t-label font-bold text-[var(--ink)] tabular-nums mt-0.5 truncate">
-                          {fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="t-cap text-[var(--muted)]">
-                          {wtxt(language, 'Margin', 'Marge', 'الهامش')}
-                        </div>
-                        <div className="t-label font-bold text-[var(--ink)] tabular-nums mt-0.5">
-                          {sc.marginPct.toFixed(1)}%
-                        </div>
-                      </div>
-                      <div>
-                        <div className="t-cap text-[var(--muted)]">
-                          {wtxt(language, 'Goals', 'Objectifs', 'الأهداف')}
-                        </div>
-                        <div className="t-label font-bold text-[var(--ok-fg)] tabular-nums mt-0.5">
-                          {sc.goalsOnTrackPct}%
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="space-y-1.5 mt-auto">
-                      <div className="h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[var(--pri)] transition-all duration-300"
-                          style={{ width: `${goalPct}%` }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 t-cap text-[var(--muted)] pt-0.5">
-                        <span className="tabular-nums">
-                          {wtxt(language, 'Collections', 'Recouvrement', 'التحصيل')}:{' '}
-                          {sc.collectionEfficiencyPct.toFixed(0)}%
-                        </span>
                         <span
-                          className={`inline-flex items-center gap-1 px-2 h-5 rounded-full t-small tabular-nums ${
+                          className={`inline-flex items-center gap-1 px-2.5 h-[var(--badge-h,22px)] rounded-full t-small tabular-nums ${
                             sc.openAlertsCount > 0 || sc.overdueTasksCount > 0
                               ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
                               : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                           }`}
                         >
-                          {sc.openAlertsCount} {wtxt(language, 'alerts', 'alertes', 'تنبيه')} ·{' '}
-                          {sc.overdueTasksCount} {wtxt(language, 'overdue', 'retard', 'متأخر')}
+                          {sc.openAlertsCount} {wtxt(language, 'alerts', 'alertes', 'تنبيه')}
                         </span>
+
+                        <AtriumButton
+                          variant="outline"
+                          size="xs"
+                          icon={<ArrowUpRight size={13} />}
+                          onClick={() => onDrilldown(sc.businessId, undefined, 'home', sc.businessName)}
+                        >
+                          {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
+                        </AtriumButton>
                       </div>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+                {businessScorecards.map((sc) => {
+                  const initials = extractInitials(sc.businessName);
+                  const avBg = computeInitialsColor(sc.businessName);
+                  const goalPct = Math.max(0, Math.min(100, sc.goalsOnTrackPct));
+                  const isOpen = openItemId === sc.businessId;
+                  return (
+                    <div
+                      key={sc.businessId}
+                      className="group sq-elev-card sq-elev-card-hover h-full"
+                    >
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        data-sq="card"
+                        data-sq-border="solid"
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button')) return;
+                          onInspectItem({
+                            items: scorecardInspectorItems,
+                            activeId: sc.businessId,
+                            opener: e.currentTarget,
+                          });
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onInspectItem({
+                              items: scorecardInspectorItems,
+                              activeId: sc.businessId,
+                              opener: e.currentTarget,
+                            });
+                          }
+                        }}
+                        className={`h-full p-[var(--card-pad,20px)] card-opt flex flex-col gap-3.5 transition-colors duration-200 cursor-pointer ${
+                          isOpen
+                            ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
+                            : 'bg-[var(--card)] hover:bg-[var(--hover)]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="w-10 h-10 rounded-full grid place-items-center t-label font-semibold text-[var(--ink)] shrink-0 select-none"
+                              style={{ backgroundColor: avBg }}
+                              aria-hidden="true"
+                            >
+                              {initials}
+                            </span>
+                            <div className="min-w-0">
+                              <h4 className="t-card text-[var(--ink)] truncate">{sc.businessName}</h4>
+                              <p className="t-cap text-[var(--muted)] mt-0.5 tabular-nums">
+                                {sc.branchCount}{' '}
+                                {wtxt(language, 'branches', 'succursale(s)', 'فروع')} · {sc.currency}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {isOwnerOrExecutive && (
+                              <AtriumButton
+                                variant="ghost"
+                                size="xs"
+                                icon={<Plus size={13} />}
+                                onClick={() => onAddBranch(sc.businessId)}
+                                title={wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع')}
+                              />
+                            )}
+                            <AtriumButton
+                              variant="outline"
+                              size="xs"
+                              icon={<ArrowUpRight size={13} />}
+                              onClick={() => onDrilldown(sc.businessId, undefined, 'home', sc.businessName)}
+                            >
+                              {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
+                            </AtriumButton>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                          <div>
+                            <div className="t-cap text-[var(--muted)]">
+                              {wtxt(language, 'Revenue', 'CA', 'الإيرادات')}
+                            </div>
+                            <div className="t-label font-bold text-[var(--ink)] tabular-nums mt-0.5 truncate">
+                              {fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency)}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="t-cap text-[var(--muted)]">
+                              {wtxt(language, 'Margin', 'Marge', 'الهامش')}
+                            </div>
+                            <div className="t-label font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                              {sc.marginPct.toFixed(1)}%
+                            </div>
+                          </div>
+                          <div>
+                            <div className="t-cap text-[var(--muted)]">
+                              {wtxt(language, 'Goals', 'Objectifs', 'الأهداف')}
+                            </div>
+                            <div className="t-label font-bold text-[var(--ok-fg)] tabular-nums mt-0.5">
+                              {sc.goalsOnTrackPct}%
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 mt-auto">
+                          <div className="h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--pri)] transition-all duration-300"
+                              style={{ width: `${goalPct}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 t-cap text-[var(--muted)] pt-0.5">
+                            <span className="tabular-nums">
+                              {wtxt(language, 'Collections', 'Recouvrement', 'التحصيل')}:{' '}
+                              {sc.collectionEfficiencyPct.toFixed(0)}%
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 h-5 rounded-full t-small tabular-nums ${
+                                sc.openAlertsCount > 0 || sc.overdueTasksCount > 0
+                                  ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+                                  : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                              }`}
+                            >
+                              {sc.openAlertsCount} {wtxt(language, 'alerts', 'alertes', 'تنبيه')} ·{' '}
+                              {sc.overdueTasksCount} {wtxt(language, 'overdue', 'retard', 'متأخر')}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </TabTransitionPanel>
         )}
       </DashboardPod>
 
@@ -397,9 +607,23 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
           }
           icon={<AlertTriangle size={16} />}
           rightControls={
-            <AtriumButton variant="ghost" size="xs" onClick={() => onOpenTab('alerts')}>
-              {wtxt(language, 'Manage all', 'Tout gérer', 'إدارة الكل')}
-            </AtriumButton>
+            <div className="flex items-center gap-1.5">
+              <LiveSegmentedControl
+                size="sm"
+                className="seg-surface-white"
+                value={alertsView}
+                onValueChange={(v) => setAlertsView(v === 'grid' ? 'grid' : 'list')}
+                onTransitionSettle={alertsTransition.notifySettled}
+                aria-label={wtxt(language, 'Alerts view', 'Vue alertes', 'عرض التنبيهات')}
+                options={[
+                  { value: 'list', icon: <List className="w-3.5 h-3.5" />, 'aria-label': 'List View' },
+                  { value: 'grid', icon: <LayoutGrid className="w-3.5 h-3.5" />, 'aria-label': 'Grid View' },
+                ]}
+              />
+              <AtriumButton variant="ghost" size="xs" onClick={() => onOpenTab('alerts')}>
+                {wtxt(language, 'Manage all', 'Tout gérer', 'إدارة الكل')}
+              </AtriumButton>
+            </div>
           }
         >
           {openAlerts.length === 0 ? (
@@ -415,37 +639,83 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
               )}
             />
           ) : (
-            <div className="flex flex-col gap-2">
-              {openAlerts.slice(0, 5).map((al) => (
-                <div
-                  key={al.id}
-                  data-sq="row"
-                  data-sq-border="solid"
-                  className="bg-[var(--card)] hover:bg-[var(--hover)] px-4 py-3 flex items-center justify-between gap-3 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        al.severity === 'critical' ? 'bg-[var(--danger-fg)]' : 'bg-[var(--warn-fg)]'
+            <TabTransitionPanel
+              isSwitching={alertsTransition.isSwitching}
+              revealKey={alertsTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={alertsView === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
+              <div
+                className={
+                  alertsTransition.settledTab === 'grid'
+                    ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+                    : 'flex flex-col gap-2'
+                }
+              >
+                {openAlerts.slice(0, 5).map((al) => {
+                  const isOpen = openItemId === al.id;
+                  const isGrid = alertsTransition.settledTab === 'grid';
+                  return (
+                    <div
+                      key={al.id}
+                      role="button"
+                      tabIndex={0}
+                      data-sq={isGrid ? 'card' : 'row'}
+                      data-sq-border="solid"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        onInspectItem({
+                          items: alertInspectorItems,
+                          activeId: al.id,
+                          opener: e.currentTarget,
+                        });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectItem({
+                            items: alertInspectorItems,
+                            activeId: al.id,
+                            opener: e.currentTarget,
+                          });
+                        }
+                      }}
+                      className={`px-4 py-3 cursor-pointer transition-colors ${
+                        isGrid ? 'flex flex-col justify-between gap-3' : 'flex items-center justify-between gap-3'
+                      } ${
+                        isOpen
+                          ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
+                          : 'bg-[var(--card)] hover:bg-[var(--hover)]'
                       }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="t-label font-semibold text-[var(--ink)] truncate">{al.title}</div>
-                      <div className="t-cap text-[var(--muted)] truncate">{al.metricValue || al.ruleCode}</div>
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            al.severity === 'critical' ? 'bg-[var(--danger-fg)]' : 'bg-[var(--warn-fg)]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="t-label font-semibold text-[var(--ink)] truncate">{al.title}</div>
+                          <div className="t-cap text-[var(--muted)] truncate">{al.metricValue || al.ruleCode}</div>
+                        </div>
+                      </div>
+                      <AtriumButton
+                        size="xs"
+                        variant="outline"
+                        icon={<ArrowUpRight size={12} />}
+                        onClick={() => onDrilldown(al.businessId, al.branchId, 'home', al.title)}
+                        className="shrink-0 self-end sm:self-auto"
+                      >
+                        {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
+                      </AtriumButton>
                     </div>
-                  </div>
-                  <AtriumButton
-                    size="xs"
-                    variant="outline"
-                    icon={<ArrowUpRight size={12} />}
-                    onClick={() => onDrilldown(al.businessId, al.branchId, 'home')}
-                    className="shrink-0"
-                  >
-                    {wtxt(language, 'Inspect', 'Voir', 'معاينة')}
-                  </AtriumButton>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+            </TabTransitionPanel>
           )}
         </DashboardPod>
 
@@ -458,9 +728,23 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
           }
           icon={<Activity size={16} />}
           rightControls={
-            <AtriumButton variant="ghost" size="xs" onClick={() => onOpenTab('tasks')}>
-              {wtxt(language, 'All tasks', 'Toutes les tâches', 'كل المهام')}
-            </AtriumButton>
+            <div className="flex items-center gap-1.5">
+              <LiveSegmentedControl
+                size="sm"
+                className="seg-surface-white"
+                value={tasksView}
+                onValueChange={(v) => setTasksView(v === 'grid' ? 'grid' : 'list')}
+                onTransitionSettle={tasksTransition.notifySettled}
+                aria-label={wtxt(language, 'Tasks view', 'Vue tâches', 'عرض المهام')}
+                options={[
+                  { value: 'list', icon: <List className="w-3.5 h-3.5" />, 'aria-label': 'List View' },
+                  { value: 'grid', icon: <LayoutGrid className="w-3.5 h-3.5" />, 'aria-label': 'Grid View' },
+                ]}
+              />
+              <AtriumButton variant="ghost" size="xs" onClick={() => onOpenTab('tasks')}>
+                {wtxt(language, 'All tasks', 'Toutes les tâches', 'كل المهام')}
+              </AtriumButton>
+            </div>
           }
         >
           {dueOrOverdueTasks.length === 0 ? (
@@ -476,54 +760,101 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
               )}
             />
           ) : (
-            <div className="flex flex-col gap-2">
-              {dueOrOverdueTasks.map((tk) => (
-                <div
-                  key={tk.id}
-                  data-sq="row"
-                  data-sq-border="solid"
-                  className="bg-[var(--card)] hover:bg-[var(--hover)] px-4 py-3 flex items-center justify-between gap-3 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`h-6 px-2 rounded-full t-small inline-flex items-center shrink-0 uppercase ${
-                        tk.priority === 'urgent' || tk.priority === 'high'
-                          ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-                          : 'bg-[var(--chip)] text-[var(--ink)]'
+            <TabTransitionPanel
+              isSwitching={tasksTransition.isSwitching}
+              revealKey={tasksTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={tasksView === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
+              <div
+                className={
+                  tasksTransition.settledTab === 'grid'
+                    ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+                    : 'flex flex-col gap-2'
+                }
+              >
+                {dueOrOverdueTasks.map((tk) => {
+                  const isOpen = openItemId === tk.id;
+                  const isGrid = tasksTransition.settledTab === 'grid';
+                  return (
+                    <div
+                      key={tk.id}
+                      role="button"
+                      tabIndex={0}
+                      data-sq={isGrid ? 'card' : 'row'}
+                      data-sq-border="solid"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button')) return;
+                        onInspectItem({
+                          items: taskInspectorItems,
+                          activeId: tk.id,
+                          opener: e.currentTarget,
+                        });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onInspectItem({
+                            items: taskInspectorItems,
+                            activeId: tk.id,
+                            opener: e.currentTarget,
+                          });
+                        }
+                      }}
+                      className={`px-4 py-3 cursor-pointer transition-colors ${
+                        isGrid ? 'flex flex-col justify-between gap-3' : 'flex items-center justify-between gap-3'
+                      } ${
+                        isOpen
+                          ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
+                          : 'bg-[var(--card)] hover:bg-[var(--hover)]'
                       }`}
                     >
-                      {tk.priority}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="t-label font-semibold text-[var(--ink)] truncate">{tk.title}</div>
-                      <div className="t-cap text-[var(--muted)] tabular-nums truncate">
-                        {tk.dueAt
-                          ? tk.dueAt.slice(0, 10)
-                          : wtxt(language, 'No due date', 'Sans échéance', 'بدون موعد')}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`h-6 px-2 rounded-full t-small inline-flex items-center shrink-0 uppercase ${
+                            tk.priority === 'urgent' || tk.priority === 'high'
+                              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+                              : 'bg-[var(--chip)] text-[var(--ink)]'
+                          }`}
+                        >
+                          {tk.priority}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="t-label font-semibold text-[var(--ink)] truncate">{tk.title}</div>
+                          <div className="t-cap text-[var(--muted)] tabular-nums truncate">
+                            {tk.dueAt
+                              ? tk.dueAt.slice(0, 10)
+                              : wtxt(language, 'No due date', 'Sans échéance', 'بدون موعد')}
+                          </div>
+                        </div>
                       </div>
+                      <AtriumButton
+                        size="xs"
+                        variant="outline"
+                        icon={<ArrowUpRight size={12} />}
+                        onClick={() => {
+                          const taskCat =
+                            businessScorecards.find((b) => b.businessId === tk.businessId)?.category ||
+                            'membership_session';
+                          onDrilldown(
+                            tk.businessId,
+                            tk.branchId || undefined,
+                            resolveWorkspaceDrilldownScreen(taskCat, 'task'),
+                            tk.title
+                          );
+                        }}
+                        className="shrink-0 self-end sm:self-auto"
+                      >
+                        {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
+                      </AtriumButton>
                     </div>
-                  </div>
-                  <AtriumButton
-                    size="xs"
-                    variant="outline"
-                    icon={<ArrowUpRight size={12} />}
-                    onClick={() => {
-                      const taskCat =
-                        businessScorecards.find((b) => b.businessId === tk.businessId)?.category ||
-                        'membership_session';
-                      onDrilldown(
-                        tk.businessId,
-                        tk.branchId || undefined,
-                        resolveWorkspaceDrilldownScreen(taskCat, 'task')
-                      );
-                    }}
-                    className="shrink-0"
-                  >
-                    {wtxt(language, 'Open', 'Ouvrir', 'فتح')}
-                  </AtriumButton>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+            </TabTransitionPanel>
           )}
         </DashboardPod>
       </div>
@@ -537,7 +868,9 @@ export interface WorkspaceBranchesTabProps {
   businesses: Business[];
   branches: Branch[];
   isOwnerOrExecutive: boolean;
-  onDrilldown: (businessId: string, branchId: string, screen: string) => void;
+  openItemId?: string | null;
+  onInspectItem: (req: WorkspaceInspectRequest) => void;
+  onDrilldown: (businessId: string, branchId: string, screen: string, contextTitle?: string) => void;
   onOpenLifecycleModal: (params: {
     mode: 'create_branch' | 'edit_branch' | 'delete_or_archive' | 'restore_archived';
     businessId?: string;
@@ -552,6 +885,8 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
   branchRows,
   businesses,
   isOwnerOrExecutive,
+  openItemId,
+  onInspectItem,
   onDrilldown,
   onOpenLifecycleModal,
   onLogVisit,
@@ -1127,6 +1462,7 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
             filterKey={`${statusFilter}|${businessFilter}|${workweekFilter}|${sourceFilter}|${searchQuery}`}
             expandedIds={expandedIds}
             selectedIds={selectedIds}
+            openItemId={openItemId}
             sortBy={sortBy}
             sortDir={sortDir}
             language={language}
@@ -1154,9 +1490,12 @@ export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({
             onToggleSort={handleToggleSort}
             onSelectRow={handleSelectRow}
             onToggleExpand={handleToggleExpand}
-            onOpenDetails={(id) => {
-              const row = sortedRows.find((r) => r.branchId === id);
-              if (row) onDrilldown(row.businessId, row.branchId, 'home');
+            onOpenDetails={(id, originEl) => {
+              onInspectItem({
+                items: sortedRows.map((r) => ({ kind: 'branch', id: r.branchId, branchRow: r })),
+                activeId: id,
+                opener: originEl,
+              });
             }}
             getFanActions={getFanActions}
             getDetailActions={getDetailActions}

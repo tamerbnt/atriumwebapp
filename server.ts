@@ -1094,7 +1094,7 @@ async function createApp() {
   });
 
   // =========================================================================
-  // ATRIUM BRANDED CLIENT CARDS (32 TEMPLATES, HASHED TOKENS, SCAN RESOLVE)
+  // ATRIUM BRANDED CLIENT CARDS (80 TEMPLATES, HASHED TOKENS, SCAN RESOLVE)
   // =========================================================================
   app.get('/api/card-templates', (_req, res) => {
     res.json({ ok: true, templates: listAllServerCardTemplates() });
@@ -1132,6 +1132,9 @@ async function createApp() {
       requestKey: typeof body.requestKey === 'string' ? body.requestKey : undefined,
       actorId: (req as Request & { authUserId?: string }).authUserId || null,
       origin,
+      baseLogoStyle: typeof body.baseLogoStyle === 'string' ? (body.baseLogoStyle as any) : undefined,
+      baseTypography: typeof body.baseTypography === 'string' ? (body.baseTypography as any) : undefined,
+      baseUppercase: typeof body.baseUppercase === 'boolean' ? body.baseUppercase : undefined,
     });
     const { tokenHash: _omitHash, ...safeCard } = issued.card;
     res.status(issued.deduplicated ? 200 : 201).json({
@@ -1173,6 +1176,9 @@ async function createApp() {
           : undefined,
       validUntil: body.validUntil === null || typeof body.validUntil === 'string' ? (body.validUntil as string | null) : undefined,
       status: typeof body.status === 'string' ? (body.status as any) : undefined,
+      baseLogoStyle: typeof body.baseLogoStyle === 'string' ? (body.baseLogoStyle as any) : undefined,
+      baseTypography: typeof body.baseTypography === 'string' ? (body.baseTypography as any) : undefined,
+      baseUppercase: typeof body.baseUppercase === 'boolean' ? body.baseUppercase : undefined,
     });
     if (!updated) {
       res.status(404).json({ ok: false, error: 'Card not found' });

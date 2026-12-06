@@ -23,6 +23,9 @@ import {
   processUploadedLogoFile,
   resolveBrandColorForTemplate,
   type CardLocale,
+  type CardLogoStyle,
+  type CardSeries,
+  type CardTypographyPreset,
 } from '../../../lib/cards';
 import {
   selectCurrentBusinessFromState,
@@ -57,7 +60,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
   const locale: CardLocale = isAr ? 'ar' : isEn ? 'en' : 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const [seriesTab, setSeriesTab] = useState<1 | 2>(() => {
+  const [seriesTab, setSeriesTab] = useState<CardSeries>(() => {
     const cur = getCardTemplateByKey(branding.defaultTemplateKey);
     return cur.series;
   });
@@ -72,6 +75,15 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
     Boolean(branding.logoHasTransparency)
   );
   const [logoEngraved, setLogoEngraved] = useState<boolean>(Boolean(branding.logoEngraved));
+  const [baseLogoStyle, setBaseLogoStyle] = useState<CardLogoStyle>(
+    branding.baseLogoStyle || 'square_mono'
+  );
+  const [baseTypography, setBaseTypography] = useState<CardTypographyPreset>(
+    branding.baseTypography || 'atrium'
+  );
+  const [baseUppercase, setBaseUppercase] = useState<boolean>(
+    branding.baseUppercase !== false
+  );
   const [savedPalettes, setSavedPalettes] = useState(branding.savedPalettes || []);
   const [paletteNameDraft, setPaletteNameDraft] = useState('');
   const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front');
@@ -90,12 +102,18 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
     setLogoUrl(branding.logoUrl || '');
     setLogoHasTransparency(Boolean(branding.logoHasTransparency));
     setDisplayName(branding.displayName);
+    setBaseLogoStyle(branding.baseLogoStyle || 'square_mono');
+    setBaseTypography(branding.baseTypography || 'atrium');
+    setBaseUppercase(branding.baseUppercase !== false);
   }, [
     currentBusiness.id,
     branding.brandHex,
     branding.logoUrl,
     branding.logoHasTransparency,
     branding.displayName,
+    branding.baseLogoStyle,
+    branding.baseTypography,
+    branding.baseUppercase,
   ]);
 
   const suggestedTpl = useMemo(
@@ -173,6 +191,9 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
       logoUrl,
       logoHasTransparency,
       logoEngraved,
+      baseLogoStyle,
+      baseTypography,
+      baseUppercase,
       savedPalettes,
       proofAcknowledgedAt: new Date().toISOString(),
     });
@@ -207,16 +228,16 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
             <div className="flex flex-col gap-[var(--s1,4px)]">
               <h3 className="t-pod text-[var(--ink)]">
                 {L(
-                  'Client Card Studio · 32 Branded Templates',
-                  'Cartes Clients · 32 Modèles & Charte par défaut',
-                  'بطاقات العملاء · 32 قالباً والهوية الافتراضية'
+                  'Client Card Studio · 80 Branded Templates',
+                  'Cartes Clients · 80 Modèles & Charte par défaut',
+                  'بطاقات العملاء · 80 قالباً والهوية الافتراضية'
                 )}
               </h3>
               <p className="t-cap text-[var(--muted)]">
                 {L(
-                  `Suggested for ${currentBusiness.category}: ${suggestedTpl.name}. You may freely choose any of the 32 templates.`,
-                  `Suggestion pour votre activité : ${suggestedTpl.nameFr}. Tous les 32 modèles restent librement sélectionnables.`,
-                  `المقترح لنشاطك: ${suggestedTpl.nameAr}. يمكنك اختيار أي من الـ 32 قالباً بحرية.`
+                  `Suggested for ${currentBusiness.category}: ${suggestedTpl.name}. You may freely choose any of the 80 templates.`,
+                  `Suggestion pour votre activité : ${suggestedTpl.nameFr}. Tous les 80 modèles restent librement sélectionnables.`,
+                  `المقترح لنشاطك: ${suggestedTpl.nameAr}. يمكنك اختيار أي من الـ 80 قالباً بحرية.`
                 )}
               </p>
             </div>
@@ -239,35 +260,35 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
         >
           {/* Left column: Template Picker + Color + Logo + Display Info */}
           <div className="xl:col-span-7 space-y-5">
-            {/* Series Switch & 32-Card Lazy Gallery */}
+            {/* Series Switch & 80-Card Lazy Gallery */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="t-small font-semibold text-[var(--ink)]">
-                  {L('1. Select Default Template (32 styles)', '1. Choisir un modèle (32 styles)', '1. اختر القالب الافتراضي (32 نمطاً)')}
+                  {L('1. Select Default Template (80 styles)', '1. Choisir un modèle (80 styles)', '1. اختر القالب الافتراضي (80 نمطاً)')}
                 </div>
-                <div className="inline-flex rounded-xl bg-[var(--chip)] p-1 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setSeriesTab(1)}
-                    className={`px-3 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
-                      seriesTab === 1
-                        ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
-                        : 'text-[var(--muted)]'
-                    }`}
-                  >
-                    {L('Series 1 · Verticals (16)', 'Série 1 · Métiers (16)', 'السلسلة 1 · المهن (16)')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSeriesTab(2)}
-                    className={`px-3 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
-                      seriesTab === 2
-                        ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
-                        : 'text-[var(--muted)]'
-                    }`}
-                  >
-                    {L('Series 2 · Universal Art (16)', 'Série 2 · Universels (16)', 'السلسلة 2 · فنون عامة (16)')}
-                  </button>
+                <div className="inline-flex flex-wrap rounded-xl bg-[var(--chip)] p-1 gap-1">
+                  {(
+                    [
+                      { id: 0 as CardSeries, label: L('0 · Base (16)', '0 · Base (16)', '0 · الأساس (16)') },
+                      { id: 1 as CardSeries, label: L('Series 1 · Verticals (16)', 'Série 1 · Métiers (16)', 'السلسلة 1 (16)') },
+                      { id: 2 as CardSeries, label: L('Series 2 · Universal (16)', 'Série 2 · Universels (16)', 'السلسلة 2 (16)') },
+                      { id: 3 as CardSeries, label: L('Series 3 · Crafts (16)', 'Série 3 · Techniques (16)', 'السلسلة 3 (16)') },
+                      { id: 4 as CardSeries, label: L('Series 4 · Heritage (16)', 'Série 4 · Patrimoines (16)', 'السلسلة 4 (16)') },
+                    ]
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSeriesTab(tab.id)}
+                      className={`px-2.5 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
+                        seriesTab === tab.id
+                          ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
+                          : 'text-[var(--muted)]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -304,6 +325,9 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                           kindLabel={tpl.defaultSampleKind}
                           qrPayload="https://atrium.dz/c/PREVIEW"
                           locale={locale}
+                          baseLogoStyle={baseLogoStyle}
+                          baseTypography={baseTypography}
+                          baseUppercase={baseUppercase}
                           widthPx={136}
                           lazy={true}
                           instanceId={`set-${tpl.key}`}
@@ -323,6 +347,102 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   );
                 })}
               </div>
+
+              {(seriesTab === 0 || activeTemplate.series === 0) && (
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-3 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="t-cap font-semibold text-[var(--ink)]">
+                      {L(
+                        'Base Card Options · Logo Format & Typography',
+                        'Options Cartes de Base · Format logo & Typographie',
+                        'خيارات البطاقات الأساسية · شكل الشعار والخط'
+                      )}
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 t-cap font-medium text-[var(--ink)] cursor-pointer">
+                      <LiveSwitch
+                        checked={baseUppercase}
+                        disabled={!canEdit}
+                        aria-label={L('Uppercase titles', 'Majuscules', 'أحرف كبيرة')}
+                        onCheckedChange={setBaseUppercase}
+                      />
+                      <span>{L('Uppercase', 'Majuscules', 'أحرف كبيرة')}</span>
+                    </label>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--muted)]">
+                      {L('Logo format', 'Format du logo', 'تنسيق الشعار')}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'square_mono' as CardLogoStyle, label: L('Square · 1 color', 'Carré · 1 couleur', 'مربع · لون واحد') },
+                          { id: 'round_color' as CardLogoStyle, label: L('Round · multi-color', 'Rond · multicolore', 'دائري · متعدد') },
+                          { id: 'wide_mono' as CardLogoStyle, label: L('Wide · 1 color', 'Large · 1 couleur', 'عريض · لون واحد') },
+                          { id: 'tall_color' as CardLogoStyle, label: L('Tall · multi-color', 'Haut · multicolore', 'طويل · متعدد') },
+                          { id: 'wide_color' as CardLogoStyle, label: L('Wide · multi-color', 'Large · multicolore', 'عريض · متعدد') },
+                          { id: 'none' as CardLogoStyle, label: L('No logo', 'Aucun logo', 'بدون شعار') },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!canEdit}
+                          onClick={() => setBaseLogoStyle(opt.id)}
+                          className={`px-2 py-1 rounded-lg t-cap font-semibold border cursor-pointer transition-colors ${
+                            baseLogoStyle === opt.id
+                              ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                              : 'border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-medium text-[var(--muted)]">
+                      {L('Typography preset', 'Typographie', 'الخط')}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'atrium' as CardTypographyPreset, label: 'Atrium · Barlow + Inter' },
+                          { id: 'serif' as CardTypographyPreset, label: 'Serif · Playfair' },
+                          { id: 'geometric' as CardTypographyPreset, label: L('Geometric · Manrope', 'Géométrique · Manrope', 'هندسي · Manrope') },
+                          { id: 'slab' as CardTypographyPreset, label: 'Slab · Fraunces' },
+                          { id: 'arabic_rtl' as CardTypographyPreset, label: L('Arabic · Cairo (RTL)', 'Arabe · Cairo (RTL)', 'عربي · Cairo (RTL)') },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!canEdit}
+                          onClick={() => setBaseTypography(opt.id)}
+                          className={`px-2 py-1 rounded-lg t-cap font-semibold border cursor-pointer transition-colors ${
+                            baseTypography === opt.id
+                              ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
+                              : 'border-[var(--line)] bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {(activeTemplate.baseSurface === 'cla' || activeTemplate.baseSurface === 'duo') && (
+                    <div className="text-[11px] text-[var(--muted)] leading-snug pt-1 border-t border-[var(--atr-divider)]">
+                      {L(
+                        'Clair & Duo surfaces automatically darken pale brand colors on light backgrounds for crisp print legibility.',
+                        'Surfaces Clair & Duo : les teintes claires sont automatiquement assombries sur fond blanc pour rester lisibles à l’impression.',
+                        'خلفيات الفاتح والمزدوج تقوم بتغميق الألوان الباهتة تلقائياً لضمان وضوح الطباعة.'
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Brand Color Studio */}
@@ -633,7 +753,10 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   returnAddress={returnAddress || currentBusiness.address}
                   returnPhone={returnPhone || currentBusiness.phone}
                   nfcFitted={true}
-                  locale={rtlPreview ? 'ar' : 'fr'}
+                  locale={rtlPreview || (activeTemplate.series === 0 && baseTypography === 'arabic_rtl') ? 'ar' : 'fr'}
+                  baseLogoStyle={baseLogoStyle}
+                  baseTypography={baseTypography}
+                  baseUppercase={baseUppercase}
                   showGuides={showGuides}
                   showBleed={showGuides}
                   widthPx={296}

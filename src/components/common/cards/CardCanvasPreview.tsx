@@ -8,6 +8,8 @@ import {
   renderCard,
   resolveBrandColorForTemplate,
   type CardLocale,
+  type CardLogoStyle,
+  type CardTypographyPreset,
 } from '../../../lib/cards';
 
 export interface CardCanvasPreviewHandle {
@@ -35,6 +37,9 @@ export interface CardCanvasPreviewProps {
   validUntil?: string;
   nfcFitted?: boolean;
   locale: CardLocale;
+  baseLogoStyle?: CardLogoStyle;
+  baseTypography?: CardTypographyPreset;
+  baseUppercase?: boolean;
   showGuides?: boolean;
   showBleed?: boolean;
   /**
@@ -42,7 +47,7 @@ export interface CardCanvasPreviewProps {
    */
   widthPx?: number;
   /**
-   * Enables IntersectionObserver lazy rendering (ideal for the 32-card picker grid).
+   * Enables IntersectionObserver lazy rendering (ideal for the 80-card picker grid).
    */
   lazy?: boolean;
   instanceId?: string;
@@ -68,6 +73,9 @@ export const CardCanvasPreview = React.forwardRef<CardCanvasPreviewHandle, CardC
       validUntil,
       nfcFitted = true,
       locale,
+      baseLogoStyle,
+      baseTypography,
+      baseUppercase,
       showGuides = false,
       showBleed = false,
       widthPx = 296,
@@ -154,6 +162,9 @@ export const CardCanvasPreview = React.forwardRef<CardCanvasPreviewHandle, CardC
         barcodeSvg,
         nfc: { fitted: nfcFitted },
         locale,
+        baseLogoStyle,
+        baseTypography,
+        baseUppercase,
         showGuides,
         showBleed,
         instanceId,
@@ -176,6 +187,9 @@ export const CardCanvasPreview = React.forwardRef<CardCanvasPreviewHandle, CardC
       qrPayload,
       nfcFitted,
       locale,
+      baseLogoStyle,
+      baseTypography,
+      baseUppercase,
       showGuides,
       showBleed,
       instanceId,

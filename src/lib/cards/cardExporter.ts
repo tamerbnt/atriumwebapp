@@ -61,6 +61,10 @@ export function buildStandaloneCardSvgDocument(
   const cornerBleedRadius = withBleed ? '0px' : '11px';
 
   // When bleed is enabled, fill outer bleed ring using background extension so no white gap appears on trim
+  const bleedBgHex =
+    rendered.template.baseSurface === 'cou' || rendered.template.key === 's3-pap'
+      ? rendered.effectiveBrandHex
+      : rendered.template.surfaceHex;
   const cssReset = `
     .atrium-export-stage {
       width: ${viewW.toFixed(2)}px;
@@ -70,7 +74,7 @@ export function buildStandaloneCardSvgDocument(
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      background: ${rendered.template.surfaceHex};
+      background: ${bleedBgHex};
       box-sizing: border-box;
     }
     .atrium-export-stage .atrium-card-root .cd {
@@ -157,7 +161,12 @@ export async function renderCardPrintPngBlob(
   }
 
   const tpl = getCardTemplateByKey(input.templateKey);
-  ctx.fillStyle = tpl.surfaceHex || '#FFFFFF';
+  const contrast = resolveBrandColorForTemplate(input.brandHex, tpl);
+  const bleedFill =
+    tpl.baseSurface === 'cou' || tpl.key === 's3-pap'
+      ? input.brandEffectiveHex || contrast.brandEffectiveHex
+      : tpl.surfaceHex || '#FFFFFF';
+  ctx.fillStyle = bleedFill;
   ctx.fillRect(0, 0, dims.widthPx, dims.heightPx);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';

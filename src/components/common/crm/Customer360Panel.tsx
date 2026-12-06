@@ -590,6 +590,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                   qrPayload={previewQr}
                   nfcFitted={issuedCard ? issuedCard.nfcFitted : Boolean(entityCreds.some((c) => c.credentialType === 'nfc_uid' && c.status === 'active'))}
                   locale={isAr ? 'ar' : isEn ? 'en' : 'fr'}
+                  baseLogoStyle={issuedCard?.baseLogoStyle ?? cardBranding.baseLogoStyle}
+                  baseTypography={issuedCard?.baseTypography ?? cardBranding.baseTypography}
+                  baseUppercase={issuedCard?.baseUppercase ?? cardBranding.baseUppercase}
                   widthPx={228}
                   lazy={false}
                   instanceId={`crm_drawer_${entityId}`}
@@ -685,6 +688,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                           templateKey: cardBranding.defaultTemplateKey,
                           brandHex: cardBranding.brandHex,
                           displayName: cardBranding.displayName,
+                          baseLogoStyle: cardBranding.baseLogoStyle,
+                          baseTypography: cardBranding.baseTypography,
+                          baseUppercase: cardBranding.baseUppercase,
                         })
                           .then((created) => {
                             showToast({
