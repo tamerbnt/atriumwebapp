@@ -35,7 +35,6 @@ import {
   HomeLiveHistoryPod,
   HomeSetupPod,
   HomePreviewCard,
-  HomeCompactStrip,
   HomeAnchorCard,
   HomePreviewRow,
   HomeQuickAction,
@@ -263,55 +262,107 @@ export const LegalHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.legal_accounting}
-        heroTitle={l3(language, 'Délais & Activité Étude', 'Critical Deadlines & Pulse', 'الآجال والتنبيهات')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={
-                isNotary
-                  ? l3(language, 'Actes au Répertoire', 'Registered Notary Deeds', 'العقود المقيدة')
-                  : isAccountant
-                  ? l3(language, 'Écritures SCF Validées', 'SCF Journal Entries', 'القيود المحاسبية')
-                  : isSecretary
-                  ? l3(language, 'Encaissements Enregistrés', 'Cashier Receipts', 'الوصولات المحصلة')
-                  : l3(language, 'Délais CPCA Critiques', 'Urgent CPCA Deadlines', 'الآجال القانونية الحرجة')
-              }
-              value={
-                isNotary
-                  ? notaryDeeds.length
-                  : isAccountant
-                  ? scfEntries.length
-                  : isSecretary
-                  ? cashReceipts.length
-                  : urgentDeadlines
-              }
-              badgeText={`${matters.length} ${l3(language, 'dossiers', 'matters', 'ملف')}`}
-              badgeVariant={urgentDeadlines > 0 && !isNotary && !isAccountant ? 'red' : 'orange'}
-              sublabel={
-                isSecretary
-                  ? l3(language, 'Ouvrir le poste caisse et formalités', 'Open cashier receipts & stamp register', 'فتح صندوق المكتب والرسوم')
-                  : l3(language, 'Ouvrir le tableau de bord du cabinet', 'Open practice KPIs & billing view', 'فتح لوحة قيادة المكتب')
-              }
-              targetScreen={isSecretary ? 'finance' : 'dashboard'}
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'legal-escrow-strip',
-                tone: 'lavender',
-                title: isNotary
-                  ? l3(language, 'Comptes Séquestre & Trésor', 'Escrow Accounts', 'حسابات الضمان')
-                  : l3(language, 'Audiences & Recettes', 'Hearings & Cashier', 'الجلسات والتحصيل'),
-                subtitle: `${hearings.length} ${l3(language, 'audiences', 'hearings', 'جلسات')} · ${cashReceipts.length} ${l3(language, 'reçus', 'receipts', 'وصولات')}`,
-                icon: <Scale size={17} />,
-                count: isNotary ? escrowAccounts.length : hearings.length,
-                statusText:
-                  urgentDeadlines > 0
-                    ? `${urgentDeadlines} ${l3(language, 'CPCA urgents', 'urgent', 'حرجة')}`
-                    : l3(language, 'Délais suivis', 'Tracked', 'تحت المتابعة'),
-                targetScreen: isNotary ? 'finance' : 'scheduler',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={
+              isNotary
+                ? l3(language, 'ÉTUDE NOTARIALE', 'NOTARY CHAMBERS', 'مكتب التوثيق')
+                : isAccountant
+                ? l3(language, 'CABINET COMPTABLE SCF', 'ACCOUNTING FIRM', 'مكتب المحاسبة')
+                : l3(language, 'CABINET & CONTENTIEUX', 'LAW CHAMBERS', 'مكتب المحاماة')
+            }
+            headline={
+              isNotary
+                ? notaryDeeds.length > 0
+                  ? l3(
+                      language,
+                      `${notaryDeeds.length} ACTES NOTARIÉS`,
+                      `${notaryDeeds.length} NOTARY DEEDS`,
+                      `${notaryDeeds.length} عقود موثقة`
+                    )
+                  : l3(language, 'RÉPERTOIRE PRÊT', 'DEEDS READY', 'السجل جاهز')
+                : isAccountant
+                ? scfEntries.length > 0
+                  ? l3(
+                      language,
+                      `${scfEntries.length} ÉCRITURES SCF`,
+                      `${scfEntries.length} SCF ENTRIES`,
+                      `${scfEntries.length} قيود محاسبية`
+                    )
+                  : l3(language, 'COMPTABILITÉ À JOUR', 'LEDGER READY', 'المحاسبة منتظمة')
+                : isSecretary
+                ? cashReceipts.length > 0
+                  ? l3(
+                      language,
+                      `${cashReceipts.length} REÇUS CAISSE`,
+                      `${cashReceipts.length} RECEIPTS`,
+                      `${cashReceipts.length} وصولات`
+                    )
+                  : l3(language, 'ACCUEIL & CAISSE PRÊTS', 'DESK READY', 'الاستقبال جاهز')
+                : urgentDeadlines > 0
+                ? l3(
+                    language,
+                    `${urgentDeadlines} DÉLAIS CPCA`,
+                    `${urgentDeadlines} URGENT CPCA`,
+                    `${urgentDeadlines} آجال حرجة`
+                  )
+                : matters.length > 0
+                ? l3(
+                    language,
+                    `${matters.length} DOSSIERS ACTIFS`,
+                    `${matters.length} ACTIVE MATTERS`,
+                    `${matters.length} ملفات نشطة`
+                  )
+                : l3(language, 'CABINET PRÊT', 'CHAMBERS READY', 'المكتب جاهز')
+            }
+            summary={
+              isNotary
+                ? l3(
+                    language,
+                    `${notaryDeeds.length} acte(s) au répertoire, ${escrowAccounts.length} compte(s) séquestre et ${matters.length} dossier(s) actif(s).`,
+                    `${notaryDeeds.length} registered deed(s), ${escrowAccounts.length} escrow account(s), and ${matters.length} active matter(s).`,
+                    `${notaryDeeds.length} عقود مقيدة، ${escrowAccounts.length} حسابات ضمان و${matters.length} ملفات نشطة.`
+                  )
+                : isSecretary
+                ? l3(
+                    language,
+                    `${cashReceipts.length} encaissement(s) enregistré(s), ${hearings.length} audience(s) et ${matters.length} dossier(s) en cours.`,
+                    `${cashReceipts.length} cashier receipt(s), ${hearings.length} hearing(s), and ${matters.length} active matter(s).`,
+                    `${cashReceipts.length} وصولات، ${hearings.length} جلسات و${matters.length} ملفات.`
+                  )
+                : l3(
+                    language,
+                    `${matters.length} dossier(s) actif(s), ${hearings.length} audience(s) au rôle et ${urgentDeadlines} délai(s) critique(s) CPCA.`,
+                    `${matters.length} active matter(s), ${hearings.length} hearing(s), and ${urgentDeadlines} critical deadline(s).`,
+                    `${matters.length} ملفات نشطة، ${hearings.length} جلسات و${urgentDeadlines} آجال حرجة.`
+                  )
+            }
+            stats={
+              isNotary
+                ? [
+                    { value: notaryDeeds.length, label: l3(language, 'Actes', 'Deeds', 'العقود') },
+                    { value: escrowAccounts.length, label: l3(language, 'Séquestres', 'Escrow', 'الودائع') },
+                    { value: matters.length, label: l3(language, 'Dossiers', 'Matters', 'الملفات') },
+                  ]
+                : [
+                    { value: matters.length, label: l3(language, 'Dossiers', 'Matters', 'الملفات') },
+                    { value: hearings.length, label: l3(language, 'Audiences', 'Hearings', 'الجلسات') },
+                    {
+                      value: isAccountant
+                        ? scfEntries.length
+                        : isSecretary
+                        ? cashReceipts.length
+                        : urgentDeadlines,
+                      label: isAccountant
+                        ? l3(language, 'Écritures SCF', 'SCF entries', 'القيود')
+                        : isSecretary
+                        ? l3(language, 'Reçus', 'Receipts', 'الوصولات')
+                        : l3(language, 'CPCA urgents', 'Urgent CPCA', 'آجال حرجة'),
+                    },
+                  ]
+            }
+            targetScreen={isSecretary ? 'finance' : 'dashboard'}
+          />
         }
         priorityTitle={
           isNotary
@@ -577,46 +628,77 @@ export const LogisticsHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.logistics_delivery}
-        heroTitle={l3(language, 'Activité Réseau & Hub', 'Network & Hub Pulse', 'نبض الشبكة والمركز')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={
-                role === 'dispatcher'
-                  ? l3(language, 'Tournées Actives', 'Dispatched Manifests', 'المسارات الموزعة')
-                  : role === 'hub_sorter'
-                  ? l3(language, 'Sacs-Navette Hub', 'Shuttle Bags at Hub', 'أكياس الفرز بالمركز')
-                  : l3(language, 'Volume COD en Transit', 'COD Volume in Transit', 'تحصيل الدفع عند الاستلام')
-              }
-              value={
-                role === 'dispatcher'
-                  ? manifests.length
-                  : role === 'hub_sorter'
-                  ? bags.length
-                  : formatMoney(totalPendingCod, currency)
-              }
-              badgeText={`${shipments.length} ${l3(language, 'colis', 'parcels', 'طرد')}`}
-              badgeVariant="orange"
-              sublabel={
-                isFieldScanRole
-                  ? l3(language, 'Lancer le poste de scan & rayonnement', 'Launch live parcel barcode scanner', 'فتح محطة المسح السريع')
-                  : l3(language, 'Ouvrir le tableau de bord inter-wilayas', 'Open inter-wilaya delivery rate & COD dashboard', 'فتح لوحة تحكم التوصيل عبر الولايات')
-              }
-              targetScreen={isFieldScanRole ? 'registrations' : 'dashboard'}
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'log-discharges-strip',
-                tone: 'lavender',
-                title: l3(language, 'Décharges Livreurs & CCP', 'Driver Cash & CCP Batches', 'التسويات والتحصيل'),
-                subtitle: `${discharges.length} ${l3(language, 'décharges', 'discharges', 'تسويات')} · ${outForDeliveryCount} ${l3(language, 'en tournée', 'out now', 'قيد التوصيل')}`,
-                icon: <Truck size={17} />,
-                count: outForDeliveryCount,
-                statusText: `${remittances.length} ${l3(language, 'lots SFP-01', 'CCP batches', 'دفعات CCP')}`,
-                targetScreen: canOpenCod ? 'finance' : 'registrations',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={l3(language, 'HUB & DISPATCH COLIS', 'LOGISTICS & HUB', 'اللوجستيك والتوصيل')}
+            headline={
+              role === 'dispatcher'
+                ? manifests.length > 0
+                  ? l3(
+                      language,
+                      `${manifests.length} TOURNÉES`,
+                      `${manifests.length} MANIFESTS`,
+                      `${manifests.length} مسارات`
+                    )
+                  : shipments.length > 0
+                  ? l3(
+                      language,
+                      `${shipments.length} COLIS À DISPATCHER`,
+                      `${shipments.length} PARCELS QUEUED`,
+                      `${shipments.length} طرود للتوجيه`
+                    )
+                  : l3(language, 'DISPATCH PRÊT', 'DISPATCH READY', 'التوزيع جاهز')
+                : role === 'hub_sorter'
+                ? bags.length > 0
+                  ? l3(
+                      language,
+                      `${bags.length} SACS HUB`,
+                      `${bags.length} HUB BAGS`,
+                      `${bags.length} أكياس فرز`
+                    )
+                  : shipments.length > 0
+                  ? l3(
+                      language,
+                      `${shipments.length} COLIS EN TRI`,
+                      `${shipments.length} PARCELS AT HUB`,
+                      `${shipments.length} طرود بالفرز`
+                    )
+                  : l3(language, 'QUAI DE TRI LIBRE', 'SORTING BAY CLEAR', 'رصيف الفرز جاهز')
+                : outForDeliveryCount > 0
+                ? l3(
+                    language,
+                    `${outForDeliveryCount} EN TOURNÉE`,
+                    `${outForDeliveryCount} IN TRANSIT`,
+                    `${outForDeliveryCount} قيد التوصيل`
+                  )
+                : shipments.length > 0
+                ? l3(
+                    language,
+                    `${shipments.length} COLIS AU HUB`,
+                    `${shipments.length} HUB PARCELS`,
+                    `${shipments.length} طرود بالمستودع`
+                  )
+                : l3(language, 'HUB DISPONIBLE', 'HUB READY', 'المركز جاهز')
+            }
+            summary={l3(
+              language,
+              `${formatMoney(totalPendingCod, currency)} de COD en transit sur ${shipments.length} colis, ${discharges.length} décharge(s) et ${remittances.length} lot(s) CCP.`,
+              `${formatMoney(totalPendingCod, currency)} COD in transit across ${shipments.length} parcel(s), ${discharges.length} discharge(s), and ${remittances.length} CCP batch(es).`,
+              `${formatMoney(totalPendingCod, currency)} قيد التحصيل عبر ${shipments.length} طرود، ${discharges.length} تسويات و${remittances.length} دفعات CCP.`
+            )}
+            stats={[
+              { value: shipments.length, label: l3(language, 'Colis', 'Parcels', 'الطرود') },
+              { value: outForDeliveryCount, label: l3(language, 'En tournée', 'Out now', 'قيد التوصيل') },
+              {
+                value: role === 'hub_sorter' ? bags.length : manifests.length,
+                label:
+                  role === 'hub_sorter'
+                    ? l3(language, 'Sacs hub', 'Hub bags', 'الأكياس')
+                    : l3(language, 'Tournées', 'Manifests', 'المسارات'),
+              },
+            ]}
+            targetScreen={isFieldScanRole ? 'registrations' : 'dashboard'}
+          />
         }
         priorityTitle={l3(language, 'Sacs-Navette & Scanner', 'Shuttle Bags Priority', 'أولويات الأكياس والفرز')}
         priorityChildren={
@@ -819,35 +901,52 @@ export const ContractorHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.construction_contractor}
-        heroTitle={l3(language, 'Portefeuille Marchés BTP', 'Contract Portfolio', 'محفظة المقاولات')}
-        heroChildren={
-          <>
+        heroChildren={(() => {
+          const openDgpCount = dgps.filter((d) => d.status !== 'Paid').length;
+          return (
             <HomeAnchorCard
-              title={l3(language, 'Volume Marchés Actifs', 'Active Contract Volume', 'حجم الصفقات الجارية')}
-              value={formatMoney(totalContractValue, currency)}
-              badgeText={`${projects.length} ${l3(language, 'chantiers', 'sites', 'ورشات')}`}
-              badgeVariant="orange"
-              sublabel={
-                isForeman
-                  ? l3(language, 'Ouvrir le journal quotidien et pointage ouvriers', 'Open daily site log and concrete pour tracker', 'فتح يومية الورشة وتتبع الخرسانة')
-                  : l3(language, 'Ouvrir l’avancement physique & financier BTP', 'Open physical vs financial progress & retention KPIs', 'فتح مؤشرات التقدم المادي والمالي')
+              eyebrow={l3(language, 'CHANTIERS & MARCHÉS BTP', 'CONSTRUCTION & BTP', 'الورشات والأشغال')}
+              headline={
+                projects.length > 0
+                  ? l3(
+                      language,
+                      `${projects.length} CHANTIERS ACTIFS`,
+                      `${projects.length} ACTIVE SITES`,
+                      `${projects.length} ورشات نشطة`
+                    )
+                  : dgps.length > 0
+                  ? l3(
+                      language,
+                      `${dgps.length} SITUATIONS DGP`,
+                      `${dgps.length} DGP BILLINGS`,
+                      `${dgps.length} كشوف أشغال`
+                    )
+                  : l3(language, 'CHANTIERS PRÊTS', 'SITES READY', 'الورشات جاهزة')
               }
+              summary={
+                isForeman
+                  ? l3(
+                      language,
+                      `${formatMoney(totalContractValue, currency)} engagés sur ${projects.length} chantier(s), ${concretePours.length} coulage(s) béton et ${dailyLogs.length} rapport(s).`,
+                      `${formatMoney(totalContractValue, currency)} active volume across ${projects.length} site(s), ${concretePours.length} concrete pour(s), and ${dailyLogs.length} daily log(s).`,
+                      `${formatMoney(totalContractValue, currency)} حجم المشاريع عبر ${projects.length} ورشات، ${concretePours.length} عمليات صب و${dailyLogs.length} تقارير.`
+                    )
+                  : l3(
+                      language,
+                      `${formatMoney(totalContractValue, currency)} de marchés actifs, ${boqItems.length} poste(s) DQE et ${openDgpCount} situation(s) DGP en suivi.`,
+                      `${formatMoney(totalContractValue, currency)} in active contracts, ${boqItems.length} BOQ line(s), and ${openDgpCount} pending DGP billing(s).`,
+                      `${formatMoney(totalContractValue, currency)} حجم الصفقات، ${boqItems.length} بنود DQE و${openDgpCount} كشوف قيد المتابعة.`
+                    )
+              }
+              stats={[
+                { value: projects.length, label: l3(language, 'Chantiers', 'Sites', 'الورشات') },
+                { value: boqItems.length, label: l3(language, 'Postes DQE', 'BOQ lines', 'بنود DQE') },
+                { value: openDgpCount, label: l3(language, 'DGP en cours', 'Open DGP', 'كشوف جارية') },
+              ]}
               targetScreen={isForeman ? 'scheduler' : 'dashboard'}
             />
-            <HomeCompactStrip
-              config={{
-                id: 'btp-dgp-strip',
-                tone: 'lavender',
-                title: l3(language, 'Situations DGP & Béton', 'Progress Billings & Concrete', 'الكشوف والخرسانة'),
-                subtitle: `${dgps.length} ${l3(language, 'décomptes DGP', 'DGP statements', 'كشوف')} · ${concretePours.length} ${l3(language, 'coulages', 'pours', 'عمليات صب')}`,
-                icon: <Wallet size={17} />,
-                count: dgps.filter((d) => d.status !== 'Paid').length,
-                statusText: `${boqItems.length} ${l3(language, 'postes DQE', 'BOQ lines', 'بنود DQE')}`,
-                targetScreen: 'finance',
-              }}
-            />
-          </>
-        }
+          );
+        })()}
         priorityTitle={l3(language, 'Ordres de Service & Béton', 'Service Orders & Concrete', 'أوامر الخدمة والخرسانة')}
         priorityChildren={
           <HomePreviewCard
@@ -1249,53 +1348,74 @@ export const AgricultureHomeView: React.FC<HomeViewProps> = () => {
       {/* Standardized 42/58 Hero Left / Priority Right */}
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.agriculture_farming}
-        heroTitle={l3(language, 'Repères Exploitation', 'Estate Pulse', 'مؤشرات الاستغلالية')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={
-                isZootech
-                  ? l3(language, 'Têtes de Cheptel', 'Active Dairy Herd', 'رؤوس الماشية')
-                  : isMagasinier
-                  ? l3(language, 'Tickets Pont-Bascule', 'Weighbridge Tickets', 'تذاكر الميزان')
-                  : l3(language, 'Surface Cultivée', 'Managed Acreage', 'المساحة المستغلة')
-              }
-              value={
-                isZootech
-                  ? dairyCows.length
-                  : isMagasinier
-                  ? weighbridgeTickets.length
-                  : `${totalHectares.toFixed(1)} ha`
-              }
-              badgeText={
-                isZootech
-                  ? `${milkingRecords.length} ${l3(language, 'traites', 'milkings', 'حلبات')}`
-                  : `${cropCycles.length} ${l3(language, 'cultures', 'cycles', 'مواسم')}`
-              }
-              badgeVariant="orange"
-              sublabel={
-                isGerant
-                  ? l3(language, 'Ouvrir le tableau de bord agro-industriel', 'Open yield, water quota and ONIL milk dashboard', 'فتح لوحة تحكم المردودية والإنتاج')
-                  : l3(language, 'Accéder directement à votre espace opérationnel', 'Open your active operational workspace', 'الانتقال المباشر لمساحة عملك')
-              }
-              targetScreen={roleTargetScreen}
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'agri-team-strip',
-                tone: 'lavender',
-                title: l3(language, 'Saisonniers & Délais DAR', 'Seasonal Crew & DAR Locks', 'العمال وفترة الأمان'),
-                subtitle: `${workers.length} ${l3(language, 'ouvriers saisonniers', 'workers', 'عمال موسميين')} · ${parcels.length} ${l3(language, 'parcelles', 'parcels', 'قطع')}`,
-                icon: <Sprout size={17} />,
-                count: darLockoutsCount,
-                statusText:
-                  darLockoutsCount > 0
-                    ? `${darLockoutsCount} ${l3(language, 'DAR actifs', 'DAR locks', 'تحت الحظر')}`
-                    : l3(language, 'Récoltes ouvertes', 'Harvest open', 'مفتوح للجني'),
-                targetScreen: isZootech ? 'registrations' : isMagasinier ? 'shop' : 'scheduler',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={l3(language, 'DOMAINE AGRICOLE', 'FARM & LIVESTOCK', 'المزرعة والإنتاج')}
+            headline={
+              darLockoutsCount > 0 && !isZootech
+                ? l3(
+                    language,
+                    `${darLockoutsCount} BLOCAGES DAR`,
+                    `${darLockoutsCount} DAR LOCKS`,
+                    `${darLockoutsCount} حظر DAR`
+                  )
+                : isZootech
+                ? dairyCows.length > 0
+                  ? l3(
+                      language,
+                      `${dairyCows.length} TÊTES CHEPTEL`,
+                      `${dairyCows.length} DAIRY HERD`,
+                      `${dairyCows.length} رؤوس ماشية`
+                    )
+                  : l3(language, 'ÉTABLE PRÊTE', 'HERD READY', 'الحظيرة جاهزة')
+                : isMagasinier
+                ? weighbridgeTickets.length > 0
+                  ? l3(
+                      language,
+                      `${weighbridgeTickets.length} PESÉES BASCULE`,
+                      `${weighbridgeTickets.length} TICKETS`,
+                      `${weighbridgeTickets.length} تذاكر وزن`
+                    )
+                  : l3(language, 'PONT-BASCULE LIBRE', 'WEIGHBRIDGE READY', 'الميزان جاهز')
+                : cropCycles.length > 0 || totalHectares > 0
+                ? l3(
+                    language,
+                    `${totalHectares.toFixed(1)} HA EN CULTURE`,
+                    `${totalHectares.toFixed(1)} HA MANAGED`,
+                    `${totalHectares.toFixed(1)} هكتار مستغل`
+                  )
+                : l3(language, 'DOMAINE PRÊT', 'ESTATE READY', 'المزرعة جاهزة')
+            }
+            summary={
+              isZootech
+                ? l3(
+                    language,
+                    `${dairyCows.length} tête(s) au cheptel et ${milkingRecords.length} collecte(s) de lait ONIL enregistrée(s).`,
+                    `${dairyCows.length} dairy head tracked and ${milkingRecords.length} ONIL milking log(s) recorded.`,
+                    `${dairyCows.length} رؤوس ماشية و${milkingRecords.length} سجلات حلب ONIL.`
+                  )
+                : l3(
+                    language,
+                    `${parcels.length} parcelle(s), ${cropCycles.length} cycle(s) cultural(aux), ${workers.length} saisonnier(s) et ${darLockoutsCount} délai(s) DAR.`,
+                    `${parcels.length} parcel(s), ${cropCycles.length} crop cycle(s), ${workers.length} seasonal worker(s), and ${darLockoutsCount} DAR lock(s).`,
+                    `${parcels.length} قطع أرضية، ${cropCycles.length} مواسم، ${workers.length} عمال و${darLockoutsCount} فترات أمان.`
+                  )
+            }
+            stats={
+              isZootech
+                ? [
+                    { value: dairyCows.length, label: l3(language, 'Cheptel', 'Herd', 'القطيع') },
+                    { value: milkingRecords.length, label: l3(language, 'Traites ONIL', 'Milkings', 'الحلبات') },
+                    { value: darLockoutsCount, label: l3(language, 'DAR actifs', 'DAR locks', 'حظر DAR') },
+                  ]
+                : [
+                    { value: `${totalHectares.toFixed(1)} ha`, label: l3(language, 'Surface', 'Acreage', 'المساحة') },
+                    { value: cropCycles.length, label: l3(language, 'Cultures', 'Cycles', 'المواسم') },
+                    { value: darLockoutsCount, label: l3(language, 'DAR actifs', 'DAR locks', 'حظر DAR') },
+                  ]
+            }
+            targetScreen={roleTargetScreen}
+          />
         }
         priorityTitle={
           isZootech

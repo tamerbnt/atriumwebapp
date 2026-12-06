@@ -2377,9 +2377,7 @@ export default function App() {
                     </button>
                   </div>
                 )}
-                {activeScreen !== 'home' && (
-                  <ScrollJumpPill targetContainerId="main-content-scroll" />
-                )}
+                <ScrollJumpPill targetContainerId="main-content-scroll" />
               </>
             }
           >
@@ -2402,11 +2400,7 @@ export default function App() {
               data-list-pod-expanded={
                 isFocusEligibleScreen && isListPodExpanded ? 'true' : 'false'
               }
-              className={
-                activeScreen === 'home'
-                  ? 'relative w-full min-h-full lg:h-full flex flex-col p-[var(--container-pad)]'
-                  : 'relative w-full min-h-full flex flex-col p-[var(--container-pad)]'
-              }
+              className="relative w-full min-h-full flex flex-col p-[var(--container-pad)]"
             >
               <ScreenFocusProvider eligible={isFocusEligibleScreen}>
                 <React.Suspense

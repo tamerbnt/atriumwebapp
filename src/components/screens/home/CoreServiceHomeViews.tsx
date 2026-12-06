@@ -48,7 +48,6 @@ import {
   HomeLiveHistoryPod,
   HomeSetupPod,
   HomePreviewCard,
-  HomeCompactStrip,
   HomeKioskCard,
   HomeAnchorCard,
   HomePreviewRow,
@@ -126,6 +125,19 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     () => leads.filter((l) => l.status === 'Pending').length,
     [leads]
   );
+
+  const nextExpiringMember = useMemo(() => {
+    const now = Date.now();
+    const upcoming = members
+      .filter((m) => m.status === 'Active' && m.expirationDate)
+      .map((m) => ({
+        name: m.fullName,
+        daysLeft: Math.ceil((new Date(m.expirationDate!).getTime() - now) / 86400000),
+      }))
+      .filter((x) => Number.isFinite(x.daysLeft) && x.daysLeft >= 0)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+    return upcoming[0] || null;
+  }, [members]);
 
   const memberRows: HomePreviewRow[] = useMemo(() => {
     const getPriorityKey = (m: (typeof members)[number]) =>
@@ -285,29 +297,64 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
       >
         <HomeHeroRow
           ratio={CATEGORY_HOME_RATIO.membership_session}
-          heroTitle={l3(language, 'Poste Réception & Accès', 'Front Desk Gate', 'بوابة الاستقبال')}
+          priorityTitle={l3(language, 'Inscriptions & Accueil', 'Today Desk Priorities', 'أولويات الاستقبال')}
           heroChildren={
-            <HomeKioskCard
-              config={{
-                id: 'gym-front-desk',
-                eyebrow: l3(language, 'Poste Actif', 'Live Gate', 'البوابة المباشرة'),
-                title: l3(language, 'Contrôle Accès & Pointage', 'Check-in & Walk-ins', 'تسجيل الدخول والزوار'),
-                subtitle: l3(
-                  language,
-                  'Scanner RFID, validation abonnements et accueil instantané.',
-                  'RFID gate control, pass checks and instant walk-in pass.',
-                  'مراقبة البطاقات والتحقق من الاشتراكات واستقبال الزوار.'
-                ),
-                ctaLabel: l3(language, 'Ouvrir le Poste', 'Open Front Desk', 'فتح مكتب الاستقبال'),
-                icon: <UserCheck size={20} />,
-                metricValue: checkIns.length,
-                metricLabel: l3(language, 'Passages', 'Check-ins', 'عمليات الدخول'),
-                items: checkInRows,
-                targetScreen: 'dashboard',
-              }}
+            <HomeAnchorCard
+              eyebrow={l3(language, 'CLUB · ACCUEIL', 'CLUB · FRONT DESK', 'النادي · الاستقبال')}
+              headline={
+                expiringCount > 0 || pendingLeadsCount > 0
+                  ? l3(
+                      language,
+                      `${expiringCount + pendingLeadsCount} À SUIVRE`,
+                      `${expiringCount + pendingLeadsCount} TO REVIEW`,
+                      `${expiringCount + pendingLeadsCount} للمتابعة`
+                    )
+                  : checkIns.length > 0
+                  ? l3(
+                      language,
+                      `${checkIns.length} PASSAGE${checkIns.length > 1 ? 'S' : ''} JOUR`,
+                      `${checkIns.length} CHECK-IN${checkIns.length > 1 ? 'S' : ''}`,
+                      `${checkIns.length} دخول اليوم`
+                    )
+                  : activeCount > 0
+                  ? l3(
+                      language,
+                      `${activeCount} ADHÉRENT${activeCount > 1 ? 'S' : ''} ACTIF${activeCount > 1 ? 'S' : ''}`,
+                      `${activeCount} ACTIVE MEMBER${activeCount > 1 ? 'S' : ''}`,
+                      `${activeCount} عضو نشط`
+                    )
+                  : l3(language, 'ACCUEIL PRÊT', 'DESK READY', 'الاستقبال جاهز')
+              }
+              summary={
+                pendingLeadsCount > 0
+                  ? l3(
+                      language,
+                      `${pendingLeadsCount} demande(s) en attente à l’accueil et ${checkIns.length} passage(s) enregistrés.`,
+                      `${pendingLeadsCount} pending inquiry(s) at reception and ${checkIns.length} check-in(s) logged.`,
+                      `${pendingLeadsCount} طلبات انتظار في الاستقبال و${checkIns.length} عمليات دخول مسجلة.`
+                    )
+                  : nextExpiringMember
+                  ? l3(
+                      language,
+                      `Accueil à jour. ${activeCount} adhérent(s) actif(s) · prochaine échéance : ${nextExpiringMember.name} dans ${nextExpiringMember.daysLeft} j.`,
+                      `Front desk is clear. ${activeCount} active member(s) · next renewal: ${nextExpiringMember.name} in ${nextExpiringMember.daysLeft}d.`,
+                      `الاستقبال منتظم. ${activeCount} عضو نشط · أقرب تجديد: ${nextExpiringMember.name} خلال ${nextExpiringMember.daysLeft} يوم.`
+                    )
+                  : l3(
+                      language,
+                      `Accueil à jour. ${activeCount} adhérent(s) actif(s) et ${checkIns.length} passage(s) du jour.`,
+                      `Front desk is clear. ${activeCount} active member(s) and ${checkIns.length} check-in(s) today.`,
+                      `الاستقبال منتظم. ${activeCount} عضو نشط و${checkIns.length} عمليات دخول اليوم.`
+                    )
+              }
+              stats={[
+                { value: checkIns.length, label: l3(language, 'Passages', 'Check-ins', 'الدخول') },
+                { value: pendingLeadsCount, label: l3(language, 'Demandes', 'Inquiries', 'الطلبات') },
+                { value: activeCount, label: l3(language, 'Actifs', 'Active', 'النشطون') },
+              ]}
+              targetScreen="dashboard"
             />
           }
-          priorityTitle={l3(language, 'Inscriptions & Accueil', 'Today Desk Priorities', 'أولويات الاستقبال')}
           priorityChildren={
             <HomePreviewCard
               config={{
@@ -330,6 +377,25 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
         />
 
         <HomeOperationalRow title={l3(language, 'Espaces Autorisés', 'Staff Workspaces', 'المساحات المتاحة')}>
+          <HomeKioskCard
+            config={{
+              id: 'gym-front-desk',
+              eyebrow: l3(language, 'Poste Actif', 'Live Gate', 'البوابة المباشرة'),
+              title: l3(language, 'Contrôle Accès & Pointage', 'Check-in & Walk-ins', 'تسجيل الدخول والزوار'),
+              subtitle: l3(
+                language,
+                'Scanner RFID, validation abonnements et accueil instantané.',
+                'RFID gate control, pass checks and instant walk-in pass.',
+                'مراقبة البطاقات والتحقق من الاشتراكات واستقبال الزوار.'
+              ),
+              ctaLabel: l3(language, 'Ouvrir le Poste', 'Open Front Desk', 'فتح مكتب الاستقبال'),
+              icon: <UserCheck size={20} />,
+              metricValue: checkIns.length,
+              metricLabel: l3(language, 'Passages', 'Check-ins', 'عمليات الدخول'),
+              items: checkInRows,
+              targetScreen: 'dashboard',
+            }}
+          />
           <HomePreviewCard
             config={{
               id: 'gym-members',
@@ -380,42 +446,84 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.membership_session}
-        heroTitle={l3(language, 'Pouls & Raccourcis Club', 'Club Pulse & Anchor', 'نبض النادي')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={l3(language, 'Adhérents Actifs', 'Active Members', 'الأعضاء النشطون')}
-              value={activeCount}
-              unit={`/ ${members.length}`}
-              badgeText={
-                expiringCount > 0
-                  ? `${expiringCount} ${l3(language, 'à renouveler', 'expiring', 'للتجديد')}`
-                  : l3(language, 'À jour', 'Healthy', 'منتظم')
-              }
-              badgeVariant={expiringCount > 0 ? 'amber' : 'green'}
-              sublabel={l3(
-                language,
-                'Ouvrir les analyses et le chiffre d’affaires du club',
-                'Open club analytics, churn and revenue KPIs',
-                'فتح تحليلات النادي ومؤشرات الإيرادات'
-              )}
-              targetScreen="dashboard"
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'gym-staff',
-                tone: 'lavender',
-                title: l3(language, 'Équipe & Coachs', 'Staff & Coaches', 'الفريق والمدربون'),
-                subtitle:
-                  staffRows.slice(0, 2).map((s) => s.primary).join(' · ') ||
-                  l3(language, 'Présences et affectations', 'Team roster & shifts', 'أفراد الفريق والحضور'),
-                icon: <UserCheck size={17} />,
-                count: staff.length,
-                statusText: `${staff.filter((s) => s.isClockedInToday).length} ${l3(language, 'en poste', 'on shift', 'في الخدمة')}`,
-                targetScreen: 'staff',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={l3(language, 'CLUB & ADHÉRENTS', 'MEMBERSHIP CLUB', 'النادي والاشتراكات')}
+            headline={
+              expiringCount > 0 || pendingLeadsCount > 0
+                ? l3(
+                    language,
+                    `${expiringCount + pendingLeadsCount} À SUIVRE`,
+                    `${expiringCount + pendingLeadsCount} NEED ATTENTION`,
+                    `${expiringCount + pendingLeadsCount} للمتابعة`
+                  )
+                : schedule.length > 0
+                ? l3(
+                    language,
+                    `${schedule.length} SÉANCE${schedule.length > 1 ? 'S' : ''} CLUB`,
+                    `${schedule.length} CLUB SESSION${schedule.length > 1 ? 'S' : ''}`,
+                    `${schedule.length} حصص النادي`
+                  )
+                : activeCount > 0
+                ? l3(
+                    language,
+                    `${activeCount} ADHÉRENT${activeCount > 1 ? 'S' : ''} ACTIF${activeCount > 1 ? 'S' : ''}`,
+                    `${activeCount} ACTIVE MEMBER${activeCount > 1 ? 'S' : ''}`,
+                    `${activeCount} عضو نشط`
+                  )
+                : l3(language, 'CLUB PRÊT', 'CLUB READY', 'النادي جاهز')
+            }
+            summary={
+              expiringCount > 0 || pendingLeadsCount > 0
+                ? l3(
+                    language,
+                    `${expiringCount} renouvellement(s) à surveiller, ${pendingLeadsCount} demande(s) en attente et ${activeCount} adhérent(s) actif(s).`,
+                    `${expiringCount} renewal(s) to review, ${pendingLeadsCount} pending inquiry(s), and ${activeCount} active member(s).`,
+                    `${expiringCount} تجديدات للمتابعة، ${pendingLeadsCount} طلبات منتظرة و${activeCount} عضو نشط.`
+                  )
+                : nextExpiringMember
+                ? l3(
+                    language,
+                    `${activeCount} adhérent(s) actif(s) sur ${members.length}. Prochaine échéance : ${nextExpiringMember.name} dans ${nextExpiringMember.daysLeft} j.`,
+                    `${activeCount} of ${members.length} members active. Next renewal: ${nextExpiringMember.name} in ${nextExpiringMember.daysLeft}d.`,
+                    `${activeCount} من ${members.length} عضو نشط. أقرب تجديد: ${nextExpiringMember.name} خلال ${nextExpiringMember.daysLeft} يوم.`
+                  )
+                : members.length > 0
+                ? l3(
+                    language,
+                    `${activeCount} adhérent(s) actif(s) sur ${members.length}, ${schedule.length} séance(s) planifiée(s) et ${products.length} produit(s) boutique.`,
+                    `${activeCount} of ${members.length} members active, ${schedule.length} scheduled session(s), and ${products.length} shop item(s).`,
+                    `${activeCount} من ${members.length} عضو نشط، ${schedule.length} حصص مبرمجة و${products.length} منتجات في المتجر.`
+                  )
+                : l3(
+                    language,
+                    `Club prêt pour les premières inscriptions. Ajoutez vos adhérents et séances pour suivre l'activité.`,
+                    `Club ready for onboarding. Add members and sessions to track daily activity.`,
+                    `النادي جاهز لاستقبال الأعضاء. أضف الأعضاء والحصص لبدء المتابعة.`
+                  )
+            }
+            stats={[
+              {
+                value: `${activeCount}/${members.length}`,
+                label: l3(language, 'Actifs', 'Active', 'النشطون'),
+              },
+              {
+                value: expiringCount > 0 ? expiringCount : schedule.length,
+                label:
+                  expiringCount > 0
+                    ? l3(language, 'Renouvellements', 'Renewals', 'التجديدات')
+                    : l3(language, 'Séances', 'Sessions', 'الحصص'),
+              },
+              {
+                value: pendingLeadsCount > 0 ? pendingLeadsCount : checkIns.length,
+                label:
+                  pendingLeadsCount > 0
+                    ? l3(language, 'Demandes', 'Inquiries', 'الطلبات')
+                    : l3(language, 'Passages', 'Check-ins', 'الدخول'),
+              },
+            ]}
+            targetScreen="dashboard"
+          />
         }
         priorityTitle={l3(language, 'Planning & Séances du Jour', 'Today Priority Schedule', 'أولويات الحصص اليوم')}
         priorityChildren={
@@ -635,29 +743,42 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
       >
         <HomeHeroRow
           ratio={CATEGORY_HOME_RATIO.appointment_service}
-          heroTitle={l3(language, 'Poste Fauteuil & Cabine', 'Live Chair Workstation', 'محطة العمل المباشرة')}
+          priorityTitle={l3(language, 'Prochains Rendez-vous', 'Next Booked Slots', 'المواعيد القادمة')}
           heroChildren={
-            <HomeKioskCard
-              config={{
-                id: 'salon-chair-kiosk',
-                eyebrow: l3(language, 'Poste Praticien', 'Stylist Station', 'محطة المختص'),
-                title: l3(language, 'Fauteuils & Encaissement Rapide', 'Quick Chair & Walk-ins', 'إدارة الكراسي والزبائن'),
-                subtitle: l3(
-                  language,
-                  'Lancer une prestation, suivre le fauteuil actif et encaisser.',
-                  'Start service timer, track occupied chairs and settle walk-ins.',
-                  'بدء الخدمة وتتبع الكراسي المشغولة وتسجيل الدفع السريع.'
-                ),
-                ctaLabel: l3(language, 'Ouvrir les Fauteuils', 'Open Chair Desk', 'فتح محطة الكراسي'),
-                icon: <Scissors size={20} />,
-                metricValue: inChairCount,
-                metricLabel: l3(language, 'En fauteuil', 'In chair', 'قيد الخدمة'),
-                items: apptRows.slice(0, 3),
-                targetScreen: 'dashboard',
-              }}
+            <HomeAnchorCard
+              eyebrow={l3(language, 'SALON · POSTE PRATICIEN', 'SALON · CHAIR DESK', 'الصالون · محطة المختص')}
+              headline={
+                inChairCount > 0
+                  ? l3(language, `${inChairCount} EN FAUTEUIL`, `${inChairCount} IN CHAIR`, `${inChairCount} قيد الخدمة`)
+                  : appointments.length > 0
+                  ? l3(language, `${appointments.length} RENDEZ-VOUS`, `${appointments.length} BOOKED`, `${appointments.length} مواعيد`)
+                  : services.length > 0
+                  ? l3(language, `AGENDA LIBRE · ${services.length} SOINS`, `OPEN · ${services.length} SERVICES`, `متاح · ${services.length} خدمات`)
+                  : l3(language, 'FAUTEUIL PRÊT', 'CHAIR READY', 'المحطة جاهزة')
+              }
+              summary={
+                appointments.length > 0
+                  ? l3(
+                      language,
+                      `${inChairCount} prestation(s) active(s) au fauteuil sur ${appointments.length} créneau(x) du jour.`,
+                      `${inChairCount} active chair session(s) across ${appointments.length} scheduled booking(s).`,
+                      `${inChairCount} جلسة نشطة حالياً من أصل ${appointments.length} مواعيد مجدولة.`
+                    )
+                  : l3(
+                      language,
+                      `Agenda ouvert sans attente. ${services.length} soin(s) disponible(s) à la carte et ${members.length} fiche(s) client.`,
+                      `Agenda open with no wait. ${services.length} service(s) on menu and ${members.length} client profile(s).`,
+                      `الجدول متاح دون انتظار. ${services.length} خدمة متوفرة و${members.length} ملف زبون.`
+                    )
+              }
+              stats={[
+                { value: inChairCount, label: l3(language, 'En fauteuil', 'In chair', 'قيد الخدمة') },
+                { value: appointments.length, label: l3(language, 'Rendez-vous', 'Bookings', 'المواعيد') },
+                { value: services.length, label: l3(language, 'Prestations', 'Services', 'الخدمات') },
+              ]}
+              targetScreen="dashboard"
             />
           }
-          priorityTitle={l3(language, 'Prochains Rendez-vous', 'Next Booked Slots', 'المواعيد القادمة')}
           priorityChildren={
             <HomePreviewCard
               config={{
@@ -678,6 +799,25 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         />
 
         <HomeOperationalRow title={l3(language, 'Agenda & Fichier Clients', 'Salon Spaces', 'أقسام الصالون')}>
+          <HomeKioskCard
+            config={{
+              id: 'salon-chair-kiosk',
+              eyebrow: l3(language, 'Poste Praticien', 'Stylist Station', 'محطة المختص'),
+              title: l3(language, 'Fauteuils & Encaissement Rapide', 'Quick Chair & Walk-ins', 'إدارة الكراسي والزبائن'),
+              subtitle: l3(
+                language,
+                'Lancer une prestation, suivre le fauteuil actif et encaisser.',
+                'Start service timer, track occupied chairs and settle walk-ins.',
+                'بدء الخدمة وتتبع الكراسي المشغولة وتسجيل الدفع السريع.'
+              ),
+              ctaLabel: l3(language, 'Ouvrir les Fauteuils', 'Open Chair Desk', 'فتح محطة الكراسي'),
+              icon: <Scissors size={20} />,
+              metricValue: inChairCount,
+              metricLabel: l3(language, 'En fauteuil', 'In chair', 'قيد الخدمة'),
+              items: apptRows.slice(0, 3),
+              targetScreen: 'dashboard',
+            }}
+          />
           <HomePreviewCard
             config={{
               id: 'salon-clients-staff',
@@ -727,37 +867,40 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.appointment_service}
-        heroTitle={l3(language, 'Activité Cabines & Fauteuils', 'Chair Pulse & Team', 'نبض الصالون والفريق')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={l3(language, 'Rendez-vous Planifiés', 'Booked Appointments', 'المواعيد المحجوزة')}
-              value={appointments.length}
-              badgeText={`${inChairCount} ${l3(language, 'en cours', 'in chair', 'قيد الخدمة')}`}
-              badgeVariant={inChairCount > 0 ? 'orange' : 'green'}
-              sublabel={l3(
-                language,
-                'Accéder au tableau de bord chiffre & occupation',
-                'Open utilization, stylist commission and revenue KPIs',
-                'فتح مؤشرات الإشغال والعمولات والإيرادات'
-              )}
-              targetScreen="dashboard"
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'salon-staff',
-                tone: 'lavender',
-                title: l3(language, 'Équipe & Spécialistes', 'Stylists & Staff', 'الفريق والمختصون'),
-                subtitle:
-                  staffRows.slice(0, 2).map((s) => s.primary).join(' · ') ||
-                  l3(language, 'Disponibilités & postes', 'Chair assignments', 'توزيع المحطات والحضور'),
-                icon: <UserCheck size={17} />,
-                count: staff.length,
-                statusText: `${staff.filter((s) => s.isClockedInToday).length} ${l3(language, 'présents', 'on floor', 'حاضر')}`,
-                targetScreen: 'staff',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={l3(language, 'SALON & PRESTATIONS', 'SALON & BOOKINGS', 'الصالون والمواعيد')}
+            headline={
+              inChairCount > 0
+                ? l3(language, `${inChairCount} EN FAUTEUIL`, `${inChairCount} IN CHAIR`, `${inChairCount} قيد الخدمة`)
+                : appointments.length > 0
+                ? l3(language, `${appointments.length} RENDEZ-VOUS`, `${appointments.length} BOOKED`, `${appointments.length} مواعيد`)
+                : services.length > 0
+                ? l3(language, `${services.length} SOINS À LA CARTE`, `${services.length} MENU SERVICES`, `${services.length} خدمات متاحة`)
+                : l3(language, 'SALON PRÊT', 'SALON READY', 'الصالون جاهز')
+            }
+            summary={
+              appointments.length > 0
+                ? l3(
+                    language,
+                    `${inChairCount} cabine(s) en cours sur ${appointments.length} rendez-vous et ${staff.filter((s) => s.isClockedInToday).length} praticien(s) en poste.`,
+                    `${inChairCount} active chair(s) across ${appointments.length} appointments with ${staff.filter((s) => s.isClockedInToday).length} staff on floor.`,
+                    `${inChairCount} جلسة جارية من ${appointments.length} مواعيد و${staff.filter((s) => s.isClockedInToday).length} مختصين في الخدمة.`
+                  )
+                : l3(
+                    language,
+                    `Agenda fluide · ${members.length} client(s) enregistré(s), ${services.length} soin(s) à la carte et ${staff.length} praticien(s).`,
+                    `Open schedule · ${members.length} registered client(s), ${services.length} menu service(s), and ${staff.length} team member(s).`,
+                    `الجدول متاح · ${members.length} زبون مسجل، ${services.length} خدمة و${staff.length} مختصين.`
+                  )
+            }
+            stats={[
+              { value: appointments.length, label: l3(language, 'Rendez-vous', 'Bookings', 'المواعيد') },
+              { value: members.length, label: l3(language, 'Clients', 'Clients', 'الزبائن') },
+              { value: staff.length, label: l3(language, 'Équipe', 'Team', 'الفريق') },
+            ]}
+            targetScreen="dashboard"
+          />
         }
         priorityTitle={l3(language, 'Carte & Prestations Phares', 'Featured Service Menu', 'الخدمات والأسعار')}
         priorityChildren={
@@ -989,29 +1132,57 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
       >
         <HomeHeroRow
           ratio={CATEGORY_HOME_RATIO.pos_inventory}
-          heroTitle={l3(language, 'Poste Encaissement', 'Cashier Counter', 'نقطة البيع')}
+          priorityTitle={l3(language, 'Tickets & Commandes', 'Recent Register Tickets', 'الطلبات الحديثة')}
           heroChildren={
-            <HomeKioskCard
-              config={{
-                id: 'pos-register-kiosk',
-                eyebrow: l3(language, 'Caisse Active', 'Active Terminal', 'الصندوق النشط'),
-                title: l3(language, 'Terminal Point de Vente', 'Quick Checkout Register', 'محطة البيع السريع'),
-                subtitle: l3(
-                  language,
-                  'Scanner codes-barres, reprendre un panier suspendu et encaisser.',
-                  'Scan barcodes, resume parked orders and process payments.',
-                  'مسح الباركود واستئناف الطلبات المعلقة وتحصيل المدفوعات.'
-                ),
-                ctaLabel: l3(language, 'Ouvrir la Caisse', 'Launch Register', 'تشغيل الصندوق'),
-                icon: <ShoppingBag size={20} />,
-                metricValue: parkedOrders.length,
-                metricLabel: l3(language, 'En attente', 'Parked', 'معلقة'),
-                items: parkedRows,
-                targetScreen: 'shop',
-              }}
+            <HomeAnchorCard
+              eyebrow={l3(language, 'BOUTIQUE · CAISSE', 'STORE · REGISTER', 'المتجر · الصندوق')}
+              headline={
+                parkedOrders.length > 0
+                  ? l3(
+                      language,
+                      `${parkedOrders.length} PANIER${parkedOrders.length > 1 ? 'S' : ''} SUSPENDU${parkedOrders.length > 1 ? 'S' : ''}`,
+                      `${parkedOrders.length} PARKED CART${parkedOrders.length > 1 ? 'S' : ''}`,
+                      `${parkedOrders.length} سلال معلقة`
+                    )
+                  : lowStockProducts.length > 0
+                  ? l3(
+                      language,
+                      `${lowStockProducts.length} RUPTURE${lowStockProducts.length > 1 ? 'S' : ''} STOCK`,
+                      `${lowStockProducts.length} LOW STOCK`,
+                      `${lowStockProducts.length} نقص مخزون`
+                    )
+                  : sales.length > 0
+                  ? l3(
+                      language,
+                      `${sales.length} VENTE${sales.length > 1 ? 'S' : ''} DU JOUR`,
+                      `${sales.length} TODAY SALE${sales.length > 1 ? 'S' : ''}`,
+                      `${sales.length} مبيعات اليوم`
+                    )
+                  : l3(language, 'CAISSE OUVERTE', 'REGISTER READY', 'الصندوق جاهز')
+              }
+              summary={
+                lowStockProducts.length > 0 || parkedOrders.length > 0
+                  ? l3(
+                      language,
+                      `${parkedOrders.length} panier(s) suspendu(s) au comptoir et ${lowStockProducts.length} article(s) sous seuil d’alerte.`,
+                      `${parkedOrders.length} parked order(s) at register and ${lowStockProducts.length} low-stock SKU(s).`,
+                      `${parkedOrders.length} سلال معلقة في الصندوق و${lowStockProducts.length} أصناف منخفضة المخزون.`
+                    )
+                  : l3(
+                      language,
+                      `Rayons approvisionnés (${products.length} articles) et ${formatMoney(totalSalesAmount, currency)} encaissés sur ${sales.length} ticket(s).`,
+                      `Shelves stocked (${products.length} SKUs) and ${formatMoney(totalSalesAmount, currency)} collected across ${sales.length} ticket(s).`,
+                      `المخزون متوفر (${products.length} صنف) و${formatMoney(totalSalesAmount, currency)} محصلة عبر ${sales.length} فواتير.`
+                    )
+              }
+              stats={[
+                { value: parkedOrders.length, label: l3(language, 'Suspendus', 'Parked', 'معلقة') },
+                { value: sales.length, label: l3(language, 'Tickets', 'Tickets', 'الفواتير') },
+                { value: lowStockProducts.length, label: l3(language, 'Stock bas', 'Low stock', 'نقص مخزون') },
+              ]}
+              targetScreen="shop"
             />
           }
-          priorityTitle={l3(language, 'Tickets & Commandes', 'Recent Register Tickets', 'الطلبات الحديثة')}
           priorityChildren={
             <HomePreviewCard
               config={{
@@ -1033,6 +1204,25 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
         />
 
         <HomeOperationalRow title={l3(language, 'Commandes & Rayon', 'Store Modules', 'المخزون والفريق')}>
+          <HomeKioskCard
+            config={{
+              id: 'pos-register-kiosk',
+              eyebrow: l3(language, 'Caisse Active', 'Active Terminal', 'الصندوق النشط'),
+              title: l3(language, 'Terminal Point de Vente', 'Quick Checkout Register', 'محطة البيع السريع'),
+              subtitle: l3(
+                language,
+                'Scanner codes-barres, reprendre un panier suspendu et encaisser.',
+                'Scan barcodes, resume parked orders and process payments.',
+                'مسح الباركود واستئناف الطلبات المعلقة وتحصيل المدفوعات.'
+              ),
+              ctaLabel: l3(language, 'Ouvrir la Caisse', 'Launch Register', 'تشغيل الصندوق'),
+              icon: <ShoppingBag size={20} />,
+              metricValue: parkedOrders.length,
+              metricLabel: l3(language, 'En attente', 'Parked', 'معلقة'),
+              items: parkedRows,
+              targetScreen: 'shop',
+            }}
+          />
           <HomePreviewCard
             config={{
               id: 'pos-stock-staff',
@@ -1080,19 +1270,53 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.pos_inventory}
-        heroTitle={l3(language, 'Caisse & Chiffre du Jour', 'Register Pulse & Cash', 'الصندوق والمبيعات')}
         heroChildren={
           <HomeAnchorCard
-            title={l3(language, 'Total Encaissements', 'Gross Register Sales', 'إجمالي المبيعات')}
-            value={formatMoney(totalSalesAmount, currency)}
-            badgeText={`${sales.length} ${l3(language, 'tickets', 'tickets', 'فواتير')}`}
-            badgeVariant="orange"
-            sublabel={l3(
-              language,
-              'Ouvrir le tableau analytique des marges et Z de caisse',
-              'Open margin analytics, category mix and Z-reports',
-              'فتح تحليلات الهوامش وتقارير الصندوق'
-            )}
+            eyebrow={l3(language, 'BOUTIQUE & STOCKS', 'RETAIL & INVENTORY', 'المتجر والمخزون')}
+            headline={
+              lowStockProducts.length > 0
+                ? l3(
+                    language,
+                    `${lowStockProducts.length} ALERTES STOCK`,
+                    `${lowStockProducts.length} LOW STOCK`,
+                    `${lowStockProducts.length} تنبيه مخزون`
+                  )
+                : sales.length > 0
+                ? l3(
+                    language,
+                    `${sales.length} VENTES ENCAISSÉES`,
+                    `${sales.length} TICKETS SOLD`,
+                    `${sales.length} مبيعات محصلة`
+                  )
+                : products.length > 0
+                ? l3(
+                    language,
+                    `${products.length} ARTICLES EN RAYON`,
+                    `${products.length} ACTIVE SKUS`,
+                    `${products.length} أصناف متوفرة`
+                  )
+                : l3(language, 'BOUTIQUE PRÊTE', 'STORE READY', 'المتجر جاهز')
+            }
+            summary={
+              lowStockProducts.length > 0
+                ? l3(
+                    language,
+                    `${lowStockProducts.length} référence(s) sous seuil d’alerte et ${formatMoney(totalSalesAmount, currency)} encaissés sur ${sales.length} ticket(s).`,
+                    `${lowStockProducts.length} SKU(s) below reorder level and ${formatMoney(totalSalesAmount, currency)} collected across ${sales.length} ticket(s).`,
+                    `${lowStockProducts.length} أصناف دون الحد الأدنى و${formatMoney(totalSalesAmount, currency)} محصلة عبر ${sales.length} فواتير.`
+                  )
+                : l3(
+                    language,
+                    `${products.length} référence(s) en stock sain · ${formatMoney(totalSalesAmount, currency)} encaissés sur ${sales.length} ticket(s).`,
+                    `${products.length} healthy SKU(s) in stock · ${formatMoney(totalSalesAmount, currency)} collected across ${sales.length} ticket(s).`,
+                    `${products.length} أصناف متوفرة في المخزون · ${formatMoney(totalSalesAmount, currency)} محصلة اليوم.`
+                  )
+            }
+            stats={[
+              { value: products.length, label: l3(language, 'Articles', 'SKUs', 'الأصناف') },
+              { value: lowStockProducts.length, label: l3(language, 'Alertes stock', 'Low stock', 'نقص مخزون') },
+              { value: sales.length, label: l3(language, 'Ventes jour', 'Sales', 'المبيعات') },
+            ]}
             targetScreen="dashboard"
           />
         }
@@ -1324,29 +1548,42 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
       >
         <HomeHeroRow
           ratio={CATEGORY_HOME_RATIO.education_cohort}
-          heroTitle={l3(language, 'Poste Enseignant', 'Instructor Station', 'محطة الأستاذ')}
+          priorityTitle={l3(language, 'Emploi du Temps', 'Today Sessions', 'جدول الحصص')}
           heroChildren={
-            <HomeKioskCard
-              config={{
-                id: 'edu-rollcall-kiosk',
-                eyebrow: l3(language, 'Feuille de Présence', 'Roll Call Live', 'كشف الحضور'),
-                title: l3(language, 'Appel & Pointage de Classe', 'Class Roll Call Kiosk', 'تسجيل حضور الطلبة'),
-                subtitle: l3(
-                  language,
-                  'Valider la présence des apprenants et suivre les retards par cohorte.',
-                  'Mark attendance, late arrivals and track room sessions.',
-                  'تسجيل الحضور والتأخرات ومتابعة حصص الأقسام.'
-                ),
-                ctaLabel: l3(language, 'Faire l’appel', 'Launch Roll Call', 'فتح نداء الحضور'),
-                icon: <Award size={20} />,
-                metricValue: sessions.length,
-                metricLabel: l3(language, 'Séances', 'Sessions', 'حصص'),
-                items: sessionRows.slice(0, 3),
-                targetScreen: 'analytics',
-              }}
+            <HomeAnchorCard
+              eyebrow={l3(language, 'ACADÉMIE · ENSEIGNANT', 'ACADEMY · INSTRUCTOR', 'الأكاديمية · الأستاذ')}
+              headline={
+                sessions.length > 0
+                  ? l3(language, `${sessions.length} SÉANCES`, `${sessions.length} SESSIONS`, `${sessions.length} حصص`)
+                  : cohorts.length > 0
+                  ? l3(language, `${cohorts.length} COHORTES`, `${cohorts.length} COHORTS`, `${cohorts.length} أفواج`)
+                  : students.length > 0
+                  ? l3(language, `${students.length} APPRENANTS`, `${students.length} STUDENTS`, `${students.length} طلبة`)
+                  : l3(language, 'CLASSE PRÊTE', 'CLASS READY', 'القاعة جاهزة')
+              }
+              summary={
+                sessions.length > 0
+                  ? l3(
+                      language,
+                      `${sessions.length} séance(s) programmée(s) pour ${cohorts.length} cohorte(s) et ${students.length} apprenant(s).`,
+                      `${sessions.length} scheduled session(s) across ${cohorts.length} cohort(s) and ${students.length} learner(s).`,
+                      `${sessions.length} حصص مبرمجة عبر ${cohorts.length} أفواج و${students.length} طلبة.`
+                    )
+                  : l3(
+                      language,
+                      `Emploi du temps calme. ${students.filter((s) => s.status === 'Active').length} apprenant(s) actif(s) dans ${cohorts.length} cohorte(s).`,
+                      `Timetable clear. ${students.filter((s) => s.status === 'Active').length} active student(s) in ${cohorts.length} cohort(s).`,
+                      `الجدول هادئ. ${students.filter((s) => s.status === 'Active').length} طالب نشط في ${cohorts.length} أفواج.`
+                    )
+              }
+              stats={[
+                { value: sessions.length, label: l3(language, 'Séances', 'Sessions', 'الحصص') },
+                { value: students.length, label: l3(language, 'Apprenants', 'Students', 'الطلبة') },
+                { value: cohorts.length, label: l3(language, 'Cohortes', 'Cohorts', 'الأفواج') },
+              ]}
+              targetScreen="analytics"
             />
           }
-          priorityTitle={l3(language, 'Emploi du Temps', 'Today Sessions', 'جدول الحصص')}
           priorityChildren={
             <HomePreviewCard
               config={{
@@ -1367,6 +1604,25 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
         />
 
         <HomeOperationalRow title={l3(language, 'Classes & Apprenants', 'Classes & Learners', 'الأفواج والطلبة')}>
+          <HomeKioskCard
+            config={{
+              id: 'edu-rollcall-kiosk',
+              eyebrow: l3(language, 'Feuille de Présence', 'Roll Call Live', 'كشف الحضور'),
+              title: l3(language, 'Appel & Pointage de Classe', 'Class Roll Call Kiosk', 'تسجيل حضور الطلبة'),
+              subtitle: l3(
+                language,
+                'Valider la présence des apprenants et suivre les retards par cohorte.',
+                'Mark attendance, late arrivals and track room sessions.',
+                'تسجيل الحضور والتأخرات ومتابعة حصص الأقسام.'
+              ),
+              ctaLabel: l3(language, 'Faire l’appel', 'Launch Roll Call', 'فتح نداء الحضور'),
+              icon: <Award size={20} />,
+              metricValue: sessions.length,
+              metricLabel: l3(language, 'Séances', 'Sessions', 'حصص'),
+              items: sessionRows.slice(0, 3),
+              targetScreen: 'analytics',
+            }}
+          />
           <HomePreviewCard
             config={{
               id: 'edu-students-staff',
@@ -1414,19 +1670,66 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.education_cohort}
-        heroTitle={l3(language, 'Vie Pédagogique', 'Academic Pulse', 'النشاط البيداغوجي')}
         heroChildren={
           <HomeAnchorCard
-            title={l3(language, 'Apprenants Actifs', 'Enrolled Students', 'الطلبة المسجلون')}
-            value={students.length}
-            badgeText={`${cohorts.length} ${l3(language, 'cohortes', 'cohorts', 'أفواج')}`}
-            badgeVariant="orange"
-            sublabel={l3(
-              language,
-              'Ouvrir les indicateurs de scolarité et taux de remplissage',
-              'Open tuition recovery, attendance and cohort fill KPIs',
-              'فتح مؤشرات التحصيل الدراسي ونسب الامتلاء'
-            )}
+            eyebrow={l3(language, 'ACADÉMIE & COHORTES', 'ACADEMY & COHORTS', 'الأكاديمية والأفواج')}
+            headline={
+              admissions.length > 0
+                ? l3(
+                    language,
+                    `${admissions.length} ADMISSIONS`,
+                    `${admissions.length} ADMISSIONS`,
+                    `${admissions.length} طلبات قبول`
+                  )
+                : outstandingTuition > 0
+                ? l3(
+                    language,
+                    `${enrollments.filter((e) => (e.balanceDue || 0) > 0).length} ÉCHÉANCES DUES`,
+                    `${enrollments.filter((e) => (e.balanceDue || 0) > 0).length} TUITION DUE`,
+                    `${enrollments.filter((e) => (e.balanceDue || 0) > 0).length} أقساط مستحقة`
+                  )
+                : cohorts.length > 0
+                ? l3(
+                    language,
+                    `${cohorts.length} COHORTES ACTIVES`,
+                    `${cohorts.length} ACTIVE COHORTS`,
+                    `${cohorts.length} أفواج نشطة`
+                  )
+                : students.length > 0
+                ? l3(
+                    language,
+                    `${students.length} APPRENANTS`,
+                    `${students.length} STUDENTS`,
+                    `${students.length} طلبة`
+                  )
+                : l3(language, 'ACADÉMIE PRÊTE', 'ACADEMY READY', 'الأكاديمية جاهزة')
+            }
+            summary={
+              admissions.length > 0 || outstandingTuition > 0
+                ? l3(
+                    language,
+                    `${admissions.length} dossier(s) d’admission et ${formatMoney(outstandingTuition, currency)} de frais de scolarité à recouvrer.`,
+                    `${admissions.length} admission file(s) and ${formatMoney(outstandingTuition, currency)} in pending tuition balances.`,
+                    `${admissions.length} ملفات قبول و${formatMoney(outstandingTuition, currency)} مستحقات دراسة قيد التحصيل.`
+                  )
+                : l3(
+                    language,
+                    `Scolarité à jour · ${students.length} apprenant(s) actif(s) répartis sur ${cohorts.length} cohorte(s) et ${sessions.length} séance(s).`,
+                    `Tuition up to date · ${students.length} active student(s) across ${cohorts.length} cohort(s) and ${sessions.length} session(s).`,
+                    `الأقساط منتظمة · ${students.length} طالب في ${cohorts.length} أفواج و${sessions.length} حصص.`
+                  )
+            }
+            stats={[
+              { value: students.length, label: l3(language, 'Apprenants', 'Students', 'الطلبة') },
+              { value: cohorts.length, label: l3(language, 'Cohortes', 'Cohorts', 'الأفواج') },
+              {
+                value: admissions.length > 0 ? admissions.length : sessions.length,
+                label:
+                  admissions.length > 0
+                    ? l3(language, 'Admissions', 'Admissions', 'القبول')
+                    : l3(language, 'Séances', 'Sessions', 'الحصص'),
+              },
+            ]}
             targetScreen="dashboard"
           />
         }

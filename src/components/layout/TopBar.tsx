@@ -116,6 +116,27 @@ import {
   type TopBarSearchDropdownHandle,
 } from './TopBarSearchDropdown';
 
+const NON_ORANGE_AVATAR_COLORS = [
+  'bg-indigo-600',
+  'bg-emerald-600',
+  'bg-violet-600',
+  'bg-teal-600',
+  'bg-blue-600',
+  'bg-cyan-600',
+  'bg-fuchsia-600',
+  'bg-rose-600',
+] as const;
+
+function getProfileAvatarBgClass(displayName: string): string {
+  const normalized = displayName.trim();
+  if (!normalized) return NON_ORANGE_AVATAR_COLORS[0];
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  return NON_ORANGE_AVATAR_COLORS[hash % NON_ORANGE_AVATAR_COLORS.length];
+}
+
 interface TopBarProps {
   onOpenVoucherModal: () => void;
   onToggleMobileMenu?: () => void;
@@ -1500,9 +1521,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 aria-label={`Operator: ${currentUser.fullName} (${currentUser.role})`}
               >
                 <div
-                  data-sq="check"
-                  data-sq-border="none"
-                  className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-[6px] bg-[var(--brand-fill)] text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0"
+                  className={`w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full ${getProfileAvatarBgClass(
+                    actingStaffSession?.staffName || currentUser.fullName
+                  )} text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0`}
                 >
                   {(actingStaffSession?.staffName || currentUser.fullName).charAt(0).toUpperCase()}
                 </div>

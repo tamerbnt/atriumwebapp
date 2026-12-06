@@ -1,11 +1,18 @@
 import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
 import { setScreenAction, setActivePmSubScreenAction } from '../../../services/store';
 import type { ActiveScreen } from '../../../services/store';
+import { useTranslation } from '../../../utils/useTranslation';
+import { formatHomeHeroDate, l3 } from './homeLocalization';
+import type { HomeAnchorStat } from './homeTypes';
 
 export interface HomeAnchorCardProps {
-  title: string;
-  value: string | number;
+  eyebrow?: string;
+  dateLabel?: string;
+  headline?: string;
+  summary?: string;
+  stats?: HomeAnchorStat[];
+  title?: string;
+  value?: string | number;
   unit?: string;
   badgeText?: string;
   badgeVariant?: 'amber' | 'orange' | 'green' | 'red' | 'neutral' | 'success' | 'warning';
@@ -16,31 +23,24 @@ export interface HomeAnchorCardProps {
   className?: string;
 }
 
-const BADGE_CLASSES: Record<
-  NonNullable<HomeAnchorCardProps['badgeVariant']>,
-  string
-> = {
-  amber: 'bg-amber-500/20 text-amber-300',
-  orange: 'bg-[#FB923C]/20 text-[#FDBA74]',
-  green: 'bg-emerald-500/20 text-emerald-300',
-  success: 'bg-emerald-500/20 text-emerald-300',
-  warning: 'bg-amber-500/20 text-amber-300',
-  red: 'bg-rose-500/25 text-rose-300',
-  neutral: 'bg-[#A78BFA]/20 text-[#DDD6FE]',
-};
-
 export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
+  eyebrow,
+  dateLabel,
+  headline,
+  summary,
+  stats,
   title,
   value,
   unit,
   badgeText,
-  badgeVariant = 'orange',
   sublabel,
   targetScreen,
   targetPmSubScreen,
   onNavigate,
   className = '',
 }) => {
+  const { language } = useTranslation();
+
   const handleClick = () => {
     if (onNavigate) {
       onNavigate();
@@ -55,82 +55,79 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
   };
 
   const isInteractive = Boolean(targetScreen || onNavigate);
+  const resolvedEyebrow = eyebrow || l3(language, "VUE D'ENSEMBLE", 'OVERVIEW', 'نظرة عامة');
+  const resolvedDate = dateLabel || formatHomeHeroDate(language);
+  const resolvedHeadline =
+    headline ||
+    (value !== undefined && value !== ''
+      ? `${value}${unit ? ` ${unit}` : ''}`
+      : title || '');
+  const resolvedSummary = summary || sublabel || '';
+  const resolvedStats: HomeAnchorStat[] =
+    stats && stats.length > 0
+      ? stats.slice(0, 3)
+      : [
+          ...(title && value !== undefined
+            ? [{ value, label: title }]
+            : []),
+          ...(badgeText ? [{ value: badgeText, label: l3(language, 'Statut', 'Status', 'الحالة') }] : []),
+        ];
 
   const cardBody = (
     <div
-      data-sq="card"
+      data-sq="panel"
       data-sq-border="solid"
       data-surface="dark"
-      className={`sq-elev-card ${isInteractive ? 'sq-elev-card-hover' : ''} bg-gradient-to-br from-[#2B1F19] via-[#1F1713] to-[#161210] p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-white min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] relative overflow-hidden transition-colors duration-150`}
+      className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,28px)] sq-elev-card bg-[#17130F] dark:bg-[#141210] ${
+        isInteractive ? 'hover:bg-[#1E1914] dark:hover:bg-[#1A1714]' : ''
+      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-white flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-colors duration-150`}
     >
-      {/* Subtle Espresso + Complementary Lavender & Terracotta Wave Backdrop */}
-      <div
-        aria-hidden="true"
-        className="w-36 h-16 absolute -bottom-2 end-2 opacity-65 pointer-events-none"
-      >
-        <svg viewBox="0 0 120 48" className="w-full h-full" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="home-anchor-wave" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.6" />
-              <stop offset="60%" stopColor="#FB923C" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#FDBA74" stopOpacity="0.95" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M4 38 C 24 34, 42 40, 62 24 C 80 10, 96 18, 116 6"
-            fill="none"
-            stroke="url(#home-anchor-wave)"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-          <path
-            d="M8 43 C 34 40, 56 32, 78 28 C 94 25, 106 16, 116 14"
-            fill="none"
-            stroke="#C4B5FD"
-            strokeWidth="1.25"
-            strokeOpacity="0.4"
-            strokeLinecap="round"
-          />
-        </svg>
+      {/* Top metadata row: Eyebrow + Short Date */}
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-white/55 truncate">
+          {resolvedEyebrow}
+        </span>
+        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-white/55 whitespace-nowrap shrink-0 tabular-nums">
+          {resolvedDate}
+        </span>
       </div>
 
-      {/* Header Row with room for Top-Right NE Arrow */}
-      <div className="flex items-start justify-between gap-[var(--s2,8px)] relative z-10 pe-[var(--s8,48px)]">
-        <div className="flex items-center gap-[var(--s2,8px)] flex-wrap min-w-0">
-          <span className="t-label text-[#EBDCD0]/85">
-            {title}
-          </span>
-          {badgeText && (
-            <span
-              className={`inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small whitespace-nowrap ${BADGE_CLASSES[badgeVariant]}`}
-            >
-              {badgeText}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Value + Sublabel */}
-      <div className="flex items-end justify-between gap-[var(--s3,12px)] relative z-10 mt-auto">
-        <div className="flex items-baseline gap-[var(--num-unit-gap,6px)] min-w-0">
-          <span className="t-kpi-m text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
-            {value}
-          </span>
-          {unit && (
-            <span className="t-small text-[var(--text-dark-2,#A99E92)]">{unit}</span>
-          )}
-        </div>
-        {sublabel && (
-          <span className="t-cap text-[var(--text-dark-2,#A99E92)] text-end max-w-[54%] line-clamp-2">
-            {sublabel}
-          </span>
+      {/* Main Condensed Headline + Narrative Summary */}
+      <div className="flex flex-col gap-3 my-auto py-1">
+        <h2 className="font-display rtl:[font-family:'Cairo',var(--font-display)] font-bold text-[clamp(2.5rem,4vw,3.5rem)] leading-[0.95] rtl:leading-[1.15] tracking-[-0.01em] uppercase text-white break-words">
+          {resolvedHeadline}
+        </h2>
+        {resolvedSummary && (
+          <p className="text-[13.5px] leading-[1.48] text-white/75 max-w-[46ch]">
+            {resolvedSummary}
+          </p>
         )}
       </div>
+
+      {/* Bottom Hairline Divider + 3-Stat Strip */}
+      {resolvedStats.length > 0 && (
+        <div className="pt-[var(--s4,16px)] border-t border-white/[0.1] grid grid-cols-3 gap-[var(--s3,12px)]">
+          {resolvedStats.map((stat, idx) => (
+            <div key={idx} className="min-w-0 flex flex-col gap-[2px]">
+              <span className="font-display rtl:[font-family:'Cairo',var(--font-ui)] font-bold text-[26px] leading-[1.08] text-white tabular-nums truncate">
+                {stat.value}
+              </span>
+              <span className="text-[12px] leading-[1.3] text-white/55 truncate">
+                {stat.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 
   if (!isInteractive) {
-    return <div className={className}>{cardBody}</div>;
+    return (
+      <div className={`h-full flex flex-col rounded-[var(--r-panel,28px)] ${className}`}>
+        {cardBody}
+      </div>
+    );
   }
 
   return (
@@ -138,19 +135,9 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       type="button"
       data-no-liquid="true"
       onClick={handleClick}
-      className={`group/anchor relative w-full text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FB923C] shrink-0 ${className}`}
+      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FB923C] rounded-[var(--r-panel,28px)] ${className}`}
     >
       {cardBody}
-      <span
-        aria-hidden="true"
-        className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-white/[0.1] text-white/85 group-hover/anchor:bg-[#FB923C] group-hover/anchor:text-[#151413] flex items-center justify-center absolute top-[var(--card-pad,20px)] end-[var(--card-pad,20px)] transition-colors duration-150"
-      >
-        <ArrowUpRight
-          size={16}
-          strokeWidth={1.5}
-          className="rtl:-scale-x-100 transition-transform duration-200 ltr:group-hover/anchor:translate-x-0.5 rtl:group-hover/anchor:-translate-x-0.5 group-hover/anchor:-translate-y-0.5 motion-reduce:transform-none"
-        />
-      </span>
     </button>
   );
 };

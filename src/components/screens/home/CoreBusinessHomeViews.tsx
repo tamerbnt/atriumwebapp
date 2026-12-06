@@ -68,6 +68,7 @@ import {
   HomeAnchorCard,
   HomePreviewRow,
   HomeQuickAction,
+  type HomeAnchorStat,
   type HomePreviewCardConfig,
   CATEGORY_HOME_RATIO,
   l3,
@@ -227,9 +228,10 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
   const roleConfig = useMemo<{
     dashboardTarget: 'pm_dir_dashboard' | null;
     anchor: {
-      title: string;
-      value: number;
-      badgeText: string;
+      eyebrow?: string;
+      headline: string;
+      summary: string;
+      stats: HomeAnchorStat[];
       targetScreen: ActiveScreen;
       targetPmSubScreen: string;
     };
@@ -246,9 +248,34 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       return {
         dashboardTarget: null,
         anchor: {
-          title: l3(language, 'Portefeuille Projets', 'Managed Projects', 'محفظة المشاريع'),
-          value: projects.length,
-          badgeText: `${printOrders.length} ${l3(language, 'impressions', 'print orders', 'طباعة')}`,
+          eyebrow: l3(language, 'AGENCE · CHEF DE PROJET', 'AGENCY · PROJECT LEAD', 'الوكالة · رئيس المشروع'),
+          headline:
+            bats.filter((b) => b.approvalStatus === 'pending_review').length > 0
+              ? l3(
+                  language,
+                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} BAT EN REVUE`,
+                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} BAT PENDING`,
+                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} ملفات قيد المراجعة`
+                )
+              : projects.length > 0
+              ? l3(
+                  language,
+                  `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
+                  `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
+                  `${projects.length} مشاريع نشطة`
+                )
+              : l3(language, 'PORTEFEUILLE PRÊT', 'PORTFOLIO READY', 'المشاريع جاهزة'),
+          summary: l3(
+            language,
+            `${projects.length} projet(s) actif(s), ${printOrders.length} commande(s) impression et ${bats.length} livrable(s) BAT suivis.`,
+            `${projects.length} active project(s), ${printOrders.length} print order(s), and ${bats.length} BAT proof(s) tracked.`,
+            `${projects.length} مشاريع نشطة، ${printOrders.length} طلبات طباعة و${bats.length} ملفات متابعة.`
+          ),
+          stats: [
+            { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
+            { value: printOrders.length, label: l3(language, 'Impressions', 'Print orders', 'الطباعة') },
+            { value: bats.length, label: l3(language, 'BAT', 'BAT proofs', 'التصاميم') },
+          ],
           targetScreen: 'pm_cp_projects',
           targetPmSubScreen: 'portfolio',
         },
@@ -335,9 +362,41 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       return {
         dashboardTarget: null,
         anchor: {
-          title: l3(language, 'Livrables BAT Studio', 'Studio BAT Proofs', 'ملفات الاستوديو'),
-          value: bats.length,
-          badgeText: `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} ${l3(language, 'révisions', 'revisions', 'تعديلات')}`,
+          eyebrow: l3(language, 'AGENCE · STUDIO CRÉA', 'AGENCY · CREATIVE STUDIO', 'الوكالة · استوديو التصميم'),
+          headline:
+            bats.filter((b) => b.approvalStatus === 'revision_requested').length > 0
+              ? l3(
+                  language,
+                  `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} RÉVISIONS`,
+                  `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} REVISIONS`,
+                  `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} تعديلات`
+                )
+              : bats.filter((b) => b.approvalStatus === 'pending_review').length > 0
+              ? l3(
+                  language,
+                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} BAT EN ATTENTE`,
+                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} PROOFS IN REVIEW`,
+                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} تصاميم للمراجعة`
+                )
+              : bats.length > 0
+              ? l3(
+                  language,
+                  `${bats.length} LIVRABLES BAT`,
+                  `${bats.length} BAT PROOFS`,
+                  `${bats.length} ملفات تصميم`
+                )
+              : l3(language, 'STUDIO CRÉA PRÊT', 'STUDIO READY', 'الاستوديو جاهز'),
+          summary: l3(
+            language,
+            `${bats.filter((b) => b.approvalStatus === 'pending_review').length} maquette(s) en attente et ${projects.length} brief(s) client(s) actifs.`,
+            `${bats.filter((b) => b.approvalStatus === 'pending_review').length} proof(s) awaiting review and ${projects.length} active client brief(s).`,
+            `${bats.filter((b) => b.approvalStatus === 'pending_review').length} تصاميم للمراجعة و${projects.length} موجزات عملاء.`
+          ),
+          stats: [
+            { value: bats.filter((b) => b.approvalStatus === 'revision_requested').length, label: l3(language, 'Révisions', 'Revisions', 'التعديلات') },
+            { value: bats.length, label: l3(language, 'BAT Studio', 'BAT Proofs', 'الملفات') },
+            { value: projects.length, label: l3(language, 'Briefs', 'Briefs', 'الموجزات') },
+          ],
           targetScreen: 'pm_crea_kanban',
           targetPmSubScreen: 'demandes',
         },
@@ -412,9 +471,34 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       return {
         dashboardTarget: null,
         anchor: {
-          title: l3(language, 'Missions Terrain', 'Field Activations', 'المهمات الميدانية'),
-          value: missions.length,
-          badgeText: `${missions.filter((m) => m.status === 'live_today').length} ${l3(language, 'en direct', 'live', 'مباشرة')}`,
+          eyebrow: l3(language, 'AGENCE · TERRAIN & MISSIONS', 'AGENCY · FIELD OPS', 'الوكالة · الميدان'),
+          headline:
+            missions.filter((m) => m.status === 'live_today').length > 0
+              ? l3(
+                  language,
+                  `${missions.filter((m) => m.status === 'live_today').length} EN DIRECT`,
+                  `${missions.filter((m) => m.status === 'live_today').length} LIVE NOW`,
+                  `${missions.filter((m) => m.status === 'live_today').length} مباشرة الآن`
+                )
+              : missions.length > 0
+              ? l3(
+                  language,
+                  `${missions.length} MISSION${missions.length > 1 ? 'S' : ''} TERRAIN`,
+                  `${missions.length} FIELD MISSION${missions.length > 1 ? 'S' : ''}`,
+                  `${missions.length} مهمات ميدانية`
+                )
+              : l3(language, 'TERRAIN DISPONIBLE', 'FIELD OPS READY', 'الميدان جاهز'),
+          summary: l3(
+            language,
+            `${missions.length} mission(s) terrain planifiée(s), ${attendances.length} pointage(s) et ${expenses.length} justificatif(s) de frais.`,
+            `${missions.length} field activation(s), ${attendances.length} roll call log(s), and ${expenses.length} field expense(s).`,
+            `${missions.length} مهمات ميدانية، ${attendances.length} سجلات حضور و${expenses.length} مصاريف.`
+          ),
+          stats: [
+            { value: missions.length, label: l3(language, 'Missions', 'Missions', 'المهمات') },
+            { value: attendances.length, label: l3(language, 'Pointages', 'Check-ins', 'الحضور') },
+            { value: expenses.length, label: l3(language, 'Frais', 'Expenses', 'المصاريف') },
+          ],
           targetScreen: 'pm_sup_missions',
           targetPmSubScreen: 'missions',
         },
@@ -495,9 +579,34 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       return {
         dashboardTarget: null,
         anchor: {
-          title: l3(language, 'Vivier des Talents', 'Verified Talent Pool', 'بنك المواهب'),
-          value: talents.length,
-          badgeText: `${talents.filter((t) => t.isHrVerified).length} ${l3(language, 'vérifiés', 'verified', 'موثق')}`,
+          eyebrow: l3(language, 'AGENCE · VIVIER TALENTS', 'AGENCY · TALENT POOL', 'الوكالة · بنك المواهب'),
+          headline:
+            talents.filter((t) => t.status === 'in_review').length > 0
+              ? l3(
+                  language,
+                  `${talents.filter((t) => t.status === 'in_review').length} À ÉVALUER`,
+                  `${talents.filter((t) => t.status === 'in_review').length} IN REVIEW`,
+                  `${talents.filter((t) => t.status === 'in_review').length} للتقييم`
+                )
+              : talents.length > 0
+              ? l3(
+                  language,
+                  `${talents.length} PROFILS VIVIER`,
+                  `${talents.length} TALENT PROFILES`,
+                  `${talents.length} ملفات مواهب`
+                )
+              : l3(language, 'VIVIER PRÊT', 'TALENT POOL READY', 'بنك المواهب جاهز'),
+          summary: l3(
+            language,
+            `${talents.filter((t) => t.isHrVerified).length} profil(s) vérifié(s) sur ${talents.length} animateur(s) et hôtesse(s) enregistrés.`,
+            `${talents.filter((t) => t.isHrVerified).length} verified profile(s) out of ${talents.length} registered field talents.`,
+            `${talents.filter((t) => t.isHrVerified).length} ملف موثق من أصل ${talents.length} منشط مسجل.`
+          ),
+          stats: [
+            { value: talents.filter((t) => t.status === 'in_review').length, label: l3(language, 'Entretiens', 'Interviews', 'المقابلات') },
+            { value: talents.filter((t) => t.isHrVerified).length, label: l3(language, 'Vérifiés', 'Verified', 'موثقون') },
+            { value: talents.length, label: l3(language, 'Total vivier', 'Total pool', 'الإجمالي') },
+          ],
           targetScreen: 'pm_rh_talents',
           targetPmSubScreen: 'talents',
         },
@@ -572,9 +681,34 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       return {
         dashboardTarget: null,
         anchor: {
-          title: l3(language, 'Lots Paie & CCP', 'Payroll Batches', 'حزم الأجور'),
-          value: payrollBatches.length,
-          badgeText: `${ccpSlips.length} ${l3(language, 'fiches CCP', 'CCP slips', 'كشوف بريدية')}`,
+          eyebrow: l3(language, 'AGENCE · PAIE & CCP', 'AGENCY · PAYROLL & CCP', 'الوكالة · الأجور والبريد'),
+          headline:
+            payrollBatches.filter((b) => b.status === 'pending_direction_approval').length > 0
+              ? l3(
+                  language,
+                  `${payrollBatches.filter((b) => b.status === 'pending_direction_approval').length} LOTS EN ATTENTE`,
+                  `${payrollBatches.filter((b) => b.status === 'pending_direction_approval').length} PENDING BATCHES`,
+                  `${payrollBatches.filter((b) => b.status === 'pending_direction_approval').length} دفعات معلقة`
+                )
+              : payrollBatches.length > 0
+              ? l3(
+                  language,
+                  `${payrollBatches.length} LOTS TRAITÉS`,
+                  `${payrollBatches.length} PAYROLL BATCHES`,
+                  `${payrollBatches.length} حزم أجور`
+                )
+              : l3(language, 'PAIE À JOUR', 'PAYROLL CLEAR', 'الأجور منتظمة'),
+          summary: l3(
+            language,
+            `${payrollBatches.length} lot(s) de paie, ${ccpSlips.length} bordereau(x) CCP et ${equipment.length} équipement(s) inventoriés.`,
+            `${payrollBatches.length} payroll batch(es), ${ccpSlips.length} CCP postal slip(s), and ${equipment.length} kit item(s).`,
+            `${payrollBatches.length} حزم أجور، ${ccpSlips.length} حوالات CCP و${equipment.length} معدات مسجلة.`
+          ),
+          stats: [
+            { value: payrollBatches.length, label: l3(language, 'Lots paie', 'Batches', 'الحزم') },
+            { value: ccpSlips.length, label: l3(language, 'Fiches CCP', 'CCP slips', 'حوالات CCP') },
+            { value: equipment.length, label: l3(language, 'Matériel', 'Equipment', 'العتاد') },
+          ],
           targetScreen: 'pm_compta_payroll',
           targetPmSubScreen: 'payroll',
         },
@@ -666,9 +800,42 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     return {
       dashboardTarget: 'pm_dir_dashboard',
       anchor: {
-        title: l3(language, 'Validations en Attente', 'Pending Approvals', 'بانتظار الموافقة'),
-        value: pendingApprovals,
-        badgeText: `${projects.length} ${l3(language, 'projets', 'projects', 'مشروع')}`,
+        eyebrow: l3(language, 'AGENCE · DIRECTION', 'AGENCY · EXECUTIVE', 'الوكالة · الإدارة'),
+        headline:
+          pendingApprovals > 0
+            ? l3(
+                language,
+                `${pendingApprovals} À VALIDER`,
+                `${pendingApprovals} TO APPROVE`,
+                `${pendingApprovals} للاعتماد`
+              )
+            : projects.length > 0
+            ? l3(
+                language,
+                `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
+                `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
+                `${projects.length} مشاريع نشطة`
+              )
+            : l3(language, 'AGENCE PRÊTE', 'AGENCY READY', 'الوكالة جاهزة'),
+        summary:
+          pendingApprovals > 0
+            ? l3(
+                language,
+                `${pendingApprovals} validation(s) financière(s) en attente sur ${projects.length} projet(s) et ${missions.length} mission(s).`,
+                `${pendingApprovals} pending financial sign-off(s) across ${projects.length} project(s) and ${missions.length} mission(s).`,
+                `${pendingApprovals} موافقات مالية منتظرة عبر ${projects.length} مشاريع و${missions.length} مهمات.`
+              )
+            : l3(
+                language,
+                `Toutes les notes de frais et paies sont validées. ${projects.length} projet(s) et ${missions.length} mission(s) en cours.`,
+                `All expenses and payroll batches are approved. ${projects.length} project(s) and ${missions.length} mission(s) active.`,
+                `جميع المصاريف والأجور معتمدة. ${projects.length} مشاريع و${missions.length} مهمات نشطة.`
+              ),
+        stats: [
+          { value: pendingApprovals, label: l3(language, 'Validations', 'Approvals', 'الموافقات') },
+          { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
+          { value: missions.length, label: l3(language, 'Missions', 'Missions', 'المهمات') },
+        ],
         targetScreen: 'pm_dir_dashboard',
         targetPmSubScreen: 'dashboard',
       },
@@ -809,19 +976,12 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.project_milestone}
-        heroTitle={l3(language, 'Repères du Rôle', 'Role Anchor', 'مؤشرات الدور')}
         heroChildren={
           <HomeAnchorCard
-            title={roleConfig.anchor.title}
-            value={roleConfig.anchor.value}
-            badgeText={roleConfig.anchor.badgeText}
-            badgeVariant="orange"
-            sublabel={l3(
-              language,
-              'Accès direct à l’espace principal de ce rôle',
-              'Jump straight to your role workspace',
-              'الانتقال المباشر إلى مساحة العمل الرئيسية'
-            )}
+            eyebrow={roleConfig.anchor.eyebrow}
+            headline={roleConfig.anchor.headline}
+            summary={roleConfig.anchor.summary}
+            stats={roleConfig.anchor.stats}
             targetScreen={roleConfig.anchor.targetScreen}
             targetPmSubScreen={roleConfig.anchor.targetPmSubScreen}
           />
@@ -958,19 +1118,49 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.rental_booking}
-        heroTitle={l3(language, 'Occupation & Cautions', 'Occupancy & Deposits', 'الإشغال والضمانات')}
         heroChildren={
           <HomeAnchorCard
-            title={l3(language, 'Cautions Détenues', 'Held Security Deposits', 'مبالغ الضمان المحجوزة')}
-            value={formatMoney(heldDepositsTotal, currency)}
-            badgeText={`${units.filter((u) => u.status === 'Available').length}/${units.length} ${l3(language, 'libres', 'free', 'متاحة')}`}
-            badgeVariant="orange"
-            sublabel={l3(
+            eyebrow={l3(language, 'ESPACES & LOCATIONS', 'SPACES & RENTALS', 'القاعات والتأجير')}
+            headline={(() => {
+              const tentativeCount = bookings.filter((b) => b.status === 'Tentative').length;
+              const availableUnits = units.filter((u) => u.status === 'Available').length;
+              if (tentativeCount > 0) {
+                return l3(
+                  language,
+                  `${tentativeCount} À CONFIRMER`,
+                  `${tentativeCount} TENTATIVE`,
+                  `${tentativeCount} قيد التأكيد`
+                );
+              }
+              if (bookings.length > 0) {
+                return l3(
+                  language,
+                  `${bookings.length} RÉSERVATIONS`,
+                  `${bookings.length} BOOKINGS`,
+                  `${bookings.length} حجوزات`
+                );
+              }
+              if (units.length > 0) {
+                return l3(
+                  language,
+                  `${availableUnits}/${units.length} ESPACES LIBRES`,
+                  `${availableUnits}/${units.length} SPACES FREE`,
+                  `${availableUnits}/${units.length} قاعات متاحة`
+                );
+              }
+              return l3(language, 'ESPACES PRÊTS', 'SPACES READY', 'القاعات جاهزة');
+            })()}
+            summary={l3(
               language,
-              'Accéder au tableau complet d’occupation des espaces',
-              'Open space occupancy and revenue breakdown',
-              'فتح لوحة إشغال القاعات والإيرادات'
+              `${units.filter((u) => u.status === 'Available').length}/${units.length} espace(s) libre(s), ${bookings.length} réservation(s) · ${formatMoney(heldDepositsTotal, currency)} de cautions.`,
+              `${units.filter((u) => u.status === 'Available').length}/${units.length} free space(s), ${bookings.length} booking(s) · ${formatMoney(heldDepositsTotal, currency)} in deposits.`,
+              `${units.filter((u) => u.status === 'Available').length}/${units.length} قاعات متاحة، ${bookings.length} حجوزات · ${formatMoney(heldDepositsTotal, currency)} ضمانات.`
             )}
+            stats={[
+              { value: bookings.length, label: l3(language, 'Réservations', 'Bookings', 'الحجوزات') },
+              { value: units.filter((u) => u.status === 'Available').length, label: l3(language, 'Libres', 'Available', 'المتاحة') },
+              { value: deposits.filter((d) => d.status === 'Held').length, label: l3(language, 'Cautions', 'Deposits', 'الضمانات') },
+            ]}
             targetScreen="dashboard"
           />
         }
@@ -1207,31 +1397,66 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.freelance_solo}
-        heroTitle={l3(language, 'Chrono & Encours', 'Focus Timer & Cash', 'مؤقت التركيز والتحصيل')}
         heroChildren={
           <HomeAnchorCard
-            title={
+            eyebrow={l3(language, 'STUDIO FREELANCE', 'FREELANCE STUDIO', 'العمل الحر')}
+            headline={(() => {
+              const overdueCount = invoices.filter((i) => i.status === 'Overdue').length;
+              const unpaidCount = invoices.filter((i) => i.status !== 'Paid').length;
+              if (timerPreview.isRunning) {
+                return l3(
+                  language,
+                  `${elapsedMinutes} MIN EN COURS`,
+                  `${elapsedMinutes} MIN LIVE`,
+                  `${elapsedMinutes} دقيقة الآن`
+                );
+              }
+              if (overdueCount > 0) {
+                return l3(
+                  language,
+                  `${overdueCount} FACTURE${overdueCount > 1 ? 'S' : ''} EN RETARD`,
+                  `${overdueCount} OVERDUE INVOICE${overdueCount > 1 ? 'S' : ''}`,
+                  `${overdueCount} فواتير متأخرة`
+                );
+              }
+              if (unpaidCount > 0) {
+                return l3(
+                  language,
+                  `${unpaidCount} FACTURE${unpaidCount > 1 ? 'S' : ''} OUVERTE${unpaidCount > 1 ? 'S' : ''}`,
+                  `${unpaidCount} OPEN INVOICE${unpaidCount > 1 ? 'S' : ''}`,
+                  `${unpaidCount} فواتير مفتوحة`
+                );
+              }
+              if (projects.length > 0) {
+                return l3(
+                  language,
+                  `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
+                  `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
+                  `${projects.length} مشاريع نشطة`
+                );
+              }
+              return l3(language, 'STUDIO DISPONIBLE', 'STUDIO READY', 'المكتب جاهز');
+            })()}
+            summary={
               timerPreview.isRunning
-                ? l3(language, 'Chronomètre En Cours', 'Active Timer Running', 'المؤقت يعمل حالياً')
-                : l3(language, 'Factures À Encaisser', 'Awaiting Settlement', 'فواتير قيد التحصيل')
+                ? l3(
+                    language,
+                    `Chronomètre actif sur « ${timerPreview.projectTitle} ». ${formatMoney(unpaidTotal, currency)} à encaisser.`,
+                    `Active timer running on "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} awaiting settlement.`,
+                    `المؤقت يعمل على "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} قيد التحصيل.`
+                  )
+                : l3(
+                    language,
+                    `${formatMoney(unpaidTotal, currency)} à encaisser · ${projects.length} projet(s) et ${timeLogs.filter((t) => !t.isInvoiced).length} session(s) non facturée(s).`,
+                    `${formatMoney(unpaidTotal, currency)} awaiting settlement · ${projects.length} project(s) and ${timeLogs.filter((t) => !t.isInvoiced).length} unbilled log(s).`,
+                    `${formatMoney(unpaidTotal, currency)} قيد التحصيل · ${projects.length} مشاريع و${timeLogs.filter((t) => !t.isInvoiced).length} ساعات غير مفوترة.`
+                  )
             }
-            value={
-              timerPreview.isRunning
-                ? `${elapsedMinutes} min`
-                : formatMoney(unpaidTotal, currency)
-            }
-            badgeText={
-              timerPreview.isRunning
-                ? timerPreview.projectTitle
-                : `${invoices.filter((i) => i.status === 'Overdue').length} ${l3(language, 'en retard', 'overdue', 'متأخرة')}`
-            }
-            badgeVariant={timerPreview.isRunning ? 'green' : 'orange'}
-            sublabel={l3(
-              language,
-              'Ouvrir le suivi du temps ou le tableau de bord financier',
-              'Open live time tracker or studio revenue dashboard',
-              'فتح متتبع الساعات أو لوحة قيادة الاستوديو'
-            )}
+            stats={[
+              { value: invoices.filter((i) => i.status !== 'Paid').length, label: l3(language, 'À encaisser', 'Unpaid', 'غير محصلة') },
+              { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
+              { value: timeLogs.filter((t) => !t.isInvoiced).length, label: l3(language, 'Non facturées', 'Unbilled', 'غير مفوترة') },
+            ]}
             targetScreen={timerPreview.isRunning ? 'analytics' : 'dashboard'}
           />
         }
@@ -1458,19 +1683,48 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.trading_commercial}
-        heroTitle={l3(language, 'Encours Clients B2B', 'Receivables Anchor', 'مستحقات العملاء')}
         heroChildren={
           <HomeAnchorCard
-            title={l3(language, 'Créances Clients B2B', 'Open B2B Receivables', 'مستحقات العملاء')}
-            value={formatMoney(receivablesTotal, currency)}
-            badgeText={`${salesDocs.length} ${l3(language, 'pièces', 'docs', 'وثائق')}`}
-            badgeVariant="orange"
-            sublabel={l3(
+            eyebrow={l3(language, 'NÉGOCE & GROS B2B', 'B2B WHOLESALE', 'التجارة والجملة')}
+            headline={(() => {
+              const overLimitCount = clients.filter((c) => c.outstandingBalance > c.creditLimit).length;
+              if (overLimitCount > 0) {
+                return l3(
+                  language,
+                  `${overLimitCount} PLAFOND${overLimitCount > 1 ? 'S' : ''} DÉPASSÉ${overLimitCount > 1 ? 'S' : ''}`,
+                  `${overLimitCount} OVER LIMIT`,
+                  `${overLimitCount} تجاوز سقف`
+                );
+              }
+              if (salesDocs.length > 0) {
+                return l3(
+                  language,
+                  `${salesDocs.length} VENTES B2B`,
+                  `${salesDocs.length} SALES DOCS`,
+                  `${salesDocs.length} وثائق بيع`
+                );
+              }
+              if (warehouses.length > 0) {
+                return l3(
+                  language,
+                  `${warehouses.length} DÉPÔTS ACTIFS`,
+                  `${warehouses.length} ACTIVE DEPOTS`,
+                  `${warehouses.length} مستودعات نشطة`
+                );
+              }
+              return l3(language, 'NÉGOCE PRÊT', 'TRADING READY', 'التجارة جاهزة');
+            })()}
+            summary={l3(
               language,
-              'Ouvrir le tableau de bord commercial & chiffre HT/TTC',
-              'Open commercial margin, aging and B2B revenue analytics',
-              'فتح لوحة المؤشرات التجارية والأرصدة'
+              `${formatMoney(receivablesTotal, currency)} d’encours clients B2B sur ${salesDocs.length} pièce(s) de vente et ${warehouses.length} dépôt(x).`,
+              `${formatMoney(receivablesTotal, currency)} in open B2B receivables across ${salesDocs.length} sales document(s) and ${warehouses.length} depot(s).`,
+              `${formatMoney(receivablesTotal, currency)} مستحقات عملاء عبر ${salesDocs.length} وثائق بيع و${warehouses.length} مستودعات.`
             )}
+            stats={[
+              { value: salesDocs.length, label: l3(language, 'Ventes B2B', 'Sales docs', 'المبيعات') },
+              { value: purchaseDocs.length, label: l3(language, 'Achats', 'Purchases', 'المشتريات') },
+              { value: warehouses.length, label: l3(language, 'Dépôts', 'Depots', 'المخازن') },
+            ]}
             targetScreen="trading_dashboard"
           />
         }

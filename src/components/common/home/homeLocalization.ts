@@ -27,6 +27,20 @@ export function extractFirstName(fullName?: string): string {
   return cleaned.split(/\s+/)[0] || cleaned;
 }
 
+export function formatHomeHeroDate(language: SupportedLanguage, date = new Date()): string {
+  const locale = language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US';
+  try {
+    const formatted = new Intl.DateTimeFormat(locale, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }).format(date);
+    return language === 'ar' ? formatted : formatted.toUpperCase();
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
 export const CATEGORY_HOME_RATIO: Record<BusinessCategory, HomeColumnRatio> = {
   membership_session: '38_62',
   appointment_service: '42_58',

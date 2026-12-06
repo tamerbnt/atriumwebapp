@@ -128,8 +128,8 @@
   --atr-bar-h: var(--top-h);
   --atr-shell-gap: var(--sb-to-content);
 
-  /* Sidebar is dark obsidian in both themes */
-  --atr-side: #1A1715;
+  /* Sidebar matches hero obsidian surface in both themes */
+  --atr-side: #17130F;
   --atr-side-ink: #ffffff;
   --atr-side-mut: #D9D0C6;
   --atr-side-hl: rgba(255, 255, 255, 0.08);
@@ -314,6 +314,7 @@
   --atr-lb-body: #ffffff;
   --atr-lb-liq: #e8643f;
   --atr-lb-t1: #000000;
+  --atr-side: #141210;
   --atr-shadow-pop: 0 18px 44px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
   color-scheme: dark;
 }

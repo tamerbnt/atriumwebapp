@@ -79,6 +79,11 @@ export interface HomeKioskConfig {
   onNavigate?: () => void;
 }
 
+export interface HomeAnchorStat {
+  value: string | number;
+  label: string;
+}
+
 export interface HomeAnchorMetricConfig {
   label: string;
   value: string | number;

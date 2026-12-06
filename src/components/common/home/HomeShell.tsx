@@ -225,7 +225,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
               aria-hidden="true"
               data-sq="tile-lg"
               data-sq-border="none"
-              className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-gradient-to-br from-[#F2E3D5] to-[#EAE3F7] dark:from-[#2B2019] dark:to-[#221C34] flex items-center justify-center text-[#5B41A1] dark:text-[#C4B5FD] shrink-0"
+              className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[#EAE1D8] dark:bg-[#262320] flex items-center justify-center text-[#17130F] dark:text-white/90 shrink-0"
             >
               <Compass size={24} strokeWidth={2} />
             </div>
@@ -243,7 +243,7 @@ export const HomeShell: React.FC<HomeShellProps> = ({
                 ) : null}
               </h1>
               <p className="t-body font-medium text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
-                <span className="font-semibold text-[#5B41A1] dark:text-[#C4B5FD]">
+                <span className="font-semibold text-[#17130F] dark:text-white/90">
                   {hallTitle}
                 </span>
                 {contextParts.length > 0 && (

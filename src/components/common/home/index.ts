@@ -47,6 +47,7 @@ export type {
   HomeCompactStripConfig,
   HomeQuickAction,
   HomeKioskConfig,
+  HomeAnchorStat,
   HomeAnchorMetricConfig,
 } from './homeTypes';
 
@@ -54,6 +55,7 @@ export {
   l3,
   getTimeGreeting,
   extractFirstName,
+  formatHomeHeroDate,
   CATEGORY_HOME_RATIO,
   getCategoryHomeTitle,
   getHomeRoleDisplayLabel,

@@ -34,7 +34,6 @@ import {
   HomeLiveHistoryPod,
   HomeSetupPod,
   HomePreviewCard,
-  HomeCompactStrip,
   HomeKioskCard,
   HomeAnchorCard,
   HomePreviewRow,
@@ -213,42 +212,42 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.medical_clinic}
-        heroTitle={l3(language, 'Triage & Urgences', 'Triage & Clinic Pulse', 'الفرز والمواعيد')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={l3(language, 'Patients en Attente', 'Active Queue & Triage', 'المرضى في الانتظار')}
-              value={waitingCount}
-              badgeText={
-                isEmergencyAlarmActive
-                  ? l3(language, 'ALERTE URGENCE', 'EMERGENCY ACTIVE', 'طوارئ نشطة')
-                  : `${lowConsumablesCount} ${l3(language, 'stocks bas', 'low supplies', 'نقص مستلزمات')}`
-              }
-              badgeVariant={isEmergencyAlarmActive ? 'red' : 'orange'}
-              sublabel={l3(
-                language,
-                'Ouvrir les indicateurs médicaux, flux NGAP & recettes',
-                'Open clinic throughput, Chifa billing and revenue KPIs',
-                'فتح مؤشرات العيادة والتسعيرة الطبية'
-              )}
-              targetScreen="dashboard"
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'med-consumables-strip',
-                tone: 'lavender',
-                title: l3(language, 'Consommables & Chifa', 'Supplies & Chifa Claims', 'المستلزمات والشفاء'),
-                subtitle: `${consumables.length} ${l3(language, 'références médicales', 'medical items', 'صنف طبي')} · ${chifaClaims.length} ${l3(language, 'bordereaux', 'claims', 'حوالات')}`,
-                icon: <Stethoscope size={17} />,
-                count: chifaClaims.length,
-                statusText:
-                  lowConsumablesCount > 0
-                    ? `${lowConsumablesCount} ${l3(language, 'sous seuil', 'low stock', 'تحت الحد')}`
-                    : l3(language, 'Stock optimal', 'Supplies OK', 'المخزون كافٍ'),
-                targetScreen: 'finance',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={l3(language, 'CLINIQUE & TRIAGE', 'MEDICAL CLINIC', 'العيادة الطبية')}
+            headline={
+              isEmergencyAlarmActive
+                ? l3(language, 'ALERTE URGENCE', 'EMERGENCY ALERT', 'طوارئ نشطة')
+                : waitingCount > 0
+                ? l3(language, `${waitingCount} EN ATTENTE`, `${waitingCount} IN QUEUE`, `${waitingCount} في الانتظار`)
+                : appointments.length > 0
+                ? l3(language, `${appointments.length} RENDEZ-VOUS`, `${appointments.length} BOOKINGS`, `${appointments.length} مواعيد`)
+                : patients.length > 0
+                ? l3(language, `${patients.length} DOSSIERS DMP`, `${patients.length} PATIENT FILES`, `${patients.length} ملفات مرضى`)
+                : l3(language, 'CLINIQUE PRÊTE', 'CLINIC READY', 'العيادة جاهزة')
+            }
+            summary={
+              isEmergencyAlarmActive
+                ? l3(
+                    language,
+                    `Signal d'urgence actif. ${waitingCount} patient(s) en file et ${lowConsumablesCount} alerte(s) consommables.`,
+                    `Emergency signal active. ${waitingCount} patient(s) waiting and ${lowConsumablesCount} supply alert(s).`,
+                    `تنبيه طوارئ نشط. ${waitingCount} مرضى في الانتظار و${lowConsumablesCount} تنبيهات مستلزمات.`
+                  )
+                : l3(
+                    language,
+                    `${appointments.length} rendez-vous planifié(s), ${patients.length} dossier(s) DMP et ${lowConsumablesCount} alerte(s) consommables.`,
+                    `${appointments.length} appointment(s) scheduled, ${patients.length} patient record(s), and ${lowConsumablesCount} low supply item(s).`,
+                    `${appointments.length} مواعيد مبرمجة، ${patients.length} ملفات مرضى و${lowConsumablesCount} مستلزمات منخفضة.`
+                  )
+            }
+            stats={[
+              { value: waitingCount, label: l3(language, 'En attente', 'Waiting', 'في الانتظار') },
+              { value: appointments.length, label: l3(language, 'Rendez-vous', 'Appointments', 'المواعيد') },
+              { value: patients.length > 0 ? patients.length : chifaClaims.length, label: patients.length > 0 ? l3(language, 'Patients', 'Patients', 'المرضى') : l3(language, 'Chifa', 'Chifa claims', 'الشفاء') },
+            ]}
+            targetScreen="dashboard"
+          />
         }
         priorityTitle={l3(language, 'Agenda & Rendez-vous du Jour', 'Doctor Priority Agenda', 'أولويات مواعيد الأطباء')}
         priorityChildren={
@@ -491,37 +490,78 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.auto_garage}
-        heroTitle={l3(language, 'Ponts & Activité Atelier', 'Lifts & Workshop Pulse', 'أرصفة العمل والنشاط')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={l3(language, 'Ponts Occupés', 'Occupied Workshop Bays', 'الأرصفة المشغولة')}
-              value={`${occupiedBays}/${bays.length}`}
-              badgeText={`${orders.filter((o) => o.status === 'InRepair' || o.status === 'Diagnostic').length} ${l3(language, 'en cours', 'active OR', 'قيد الإصلاح')}`}
-              badgeVariant="orange"
-              sublabel={
-                isTech || isParts
-                  ? l3(language, 'Accéder directement à votre poste atelier', 'Launch your operational workstation', 'فتح محطة عملك المباشرة')
-                  : l3(language, 'Ouvrir les indicateurs atelier, main-d’œuvre & DGI', 'Open garage throughput, bay utilization & billing KPIs', 'فتح لوحة تحكم الورشة والفوترة')
+          <HomeAnchorCard
+            eyebrow={l3(language, 'ATELIER AUTO & PONTS', 'AUTO GARAGE & BAYS', 'ورشة السيارات')}
+            headline={(() => {
+              const activeOrCount = orders.filter(
+                (o) => o.status === 'InRepair' || o.status === 'Diagnostic'
+              ).length;
+              if (activeOrCount > 0) {
+                return l3(
+                  language,
+                  `${activeOrCount} OR EN COURS`,
+                  `${activeOrCount} ACTIVE JOBS`,
+                  `${activeOrCount} قيد الإصلاح`
+                );
               }
-              targetScreen={primaryScreen}
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'gar-fleet-strip',
-                tone: 'lavender',
-                title: l3(language, 'Flottes & Alertes Pièces', 'Fleets & Parts Alerts', 'الأساطيل وتنبيهات القطع'),
-                subtitle: `${fleets.length} ${l3(language, 'comptes flottes B2B', 'corporate fleets', 'أساطيل شركات')} · ${parts.length} ${l3(language, 'références OEM', 'OEM parts', 'قطع غيار')}`,
-                icon: <Boxes size={17} />,
-                count: lowPartsCount,
-                statusText:
-                  lowPartsCount > 0
-                    ? `${lowPartsCount} ${l3(language, 'ruptures', 'low parts', 'نقص')}`
-                    : l3(language, 'Stock complet', 'Stock OK', 'المخزون متوفر'),
-                targetScreen: role === 'caisse' ? 'finance' : 'shop',
-              }}
-            />
-          </>
+              if (lowPartsCount > 0) {
+                return l3(
+                  language,
+                  `${lowPartsCount} RUPTURE${lowPartsCount > 1 ? 'S' : ''} PIÈCES`,
+                  `${lowPartsCount} LOW PARTS`,
+                  `${lowPartsCount} نقص قطع`
+                );
+              }
+              if (orders.length > 0) {
+                return l3(
+                  language,
+                  `${orders.length} ORDRES OUVERTS`,
+                  `${orders.length} OPEN ORDERS`,
+                  `${orders.length} أوامر تصليح`
+                );
+              }
+              if (bays.length > 0) {
+                return l3(
+                  language,
+                  `${bays.length} PONTS DISPONIBLES`,
+                  `${bays.length} BAYS READY`,
+                  `${bays.length} أرصفة جاهزة`
+                );
+              }
+              return l3(language, 'ATELIER PRÊT', 'GARAGE READY', 'الورشة جاهزة');
+            })()}
+            summary={
+              isTech || isParts
+                ? l3(
+                    language,
+                    `${occupiedBays}/${bays.length} pont(s) occupé(s), ${fleets.length} flotte(s) B2B et ${lowPartsCount} alerte(s) pièces.`,
+                    `${occupiedBays}/${bays.length} workshop bay(s) busy, ${fleets.length} fleet account(s), and ${lowPartsCount} low part(s).`,
+                    `${occupiedBays}/${bays.length} أرصفة مشغولة، ${fleets.length} أساطيل و${lowPartsCount} تنبيهات قطع.`
+                  )
+                : l3(
+                    language,
+                    `${occupiedBays}/${bays.length} pont(s) occupé(s), ${orders.length} ordre(s) de réparation et ${lowPartsCount} alerte(s) pièces.`,
+                    `${occupiedBays}/${bays.length} bay(s) occupied, ${orders.length} repair order(s), and ${lowPartsCount} low part(s).`,
+                    `${occupiedBays}/${bays.length} أرصفة مشغولة، ${orders.length} أوامر تصليح و${lowPartsCount} تنبيهات قطع.`
+                  )
+            }
+            stats={[
+              {
+                value: `${occupiedBays}/${bays.length}`,
+                label: l3(language, 'Ponts occupés', 'Bays busy', 'الأرصفة'),
+              },
+              {
+                value: orders.length,
+                label: l3(language, 'Ordres OR', 'Repair orders', 'الأوامر'),
+              },
+              {
+                value: lowPartsCount,
+                label: l3(language, 'Ruptures', 'Low parts', 'نقص قطع'),
+              },
+            ]}
+            targetScreen={primaryScreen}
+          />
         }
         priorityTitle={l3(language, 'État des Ponts & Travaux', 'Priority Workshop Bays', 'أولويات أرصفة الورشة')}
         priorityChildren={
@@ -781,43 +821,83 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.real_estate}
-        heroTitle={l3(language, 'Portefeuille & Loyers', 'Portfolio Anchor', 'مؤشرات الوكالة')}
-        heroChildren={
-          <>
+        heroChildren={(() => {
+          const arrearsCount = leases.filter((l) => (l.arrearsDzd || 0) > 0).length;
+          return (
             <HomeAnchorCard
-              title={
+              eyebrow={l3(language, 'AGENCE IMMOBILIÈRE', 'REAL ESTATE', 'الوكالة العقارية')}
+              headline={
                 isNegociateur
-                  ? l3(language, 'Mandats Actifs 09-18', 'Active Sales Mandates', 'الوكالات النشطة')
-                  : l3(language, 'Loyers Mensuels Actifs', 'Monthly Lease Roll', 'إجمالي الإيجارات الشهرية')
+                  ? mandates.length > 0
+                    ? l3(
+                        language,
+                        `${mandates.length} MANDATS ACTIFS`,
+                        `${mandates.length} ACTIVE MANDATES`,
+                        `${mandates.length} وكالات نشطة`
+                      )
+                    : properties.length > 0
+                    ? l3(
+                        language,
+                        `${properties.length} BIENS EN PORTEFEUILLE`,
+                        `${properties.length} PROPERTIES LISTED`,
+                        `${properties.length} عقارات مسجلة`
+                      )
+                    : l3(language, 'PORTEFEUILLE PRÊT', 'PORTFOLIO READY', 'المحفظة جاهزة')
+                  : arrearsCount > 0
+                  ? l3(
+                      language,
+                      `${arrearsCount} IMPAYÉ${arrearsCount > 1 ? 'S' : ''}`,
+                      `${arrearsCount} ARREARS`,
+                      `${arrearsCount} متأخرات`
+                    )
+                  : leases.length > 0
+                  ? l3(
+                      language,
+                      `${leases.length} BAUX ACTIFS`,
+                      `${leases.length} ACTIVE LEASES`,
+                      `${leases.length} عقود جارية`
+                    )
+                  : properties.length > 0
+                  ? l3(
+                      language,
+                      `${properties.length} BIENS EN GESTION`,
+                      `${properties.length} MANAGED PROPERTIES`,
+                      `${properties.length} عقارات تحت الإدارة`
+                    )
+                  : l3(language, 'AGENCE PRÊTE', 'AGENCY READY', 'الوكالة جاهزة')
               }
-              value={isNegociateur ? mandates.length : formatMoney(totalRentRoll, currency)}
-              badgeText={`${properties.length} ${l3(language, 'biens', 'properties', 'عقار')}`}
-              badgeVariant="orange"
-              sublabel={l3(
-                language,
-                'Ouvrir le tableau de bord immobilier & commissions',
-                'Open brokerage pipeline, lease occupancy & commissions',
-                'فتح لوحة قيادة الوكالة والعمولات'
-              )}
+              summary={
+                isNegociateur
+                  ? l3(
+                      language,
+                      `${properties.length} bien(s) en portefeuille, ${visits.length} bon(s) de visite et ${mandates.length} mandat(s) 09-18.`,
+                      `${properties.length} properties listed, ${visits.length} visit slip(s), and ${mandates.length} mandate(s).`,
+                      `${properties.length} عقارات، ${visits.length} وصولات زيارة و${mandates.length} وكالات.`
+                    )
+                  : l3(
+                      language,
+                      `${formatMoney(totalRentRoll, currency)} de loyers mensuels sur ${leases.length} bail(aux) et ${quittances.length} quittance(s).`,
+                      `${formatMoney(totalRentRoll, currency)} monthly rent roll across ${leases.length} lease(s) and ${quittances.length} receipt(s).`,
+                      `${formatMoney(totalRentRoll, currency)} إيجارات شهرية عبر ${leases.length} عقود و${quittances.length} وصولات.`
+                    )
+              }
+              stats={
+                isNegociateur
+                  ? [
+                      { value: mandates.length, label: l3(language, 'Mandats', 'Mandates', 'الوكالات') },
+                      { value: properties.length, label: l3(language, 'Biens', 'Properties', 'العقارات') },
+                      { value: visits.length, label: l3(language, 'Visites', 'Visits', 'الزيارات') },
+                    ]
+                  : [
+                      { value: properties.length, label: l3(language, 'Biens', 'Properties', 'العقارات') },
+                      { value: leases.length, label: l3(language, 'Baux', 'Leases', 'العقود') },
+                      { value: arrearsCount, label: l3(language, 'Impayés', 'Arrears', 'المتأخرات') },
+                    ]
+              }
               targetScreen="dashboard"
             />
-            <HomeCompactStrip
-              config={{
-                id: 're-inspections-strip',
-                tone: 'lavender',
-                title: l3(language, 'Baux & Reversements', 'Leases & Owner Payouts', 'العقود والتحويلات'),
-                subtitle: `${leases.length} ${l3(language, 'baux actifs', 'active leases', 'عقود نشطة')} · ${quittances.length} ${l3(language, 'quittances', 'receipts', 'وصولات')}`,
-                icon: <Key size={17} />,
-                count: leases.filter((l) => (l.arrearsDzd || 0) > 0).length,
-                statusText:
-                  leases.filter((l) => (l.arrearsDzd || 0) > 0).length > 0
-                    ? `${leases.filter((l) => (l.arrearsDzd || 0) > 0).length} ${l3(language, 'impayés', 'arrears', 'متأخرات')}`
-                    : l3(language, 'Loyers à jour', 'All paid', 'جميع الإيجارات خالصة'),
-                targetScreen: isNegociateur ? 'realestate_mandates' : 'finance',
-              }}
-            />
-          </>
-        }
+          );
+        })()}
         priorityTitle={
           isLocatif
             ? l3(language, 'États des Lieux Récents', 'Property Inspections', 'معاينة العقارات')
@@ -1066,26 +1146,38 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
       >
         <HomeHeroRow
           ratio={CATEGORY_HOME_RATIO.manufacturing_production}
-          heroTitle={l3(language, 'Poste Opérateur Tablette', 'Machine Workstation', 'محطة العامل')}
           heroChildren={
-            <HomeKioskCard
-              config={{
-                id: 'mfg-workstation-kiosk',
-                eyebrow: l3(language, 'Ligne Active', 'Shop Floor Live', 'الخط النشط'),
-                title: l3(language, 'Chrono Poste & Déclaration Pièces', 'Run Timer & Scrap Declaration', 'تسجيل الإنتاج والقطع التالفة'),
-                subtitle: l3(
-                  language,
-                  'Pointer sur votre ordre de fabrication et déclarer les quantités conformes.',
-                  'Clock into your workstation batch and record good units and scrap.',
-                  'تسجيل وقت التشغيل والكميات المنتجة والتالفة.'
-                ),
-                ctaLabel: l3(language, 'Ouvrir la Station', 'Launch Workstation', 'فتح محطة العمل'),
-                icon: <Factory size={20} />,
-                metricValue: activeOrdersCount,
-                metricLabel: l3(language, 'OF actifs', 'Live OFs', 'أوامر جارية'),
-                items: orderRows.slice(0, 3),
-                targetScreen: 'dashboard',
-              }}
+            <HomeAnchorCard
+              eyebrow={l3(language, 'USINE · LIGNE ACTIVE', 'FACTORY · SHOP FLOOR', 'المصنع · الخط النشط')}
+              headline={
+                activeOrdersCount > 0
+                  ? l3(
+                      language,
+                      `${activeOrdersCount} OF EN PRODUCTION`,
+                      `${activeOrdersCount} LIVE BATCHES`,
+                      `${activeOrdersCount} أوامر جارية`
+                    )
+                  : orders.length > 0
+                  ? l3(
+                      language,
+                      `${orders.length} OF ASSIGNÉS`,
+                      `${orders.length} ASSIGNED ORDERS`,
+                      `${orders.length} أوامر مسندة`
+                    )
+                  : l3(language, 'POSTE EN VEILLE', 'STATION READY', 'المحطة جاهزة')
+              }
+              summary={l3(
+                language,
+                `${orders.length} ordre(s) de fabrication assigné(s), ${materials.length} matière(s) première(s) et ${qcRecords.length} contrôle(s) qualité.`,
+                `${orders.length} production order(s) assigned, ${materials.length} raw material(s), and ${qcRecords.length} QC check(s).`,
+                `${orders.length} أوامر تصنيع، ${materials.length} مواد أولية و${qcRecords.length} فحوصات جودة.`
+              )}
+              stats={[
+                { value: activeOrdersCount, label: l3(language, 'OF actifs', 'Live OFs', 'أوامر جارية') },
+                { value: materials.length, label: l3(language, 'Matières', 'Materials', 'المواد') },
+                { value: qcRecords.length, label: l3(language, 'Contrôles QC', 'QC checks', 'الجودة') },
+              ]}
+              targetScreen="dashboard"
             />
           }
           priorityTitle={l3(language, 'Ordres Assignés', 'Assigned Fabrication Orders', 'الأوامر الموكلة')}
@@ -1108,6 +1200,25 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
         />
 
         <HomeOperationalRow title={l3(language, 'Suivi Atelier & Consommation', 'Shop Floor Resources', 'موارد خط الإنتاج')}>
+          <HomeKioskCard
+            config={{
+              id: 'mfg-workstation-kiosk',
+              eyebrow: l3(language, 'Ligne Active', 'Shop Floor Live', 'الخط النشط'),
+              title: l3(language, 'Chrono Poste & Déclaration Pièces', 'Run Timer & Scrap Declaration', 'تسجيل الإنتاج والقطع التالفة'),
+              subtitle: l3(
+                language,
+                'Pointer sur votre ordre de fabrication et déclarer les quantités conformes.',
+                'Clock into your workstation batch and record good units and scrap.',
+                'تسجيل وقت التشغيل والكميات المنتجة والتالفة.'
+              ),
+              ctaLabel: l3(language, 'Ouvrir la Station', 'Launch Workstation', 'فتح محطة العمل'),
+              icon: <Factory size={20} />,
+              metricValue: activeOrdersCount,
+              metricLabel: l3(language, 'OF actifs', 'Live OFs', 'أوامر جارية'),
+              items: orderRows.slice(0, 3),
+              targetScreen: 'dashboard',
+            }}
+          />
           <HomePreviewCard
             config={{
               id: 'mfg-op-materials',
@@ -1190,44 +1301,64 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.manufacturing_production}
-        heroTitle={l3(language, 'Cadence & Alertes Usine', 'Plant Floor Pulse', 'نبض المصنع')}
         heroChildren={
-          <>
-            <HomeAnchorCard
-              title={
-                isStorekeeper
-                  ? l3(language, 'Matières Sous Seuil', 'Low Stock Materials', 'مواد قاربت النفاد')
-                  : isQuality
-                  ? l3(language, 'Contrôles Qualité', 'QC Inspections', 'فحوصات الجودة')
-                  : l3(language, 'OF en Production', 'Active Work Orders', 'أوامر التصنيع النشطة')
-              }
-              value={isStorekeeper ? lowMaterialsCount : isQuality ? qcRecords.length : activeOrdersCount}
-              badgeText={`${boms.length} BOM · ${vouchers.length} BSM`}
-              badgeVariant={lowMaterialsCount > 0 ? 'amber' : 'green'}
-              sublabel={l3(
-                language,
-                'Ouvrir le tableau de bord TRS, coûts de revient & rebuts',
-                'Open plant efficiency, unit cost & scrap KPIs',
-                'فتح لوحة قيادة المصنع والتكاليف'
-              )}
-              targetScreen="dashboard"
-            />
-            <HomeCompactStrip
-              config={{
-                id: 'mfg-vouchers-strip',
-                tone: 'lavender',
-                title: l3(language, 'Bons BSM & Réappro', 'Material Vouchers (BSM)', 'سندات الصرف والمخزون'),
-                subtitle: `${vouchers.length} ${l3(language, 'bons de sortie/transfert', 'transfer vouchers', 'سندات')} · ${materials.length} ${l3(language, 'matières', 'raw items', 'مواد أولية')}`,
-                icon: <Boxes size={17} />,
-                count: lowMaterialsCount,
-                statusText:
-                  lowMaterialsCount > 0
-                    ? `${lowMaterialsCount} ${l3(language, 'alertes MP', 'low stock', 'تحت الحد')}`
-                    : l3(language, 'Stocks OK', 'Stock OK', 'المخزون متوازن'),
-                targetScreen: isQuality ? 'finance' : 'members',
-              }}
-            />
-          </>
+          <HomeAnchorCard
+            eyebrow={l3(language, 'USINE & FABRICATION', 'MANUFACTURING', 'المصنع والإنتاج')}
+            headline={
+              isStorekeeper
+                ? lowMaterialsCount > 0
+                  ? l3(
+                      language,
+                      `${lowMaterialsCount} STOCKS BAS`,
+                      `${lowMaterialsCount} LOW STOCK`,
+                      `${lowMaterialsCount} نقص مخزون`
+                    )
+                  : materials.length > 0
+                  ? l3(
+                      language,
+                      `${materials.length} MATIÈRES EN STOCK`,
+                      `${materials.length} MATERIALS READY`,
+                      `${materials.length} مواد متوفرة`
+                    )
+                  : l3(language, 'MAGASIN PRÊT', 'DEPOT READY', 'المخزن جاهز')
+                : isQuality
+                ? qcRecords.length > 0
+                  ? l3(
+                      language,
+                      `${qcRecords.length} CONTRÔLES QC`,
+                      `${qcRecords.length} QC LOGS`,
+                      `${qcRecords.length} فحوصات جودة`
+                    )
+                  : l3(language, 'QUALITÉ CONFORME', 'QC COMPLIANT', 'الجودة مطابقة')
+                : activeOrdersCount > 0
+                ? l3(
+                    language,
+                    `${activeOrdersCount} OF EN PRODUCTION`,
+                    `${activeOrdersCount} ACTIVE ORDERS`,
+                    `${activeOrdersCount} أوامر نشطة`
+                  )
+                : boms.length > 0
+                ? l3(
+                    language,
+                    `${boms.length} GAMMES BOM`,
+                    `${boms.length} BOM RECIPES`,
+                    `${boms.length} وصفات تصنيع`
+                  )
+                : l3(language, 'USINE PRÊTE', 'PLANT READY', 'المصنع جاهز')
+            }
+            summary={l3(
+              language,
+              `${boms.length} nomenclature(s) BOM, ${vouchers.length} bon(s) BSM et ${lowMaterialsCount} matière(s) sous seuil.`,
+              `${boms.length} BOM recipe(s), ${vouchers.length} BSM voucher(s), and ${lowMaterialsCount} low stock item(s).`,
+              `${boms.length} وصفات BOM، ${vouchers.length} سندات صرف و${lowMaterialsCount} مواد تحت الحد.`
+            )}
+            stats={[
+              { value: activeOrdersCount, label: l3(language, 'OF actifs', 'Active OFs', 'أوامر نشطة') },
+              { value: boms.length, label: l3(language, 'BOM', 'BOMs', 'الوصفات') },
+              { value: lowMaterialsCount, label: l3(language, 'Alertes MP', 'Low stock', 'تنبيهات') },
+            ]}
+            targetScreen="dashboard"
+          />
         }
         priorityTitle={
           isQuality
