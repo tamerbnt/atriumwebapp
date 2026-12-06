@@ -1253,7 +1253,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 title: m.name,
                 subline: `${m.sku} · ${m.category}`,
                 avatarText: (m.sku || m.name || 'MT').slice(0, 3).toUpperCase(),
-                avatarColor: isLow ? '#DC2626' : '#d4522f',
+                avatarColor: isLow ? '#DC2626' : 'var(--pri)',
                 categoryLabel: m.category,
                 statusLabel: isLow ? (isAr ? 'مخزون منخفض' : 'Sous Seuil') : isAr ? 'متوفر' : 'Optimal',
                 statusVariant: isLow ? 'warning' : 'active',

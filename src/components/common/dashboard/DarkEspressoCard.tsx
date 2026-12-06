@@ -39,10 +39,10 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
     badgeVariant;
 
   const badgeColors: Record<string, string> = {
-    amber: 'bg-amber-950/70 text-amber-300',
+    amber: 'bg-white/12 text-[#FCD34D]',
     orange: 'bg-white/10 text-[var(--brand-on-dark,var(--logo))]',
-    green: 'bg-emerald-950/70 text-emerald-300',
-    red: 'bg-rose-950/70 text-rose-300',
+    green: 'bg-white/12 text-[#6EE7B7]',
+    red: 'bg-white/12 text-[#FFB4B4]',
   };
 
   const currentBadgeColor = badgeColors[normalizedVariant] || badgeColors.orange;

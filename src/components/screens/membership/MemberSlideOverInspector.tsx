@@ -584,11 +584,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     ? L('Expired', 'Expiré', 'منتهي')
     : L('Active', 'Actif', 'نشط');
   const statusPillCls = isBlocked
-    ? 'bg-rose-100/80 dark:bg-rose-950/50 text-[var(--atr-danger)] dark:text-rose-300'
+    ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
     : isFrozenStatus
-    ? 'bg-sky-100/80 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300'
+    ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
     : isExpired
-    ? 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+    ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
     : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 
   const balanceAmount = Math.round((activeMember as any)?.balance || 0);
@@ -849,7 +849,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           {isBlocked ? (
                             <Unlock className="w-[18px] h-[18px] text-[var(--ok-fg)]" />
                           ) : (
-                            <Lock className="w-[18px] h-[18px] text-amber-500" />
+                            <Lock className="w-[18px] h-[18px] text-[var(--atr-warn)]" />
                           )}
                         </span>
                         <span>{isBlocked ? L('Unblock card', 'Débloquer badge', 'إلغاء الحظر') : L('Block card', 'Bloquer badge', 'حظر البطاقة')}</span>
@@ -883,7 +883,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           {isFrozenStatus ? (
                             <PlayCircle className="w-[16px] h-[16px] text-[var(--ok-fg)]" />
                           ) : (
-                            <PauseCircle className="w-[16px] h-[16px] text-sky-600 dark:text-sky-400" />
+                            <PauseCircle className="w-[16px] h-[16px] text-[var(--info-fg)]" />
                           )}
                         </span>
                         <span>
@@ -918,7 +918,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
                         <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
-                          <RotateCcw className="w-[16px] h-[16px] text-amber-600" />
+                          <RotateCcw className="w-[16px] h-[16px] text-[var(--atr-warn)]" />
                         </span>
                         <span>{L('Refund', 'Rembourser', 'استرداد حصص')}</span>
                       </button>
@@ -975,11 +975,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                             {remainingSessions} / {totalPlanSessions} {L('sessions', 'séances', 'حصص')}
                           </b>
                         ) : remainingSessions != null ? (
-                          <b className="tabular-nums t-body text-end text-amber-700 dark:text-amber-300">
+                          <b className="tabular-nums t-body text-end text-[var(--warn-fg)]">
                             {remainingSessions} · {L('Configure plan quota', 'Quota formule à définir', 'يرجى ضبط حصص الباقة')}
                           </b>
                         ) : (
-                          <b className="t-small font-medium text-amber-700 dark:text-amber-300 text-end">
+                          <b className="t-small font-medium text-[var(--warn-fg)] text-end">
                             {L('Configure plan sessions in Settings', 'Définir séances dans Paramètres', 'يرجى ضبط الحصص في الإعدادات')}
                           </b>
                         )}
@@ -1224,7 +1224,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                 className={`pill px-2.5 py-[3px] rounded-full t-small font-medium ${
                                   ok
                                     ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                                    : 'bg-rose-100/80 dark:bg-rose-950/50 text-[var(--atr-danger)] dark:text-rose-300'
+                                    : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
                                 }`}
                               >
                                 {ok ? L('Granted', 'Accepté', 'مقبول') : L('Denied', 'Refusé', 'مرفوض')}
@@ -1345,7 +1345,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                   className={`px-2 py-[2px] rounded-full t-small font-medium ${
                                     paid
                                       ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                                      : 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                                      : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
                                   }`}
                                 >
                                   {paid ? L('Paid', 'Payée', 'مدفوعة') : L('Due', 'À régler', 'مستحقة')}
@@ -1391,7 +1391,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                   className={`pill px-2 py-[2px] rounded-full t-small font-medium ${
                                     paid
                                       ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                                      : 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                                      : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
                                   }`}
                                 >
                                   {paid ? L('Paid', 'Payée', 'مدفوعة') : L('Due', 'À régler', 'مستحقة')}

@@ -1090,7 +1090,7 @@ export const FreelanceClientsView: React.FC = () => {
                 id: 'timer',
                 tooltip: t('free_timer_start', language),
                 icon: <Play size={13} />,
-                iconColor: '#d4522f',
+                iconColor: 'var(--pri)',
                 onClick: () => handleQuickStartTimer(client),
               },
             ];
@@ -1142,7 +1142,7 @@ export const FreelanceClientsView: React.FC = () => {
         subtitle={activeClient?.company || t('free_clients_private_client', language)}
         categoryLabel={activeClient?.currency || 'DZD'}
         avatarText={activeClient ? activeClient.name.slice(0, 2).toUpperCase() : 'CL'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeClient
             ? resolveRecordBranch(activeClient, branchesById, currentBranch, language).name

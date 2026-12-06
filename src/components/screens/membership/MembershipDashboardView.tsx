@@ -149,7 +149,7 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
       {
         id: 'plans',
         label: localizeText(language, 'Abonnements & Boutique', 'Plans & Shop', 'الاشتراكات والمتجر'),
-        color: '#d4522f',
+        color: 'var(--pri)',
       },
       {
         id: 'coaching',

@@ -1293,7 +1293,7 @@ export const VenueInventoryView: React.FC = () => {
               )
                 .slice(0, 2)
                 .toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: localizedType,
               statusLabel: localizedStatus,
               statusVariant:
@@ -1663,7 +1663,7 @@ export const VenueInventoryView: React.FC = () => {
                           {!perms.isReadOnlyAuditor && (
                             <button
                               type="button"
-                              className="text-[#d4522f] font-semibold cursor-pointer"
+                              className="text-[var(--brand-text)] font-semibold cursor-pointer"
                               onClick={() =>
                                 recordRentalAssetCheckLog({
                                   unitId: g.id,
@@ -1919,7 +1919,7 @@ export const VenueInventoryView: React.FC = () => {
         )
           .slice(0, 2)
           .toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeUnit
             ? resolveRecordBranch(activeUnit, branchesById, currentBranch, language).name

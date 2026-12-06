@@ -113,7 +113,7 @@ export const EducationDashboardView: React.FC = () => {
     () => [
       { id: 'present', label: localizeText(language, 'Présents', 'Present', 'حاضر'), color: '#10b981' },
       { id: 'late', label: localizeText(language, 'Retards', 'Late', 'متأخر'), color: '#f59e0b' },
-      { id: 'absent', label: localizeText(language, 'Absents', 'Absent', 'غائب'), color: '#d4522f' },
+      { id: 'absent', label: localizeText(language, 'Absents', 'Absent', 'غائب'), color: 'var(--danger-solid)' },
     ],
     [language]
   );

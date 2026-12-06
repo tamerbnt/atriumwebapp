@@ -1698,7 +1698,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
                 id: 'timer',
                 tooltip: t('free_timer_start', language),
                 icon: <Play size={13} />,
-                iconColor: '#d4522f',
+                iconColor: 'var(--pri)',
                 onClick: () => handleStartTimerForDeliverable(item.project, item.deliverable),
               },
             ]}
@@ -1924,7 +1924,7 @@ export const FreelanceDeliverablesView: React.FC = () => {
         avatarText={
           activeInspectorItem ? activeInspectorItem.title.slice(0, 2).toUpperCase() : 'DL'
         }
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeInspectorItem
             ? resolveRecordBranch(activeInspectorItem.project, branchesById, currentBranch, language)

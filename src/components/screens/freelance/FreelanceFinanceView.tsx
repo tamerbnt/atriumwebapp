@@ -872,7 +872,7 @@ export const FreelanceFinanceView: React.FC = () => {
               value={taxRate}
               onChange={(e) => setTaxRate(Number(e.target.value))}
               aria-label="Tax Rate Slider"
-              className="w-full accent-[#d4522f] h-2 bg-[var(--chip)] rounded-full cursor-pointer"
+              className="w-full accent-[var(--pri)] h-2 bg-[var(--chip)] rounded-full cursor-pointer"
             />
             <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
               <span>0% ({t('free_fin_tax_exempt_label', language)})</span>
@@ -1209,7 +1209,7 @@ export const FreelanceFinanceView: React.FC = () => {
         subtitle={activeExpense?.description || ''}
         categoryLabel={activeExpense?.category || 'Charge'}
         avatarText={activeExpense ? activeExpense.vendor.slice(0, 2).toUpperCase() : 'EX'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeExpense
             ? resolveRecordBranch(activeExpense, branchesById, currentBranch, language).name

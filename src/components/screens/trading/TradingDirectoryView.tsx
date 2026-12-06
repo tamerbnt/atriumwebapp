@@ -846,7 +846,7 @@ export const TradingDirectoryView: React.FC = () => {
                 title: c.companyName,
                 subline: `NIF: ${c.nif || 'Non renseigné'}${c.city ? ` · ${c.city}` : ''}`,
                 avatarText: c.companyName.slice(0, 2).toUpperCase(),
-                avatarColor: '#d4522f',
+                avatarColor: 'var(--pri)',
                 categoryLabel: c.sector || 'Client B2B',
                 statusLabel: isOver ? 'Hors plafond' : 'Sous plafond',
                 statusVariant: isOver ? 'blocked' : 'active',
@@ -1025,7 +1025,7 @@ export const TradingDirectoryView: React.FC = () => {
                 title: s.supplierName,
                 subline: `NIF: ${s.nif || 'N/A'}${s.city ? ` · ${s.city}` : ''}`,
                 avatarText: s.supplierName.slice(0, 2).toUpperCase(),
-                avatarColor: '#d4522f',
+                avatarColor: 'var(--pri)',
                 categoryLabel: s.sector || 'Fournisseur',
                 statusLabel: 'Agréé',
                 statusVariant: 'info',
@@ -1123,7 +1123,7 @@ export const TradingDirectoryView: React.FC = () => {
                 .toUpperCase()
             : 'B2'
         }
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           selectedEntity ? resolveRecordBranch(selectedEntity, branchesById, currentBranch, language).name : undefined
         }

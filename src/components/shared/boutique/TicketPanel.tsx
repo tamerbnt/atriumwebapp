@@ -18,7 +18,7 @@ import type {
 import type { BoutiqueStrings } from './boutiqueI18n';
 
 const TONE_CLASSES: Record<'o' | 'b' | 'g' | 'y' | 'z', string> = {
-  o: 'bg-[#E8643F] text-[#0A0A0A]',
+  o: 'bg-[var(--pri)] text-[var(--on-pri)]',
   b: 'bg-[#3B82F6] text-white',
   g: 'bg-[#3CE085] text-[#0A0A0A]',
   y: 'bg-[#E8B33F] text-[#0A0A0A]',
@@ -74,7 +74,7 @@ const TicketLineRow = React.memo<TicketLineRowProps>(
       >
         <span
           aria-hidden="true"
-          className="row-span-2 self-start w-[40px] h-[40px] rounded-[12px] grid place-items-center font-condensed font-semibold text-[16px] tracking-wider bg-[#E8643F] text-[#0A0A0A]"
+          className="row-span-2 self-start w-[40px] h-[40px] rounded-[12px] grid place-items-center font-condensed font-semibold text-[16px] tracking-wider bg-[var(--pri)] text-[var(--on-pri)]"
         >
           {mono}
         </span>

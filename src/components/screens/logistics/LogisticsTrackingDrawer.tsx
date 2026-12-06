@@ -252,7 +252,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                     step.isCurrent
                       ? 'border-[var(--pri)] bg-[var(--atr-hl)]'
                       : step.completed
-                      ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/25'
+                      ? 'border-[var(--ok-fg)]/30 bg-[var(--ok-bg)]'
                       : 'border-[var(--atr-divider)] opacity-60'
                   }`}
                 >

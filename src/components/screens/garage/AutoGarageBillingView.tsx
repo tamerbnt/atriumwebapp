@@ -1836,7 +1836,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       onClick={() => setPaymentMethod(pm.id)}
                       className={`p-3 font-semibold text-center transition-all cursor-pointer ${
                         paymentMethod === pm.id
-                          ? '[--sq-stroke:#d4522f] bg-[var(--pri)]/10 text-[var(--brand-text)]'
+                          ? '[--sq-stroke:var(--pri)] bg-[var(--pri)]/10 text-[var(--brand-text)]'
                           : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
                       }`}
                     >

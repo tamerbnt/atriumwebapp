@@ -165,7 +165,9 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                     className="transition-all duration-300 cursor-pointer"
                     style={{
                       opacity: isOtherHovered ? 0.35 : 1,
-                      filter: isHovered ? `drop-shadow(0 0 6px ${seg.color}80)` : 'none',
+                      filter: isHovered
+                        ? `drop-shadow(0 0 6px color-mix(in srgb, ${seg.color} 50%, transparent))`
+                        : 'none',
                     }}
                     onMouseEnter={() => setHoveredIdx(idx)}
                   />

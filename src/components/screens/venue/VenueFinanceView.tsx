@@ -717,7 +717,7 @@ export const VenueFinanceView: React.FC = () => {
               title: dep.renterName,
               subline: `${dep.unitName} · ${dep.collectedAt}`,
               avatarText: (dep.renterName || 'CA').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: dep.paymentMethod,
               statusLabel: statusText,
               statusVariant:
@@ -882,7 +882,7 @@ export const VenueFinanceView: React.FC = () => {
         title={activeDeposit?.renterName || ''}
         subtitle={activeDeposit ? `${activeDeposit.unitName} · ${activeDeposit.paymentMethod}` : ''}
         avatarText={(activeDeposit?.renterName || 'CA').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeDeposit
             ? resolveRecordBranch(activeDeposit, branchesById, currentBranch, language).name

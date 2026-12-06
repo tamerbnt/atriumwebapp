@@ -1099,7 +1099,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setContractSignatureData('')}
-                      className="text-black/60 hover:text-[#d4522f] cursor-pointer"
+                      className="text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
                     >
                       {t('venue_depth_clear_sig')}
                     </button>
@@ -1117,7 +1117,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       <path
                         d={contractSignatureData}
                         fill="none"
-                        stroke="#d4522f"
+                        stroke="var(--pri)"
                         strokeWidth={2.5}
                         strokeLinecap="round"
                         strokeLinejoin="round"

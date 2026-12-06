@@ -136,10 +136,10 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
   const statusToneClass = (st?: TaskStatus) => {
     if (st === 'done') return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     if (st === 'blocked' || st === 'cancelled')
-      return 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300';
+      return 'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
     if (st === 'in_progress' || st === 'in_review')
-      return 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300';
-    return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300';
+      return 'bg-[var(--info-bg)] text-[var(--info-fg)]';
+    return 'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
   };
 
   const tabs = useMemo(
@@ -294,7 +294,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         <button
                           type="button"
                           onClick={() => onRemoveChecklistItem(item, step.id)}
-                          className="text-[var(--text-3)] hover:text-rose-600 cursor-pointer shrink-0 p-1"
+                          className="text-[var(--text-3)] hover:text-[var(--atr-danger)] cursor-pointer shrink-0 p-1"
                           aria-label={L('Remove subtask', 'Supprimer étape', 'حذف الخطوة')}
                         >
                           <Trash2 size={14} />
@@ -469,7 +469,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-rose-50 dark:bg-rose-950/40 [--sq-stroke:rgba(192,40,61,0.3)] text-rose-700 dark:text-rose-300 t-small flex items-start gap-2"
+                className="p-3 bg-[var(--danger-bg)] [--sq-stroke:var(--danger-bdr)] text-[var(--danger-fg)] t-small flex items-start gap-2"
               >
                 <ShieldAlert size={16} className="shrink-0 mt-0.5" />
                 <div>

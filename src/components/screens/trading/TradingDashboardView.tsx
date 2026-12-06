@@ -117,7 +117,7 @@ export const TradingDashboardView: React.FC = () => {
   );
   const flowSeries = useMemo(
     () => [
-      { id: 'sales', label: localizeText(language, 'Ventes B2B', 'B2B Sales', 'المبيعات'), color: '#d4522f' },
+      { id: 'sales', label: localizeText(language, 'Ventes B2B', 'B2B Sales', 'المبيعات'), color: 'var(--pri)' },
       { id: 'purchases', label: localizeText(language, 'Achats', 'Purchases', 'المشتريات'), color: '#3b82f6' },
     ],
     [language]

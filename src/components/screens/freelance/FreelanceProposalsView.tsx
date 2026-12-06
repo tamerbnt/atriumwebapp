@@ -1380,7 +1380,7 @@ export const FreelanceProposalsView: React.FC = () => {
         }
         categoryLabel={activeProposal?.pricingModel || 'Fixed'}
         avatarText={activeProposal ? activeProposal.clientName.slice(0, 2).toUpperCase() : 'PR'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeProposal
             ? resolveRecordBranch(activeProposal, branchesById, currentBranch, language).name

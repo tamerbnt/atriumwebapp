@@ -864,7 +864,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
               title: p.title,
               subline: `${p.cityWilaya} · ${p.surfaceM2} m² · ${p.roomsCount} ${isAr ? 'غرف' : 'pièces'}`,
               avatarText: (p.title || 'RE').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: p.propertyType,
               branchName: bInfo.name,
               branchCode: bInfo.code,
@@ -963,7 +963,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         title={activeProperty?.title || ''}
         subtitle={activeProperty ? `${activeProperty.propertyType} · ${formatMoney(activeProperty.priceDzd, language)}` : ''}
         avatarText={activeProperty?.title?.slice(0, 2).toUpperCase() || 'RE'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={activeBranchInfo?.name}
         statusLabel={
           activeProperty?.status === 'Rented'

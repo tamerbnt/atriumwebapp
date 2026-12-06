@@ -18,7 +18,7 @@ import type { BoutiqueCatalogItem } from './boutiqueTypes';
 import type { BoutiqueStrings } from './boutiqueI18n';
 
 const TONE_CLASSES: Record<'o' | 'b' | 'g' | 'y' | 'z', string> = {
-  o: 'bg-[#E8643F] text-[#0A0A0A]',
+  o: 'bg-[var(--pri)] text-[var(--on-pri)]',
   b: 'bg-[#3B82F6] text-white',
   g: 'bg-[#3CE085] text-[#0A0A0A]',
   y: 'bg-[#E8B33F] text-[#0A0A0A]',

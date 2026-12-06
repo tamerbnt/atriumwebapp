@@ -690,7 +690,7 @@ export const VenueTimelineView: React.FC = () => {
                                   ? 'bg-[var(--pri)]/95 hover:bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri-h)]'
                                   : isTentative
                                   ? 'bg-amber-500/95 hover:bg-amber-500 text-white [--sq-stroke:#fbbf24]'
-                                  : 'bg-[#2B2825] hover:bg-[#332F2B] text-white [--sq-stroke:rgba(255,255,255,0.20)]'
+                                  : 'bg-[var(--hero)] hover:opacity-90 text-[var(--hero-t)] [--sq-stroke:var(--hero-line)]'
                               }`}
                             >
                               <div className="font-semibold t-small truncate leading-tight">
@@ -947,7 +947,7 @@ export const VenueTimelineView: React.FC = () => {
               title: b.purpose,
               subline: `${b.unitName} · ${b.renterName}`,
               avatarText: (b.renterName || 'TL').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: b.unitName,
               statusLabel: localizeStatus(b.status, language),
               statusVariant:
@@ -1080,7 +1080,7 @@ export const VenueTimelineView: React.FC = () => {
             : ''
         }
         avatarText={(activeBooking?.renterName || 'TL').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeBooking
             ? resolveRecordBranch(activeBooking, branchesById, currentBranch, language).name

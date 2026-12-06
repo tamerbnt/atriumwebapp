@@ -718,7 +718,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             data-sq="ctl"
             data-sq-border="solid"
             onClick={() => setIsPersonalizerOpen(true)}
-            className="px-4 py-2 bg-[var(--card)] text-[var(--atr-ink-2)] hover:[--sq-stroke:#d4522f] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[var(--card)] text-[var(--atr-ink-2)] hover:[--sq-stroke:var(--pri)] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
           >
             <Settings size={14} className="text-[var(--brand-text)]" />
             <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
@@ -1174,7 +1174,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             title={activeRx?.patientName || ''}
             subtitle={activeRx ? `Réf: ${activeRx.qrCodeHash} · ${activeRx.prescriptionDate}` : ''}
             avatarText={activeRx ? getInitials2(activeRx.patientName) : 'RX'}
-            avatarColor="#d4522f"
+            avatarColor="var(--pri)"
             categoryLabel={isAr ? 'وصفة طبية' : isFr ? 'ORDONNANCE CHIFA' : 'PRESCRIPTION'}
             branchName={
               activeRx

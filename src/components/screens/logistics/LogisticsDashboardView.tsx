@@ -76,7 +76,7 @@ export const LogisticsDashboardView: React.FC = () => {
   const stackedSeries = useMemo(
     () => [
       { id: 'delivered', label: localizeText(language, 'Livrés', 'Delivered', 'تم التسليم'), color: '#10b981' },
-      { id: 'returned', label: localizeText(language, 'Retours', 'Returned', 'مرتجع'), color: '#d4522f' },
+      { id: 'returned', label: localizeText(language, 'Retours', 'Returned', 'مرتجع'), color: 'var(--danger-solid)' },
     ],
     [language]
   );

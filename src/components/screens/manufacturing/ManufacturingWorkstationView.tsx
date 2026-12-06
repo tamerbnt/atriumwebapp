@@ -804,7 +804,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                         ? 'Code PIN (4+ chiffres)'
                         : 'PIN Opérateur (démo: 1234)'
                     }
-                    className="h-9 px-3 rounded-[var(--r-ctl,10px)] bg-[var(--pod)] border border-[var(--atr-divider)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#C9461F]/40"
+                    className="h-9 px-3 rounded-[var(--r-ctl,10px)] bg-[var(--pod)] border border-[var(--atr-divider)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                   />
                 </div>
                 {startPrereq.shortageDetected && (
@@ -1373,7 +1373,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
             : ''
         }
         avatarText="OF"
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         categoryLabel={isAr ? 'محطة 03 CNC' : isEn ? 'Station 03 CNC' : 'Poste 03 CNC'}
         branchName={
           currentOrder

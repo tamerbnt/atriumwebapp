@@ -53,9 +53,8 @@
   color-scheme: light;
 }
 
-[data-atrium-theme='dark'] .ax-card:not([data-surface='light']),
-.dark .ax-card:not([data-surface='light']),
-.ax-card[data-surface='dark'],
+[data-atrium-theme='dark'] .ax-card:not([data-surface='light']):not([data-surface='dark']),
+.dark .ax-card:not([data-surface='light']):not([data-surface='dark']),
 .ax-scope[data-atrium-theme='dark']:not([data-surface='light']),
 [data-atrium-theme='dark'] .ax-scope:not([data-surface='light']) {
   --ax-bg: var(--panel);
@@ -90,6 +89,42 @@
   --atr-acc: var(--pri);
   --atr-onacc: var(--on-pri);
   --atr-acc-text: var(--brand-text);
+  color-scheme: dark;
+}
+
+.ax-card[data-surface='dark'] {
+  --ax-bg: var(--hero);
+  --ax-slab: var(--hero);
+  --ax-bdr: var(--hero-line);
+  --ax-on: var(--hero-t);
+  --ax-sub: var(--hero-m);
+  --ax-mut: var(--hero-m);
+  --ax-soft: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
+  --ax-acc: var(--brand-on-dark, var(--logo));
+  --ax-c1: var(--brand-on-dark, var(--logo));
+  --ax-tc1: var(--hero);
+  --ax-c3: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 45%, var(--hero));
+  --ax-c4: var(--hero-m);
+  --ax-c5: color-mix(in srgb, var(--hero-m) 45%, var(--hero));
+  --ax-c6: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 85%, #FFFFFF);
+  --ax-ok: var(--ok-fg);
+  --ax-okbg: color-mix(in srgb, var(--hero) 84%, #FFFFFF);
+  --ax-badbg: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 18%, transparent);
+  --ax-waffle-off: color-mix(in srgb, var(--hero) 82%, #FFFFFF);
+  --ax-th: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
+  --ax-tick-off: color-mix(in srgb, var(--hero) 74%, #FFFFFF);
+  --ax-es-fg: var(--hero-t);
+  --ax-es-bg: var(--hero);
+  --ax-shadow-h: 0 14px 36px rgba(0, 0, 0, 0.45);
+  --ax-tip-bg: var(--tip-bg);
+  --ax-tip-on: var(--tip-fg);
+  --ax-tip-acc: var(--brand-on-dark, var(--logo));
+  --ax-tip-ok: var(--ok-fg);
+  --atr-line: var(--hero-line);
+  --atr-ink: var(--hero-t);
+  --atr-acc: var(--brand-on-dark, var(--logo));
+  --atr-onacc: var(--hero);
+  --atr-acc-text: var(--brand-on-dark, var(--logo));
   color-scheme: dark;
 }
 

@@ -787,7 +787,7 @@ export const VenueRentersView: React.FC = () => {
               title: renter.fullName,
               subline: renter.companyName || renter.phone,
               avatarText: (renter.fullName || 'LO').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: segmentLabel,
               statusLabel: segmentLabel,
               statusVariant: renter.companyName ? 'info' : 'active',
@@ -872,7 +872,7 @@ export const VenueRentersView: React.FC = () => {
           (isAr ? 'مستأجر خاص' : isFr ? 'Particulier' : 'Private Renter')
         }
         avatarText={(activeRenter?.fullName || 'RE').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeRenter
             ? resolveRecordBranch(activeRenter, branchesById, currentBranch, language).name

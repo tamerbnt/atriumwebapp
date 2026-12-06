@@ -334,7 +334,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
               <span className="text-[var(--muted)]">
                 {L('Gross Pay', 'Montant Brut Calculé', 'المبلغ الإجمالي')}
               </span>
-              <b className="tabular-nums text-[var(--atr-acc,#d4522f)]">
+              <b className="tabular-nums text-[var(--atr-acc,var(--pri))]">
                 {previewPay.grossAmountDzd.toLocaleString()} DZD
               </b>
             </div>

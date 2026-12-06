@@ -1270,7 +1270,7 @@ export const TradingSalesView: React.FC = () => {
               title: doc.docNumber,
               subline: `${doc.clientName} · ${doc.date}`,
               avatarText: doc.type.slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: doc.type.toUpperCase(),
               statusLabel: localizeStatus(doc.status, language),
               statusVariant:
@@ -1417,7 +1417,7 @@ export const TradingSalesView: React.FC = () => {
         title={inspectingDoc?.docNumber || ''}
         subtitle={inspectingDoc ? `${inspectingDoc.clientName} · ${inspectingDoc.date}` : undefined}
         avatarText={inspectingDoc ? inspectingDoc.type.slice(0, 2).toUpperCase() : 'DO'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           inspectingDoc ? resolveRecordBranch(inspectingDoc, branchesById, currentBranch, language).name : undefined
         }

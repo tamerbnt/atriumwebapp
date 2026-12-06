@@ -692,7 +692,7 @@ export const TradingPurchasesView: React.FC = () => {
               title: doc.docNumber,
               subline: `${doc.supplierName} · ${doc.orderDate}`,
               avatarText: doc.type === 'po' ? 'PO' : doc.type === 'br' ? 'BR' : 'FF',
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: doc.type.toUpperCase(),
               statusLabel: localizeStatus(doc.status, language),
               statusVariant: isReceived ? 'active' : 'warning',
@@ -778,7 +778,7 @@ export const TradingPurchasesView: React.FC = () => {
         title={inspectingDoc?.docNumber || ''}
         subtitle={inspectingDoc ? `${inspectingDoc.supplierName} · ${inspectingDoc.orderDate}` : undefined}
         avatarText={inspectingDoc ? (inspectingDoc.type === 'po' ? 'PO' : inspectingDoc.type === 'br' ? 'BR' : 'FF') : 'PO'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           inspectingDoc ? resolveRecordBranch(inspectingDoc, branchesById, currentBranch, language).name : undefined
         }

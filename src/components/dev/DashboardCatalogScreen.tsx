@@ -24,11 +24,13 @@ import {
   WaterfallChart,
 } from '@/atrium';
 import { buildCatalogFixtures, CatalogStressPreset } from './catalogFixtures';
+import { useAtriumSelector } from '../../services/store';
 
 type PreviewWidth = 'fluid' | 1440 | 768 | 320;
 type PreviewTheme = 'light' | 'dark';
 
 export const DashboardCatalogScreen: React.FC = () => {
+  const palette = useAtriumSelector((s) => s.palette || 'default');
   const [previewTheme, setPreviewTheme] = useState<PreviewTheme>('light');
   const [cardState, setCardState] = useState<ChartState>('ready');
   const [preset, setPreset] = useState<CatalogStressPreset>('nominal');
@@ -82,11 +84,11 @@ export const DashboardCatalogScreen: React.FC = () => {
 
   return (
     <div
+      data-pal={palette}
+      data-theme={previewTheme}
       data-atrium-theme={previewTheme}
       dir={locale === 'ar' ? 'rtl' : 'ltr'}
-      className={`ax-scope min-h-full rounded-[var(--r-panel,28px)] p-[var(--s4,16px)] sm:p-[var(--container-pad,24px)] flex flex-col gap-[var(--s6,24px)] transition-colors ${
-        previewTheme === 'dark' ? 'bg-[#0E0D0C] text-[#F4EDE6]' : 'bg-[#F7F4F1] text-[#0A0A0A]'
-      }`}
+      className="ax-scope min-h-full rounded-[var(--r-panel,28px)] p-[var(--s4,16px)] sm:p-[var(--container-pad,24px)] flex flex-col gap-[var(--s6,24px)] transition-colors bg-[var(--app)] text-[var(--ink)]"
     >
       {/* Dev Catalog Control Bar */}
       <div

@@ -1029,7 +1029,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               title: b.finishedProductName,
               subline: `${b.bomCode} · ${compCount} ${isAr ? 'مكونات' : 'composants'}`,
               avatarText: (b.bomCode || 'BM').slice(0, 3).toUpperCase(),
-              avatarColor: b.isActive ? '#d4522f' : '#64748B',
+              avatarColor: b.isActive ? 'var(--pri)' : '#64748B',
               categoryLabel: `${compCount} ${isAr ? 'مكون' : 'matières'}`,
               statusLabel: b.isActive ? (isAr ? 'سارية' : isEn ? 'Active' : 'Active') : isAr ? 'معطلة' : isEn ? 'Inactive' : 'Inactif',
               statusVariant: b.isActive ? 'active' : 'blocked',

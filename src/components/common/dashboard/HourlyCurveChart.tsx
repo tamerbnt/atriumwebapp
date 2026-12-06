@@ -4,7 +4,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 export interface HourlyCurveChartProps {
   data?: number[]; // typically 10 or 24 hourly points
   labels?: string[]; // e.g. ['00:00', '05:00', '10:00', '15:00', '20:00']
-  color?: string; // e.g. '#10B981' or '#d4522f'
+  color?: string; // e.g. '#10B981' or 'var(--pri)'
   height?: number;
   className?: string;
   title?: string;
@@ -267,7 +267,7 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
                   className={`t-small font-semibold px-[var(--s2,8px)] py-[var(--s1,4px)] rounded-[var(--r-check,6px)] tabular-nums ${
                     deltaPct >= 0
                       ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                      : 'bg-rose-950/80 text-rose-300'
+                      : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
                   }`}
                 >
                   {deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`}

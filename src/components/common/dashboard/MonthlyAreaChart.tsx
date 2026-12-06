@@ -3,7 +3,7 @@ import { useTranslation } from '../../../utils/useTranslation';
 
 export interface MonthlyAreaChartProps {
   data?: number[]; // typically 30 data points
-  color?: string; // e.g. '#8B5CF6' or '#d4522f'
+  color?: string; // e.g. '#8B5CF6' or 'var(--pri)'
   height?: number;
   className?: string;
   currency?: string;
@@ -271,7 +271,7 @@ export const MonthlyAreaChart: React.FC<MonthlyAreaChartProps> = ({
                   className={`t-small font-semibold px-[var(--s2,8px)] py-[var(--s1,4px)] rounded-[var(--r-check,6px)] tabular-nums ${
                     deltaPct >= 0
                       ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                      : 'bg-rose-950/80 text-rose-300'
+                      : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
                   }`}
                 >
                   {deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`}

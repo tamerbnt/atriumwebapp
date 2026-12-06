@@ -608,7 +608,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
                 type="checkbox"
                 checked={Boolean(checklist[q.key])}
                 onChange={(e) => setChecklist((prev) => ({ ...prev, [q.key]: e.target.checked }))}
-                className="mt-1 rounded accent-[#d4522f]"
+                className="mt-1 rounded accent-[var(--pri)]"
               />
               <span>{isAr ? q.ar : isEn ? q.en : q.fr}</span>
             </label>
@@ -618,7 +618,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
               type="checkbox"
               checked={allergiesAck}
               onChange={(e) => setAllergiesAck(e.target.checked)}
-              className="mt-1 rounded accent-[#d4522f]"
+              className="mt-1 rounded accent-[var(--pri)]"
             />
             <span>
               {isAr

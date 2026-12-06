@@ -463,7 +463,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
             data-sq-border="solid"
             className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
               stageFilter === 'All'
-                ? 'bg-[#BF431F] text-white [--sq-stroke:#BF431F]'
+                ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri)]'
                 : 'bg-[var(--panel)] text-[var(--atr-ink-2)] [--sq-stroke:var(--sq-stroke-card)]'
             }`}
           >
@@ -480,7 +480,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                 data-sq-border="solid"
                 className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
                   stageFilter === stg
-                    ? 'bg-[#BF431F] text-white [--sq-stroke:#BF431F]'
+                    ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri)]'
                     : 'bg-[var(--panel)] text-[var(--atr-ink-2)] [--sq-stroke:var(--sq-stroke-card)]'
                 }`}
               >
@@ -583,7 +583,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                             checked={Boolean(deal.closingChecklist[item.key])}
                             disabled={deal.stage === 'Finalisé'}
                             onChange={(ev) => handleToggleChecklist(deal, item.key, ev.target.checked)}
-                            className="accent-[#BF431F] rounded"
+                            className="accent-[var(--pri)] rounded"
                           />
                           <span className="truncate">{item.label}</span>
                         </label>

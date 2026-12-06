@@ -8,7 +8,7 @@
  */
 
 :root,
-[data-atrium-theme='light'] {
+:where(html[data-atrium-theme='light']) {
   /* Canonical palette tokens (Atrium Default Light) */
   --app: #F3EDE7;
   --panel: #FBF8F5;
@@ -332,9 +332,11 @@
   --text-dark-2: #A99E92;
 }
 
-[data-atrium-theme='dark'],
-[data-theme='dark'],
-.dark {
+:where(
+  html[data-atrium-theme='dark'],
+  html[data-theme='dark'],
+  html.dark
+) {
   /* Canonical palette tokens (Atrium Default Dark) */
   --app: #0E0D0C;
   --panel: #131211;

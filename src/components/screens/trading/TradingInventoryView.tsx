@@ -742,7 +742,7 @@ export const TradingInventoryView: React.FC = () => {
             data-sq-stroke-w={selectedDepotId === 'all' ? '2' : '1'}
             className={`w-full h-full p-4 text-left rtl:text-right transition-all cursor-pointer ${
               selectedDepotId === 'all'
-                ? '[--sq-stroke:#d4522f] bg-[var(--card)]'
+                ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
                 : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
             }`}
           >
@@ -767,7 +767,7 @@ export const TradingInventoryView: React.FC = () => {
               data-sq-stroke-w={selectedDepotId === w.id ? '2' : '1'}
               className={`w-full h-full p-4 text-left rtl:text-right transition-colors cursor-pointer ${
                 selectedDepotId === w.id
-                  ? '[--sq-stroke:#d4522f] bg-[var(--card)]'
+                  ? '[--sq-stroke:var(--pri)] bg-[var(--card)]'
                   : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
               }`}
             >
@@ -929,7 +929,7 @@ export const TradingInventoryView: React.FC = () => {
                 title: p.name,
                 subline: `${p.sku || 'SKU'} · ${p.category || 'Général'}`,
                 avatarText: p.name.slice(0, 2).toUpperCase(),
-                avatarColor: '#d4522f',
+                avatarColor: 'var(--pri)',
                 categoryLabel: p.category || 'Article',
                 statusLabel: isLow ? 'Alerte Réappro' : `${qty} ${p.unit || 'u'}`,
                 statusVariant: isLow ? 'warning' : 'active',
@@ -1041,7 +1041,7 @@ export const TradingInventoryView: React.FC = () => {
                 title: v.voucherNumber,
                 subline: `${v.date} · ${v.depotSourceName}${v.depotTargetName ? ` → ${v.depotTargetName}` : ''}`,
                 avatarText: v.type === 'entree' ? 'BE' : v.type === 'sortie' ? 'BS' : 'BT',
-                avatarColor: '#d4522f',
+                avatarColor: 'var(--pri)',
                 categoryLabel: v.reason.replace('_', ' '),
                 statusLabel: v.type.toUpperCase(),
                 statusVariant: v.type === 'entree' ? 'active' : v.type === 'sortie' ? 'blocked' : 'info',
@@ -1137,7 +1137,7 @@ export const TradingInventoryView: React.FC = () => {
         title={inspectingProduct?.name || ''}
         subtitle={inspectingProduct ? `${inspectingProduct.sku || 'SKU'} · ${inspectingProduct.category || 'Général'}` : undefined}
         avatarText={inspectingProduct ? inspectingProduct.name.slice(0, 2).toUpperCase() : 'SK'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           inspectingProduct ? resolveRecordBranch(inspectingProduct, branchesById, currentBranch, language).name : undefined
         }
@@ -1285,7 +1285,7 @@ export const TradingInventoryView: React.FC = () => {
         title={inspectingVoucher?.voucherNumber || ''}
         subtitle={inspectingVoucher ? `${inspectingVoucher.date} · ${inspectingVoucher.depotSourceName}` : undefined}
         avatarText={inspectingVoucher ? inspectingVoucher.type.slice(0, 2).toUpperCase() : 'MV'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           inspectingVoucher ? resolveRecordBranch(inspectingVoucher, branchesById, currentBranch, language).name : undefined
         }

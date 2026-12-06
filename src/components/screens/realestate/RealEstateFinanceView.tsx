@@ -736,7 +736,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
               title: l.propertyTitle,
               subline: `${l.tenantName} · ${l.tenantPhone}`,
               avatarText: (l.tenantName || 'QT').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: isAr ? 'وصل إيجار' : 'Quittance',
               branchName: bInfo.name,
               branchCode: bInfo.code,
@@ -845,7 +845,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         title={selectedLease ? `Quittance · ${selectedLease.tenantName}` : ''}
         subtitle={selectedLease?.propertyTitle}
         avatarText={(selectedLease?.tenantName || 'QT').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={activeBranchInfo?.name}
         statusLabel={
           selectedLease && settledBailleurIds.includes(selectedLease.id)

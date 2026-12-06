@@ -78,8 +78,8 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
     if (st === 'converted' || st === 'confirmed')
       return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     if (st === 'rejected' || st === 'cancelled')
-      return 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300';
-    return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300';
+      return 'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
+    return 'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
   };
 
   return (
@@ -310,7 +310,7 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
       statusClassName={
         item?.isVisible
           ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+          : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
       }
       holdToDelete={false}
       onClose={onClose}
@@ -424,7 +424,7 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
       }
       statusClassName={
         hasUnpublishedChanges
-          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+          ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
           : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
       }
       tabs={[

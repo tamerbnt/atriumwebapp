@@ -198,7 +198,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
                         type="checkbox"
                         checked={cfg.enabled}
                         onChange={(e) => updateDay(dayIdx, { enabled: e.target.checked })}
-                        className="rounded border-black/20 accent-[#d4522f]"
+                        className="rounded border-black/20 accent-[var(--pri)]"
                       />
                       <span>{dayName}</span>
                     </label>

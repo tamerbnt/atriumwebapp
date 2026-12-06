@@ -101,7 +101,7 @@ export const AppointmentDashboardView: React.FC<AppointmentDashboardViewProps> =
   );
   const mixSeries = useMemo(
     () => [
-      { id: 'services', label: localizeText(language, 'Prestations', 'Services', 'الخدمات'), color: '#d4522f' },
+      { id: 'services', label: localizeText(language, 'Prestations', 'Services', 'الخدمات'), color: 'var(--pri)' },
       { id: 'retail', label: localizeText(language, 'Boutique', 'Retail', 'المبيعات'), color: '#3b82f6' },
     ],
     [language]

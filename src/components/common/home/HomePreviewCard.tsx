@@ -16,9 +16,9 @@ import type {
 import { getHomeStrings } from './homeLocalization';
 
 const STATUS_DOT_COLOR: Record<HomeRowStatusTone, string> = {
-  positive: 'bg-emerald-500 dark:bg-emerald-400',
-  warning: 'bg-amber-500 dark:bg-amber-400',
-  danger: 'bg-rose-500 dark:bg-rose-400',
+  positive: 'bg-[var(--ok-fg)]',
+  warning: 'bg-[var(--atr-warn)]',
+  danger: 'bg-[var(--danger-solid)]',
   neutral: 'bg-[var(--muted)]',
 };
 

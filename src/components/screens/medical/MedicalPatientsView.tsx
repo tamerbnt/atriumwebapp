@@ -878,7 +878,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
             : ''
         }
         avatarText={activePatient ? getInitials2(activePatient.fullName) : 'PT'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         categoryLabel={isAr ? 'ملف مريض EHR' : isFr ? 'DOSSIER PATIENT EHR' : 'PATIENT EHR'}
         branchName={
           activePatient

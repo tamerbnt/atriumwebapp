@@ -279,11 +279,11 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
                   onClick={() => handleApplyPreset(p)}
                   data-sq="ctl-sm"
                   data-sq-border="solid"
-                  style={productName === p.name ? ({ '--sq-stroke': '#d4522f' } as React.CSSProperties) : undefined}
+                  style={productName === p.name ? ({ '--sq-stroke': 'var(--pri)' } as React.CSSProperties) : undefined}
                   className={`t-small px-2.5 py-1 transition font-medium cursor-pointer ${
                     productName === p.name
                       ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                      : 'bg-[var(--card)] text-[var(--ink)] hover:[--sq-stroke:#d4522f]'
+                      : 'bg-[var(--card)] text-[var(--ink)] hover:[--sq-stroke:var(--pri)]'
                   }`}
                 >
                   {p.name} <span className="opacity-70 t-cap">({p.darDays}j DAR)</span>

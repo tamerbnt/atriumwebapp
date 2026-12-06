@@ -939,7 +939,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               title: b.purpose,
               subline: `${b.renterName} · ${b.unitName}`,
               avatarText: (b.renterName || 'RS').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: b.unitName,
               statusLabel: statusText,
               statusVariant:
@@ -1067,7 +1067,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             : ''
         }
         avatarText={(activeBooking?.renterName || 'RS').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeBooking
             ? resolveRecordBranch(activeBooking, branchesById, currentBranch, language).name
@@ -1673,7 +1673,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               >
                 <div className="flex justify-between">
                   <span>{t('venue_depth_late_fee_preview')}</span>
-                  <strong className="tabular-nums text-[#d4522f]">
+                  <strong className="tabular-nums text-[var(--brand-text)]">
                     {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
                   </strong>
                 </div>
@@ -1817,7 +1817,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setContractSigPath('')}
-                    className="hover:text-[#d4522f] cursor-pointer"
+                    className="hover:text-[var(--brand-text)] cursor-pointer"
                   >
                     {t('venue_depth_clear_sig')}
                   </button>
@@ -1844,7 +1844,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                     <path
                       d={contractSigPath}
                       fill="none"
-                      stroke="#d4522f"
+                      stroke="var(--pri)"
                       strokeWidth={2.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"

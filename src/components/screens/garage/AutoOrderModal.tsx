@@ -471,7 +471,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <div data-sq="card" data-sq-border="solid" data-surface="dark" className="relative w-full h-64 sm:h-72 bg-[var(--hero)] [--sq-stroke:var(--sq-stroke-obsidian)] flex items-center justify-center overflow-hidden group">
 <button type="button" onClick={handleCanvasClick} aria-label={language === "ar" ? "انقر على المخطط لتسجيل الضرر" : "Cliquer sur le schéma pour consigner un dommage"} className="w-full h-full relative flex items-center justify-center p-4 cursor-crosshair bg-transparent border-0">
 <svg viewBox="0 0 400 200" className="w-full max-w-md h-full opacity-70 group-hover:opacity-90 transition-opacity">
-{activeCarView === "front" && <g stroke="#d4522f" strokeWidth="2.5" fill="none">
+{activeCarView === "front" && <g stroke="var(--brand-on-dark, var(--logo))" strokeWidth="2.5" fill="none">
 <rect x="70" y="60" width="260" height="90" rx="30" />
 <path d="M100 60 L130 20 L270 20 L300 60" />
 <circle cx="110" cy="100" r="18" />
@@ -479,7 +479,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <rect x="150" y="90" width="100" height="25" rx="5" />
 <line x1="80" y1="140" x2="320" y2="140" strokeWidth="4" />
 </g>}
-{activeCarView === "rear" && <g stroke="#d4522f" strokeWidth="2.5" fill="none">
+{activeCarView === "rear" && <g stroke="var(--brand-on-dark, var(--logo))" strokeWidth="2.5" fill="none">
 <rect x="70" y="60" width="260" height="90" rx="25" />
 <path d="M100 60 L120 25 L280 25 L300 60" />
 <rect x="90" y="85" width="40" height="20" rx="4" fill="#EF4444" fillOpacity="0.4" />
@@ -487,7 +487,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <rect x="160" y="95" width="80" height="30" rx="4" />
 <circle cx="200" cy="75" r="8" />
 </g>}
-{(activeCarView === "left" || activeCarView === "right") && <g stroke="#d4522f" strokeWidth="2.5" fill="none">
+{(activeCarView === "left" || activeCarView === "right") && <g stroke="var(--brand-on-dark, var(--logo))" strokeWidth="2.5" fill="none">
 <path d="M40 120 L80 120 L110 70 L260 70 L320 100 L360 120 L360 140 L40 140 Z" />
 <circle cx="100" cy="140" r="24" strokeWidth="3" />
 <circle cx="300" cy="140" r="24" strokeWidth="3" />
@@ -581,7 +581,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {language === "ar" ? "تم توثيق التوقيع" : "Signé & certifié"}
 </span>}
 </div>
-<button type="button" data-no-liquid="true" data-sq="empty" data-sq-border="dashed" data-sq-stroke-w={2} onClick={() => setIsClientSigned(true)} className={`w-full h-28 flex items-center justify-center cursor-pointer transition-colors ${isClientSigned ? "bg-emerald-50/50 dark:bg-emerald-950/20 [--sq-stroke:#34d399]" : "bg-[var(--card)] hover:[--sq-stroke:#d4522f]"}`}>
+<button type="button" data-no-liquid="true" data-sq="empty" data-sq-border="dashed" data-sq-stroke-w={2} onClick={() => setIsClientSigned(true)} className={`w-full h-28 flex items-center justify-center cursor-pointer transition-colors ${isClientSigned ? "bg-[var(--ok-bg)] [--sq-stroke:var(--ok-fg)]" : "bg-[var(--card)] hover:[--sq-stroke:var(--pri)]"}`}>
 {isClientSigned ? <span className="text-center space-y-1 block">
 <span className="italic t-dialog text-[var(--ink)] font-semibold block">{activeVehicle?.ownerName || 'Client'}</span>
 <span className="t-cap text-[var(--muted)] tabular-nums block">

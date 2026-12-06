@@ -1167,7 +1167,7 @@ export const EducationAttendanceView: React.FC = () => {
         subtitle={activeStudent?.phone || activeStudent?.email || ''}
         categoryLabel={activeStudent?.schoolGrade || 'Standard'}
         avatarText={(activeStudent?.fullName || 'ST').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeStudent ? resolveRecordBranch(activeStudent, branchesById, currentBranch, language).name : undefined
         }

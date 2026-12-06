@@ -976,7 +976,7 @@ export const EducationFinanceView: React.FC = () => {
         subtitle={activeEnrollment?.cohortName || ''}
         categoryLabel={activeEnrollment?.cohortName || (isAr ? 'رسوم' : 'Scolarité')}
         avatarText={(activeEnrollment?.studentName || 'FN').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeEnrollment
             ? resolveRecordBranch(activeEnrollment, branchesById, currentBranch, language).name
@@ -1219,7 +1219,7 @@ export const EducationFinanceView: React.FC = () => {
                         }}
                         className={`p-2 text-start transition-colors cursor-pointer ${
                           selectedInstallmentIndex === idx
-                            ? 'bg-[var(--atr-hl)] [--sq-stroke:#d4522f] text-[var(--brand-text)] font-semibold'
+                            ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)] text-[var(--brand-text)] font-semibold'
                             : 'bg-[var(--card)] text-[var(--atr-ink-2)]'
                         }`}
                       >

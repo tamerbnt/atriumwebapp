@@ -908,7 +908,7 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               title: o.productName,
               subline: `${o.orderNumber} · ${o.assignedStation || 'Atelier'}`,
               avatarText: (o.orderNumber || 'OF').slice(0, 3).toUpperCase(),
-              avatarColor: isDone ? '#059669' : isRunning ? '#d4522f' : '#64748B',
+              avatarColor: isDone ? '#059669' : isRunning ? 'var(--pri)' : '#64748B',
               categoryLabel: o.assignedStation || (isAr ? 'ورشة' : 'Atelier'),
               statusLabel: isDone ? (isAr ? 'مكتمل' : 'Terminé') : isRunning ? (isAr ? 'قيد التصنيع' : 'En Cours') : isAr ? 'مخطط' : 'Planifié',
               statusVariant: isDone ? 'active' : isRunning ? 'warning' : 'info',

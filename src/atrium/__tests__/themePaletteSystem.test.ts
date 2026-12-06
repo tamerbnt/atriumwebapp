@@ -288,9 +288,21 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       'src/components/ui/ToastStack.tsx',
       'src/components/pwa/PWAInstallButton.tsx',
       'src/components/common/home/HomeKineticEventRow.tsx',
+      'src/components/common/home/HomePreviewCard.tsx',
+      'src/components/common/dashboard/DashboardBentoFrame.tsx',
+      'src/components/common/dashboard/DashboardMetricCard.tsx',
+      'src/components/common/dashboard/MonthlyAreaChart.tsx',
+      'src/components/common/dashboard/HourlyCurveChart.tsx',
       'src/components/ui/kinetic/KineticRow.tsx',
       'src/components/ui/kinetic/KineticInspectorBlocks.tsx',
       'src/components/ui/kinetic/KineticDetailIsland.tsx',
+      'src/components/ui/kinetic/KineticSlideOverInspector.tsx',
+      'src/components/common/StaffInspectorDrawer.tsx',
+      'src/components/screens/tasks/TaskSlideOverInspector.tsx',
+      'src/components/screens/website/WebsiteSlideOverInspectors.tsx',
+      'src/components/screens/membership/MemberSlideOverInspector.tsx',
+      'src/components/screens/logistics/LogisticsTrackingDrawer.tsx',
+      'src/components/dev/DashboardCatalogScreen.tsx',
     ];
 
     for (const relPath of migratedFiles) {
@@ -298,7 +310,48 @@ describe('Multi-palette & light/dark/auto theme system', () => {
       expect(src, `${relPath} should not contain dark:bg-[#22201E]`).not.toContain('dark:bg-[#22201E]');
       expect(src, `${relPath} should not contain dark:bg-[#191716]`).not.toContain('dark:bg-[#191716]');
       expect(src, `${relPath} should not contain #d4522f`).not.toContain('#d4522f');
+      expect(src, `${relPath} should not contain #c0283d`).not.toContain('#c0283d');
+      expect(src, `${relPath} should not contain #E8643F`).not.toContain('#E8643F');
       expect(src, `${relPath} should not contain #FF8F63`).not.toContain('#FF8F63');
     }
+
+    const catalogSrc = readFileSync(join(process.cwd(), 'src/components/dev/DashboardCatalogScreen.tsx'), 'utf8');
+    expect(catalogSrc).not.toContain('#0E0D0C');
+    expect(catalogSrc).not.toContain('#F7F4F1');
+
+    // Verify base light/dark Atrium Default rules are scoped to <html> so descendant wrappers
+    // carrying data-theme / data-atrium-theme / .dark inherit root data-pal tokens.
+    expect(tokensCss).toContain(":where(html[data-atrium-theme='light'])");
+    expect(tokensCss).toMatch(
+      /:where\(\s*html\[data-atrium-theme='dark'\],\s*html\[data-theme='dark'\],\s*html\.dark\s*\)/
+    );
+
+    // Verify slide-in drawer binder surface declares full palette-adaptive tokens
+    const indexCss = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8');
+    const binderMatch = indexCss.match(/\.atr-binder-surface\s*\{[\s\S]*?\n\}/);
+    expect(binderMatch).not.toBeNull();
+    const binderBlock = binderMatch![0];
+    for (const token of [
+      '--pod:',
+      '--card:',
+      '--chip:',
+      '--ink:',
+      '--muted:',
+      '--pri:',
+      '--on-pri:',
+      '--ok-bg:',
+      '--warn-bg:',
+      '--danger-bg:',
+      '--info-bg:',
+    ]) {
+      expect(binderBlock, `.atr-binder-surface should define ${token}`).toContain(token);
+    }
+
+    // Verify dark chart cards follow --hero / --brand-on-dark tokens rather than hardcoded palette-0 hexes
+    const chartsCss = readFileSync(join(process.cwd(), 'src/atrium/charts/charts.css'), 'utf8');
+    expect(chartsCss).toContain(".ax-card[data-surface='dark']");
+    expect(chartsCss).toContain('--hero');
+    expect(chartsCss).toContain('--brand-on-dark');
   });
 });
+

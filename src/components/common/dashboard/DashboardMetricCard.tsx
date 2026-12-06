@@ -36,9 +36,9 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
 
   const badgeColors: Record<string, string> = {
     green: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
-    amber: 'bg-amber-50/90 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400',
+    amber: 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
     neutral: 'bg-[var(--chip)] text-[var(--ink)]',
-    red: 'bg-red-50/90 dark:bg-red-950/40 text-red-700 dark:text-red-400',
+    red: 'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
   };
 
   const currentBadgeColor = badgeColors[normalizedVariant] || badgeColors.green;
@@ -61,7 +61,7 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
             <span
               className={`t-small font-semibold tabular-nums ${
                 trendDirection === 'down'
-                  ? 'text-red-700 dark:text-red-400'
+                  ? 'text-[var(--danger-fg)]'
                   : trendDirection === 'neutral'
                   ? 'text-[var(--muted)]'
                   : 'text-[var(--ok-fg)]'

@@ -1458,7 +1458,7 @@ export const EducationTimetableView: React.FC = () => {
               id: 'rollcall',
               tooltip: isAr ? 'مناداة الحضور' : 'Feuille d’Émargement',
               icon: <ClipboardList size={13} />,
-              iconColor: '#d4522f',
+              iconColor: 'var(--pri)',
               onClick: () => {
                 setRollCallSession(s);
                 setIsRollCallOpen(true);
@@ -1551,7 +1551,7 @@ export const EducationTimetableView: React.FC = () => {
         subtitle={activeSession?.cohortName || ''}
         categoryLabel={activeSession?.classroomName || 'Salle'}
         avatarText={(activeSession?.cohortName || 'SE').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeSession ? resolveRecordBranch(activeSession, branchesById, currentBranch, language).name : undefined
         }

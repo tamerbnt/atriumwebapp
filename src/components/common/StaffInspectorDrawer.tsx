@@ -153,12 +153,12 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
   const getStatusClass = (status?: string) => {
     switch (status) {
       case 'frozen':
-        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+        return 'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
       case 'vacation':
       case 'on_leave':
-        return 'bg-sky-500/15 text-sky-700 dark:text-sky-300';
+        return 'bg-[var(--info-bg)] text-[var(--info-fg)]';
       case 'terminated':
-        return 'bg-rose-500/12 text-[var(--atr-danger)]';
+        return 'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
       case 'active':
       default:
         return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
@@ -436,14 +436,14 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                         {
                           id: 'freeze',
                           label: isAr ? 'تجميد' : isEn ? 'Pause' : 'Suspendre accès',
-                          icon: <PauseCircle className="w-4 h-4 text-amber-500" strokeWidth={1.5} />,
+                          icon: <PauseCircle className="w-4 h-4 text-[var(--atr-warn)]" strokeWidth={1.5} />,
                           disabled: activeStaff.status === 'frozen',
                           onClick: () => handleLifecycleAction('freeze', activeStaff.id),
                         },
                         {
                           id: 'leave',
                           label: isAr ? 'عطلة' : isEn ? 'Leave' : 'Mettre en congé',
-                          icon: <Plane className="w-4 h-4 text-blue-500" strokeWidth={1.5} />,
+                          icon: <Plane className="w-4 h-4 text-[var(--info-fg)]" strokeWidth={1.5} />,
                           disabled: activeStaff.status === 'vacation' || activeStaff.status === 'on_leave',
                           onClick: () => handleLifecycleAction('vacation', activeStaff.id),
                         },
@@ -481,14 +481,14 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   {
                     id: 'leave',
                     label: isAr ? 'عطلة' : isEn ? 'Set Leave' : 'Congé',
-                    icon: <Plane className="w-4 h-4 text-blue-500" strokeWidth={1.5} />,
+                    icon: <Plane className="w-4 h-4 text-[var(--info-fg)]" strokeWidth={1.5} />,
                     disabled: activeStaff.status === 'vacation' || activeStaff.status === 'on_leave',
                     onClick: () => handleLifecycleAction('vacation', activeStaff.id),
                   },
                   {
                     id: 'freeze',
                     label: isAr ? 'تجميد' : isEn ? 'Pause' : 'Suspendre',
-                    icon: <PauseCircle className="w-4 h-4 text-amber-500" strokeWidth={1.5} />,
+                    icon: <PauseCircle className="w-4 h-4 text-[var(--atr-warn)]" strokeWidth={1.5} />,
                     disabled: activeStaff.status === 'frozen',
                     onClick: () => handleLifecycleAction('freeze', activeStaff.id),
                   },

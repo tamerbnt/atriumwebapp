@@ -109,7 +109,7 @@ export const ManufacturingDashboardView: React.FC = () => {
   const stackedSeries = useMemo(
     () => [
       { id: 'good', label: localizeText(language, 'Conformes', 'Conforming', 'مطابق'), color: '#10b981' },
-      { id: 'scrap', label: localizeText(language, 'Rebuts', 'Scrap', 'هدر'), color: '#d4522f' },
+      { id: 'scrap', label: localizeText(language, 'Rebuts', 'Scrap', 'هدر'), color: 'var(--danger-solid)' },
     ],
     [language]
   );

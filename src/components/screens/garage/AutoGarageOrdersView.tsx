@@ -1084,7 +1084,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                           data-sq-border={activeOrder?.id === order.id ? 'solid' : 'solid'}
                           className={`p-3 transition-colors space-y-2 ${
                             activeOrder?.id === order.id
-                              ? 'bg-[var(--atr-hl)] [--sq-stroke:#d4522f]'
+                              ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
                               : 'bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] hover:bg-[var(--hover)]'
                           }`}
                         >

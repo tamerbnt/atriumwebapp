@@ -801,7 +801,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 title: insp.propertyTitle,
                 subline: `${insp.inspectionDate} · ${insp.inspectorName || ''}`,
                 avatarText: isEntry ? 'EN' : 'SO',
-                avatarColor: '#d4522f',
+                avatarColor: 'var(--pri)',
                 categoryLabel: isEntry ? (isAr ? 'دخول' : 'Entrée') : isAr ? 'خروج' : 'Sortie',
                 branchName: bInfo.name,
                 branchCode: bInfo.code,
@@ -905,7 +905,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                 title: v.clientFullName,
                 subline: `${v.propertyTitle} · ${v.clientPhone}`,
                 avatarText: (v.clientFullName || 'BV').slice(0, 2).toUpperCase(),
-                avatarColor: '#d4522f',
+                avatarColor: 'var(--pri)',
                 categoryLabel: v.negotiatorName,
                 branchName: bInfo.name,
                 branchCode: bInfo.code,
@@ -981,7 +981,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         title={selectedInspection?.propertyTitle || ''}
         subtitle={selectedInspection ? `${selectedInspection.inspectionDate} · ${selectedInspection.inspectorName}` : ''}
         avatarText="ED"
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={activeInspBranch?.name}
         statusLabel={
           selectedInspection?.isLocked
@@ -1103,7 +1103,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         title={selectedVisit?.clientFullName || ''}
         subtitle={selectedVisit?.propertyTitle}
         avatarText={(selectedVisit?.clientFullName || 'BV').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={activeVisitBranch?.name}
         statusLabel={selectedVisit?.clientImpression || 'Interested'}
         statusClassName="bg-[var(--info-bg)] text-[var(--info-fg)]"

@@ -771,7 +771,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           activeCert ? `${getCertTypeLabel(activeCert.certificateType)} · ${activeCert.issueDate}` : ''
         }
         avatarText={activeCert ? getInitials2(activeCert.patientName) : 'CM'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         categoryLabel={isAr ? 'شهادة طبية' : isFr ? 'CERTIFICAT MÉDICAL' : 'MEDICAL CERTIFICATE'}
         branchName={activeCert ? getCertBranchName(activeCert) : ''}
         statusLabel={activeCert?.isSigned ? 'Signé QR' : 'Brouillon'}

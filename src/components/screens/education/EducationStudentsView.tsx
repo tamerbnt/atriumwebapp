@@ -971,7 +971,7 @@ export const EducationStudentsView: React.FC = () => {
               id: 'cert',
               tooltip: t('edu_drawer_issue_certificate'),
               icon: <Award size={13} />,
-              iconColor: '#d4522f',
+              iconColor: 'var(--pri)',
               onClick: () => {
                 setSelectedStudent(st);
                 setActiveDrawerTab('certificates');
@@ -1068,7 +1068,7 @@ export const EducationStudentsView: React.FC = () => {
         subtitle={`${activeStudent?.schoolGrade || 'Adult Learner'} · ${activeStudent?.phone || ''}`}
         categoryLabel={activeStudent?.schoolGrade || (isAr ? 'طالب' : isEn ? 'Student' : 'Étudiant')}
         avatarText={(activeStudent?.fullName || 'ST').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeStudent ? resolveRecordBranch(activeStudent, branchesById, currentBranch, language).name : undefined
         }

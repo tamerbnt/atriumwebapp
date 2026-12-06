@@ -994,7 +994,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                   data-sq="ctl"
                   data-sq-border="none"
                   onClick={resetTimer}
-                  className="h-12 w-12 bg-[#2B2825] hover:bg-[#332F2B] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  className="h-12 w-12 bg-white/10 hover:bg-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                   title={t('free_time_discard_tt', language)}
                   aria-label={t('free_time_discard_tt', language)}
                 >
@@ -1308,7 +1308,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         subtitle={activeLog ? `${activeLog.clientName} · ${activeLog.projectTitle}` : ''}
         categoryLabel={activeLog?.currency || 'EUR'}
         avatarText={activeLog ? activeLog.clientName.slice(0, 2).toUpperCase() : 'TL'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeLog
             ? resolveRecordBranch(activeLog, branchesById, currentBranch, language).name

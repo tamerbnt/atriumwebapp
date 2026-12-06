@@ -521,7 +521,7 @@ function KineticSlideOverInspectorInner<T>({
               >
                 <span
                   ref={holdFillRef}
-                  className="absolute inset-0 bg-[#c0283d] origin-bottom pointer-events-none"
+                  className="absolute inset-0 bg-[var(--danger-solid)] origin-bottom pointer-events-none"
                   style={{ transform: 'translate3d(0, 0, 0) scaleY(0)' }}
                 />
                 <span

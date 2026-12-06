@@ -1883,7 +1883,7 @@ export const MedicalBillingView: React.FC<any> = () => {
             : ''
         }
         avatarText={activeConsultation ? getInitials2(activeConsultation.patientName) : 'FC'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         categoryLabel={isAr ? 'فوترة طبية' : isFr ? 'FACTURATION CLINIQUE' : 'MEDICAL BILLING'}
         branchName={
           activeConsultation

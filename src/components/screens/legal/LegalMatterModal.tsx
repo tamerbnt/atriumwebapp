@@ -459,7 +459,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                     type="checkbox"
                     checked={isArbitration}
                     onChange={(e) => setIsArbitration(e.target.checked)}
-                    className="rounded border-stone-300 text-[#BF431F]"
+                    className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
                   />
                   <span>{isAr ? 'ملف تحكيم تجاري / دولي' : 'Procédure Arbitrale (CCI / CACI)'}</span>
                 </label>
@@ -469,7 +469,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                     type="checkbox"
                     checked={portalEnabled}
                     onChange={(e) => setPortalEnabled(e.target.checked)}
-                    className="rounded border-stone-300 text-[#BF431F]"
+                    className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
                   />
                   <span className="inline-flex items-center gap-1">
                     <Globe size={12} />

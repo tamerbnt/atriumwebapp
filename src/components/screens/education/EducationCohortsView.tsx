@@ -834,7 +834,7 @@ export const EducationCohortsView: React.FC = () => {
         subtitle={`${activeCohort?.courseTitle || ''} · ${activeCohort?.scheduleSummary || ''}`}
         categoryLabel={activeCohort?.classroomName || 'Campus'}
         avatarText={(activeCohort?.name || 'CO').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeCohort ? resolveRecordBranch(activeCohort, branchesById, currentBranch, language).name : undefined
         }

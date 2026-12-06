@@ -479,7 +479,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
                 type="checkbox"
                 checked={isFragile}
                 onChange={(e) => setIsFragile(e.target.checked)}
-                className="w-4 h-4 accent-[#d4522f] cursor-pointer"
+                className="w-4 h-4 accent-[var(--pri)] cursor-pointer"
               />
             </label>
           </div>

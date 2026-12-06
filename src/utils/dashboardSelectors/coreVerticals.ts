@@ -80,7 +80,7 @@ import {
   resolveUnitRentalMode,
 } from '../rentalDepth';
 
-const PALETTE = ['#d4522f', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#6b655f'];
+const PALETTE = ['var(--pri)', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#6b655f'];
 
 function parseClockToHour(clock?: string): number | null {
   if (!clock || typeof clock !== 'string') return null;
@@ -1396,7 +1396,7 @@ export function selectTradingDashboard(input: TradingDashboardInput) {
   }
   const bubbleGroups: BubbleGroup[] = [
     { id: 'normal', label: pickText(language, 'En-cours sain', 'Healthy Credit', 'ائتمان سليم'), color: '#10b981' },
-    { id: 'watch', label: pickText(language, 'Plafond > 75%', 'High Utilization', 'سقف مرتفع'), color: '#d4522f' },
+    { id: 'watch', label: pickText(language, 'Plafond > 75%', 'High Utilization', 'سقف مرتفع'), color: 'var(--pri)' },
   ];
   const allBubblePoints: BubblePoint[] = b2bClients.map((c) => {
     const agg = docCountByClient.get(c.id) || { count: 0, volume: c.outstandingBalance || 0 };

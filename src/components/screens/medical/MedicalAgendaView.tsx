@@ -994,7 +994,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
           activeApt ? `${activeApt.date} · ${activeApt.startTime} (${activeApt.durationMinutes}m)` : ''
         }
         avatarText={activeApt ? getInitials2(activeApt.patientName) : 'RD'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         categoryLabel={isAr ? 'موعد طبي' : isFr ? 'RENDEZ-VOUS CLINIQUE' : 'APPOINTMENT'}
         branchName={activeApt ? getAptBranchName(activeApt) : ''}
         statusLabel={activeApt?.status || ''}

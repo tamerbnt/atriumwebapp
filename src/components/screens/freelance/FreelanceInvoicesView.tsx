@@ -1291,7 +1291,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               id: 'print',
               tooltip: t('free_inv_doc_print', language),
               icon: <Printer size={13} />,
-              iconColor: '#d4522f',
+              iconColor: 'var(--pri)',
               onClick: () => setPreviewInvoice(inv),
             },
           ]}
@@ -1345,7 +1345,7 @@ export const FreelanceInvoicesView: React.FC = () => {
             ? activeInspectorInvoice.clientName.slice(0, 2).toUpperCase()
             : 'IN'
         }
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeInspectorInvoice
             ? resolveRecordBranch(activeInspectorInvoice, branchesById, currentBranch, language).name

@@ -137,7 +137,7 @@ html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true'])::
   transition: box-shadow 160ms, background-color 160ms;
 }
 .row:hover .slab {
-  --sq-stroke: rgba(23, 19, 15, 0.075);
+  --sq-stroke: var(--sq-stroke-ctl-hover, rgba(23, 19, 15, 0.075));
 }
 .dark .row:hover .slab,
 [data-theme="dark"] .row:hover .slab,
@@ -3889,6 +3889,37 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   background: transparent;
   color: var(--hero-t);
   color-scheme: dark;
+  --app: var(--hero);
+  --panel: color-mix(in srgb, var(--hero) 92%, #FFFFFF);
+  --pod: color-mix(in srgb, var(--hero) 90%, #FFFFFF);
+  --card: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
+  --chip: color-mix(in srgb, var(--hero) 81%, #FFFFFF);
+  --tile: color-mix(in srgb, var(--hero) 81%, #FFFFFF);
+  --hover: color-mix(in srgb, var(--hero) 77%, #FFFFFF);
+  --line: var(--hero-line);
+  --ink: var(--hero-t);
+  --muted: var(--hero-m);
+  --pri: var(--brand-on-dark, var(--logo));
+  --pri-h: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 86%, #FFFFFF);
+  --on-pri: var(--hero);
+  --bar: var(--brand-on-dark, var(--logo));
+  --focus-ring: var(--hero-t);
+  --btn-outline-fg: var(--hero-t);
+  --btn-outline-bdr: var(--hero-line);
+  --btn-outline-hover: color-mix(in srgb, var(--hero) 82%, #FFFFFF);
+  --sk1: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
+  --sk2: color-mix(in srgb, var(--hero) 82%, #FFFFFF);
+  --sk3: color-mix(in srgb, var(--hero) 74%, #FFFFFF);
+  --sq-stroke-card: var(--hero-line);
+  --sq-stroke-row: var(--hero-line);
+  --sq-stroke-ctl: var(--hero-line);
+  --sq-stroke-ctl-hover: var(--hero-m);
+  --sq-stroke-pop: var(--hero-line);
+  --sq-stroke-dashed: var(--hero-m);
+  --sq-css-card: var(--hero-line);
+  --sq-css-row: var(--hero-line);
+  --sq-css-ctl: var(--hero-line);
+  --sq-css-ctl-hover: var(--hero-m);
   --text-1: var(--hero-t);
   --text-2: var(--hero-b);
   --text-3: var(--hero-m);
@@ -3898,17 +3929,36 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   --atr-ink-4: var(--hero-m);
   --atr-mut: var(--hero-m);
   --atr-bg: var(--hero);
-  --atr-card: var(--hero);
-  --atr-elev: color-mix(in srgb, var(--hero) 88%, #FFFFFF);
-  --atr-soft: color-mix(in srgb, var(--hero) 82%, #FFFFFF);
+  --atr-card: color-mix(in srgb, var(--hero) 90%, #FFFFFF);
+  --atr-elev: color-mix(in srgb, var(--hero) 86%, #FFFFFF);
+  --atr-pop: color-mix(in srgb, var(--hero) 83%, #FFFFFF);
+  --atr-soft: color-mix(in srgb, var(--hero) 81%, #FFFFFF);
+  --atr-ghost-hover: color-mix(in srgb, var(--hero) 77%, #FFFFFF);
   --atr-divider: var(--hero-line);
   --atr-line: var(--hero-line);
-  --atr-ok: var(--ok-fg);
-  --atr-danger: var(--danger-fg);
-  --atr-acc: var(--logo);
+  --ok-fg: #6EE7B7;
+  --ok-bg: color-mix(in srgb, #6EE7B7 16%, var(--hero));
+  --atr-ok: #6EE7B7;
+  --atr-okbg: color-mix(in srgb, #6EE7B7 16%, var(--hero));
+  --warn-fg: #FCD34D;
+  --warn-bg: color-mix(in srgb, #FCD34D 16%, var(--hero));
+  --warn-bdr: color-mix(in srgb, #FCD34D 34%, var(--hero));
+  --atr-warn: #FCD34D;
+  --danger-fg: #FFB4B4;
+  --danger-bg: color-mix(in srgb, #FFB4B4 16%, var(--hero));
+  --danger-bdr: color-mix(in srgb, #FFB4B4 34%, var(--hero));
+  --danger-solid: #E11D48;
+  --atr-danger: #FFB4B4;
+  --info-fg: #A5D8FF;
+  --info-bg: color-mix(in srgb, #A5D8FF 16%, var(--hero));
+  --info-bdr: color-mix(in srgb, #A5D8FF 34%, var(--hero));
+  --atr-acc: var(--brand-on-dark, var(--logo));
+  --atr-onacc: var(--hero);
+  --atr-accq: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 84%, #FFFFFF);
   --atr-acc-text: var(--brand-on-dark);
   --atr-hl: color-mix(in srgb, var(--brand-on-dark) 20%, transparent);
   --brand-text: var(--brand-on-dark);
+  --brand-fill: var(--brand-on-dark, var(--logo));
 }
 
 .atr-binder-surface input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.lbi-field):not(.sek-field):not(.bg-transparent),
@@ -3919,13 +3969,18 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   color: var(--hero-t);
 }
 
+.atr-binder-surface button.wide[class*='bg-[var(--hero)]'] {
+  background-color: var(--chip);
+  border: 1px solid var(--hero-line);
+}
+
 /* Disable vertical section bounce only during tab switches so Binder P horizontal slide runs cleanly,
    while keeping the staggered up-a/up-b entrance when opening or stepping between accounts */
 .pb[data-binder-panel='true'][data-binder-motion='tab'] section {
   animation: none !important;
 }
 
-/* Floating Hold-to-Delete icon button inside the black binder page (expands on hover) */
+/* Floating Hold-to-Delete icon button inside the binder page (expands on hover) */
 .atr-binder-fab-del {
   position: relative;
   display: inline-flex;
@@ -3936,9 +3991,9 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
   padding-inline: 11px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 141, 122, 0.28);
-  background: rgba(43, 20, 23, 0.94);
-  color: #FF8D7A;
+  border: 1px solid color-mix(in srgb, var(--danger-solid) 38%, transparent);
+  background: color-mix(in srgb, var(--danger-solid) 20%, var(--hero));
+  color: var(--danger-fg);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(8px);
   cursor: pointer;
@@ -3953,8 +4008,8 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]) > *:no
 .atr-binder-fab-del:hover,
 .atr-binder-fab-del:focus-visible,
 .atr-binder-fab-del[data-holding='true'] {
-  border-color: rgba(255, 141, 122, 0.56);
-  background: rgba(58, 22, 26, 0.96);
+  border-color: color-mix(in srgb, var(--danger-solid) 64%, transparent);
+  background: color-mix(in srgb, var(--danger-solid) 32%, var(--hero));
   transform: translateY(-1px);
 }
 

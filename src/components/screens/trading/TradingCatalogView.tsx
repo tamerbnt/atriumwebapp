@@ -987,7 +987,7 @@ export const TradingCatalogView: React.FC = () => {
               title: p.name,
               subline: `${p.sku || 'SANS SKU'} · ${p.category || 'Général'}`,
               avatarText: p.name.slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: p.category || (isSrv ? 'Service' : 'Article'),
               statusLabel: isSrv
                 ? 'Service'
@@ -1141,7 +1141,7 @@ export const TradingCatalogView: React.FC = () => {
         title={activeProduct?.name || ''}
         subtitle={activeProduct ? `${activeProduct.sku || 'SANS SKU'} · ${activeProduct.category || 'Général'}` : undefined}
         avatarText={activeProduct ? activeProduct.name.slice(0, 2).toUpperCase() : 'PR'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeProduct ? resolveRecordBranch(activeProduct, branchesById, currentBranch, language).name : undefined
         }

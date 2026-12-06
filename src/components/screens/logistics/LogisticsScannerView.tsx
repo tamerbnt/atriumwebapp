@@ -881,7 +881,7 @@ export const LogisticsScannerView: React.FC = () => {
                 type="checkbox"
                 checked={allowDuplicateOverride}
                 onChange={(e) => setAllowDuplicateOverride(e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#d4522f] cursor-pointer"
+                className="w-3.5 h-3.5 accent-[var(--pri)] cursor-pointer"
               />
               <span>
                 {isAr

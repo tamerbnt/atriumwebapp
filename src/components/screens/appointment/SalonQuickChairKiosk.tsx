@@ -667,7 +667,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 data-sq-stroke-w={isOccupied && active.stage === 'in_progress' ? 2 : 1}
                 style={
                   isOccupied && active.stage === 'in_progress'
-                    ? ({ '--sq-stroke': '#d4522f' } as React.CSSProperties)
+                    ? ({ '--sq-stroke': 'var(--pri)' } as React.CSSProperties)
                     : isOccupied && active.stage === 'completed'
                     ? ({ '--sq-stroke': 'rgba(52, 211, 153, 0.8)' } as React.CSSProperties)
                     : undefined

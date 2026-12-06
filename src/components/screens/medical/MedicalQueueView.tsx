@@ -838,7 +838,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                       }
                       className={`bg-[var(--card)] p-5 space-y-4 transition-all ${
                         activeConsultation?.id === cons.id
-                          ? '[--sq-stroke:#d4522f]'
+                          ? '[--sq-stroke:var(--pri)]'
                           : cons.status === 'InConsultation'
                           ? '[--sq-stroke:#60a5fa]'
                           : ''
@@ -968,7 +968,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                 : ''
             }
             avatarText={activeConsultation ? getInitials2(activeConsultation.patientName) : 'TR'}
-            avatarColor="#d4522f"
+            avatarColor="var(--pri)"
             categoryLabel={isAr ? 'الفرز والانتظار' : isFr ? 'TRIAGE & CONSULTATION' : 'TRIAGE QUEUE'}
             branchName={
               activeConsultation

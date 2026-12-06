@@ -391,7 +391,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                               : item.isCompleted
                               ? 'bg-emerald-600/90 text-white'
                               : isProject
-                              ? 'bg-[#BF431F]/85 text-white'
+                              ? 'bg-[var(--pri)]/85 text-[var(--on-pri)]'
                               : 'bg-blue-600/85 text-white'
                           }`}
                           style={{

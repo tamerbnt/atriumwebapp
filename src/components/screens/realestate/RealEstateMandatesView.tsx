@@ -603,7 +603,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
               title: `${m.mandateNumber} · ${m.propertyTitle}`,
               subline: `${m.ownerFullName} · ${m.ownerPhone}`,
               avatarText: m.isExclusive ? 'EX' : 'MN',
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               vipBadge: m.isExclusive ? 'Exclusif' : undefined,
               categoryLabel: m.listingType === 'Sale' ? 'Vente' : 'Location',
               branchName: bInfo.name,
@@ -742,7 +742,7 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         title={activeMandate?.mandateNumber || ''}
         subtitle={activeMandate?.propertyTitle}
         avatarText={activeMandate?.isExclusive ? 'EX' : 'MN'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={activeBranchInfo?.name}
         statusLabel={activeMandate?.status === 'Active' ? 'Actif & Conforme' : activeMandate?.status}
         statusClassName={

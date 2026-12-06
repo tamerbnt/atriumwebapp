@@ -801,7 +801,7 @@ export const TradingFinanceView: React.FC = () => {
               title: inv.docNumber,
               subline: `${inv.clientName} · ${inv.date}`,
               avatarText: 'FA',
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: inv.paymentMethod || 'Virement',
               statusLabel: isPaid ? 'Soldée' : 'Non Encaissée',
               statusVariant: isPaid ? 'active' : 'blocked',
@@ -952,7 +952,7 @@ export const TradingFinanceView: React.FC = () => {
         title={inspectingDoc?.docNumber || ''}
         subtitle={inspectingDoc ? `${inspectingDoc.clientName} · ${inspectingDoc.date}` : undefined}
         avatarText="FA"
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           inspectingDoc ? resolveRecordBranch(inspectingDoc, branchesById, currentBranch, language).name : undefined
         }

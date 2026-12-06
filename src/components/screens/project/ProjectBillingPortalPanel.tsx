@@ -317,7 +317,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   data-sq="ctl-sm"
                   className={`px-3 py-2 t-small font-semibold cursor-pointer transition-colors ${
                     subView === 'billing'
-                      ? 'bg-[#BF431F] text-white'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
                       : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   }`}
                 >
@@ -329,7 +329,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   data-sq="ctl-sm"
                   className={`px-3 py-2 t-small font-semibold cursor-pointer transition-colors ${
                     subView === 'portal'
-                      ? 'bg-[#BF431F] text-white'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
                       : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   }`}
                 >

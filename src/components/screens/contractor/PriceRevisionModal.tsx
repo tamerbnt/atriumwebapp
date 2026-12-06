@@ -153,10 +153,10 @@ Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du
 <LabelInput field="contractBaseAmount" width="100%" height={40} corner={12} label="Montant Initial des Travaux HT (DZD)" type="number" value={contractBaseAmount} onChange={setContractBaseAmount} />
 </div>
 <div className="sq-elev-card">
-<div data-sq="card" data-sq-border="solid" data-surface="dark" className="p-4 bg-[#1F1D1B] [--sq-stroke:var(--sq-stroke-obsidian)] text-white space-y-3">
+<div data-sq="card" data-sq-border="solid" data-surface="dark" className="p-4 bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] space-y-3">
 <div className="flex items-center justify-between">
 <span className="t-small font-semibold text-white/80">Résultat Paramétrique (Coefficient K)</span>
-<span className="px-2.5 py-1 rounded-full t-small tabular-nums font-semibold bg-[#3D2817] text-[#FB923C]">
+<span className="px-2.5 py-1 rounded-full t-small tabular-nums font-semibold bg-[color-mix(in_srgb,var(--brand-on-dark,var(--logo))_16%,transparent)] text-[var(--brand-on-dark,var(--logo))]">
 {"K = "}
 {calculation.kCoeff}
 </span>

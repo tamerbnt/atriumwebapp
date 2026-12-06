@@ -704,7 +704,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
               title: l.propertyTitle,
               subline: `${l.tenantName} · ${l.tenantPhone}`,
               avatarText: (l.tenantName || 'BL').slice(0, 2).toUpperCase(),
-              avatarColor: '#d4522f',
+              avatarColor: 'var(--pri)',
               categoryLabel: l.paymentFrequency || l.paymentCycle || 'Monthly',
               branchName: bInfo.name,
               branchCode: bInfo.code,
@@ -815,7 +815,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         title={activeLease?.propertyTitle || ''}
         subtitle={activeLease ? `${activeLease.tenantName} · ${formatMoney(activeLease.monthlyRentDzd, language)}/mois` : ''}
         avatarText={activeLease?.tenantName?.slice(0, 2).toUpperCase() || 'BL'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={activeBranchInfo?.name}
         statusLabel={activeLease?.status === 'Active' ? (isAr ? 'سارٍ' : 'Actif') : (isAr ? 'مغلق' : 'Clôturé')}
         statusClassName={
