@@ -72,9 +72,29 @@ function readPersistedSnapshot(key: string): GuidePersistedSnapshot {
           : {},
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     };
-  } catch {
+  } catch (err) {
+    void err;
     return empty;
   }
+}
+
+export function getGuidePersistedCompletion(scope: {
+  accountId?: string | null;
+  businessId?: string | null;
+  category: string;
+  role: string;
+}): {
+  hasCompletedTour: boolean;
+  tourSkipped: boolean;
+  isFirstRunDoneOrSkipped: boolean;
+} {
+  const key = buildGuideStorageKey(scope);
+  const snap = readPersistedSnapshot(key);
+  return {
+    hasCompletedTour: snap.hasCompletedTour,
+    tourSkipped: snap.tourSkipped,
+    isFirstRunDoneOrSkipped: snap.hasCompletedTour || snap.tourSkipped,
+  };
 }
 
 function writePersistedSnapshot(key: string, snap: GuidePersistedSnapshot): void {

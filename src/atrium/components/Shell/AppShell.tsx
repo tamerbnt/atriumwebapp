@@ -238,6 +238,15 @@ export function AppShell({
     }
   }, [effectiveHidden, focusMode, measureBody]);
 
+  const prevSidebarOpenRef = useRef(sidebarOpen);
+  useIsoLayoutEffect(() => {
+    if (prevSidebarOpenRef.current === sidebarOpen) return;
+    prevSidebarOpenRef.current = sidebarOpen;
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('atrium:shell-layout-change'));
+    }
+  }, [sidebarOpen]);
+
   // scroll direction → hide / show (coalesced via rAF)
   useEffect(() => {
     const el = main.current;

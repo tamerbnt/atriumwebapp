@@ -219,7 +219,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             <div
               data-sq="tile"
               data-sq-border="solid"
-              className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-[#2E1E19] [--sq-stroke:url(#sq-spec-dark-ctl)] flex items-center justify-center text-[var(--brand-on-dark,#FF8F63)] shrink-0"
+              className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-[#2E1E19] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] flex items-center justify-center text-[var(--brand-on-dark,#FF8F63)] shrink-0"
             >
               {pending2faPin ? (
                 <KeyRound size={20} strokeWidth={1.75} />
@@ -371,7 +371,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                         className={`w-full px-[var(--row-inset,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] text-start flex items-center justify-between gap-[var(--s3,12px)] transition-colors cursor-pointer disabled:opacity-40 ${
                           isCurrent
                             ? 'bg-[#2E1E19] [--sq-stroke:#d4522f] text-white font-medium'
-                            : 'bg-[#22201E] [--sq-stroke:url(#sq-spec-dark-ctl)] text-white/85 hover:bg-[#2B2825] hover:text-white'
+                            : 'bg-[#22201E] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white/85 hover:bg-[#2B2825] hover:text-white'
                         }`}
                       >
                         <div className="flex items-center gap-[var(--av-to-text,12px)] min-w-0">
@@ -438,7 +438,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                       else if (btn === '⌫') handleBack();
                       else handleDigit(btn);
                     }}
-                    className="h-[var(--btn-h,40px)] rounded-[var(--r-ctl,12px)] bg-[#2B2825] [--sq-stroke:url(#sq-spec-dark-ctl)] text-white t-btn font-semibold tabular-nums hover:bg-[#36322E] hover:[--sq-stroke:url(#sq-spec-dark-ctl-hover)] active:scale-95 transition-all cursor-pointer disabled:opacity-40 flex items-center justify-center"
+                    className="h-[var(--btn-h,40px)] rounded-[var(--r-ctl,12px)] bg-[#2B2825] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn font-semibold tabular-nums hover:bg-[#36322E] hover:[--sq-stroke:var(--sq-css-ctl-hover,rgba(255,255,255,0.21))] active:scale-95 transition-all cursor-pointer disabled:opacity-40 flex items-center justify-center"
                   >
                     {btn === 'C' ? t('fast_switch_pin_clear', language) : btn}
                   </button>

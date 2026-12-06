@@ -47,6 +47,7 @@ interface ThumbRecord {
 const SKIP_SELECTOR = '.no-scrollbar, .scrollbar-none, .atr-bead-scroll, .ax-head-actions, [data-no-scrollbar]';
 const IDLE_HIDE_DELAY_MS = 750;
 const CLEANUP_DETACH_DELAY_MS = 380;
+const SIDEBAR_COLLAPSE_CLEANUP_MS = 180;
 const RAIL_THICKNESS_PX = 18;
 
 let isInitialized = false;
@@ -76,6 +77,7 @@ export function initFluidScrollbar(): () => void {
   const pendingScrollTargets = new Set<HTMLElement>();
   let scrollRafId: number | null = null;
   let energyRafId: number | null = null;
+  let sidebarMotionRafId: number | null = null;
   let lastEnergyTick = 0;
 
   const getMapForAxis = (axis: ScrollAxis) => (axis === 'y' ? yRecords : xRecords);
@@ -114,6 +116,7 @@ export function initFluidScrollbar(): () => void {
 
   const hideRecord = (rec: ThumbRecord) => {
     rec.visible = false;
+    rec.rail.removeAttribute('data-sb-collapsing');
     rec.rail.setAttribute('data-visible', 'false');
     if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
     rec.cleanupTimer = setTimeout(() => {
@@ -123,6 +126,40 @@ export function initFluidScrollbar(): () => void {
         getMapForAxis(rec.axis).delete(rec.el);
       }
     }, CLEANUP_DETACH_DELAY_MS);
+  };
+
+  const hideSidebarRecordWithCollapse = (rec: ThumbRecord, instant = false) => {
+    if (rec.idleTimer) {
+      clearTimeout(rec.idleTimer);
+      rec.idleTimer = null;
+    }
+    rec.hovering = false;
+    rec.dragging = false;
+    rec.visible = false;
+    rec.rail.removeAttribute('data-hover');
+    rec.rail.setAttribute('data-dragging', 'false');
+
+    if (instant) {
+      rec.rail.removeAttribute('data-sb-collapsing');
+      rec.rail.setAttribute('data-visible', 'false');
+      if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
+      rec.cleanupTimer = null;
+      rec.rail.remove();
+      getMapForAxis(rec.axis).delete(rec.el);
+      return;
+    }
+
+    rec.rail.setAttribute('data-sb-collapsing', 'true');
+    rec.rail.setAttribute('data-visible', 'false');
+    if (rec.cleanupTimer) clearTimeout(rec.cleanupTimer);
+    rec.cleanupTimer = setTimeout(() => {
+      rec.cleanupTimer = null;
+      if (!rec.visible && !rec.hovering && !rec.dragging) {
+        rec.rail.removeAttribute('data-sb-collapsing');
+        rec.rail.remove();
+        getMapForAxis(rec.axis).delete(rec.el);
+      }
+    }, SIDEBAR_COLLAPSE_CLEANUP_MS);
   };
 
   const scheduleIdleHide = (rec: ThumbRecord, delayMs = IDLE_HIDE_DELAY_MS) => {
@@ -362,15 +399,24 @@ export function initFluidScrollbar(): () => void {
     const top = raw.top;
     const bottom = raw.bottom;
 
-    // Collapsed Sidebar keeps an internal 236px .panel/.list width while visually clipped to 68px rail
+    // Collapsed or animating Sidebar keeps an internal 236px .panel/.list width while
+    // its visual rail (.panelCapR) glides between 68px and 236px.
     if (el.hasAttribute('data-sb-list')) {
       const sbRoot = el.closest('[data-sb-root]') as HTMLElement | null;
-      if (sbRoot && !sbRoot.hasAttribute('data-open')) {
-        const navRect = sbRoot.getBoundingClientRect();
-        if (isRtl) {
-          left = Math.max(left, navRect.left);
-        } else {
-          right = Math.min(right, navRect.right);
+      if (sbRoot) {
+        const isOpen = sbRoot.hasAttribute('data-open');
+        const isMoving = sbRoot.hasAttribute('data-sb-moving');
+        if (!isOpen || isMoving) {
+          const capR =
+            typeof sbRoot.querySelector === 'function'
+              ? (sbRoot.querySelector('[data-sq-cap="sidebar-r"]') as HTMLElement | null)
+              : null;
+          const boundRect = capR ? capR.getBoundingClientRect() : sbRoot.getBoundingClientRect();
+          if (isRtl) {
+            left = Math.max(left, boundRect.left);
+          } else {
+            right = Math.min(right, boundRect.right);
+          }
         }
       }
     }
@@ -430,6 +476,21 @@ export function initFluidScrollbar(): () => void {
     const rect = getVisualRect(el, isDocScroller, meta.isRtl);
     if (rect.height <= 24 || rect.width <= 24) {
       return;
+    }
+
+    // Do not resurrect a fading sidebar scrollbar from momentum scroll while the sidebar is collapsing
+    if (axis === 'y' && el.hasAttribute('data-sb-list')) {
+      const sbRoot = el.closest('[data-sb-root]') as HTMLElement | null;
+      if (sbRoot && !sbRoot.hasAttribute('data-open') && sbRoot.hasAttribute('data-sb-moving')) {
+        const existing = map.get(el);
+        if (existing) {
+          updateSidebarRecordGeometry(existing, now);
+          if (existing.visible) {
+            hideSidebarRecordWithCollapse(existing, false);
+          }
+        }
+        return;
+      }
     }
 
     const existing = map.get(el);
@@ -509,11 +570,71 @@ export function initFluidScrollbar(): () => void {
       }
     }
 
+    rec.rail.removeAttribute('data-sb-collapsing');
     if (!rec.visible) {
       rec.visible = true;
       rec.rail.setAttribute('data-visible', 'true');
     }
     scheduleIdleHide(rec);
+  };
+
+  const updateSidebarRecordGeometry = (rec: ThumbRecord, now: number) => {
+    if (!rec.el.isConnected) return;
+    const isDocScroller = rec.el === document.documentElement || rec.el === document.body;
+    const clientExtent = rec.el.clientHeight;
+    const scrollExtent = rec.el.scrollHeight;
+    const maxScroll = scrollExtent - clientExtent;
+    if (maxScroll <= 2 || clientExtent <= 24) return;
+
+    const meta = getContainerMeta(rec.el, now);
+    const rect = getVisualRect(rec.el, isDocScroller, meta.isRtl);
+    if (rect.height <= 24 || rect.width <= 24) return;
+
+    const cornerInset = Math.max(8, Math.min(22, Math.round(meta.borderRadius * 0.42)));
+    const scrollPos = rec.el.scrollTop;
+    const trackTop = rect.top + cornerInset;
+    const trackH = Math.max(24, rect.height - cornerInset * 2);
+    const thumbH = Math.max(36, Math.min(trackH * 0.65, (clientExtent / scrollExtent) * trackH));
+    const progress = Math.min(1, Math.max(0, scrollPos / maxScroll));
+    const thumbY = progress * Math.max(0, trackH - thumbH);
+    const railX = meta.isRtl ? rect.left : rect.right - RAIL_THICKNESS_PX;
+
+    rec.trackStart = trackTop;
+    rec.trackLen = trackH;
+    rec.thumbSize = thumbH;
+    rec.rail.setAttribute('data-rtl', meta.isRtl ? 'true' : 'false');
+    rec.rail.style.transform = `translate3d(${railX.toFixed(1)}px, ${trackTop.toFixed(1)}px, 0)`;
+    rec.rail.style.height = `${trackH.toFixed(1)}px`;
+    if (Math.abs(thumbH - rec.lastThumbSize) >= 0.5) {
+      rec.lastThumbSize = thumbH;
+      rec.thumb.style.height = `${thumbH.toFixed(1)}px`;
+    }
+    rec.thumb.style.transform = `translate3d(0, ${thumbY.toFixed(1)}px, 0)`;
+  };
+
+  const startSidebarMotionSync = () => {
+    if (sidebarMotionRafId !== null) return;
+    const step = (now: number) => {
+      sidebarMotionRafId = null;
+      let anyMoving = false;
+      yRecords.forEach((rec) => {
+        if (!rec.el.hasAttribute('data-sb-list')) return;
+        const sbRoot = rec.el.closest('[data-sb-root]') as HTMLElement | null;
+        if (!sbRoot) return;
+        const isMoving = sbRoot.hasAttribute('data-sb-moving');
+        const isCollapsing = rec.rail.getAttribute('data-sb-collapsing') === 'true';
+        if (rec.visible || isCollapsing) {
+          updateSidebarRecordGeometry(rec, now);
+        }
+        if (isMoving) {
+          anyMoving = true;
+        }
+      });
+      if (anyMoving) {
+        sidebarMotionRafId = requestAnimationFrame(step);
+      }
+    };
+    sidebarMotionRafId = requestAnimationFrame(step);
   };
 
   const updateContainerScrollbars = (el: HTMLElement, now: number) => {
@@ -549,9 +670,55 @@ export function initFluidScrollbar(): () => void {
     }
   };
 
+  const onSidebarMotion = (ev: Event) => {
+    const detail = (
+      ev as CustomEvent<{
+        root?: HTMLElement;
+        open?: boolean;
+        moving?: boolean;
+        mobileClose?: boolean;
+      }>
+    ).detail;
+    const isOpen = Boolean(detail?.open);
+    const isMoving = Boolean(detail?.moving);
+    const isMobileClose = Boolean(detail?.mobileClose);
+    const now = performance.now();
+
+    yRecords.forEach((rec) => {
+      if (!rec.el.hasAttribute('data-sb-list')) return;
+      if (detail?.root && rec.el.closest('[data-sb-root]') !== detail.root) return;
+
+      if (!isOpen) {
+        if (rec.visible) {
+          updateSidebarRecordGeometry(rec, now);
+          hideSidebarRecordWithCollapse(rec, !isMoving && !isMobileClose && isMotionReduced());
+        } else if (rec.rail.getAttribute('data-sb-collapsing') === 'true') {
+          updateSidebarRecordGeometry(rec, now);
+        }
+      } else {
+        if (rec.rail.getAttribute('data-sb-collapsing') === 'true') {
+          rec.rail.removeAttribute('data-sb-collapsing');
+        }
+        if (rec.visible) {
+          updateSidebarRecordGeometry(rec, now);
+        }
+      }
+    });
+
+    if (isMoving) {
+      startSidebarMotionSync();
+    }
+  };
+
   const onShellLayoutChange = () => {
     [yRecords, xRecords].forEach((map) => {
       map.forEach((rec) => {
+        if (rec.el.hasAttribute('data-sb-list')) {
+          const sbRoot = rec.el.closest('[data-sb-root]') as HTMLElement | null;
+          if (sbRoot && sbRoot.hasAttribute('data-sb-moving')) {
+            return;
+          }
+        }
         if (rec.idleTimer) {
           clearTimeout(rec.idleTimer);
           rec.idleTimer = null;
@@ -581,11 +748,13 @@ export function initFluidScrollbar(): () => void {
   // Capture scroll events across containers (passive; zero forced reflow)
   window.addEventListener('scroll', onScrollActivity, { capture: true, passive: true });
   window.addEventListener('atrium:shell-layout-change', onShellLayoutChange);
+  window.addEventListener('atrium:sidebar-motion', onSidebarMotion);
 
   return () => {
     unsubMotion();
     window.removeEventListener('scroll', onScrollActivity, { capture: true });
     window.removeEventListener('atrium:shell-layout-change', onShellLayoutChange);
+    window.removeEventListener('atrium:sidebar-motion', onSidebarMotion);
     if (scrollRafId !== null) {
       cancelAnimationFrame(scrollRafId);
       scrollRafId = null;
@@ -593,6 +762,10 @@ export function initFluidScrollbar(): () => void {
     if (energyRafId !== null) {
       cancelAnimationFrame(energyRafId);
       energyRafId = null;
+    }
+    if (sidebarMotionRafId !== null) {
+      cancelAnimationFrame(sidebarMotionRafId);
+      sidebarMotionRafId = null;
     }
     [yRecords, xRecords].forEach((map) => {
       map.forEach((rec) => {

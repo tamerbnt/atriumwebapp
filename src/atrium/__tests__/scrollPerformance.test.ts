@@ -255,6 +255,22 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
           }
           return null;
         }
+        querySelector(selector: string): MockElement | null {
+          const matchAttr = selector.match(/^\[([^=\]]+)="([^"]+)"\]$/);
+          const visit = (node: MockElement): MockElement | null => {
+            for (const child of node.children) {
+              if (matchAttr) {
+                if (child.getAttribute(matchAttr[1]) === matchAttr[2]) return child;
+              } else if (child.matches(selector)) {
+                return child;
+              }
+              const found = visit(child);
+              if (found) return found;
+            }
+            return null;
+          };
+          return visit(this);
+        }
       }
 
       const prevWindow = (globalThis as { window?: unknown }).window;
@@ -383,6 +399,59 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
         await new Promise((r) => setTimeout(r, 820));
         expect(modalRail!.getAttribute('data-visible')).toBe('false');
         expect(horizRail!.getAttribute('data-visible')).toBe('false');
+
+        // 5. Open sidebar collapses: scrollbar tracks live panelCapR rail edge, does not resurrect on momentum scroll, and detaches in ~180ms
+        const openSbRoot = new MockElement('nav');
+        openSbRoot.setAttribute('data-sb-root', 'true');
+        openSbRoot.setAttribute('data-open', '');
+        openSbRoot.rect = { top: 10, left: 10, right: 78, bottom: 790, width: 68, height: 780 };
+        const capR = new MockElement('span');
+        capR.setAttribute('data-sq-cap', 'sidebar-r');
+        capR.rect = { top: 10, left: 212, right: 246, bottom: 790, width: 34, height: 780 };
+        openSbRoot.appendChild(capR);
+
+        const openSbList = new MockElement('ul');
+        openSbList.setAttribute('data-sb-list', 'true');
+        openSbList.overflowY = 'auto';
+        openSbList.clientHeight = 500;
+        openSbList.scrollHeight = 950;
+        openSbList.scrollTop = 60;
+        openSbList.rect = { top: 70, left: 22, right: 234, bottom: 570, width: 212, height: 500 };
+        openSbRoot.appendChild(openSbList);
+
+        fakeWindow.dispatchEvent({ type: 'scroll', target: openSbList });
+        await new Promise((r) => setTimeout(r, 25));
+
+        const collapsingRail = host!.children.find((c) => c.className === 'atr-sb-rail' && c.getAttribute('data-visible') === 'true');
+        expect(collapsingRail).toBeDefined();
+        expect(collapsingRail!.style.transform).toContain('translate3d(216.0px,');
+
+        // Begin collapse: data-open removed, data-sb-moving set, capR glides inward to 160px then 78px
+        openSbRoot.removeAttribute('data-open');
+        openSbRoot.setAttribute('data-sb-moving', '');
+        capR.rect = { top: 10, left: 126, right: 160, bottom: 790, width: 34, height: 780 };
+        fakeWindow.dispatchEvent({
+          type: 'atrium:sidebar-motion',
+          detail: { root: openSbRoot, open: false, moving: true },
+        });
+
+        expect(collapsingRail!.getAttribute('data-sb-collapsing')).toBe('true');
+        expect(collapsingRail!.getAttribute('data-visible')).toBe('false');
+        expect(collapsingRail!.style.transform).toContain('translate3d(142.0px,');
+
+        // Momentum scroll mid-collapse must follow capR and NOT resurrect data-visible="true"
+        capR.rect = { top: 10, left: 44, right: 78, bottom: 790, width: 34, height: 780 };
+        openSbList.scrollTop = 95;
+        fakeWindow.dispatchEvent({ type: 'scroll', target: openSbList });
+        await new Promise((r) => setTimeout(r, 25));
+
+        expect(collapsingRail!.getAttribute('data-visible')).toBe('false');
+        expect(collapsingRail!.getAttribute('data-sb-collapsing')).toBe('true');
+        expect(collapsingRail!.style.transform).toContain('translate3d(60.0px,');
+
+        // Finishes detaching in ~180ms (well before the 750ms idle timeout)
+        await new Promise((r) => setTimeout(r, 190));
+        expect(collapsingRail!.isConnected).toBe(false);
 
         cleanup();
         expect(bodyEl.children.find((c) => c.id === 'atr-sb-host')).toBeUndefined();

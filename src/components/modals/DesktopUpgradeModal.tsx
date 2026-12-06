@@ -1,22 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
-  Laptop,
-  Building2,
-  Download,
-  Cloud,
+  AlertCircle,
+  Check,
   CheckCircle2,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
+  ChevronDown,
+  Download,
   FileDown,
-  Monitor,
-  Printer,
-  WifiOff,
-  Layers,
   KeyRound,
+  Laptop,
+  Sparkles,
+  X,
 } from 'lucide-react';
-import { Modal } from '../ui/Modal';
-import { AtriumButton } from '../ui/AtriumButton';
+import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessFromState,
@@ -26,16 +21,26 @@ import {
   selectCurrentProductsFromState,
   selectCurrentSalesFromState,
   shallowEqualObjects,
+  useAtriumActions,
   useAtriumSelector,
 } from '../../services/store';
-import { t } from '../../utils/i18n';
+import {
+  resolveMembershipUpgradeContext,
+  TIER_CATALOG_SPECS,
+  type DesktopUpgradeReason,
+  type PaidTierKey,
+} from '../../utils/membershipUpgradeContext';
+import { validateVoucherCode } from '../../utils/rules';
+import { V7ModalHaloArtwork } from '../common/V7MembershipArtwork';
 
-interface DesktopUpgradeModalProps {
+export interface DesktopUpgradeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenVoucherModal?: () => void;
-  reason?: 'branch_limit' | 'business_limit' | 'general';
+  reason?: DesktopUpgradeReason;
 }
+
+const PAID_TIER_ORDER: PaidTierKey[] = ['starter', 'pro', 'enterprise'];
 
 export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
   isOpen,
@@ -43,7 +48,14 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
   onOpenVoucherModal,
   reason = 'general',
 }) => {
+  const titleId = useId();
+  const { redeemVoucher } = useAtriumActions();
   const {
+    subscription,
+    businesses,
+    branches,
+    devices,
+    staff,
     currentBusiness,
     currentBranch,
     currentUser,
@@ -53,9 +65,15 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
     freelanceInvoices,
     sales,
     language,
+    motionTier,
     networkMode,
   } = useAtriumSelector(
     (s) => ({
+      subscription: s.subscription,
+      businesses: s.businesses,
+      branches: s.branches,
+      devices: s.devices,
+      staff: s.staff,
       currentBusiness: selectCurrentBusinessFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
       currentUser: s.currentUser,
@@ -65,24 +83,122 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
       freelanceInvoices: selectCurrentFreelanceInvoicesFromState(s),
       sales: selectCurrentSalesFromState(s),
       language: s.language,
+      motionTier: s.motionTier,
       networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
   );
+
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [selectedTier, setSelectedTier] = useState<PaidTierKey | null>(null);
+  const [showDesktopTools, setShowDesktopTools] = useState(false);
+  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherStatus, setVoucherStatus] = useState<{
+    success: boolean;
+    text: string;
+  } | null>(null);
+  const [justRedeemed, setJustRedeemed] = useState(false);
   const [downloadingPlatform, setDownloadingPlatform] = useState<string | null>(null);
   const [exportedStatus, setExportedStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsDrawerOpen(false);
+      setSelectedTier(null);
+      setShowDesktopTools(false);
+      setVoucherStatus(null);
+      setJustRedeemed(false);
+    }
+  }, [isOpen]);
+
+  const ctx = useMemo(
+    () =>
+      resolveMembershipUpgradeContext({
+        subscription,
+        businesses,
+        branches,
+        devices,
+        staff,
+        category: currentBusiness?.category || 'membership_session',
+        reason,
+        language,
+        targetTierOverride: selectedTier,
+      }),
+    [
+      subscription,
+      businesses,
+      branches,
+      devices,
+      staff,
+      currentBusiness?.category,
+      reason,
+      language,
+      selectedTier,
+    ]
+  );
+
+  const isRtl = language === 'ar';
+  const activeTierSpec = TIER_CATALOG_SPECS[ctx.activeDisplayTier];
+  const isCelebration = justRedeemed || (ctx.isAlreadyUpgraded && reason === 'general' && !selectedTier);
+
+  const handlePrimaryCtaClick = () => {
+    setIsDrawerOpen(true);
+    if (ctx.isPerpetualTopTier && !selectedTier) {
+      setShowDesktopTools(true);
+    }
+  };
+
+  const handleRedeemSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setVoucherStatus(null);
+    const trimmed = voucherCode.trim().toUpperCase();
+    const precheck = validateVoucherCode(trimmed);
+    if (!precheck.isValid) {
+      setVoucherStatus({
+        success: false,
+        text:
+          language === 'ar'
+            ? 'صيغة الرمز غير صالحة. الصيغة المطلوبة: ATR-[STARTER|PRO|ENTERPRISE]-LIFE-XXXX-XXXX'
+            : language === 'fr'
+            ? 'Format invalide. Attendu : ATR-[STARTER|PRO|ENTERPRISE]-LIFE-XXXX-XXXX'
+            : precheck.error || 'Invalid voucher format.',
+      });
+      return;
+    }
+
+    const res = redeemVoucher(trimmed);
+    if (res.success) {
+      setVoucherStatus({
+        success: true,
+        text:
+          language === 'ar'
+            ? `تم تفعيل باقة ${res.plan?.name || ''} مدى الحياة بنجاح!`
+            : language === 'fr'
+            ? `Licence perpétuelle ${res.plan?.name || ''} activée avec succès !`
+            : res.message,
+      });
+      setVoucherCode('');
+      setSelectedTier(null);
+      setJustRedeemed(true);
+    } else {
+      setVoucherStatus({
+        success: false,
+        text: res.message,
+      });
+    }
+  };
 
   const handleDownload = (platform: 'windows' | 'mac') => {
     setDownloadingPlatform(platform);
     setTimeout(() => {
       setDownloadingPlatform(null);
-      // Create a small desktop installer manifest / guide download
       const manifest = {
         app: 'Atrium Desktop ERP & CRM',
         version: '2026.4.1-pro',
         targetPlatform: platform,
         userEmail: currentUser.email,
         businessId: currentBusiness.id,
+        plan: ctx.currentPlanName,
         supabaseCloudSync: 'enabled',
         instructions: [
           '1. Install Atrium Desktop on your Windows / macOS workstation.',
@@ -100,7 +216,7 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    }, 1200);
+    }, 900);
   };
 
   const handleExportDataBackup = () => {
@@ -138,330 +254,494 @@ export const DesktopUpgradeModal: React.FC<DesktopUpgradeModalProps> = ({
 
       setExportedStatus(
         language === 'ar'
-          ? 'تم تحميل النسخة الاحتياطية بنجاح! بياناتك آمنة ومحمية.'
+          ? 'تم تحميل النسخة الاحتياطية بنجاح.'
           : language === 'fr'
-          ? 'Sauvegarde téléchargée avec succès ! Vos données sont en sécurité.'
-          : 'Backup downloaded successfully! Your data is 100% safe.'
+          ? 'Sauvegarde JSON téléchargée avec succès.'
+          : 'JSON backup downloaded successfully.'
       );
       setTimeout(() => setExportedStatus(null), 4000);
     } catch (err) {
-      console.warn('Export failed', err);
+      void err;
     }
   };
 
+  const closeLabel =
+    language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close';
+
+  const currentTierBadgeText =
+    ctx.isExpiredOrGrace
+      ? language === 'ar'
+        ? 'منتهية الصلاحية'
+        : language === 'fr'
+        ? 'Expiré'
+        : 'Expired'
+      : ctx.currentTier === 'trial'
+      ? language === 'ar'
+        ? `فترة تجريبية · ${ctx.trialDaysRemaining ?? 14} يوم`
+        : language === 'fr'
+        ? `Essai · ${ctx.trialDaysRemaining ?? 14} j`
+        : `Trial · ${ctx.trialDaysRemaining ?? 14}d left`
+      : ctx.isLifetime
+      ? `${ctx.currentPlanName} · ${language === 'ar' ? 'مدى الحياة' : language === 'fr' ? 'Perpétuel' : 'Lifetime'}`
+      : ctx.currentPlanName;
+
   return (
-    <Modal
+    <KineticModalShell
       isOpen={isOpen}
       onClose={onClose}
-      isLoading={networkMode === 'force_skeleton'}
-      title={language === 'ar' ? 'نسخة أتريوم المكتبية للكمبيوتر' : language === 'fr' ? 'Atrium Édition Bureau' : 'Atrium Desktop Edition'}
-      maxWidth="lg"
+      maxWidthClass={isDrawerOpen ? 'max-w-[560px]' : 'max-w-[460px]'}
+      zIndexClass="z-[9990]"
+      ariaLabelledBy={titleId}
+      dir={isRtl ? 'rtl' : 'ltr'}
+      scrimClassName="bg-black/72 backdrop-blur-[3px]"
     >
-      <div className="flex flex-col gap-[var(--s6,24px)] select-none">
-        {/* Banner Alert based on trigger reason */}
-        {reason === 'branch_limit' && (
-          <div
-            data-sq="card"
-            style={{ '--sq-stroke': '#FDE68A' } as React.CSSProperties}
-            className="p-[var(--s4,16px)] bg-amber-50 dark:bg-amber-950/40 t-cap text-amber-900 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
-          >
-            <Building2 size={16} strokeWidth={1.5} className="shrink-0 text-amber-600" />
-            <div>
-              <span className="font-semibold">
-                {language === 'ar' ? 'تم الوصول لحد النسخة المجانية:' : language === 'fr' ? 'Limite de la version Web gratuite atteinte :' : 'Web Free Edition Limit Reached:'}
-              </span>{' '}
-              {language === 'ar'
-                ? 'لقد بلغت الحد الأقصى للفرع الواحد في النسخة المجانية على الويب. لإضافة فروع متعددة وسلاسل قاعات، حمل تطبيق أتريوم المكتبي!'
-                : language === 'fr'
-                ? 'Vous avez atteint la limite d\'une seule agence de la version web gratuite. Pour ajouter plusieurs établissements et chaînes, téléchargez l\'application Atrium Bureau !'
-                : 'You have reached the 1 branch limit of the free web version. To add multiple branches and manage multi-location chains, download the Atrium Desktop app!'}
-            </div>
-          </div>
-        )}
-
-        {reason === 'business_limit' && (
-          <div
-            data-sq="card"
-            style={{ '--sq-stroke': '#FDE68A' } as React.CSSProperties}
-            className="p-[var(--s4,16px)] bg-amber-50 dark:bg-amber-950/40 t-cap text-amber-900 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
-          >
-            <Layers size={16} strokeWidth={1.5} className="shrink-0 text-amber-600" />
-            <div>
-              <span className="font-semibold">
-                {language === 'ar' ? 'إدارة الأنشطة المتعددة:' : language === 'fr' ? 'Gestion multi-activités :' : 'Multi-Business Management:'}
-              </span>{' '}
-              {language === 'ar'
-                ? 'إدارة الأنشطة والقطاعات التجارية المتعددة ميزة حصرية لتطبيق أتريوم المكتبي.'
-                : language === 'fr'
-                ? 'La gestion de plusieurs activités et entreprises est exclusive à l\'édition Bureau d\'Atrium.'
-                : 'Managing multiple business verticals and enterprise multi-tenancy is exclusive to the Atrium Desktop Edition.'}
-            </div>
-          </div>
-        )}
-
-        {/* Hero Card */}
-        <div className="sq-elev-card">
-          <div
-            data-sq="card"
-            style={{ '--sq-stroke': '#3E3832' } as React.CSSProperties}
-            className="card-opt relative overflow-hidden bg-gradient-to-br from-[#1E1B19] via-[#2A2420] to-[#1E1B19] p-[var(--card-pad,20px)] text-white flex flex-col gap-[var(--s5,20px)]"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)]">
-              <div className="flex flex-col gap-[var(--s2,8px)] max-w-md">
-                <div className="flex items-center gap-[var(--s2,8px)]">
-                  <span className="h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full t-small bg-[var(--brand-fill,#C9461F)] text-white">
-                    {t('topbar_desktop_app', language)}
-                  </span>
-                  <span className="t-cap text-[var(--text-dark-2,#A99E92)]">Windows · macOS · Linux</span>
-                </div>
-                <h3 className="t-dialog font-medium text-white">
-                  {t('upgrade_modal_title', language)}
-                </h3>
-              </div>
-
-              <div
-                data-sq="tile-lg"
-                style={{ '--sq-stroke': 'rgba(212,82,47,0.4)' } as React.CSSProperties}
-                className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[#d4522f]/20 text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center shrink-0 self-center"
-              >
-                <Laptop size={24} strokeWidth={2} />
-              </div>
-            </div>
-
-          {/* Quick Capabilities Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--s3,12px)] pt-[var(--s4,16px)] border-t border-white/10 t-small">
-            <div className="flex items-center gap-[var(--icon-text-gap,8px)] text-white/85">
-              <Building2 size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-              <span>{t('settings_branches_title', language)}</span>
-            </div>
-            <div className="flex items-center gap-[var(--icon-text-gap,8px)] text-white/85">
-              <Printer size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-              <span>{t('shop_print_thermal', language)}</span>
-            </div>
-            <div className="flex items-center gap-[var(--icon-text-gap,8px)] text-white/85">
-              <WifiOff size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-              <span>{t('topbar_offline', language)}</span>
-            </div>
-            <div className="flex items-center gap-[var(--icon-text-gap,8px)] text-white/85">
-              <ShieldCheck size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-              <span>{t('settings_lifetime_badge', language)}</span>
-            </div>
-          </div>
-          </div>
-        </div>
-
-        {/* Free Web vs Desktop Lifetime Side-by-Side Comparison */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--card-gap,12px)]">
-          {/* Free Web Tier Card */}
-          <div
-            data-sq="card"
-            className="card-opt p-[var(--card-pad,20px)] bg-[#F5F1EC] dark:bg-[#22201E] flex flex-col gap-[var(--s3,12px)]"
-          >
-            <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-              <span className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white">{t('upgrade_free_badge', language)}</span>
-              <span className="h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full t-small bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                {t('status_active', language)}
-              </span>
-            </div>
-            <ul className="flex flex-col gap-[var(--s2,8px)] text-[var(--text-2,#5A5047)] dark:text-white/80 t-cap">
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-500 shrink-0" />
-                <span>
-                  {language === 'ar' ? (
-                    <><strong>نشاط تجاري 1</strong> و <strong>فرع 1</strong></>
-                  ) : language === 'fr' ? (
-                    <><strong>1 Entreprise</strong> &amp; <strong>1 Agence</strong></>
-                  ) : (
-                    <><strong>1 Business</strong> &amp; <strong>1 Branch</strong></>
-                  )}
-                </span>
-              </li>
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-500 shrink-0" />
-                <span>{t('settings_supabase_title', language)}</span>
-              </li>
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-500 shrink-0" />
-                <span>{t('shop_title', language)}</span>
-              </li>
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-500 shrink-0" />
-                <span>{language === 'ar' ? 'مجاني 100 % للأبد' : language === 'fr' ? '100 % Gratuit pour toujours' : '100% Free Forever'}</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Paid Desktop Lifetime Card */}
-          <div
-            data-sq="card"
-            className="card-opt p-[var(--card-pad,20px)] bg-[#FDF4F0] dark:bg-[#2A2420]/60 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)] flex flex-col gap-[var(--s3,12px)]"
-          >
-            <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-              <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{t('upgrade_desktop_badge', language)}</span>
-              <span className="h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full t-small bg-[var(--brand-fill,#C9461F)] text-white">
-                {t('settings_lifetime_badge', language)}
-              </span>
-            </div>
-            <ul className="flex flex-col gap-[var(--s2,8px)] text-[var(--text-2,#5A5047)] dark:text-white/85 t-cap">
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-                <span><strong>{language === 'ar' ? 'فروع متعددة' : language === 'fr' ? 'Multi-agences' : 'Multi-Branch'}</strong> {language === 'ar' ? 'وسلاسل تجارية' : language === 'fr' ? 'Réseaux & Marques' : 'Chains & Brands'}</span>
-              </li>
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-                <span><strong>{language === 'ar' ? 'مستقل عن الإنترنت' : language === 'fr' ? 'Autonome hors-ligne' : 'Offline-First'}</strong> {language === 'ar' ? 'محرك SQLite محلي' : language === 'fr' ? 'moteur local SQLite' : 'local SQLite engine'}</span>
-              </li>
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-                <span>{language === 'ar' ? 'طابعات حرارية وقارئ باركود' : language === 'fr' ? 'Imprimante thermique & douchette' : 'Thermal receipt printer & barcode guns'}</span>
-              </li>
-              <li className="flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-                <span>{language === 'ar' ? 'قسائم ترخيص مسبقة الدفع مدى الحياة' : language === 'fr' ? 'Bons de licence perpétuelle prépayés' : 'Prepaid Lifetime Cash Vouchers'}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* The Seamless Data Sync Reassurance Box */}
-        <div
-          data-sq="card"
-          className="card-opt p-[var(--card-pad,20px)] bg-[#F5F1EC] dark:bg-[#22201E] flex flex-col gap-[var(--s3,12px)]"
+      <div
+        data-sq="panel"
+        data-sq-border="solid"
+        data-upgrade-modal="true"
+        data-current-tier={ctx.currentTier}
+        data-target-tier={ctx.activeDisplayTier}
+        style={
+          {
+            backgroundColor: '#100D0B',
+            '--sq-stroke': 'rgba(251, 248, 245, 0.12)',
+          } as React.CSSProperties
+        }
+        className="relative w-full max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-[24px] text-[#FBF8F5] shadow-[0_32px_90px_rgba(0,0,0,0.85)]"
+      >
+        {/* Top-corner close control (>= 40px touch target) */}
+        <button
+          type="button"
+          data-no-liquid="true"
+          onClick={onClose}
+          aria-label={closeLabel}
+          className="absolute top-3.5 right-3.5 rtl:right-auto rtl:left-3.5 z-20 w-10 h-10 rounded-full flex items-center justify-center text-[#CFC6BC] hover:text-[#FBF8F5] bg-[#100D0B]/70 hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-2"
         >
-          <div className="flex items-center gap-[var(--icon-text-gap,8px)] text-[var(--text-1,#17130F)] dark:text-white t-label font-semibold">
-            <Cloud size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-            <span>
-              {language === 'ar'
-                ? 'كيف تنتقل بياناتك بسلاسة إلى تطبيق سطح المكتب'
-                : language === 'fr'
-                ? 'Comment vos données se synchronisent vers l\'application Bureau'
-                : 'How Your Data Seamlessly Moves to the Desktop App'}
-            </span>
-          </div>
+          <X size={18} strokeWidth={1.75} />
+        </button>
 
-          <div className="flex flex-col gap-[var(--s2,8px)] t-body text-[var(--text-2,#5A5047)] dark:text-white/80">
-            <div className="flex items-start gap-[var(--s2,8px)]">
-              <div className="w-[var(--badge-h,22px)] h-[var(--badge-h,22px)] rounded-full bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center t-small shrink-0 tabular-nums">
-                1
-              </div>
-              <p>
-                <strong>{language === 'ar' ? 'تزامن تلقائي فوري:' : language === 'fr' ? 'Zéro migration manuelle :' : 'Zero Manual Migration:'}</strong>{' '}
-                {language === 'ar'
-                  ? 'كافة ملفات المشتركين، المنتجات، والعمليات متزامنة ومحفوظة بأمان في سحابة Supabase Cloud.'
-                  : language === 'fr'
-                  ? 'Tous vos dossiers, adhérents, produits et ventes sont déjà sauvegardés sur votre base cloud Supabase.'
-                  : 'All your current business records, clients, products, deliverables, and settings are already safely synced in your Supabase Cloud database.'}
+        {networkMode === 'force_skeleton' ? (
+          <div className="p-8 flex flex-col items-center gap-5 animate-pulse">
+            <div className="w-full h-[220px] rounded-[16px] bg-white/5" />
+            <div className="w-48 h-8 rounded bg-white/10" />
+            <div className="w-72 h-4 rounded bg-white/5" />
+            <div className="w-44 h-11 rounded-full bg-white/15 mt-2" />
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            {/* 02 · Picture Fades Out — Variation 3 (Single Halo & Motion) */}
+            <V7ModalHaloArtwork
+              category={ctx.category}
+              haloPalette={ctx.haloPalette}
+              accentHex={ctx.accentHex}
+              motionTier={motionTier}
+              isRtl={isRtl}
+              isAlertState={ctx.isAlertState}
+              isCelebration={isCelebration}
+              className="h-[228px] sm:h-[256px]"
+            />
+
+            {/* 01 · Centered Stack */}
+            <div className="px-6 sm:px-8 pb-7 -mt-3 relative z-10 flex flex-col items-center text-center">
+              {/* 03 · One Accent Word Headline */}
+              <h2
+                id={titleId}
+                style={{
+                  fontFamily: isRtl
+                    ? "'Cairo', 'Barlow Condensed', sans-serif"
+                    : "'Barlow Condensed', 'Inter', sans-serif",
+                  textWrap: 'balance',
+                }}
+                className="text-[34px] sm:text-[42px] font-bold leading-[1.04] tracking-[0.025em] uppercase text-[#FBF8F5]"
+              >
+                <span>{ctx.headlinePrefix} </span>
+                <span style={{ color: ctx.accentHex }}>{ctx.headlineAccentWord}</span>
+              </h2>
+
+              {/* One crisp contextual sentence */}
+              <p className="mt-3 text-[15px] leading-[1.55] text-[#B9AFA4] max-w-[38ch]">
+                {ctx.sentence}
               </p>
-            </div>
-            <div className="flex items-start gap-[var(--s2,8px)]">
-              <div className="w-[var(--badge-h,22px)] h-[var(--badge-h,22px)] rounded-full bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center t-small shrink-0 tabular-nums">
-                2
+
+              {/* 04 · Soft Glow Button */}
+              <div className="mt-6 flex flex-col items-center gap-2.5 w-full">
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  data-sound="select"
+                  onClick={handlePrimaryCtaClick}
+                  style={{
+                    backgroundColor: '#FBF8F5',
+                    color: '#100D0B',
+                    boxShadow: `0 0 34px -4px ${ctx.accentHex}85, 0 12px 26px -10px rgba(0, 0, 0, 0.85)`,
+                  }}
+                  className="min-h-[44px] px-7 py-2.5 rounded-full text-[14.5px] font-semibold tracking-[0.01em] inline-flex items-center justify-center gap-2 cursor-pointer transition-transform duration-150 hover:scale-[1.02] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-[#FBF8F5] focus-visible:outline-offset-4"
+                >
+                  <Sparkles size={15} strokeWidth={2} style={{ color: '#100D0B' }} />
+                  <span>{ctx.primaryCtaLabel}</span>
+                </button>
+
+                {/* Quiet secondary text link */}
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  onClick={() => setIsDrawerOpen((prev) => !prev)}
+                  className="min-h-[40px] px-3 inline-flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#B9AFA4] hover:text-[#FBF8F5] transition-colors cursor-pointer"
+                >
+                  <span>{ctx.secondaryLinkLabel}</span>
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={1.8}
+                    className={`transition-transform duration-150 ${isDrawerOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
               </div>
-              <p>
-                <strong>{language === 'ar' ? 'تسجيل دخول موحد:' : language === 'fr' ? 'Connexion unique SSO :' : 'Single Sign-On:'}</strong>{' '}
-                {language === 'ar'
-                  ? `عند تشغيل التطبيق المكتبي، سجل الدخول بحسابك (${currentUser.email}) ليتم سحب قاعدة البيانات في ثوانٍ.`
-                  : language === 'fr'
-                  ? `À l'ouverture d'Atrium Bureau, connectez-vous avec votre compte Google (${currentUser.email}) pour charger l'intégralité de vos données.`
-                  : `When you open the Atrium Desktop App, simply sign in with your Google account (${currentUser.email}). The desktop app instantly downloads your entire database.`}
-              </p>
-            </div>
-            <div className="flex items-start gap-[var(--s2,8px)]">
-              <div className="w-[var(--badge-h,22px)] h-[var(--badge-h,22px)] rounded-full bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center t-small shrink-0 tabular-nums">
-                3
-              </div>
-              <p>
-                <strong>{language === 'ar' ? 'تفعيل رمز القسيمة:' : language === 'fr' ? 'Activation par bon :' : 'License Voucher Activation:'}</strong>{' '}
-                {language === 'ar'
-                  ? 'أدخل رمز القسيمة الدائمة لفتح الفروع الإضافية فوراً وإدارة الأجهزة وربط نقاط البيع.'
-                  : language === 'fr'
-                  ? 'Saisissez votre bon de licence perpétuelle dans l\'application pour débloquer les agences supplémentaires et le matériel.'
-                  : 'Enter your prepaid license voucher in Desktop to immediately unlock additional branches, team members, and POS hardware.'}
-              </p>
+
+              {/* Inline Plan Comparison & License Voucher Drawer */}
+              {isDrawerOpen && (
+                <div
+                  data-upgrade-drawer="true"
+                  className="mt-4 pt-5 border-t border-white/10 w-full text-start flex flex-col gap-5"
+                >
+                  {/* Live Membership & Quota Strip (unboxed typographic · separators, tabular-nums) */}
+                  <div className="flex flex-col gap-1.5 px-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <span className="font-semibold text-[#FBF8F5]">{currentTierBadgeText}</span>
+                      <span className="text-[#9B9085] truncate">{currentBusiness?.name}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[#B9AFA4] tabular-nums">
+                      {ctx.quotas.map((q, idx) => (
+                        <React.Fragment key={q.key}>
+                          {idx > 0 && <span aria-hidden="true" className="text-white/25">·</span>}
+                          <span
+                            style={
+                              q.isAtLimit
+                                ? { color: '#FF8A82' }
+                                : q.isNearLimit
+                                ? { color: '#F2B632' }
+                                : undefined
+                            }
+                          >
+                            {q.label}{' '}
+                            <strong className="font-semibold text-[#FBF8F5]">
+                              {q.unlimited ? `${q.used}/∞` : `${q.used}/${q.max}`}
+                            </strong>
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Interactive Plan Tier Selector (Starter · Pro · Enterprise) */}
+                  <div className="flex flex-col gap-3">
+                    <div
+                      role="tablist"
+                      aria-label={
+                        language === 'ar'
+                          ? 'اختر الباقة'
+                          : language === 'fr'
+                          ? 'Comparer les formules'
+                          : 'Compare plans'
+                      }
+                      className="grid grid-cols-3 gap-2 p-1 rounded-[14px] bg-white/[0.04] border border-white/10"
+                    >
+                      {PAID_TIER_ORDER.map((tierKey) => {
+                        const spec = TIER_CATALOG_SPECS[tierKey];
+                        const isSelected = ctx.activeDisplayTier === tierKey;
+                        const isOwned = !ctx.isExpiredOrGrace && ctx.currentTierRank >= spec.rank;
+                        const isCurrentExact = !ctx.isExpiredOrGrace && ctx.currentTierRank === spec.rank;
+                        return (
+                          <button
+                            key={tierKey}
+                            type="button"
+                            role="tab"
+                            aria-selected={isSelected}
+                            onClick={() => setSelectedTier(tierKey)}
+                            style={
+                              isSelected
+                                ? {
+                                    backgroundColor: 'rgba(251, 248, 245, 0.1)',
+                                    borderColor: `${spec.hex}88`,
+                                  }
+                                : undefined
+                            }
+                            className="min-h-[44px] px-2.5 py-2 rounded-[10px] border border-transparent flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer hover:bg-white/[0.06]"
+                          >
+                            <span
+                              className="text-[12.5px] font-bold tracking-[0.04em] uppercase"
+                              style={{ color: isSelected ? spec.hex : '#FBF8F5' }}
+                            >
+                              {spec.name}
+                            </span>
+                            <span className="text-[10.5px] text-[#B9AFA4]">
+                              {isCurrentExact
+                                ? language === 'ar'
+                                  ? 'الحالية'
+                                  : language === 'fr'
+                                  ? 'Actuel'
+                                  : 'Current'
+                                : isOwned
+                                ? language === 'ar'
+                                  ? 'مشمول'
+                                  : language === 'fr'
+                                  ? 'Inclus'
+                                  : 'Included'
+                                : language === 'ar'
+                                ? 'مدى الحياة'
+                                : language === 'fr'
+                                ? 'Perpétuel'
+                                : 'Lifetime'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Selected Tier Unlock Summary */}
+                    <div className="px-3.5 py-3 rounded-[14px] bg-white/[0.03] border border-white/10 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="text-[12px] font-semibold tracking-[0.04em] uppercase"
+                          style={{ color: activeTierSpec.hex }}
+                        >
+                          {activeTierSpec.name}
+                        </span>
+                        <span className="text-[11.5px] text-[#B9AFA4] tabular-nums">
+                          {activeTierSpec.tagLine[language] || activeTierSpec.tagLine.en}
+                        </span>
+                      </div>
+                      <ul className="flex flex-col gap-1.5 text-[12.5px] text-[#E6DFD7]">
+                        {(activeTierSpec.unlockBullets[language] || activeTierSpec.unlockBullets.en).map(
+                          (item) => (
+                            <li key={item} className="flex items-center gap-2">
+                              <Check
+                                size={14}
+                                strokeWidth={2.2}
+                                style={{ color: activeTierSpec.hex }}
+                                className="shrink-0"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          )
+                        )}
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Real 20-Character Voucher Redemption Form */}
+                  <form onSubmit={handleRedeemSubmit} className="flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="atrium-upgrade-voucher-input"
+                        className="text-[12px] font-medium text-[#CFC6BC] flex items-center gap-1.5"
+                      >
+                        <KeyRound size={13} strokeWidth={1.8} style={{ color: ctx.tierHex }} />
+                        <span>
+                          {language === 'ar'
+                            ? 'تفعيل قسيمة الترخيص (20 خانة)'
+                            : language === 'fr'
+                            ? 'Activer une clé de licence perpétuelle'
+                            : 'Redeem 20-char Lifetime License Key'}
+                        </span>
+                      </label>
+                      {onOpenVoucherModal && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenVoucherModal();
+                          }}
+                          className="text-[11.5px] text-[#9B9085] hover:text-[#FBF8F5] underline underline-offset-2 cursor-pointer"
+                        >
+                          {language === 'ar'
+                            ? 'النافذة الكاملة'
+                            : language === 'fr'
+                            ? 'Vue dédiée'
+                            : 'Full window'}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        id="atrium-upgrade-voucher-input"
+                        type="text"
+                        value={voucherCode}
+                        onChange={(e) => {
+                          setVoucherCode(e.target.value.toUpperCase());
+                          if (voucherStatus) setVoucherStatus(null);
+                        }}
+                        placeholder={activeTierSpec.sampleVoucher}
+                        dir="ltr"
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="flex-1 min-h-[42px] px-3.5 rounded-[12px] bg-[#1A1512] border border-white/15 focus:border-white/40 focus:outline-none text-[13px] font-mono tracking-wider text-[#FBF8F5] placeholder:text-[#6E655D] uppercase tabular-nums"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!voucherCode.trim()}
+                        style={{
+                          backgroundColor: activeTierSpec.hex,
+                          color: '#100D0B',
+                        }}
+                        className="min-h-[42px] px-4 rounded-[12px] text-[13px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-opacity shrink-0"
+                      >
+                        {language === 'ar'
+                          ? 'تفعيل'
+                          : language === 'fr'
+                          ? 'Activer'
+                          : 'Activate'}
+                      </button>
+                    </div>
+
+                    {/* Quick sample key helper */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9B9085]">
+                      <span>
+                        {language === 'ar'
+                          ? 'تجربة سريعة:'
+                          : language === 'fr'
+                          ? 'Clé exemple :'
+                          : 'Try key:'}
+                      </span>
+                      {PAID_TIER_ORDER.map((tierKey, idx) => {
+                        const spec = TIER_CATALOG_SPECS[tierKey];
+                        return (
+                          <React.Fragment key={tierKey}>
+                            {idx > 0 && <span aria-hidden="true">·</span>}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedTier(tierKey);
+                                setVoucherCode(spec.sampleVoucher);
+                                setVoucherStatus(null);
+                              }}
+                              className="hover:text-[#FBF8F5] underline underline-offset-2 cursor-pointer"
+                            >
+                              {spec.name}
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+
+                    {voucherStatus && (
+                      <div
+                        role="status"
+                        className={`p-3 rounded-[12px] text-[12.5px] flex items-start gap-2 border ${
+                          voucherStatus.success
+                            ? 'bg-emerald-950/50 border-emerald-500/35 text-emerald-200'
+                            : 'bg-rose-950/50 border-rose-500/35 text-rose-200'
+                        }`}
+                      >
+                        {voucherStatus.success ? (
+                          <CheckCircle2 size={16} strokeWidth={1.8} className="shrink-0 text-emerald-400 mt-0.5" />
+                        ) : (
+                          <AlertCircle size={16} strokeWidth={1.8} className="shrink-0 text-rose-400 mt-0.5" />
+                        )}
+                        <span>{voucherStatus.text}</span>
+                      </div>
+                    )}
+                  </form>
+
+                  {/* Collapsible Desktop App & Cloud Sync Utilities */}
+                  <div className="pt-3 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setShowDesktopTools((prev) => !prev)}
+                      aria-expanded={showDesktopTools}
+                      className="w-full min-h-[40px] flex items-center justify-between gap-2 text-[12.5px] font-medium text-[#CFC6BC] hover:text-[#FBF8F5] cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Laptop size={15} strokeWidth={1.7} style={{ color: ctx.tierHex }} />
+                        <span>
+                          {language === 'ar'
+                            ? 'تطبيق سطح المكتب والنسخ الاحتياطي السحابي'
+                            : language === 'fr'
+                            ? 'Application Bureau & sauvegarde Cloud'
+                            : 'Desktop App & Cloud Sync'}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        size={15}
+                        strokeWidth={1.8}
+                        className={`transition-transform duration-150 ${showDesktopTools ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+
+                    {showDesktopTools && (
+                      <div className="mt-3 flex flex-col gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDownload('windows')}
+                            disabled={downloadingPlatform !== null}
+                            className="min-h-[42px] px-3.5 rounded-[12px] bg-white/10 hover:bg-white/15 border border-white/10 text-[12.5px] font-medium text-[#FBF8F5] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                          >
+                            <Download size={14} strokeWidth={1.8} />
+                            <span>
+                              {downloadingPlatform === 'windows'
+                                ? language === 'ar'
+                                  ? 'جاري التجهيز...'
+                                  : language === 'fr'
+                                  ? 'Préparation...'
+                                  : 'Preparing...'
+                                : 'Windows (.exe)'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDownload('mac')}
+                            disabled={downloadingPlatform !== null}
+                            className="min-h-[42px] px-3.5 rounded-[12px] bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[12.5px] font-medium text-[#E6DFD7] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                          >
+                            <Download size={14} strokeWidth={1.8} />
+                            <span>
+                              {downloadingPlatform === 'mac'
+                                ? language === 'ar'
+                                  ? 'جاري التجهيز...'
+                                  : language === 'fr'
+                                  ? 'Préparation...'
+                                  : 'Preparing...'
+                                : 'macOS (.dmg)'}
+                            </span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 px-1">
+                          <span className="text-[11.5px] text-[#9B9085]">
+                            {language === 'ar'
+                              ? 'حفظ نسخة احتياطية فورية لبياناتك'
+                              : language === 'fr'
+                              ? 'Exporter une sauvegarde JSON locale'
+                              : 'Export an instant local JSON backup'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleExportDataBackup}
+                            className="min-h-[36px] px-2.5 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:underline"
+                            style={{ color: ctx.tierHex }}
+                          >
+                            <FileDown size={14} strokeWidth={1.8} />
+                            <span>JSON</span>
+                          </button>
+                        </div>
+
+                        {exportedStatus && (
+                          <div className="px-3 py-2 rounded-[10px] bg-emerald-950/50 border border-emerald-500/30 text-[12px] text-emerald-200 flex items-center gap-2">
+                            <CheckCircle2 size={14} strokeWidth={1.8} className="text-emerald-400 shrink-0" />
+                            <span>{exportedStatus}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-
-          {/* Backup Button */}
-          <div className="pt-[var(--s2,8px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
-            <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">
-              {language === 'ar' ? 'هل ترغب في حفظ نسخة احتياطية إضافية؟' : language === 'fr' ? 'Souhaitez-vous une copie de sauvegarde hors-ligne ?' : 'Want an extra offline safety copy?'}
-            </span>
-            <button
-              type="button"
-              onClick={handleExportDataBackup}
-              className="t-btn font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
-            >
-              <FileDown size={16} strokeWidth={1.5} />
-              <span>{language === 'ar' ? 'تحميل نسخة احتياطية JSON' : language === 'fr' ? 'Télécharger une sauvegarde JSON' : 'Download Instant JSON Backup'}</span>
-            </button>
-          </div>
-
-          {exportedStatus && (
-            <div
-              data-sq="ctl"
-              className="p-[var(--s2,8px)] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 t-small flex items-center gap-[var(--icon-text-gap,8px)]"
-            >
-              <CheckCircle2 size={16} strokeWidth={1.5} className="text-emerald-500" />
-              <span>{exportedStatus}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Download Buttons */}
-        <div className="flex flex-col gap-[var(--s3,12px)]">
-          <label className="t-label text-[var(--text-1,#17130F)] dark:text-white">
-            {language === 'ar' ? 'تحميل تطبيق أتريوم المكتبي' : language === 'fr' ? 'Télécharger l\'application de bureau Atrium' : 'Download Atrium Desktop Application'}
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)]">
-            <AtriumButton
-              type="button"
-              variant="primary"
-              size="md"
-              glow
-              icon={<Download size={16} strokeWidth={1.5} />}
-              onClick={() => handleDownload('windows')}
-              disabled={downloadingPlatform !== null}
-            >
-              {downloadingPlatform === 'windows'
-                ? (language === 'ar' ? 'جاري تجهيز مثبت ويندوز...' : language === 'fr' ? 'Préparation de l\'installateur Windows...' : 'Preparing Windows Installer...')
-                : (language === 'ar' ? 'تحميل لنظام ويندوز (.exe)' : language === 'fr' ? 'Télécharger pour Windows (.exe)' : 'Download for Windows (.exe)')}
-            </AtriumButton>
-
-            <AtriumButton
-              type="button"
-              variant="secondary"
-              size="md"
-              icon={<Download size={16} strokeWidth={1.5} />}
-              onClick={() => handleDownload('mac')}
-              disabled={downloadingPlatform !== null}
-            >
-              {downloadingPlatform === 'mac'
-                ? (language === 'ar' ? 'جاري تجهيز حزمة ماك...' : language === 'fr' ? 'Préparation du paquet macOS...' : 'Preparing macOS Package...')
-                : (language === 'ar' ? 'تحميل لنظام ماك (.dmg)' : language === 'fr' ? 'Télécharger pour macOS (.dmg)' : 'Download for macOS (.dmg)')}
-            </AtriumButton>
-          </div>
-        </div>
-
-        {/* Bottom Voucher Prompt */}
-        <div className="flex items-center justify-between pt-[var(--s2,8px)] border-t border-[var(--atr-divider)]">
-          <span className="t-cap text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
-            {language === 'ar' ? 'هل تمتلك قسيمة ترخيص مسبقاً؟' : language === 'fr' ? 'Vous possédez déjà un bon de licence ?' : 'Already purchased an Atrium License Voucher?'}
-          </span>
-          {onOpenVoucherModal && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenVoucherModal();
-              }}
-              className="t-btn font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline flex items-center gap-[var(--btn-sm-gap,6px)] cursor-pointer"
-            >
-              <KeyRound size={16} strokeWidth={1.5} />
-              <span>{language === 'ar' ? 'تفعيل رمز الترخيص' : language === 'fr' ? 'Activer la licence' : 'Redeem License Key'}</span>
-            </button>
-          )}
-        </div>
+        )}
       </div>
-    </Modal>
+    </KineticModalShell>
   );
 };

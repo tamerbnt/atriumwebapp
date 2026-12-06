@@ -852,6 +852,13 @@ html {
   transition: opacity 110ms ease-out;
 }
 
+.atr-sb-rail[data-sb-collapsing="true"],
+.atr-sb-rail-x[data-sb-collapsing="true"] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (pointer: fine) {
   .atr-sb-rail[data-visible="true"],
   .atr-sb-rail-x[data-visible="true"] {
@@ -2709,9 +2716,14 @@ button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([d
 
 [data-atr-liquid][data-sq]:not([data-sq="none"]),
 [data-atr-btn][data-sq]:not([data-sq="none"]),
-button[data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([disabled]),
-[role="button"][data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([data-no-liquid]):not([disabled]) {
+button[data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]),
+[role="button"][data-sq]:not([data-sq="none"]):not(.o):not(.e):not(.r):not([data-no-liquid]) {
   overflow: visible;
+}
+
+.border-0[data-sq]:not([data-sq="none"]),
+.border-none[data-sq]:not([data-sq="none"]) {
+  --sq-b-inset: 0px;
 }
 
 /* Contextual tone mapping */

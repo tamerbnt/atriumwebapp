@@ -76,6 +76,7 @@ import {
   ActiveScreen,
 } from '../../services/store';
 import { BusinessBrandTile } from '../common/BusinessBrandTile';
+import { SidebarMembershipCard } from './SidebarMembershipCard';
 import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
 import { DEFAULT_ATRIUM_BRAND_HEX } from '../../lib/cards';
 import { tasksService } from '../../lib/supabase/services/tasksService';
@@ -216,6 +217,18 @@ const SidebarInner: React.FC<SidebarProps> = ({
   useEffect(() => {
     setClientMenuOpen(false);
   }, [activeScreen]);
+
+  const prevMobileOpenRef = useRef(isOpenMobile);
+  useEffect(() => {
+    if (prevMobileOpenRef.current && !isOpenMobile && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('atrium:sidebar-motion', {
+          detail: { open: false, moving: false, mobileClose: true },
+        })
+      );
+    }
+    prevMobileOpenRef.current = isOpenMobile;
+  }, [isOpenMobile]);
 
   useEffect(() => {
     if (isFocusMode) {
@@ -2758,54 +2771,57 @@ const SidebarInner: React.FC<SidebarProps> = ({
 
   const footerContent = useMemo(
     () => (
-      <button
-        ref={clientSwitcherRef}
-        type="button"
-        data-sq="bar-ctl"
-        data-sq-border="solid"
-        data-guide-target="sidebar-switcher"
-        onClick={() => setClientMenuOpen((prev) => !prev)}
-        aria-haspopup="menu"
-        aria-expanded={clientMenuOpen}
-        aria-label={`${switcherLabel}: ${clientBrandName} · ${clientBranchLabel}`}
-        title={`${clientBrandName} · ${clientBranchLabel}`}
-        className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[8px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8F63] focus-visible:outline-offset-2"
-      >
-        <span data-sb-footer-tile="" className="inline-flex shrink-0">
-          <BusinessBrandTile
-            size="sm"
-            name={clientBrandName}
-            logoUrl={cardBranding.logoUrl || currentBusiness?.logoUrl}
-            accentHex={cardBranding.brandHex || DEFAULT_ATRIUM_BRAND_HEX}
-            logoHasTransparency={cardBranding.logoHasTransparency}
-            className="ring-1 ring-white/15"
-          />
-        </span>
-        <span
-          className="flex-1 min-w-0 flex flex-col"
-          style={{
-            opacity: 'clamp(0, (var(--open, 1) - 0.36) * 2.5, 1)',
-            fontFamily: "var(--font-sidebar, 'Space Grotesk', sans-serif)",
-          }}
+      <>
+        <SidebarMembershipCard />
+        <button
+          ref={clientSwitcherRef}
+          type="button"
+          data-sq="bar-ctl"
+          data-sq-border="solid"
+          data-guide-target="sidebar-switcher"
+          onClick={() => setClientMenuOpen((prev) => !prev)}
+          aria-haspopup="menu"
+          aria-expanded={clientMenuOpen}
+          aria-label={`${switcherLabel}: ${clientBrandName} · ${clientBranchLabel}`}
+          title={`${clientBrandName} · ${clientBranchLabel}`}
+          className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[8px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8F63] focus-visible:outline-offset-2"
         >
-          <span className="text-[13.5px] font-semibold leading-[17px] text-white truncate">
-            {clientBrandName}
+          <span data-sb-footer-tile="" className="inline-flex shrink-0">
+            <BusinessBrandTile
+              size="sm"
+              name={clientBrandName}
+              logoUrl={cardBranding.logoUrl || currentBusiness?.logoUrl}
+              accentHex={cardBranding.brandHex || DEFAULT_ATRIUM_BRAND_HEX}
+              logoHasTransparency={cardBranding.logoHasTransparency}
+              className="ring-1 ring-white/15"
+            />
           </span>
-          <span className="text-[10.5px] font-normal leading-[13px] uppercase tracking-[0.14em] text-[#CFC6BC] truncate">
-            {clientBranchLabel}
+          <span
+            className="flex-1 min-w-0 flex flex-col"
+            style={{
+              opacity: 'clamp(0, (var(--open, 1) - 0.36) * 2.5, 1)',
+              fontFamily: "var(--font-sidebar, 'Space Grotesk', sans-serif)",
+            }}
+          >
+            <span className="text-[13.5px] font-semibold leading-[17px] text-white truncate">
+              {clientBrandName}
+            </span>
+            <span className="text-[10.5px] font-normal leading-[13px] uppercase tracking-[0.14em] text-[#CFC6BC] truncate">
+              {clientBranchLabel}
+            </span>
           </span>
-        </span>
-        <span
-          data-atr-chev=""
-          aria-hidden="true"
-          className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-[6px] text-[#CFC6BC]"
-          style={{
-            opacity: 'clamp(0, (var(--open, 1) - 0.5) * 2.4, 1)',
-          }}
-        >
-          <ChevronUp size={15} strokeWidth={1.8} />
-        </span>
-      </button>
+          <span
+            data-atr-chev=""
+            aria-hidden="true"
+            className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-[6px] text-[#CFC6BC]"
+            style={{
+              opacity: 'clamp(0, (var(--open, 1) - 0.5) * 2.4, 1)',
+            }}
+          >
+            <ChevronUp size={15} strokeWidth={1.8} />
+          </span>
+        </button>
+      </>
     ),
     [
       clientMenuOpen,

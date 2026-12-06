@@ -1,8 +1,8 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,12 +14,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
-      workbox: {
-        importScripts: ['/sw-push.js'],
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-      },
+      includeAssets: ['icons/apple-touch-icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'sw-push.js'],
       manifest: {
         name: 'Atrium ERP & CRM',
         short_name: 'Atrium',
@@ -40,6 +35,10 @@ export default defineConfig({
             type: 'image/png',
           },
         ],
+      },
+      workbox: {
+        importScripts: ['/sw-push.js'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
     }),
   ],

@@ -7,6 +7,7 @@ import {
   openOnboardingAction,
   closeOnboardingAction,
   closeFastSwitchAction,
+  openDesktopUpgradeModalAction,
   closeDesktopUpgradeModalAction,
   toggleTopBarCollapsedAction,
   setTopBarCollapsedAction,
@@ -49,8 +50,12 @@ import {
 } from './utils/rbacEngine';
 import { isPhase2_5Enabled } from './config/featureFlags';
 import { GuidePortalOverlay } from './guide/components/GuidePortalOverlay';
-import { useGuideSnapshot } from './guide/guideStore';
+import { getGuidePersistedCompletion, useGuideSnapshot } from './guide/guideStore';
 import { SHARED_TOUR_STEPS } from './guide/tour/sharedTour';
+import {
+  evaluateAppOpenUpgradeTrigger,
+  resolveMembershipUpgradeContext,
+} from './utils/membershipUpgradeContext';
 
 // Lazy-loaded Onboarding & Global Modals (loaded on-demand only when open)
 const PowerOnboardingScreen = React.lazy(() =>
@@ -297,6 +302,7 @@ export default function App() {
     isDesktopUpgradeModalOpen,
     desktopUpgradeReason,
     hasConcurrencyConflicts,
+    subscription,
   } = useAtriumSelector(
     (s) => ({
       isOnboardingOpen: s.isOnboardingOpen,
@@ -304,6 +310,7 @@ export default function App() {
       isDesktopUpgradeModalOpen: s.isDesktopUpgradeModalOpen,
       desktopUpgradeReason: s.desktopUpgradeReason,
       hasConcurrencyConflicts: (s.concurrencyConflicts?.length || 0) > 0,
+      subscription: s.subscription,
     }),
     shallowEqualObjects
   );
@@ -806,6 +813,98 @@ export default function App() {
       }),
     [canonicalCategory, permissionState, activeScreen]
   );
+
+  // Plan-aware app-open Upgrade Modal orchestrator with First-Run Guide priority gate
+  const hasAutoOpenedUpgradeRef = useRef<boolean>(false);
+  const prevAuthForUpgradeRef = useRef<boolean>(isAuthenticated);
+  const shouldAutoOpenUpgradeForPlan = useMemo(
+    () =>
+      resolveMembershipUpgradeContext({
+        subscription,
+        businesses: [],
+        branches: [],
+        devices: [],
+        staff: [],
+        category: canonicalCategory,
+        reason: 'app_open',
+        language,
+      }).shouldAutoOpenOnLaunch,
+    [subscription, canonicalCategory, language]
+  );
+
+  useEffect(() => {
+    if (prevAuthForUpgradeRef.current && !isAuthenticated) {
+      hasAutoOpenedUpgradeRef.current = false;
+    }
+    prevAuthForUpgradeRef.current = isAuthenticated;
+    if (isDesktopUpgradeModalOpen) {
+      hasAutoOpenedUpgradeRef.current = true;
+      return;
+    }
+
+    const guideCompletion = getGuidePersistedCompletion({
+      accountId,
+      businessId: currentBusinessId,
+      category: canonicalCategory,
+      role: effectiveRole,
+    });
+
+    const decision = evaluateAppOpenUpgradeTrigger({
+      isAuthenticated,
+      isIntroActive,
+      showPowerOnboarding,
+      isOnboardingOpen,
+      hasVerifyParamToken: Boolean(verifyParamToken),
+      hasConcurrencyConflicts,
+      hasOtherOpenModal:
+        isCommandPaletteOpen ||
+        isVoucherModalOpen ||
+        isMemberModalOpen ||
+        isLeadModalOpen ||
+        isFastSwitchOpen ||
+        Boolean(sessionLockState?.isLocked),
+      alreadyAutoOpenedThisLaunch: hasAutoOpenedUpgradeRef.current,
+      guideMode: guideSnap.mode,
+      hasCompletedTourInMemory: guideSnap.hasCompletedTour,
+      isFirstRunDoneOrSkippedInStorage: guideCompletion.isFirstRunDoneOrSkipped,
+      shouldAutoOpenForPlan: shouldAutoOpenUpgradeForPlan,
+    });
+
+    if (decision.action !== 'open') {
+      return;
+    }
+
+    const timerId = window.setTimeout(() => {
+      if (hasAutoOpenedUpgradeRef.current) return;
+      const latest = getGlobalState();
+      if (latest.isDesktopUpgradeModalOpen || !latest.isAuthenticated) return;
+      hasAutoOpenedUpgradeRef.current = true;
+      openDesktopUpgradeModalAction('app_open');
+    }, 320);
+
+    return () => window.clearTimeout(timerId);
+  }, [
+    isAuthenticated,
+    isIntroActive,
+    showPowerOnboarding,
+    isOnboardingOpen,
+    verifyParamToken,
+    hasConcurrencyConflicts,
+    isCommandPaletteOpen,
+    isVoucherModalOpen,
+    isMemberModalOpen,
+    isLeadModalOpen,
+    isFastSwitchOpen,
+    isDesktopUpgradeModalOpen,
+    sessionLockState?.isLocked,
+    accountId,
+    currentBusinessId,
+    canonicalCategory,
+    effectiveRole,
+    guideSnap.mode,
+    guideSnap.hasCompletedTour,
+    shouldAutoOpenUpgradeForPlan,
+  ]);
 
   useEffect(() => {
     if (!isAuthenticated || isRouteAllowed) return;

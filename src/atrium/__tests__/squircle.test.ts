@@ -402,6 +402,37 @@ describe('CSS-mask squircle border overflow regression guard', () => {
     expect(masksSource).toContain('pill-l');
     expect(masksSource).toContain('pill-r');
   });
+
+  it('uses subtractive single-base fill masks and solid outer-bleed corner stroke bands', async () => {
+    const { injectSquircleMaskStyles } = await import('../../utils/squircleMasks');
+    const styleEl: any = { id: '', textContent: '' };
+    const prevDocument = (globalThis as any).document;
+    (globalThis as any).document = {
+      head: { appendChild: () => styleEl },
+      getElementById: () => null,
+      createElement: () => styleEl,
+    };
+    try {
+      injectSquircleMaskStyles(0.65);
+      const css = styleEl.textContent as string;
+      expect(css).toContain('mask-composite:subtract,add,add,add,add;');
+      expect(css).toContain('-webkit-mask-composite:source-out,source-over,source-over,source-over,source-over;');
+      expect(css).toContain('mask-size:100% 100%,min(20px,50%) min(20px,50%)');
+      // Corner stroke bands use solid fill without double-AA open stroke="#000"
+      expect(css).not.toContain('stroke%3D%22%23000%22');
+      // Controls enforce >= 1px border width even on 0.65px HiDPI hairlines
+      const afterRules = css.split('\n').filter((line) => line.includes('::after{mask-image:') || (line.includes('::after{') && line.includes('mask-image:') && line.includes('[data-sq="ctl"]')));
+      expect(afterRules.length).toBeGreaterThan(0);
+      expect(afterRules[0]).toContain('viewBox%3D%220%200%2020%2020%22');
+      expect(afterRules[0]).toContain('calc(100% - 38px)) 1px');
+    } finally {
+      (globalThis as any).document = prevDocument;
+    }
+
+    const indexCss = fs.readFileSync(path.resolve(__dirname, '../../index.css'), 'utf8');
+    expect(indexCss).toContain('.border-0[data-sq]:not([data-sq="none"])');
+    expect(indexCss).not.toMatch(/button\[data-sq\]:not\(\[data-sq="none"\][^}]*:not\(\[disabled\]\)[^}]*overflow:\s*visible;/s);
+  });
 });
 
 

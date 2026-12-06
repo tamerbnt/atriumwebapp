@@ -378,6 +378,7 @@ import {
 } from './seedData';
 
 import { checkQuota, getCategoryTerminology, validateVoucherCode, calculateDaysRemaining, formatMoney } from '../utils/rules';
+import type { DesktopUpgradeReason } from '../utils/membershipUpgradeContext';
 import { numberToWordsFrench, numberToWordsArabic } from '../utils/algerianPtt';
 import {
   ensureLocaleLoadedSync,
@@ -984,7 +985,7 @@ export interface AppState {
   isOnboardingOpen: boolean;
   isFastSwitchOpen: boolean;
   isDesktopUpgradeModalOpen: boolean;
-  desktopUpgradeReason: 'branch_limit' | 'business_limit' | 'general';
+  desktopUpgradeReason: DesktopUpgradeReason;
   isTopBarCollapsed: boolean;
   isTopBarAutoHide: boolean;
   isFocusMode: boolean;
@@ -3882,7 +3883,7 @@ export function closeFastSwitchAction() {
   notify();
 }
 
-export function openDesktopUpgradeModalAction(reason: 'branch_limit' | 'business_limit' | 'general' = 'general') {
+export function openDesktopUpgradeModalAction(reason: DesktopUpgradeReason = 'general') {
   globalState = {
     ...globalState,
     isDesktopUpgradeModalOpen: true,
@@ -14352,6 +14353,7 @@ function createAtriumActions() {
     const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
     const staffQuota = checkQuota((globalState.staff || []).length, plan?.maxStaff || 1);
     if (!staffQuota.isAllowed) {
+      openDesktopUpgradeModal('staff_limit');
       throw new Error(`Staff limit reached for ${plan.name} plan. Upgrade to expand capacity.`);
     }
 
@@ -14533,6 +14535,7 @@ function createAtriumActions() {
     const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
     const deviceQuota = checkQuota((globalState.devices || []).length, plan?.maxDevices || 1);
     if (!deviceQuota.isAllowed) {
+      openDesktopUpgradeModal('device_limit');
       throw new Error(`Device limit reached for ${plan.name} plan.`);
     }
 

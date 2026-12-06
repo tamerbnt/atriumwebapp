@@ -529,6 +529,29 @@
   --sq-stroke: rgba(255, 255, 255, 0.18);
 }
 
+.footerInner :global([data-membership-card-wrap]) {
+  overflow: hidden;
+  max-height: 172px;
+  opacity: clamp(0, (var(--open, 1) - 0.28) * 2.1, 1);
+  transform: translate3d(calc((1 - min(1, max(0, var(--open, 1)))) * -10px), 0, 0);
+  transition: max-height 180ms cubic-bezier(0.22, 1, 0.36, 1), margin-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1), padding-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.root:not([data-open]) .footerInner :global([data-membership-card-wrap]) {
+  max-height: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.root[data-open] .footerInner :global(button[data-membership-card]:hover) {
+  background-color: #14100E;
+  border-color: rgba(251, 248, 245, 0.26);
+}
+
 /* Original floating handle on the panel's leading edge: rides on a transform with zero layout work */
 .edge {
   position: absolute;
@@ -696,4 +719,8 @@
 
 [dir="rtl"] .footerDividerLine {
   transform-origin: 100% 50%;
+}
+
+[dir="rtl"] .footerInner :global([data-membership-card-wrap]) {
+  transform: translate3d(calc((1 - min(1, max(0, var(--open, 1)))) * 10px), 0, 0);
 }

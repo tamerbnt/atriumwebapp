@@ -283,7 +283,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               data-sq="ctl"
               data-sq-border="solid"
               onClick={() => handleFastOwnerLogin('mehdisamih79@gmail.com')}
-              className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-[#2A2420] hover:bg-[#342D28] [--sq-stroke:url(#sq-spec-dark-ctl)] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
+              className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-[#2A2420] hover:bg-[#342D28] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
               title="Instant sign-in without Google OAuth"
             >
               <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)]" />
@@ -463,7 +463,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                         ? 'bg-[#2B2825] text-white/75 hover:bg-[#332F2B] hover:text-white'
                         : btn === '⌫'
                         ? 'bg-[#2B2825] text-white/75 hover:bg-[#332F2B] hover:text-white'
-                        : 'bg-[#22201E] [--sq-stroke:url(#sq-spec-dark-ctl)] text-white hover:bg-[#2B2825] hover:[--sq-stroke:url(#sq-spec-dark-ctl-hover)] active:scale-95'
+                        : 'bg-[#22201E] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white hover:bg-[#2B2825] hover:[--sq-stroke:var(--sq-css-ctl-hover,rgba(255,255,255,0.21))] active:scale-95'
                     }`}
                   >
                     {btn}

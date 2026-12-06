@@ -196,7 +196,7 @@ function buildGeneratorBackdrop(
  * Pure line-native iconic hero motifs matching Atrium Illustration v7 PDF.
  * Every emblem stays recognizable at both 44px compact and 380px modal sizes.
  */
-function buildHeroMotif(
+export function buildHeroMotif(
   spec: EmblemVisualSpec,
   compact: boolean
 ): React.ReactNode {
@@ -1046,7 +1046,7 @@ function buildHeroMotif(
 }
 
 /** Single iconic V6/V7 4-point Amber Star Spark in upper right corner */
-function StarSpark({ cx, cy, size = 14 }: { cx: number; cy: number; size?: number }) {
+export function StarSpark({ cx, cy, size = 14 }: { cx: number; cy: number; size?: number }) {
   const s = size;
   const i = size * 0.22;
   return (

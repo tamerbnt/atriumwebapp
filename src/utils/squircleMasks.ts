@@ -77,28 +77,30 @@ function buildTopLeftCornerCommands(
 function buildFillMaskDecls(radius: number): string {
   const params = computeSquircleParams(1000, 1000, radius, SMOOTHING);
   const p = params.p > 0 ? params.p : radius;
-  const P = Math.ceil(p);
+  const P = Math.max(4, Math.ceil(p));
   const cornerCurve = buildTopLeftCornerCommands(0, p, radius, params);
-  const cornerPath = `M0 ${P}L0 ${f3(p)}${cornerCurve}L${P} 0L${P} ${P}Z`;
+  // Outside corner spandrel cutout (0 strictly everywhere inside the squircle).
+  // Subtracting 4 outer cutouts from a single 100%×100% solid base eliminates
+  // all internal tile edges and compositing seams under hover/click transforms.
+  const cutoutPath = `M0 0L0 ${f3(p)}${cornerCurve}L0 0Z`;
 
   const mkSvg = (transform?: string) =>
     svgToDataUri(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${P} ${P}" preserveAspectRatio="none">${
         transform ? `<g transform="${transform}">` : ''
-      }<path d="${cornerPath}" fill="#000"/>${transform ? '</g>' : ''}</svg>`,
+      }<path d="${cutoutPath}" fill="#000"/>${transform ? '</g>' : ''}</svg>`,
     );
 
+  const base = 'linear-gradient(#000,#000)';
   const tl = mkSvg();
   const tr = mkSvg(`translate(${P},0) scale(-1,1)`);
   const br = mkSvg(`translate(${P},${P}) scale(-1,-1)`);
   const bl = mkSvg(`translate(0,${P}) scale(1,-1)`);
-  const band = 'linear-gradient(#000,#000)';
 
-  const imgs = `${tl},${tr},${br},${bl},${band},${band}`;
-  const pos = '0 0,100% 0,100% 100%,0 100%,center 0,0 center';
-  const overlap = Math.max(0, 2 * P - 1);
+  const imgs = `${base},${tl},${tr},${br},${bl}`;
+  const pos = '0 0,0 0,100% 0,100% 100%,0 100%';
   const cornerSize = `min(${P}px,50%) min(${P}px,50%)`;
-  const sizes = `${cornerSize},${cornerSize},${cornerSize},${cornerSize},max(0px,calc(100% - ${overlap}px)) 100%,100% max(0px,calc(100% - ${overlap}px))`;
+  const sizes = `100% 100%,${cornerSize},${cornerSize},${cornerSize},${cornerSize}`;
 
   return [
     `-webkit-mask-image:${imgs};`,
@@ -109,39 +111,37 @@ function buildFillMaskDecls(radius: number): string {
     `mask-size:${sizes};`,
     '-webkit-mask-repeat:no-repeat;',
     'mask-repeat:no-repeat;',
-    '-webkit-mask-composite:source-over;',
-    'mask-composite:add;',
+    '-webkit-mask-composite:source-out,source-over,source-over,source-over,source-over;',
+    'mask-composite:subtract,add,add,add,add;',
   ].join('');
 }
 
 function buildCapMaskDecls(radius: number, side: 'left' | 'right'): string {
   const params = computeSquircleParams(1000, 1000, radius, SMOOTHING);
   const p = params.p > 0 ? params.p : radius;
-  const P = Math.ceil(p);
+  const P = Math.max(4, Math.ceil(p));
   const cornerCurve = buildTopLeftCornerCommands(0, p, radius, params);
-  const cornerPath = `M0 ${P}L0 ${f3(p)}${cornerCurve}L${P} 0L${P} ${P}Z`;
+  const cutoutPath = `M0 0L0 ${f3(p)}${cornerCurve}L0 0Z`;
 
   const mkSvg = (transform?: string) =>
     svgToDataUri(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${P} ${P}" preserveAspectRatio="none">${
         transform ? `<g transform="${transform}">` : ''
-      }<path d="${cornerPath}" fill="#000"/>${transform ? '</g>' : ''}</svg>`,
+      }<path d="${cutoutPath}" fill="#000"/>${transform ? '</g>' : ''}</svg>`,
     );
 
-  const band = 'linear-gradient(#000,#000)';
-  const cornerSpan = `${P}px ${P}px`;
-  const vOverlap = Math.max(0, 2 * P - 2);
-  const hOverlap = Math.max(0, P - 1);
+  const base = 'linear-gradient(#000,#000)';
+  const cornerSize = `min(${P}px,50%) min(${P}px,50%)`;
 
   const imgs =
     side === 'left'
-      ? `${mkSvg()},${mkSvg(`translate(0,${P}) scale(1,-1)`)},${band},${band}`
-      : `${mkSvg(`translate(${P},0) scale(-1,1)`)},${mkSvg(`translate(${P},${P}) scale(-1,-1)`)},${band},${band}`;
+      ? `${base},${mkSvg()},${mkSvg(`translate(0,${P}) scale(1,-1)`)}`
+      : `${base},${mkSvg(`translate(${P},0) scale(-1,1)`)},${mkSvg(`translate(${P},${P}) scale(-1,-1)`)}`;
   const pos =
     side === 'left'
-      ? '0 0,0 100%,0 center,100% 0'
-      : '100% 0,100% 100%,100% center,0 0';
-  const sizes = `${cornerSpan},${cornerSpan},${P}px max(0px,calc(100% - ${vOverlap}px)),max(0px,calc(100% - ${hOverlap}px)) 100%`;
+      ? '0 0,0 0,0 100%'
+      : '0 0,100% 0,100% 100%';
+  const sizes = `100% 100%,${cornerSize},${cornerSize}`;
 
   return [
     `-webkit-mask-image:${imgs};`,
@@ -152,27 +152,31 @@ function buildCapMaskDecls(radius: number, side: 'left' | 'right'): string {
     `mask-size:${sizes};`,
     '-webkit-mask-repeat:no-repeat;',
     'mask-repeat:no-repeat;',
-    '-webkit-mask-composite:source-over;',
-    'mask-composite:add;',
+    '-webkit-mask-composite:source-out,source-over,source-over;',
+    'mask-composite:subtract,add,add;',
   ].join('');
 }
 
 function buildStrokeMaskDecls(radius: number, strokeWidth: number): string {
   const sw = Math.max(0.5, strokeWidth);
-  const inset = sw * 0.5;
-  const ir = Math.max(0.5, radius - inset);
-  const params = computeSquircleParams(1000, 1000, ir, SMOOTHING);
-  const p = params.p > 0 ? params.p : ir;
-  const span = inset + p;
-  const P = Math.max(4, Math.ceil(span));
-  const curve = buildTopLeftCornerCommands(inset, span, ir, params);
-  const strokePath = `M${f3(inset)} ${P}L${f3(inset)} ${f3(span)}${curve}L${P} ${f3(inset)}`;
+  const outerParams = computeSquircleParams(1000, 1000, radius, SMOOTHING);
+  const fp = outerParams.p > 0 ? outerParams.p : radius;
+  const ir = Math.max(0.5, radius - sw);
+  const innerParams = computeSquircleParams(1000, 1000, ir, SMOOTHING);
+  const ip = innerParams.p > 0 ? innerParams.p : ir;
+  // Match fill P so corner tiles meet straight bars at the exact same coordinate and scale identically
+  const P = Math.max(4, Math.ceil(Math.max(fp, sw + ip)));
+  const innerCurve = buildTopLeftCornerCommands(sw, sw + ip, ir, innerParams);
+  // Solidly fill out to (0,0)/(P,0)/(0,P) and trace only the inner squircle contour at inset=sw:
+  // the host's fill mask clips the outer edge cleanly once, preventing double anti-aliasing
+  // from dimming curved corners relative to straight horizontal/vertical border bars.
+  const cornerBandPath = `M${f3(sw)} ${P}L${f3(sw)} ${f3(sw + ip)}${innerCurve}L${P} ${f3(sw)}L${P} 0L0 0L0 ${P}Z`;
 
   const mkSvg = (transform?: string) =>
     svgToDataUri(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${P} ${P}" preserveAspectRatio="none">${
         transform ? `<g transform="${transform}">` : ''
-      }<path d="${strokePath}" fill="none" stroke="#000" stroke-width="${f3(sw)}" stroke-linecap="butt"/>${
+      }<path d="${cornerBandPath}" fill="#000"/>${
         transform ? '</g>' : ''
       }</svg>`,
     );
@@ -185,7 +189,7 @@ function buildStrokeMaskDecls(radius: number, strokeWidth: number): string {
 
   const imgs = `${tl},${tr},${br},${bl},${line},${line},${line},${line}`;
   const pos = '0 0,100% 0,100% 100%,0 100%,center 0,center 100%,0 center,100% center';
-  const overlap = Math.max(0, 2 * P - 2);
+  const overlap = Math.max(0, 2 * P - (sw < 1 ? 1 : 2));
   const cornerSize = `min(${P}px,50%) min(${P}px,50%)`;
   const hBar = `max(0px,calc(100% - ${overlap}px)) ${f3(sw)}px`;
   const vBar = `${f3(sw)}px max(0px,calc(100% - ${overlap}px))`;
@@ -231,6 +235,8 @@ function defaultStrokeForToken(token: string): string {
   return 'var(--sq-css-ctl, var(--sq-stroke-ctl, rgba(23, 19, 15, 0.065)))';
 }
 
+const CONTROL_STROKE_TOKENS = new Set(['ctl', 'ctl-sm', 'bar-ctl', 'check']);
+
 function buildMaskStylesheet(hairlinePx: number): string {
   const rules: string[] = [];
 
@@ -244,12 +250,14 @@ function buildMaskStylesheet(hairlinePx: number): string {
     `${allAfterSelectors}{content:"";position:absolute;inset:var(--sq-b-inset,0px);pointer-events:none;z-index:2;border-radius:inherit;transition:background-color 160ms ease,opacity 160ms ease;}`,
   );
 
-  // Per-preset fill clip mask + hairline / 1.5px / 2px stroke masks + default stroke colors
+  // Per-preset fill clip mask + hairline / 1px / 1.5px / 2px stroke masks + default stroke colors
   for (const spec of MASK_PRESETS) {
     const hostSel = getSelectorForPreset(spec);
     const afterSel = getSelectorForPreset(spec, '::after');
+    const isControlPreset = spec.tokens.some((t) => CONTROL_STROKE_TOKENS.has(t));
+    const baseStrokePx = isControlPreset ? Math.max(1, hairlinePx) : hairlinePx;
     rules.push(`${hostSel}{${buildFillMaskDecls(spec.radius)}}`);
-    rules.push(`${afterSel}{${buildStrokeMaskDecls(spec.radius, hairlinePx)}}`);
+    rules.push(`${afterSel}{${buildStrokeMaskDecls(spec.radius, baseStrokePx)}}`);
 
     // 1.5px and 2px width overrides + :focus-visible
     const sel15 = spec.scopedSelector

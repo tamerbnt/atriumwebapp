@@ -44,9 +44,23 @@ export class SidebarBody implements Body {
       this.snap();
       this.render();
       this.onSleep();
+      if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('atrium:sidebar-motion', {
+            detail: { root: this.root, open: v, moving: false },
+          })
+        );
+      }
     } else {
       this.root.setAttribute('data-sb-moving', '');
       wake(this);
+      if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('atrium:sidebar-motion', {
+            detail: { root: this.root, open: v, moving: true },
+          })
+        );
+      }
     }
   }
   onWake(): void {
@@ -54,6 +68,13 @@ export class SidebarBody implements Body {
   }
   onSleep(): void {
     this.root.removeAttribute('data-sb-moving');
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('atrium:sidebar-motion', {
+          detail: { root: this.root, open: this.target === 1, moving: false },
+        })
+      );
+    }
   }
   step(dt: number): void {
     this.open.t = this.target;
