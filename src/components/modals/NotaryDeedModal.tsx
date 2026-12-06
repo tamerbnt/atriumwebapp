@@ -8,8 +8,10 @@ import {
   AlertCircle,
   Coins,
 } from 'lucide-react';
-import { shallowEqualObjects, useAtriumSelector, resolveActiveScopeOrFail, showToast } from '../../services/store';
+import { shallowEqualObjects, useAtriumSelector, useAtriumActions, resolveActiveScopeOrFail, showToast } from '../../services/store';
 import { requireActorStaffId } from '../../lib/supabase/tenantContext';
+import { FiscalDateWarningBanner } from '../common/governance/FiscalDateWarningBanner';
+import { useBusinessNumberingSeries } from '../../hooks/useOrganizationGovernance';
 import { Modal } from '../ui/Modal';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LabelInput } from '../ui/LabelInput';
@@ -37,6 +39,9 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
   );
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const { allocateDocumentNumber } = useAtriumActions();
+  const { previewFor } = useBusinessNumberingSeries();
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const [actType, setActType] = useState<NotaryDeed['actType']>('vente_immobiliere');
   const [titleFr, setTitleFr] = useState('');
@@ -80,7 +85,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
     return calculateNotaryDecret08243(actType, transactionValueDzd);
   }, [actType, transactionValueDzd]);
 
-  const repertoireNumber = `2026/${String(nextIndex).padStart(5, '0')}`;
+  const repertoireNumber = previewFor('legal_deed', todayIso) || `2026/${String(nextIndex).padStart(5, '0')}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +100,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
       return;
     }
     const actorStaffId = requireActorStaffId(scope.staffId);
+    const allocatedDeedNumber = allocateDocumentNumber('legal_deed', todayIso, 'ACT').formattedNumber;
 
     const deed: NotaryDeed = {
       id: `deed_${Date.now()}`,
@@ -102,7 +108,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
       businessId: scope.businessId || 'biz_legal',
       branchId: scope.branchId,
       staffId: actorStaffId,
-      repertoireNumber,
+      repertoireNumber: allocatedDeedNumber,
       repertoireIndex: nextIndex,
       actType,
       title: titleFr,
@@ -147,6 +153,7 @@ export const NotaryDeedModal: React.FC<NotaryDeedModalProps> = ({
       maxWidth="xl"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--s4,16px)]">
+        <FiscalDateWarningBanner dateIso={todayIso} compact />
         {/* Repertoire Badge & Notice */}
         <div
           data-sq="card"

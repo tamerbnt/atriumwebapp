@@ -25,6 +25,7 @@ import { t as i18nT } from '../../../utils/i18n';
 import { useTranslation } from '../../../utils/useTranslation';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { LabelInput } from '../../ui/LabelInput';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
@@ -1045,6 +1046,13 @@ export const VenueFinanceView: React.FC = () => {
                 tone="neutral"
                 onClick={() => void handleOpenDepositReceipt(dep)}
               />
+
+              <EntityAttachmentsPod
+                entityType="rental_booking"
+                entityId={dep.bookingId || dep.id}
+                entityLabel={dep.renterName}
+                compact
+              />
             </div>
           );
         }}
@@ -1154,6 +1162,7 @@ export const VenueFinanceView: React.FC = () => {
         onClose={() => setDepositPrintPage(null)}
         language={language}
         format="a4"
+        docTypeKey="rental_deposit"
         title={depositPrintPage?.title || (isAr ? 'وصل الضمان' : 'Reçu Caution')}
         subtitle={depositPrintPage?.subtitle}
         pages={depositPrintPage ? [depositPrintPage] : []}

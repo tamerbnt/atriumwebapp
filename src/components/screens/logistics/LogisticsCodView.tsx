@@ -1648,6 +1648,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         onClose={() => setReceiptShipment(null)}
         language={language}
         format="80mm"
+        docTypeKey="log_cod"
         title={isAr ? 'وصل تحويل مستحقات التاجر COD' : 'Bordereau de Reversement COD'}
         subtitle={receiptShipment ? `${receiptShipment.trackingCode} · ${receiptShipment.merchantName || receiptShipment.recipientName}` : undefined}
         pages={

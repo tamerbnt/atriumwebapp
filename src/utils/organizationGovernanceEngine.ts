@@ -18,6 +18,9 @@ import type {
 
 export interface CategoryGovernanceBlueprint {
   category: BusinessCategory;
+  labelEn: string;
+  labelFr: string;
+  labelAr: string;
   defaultProfileType: BusinessProfileType;
   defaultTaxRegime: BusinessTaxRegime;
   recommendedLegalIds: PrintTemplateLegalIdKey[];
@@ -49,6 +52,9 @@ export interface CategoryGovernanceBlueprint {
 export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGovernanceBlueprint> = {
   membership_session: {
     category: 'membership_session',
+    labelEn: 'Gym & Fitness',
+    labelFr: 'Salle de Sport & Fitness',
+    labelAr: 'قاعة رياضة ولياقة',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'license', 'ccp'],
@@ -66,6 +72,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   appointment_service: {
     category: 'appointment_service',
+    labelEn: 'Salon & Beauty',
+    labelFr: 'Salon de Coiffure & Esthétique',
+    labelAr: 'صالون حلاقة وتجميل',
     defaultProfileType: 'auto_entrepreneur',
     defaultTaxRegime: 'ifu',
     recommendedLegalIds: ['ifu', 'nin', 'license', 'rc', 'ccp'],
@@ -82,6 +91,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   pos_inventory: {
     category: 'pos_inventory',
+    labelEn: 'POS & Retail',
+    labelFr: 'Boutique & Point de Vente',
+    labelAr: 'متجر ونقطة بيع',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'capital', 'rib'],
@@ -99,6 +111,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   project_milestone: {
     category: 'project_milestone',
+    labelEn: 'Projects & Agency',
+    labelFr: 'Agence & Projets',
+    labelAr: 'وكالة ومشاريع',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'capital', 'rib'],
@@ -116,6 +131,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   rental_booking: {
     category: 'rental_booking',
+    labelEn: 'Rentals & Venues',
+    labelFr: 'Location & Espaces',
+    labelAr: 'كراء وتأجير الفضاءات',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'license', 'rib'],
@@ -133,6 +151,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   education_cohort: {
     category: 'education_cohort',
+    labelEn: 'Education & Training',
+    labelFr: 'École & Formation',
+    labelAr: 'مدرسة ومعهد تكوين',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'exonere',
     recommendedLegalIds: ['rc', 'nif', 'ai', 'license', 'ccp', 'rib'],
@@ -150,6 +171,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   freelance_solo: {
     category: 'freelance_solo',
+    labelEn: 'Freelance & Solo',
+    labelFr: 'Freelance & Indépendant',
+    labelAr: 'عمل حر ومستقل',
     defaultProfileType: 'auto_entrepreneur',
     defaultTaxRegime: 'ifu',
     recommendedLegalIds: ['ifu', 'nin', 'license', 'ccp', 'rib'],
@@ -167,6 +191,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   trading_commercial: {
     category: 'trading_commercial',
+    labelEn: 'Trading & Wholesale',
+    labelFr: 'Négoce & Distribution Gros',
+    labelAr: 'تجارة الجملة والتوزيع',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'capital', 'immatriculation', 'rib'],
@@ -183,6 +210,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   medical_clinic: {
     category: 'medical_clinic',
+    labelEn: 'Medical Clinic',
+    labelFr: 'Cabinet Médical & Santé',
+    labelAr: 'عيادة طبية وصحية',
     defaultProfileType: 'profession_liberale',
     defaultTaxRegime: 'exonere',
     recommendedLegalIds: ['license', 'nif', 'ai', 'nin', 'ccp'],
@@ -202,6 +232,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   auto_garage: {
     category: 'auto_garage',
+    labelEn: 'Auto Garage',
+    labelFr: 'Garage Automobile & Flottes',
+    labelAr: 'ورشة ميكانيك وسيارات',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'license', 'rib'],
@@ -219,6 +252,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   real_estate: {
     category: 'real_estate',
+    labelEn: 'Real Estate Agency',
+    labelFr: 'Agence Immobilière',
+    labelAr: 'وكالة عقارية',
     defaultProfileType: 'profession_liberale',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'ai', 'license', 'ccp', 'rib'],
@@ -238,6 +274,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   manufacturing_production: {
     category: 'manufacturing_production',
+    labelEn: 'Manufacturing & Production',
+    labelFr: 'Atelier & Production Industrielle',
+    labelAr: 'تصنيع وإنتاج صناعي',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'capital', 'immatriculation', 'rib'],
@@ -256,6 +295,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   legal_accounting: {
     category: 'legal_accounting',
+    labelEn: 'Legal & Accounting',
+    labelFr: 'Cabinet Juridique, Notaire & Comptable',
+    labelAr: 'مكتب محاماة وتوثيق ومحاسبة',
     defaultProfileType: 'profession_liberale',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['license', 'nif', 'ai', 'nin', 'ccp', 'rib'],
@@ -273,6 +315,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   logistics_delivery: {
     category: 'logistics_delivery',
+    labelEn: 'Logistics & Delivery',
+    labelFr: 'Logistique, Livraison & Fret',
+    labelAr: 'لوجستيك ونقل وتوصيل',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'license', 'rib'],
@@ -292,6 +337,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   construction_contractor: {
     category: 'construction_contractor',
+    labelEn: 'Construction & BTP',
+    labelFr: 'Entreprise BTP & Chantiers',
+    labelAr: 'مقاولات وبناء وأشغال عمومية',
     defaultProfileType: 'entreprise',
     defaultTaxRegime: 'reel',
     recommendedLegalIds: ['rc', 'nif', 'nis', 'ai', 'capital', 'license', 'rib'],
@@ -310,6 +358,9 @@ export const CATEGORY_GOVERNANCE_BLUEPRINTS: Record<BusinessCategory, CategoryGo
   },
   agriculture_farming: {
     category: 'agriculture_farming',
+    labelEn: 'Agriculture & Farming',
+    labelFr: 'Exploitation Agricole & Élevage',
+    labelAr: 'مستثمرة فلاحية وتربية المواشي',
     defaultProfileType: 'exploitation_agricole',
     defaultTaxRegime: 'exonere',
     recommendedLegalIds: ['license', 'ifu', 'nin', 'ccp'],
@@ -832,8 +883,8 @@ export function buildPlatformDefaultTemplates(params: {
     visibleLegalIds: blueprint.recommendedLegalIds,
     visibleColumns: defaultCols,
     watermarkText: '',
-    signatureLeftLabel: lang === 'ar' ? 'الختم والإمضاء' : lang === 'en' ? 'Authorized Stamp & Signature' : 'Cachet & Signature',
-    signatureRightLabel: lang === 'ar' ? 'إمضاء الزبون' : lang === 'en' ? 'Client Acceptance' : 'Bon pour accord / Réception',
+    signatureLeftLabel: lang === 'ar' ? 'العميل / المستلم' : lang === 'en' ? 'Client Acceptance' : 'Bon pour accord / Visa Client',
+    signatureRightLabel: lang === 'ar' ? 'الختم والتوقيع' : lang === 'en' ? 'Stamp & Signature' : 'Cachet & Signature',
     version: 1,
     createdAt: nowIso,
     updatedAt: nowIso,
@@ -872,8 +923,8 @@ export function buildPlatformDefaultTemplates(params: {
     visibleLegalIds: blueprint.recommendedLegalIds,
     visibleColumns: defaultCols,
     watermarkText: '',
-    signatureLeftLabel: lang === 'ar' ? 'الختم والإمضاء' : lang === 'en' ? 'Authorized Stamp & Signature' : 'Cachet & Signature',
-    signatureRightLabel: lang === 'ar' ? 'إمضاء المعني' : lang === 'en' ? 'Recipient Signature' : 'Signature destinataire',
+    signatureLeftLabel: lang === 'ar' ? 'إمضاء المعني' : lang === 'en' ? 'Recipient Signature' : 'Signature destinataire',
+    signatureRightLabel: lang === 'ar' ? 'الختم والتوقيع' : lang === 'en' ? 'Stamp & Signature' : 'Cachet & Signature',
     version: 1,
     createdAt: nowIso,
     updatedAt: nowIso,

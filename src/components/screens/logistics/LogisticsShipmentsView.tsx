@@ -30,6 +30,7 @@ import { LogisticsTrackingDrawer } from './LogisticsTrackingDrawer';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { StopDeskHandoverModal } from './StopDeskHandoverModal';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { resolveBatchSelection, formatBatchSelectionWarning } from '../../../utils/step5Actions';
@@ -1151,6 +1152,15 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                     showToast(isAr ? 'تم حفظ تعليمات التسليم' : 'Consignes de livraison enregistrées', 'success');
                   }}
                   placeholder={isAr ? 'أدخل تعليمات التوصيل...' : "Précisions d'accès, créneau de livraison..."}
+                />
+              </InspectorSection>
+
+              <InspectorSection index={3} title={isAr ? 'المرفقات وإثبات التسليم' : 'Pièces Jointes & Preuves'}>
+                <EntityAttachmentsPod
+                  entityType="logistics_shipment"
+                  entityId={s.id}
+                  entityLabel={s.trackingCode}
+                  compact
                 />
               </InspectorSection>
             </>

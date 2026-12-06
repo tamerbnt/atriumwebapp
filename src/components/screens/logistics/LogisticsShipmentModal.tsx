@@ -3,10 +3,12 @@ import { Package, X, AlertCircle } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import { LogisticsShipment } from '../../../types';
 import {
@@ -23,7 +25,6 @@ import {
 } from '../../../utils/logisticsDepth';
 import { isSupabaseConfigured, logisticsService, referenceDataService } from '../../../lib/supabase';
 import type { WilayaReferenceRow } from '../../../lib/supabase/services/referenceDataService';
-import { nextLogisticsSequentialCode } from './logisticsData';
 import { formatMoney } from '../../../utils/rules';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -72,6 +73,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const { allocateDocumentNumber } = useAtriumActions();
 
   const [merchantName, setMerchantName] = useState(shipmentToEdit?.merchantName || '');
   const [recipientName, setRecipientName] = useState(shipmentToEdit?.recipientName || '');
@@ -216,7 +218,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
 
     const trackingCode = shipmentToEdit
       ? shipmentToEdit.trackingCode
-      : nextLogisticsSequentialCode('log_parcel', 'ATR-EXP', 5);
+      : allocateDocumentNumber('log_parcel', new Date().toISOString().slice(0, 10), 'ATR').formattedNumber;
     const seqDigits = parseInt(trackingCode.replace(/\D/g, '').slice(-4) || '1', 10) || 1;
     const rackLetter = String.fromCharCode(65 + (seqDigits % 4));
     const rackSlot = String((seqDigits % 20) + 1).padStart(2, '0');
@@ -313,6 +315,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 space-y-4 pr-1">
+          <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {/* Shipper & Delivery Type */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
             <LabelInput

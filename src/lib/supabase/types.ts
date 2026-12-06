@@ -161,6 +161,7 @@ export interface Database {
           display_name: string | null;
           address: string | null;
           phone: string | null;
+          email?: string | null;
           logo_url: string | null;
           is_active: boolean;
           version?: number;
@@ -175,6 +176,7 @@ export interface Database {
           display_name?: string | null;
           address?: string | null;
           phone?: string | null;
+          email?: string | null;
           logo_url?: string | null;
           is_active?: boolean;
           version?: number;
@@ -1869,6 +1871,10 @@ export interface Database {
           fiscal_ids: Json;
           onboarding_context: Json;
           category_settings: Json;
+          fiscal_calendar?: Json;
+          numbering_series?: Json;
+          default_template_ids?: Json;
+          currency_locked?: boolean;
           setup_state: Json;
           is_active: boolean;
           neg_variance_pin_threshold_centimes: number;
@@ -1892,6 +1898,10 @@ export interface Database {
           fiscal_ids?: Json;
           onboarding_context?: Json;
           category_settings?: Json;
+          fiscal_calendar?: Json;
+          numbering_series?: Json;
+          default_template_ids?: Json;
+          currency_locked?: boolean;
           setup_state?: Json;
           is_active?: boolean;
           neg_variance_pin_threshold_centimes?: number;

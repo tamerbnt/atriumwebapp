@@ -9,6 +9,7 @@ import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
+import { FiscalDateWarningBanner } from '../governance/FiscalDateWarningBanner';
 
 interface UnifiedPaymentModalProps {
   isOpen: boolean;
@@ -164,6 +165,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
               required
             />
           </div>
+          <FiscalDateWarningBanner dateIso={paymentDate} compact />
 
           <LabelSelect
             label={isAr ? 'طريقة الدفع *' : isEn ? 'Payment Method *' : 'Mode de règlement *'}

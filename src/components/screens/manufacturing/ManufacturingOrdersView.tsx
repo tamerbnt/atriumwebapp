@@ -49,6 +49,9 @@ import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCameraScannerModal';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { WmsBarcodePrintModal, type BarcodeLabelTarget } from '../../common/wms/WmsBarcodePrintModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
 import {
   buildVerificationUrl,
@@ -107,6 +110,17 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
   const { retryCloudSync } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
+  const mfgTemplate = useResolvedPrintTemplate('mfg_of', 'vertical_doc');
+  const mfgLegalLines = useMemo(
+    () =>
+      formatLegalIdsSummaryLines(
+        currentBusinessConfig?.fiscalProfile,
+        mfgTemplate.visibleLegalIds,
+        currentBusiness?.category,
+        language
+      ),
+    [currentBusinessConfig?.fiscalProfile, mfgTemplate.visibleLegalIds, currentBusiness?.category, language]
+  );
 
   const {
     orders,
@@ -1283,6 +1297,12 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
                     </Button>
                   </div>
                 </div>
+                <EntityAttachmentsPod
+                  entityType="mfg_order"
+                  entityId={ord.id}
+                  entityLabel={ord.orderNumber}
+                  compact
+                />
               </div>
             )}
 
@@ -1614,23 +1634,22 @@ export const ManufacturingOrdersView: React.FC<any> = () => {
               </div>
             </div>
             <div className="printable-document print-format-a4 p-6 rounded-[var(--r-card,16px)] bg-white border-2 border-dashed border-black/[0.18] text-black space-y-5 shadow-xs font-sans">
-              <div className="flex justify-between items-start border-b border-black/[0.12] pb-4">
+              <div className="flex justify-between items-start border-b pb-4" style={{ borderColor: mfgTemplate.accentColor || 'rgba(0,0,0,0.12)' }}>
                 <div>
                   <div className="font-semibold t-pod text-black">
                     {currentBusiness?.name || currentBranch?.name || ''}
                   </div>
-                  {(currentBranch?.address || currentBusinessConfig?.fiscalProfile?.nif || currentBusinessConfig?.fiscalProfile?.rc) && (
+                  {(currentBranch?.address || mfgLegalLines.length > 0) && (
                     <div className="t-small text-black/55 font-medium">
                       {[
                         currentBranch?.address || '',
-                        currentBusinessConfig?.fiscalProfile?.nif ? `NIF: ${currentBusinessConfig.fiscalProfile.nif}` : '',
-                        currentBusinessConfig?.fiscalProfile?.rc ? `RC: ${currentBusinessConfig.fiscalProfile.rc}` : '',
+                        ...mfgLegalLines.map((l) => `${l.label}: ${l.value}`),
                       ]
                         .filter(Boolean)
                         .join(' • ')}
                     </div>
                   )}
-                  <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] mt-1">
+                  <div className="t-small font-semibold mt-1" style={{ color: mfgTemplate.accentColor || '#BF431F' }}>
                     FICHE SUIVEUSE DE PRODUCTION • ORDRE DE FABRICATION
                   </div>
                 </div>

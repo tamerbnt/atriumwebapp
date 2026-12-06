@@ -8,6 +8,8 @@ import {
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { AgriMilkingRecord, AgriDairyCow } from '../../../types';
 import { Button } from '@/atrium/core';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
@@ -39,6 +41,13 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	    currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
 	  }),
 	  shallowEqualObjects
+	);
+	const template = useResolvedPrintTemplate("agri_onil", "vertical_doc");
+	const legalLines = formatLegalIdsSummaryLines(
+		currentBusinessConfig?.fiscalProfile,
+		template.visibleLegalIds,
+		currentBusiness?.category,
+		language as "fr" | "en" | "ar"
 	);
 	const isAr = language === "ar";
 	const [signedToken, setSignedToken] = useState("");
@@ -141,10 +150,9 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 <div className="space-y-2">
 <span className="font-semibold text-black block t-small">Identification de l'Exploitation (Éleveur)</span>
 <p className="font-semibold text-black t-label">{currentBusiness?.name || currentBranch?.name || ""}</p>
-{currentBusinessConfig?.fiscalProfile?.licenseNumber && (
-<p className="text-black/75">
-{"Carte Fellah N°: "}
-<span className="tabular-nums font-semibold">{currentBusinessConfig.fiscalProfile.licenseNumber}</span>
+{legalLines.length > 0 && (
+<p className="text-black/75 tabular-nums">
+{legalLines.map((l) => `${l.label}: ${l.value}`).join(" · ")}
 </p>
 )}
 {currentBranch?.address && (

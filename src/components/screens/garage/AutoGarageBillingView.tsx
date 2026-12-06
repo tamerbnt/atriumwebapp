@@ -424,6 +424,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
     let partyId = orderToSettle.clientCrmPartyId || '';
     let unifiedDocId = orderToSettle.unifiedDocumentId || '';
     let postedJournalEntryId = orderToSettle.journalEntryId || '';
+    const todayIso = new Date().toISOString().slice(0, 10);
 
     try {
       const partyResult = ensurePartyForEntity({
@@ -1954,7 +1955,12 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         ariaLabel={retainedPrintInvoice?.invoiceNumber || 'Invoice Preview'}
       >
         {retainedPrintInvoice && (() => {
-          const legalLines = formatLegalIdsSummaryLines(currentBusinessConfig);
+          const legalLines = formatLegalIdsSummaryLines(
+            currentBusinessConfig?.fiscalProfile,
+            garagePrintTemplate.visibleLegalIds,
+            currentBusiness?.category || 'auto_garage',
+            language as 'fr' | 'en' | 'ar'
+          );
           return (
           <div className="printable-document print-format-a4 relative bg-white rounded-[var(--r-panel,28px)] w-full p-8 shadow-2xl border border-black/[0.14] text-black space-y-6 max-h-[90vh] overflow-y-auto">
             {garagePrintTemplate.watermarkText && (
@@ -1973,10 +1979,10 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 </p>
                 <div className="t-cap text-black/55 tabular-nums mt-1 space-x-2">
                   {legalLines.length > 0 ? (
-                    legalLines.map((line, idx) => (
-                      <React.Fragment key={line}>
+                    legalLines.map((item, idx) => (
+                      <React.Fragment key={item.key}>
                         {idx > 0 && <span>·</span>}
-                        <span>{line}</span>
+                        <span>{item.label}: {item.value}</span>
                       </React.Fragment>
                     ))
                   ) : (

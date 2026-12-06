@@ -347,7 +347,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
     void tasksTick;
     if (!currentBusinessId) return 0;
     return resolveUserCurrentTasks({
-      accountId: currentBusiness?.accountId || accountId || 'acc_01',
+      accountId: currentBusiness?.accountId || accountId || '',
       businessId: currentBusinessId,
       branchId: currentBranchId,
       category: currentBusiness?.category || topBarCategory,

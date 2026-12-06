@@ -3,13 +3,14 @@ import { CheckCircle2, AlertTriangle, Printer, X, ShieldCheck } from 'lucide-rea
 import {
   showToast,
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { CourierCashDischarge, LogisticsManifest } from '../../../types';
 import { computeCourierDischargeWithVariance } from '../../../utils/logisticsDepth';
 import { dzdToCentimes } from '../../../utils/money';
 import { logisticsService } from '../../../lib/supabase';
-import { nextLogisticsSequentialCode } from './logisticsData';
 import { formatMoney } from '../../../utils/rules';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -37,6 +38,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const { allocateDocumentNumber } = useAtriumActions();
   const manifest = useRetainedModalValue(isOpen ? rawManifest : null);
 
   const [n2000, setN2000] = useState(0);
@@ -115,7 +117,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
     }
 
     if (!manifest) return;
-    const dischargeNumber = nextLogisticsSequentialCode('log_discharge', 'DECH', 4);
+    const dischargeNumber = allocateDocumentNumber('log_discharge', new Date().toISOString().slice(0, 10), 'DCH').formattedNumber;
     const discharge: CourierCashDischarge = {
       id: `dech_${Date.now()}`,
       accountId: manifest.accountId,
@@ -209,6 +211,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
 
         {/* Content */}
         <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 space-y-4 pr-1">
+          <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {/* Summary Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]">

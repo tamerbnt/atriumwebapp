@@ -67,7 +67,7 @@ import type {
 } from '../../components/screens/garage/garageData';
 import { canAccessRoute, type RolePermissionState } from '../routePermissions';
 import { getEffectiveUserRole, normalizeBusinessCategory } from '../staffRules';
-import { getLocalStorageItem } from '../../config/localStorageRegistry';
+import { getLocalStorageItem, setLocalStorageItem } from '../../config/localStorageRegistry';
 import { registerSearchCacheReset } from './searchCacheRegistry';
 import { expandSearchTokens } from './searchDictionaries';
 import {
@@ -95,7 +95,7 @@ import type {
 const SYNC_THRESHOLD = 1500;
 const CHUNK_SIZE = 500;
 const MAX_RECENTS_PER_BUSINESS = 6;
-const RECENT_STORAGE_PREFIX = 'atrium_search_recents_v1_';
+const RECENT_STORAGE_KEY = 'atrium_search_recents_v1';
 
 interface CacheStamp {
   businessId: string;
@@ -2135,22 +2135,28 @@ export function ensureEnterpriseSearchIndex(
   return nextState;
 }
 
-function readRecentsForBusiness(businessId: string): RecentSearchEntry[] {
-  const cached = memoryRecentsByBusiness.get(businessId);
-  if (cached) return cached;
+function readAllRecentsMap(): Record<string, RecentSearchEntry[]> {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(`${RECENT_STORAGE_PREFIX}${businessId}`);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          memoryRecentsByBusiness.set(businessId, parsed);
-          return parsed;
-        }
-      }
+    const raw = getLocalStorageItem(RECENT_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, RecentSearchEntry[]>;
     }
   } catch {
     // ignore storage read errors
+  }
+  return {};
+}
+
+function readRecentsForBusiness(businessId: string): RecentSearchEntry[] {
+  const cached = memoryRecentsByBusiness.get(businessId);
+  if (cached) return cached;
+  const all = readAllRecentsMap();
+  const entries = all[businessId];
+  if (Array.isArray(entries)) {
+    memoryRecentsByBusiness.set(businessId, entries);
+    return entries;
   }
   return [];
 }
@@ -2177,23 +2183,17 @@ export function recordRecentSearchSelection(
     MAX_RECENTS_PER_BUSINESS
   );
   memoryRecentsByBusiness.set(businessId, next);
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(`${RECENT_STORAGE_PREFIX}${businessId}`, JSON.stringify(next));
-    }
-  } catch {
-    // ignore quota error
-  }
+  const all = readAllRecentsMap();
+  all[businessId] = next;
+  setLocalStorageItem(RECENT_STORAGE_KEY, JSON.stringify(all));
 }
 
 export function clearRecentSearchesForBusiness(businessId: string): void {
   memoryRecentsByBusiness.delete(businessId);
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(`${RECENT_STORAGE_PREFIX}${businessId}`);
-    }
-  } catch {
-    // ignore
+  const all = readAllRecentsMap();
+  if (businessId in all) {
+    delete all[businessId];
+    setLocalStorageItem(RECENT_STORAGE_KEY, JSON.stringify(all));
   }
 }
 

@@ -1663,6 +1663,7 @@ export const LegalTrustView: React.FC<any> = () => {
           onClose={() => setCustomPrintSheet(null)}
           language={language}
           format="a4"
+          docTypeKey="legal_escrow"
           title={customPrintSheet?.title || ''}
           subtitle={customPrintSheet?.subtitle}
           pages={customPrintSheet?.pages || []}
@@ -2751,6 +2752,7 @@ export const LegalTrustView: React.FC<any> = () => {
           onClose={() => setCustomPrintSheet(null)}
           language={language}
           format="a4"
+          docTypeKey="legal_escrow"
           title={customPrintSheet?.title || ''}
           subtitle={customPrintSheet?.subtitle}
           pages={customPrintSheet?.pages || []}
@@ -3220,6 +3222,7 @@ export const LegalTrustView: React.FC<any> = () => {
         onClose={() => setCarpaMatterToPrint(null)}
         language={language}
         format="a4"
+        docTypeKey="legal_escrow"
         title={isAr ? 'كشف حساب الودائع CARPA' : 'Relevé Officiel Compte CARPA'}
         subtitle={
           carpaMatterToPrint
@@ -3323,6 +3326,7 @@ export const LegalTrustView: React.FC<any> = () => {
         onClose={() => setCustomPrintSheet(null)}
         language={language}
         format="a4"
+        docTypeKey="legal_escrow"
         title={customPrintSheet?.title || ''}
         subtitle={customPrintSheet?.subtitle}
         pages={customPrintSheet?.pages || []}

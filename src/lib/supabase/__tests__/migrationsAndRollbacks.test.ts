@@ -1151,6 +1151,29 @@ describe('staticMigrationLint: Migrations, Paired Rollbacks & SQL Harness Parity
     );
     expect(rlsHarness).toContain('37. CI Parity — Migration Helper Functions & journal_entries FKs');
   });
+
+  it('staticMigrationLint: verifies organization governance, numbering series & print templates migration and rollback parity', () => {
+    const mPath = path.join(MIGRATIONS_DIR, '202612050001_org_governance_templates_numbering.sql');
+    const downPath = path.join(ROLLBACKS_DIR, '202612050001_org_governance_templates_numbering.down.sql');
+    const sql = fs.readFileSync(mPath, 'utf8');
+    const downSql = fs.readFileSync(downPath, 'utf8');
+
+    expect(sql).toContain('ALTER TABLE public.businesses');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS email text');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS fiscal_calendar jsonb');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS numbering_series jsonb');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS default_template_ids jsonb');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS currency_locked boolean');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.document_numbering_series');
+    expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+    expect(sql).toContain('chk_platform_print_templates_doc_type');
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS layout_config jsonb');
+
+    expect(downSql).toContain('DROP TABLE IF EXISTS public.document_numbering_series');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS fiscal_calendar');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS email');
+    expect(downSql).toContain('DROP COLUMN IF EXISTS layout_config');
+  });
 });
 
 

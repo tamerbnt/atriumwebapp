@@ -25,6 +25,7 @@ import { useLegalData } from './legalData';
 import { LegalMatterModal } from './LegalMatterModal';
 import { NotaryDeedModal } from '../../modals/NotaryDeedModal';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -1617,6 +1618,15 @@ export const LegalMattersView: React.FC<any> = () => {
                     }}
                   />
                 </InspectorSection>
+
+                <InspectorSection index={4} title={isAr ? 'المرفقات والوثائق' : 'Pièces & Annexes'}>
+                  <EntityAttachmentsPod
+                    entityType="legal_matter"
+                    entityId={m.id}
+                    entityLabel={m.matterNumber}
+                    compact
+                  />
+                </InspectorSection>
               </>
             );
           }}
@@ -1645,6 +1655,7 @@ export const LegalMattersView: React.FC<any> = () => {
         onClose={() => setDeedToPrint(null)}
         language={language}
         format="a4"
+        docTypeKey="legal_deed"
         title={isAr ? 'النسخة التنفيذية الرسمية للعقد' : 'Grosse Authentique — Extrait Notarié'}
         subtitle={deedToPrint ? `${deedToPrint.repertoireNumber} · ${isAr && deedToPrint.titleAr ? deedToPrint.titleAr : deedToPrint.title}` : undefined}
         pages={

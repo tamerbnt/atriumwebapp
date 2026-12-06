@@ -16,6 +16,15 @@ import {
 import { IsoQrSvg } from '../../common/autoid/AutoIdSvg';
 import { buildVerificationUrl } from '../../../utils/autoIdEngine';
 import { DoctorOrdonnanceConfig, MedicalPractitioner } from '../../../types';
+import {
+  useAtriumSelector,
+  shallowEqualObjects,
+  selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
+  selectCurrentBranchFromState,
+} from '../../../services/store';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
@@ -34,6 +43,26 @@ interface MedicalOrdonnancePersonalizerModalProps {
 
 
 export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePersonalizerModalProps> = ({ isOpen, onClose, practitioners, doctorConfigs, onSaveConfig, initialDoctorId }) => {
+	const { language, currentBusiness, currentBusinessConfig, currentBranch } = useAtriumSelector(
+		(s) => ({
+			language: s.language,
+			currentBusiness: selectCurrentBusinessFromState(s),
+			currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+			currentBranch: selectCurrentBranchFromState(s),
+		}),
+		shallowEqualObjects
+	);
+	const ordTemplate = useResolvedPrintTemplate('med_ordonnance', 'vertical_doc');
+	const legalLines = React.useMemo(
+		() =>
+			formatLegalIdsSummaryLines(
+				currentBusinessConfig?.fiscalProfile,
+				ordTemplate.visibleLegalIds,
+				currentBusiness?.category,
+				language
+			),
+		[currentBusinessConfig?.fiscalProfile, ordTemplate.visibleLegalIds, currentBusiness?.category, language]
+	);
 	const [selectedDoctorId, setSelectedDoctorId] = React.useState(initialDoctorId || practitioners[0]?.id || "doc_01");
 	const [formData, setFormData] = React.useState(() => {
 		return doctorConfigs[selectedDoctorId] || {
@@ -291,9 +320,10 @@ Aperçu Réel Ordonnance (
 <p className="t-small tabular-nums font-medium text-black/75 mt-0.5">{formData.licenseNumber}</p>
 </div>
 <div className="text-right t-cap text-black/55 tabular-nums">
-<p className="font-semibold text-black">POLYCLINIQUE EL-CHIFA</p>
+<p className="font-semibold text-black">{(currentBusiness?.name || currentBranch?.name || 'POLYCLINIQUE EL-CHIFA').toUpperCase()}</p>
 <p>{formData.clinicAddress}</p>
 <p>{formData.cabinetPhone}</p>
+{legalLines.length > 0 && <p className="t-cap text-black/55">{legalLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}</p>}
 {formData.emergencyPhone && /* @__PURE__ */ <p className="text-red-600">{formData.emergencyPhone}</p>}
 </div>
 </div>

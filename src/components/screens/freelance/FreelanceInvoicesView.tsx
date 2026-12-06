@@ -408,7 +408,7 @@ export const FreelanceInvoicesView: React.FC = () => {
     const issueDate = new Date().toISOString().split('T')[0];
     const resolvedFx = resolveFreelanceFxRate(currency, fxRateToDzd);
     const invoiceNumber =
-      allocateDocumentNumber('free_fee_note', issueDate, 'NH') ||
+      allocateDocumentNumber('free_fee_note', issueDate, 'NH')?.formattedNumber ||
       `INV-${new Date().getFullYear()}-${String(freelanceInvoices.length + 1).padStart(3, '0')}`;
     const created = createFreelanceInvoice({
       clientId: client.id,

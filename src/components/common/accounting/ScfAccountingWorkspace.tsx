@@ -333,8 +333,8 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                 onClick={() => openSettingsTab('business_fiscal', 'fiscal_closure', 'fiscal_closure')}
                 className="px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] t-cap text-black/70 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer tabular-nums"
               >
-                {isAr ? 'السنة المالية:' : isEn ? 'Fiscal Year:' : 'Exercice :'} {String(fiscalCalendar.openingDay || 1).padStart(2, '0')}/{String(fiscalCalendar.openingMonth || 1).padStart(2, '0')}
-                {fiscalCalendar.hardClosedThroughDate ? ` · 🔒 ${fiscalCalendar.hardClosedThroughDate}` : fiscalCalendar.softClosedThroughDate ? ` · ⚠ ${fiscalCalendar.softClosedThroughDate}` : ''}
+                {isAr ? 'السنة المالية:' : isEn ? 'Fiscal Year:' : 'Exercice :'} {String(fiscalCalendar.fiscalStartDay || 1).padStart(2, '0')}/{String(fiscalCalendar.fiscalStartMonth || 1).padStart(2, '0')}
+                {fiscalCalendar.hardClosedUntil ? ` · 🔒 ${fiscalCalendar.hardClosedUntil}` : fiscalCalendar.softClosedUntil ? ` · ⚠ ${fiscalCalendar.softClosedUntil}` : ''}
               </button>
             )}
             {sourceVerticalFilter && (

@@ -27769,6 +27769,7 @@ function createAtriumActions() {
     displayName?: string;
     address?: string;
     phone?: string;
+    email?: string;
     logoUrl?: string;
   }) => {
     if (!ensureExecutiveGuard()) return false;
@@ -27782,6 +27783,7 @@ function createAtriumActions() {
             displayName: updates.displayName !== undefined ? updates.displayName : b.displayName,
             address: updates.address !== undefined ? updates.address : b.address,
             phone: updates.phone !== undefined ? updates.phone : b.phone,
+            email: updates.email !== undefined ? (updates.email || undefined) : b.email,
             logoUrl: updates.logoUrl !== undefined ? (updates.logoUrl || undefined) : b.logoUrl,
           }
         : b
@@ -27811,6 +27813,7 @@ function createAtriumActions() {
           displayName: targetBiz.displayName,
           address: targetBiz.address,
           phone: targetBiz.phone,
+          email: targetBiz.email,
           logoUrl: targetBiz.logoUrl,
         })
         .catch(() => {});
@@ -27836,6 +27839,7 @@ function createAtriumActions() {
               displayName: biz.displayName,
               address: biz.address,
               phone: biz.phone,
+              email: biz.email,
               logoUrl: biz.logoUrl,
             })
             .catch(() => {});
@@ -27851,6 +27855,7 @@ function createAtriumActions() {
               displayName: targetBiz.displayName,
               address: targetBiz.address,
               phone: targetBiz.phone,
+              email: targetBiz.email,
               logoUrl: targetBiz.logoUrl,
             })
             .catch((err) => {
@@ -27869,9 +27874,13 @@ function createAtriumActions() {
         | 'businessSize'
         | 'onboardingContext'
         | 'currency'
+        | 'currencyLocked'
         | 'defaultTvaRate'
         | 'applyTimbreFiscal'
         | 'fiscalProfile'
+        | 'fiscalCalendar'
+        | 'numberingSeries'
+        | 'defaultTemplateIds'
         | 'categorySettings'
         | 'setupState'
         | 'invoiceFooter'
@@ -27907,6 +27916,12 @@ function createAtriumActions() {
         ...current.fiscalProfile,
         ...(patch.fiscalProfile || {}),
       },
+      fiscalCalendar: patch.fiscalCalendar
+        ? {
+            ...(current.fiscalCalendar || createDefaultFiscalCalendar()),
+            ...patch.fiscalCalendar,
+          }
+        : current.fiscalCalendar,
       onboardingContext: {
         ...mergedOnboarding,
         teamScale: mergedOnboarding.teamScale || resolvedSize,
@@ -27974,6 +27989,135 @@ function createAtriumActions() {
       },
     });
     return nextConfig;
+  };
+
+  const updateDocumentNumberingSeriesAction = (
+    seriesPatch: DocumentNumberingSeries
+  ): DocumentNumberingSeries | null => {
+    if (!ensureExecutiveGuard()) return null;
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const fullSeries = buildDefaultNumberingSeriesForBusiness({
+      businessId: biz.id,
+      category: biz.category,
+      existing: current.numberingSeries,
+    });
+    const nowIso = new Date().toISOString();
+    const updatedItem: DocumentNumberingSeries = {
+      ...seriesPatch,
+      businessId: biz.id,
+      updatedAt: nowIso,
+    };
+    const idx = fullSeries.findIndex(
+      (s) => s.id === updatedItem.id || s.docTypeKey === updatedItem.docTypeKey
+    );
+    const nextSeries =
+      idx >= 0
+        ? fullSeries.map((s, i) => (i === idx ? updatedItem : s))
+        : [updatedItem, ...fullSeries];
+    updateBusinessConfigAction({ numberingSeries: nextSeries });
+    return updatedItem;
+  };
+
+  const allocateDocumentNumberAction = (
+    docTypeKey: string,
+    docDate?: string,
+    fallbackPrefix?: string
+  ): { formattedNumber: string; seqNumber: number; periodKey: string } => {
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const branch = (globalState.branches || []).find((b) => b.id === globalState.currentBranchId);
+    const branchCode = (branch?.code || branch?.name || 'HQ').slice(0, 6);
+    const seriesList = buildDefaultNumberingSeriesForBusiness({
+      businessId: biz.id,
+      category: biz.category,
+      existing: current.numberingSeries,
+    });
+    const allocation = allocateSeriesNumber(seriesList, docTypeKey, {
+      businessId: biz.id,
+      docDate,
+      branchCode,
+      fiscalCalendar: current.fiscalCalendar,
+      fallbackPrefix,
+    });
+    const nextConfig: BusinessCategoryConfig = {
+      ...current,
+      numberingSeries: allocation.updatedSeriesList,
+      currencyLocked: true,
+      updatedAt: new Date().toISOString(),
+    };
+    globalState = {
+      ...globalState,
+      businessConfigs: {
+        ...(globalState.businessConfigs || {}),
+        [biz.id]: nextConfig,
+      },
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      configService.upsertBusinessConfig(nextConfig).catch(() => {});
+    }
+    return {
+      formattedNumber: allocation.formattedNumber,
+      seqNumber: allocation.seqNumber,
+      periodKey: allocation.periodKey,
+    };
+  };
+
+  const executeDefinitiveFiscalClosureAction = (
+    hardCloseDateIso: string
+  ): { ok: boolean; reasonCode?: string; hardClosedUntil?: string } => {
+    if (!ensureExecutiveGuard()) {
+      return { ok: false, reasonCode: 'FORBIDDEN' };
+    }
+    const cleanDate = (hardCloseDateIso || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      return { ok: false, reasonCode: 'INVALID_DATE' };
+    }
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const prevCal = current.fiscalCalendar || createDefaultFiscalCalendar();
+    if (prevCal.hardClosedUntil && cleanDate < prevCal.hardClosedUntil) {
+      return { ok: false, reasonCode: 'HARD_CLOSURE_IRREVERSIBLE' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextSoft =
+      prevCal.softClosedUntil && prevCal.softClosedUntil > cleanDate
+        ? prevCal.softClosedUntil
+        : cleanDate;
+    const nextCalendar: FiscalCalendarConfig = {
+      ...prevCal,
+      hardClosedUntil: cleanDate,
+      softClosedUntil: nextSoft,
+      hardClosedAt: nowIso,
+      hardClosedByStaffId: globalState.currentUser?.id,
+      hardClosedByStaffName: globalState.currentUser?.fullName || 'Direction',
+    };
+
+    const existingClosedMonths = new Set(current.accountingPeriodClosedMonths || []);
+    const closeYear = Number(cleanDate.slice(0, 4));
+    const closeMonth = Number(cleanDate.slice(5, 7));
+    if (Number.isFinite(closeYear) && Number.isFinite(closeMonth)) {
+      for (let m = 1; m <= closeMonth; m++) {
+        existingClosedMonths.add(`${closeYear}-${String(m).padStart(2, '0')}`);
+      }
+    }
+
+    updateBusinessConfigAction({
+      fiscalCalendar: nextCalendar,
+      accountingPeriodClosedMonths: Array.from(existingClosedMonths).sort(),
+    });
+    showToast({
+      type: 'success',
+      title: ul('Definitive Closure Recorded', 'Clôture définitive enregistrée', 'تم تسجيل الغلق النهائي'),
+      message: ul(
+        `Periods closed through ${cleanDate}.`,
+        `Exercice clôturé jusqu'au ${cleanDate}.`,
+        `تم غلق الفترة المحاسبية حتى ${cleanDate}.`
+      ),
+    });
+    return { ok: true, hardClosedUntil: cleanDate };
   };
 
   const updateBusinessSizeAction = (size: BusinessSize, businessId?: string) => {
@@ -28647,11 +28791,11 @@ function createAtriumActions() {
     issueImmediately?: boolean;
   }): UnifiedDocument => {
     const ctx = resolveUnifiedContext(input.sourceVertical);
-    const closedPeriods =
-      globalState.businessConfigs?.[ctx.businessId]?.accountingPeriodClosedMonths || [];
     const docDate = input.docDate || new Date().toISOString().slice(0, 10);
-    if (isDateInClosedPeriod(docDate, closedPeriods)) {
-      throw new Error('PERIOD_CLOSED_LOCKED');
+    const cfg = globalState.businessConfigs?.[ctx.businessId];
+    const docDateEval = evaluateFiscalDatePolicy(docDate, cfg, globalState.language);
+    if (docDateEval.severity !== 'ok') {
+      console.info('[store] Non-blocking fiscal date audit notice on document:', docDateEval.code, docDate);
     }
 
     const before = captureStoreSlices(['unifiedDocuments']);
@@ -29022,7 +29166,7 @@ function createAtriumActions() {
                 d.id === id
                   ? {
                       ...d,
-                      docNumber: d.docNumber || res.docNumber,
+                      docNumber: d.docNumber ?? res.docNumber ?? null,
                       status: res.status || d.status,
                     }
                   : d

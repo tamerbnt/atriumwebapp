@@ -3,10 +3,12 @@ import { X, Scale, AlertTriangle, Shield, Globe } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import {
   LegalClientEntity,
@@ -71,6 +73,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const { allocateDocumentNumber } = useAtriumActions();
 
   const [title, setTitle] = useState(matterToEdit?.title || '');
   const [titleAr, setTitleAr] = useState(matterToEdit?.titleAr || '');
@@ -227,7 +230,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
     const matterId = matterToEdit ? matterToEdit.id : `mat_${Date.now()}`;
     const matterNumber = matterToEdit
       ? matterToEdit.matterNumber
-      : `DOS-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+      : allocateDocumentNumber('legal_matter', hearingDate || new Date().toISOString().slice(0, 10), 'DOS').formattedNumber;
     const clientPortalToken = portalEnabled
       ? matterToEdit?.clientPortalToken || buildLegalPortalTokenAndUrl(matterId, matterNumber).token
       : undefined;
@@ -541,6 +544,11 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
               />
             </div>
           )}
+
+          <FiscalDateWarningBanner
+            dateIso={hearingDate || new Date().toISOString().slice(0, 10)}
+            compact
+          />
 
           <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
             <AtriumButton variant="secondary" onClick={onClose} type="button">

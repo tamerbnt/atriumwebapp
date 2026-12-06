@@ -12,6 +12,9 @@ import {
   exportCompositeCardSvgMarkup,
   renderCardOrLabelPngBlob,
 } from '../../../utils/autoIdEngine';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
+import { selectCurrentBusinessConfigFromState, selectCurrentBusinessFromState, shallowEqualObjects, useAtriumSelector } from '../../../services/store';
 
 interface CcpSlipModalProps {
   isOpen: boolean;
@@ -29,6 +32,20 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
   const { t, language, isRtl } = useTranslation();
   const slip = useRetainedModalValue(isOpen ? rawSlip : null);
   const [shareOpen, setShareOpen] = useState(false);
+  const { currentBusiness, currentBusinessConfig } = useAtriumSelector(
+    (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
+    shallowEqualObjects
+  );
+  const ccpTemplate = useResolvedPrintTemplate('pm_ndf', 'receipt');
+  const legalIdLines = formatLegalIdsSummaryLines(
+    currentBusinessConfig?.fiscalProfile,
+    ccpTemplate.visibleLegalIds,
+    currentBusiness?.category || 'project_milestone',
+    language as 'fr' | 'en' | 'ar'
+  );
 
   const slipVerifyUrl = slip
     ? buildVerificationUrl(`ATRIUM:CCP:${slip.ccpNumber}:${slip.transactionReference}`)
@@ -142,7 +159,10 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
               className="w-full bg-amber-50/90 [--sq-stroke:#fcd34d] p-6 text-black font-sans print:border-solid print:border-black"
             >
             {/* Header Stamp */}
-            <div className="flex justify-between items-start border-b-2 border-black/80 pb-3 mb-4">
+            <div
+              className="flex justify-between items-start border-b-2 pb-3 mb-4"
+              style={{ borderColor: ccpTemplate.accentColor || '#1c1917' }}
+            >
               <div>
                 <p className="font-semibold t-small text-black/75">
                   {t('pm_ccp_republic')}
@@ -153,6 +173,11 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
                 <p className="t-small font-semibold text-[#BF431F] mt-0.5">
                   {t('pm_ccp_operations')}
                 </p>
+                {legalIdLines.length > 0 && (
+                  <p className="text-[11px] text-black/60 mt-1 tabular-nums">
+                    {legalIdLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}
+                  </p>
+                )}
               </div>
               <div className="text-right">
                 <span

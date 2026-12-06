@@ -1205,6 +1205,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         onClose={() => setQcReportPage(null)}
         language={language}
         format="a4"
+        docTypeKey="mfg_qc"
         title={qcReportPage?.title || 'Rapport Qualité'}
         subtitle={qcReportPage?.subtitle}
         pages={qcReportPage ? [qcReportPage] : []}

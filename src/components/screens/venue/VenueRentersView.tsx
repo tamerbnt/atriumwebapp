@@ -29,6 +29,7 @@ import { formatCurrencyAmount } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { BookingModal } from './BookingModal';
 import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
@@ -1155,6 +1156,15 @@ export const VenueRentersView: React.FC = () => {
                       ? 'متطلبات تقنية، صوتيات، شارات الدخول...'
                       : 'Exigences techniques, sonorisation, badges sécurité, consignes traiteur...'
                   }
+                />
+              </InspectorSection>
+
+              <InspectorSection index={2} title={isAr ? 'المرفقات' : 'Pièces jointes & Identité'}>
+                <EntityAttachmentsPod
+                  entityType="rental_booking"
+                  entityId={renter.id}
+                  entityLabel={renter.fullName}
+                  compact
                 />
               </InspectorSection>
             </div>

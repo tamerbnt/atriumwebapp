@@ -3,10 +3,12 @@ import { HardHat, X } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import { ContractorProject } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
@@ -38,6 +40,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const { allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
 
   const [projectName, setProjectName] = useState('');
@@ -109,7 +112,9 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       businessId: currentBusiness?.id || currentBranch?.businessId || '',
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
-      projectCode: initialData?.projectCode || `CHANT-2026-${Math.floor(20 + Math.random() * 80)}`,
+      projectCode:
+        initialData?.projectCode ||
+        allocateDocumentNumber('btp_project', startDate || new Date().toISOString().split('T')[0], 'CH').formattedNumber,
       projectName: projectName.trim(),
       clientName: clientName.trim(),
       siteLocation: siteLocation.trim() || 'Alger, Algérie',
@@ -291,6 +296,8 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
               ]}
             />
           </div>
+
+          <FiscalDateWarningBanner dateIso={startDate} compact />
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
             <Button type="button" tone="soft" size={40} onClick={onClose}>

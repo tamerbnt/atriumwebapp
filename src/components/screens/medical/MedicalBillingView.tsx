@@ -29,6 +29,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { buildVerificationUrl, signAutoIdWithServer } from '../../../utils/autoIdEngine';
 import { centimesToDzd } from '../../../utils/money';
 import {
@@ -2060,6 +2061,14 @@ export const MedicalBillingView: React.FC<any> = () => {
                     onClick={() => handleTogglePin(consultation.id)}
                   />
                 </div>
+                <div className="pt-3">
+                  <EntityAttachmentsPod
+                    entityType="medical_patient"
+                    entityId={consultation.patientId || consultation.id}
+                    entityLabel={consultation.patientName}
+                    compact
+                  />
+                </div>
               </InspectorSection>
             )}
           </div>
@@ -2071,6 +2080,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         onClose={() => setCnasPrintPages(null)}
         language={language}
         format="a4"
+        docTypeKey="med_consult"
         title={cnasPrintTitle}
         pages={cnasPrintPages || []}
       />
@@ -2080,6 +2090,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         onClose={() => setReceiptToPrint(null)}
         language={language}
         format="80mm"
+        docTypeKey="med_consult"
         title={isAr ? 'إيصال الدفع الطبي' : 'Quittance d’Honoraires Médicaux'}
         subtitle={receiptToPrint ? `${receiptToPrint.ticketNumber || receiptToPrint.id} · ${receiptToPrint.patientName}` : undefined}
         pages={

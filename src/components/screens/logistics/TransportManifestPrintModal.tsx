@@ -10,6 +10,8 @@ import {
 import { LogisticsManifest } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
 import { buildUnifiedFiscalHeader } from '../../../utils/invoicingEngine';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
@@ -41,6 +43,17 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 	const fiscalHeader = React.useMemo(
 	  () => buildUnifiedFiscalHeader(currentBusiness, currentBranch, currentBusinessConfig),
 	  [currentBusiness, currentBranch, currentBusinessConfig]
+	);
+	const manifestTemplate = useResolvedPrintTemplate('log_manifest', 'vertical_doc');
+	const manifestLegalLines = React.useMemo(
+	  () =>
+	    formatLegalIdsSummaryLines(
+	      currentBusinessConfig?.fiscalProfile,
+	      manifestTemplate.visibleLegalIds,
+	      currentBusiness?.category,
+	      language
+	    ),
+	  [currentBusinessConfig?.fiscalProfile, manifestTemplate.visibleLegalIds, currentBusiness?.category, language]
 	);
 	const isAr = language === 'ar';
 	const isEn = language === 'en';
@@ -159,8 +172,14 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 										{currentBusiness?.name || '—'}
 									</div>
 									<div>
-										<span className="font-semibold">NIF:</span>{' '}{fiscalHeader.nif || '—'} {' • '}
-										<span className="font-semibold">RC:</span>{' '}{fiscalHeader.rc || '—'}
+										{manifestLegalLines.length > 0 ? (
+											<span>{manifestLegalLines.map((l) => `${l.label}: ${l.value}`).join(' • ')}</span>
+										) : (
+											<>
+												<span className="font-semibold">NIF:</span>{' '}{fiscalHeader.nif || '—'} {' • '}
+												<span className="font-semibold">RC:</span>{' '}{fiscalHeader.rc || '—'}
+											</>
+										)}
 									</div>
 									<div>
 										<span className="font-semibold">{isAr ? 'رخصة النقل:' : isEn ? 'Transport License:' : 'Licence de Transport:'}</span>{' '}

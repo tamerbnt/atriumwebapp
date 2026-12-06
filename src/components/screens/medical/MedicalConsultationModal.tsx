@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Stethoscope, X, UserCheck, AlertTriangle } from 'lucide-react';
 import {
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import { runUndoBatch } from '../../../services/undoEngine';
 import { MedicalPatient, MedicalConsultation } from '../../../types';
@@ -50,6 +52,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
     }),
     shallowEqualObjects
   );
+  const { allocateDocumentNumber } = useAtriumActions();
   const { practitioners, getNextAvailableGeneralist, depleteForAct, ngapActs } = useMedicalData();
   const effectivePatients = patient
     ? (patients.some((p) => p.id === patient.id) ? patients : [patient, ...patients])
@@ -183,7 +186,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
       insuranceShareDzd: Math.max(0, feeNum - copayNum),
       isPaid: false,
       paymentMethod: copayNum === 0 && feeNum > 0 ? 'ChifaDirect' : 'Cash',
-      ticketNumber: `T-${Math.floor(Math.random() * 80) + 101}`,
+      ticketNumber: allocateDocumentNumber('med_consult', new Date().toISOString().slice(0, 10), 'CONS').formattedNumber,
       notes: urgency !== 'Normal' ? `Priorité: ${urgency}` : undefined,
       createdAt: new Date().toISOString(),
     };
@@ -246,6 +249,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
             {errorMessage && (
               <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2 animate-in fade-in">
                 <AlertTriangle size={16} className="shrink-0" />

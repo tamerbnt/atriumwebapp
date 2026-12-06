@@ -120,10 +120,14 @@ describe('Enterprise Contextual TopBar Search & Command Palette', () => {
     // Seed foreign medical data in localStorage for a different domain check
     const foreignPatient: MedicalPatient = {
       id: 'pat_foreign_99',
+      accountId: 'acc_other',
       businessId: 'other_biz',
       branchId: 'branch_other',
+      staffId: 'stf_other',
       fullName: 'Docteur Zinedine Khalfi',
       phone: '0550998877',
+      gender: 'Male',
+      dateOfBirth: '1980-05-12',
       chifaCardNumber: '198816002211',
       chronicConditions: ['Diabète'],
       allergies: [],
@@ -157,22 +161,30 @@ describe('Enterprise Contextual TopBar Search & Command Palette', () => {
 
     const pActive: MedicalPatient = {
       id: 'med_p1',
+      accountId: state.account?.id || 'acc_test',
       businessId: state.currentBusinessId,
       branchId: activeBranchId,
+      staffId: 'stf_test',
       fullName: 'Amira Benali',
       phone: '0661223344',
+      gender: 'Female',
+      dateOfBirth: '1992-03-14',
       chifaCardNumber: '991200334455',
       chronicConditions: ['Hypertension'],
       allergies: [],
       bloodGroup: 'A+',
       createdAt: new Date().toISOString(),
     };
-    const pDeleted: MedicalPatient = {
+    const pDeleted: MedicalPatient & { deletedAt?: string } = {
       id: 'med_p_del',
+      accountId: state.account?.id || 'acc_test',
       businessId: state.currentBusinessId,
       branchId: activeBranchId,
+      staffId: 'stf_test',
       fullName: 'Deleted Patient Secret',
       phone: '0661000000',
+      gender: 'Male',
+      dateOfBirth: '1985-08-20',
       chifaCardNumber: '000011112222',
       chronicConditions: [],
       allergies: [],
@@ -182,10 +194,14 @@ describe('Enterprise Contextual TopBar Search & Command Palette', () => {
     };
     const pOtherBranch: MedicalPatient = {
       id: 'med_p_branch',
+      accountId: state.account?.id || 'acc_test',
       businessId: state.currentBusinessId,
       branchId: 'foreign_branch_xyz',
+      staffId: 'stf_test',
       fullName: 'Oran Branch Patient',
       phone: '0770123456',
+      gender: 'Male',
+      dateOfBirth: '1979-11-02',
       chifaCardNumber: '777788889999',
       chronicConditions: [],
       allergies: [],

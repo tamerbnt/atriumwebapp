@@ -30,6 +30,7 @@ import { MedicalPatientModal } from './MedicalPatientModal';
 import { MedicalConsultationModal } from './MedicalConsultationModal';
 import { MedicalLabViewerModal } from './MedicalLabViewerModal';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
@@ -1143,6 +1144,18 @@ export const MedicalPatientsView: React.FC<any> = () => {
                           : 'Saisir les remarques médicales, consignes, suivi...'
                       }
                       ariaLabel={isAr ? 'الملاحظات السريرية' : 'Observations Cliniques'}
+                    />
+                  </InspectorSection>
+
+                  <InspectorSection
+                    title={isAr ? 'المرفقات والملف الطبي' : 'Pièces Jointes & Dossier'}
+                    index={5}
+                  >
+                    <EntityAttachmentsPod
+                      entityType="medical_patient"
+                      entityId={patient.id}
+                      entityLabel={patient.fullName}
+                      compact
                     />
                   </InspectorSection>
                 </>

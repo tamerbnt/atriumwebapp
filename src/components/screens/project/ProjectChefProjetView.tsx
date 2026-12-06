@@ -112,6 +112,8 @@ import {
   useRetainedModalValue,
 } from '../../ui/kinetic';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 
 interface ProjectChefProjetViewProps {
   initialTab?:
@@ -290,6 +292,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
     deletePmTimesheet,
     setActivePmSubScreen,
     retryCloudSync,
+    allocateDocumentNumber,
   } = useAtriumActions();
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
@@ -621,7 +624,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       });
       return;
     }
-    const orderNumber = `CMD-PRINT-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const orderNumber = allocateDocumentNumber(
+      'pm_bat',
+      new Date().toISOString().slice(0, 10),
+      'BAT'
+    ).formattedNumber;
     addPmPrintOrder({
       tenantId: activeAccountId,
       facilityId: activeBranchId,
@@ -2548,6 +2555,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         <span>{t('pm_depth_missing_receipt_hint')}</span>
                       </p>
                     )}
+                    <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
                     {purchaseReceiptFile && (
                       <div className="t-cap text-emerald-700 dark:text-emerald-400">
                         {purchaseReceiptFile.name} ({(purchaseReceiptFile.size / 1024).toFixed(0)} KB)
@@ -2970,6 +2978,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <InspectorKeyValue label="Graphiste" value={bat.uploadedByCreativeName} mono={false} isLast />
               </InspectorCard>
             </InspectorSection>
+            <InspectorSection index={3} title={isAr ? 'المرفقات' : 'Pièces jointes BAT / Projet'}>
+              <EntityAttachmentsPod
+                entityType="pm_project"
+                entityId={bat.projectId || bat.id}
+                entityLabel={bat.title}
+                compact
+              />
+            </InspectorSection>
           </>
         )}
       />
@@ -3017,6 +3033,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 />
               </InspectorSection>
             )}
+            <InspectorSection index={3} title={isAr ? 'مرفقات النفقة' : 'Pièces jointes & Justificatifs'}>
+              <EntityAttachmentsPod
+                entityType="pm_project"
+                entityId={exp.id}
+                entityLabel={exp.title}
+                compact
+              />
+            </InspectorSection>
           </>
         )}
       />

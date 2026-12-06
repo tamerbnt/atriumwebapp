@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Printer, X, ShieldCheck, FileText, Download, FileCode2, Share2 } from 'lucide-react';
-import { useAtriumSelector, selectCurrentBusinessFromState } from '../../../services/store';
+import {
+  useAtriumSelector,
+  selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
+} from '../../../services/store';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { ContractorDgp, ContractorProject } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
 import { numberToAlgerianWords } from '../../../utils/algerianPtt';
@@ -28,6 +34,14 @@ interface ContractorDecomptePrintModalProps {
 export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModalProps> = ({ isOpen, onClose, dgp: rawDgp, project }) => {
 	const language = useAtriumSelector((s) => s.language);
 	const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
+	const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+	const template = useResolvedPrintTemplate("btp_dgp", "vertical_doc");
+	const legalLines = formatLegalIdsSummaryLines(
+		currentBusinessConfig?.fiscalProfile,
+		template.visibleLegalIds,
+		currentBusiness?.category,
+		language as "fr" | "en" | "ar"
+	);
 	const isAr = language === "ar";
 	const dgp = useRetainedModalValue(isOpen ? rawDgp : null);
 	const [signedToken, setSignedToken] = useState("");
@@ -120,6 +134,14 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 {project?.clientName?.includes("DLEP") || project?.clientName?.includes("OPGI") ? project.clientName : "MINISTÈRE DE L'HABITAT, DE L'URBANISME ET DE LA VILLE"}
 </div>
 <p className="t-cap text-black/55 font-sans">DIRECTION DU LOGEMENT ET DES ÉQUIPEMENTS PUBLICS (DLEP)</p>
+{currentBusiness?.name && (
+<p className="t-small font-semibold text-black pt-1 font-sans">{currentBusiness.name}</p>
+)}
+{legalLines.length > 0 && (
+<p className="t-cap text-black/65 font-sans tabular-nums">
+{legalLines.map((l) => `${l.label}: ${l.value}`).join(" · ")}
+</p>
+)}
 </div>
 <div className="flex items-center justify-between gap-3 bg-neutral-50 p-3 rounded-[var(--r-ctl,12px)] border border-black/[0.09] font-sans">
 <div className="min-w-0 flex-1">
@@ -226,6 +248,7 @@ className="w-[62px] h-[62px]"
 <td className="border border-black/[0.16] p-2 text-center text-black/55">[A]</td>
 <td className="border border-black/[0.16] p-2 text-right tabular-nums text-black">{formatMoney(dgp.periodGrossDzd)}</td>
 </tr>
+{template.showRetenueGarantie !== false && (
 <tr>
 <td className="border border-black/[0.16] p-2">
 <span className="font-medium">Retenue de Garantie (5%)</span>
@@ -240,6 +263,7 @@ className="w-[62px] h-[62px]"
 {project?.hasBankCautionReplacement ? "0,00 DZD" : `-${formatMoney(dgp.retentionGuaranteeDzd)}`}
 </td>
 </tr>
+)}
 <tr>
 <td className="border border-black/[0.16] p-2">
 <span className="font-medium">Remboursement d'Avance Forfaitaire</span>
@@ -270,10 +294,10 @@ className="w-[62px] h-[62px]"
 <tr>
 <td className="border border-black/[0.16] p-2 font-medium">
 TVA (
-{dgp.tvaPercent || 19}
+{dgp.tvaPercent ?? 19}
 %)
 <span className="block t-cap text-black/55">
-{dgp.tvaPercent === 9 ? "Taux réduit Logement Social" : "Taux normal Travaux BTP"}
+{(dgp.tvaPercent ?? 19) === 0 ? "Régime non assujetti / Exonéré TVA" : dgp.tvaPercent === 9 ? "Taux réduit Logement Social" : "Taux normal Travaux BTP"}
 </span>
 </td>
 <td className="border border-black/[0.16] p-2 text-center text-black/55">CIDTA</td>
@@ -290,6 +314,7 @@ TVA (
 </tbody>
 </table>
 </div>
+{template.showAmountInWords !== false && (
 <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] border border-black/[0.09] font-sans space-y-1">
 <span className="t-small font-semibold text-black/55">Arrêté de la présente situation (En Toutes Lettres)</span>
 <p className="font-semibold text-black italic">
@@ -298,6 +323,7 @@ TVA (
 {" »"}
 </p>
 </div>
+)}
 <div className="grid grid-cols-3 gap-4 pt-4 border-t border-black/[0.14] text-center font-sans">
 <div className="p-2 border border-black/[0.09] rounded-[var(--r-ctl-sm,10px)] h-28 flex flex-col justify-between">
 <span className="t-small font-semibold text-black/75">L'Entrepreneur</span>

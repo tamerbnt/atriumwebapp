@@ -1219,6 +1219,7 @@ export const MedicalQueueView: React.FC<any> = () => {
         onClose={() => setTicketConsultToPrint(null)}
         language={language}
         format="80mm"
+        docTypeKey="med_consult"
         title={isAr ? 'تذكرة قاعة الانتظار' : "Ticket Salle d'Attente"}
         subtitle={
           ticketConsultToPrint

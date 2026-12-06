@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentSalesFromState,
   selectCurrentPosCashSessionsFromState,
@@ -118,6 +119,7 @@ export const PosFinanceView: React.FC = () => {
     posZReports,
     posCustomerCreditEntries,
     currentBranch,
+    currentBusiness,
     currentBusinessConfig,
     branches,
     currentUser,
@@ -129,6 +131,7 @@ export const PosFinanceView: React.FC = () => {
       posZReports: selectCurrentPosZReportsFromState(s),
       posCustomerCreditEntries: selectCurrentPosCreditEntriesFromState(s),
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusiness: selectCurrentBusinessFromState(s),
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       currentUser: s.currentUser,
@@ -1314,7 +1317,12 @@ export const PosFinanceView: React.FC = () => {
         <div className="space-y-4 tabular-nums t-cap leading-relaxed" dir="ltr">
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {(() => {
-            const legalLines = formatLegalIdsSummaryLines(currentBusinessConfig);
+            const legalLines = formatLegalIdsSummaryLines(
+              currentBusinessConfig?.fiscalProfile,
+              zTemplate.visibleLegalIds,
+              currentBusiness?.category || 'pos_retail',
+              language as 'fr' | 'en' | 'ar'
+            );
             const rep = activeZReport;
             const isProvisional = rep ? rep.status === 'provisional_pending_sync' || !rep.zNumber : false;
             const repOpeningDzd = rep ? centimesToDzd(rep.openingFloatCentimes) : openingFloat;
@@ -1359,7 +1367,9 @@ export const PosFinanceView: React.FC = () => {
                     </div>
                     <div className="t-cap text-black/75">{currentBranch.name}</div>
                     {legalLines.length > 0 && (
-                      <div className="text-[10px] font-normal text-black/60">{legalLines.join(' · ')}</div>
+                      <div className="text-[10px] font-normal text-black/60">
+                        {legalLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}
+                      </div>
                     )}
                     <div className="t-cap text-black/55">
                       {rep ? new Date(rep.closedAt).toLocaleString() : new Date().toLocaleString()}

@@ -193,7 +193,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       're_quittance',
       `${periodYear}-${String(periodMonth).padStart(2, '0')}-01`,
       'QTC'
-    ) || formatRealEstateSequentialCode(
+    )?.formattedNumber || formatRealEstateSequentialCode(
       'QTC',
       existingQuittances.map((q) => q.quittanceNumber),
       Number(periodYear) || new Date().getFullYear()

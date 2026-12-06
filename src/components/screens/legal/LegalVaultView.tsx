@@ -1679,6 +1679,7 @@ export const LegalVaultView: React.FC<any> = () => {
         onClose={() => setIsBordereauPrintOpen(false)}
         language={language}
         format="a4"
+        docTypeKey="legal_deed"
         title={isAr ? 'جدول إرسال المستندات الرسمي' : 'Bordereau de Communication de Pièces'}
         subtitle={`${roleMetadata.title} · ${filteredItems.length} ${isAr ? 'وثيقة' : 'pièces'}`}
         pages={[
@@ -1714,6 +1715,7 @@ export const LegalVaultView: React.FC<any> = () => {
         onClose={() => setSealPrintItem(null)}
         language={language}
         format="a4"
+        docTypeKey="legal_deed"
         title={isAr ? 'شهادة مطابقة وختم رقمي SHA-256' : "Certificat d'Authenticité & Cachet Légal"}
         subtitle={sealPrintItem ? `${sealPrintItem.code} · ${sealPrintItem.title}` : undefined}
         pages={

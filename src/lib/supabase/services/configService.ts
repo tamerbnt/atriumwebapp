@@ -15,7 +15,7 @@ export const configService = {
           (client as any)
             .from('business_configs')
             .select(
-              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, setup_state, neg_variance_pin_threshold_centimes, version, updated_at'
+              'id, account_id, business_id, branch_id, category, currency, default_tva_rate, apply_timbre_fiscal, fiscal_ids, onboarding_context, category_settings, fiscal_calendar, numbering_series, default_template_ids, currency_locked, setup_state, neg_variance_pin_threshold_centimes, version, updated_at'
             )
             .eq('account_id', accountId)
             .is('deleted_at', null)
@@ -59,6 +59,10 @@ export const configService = {
         ...(config.defaultTemplateIds ? { __defaultTemplateIds: config.defaultTemplateIds } : {}),
         ...(config.currencyLocked !== undefined ? { __currencyLocked: config.currencyLocked } : {}),
       },
+      fiscal_calendar: config.fiscalCalendar || {},
+      numbering_series: config.numberingSeries || [],
+      default_template_ids: config.defaultTemplateIds || {},
+      currency_locked: Boolean(config.currencyLocked ?? false),
       setup_state: config.setupState || { dismissed: false },
       neg_variance_pin_threshold_centimes: Math.max(
         0,

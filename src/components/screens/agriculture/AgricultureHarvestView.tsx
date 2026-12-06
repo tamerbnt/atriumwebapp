@@ -28,6 +28,8 @@ import {
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
 import { calculateWorkerPieceworkWage } from '../../../utils/agriRules';
@@ -102,7 +104,7 @@ export const AgricultureHarvestView: React.FC = () => {
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -317,6 +319,7 @@ export const AgricultureHarvestView: React.FC = () => {
       paymentMethod: ticketToEdit?.paymentMethod || 'cash',
     });
 
+    const ticketDate = ticketToEdit?.date || new Date().toISOString().split('T')[0];
     const payload: AgriHarvestTicket = {
       id: ticketToEdit?.id || `pes_${Date.now()}`,
       accountId: activeAccountId,
@@ -325,7 +328,7 @@ export const AgricultureHarvestView: React.FC = () => {
       staffId: currentUser?.id || '',
       ticketNumber:
         ticketToEdit?.ticketNumber ||
-        `PES-${new Date().getFullYear()}-${String(harvestTickets.length + 20).padStart(3, '0')}`,
+        allocateDocumentNumber('agri_weigh', ticketDate, 'PES').formattedNumber,
       buyerName: ticketToEdit?.buyerName || driverName.trim() || 'Mandataire de Gros',
       truckPlate: vehiclePlate.trim(),
       vehiclePlate: vehiclePlate.trim(),
@@ -352,7 +355,7 @@ export const AgricultureHarvestView: React.FC = () => {
       paidAmountDzd: recalc.netFarmPayoutDzd,
       remainingDueDzd: 0,
       destinationWholesaleMarket: market.trim(),
-      date: ticketToEdit?.date || new Date().toISOString().split('T')[0],
+      date: ticketDate,
       createdAt: ticketToEdit?.createdAt || new Date().toISOString(),
     };
 
@@ -1997,6 +2000,15 @@ export const AgricultureHarvestView: React.FC = () => {
                   placeholder="Noter le calibre des fruits, le degré Brix ou l'heure de départ..."
                 />
               </InspectorSection>
+
+              <InspectorSection index={3} title={isAr ? 'المرفقات والملفات' : isEn ? 'Attachments' : 'Pièces jointes parcelle'}>
+                <EntityAttachmentsPod
+                  entityType="agri_parcel"
+                  entityId={ticket.parcelId || ticket.id}
+                  entityLabel={ticket.ticketNumber}
+                  compact
+                />
+              </InspectorSection>
             </>
           );
         }}
@@ -2043,6 +2055,7 @@ export const AgricultureHarvestView: React.FC = () => {
                 </button>
               </div>
             <form onSubmit={handleSaveModal} className="space-y-4">
+              <FiscalDateWarningBanner dateIso={ticketToEdit?.date || new Date().toISOString().split('T')[0]} compact />
               {!weighbridgeDarCheck.allowed && (
                 <div
                   data-sq="card"

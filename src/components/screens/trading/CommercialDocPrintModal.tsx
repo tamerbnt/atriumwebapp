@@ -6,7 +6,7 @@ import {
   FileCode2,
   Share2,
 } from 'lucide-react';
-import { CommercialDocument } from '../../../types';
+import { CommercialDocument, PrintTemplateColumnKey } from '../../../types';
 import { formatMoney } from '../../../utils/rules';
 import { numberToWordsFrench, numberToWordsArabic } from '../../../utils/algerianPtt';
 import {
@@ -57,8 +57,13 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 		doc?.type === 'commande' ? 'bon_commande' : doc?.type || 'facture'
 	);
 	const accentColor = resolvedTemplate.accentColor || '#1c1917';
-	const showCol = (col: 'index' | 'description' | 'unit' | 'quantity' | 'unit_price' | 'tva' | 'discount' | 'total_ht' | 'total_ttc') =>
-		!resolvedTemplate.visibleColumns || resolvedTemplate.visibleColumns.length === 0 || resolvedTemplate.visibleColumns.includes(col);
+	const showCol = (col: 'index' | 'description' | 'unit' | 'quantity' | 'unit_price' | 'tva' | 'discount' | 'total_ht' | 'total_ttc') => {
+		if (!resolvedTemplate.visibleColumns || resolvedTemplate.visibleColumns.length === 0) return true;
+		if (col === 'index' || col === 'description' || col === 'total_ttc') return true;
+		const mapped: PrintTemplateColumnKey =
+			col === 'unit_price' ? 'unitPriceHt' : col === 'total_ht' ? 'lineTotal' : col;
+		return resolvedTemplate.visibleColumns.includes(mapped);
+	};
 	const legalIdLines = formatLegalIdsSummaryLines(
 		currentBusinessConfig?.fiscalProfile,
 		resolvedTemplate.visibleLegalIds,

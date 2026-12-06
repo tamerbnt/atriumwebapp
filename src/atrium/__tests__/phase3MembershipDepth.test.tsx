@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearOfflineQueue,
   clearQuarantinedMutations,
@@ -35,6 +35,8 @@ function HookBridge({ onActions }: { onActions: (a: ReturnType<typeof useAtriumA
 
 describe('Phase 3 Step 1 (7.1 membership_session) — Deep Vertical Integration', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
     clearOfflineQueue();
     clearQuarantinedMutations();
     if (typeof localStorage !== 'undefined') {
@@ -49,6 +51,10 @@ describe('Phase 3 Step 1 (7.1 membership_session) — Deep Vertical Integration'
     if (gymBiz) {
       switchBusinessAction(gymBiz.id);
     }
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('enforces active check-in guard on freeze, allows explicit override, and extends expiry on resume', () => {

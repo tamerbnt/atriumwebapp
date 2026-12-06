@@ -35,6 +35,7 @@ import { CcpSlipModal } from './CcpSlipModal';
 import { UnifiedInvoicePrintModal } from '../../common/invoicing/UnifiedInvoicePrintModal';
 import { UnifiedPaymentModal } from '../../common/invoicing/UnifiedPaymentModal';
 import { UnifiedPaymentsLedgerPanel } from '../../common/invoicing/UnifiedPaymentsLedgerPanel';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { LabelTextarea } from '../../ui/LabelTextarea';
 import {
@@ -2055,6 +2056,14 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   />
                 )}
               </div>
+            </InspectorSection>
+            <InspectorSection index={3} title="Pièces jointes">
+              <EntityAttachmentsPod
+                entityType="pm_project"
+                entityId={exp.id}
+                entityLabel={exp.title}
+                compact
+              />
             </InspectorSection>
           </>
         )}

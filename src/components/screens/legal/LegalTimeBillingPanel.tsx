@@ -6,6 +6,8 @@ import { formatMoney } from '../../../utils/rules';
 import { calculateTimeEntryAmountCentimes } from '../../../utils/legalDepth';
 import { calculateArticle317Stamp } from '../../../utils/legalRules';
 import { PrintSheetModal } from '../../modals/PrintSheetModal';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { t } from '../../../utils/i18n';
 import type { SupportedLanguage as Language, LegalFeeInvoice, LegalMatter, LegalTimeEntry } from '../../../types';
 
@@ -56,11 +58,15 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
   const [hourlyRateDzd, setHourlyRateDzd] = useState<number>(8000);
   const [isBillable, setIsBillable] = useState(true);
 
+  const taxCtx = useTaxRegimeContext();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [tvaRate, setTvaRate] = useState<0 | 9 | 19>(19);
+  const [tvaRate, setTvaRate] = useState<0 | 9 | 19>(() =>
+    taxCtx.isIfu || taxCtx.isExonere || taxCtx.defaultTvaRate === 0 ? 0 : 19
+  );
   const [disbursementDzd, setDisbursementDzd] = useState<number>(0);
   const [paymentMethod, setPaymentMethod] = useState<'virement' | 'cheque' | 'especes' | 'baridimob'>('virement');
   const [invoiceToPrint, setInvoiceToPrint] = useState<LegalFeeInvoice | null>(null);
+  const effectiveTvaRate: 0 | 9 | 19 = taxCtx.isIfu || taxCtx.isExonere ? 0 : tvaRate;
 
   const selectedMatter = useMemo(
     () => matters.find((m) => m.id === matterId) || matters[0],
@@ -80,7 +86,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
     [timeEntries, selectedIds]
   );
 
-  const previewTvaCentimes = Math.round(selectedSubtotalCentimes * (tvaRate / 100));
+  const previewTvaCentimes = Math.round(selectedSubtotalCentimes * (effectiveTvaRate / 100));
   const previewDisbCentimes = Math.max(0, Math.round((Number(disbursementDzd) || 0) * 100));
   const previewTimbreDzd = calculateArticle317Stamp(
     (selectedSubtotalCentimes + previewTvaCentimes + previewDisbCentimes) / 100,
@@ -145,7 +151,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
       matterId: targetMatter?.id,
       matterNumber: targetMatter?.matterNumber,
       clientName: firstSelected?.clientName || targetMatter?.clientName || 'Client Cabinet',
-      tvaRate,
+      tvaRate: effectiveTvaRate,
       disbursementDzd,
       paymentMethod,
     });
@@ -304,16 +310,22 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="TVA"
-              value={tvaRate}
-              onChange={(e) => setTvaRate(Number(e.target.value) as 0 | 9 | 19)}
-              className="px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 tabular-nums"
-            >
-              <option value={19}>TVA 19%</option>
-              <option value={9}>TVA 9%</option>
-              <option value={0}>TVA 0% (Exonéré)</option>
-            </select>
+            {(taxCtx.isIfu || taxCtx.isExonere) ? (
+              <span className="px-2.5 py-1.5 text-xs rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">
+                {taxCtx.shortBadge} · TVA 0%
+              </span>
+            ) : (
+              <select
+                aria-label="TVA"
+                value={effectiveTvaRate}
+                onChange={(e) => setTvaRate(Number(e.target.value) as 0 | 9 | 19)}
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800 text-stone-900 dark:text-stone-100 tabular-nums"
+              >
+                <option value={19}>TVA 19%</option>
+                <option value={9}>TVA 9%</option>
+                <option value={0}>TVA 0% (Exonéré)</option>
+              </select>
+            )}
 
             <input
               type="number"
@@ -350,6 +362,8 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
             </AtriumButton>
           </div>
         </div>
+
+        <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
 
         {/* Time Entries Table */}
         <div className="overflow-x-auto border border-stone-200 dark:border-stone-800 rounded-lg">
@@ -496,6 +510,7 @@ export const LegalTimeBillingPanel: React.FC<LegalTimeBillingPanelProps> = ({
         onClose={() => setInvoiceToPrint(null)}
         language={language}
         format="a4"
+        docTypeKey="legal_escrow"
         title={isAr ? 'بيان أتعاب المحاماة / الاستشارة' : "NOTE D'HONORAIRES"}
         subtitle={
           invoiceToPrint

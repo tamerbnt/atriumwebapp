@@ -59,7 +59,12 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   );
   const taxContext = useTaxRegimeContext();
   const invoiceTemplate = useResolvedPrintTemplate('free_fee_note', 'invoice');
-  const legalIdLines = formatLegalIdsSummaryLines(businessConfig);
+  const legalIdLines = formatLegalIdsSummaryLines(
+    businessConfig?.fiscalProfile,
+    invoiceTemplate.visibleLegalIds,
+    currentBusiness?.category || 'freelance_agency',
+    language as 'fr' | 'en' | 'ar'
+  );
   const [copied, setCopied] = useState(false);
   const [signedToken, setSignedToken] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
@@ -245,7 +250,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
               </p>
               {legalIdLines.length > 0 && (
                 <p className="text-[11px] text-black/60 mt-1 tabular-nums">
-                  {legalIdLines.join(' · ')}
+                  {legalIdLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}
                 </p>
               )}
             </div>

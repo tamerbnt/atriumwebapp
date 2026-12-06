@@ -1,7 +1,11 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { isDemoModeEnabled, requireTenantContext } from '../tenantContext';
 
-export type AtriumStorageBucket = 'expense-receipts' | 'bat-deliverables' | 'site-assets';
+export type AtriumStorageBucket =
+  | 'expense-receipts'
+  | 'bat-deliverables'
+  | 'site-assets'
+  | 'platform-attachments';
 
 export interface StorageUploadOptions {
   bucket: AtriumStorageBucket;
@@ -47,6 +51,20 @@ const BUCKET_RULES: Record<
     maxBytes: 5 * 1024 * 1024,
     allowedMimes: new Set(['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']),
     allowedExts: new Set(['jpg', 'jpeg', 'png', 'webp', 'svg']),
+  },
+  'platform-attachments': {
+    maxBytes: 25 * 1024 * 1024,
+    allowedMimes: new Set([
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/tiff',
+      'image/svg+xml',
+      'application/postscript',
+      'application/illustrator',
+    ]),
+    allowedExts: new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'tif', 'tiff', 'svg', 'ai', 'eps']),
   },
 };
 

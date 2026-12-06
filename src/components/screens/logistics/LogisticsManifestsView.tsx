@@ -23,7 +23,7 @@ import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { t } from '../../../utils/i18n';
 import { formatMoney } from '../../../utils/rules';
 import { LogisticsManifest } from '../../../types';
-import { useLogisticsData, nextLogisticsSequentialCode } from './logisticsData';
+import { useLogisticsData } from './logisticsData';
 import { optimizeManifestRouteStops } from '../../../utils/logisticsDepth';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
@@ -82,7 +82,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -205,6 +205,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       return;
     }
 
+    const dispatchDate = manifestToEdit?.dispatchDate || new Date().toISOString().split('T')[0];
     const payload: LogisticsManifest = {
       id: manifestToEdit?.id || `man_${Date.now()}`,
       accountId: activeAccountId,
@@ -213,11 +214,11 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       staffId: currentUser?.id || '',
       manifestNumber:
         manifestToEdit?.manifestNumber ||
-        nextLogisticsSequentialCode('log_manifest', 'LVR', 4),
+        allocateDocumentNumber('log_manifest', dispatchDate, 'MAN').formattedNumber,
       driverName: driverName.trim(),
       driverPhone: driverPhone.trim(),
       vehiclePlate: vehiclePlate.trim(),
-      dispatchDate: manifestToEdit?.dispatchDate || new Date().toISOString().split('T')[0],
+      dispatchDate,
       zoneWilaya: zoneWilaya.trim(),
       shipmentIds: manifestToEdit?.shipmentIds || unassignedShipments.map((s) => s.id),
       totalShipmentsCount: count,

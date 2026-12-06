@@ -245,6 +245,12 @@ class FakeEl {
   getAttribute(name: string): string | null {
     return this.attrs.has(name) ? this.attrs.get(name)! : null;
   }
+
+  addEventListener(): void {}
+  removeEventListener(): void {}
+  dispatchEvent(): boolean {
+    return true;
+  }
 }
 
 function createMockDomWithAudio(audioMock: ReturnType<typeof installMockAudioContext>) {
@@ -545,6 +551,7 @@ describe('Water & Fluid Sound System — End-to-End', () => {
       title: 'New Check-In',
       message: 'Karim arrived at Desk 1',
       type: 'info',
+      category: 'activity',
     });
     expect(audioMock.record.oscillators.length).toBe(8);
 
@@ -554,6 +561,7 @@ describe('Water & Fluid Sound System — End-to-End', () => {
       title: 'Archived Notice',
       message: 'Already acknowledged',
       type: 'info',
+      category: 'system',
       read: true,
     });
     expect(audioMock.record.oscillators.length).toBe(8);
@@ -603,7 +611,7 @@ describe('Water & Fluid Sound System — End-to-End', () => {
     setSoundVolumeAction(75, { syncCloud: false });
 
     atriumActions.setLanguage('en');
-    const enHtml = renderToStaticMarkup(<SettingsScreen preferencesOnly />);
+    const enHtml = renderToStaticMarkup(<SettingsScreen preferencesOnly onOpenVoucherModal={() => {}} />);
     expect(enHtml).toContain('settings-sound-card');
     expect(enHtml).toContain('Sound &amp; Audio Feedback');
     expect(enHtml).toContain('settings-sound-mute-toggle');
@@ -611,18 +619,18 @@ describe('Water & Fluid Sound System — End-to-End', () => {
     expect(enHtml).toContain('75%');
 
     atriumActions.setLanguage('fr');
-    const frHtml = renderToStaticMarkup(<SettingsScreen preferencesOnly />);
+    const frHtml = renderToStaticMarkup(<SettingsScreen preferencesOnly onOpenVoucherModal={() => {}} />);
     expect(frHtml).toContain('Sons et retours audio');
     expect(frHtml).toContain('Volume sonore');
 
     atriumActions.setLanguage('ar');
-    const arHtml = renderToStaticMarkup(<SettingsScreen preferencesOnly />);
+    const arHtml = renderToStaticMarkup(<SettingsScreen preferencesOnly onOpenVoucherModal={() => {}} />);
     expect(arHtml).toContain('الأصوات والتنبيهات الصوتية');
     expect(arHtml).toContain('مستوى الصوت');
   });
 
   it('confirms TopBar and filesystem have zero leftover Sound Lab demo artifacts and primitives adhere to sound contract', () => {
-    const topBarHtml = renderToStaticMarkup(<TopBar />);
+    const topBarHtml = renderToStaticMarkup(<TopBar onOpenVoucherModal={() => {}} />);
     expect(topBarHtml).not.toContain('Open Sound Lab demo');
     expect(topBarHtml).not.toContain('sound_demo');
 

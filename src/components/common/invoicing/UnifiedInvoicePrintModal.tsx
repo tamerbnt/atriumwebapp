@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileCode2, Printer, Share2, X } from 'lucide-react';
-import type { UnifiedDocument } from '../../../types/index';
+import type { PrintTemplateColumnKey, UnifiedDocument } from '../../../types/index';
 import { centimesToDzd } from '../../../utils/money';
 import { formatMoney } from '../../../utils/rules';
 import { useAtriumActions } from '../../../services/store';
@@ -59,8 +59,13 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
   const hdr = doc?.fiscalHeaderSnapshot;
   const displayNumber = doc?.docNumber || doc?.draftNumber || '—';
   const accentColor = resolvedTemplate.accentColor || '#1c1917';
-  const showCol = (col: 'index' | 'description' | 'unit' | 'quantity' | 'unit_price' | 'tva' | 'discount' | 'total_ht' | 'total_ttc') =>
-    !resolvedTemplate.visibleColumns || resolvedTemplate.visibleColumns.length === 0 || resolvedTemplate.visibleColumns.includes(col);
+  const showCol = (col: 'index' | 'description' | 'unit' | 'quantity' | 'unit_price' | 'tva' | 'discount' | 'total_ht' | 'total_ttc') => {
+    if (!resolvedTemplate.visibleColumns || resolvedTemplate.visibleColumns.length === 0) return true;
+    if (col === 'index' || col === 'description' || col === 'total_ttc') return true;
+    const mapped: PrintTemplateColumnKey =
+      col === 'unit_price' ? 'unitPriceHt' : col === 'total_ht' ? 'lineTotal' : col;
+    return resolvedTemplate.visibleColumns.includes(mapped);
+  };
   const legalIdLines = formatLegalIdsSummaryLines(
     hdr
       ? {

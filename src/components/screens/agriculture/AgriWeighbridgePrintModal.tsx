@@ -8,6 +8,8 @@ import {
   selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { AgriWeighbridgeTicket } from '../../../types';
 import { Button } from '@/atrium/core';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic/KineticModalShell';
@@ -40,6 +42,13 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
+  );
+  const template = useResolvedPrintTemplate('agri_weigh', 'vertical_doc');
+  const legalLines = formatLegalIdsSummaryLines(
+    currentBusinessConfig?.fiscalProfile,
+    template.visibleLegalIds,
+    currentBusiness?.category,
+    language as 'fr' | 'en' | 'ar'
   );
   const isAr = language === 'ar';
   const ticket = useRetainedModalValue(isOpen ? rawTicket : null);
@@ -167,23 +176,9 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               {currentBranch?.address && (
                 <p className="t-cap text-black/75">{currentBranch.address}</p>
               )}
-              {(currentBusinessConfig?.fiscalProfile?.licenseNumber ||
-                currentBusinessConfig?.fiscalProfile?.rc ||
-                currentBusinessConfig?.fiscalProfile?.nif) && (
+              {legalLines.length > 0 && (
                 <p className="t-cap text-black/75 tabular-nums">
-                  {[
-                    currentBusinessConfig.fiscalProfile.licenseNumber
-                      ? `Carte Fellah: ${currentBusinessConfig.fiscalProfile.licenseNumber}`
-                      : '',
-                    currentBusinessConfig.fiscalProfile.rc
-                      ? `RC: ${currentBusinessConfig.fiscalProfile.rc}`
-                      : '',
-                    currentBusinessConfig.fiscalProfile.nif
-                      ? `NIF: ${currentBusinessConfig.fiscalProfile.nif}`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {legalLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}
                 </p>
               )}
             </div>

@@ -23,6 +23,7 @@ import {
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { AgriParcel, AgriParcelStatus, AgriTreatmentLog, AgriHarvestTicket } from '../../../types';
 import { useAgricultureData } from './agricultureData';
@@ -1505,6 +1506,15 @@ export const AgricultureParcelsView: React.FC = () => {
                       ? 'سجل ملاحظات التربة، رطوبة الحقل، مكافحة الأعشاب الضارة...'
                       : 'Noter les analyses de sève, relevés tensiométriques, apports NPK...'
                   }
+                />
+              </InspectorSection>
+
+              <InspectorSection index={3} title={isAr ? 'المرفقات والملفات' : isEn ? 'Parcel Attachments' : 'Pièces jointes parcelle'}>
+                <EntityAttachmentsPod
+                  entityType="agri_parcel"
+                  entityId={item.id}
+                  entityLabel={item.code || item.name}
+                  compact
                 />
               </InspectorSection>
             </>

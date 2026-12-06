@@ -71,6 +71,29 @@ export function useTaxRegimeContext() {
         : 'Tax-exempt regime: default 0% TVA on issued documents.'
       : '';
 
+    const shortBadge = isIfu
+      ? 'IFU · TVA 0%'
+      : isExonere
+      ? isAr
+        ? 'معفى من TVA'
+        : isFr
+        ? 'Exonéré TVA'
+        : 'TVA Exempt'
+      : '';
+    const legalNotice = isIfu
+      ? isAr
+        ? 'خاضع للنظام الجزافي (IFU) — TVA غير مطبقة (المادة 282 مكرر 6).'
+        : isFr
+        ? 'Régime forfaitaire (IFU) — TVA non applicable (Art. 282 sexies CIDTA).'
+        : 'Flat-rate IFU regime — TVA not applicable.'
+      : isExonere
+      ? isAr
+        ? 'نشاط معفى من الرسم على القيمة المضافة (TVA 0%).'
+        : isFr
+        ? 'Activité exonérée de TVA (0 %). Mention légale appliquée.'
+        : 'Tax-exempt activity (0% TVA).'
+      : '';
+
     return {
       business: currentBusiness,
       config: currentBusinessConfig,
@@ -82,6 +105,8 @@ export function useTaxRegimeContext() {
       applyTimbreFiscal: currentBusinessConfig.applyTimbreFiscal,
       defaultTvaRate: isZeroTva ? 0 : currentBusinessConfig.defaultTvaRate ?? 19,
       regimeBannerText,
+      shortBadge,
+      legalNotice,
     };
   }, [currentBusiness, currentBusinessConfig, language]);
 }

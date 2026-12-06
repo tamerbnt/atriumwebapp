@@ -32,6 +32,8 @@ import {
   setActivePmSubScreenAction as setActivePmSubScreen,
   showToast,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { useBusinessNumberingSeries } from '../../../hooks/useOrganizationGovernance';
 import {
   computeAvailableAuditYears,
   computeDirectionFinancialAudit,
@@ -289,7 +291,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     recordPmTimesheet,
     approvePmTimesheet,
     deletePmTimesheet,
+    allocateDocumentNumber: allocateProjNumberRef,
   } = useAtriumActions();
+  const { previewFor: previewProjectCode } = useBusinessNumberingSeries();
 
   useGuideEnsureTab(
     ['dashboard', 'pm_dir_dashboard', 'pm_dir_new_project', 'pm_dir_projects', 'pm_dir_approvals', 'pm_dir_reports'],
@@ -1151,6 +1155,11 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       (currentUser?.id ? { id: currentUser.id, fullName: currentUser.fullName } : undefined);
     const creaMember =
       staff.find((s) => s.id === newProjectCreaId) || pmMember;
+    const allocatedProjRef = allocateProjNumberRef(
+      'pm_project',
+      newProjectStartDate || new Date().toISOString().slice(0, 10),
+      'PRJ'
+    ).formattedNumber;
     addPmProject({
       tenantId: activeAccountId,
       facilityId: activeBranchId,
@@ -1158,7 +1167,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       clientName:
         client?.name ||
         localizeText(language, 'Client non défini', 'Unassigned Client', 'عميل غير محدد'),
-      title: newProjectTitle.trim(),
+      title: newProjectTitle.trim().startsWith('[') ? newProjectTitle.trim() : `${allocatedProjRef} · ${newProjectTitle.trim()}`,
       scopeOfWork:
         newProjectScope.trim() ||
         localizeText(language, 'Cahier des charges projet', 'Project scope of work', 'دفتر شروط المشروع'),
@@ -2307,6 +2316,16 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   height={40}
                   corner={12}
                 />
+                <div className="sm:col-span-2">
+                  <FiscalDateWarningBanner
+                    dateIso={newProjectStartDate || new Date().toISOString().slice(0, 10)}
+                    compact
+                  />
+                  <div className="mt-1 t-cap text-black/55 dark:text-white/55 tabular-nums">
+                    {isAr ? 'المرجع التالي للمشروع:' : 'Prochaine référence projet :'}{' '}
+                    <strong>{previewProjectCode('pm_project', newProjectStartDate || new Date().toISOString().slice(0, 10))}</strong>
+                  </div>
+                </div>
                 <LabelSelect
                   field="LeadPM"
                   label={t('pm_dir_field_pm')}

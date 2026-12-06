@@ -2536,6 +2536,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         onClose={() => setPvLogToPrint(null)}
         language={language}
         format="a4"
+        docTypeKey="btp_ods"
         title={isAr ? 'محضر الورشة اليومي' : isEn ? 'Daily Site Log PV' : 'PV Journalier de Chantier'}
         subtitle={pvLogToPrint ? `${pvLogToPrint.date} · ${selectedProject?.projectName || 'Chantier'}` : undefined}
         pages={

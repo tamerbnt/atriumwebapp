@@ -15,6 +15,7 @@ import {
 } from '../../../utils/autoIdEngine';
 import { getAutoIdHardwareProfile } from '../../../services/scanBus';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
 
 export interface BarcodeLabelTarget {
   code: string;
@@ -62,6 +63,7 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+  const labelTemplate = useResolvedPrintTemplate('wms_label', 'vertical_doc');
 
   const normalizedTargets = useMemo(() => {
     if (targets && targets.length > 0) return targets;
@@ -302,9 +304,10 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                 return (
                   <div
                     key={`${activeCode}_${idx}`}
-                    className={`border border-stone-300 rounded-[var(--r-card,10px)] flex flex-col justify-between bg-white break-inside-avoid ${
+                    className={`border rounded-[var(--r-card,10px)] flex flex-col justify-between bg-white break-inside-avoid ${
                       formatMode === '40x25' ? 'p-2' : formatMode === '100x150' ? 'p-5 min-h-[260px]' : 'p-3'
                     }`}
+                    style={{ borderColor: labelTemplate.accentColor || '#d6d3d1' }}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">

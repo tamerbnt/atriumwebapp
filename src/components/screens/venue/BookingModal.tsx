@@ -40,6 +40,8 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -77,7 +79,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }),
     shallowEqualObjects
   );
-  const { createRentalBooking, updateRentalBooking, createRentalRenter } = useAtriumActions();
+  const { createRentalBooking, updateRentalBooking, createRentalRenter, allocateDocumentNumber } = useAtriumActions();
 
   const todayStr = initialDate || new Date().toISOString().split('T')[0];
   const startHourStr = initialStartTime || '14:00';
@@ -428,6 +430,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         targetRenterId = newRenter.id;
       }
 
+      const allocatedContractRef = bookingToEdit
+        ? undefined
+        : allocateDocumentNumber('rental_contract', startDate, 'LOC').formattedNumber;
+      const mergedNotes = [
+        allocatedContractRef ? `[${allocatedContractRef}]` : '',
+        notes.trim(),
+      ]
+        .filter(Boolean)
+        .join(' ');
       const commonFields = {
         unitId: selectedUnit.id,
         unitName: selectedUnit.name,
@@ -465,7 +476,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         driverLicenseExpiry: driverLicenseExpiry.trim() || undefined,
         mileageOut: mileageOut.trim() !== '' ? Number(mileageOut) : undefined,
         fuelOutPct: fuelOutPct.trim() !== '' ? Number(fuelOutPct) : undefined,
-        notes: notes.trim() || undefined,
+        notes: mergedNotes || undefined,
       };
 
       if (bookingToEdit) {
@@ -566,6 +577,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           )}
 
           {/* Section 1: Space & Multi-Day Time Window */}
+          <FiscalDateWarningBanner dateIso={startDate} compact />
           <div className="space-y-4">
             <h3 className="t-small font-semibold text-black/55 dark:text-white/55">
               {t('venue_modal_sec_space')}
@@ -1116,6 +1128,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               )}
             </div>
           </div>
+
+          <EntityAttachmentsPod
+            entityType="rental_booking"
+            entityId={bookingToEdit?.id || 'draft_booking'}
+            entityLabel={renterName || purpose || 'Réservation'}
+            compact
+          />
         </form>
 
         <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[#F5F1EC]/60 dark:bg-[#22201E]">

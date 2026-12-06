@@ -21,6 +21,9 @@ import {
   showToast,
 } from '../../../services/store';
 import { t } from '../../../utils/i18n';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { formatMoney } from '../../../utils/rules';
 import { useContractorData } from './contractorData';
 import { AtriumButton } from '../../ui/AtriumButton';
@@ -96,9 +99,10 @@ export const ContractorBillingView: React.FC<any> = () => {
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
+  const taxContext = useTaxRegimeContext();
   const defaultRetPct = currentBusinessConfig.categorySettings?.retenueGarantiePercent ?? 5;
-  const defaultTvaPct = currentBusinessConfig.defaultTvaRate ?? 19;
+  const defaultTvaPct = taxContext.defaultTvaRate ?? currentBusinessConfig.defaultTvaRate ?? 19;
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
@@ -156,7 +160,7 @@ export const ContractorBillingView: React.FC<any> = () => {
   const [advanceAmort, setAdvanceAmort] = useState('');
   const [hasBankCaution, setHasBankCaution] = useState(false);
   const [penaltiesDzd, setPenaltiesDzd] = useState('0');
-  const [vatRate, setVatRate] = useState(String(defaultTvaPct));
+  const [vatRate, setVatRate] = useState(String(taxContext.isZeroTva ? 0 : defaultTvaPct));
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
@@ -337,7 +341,8 @@ export const ContractorBillingView: React.FC<any> = () => {
     const retPercent = parseFloat(retentionPct) || 5;
     const advance = advanceAmort.trim() ? parseFloat(advanceAmort) || 0 : 0;
     const penDzd = parseFloat(penaltiesDzd) || 0;
-    const vatPercent = parseFloat(vatRate) || 19;
+    const vatPercent = taxContext.isZeroTva ? 0 : (parseFloat(vatRate) || 19);
+    const issuedDate = new Date().toISOString().split('T')[0];
     const calc = calculateDecompteProvisoire({
       grossAmountCurrentHtDzd: gross,
       cumulativePreviousGrossHtDzd: totalBilledGross,
@@ -354,9 +359,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
       projectId: selectedProject?.id || selectedProjectId,
-      dgpNumber: `DGP-${String(projectDgps.length + 1).padStart(2, '0')}-${
-        selectedProject?.projectCode || 'CHANT'
-      }`,
+      dgpNumber: allocateDocumentNumber('btp_dgp', issuedDate, 'DGP').formattedNumber,
       periodLabel: periodLabel.trim(),
       grossCompletedDzd: calc.cumulativeGrossHtDzd,
       previousCumulDzd: totalBilledGross,
@@ -370,7 +373,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       tvaAmountDzd: calc.vatAmountDzd,
       netPayableDzd: calc.netPayableDzd,
       status: 'ApprovedBE',
-      issuedDate: new Date().toISOString().split('T')[0],
+      issuedDate,
       createdAt: new Date().toISOString(),
     };
     addDgp(newDgp);
@@ -1171,7 +1174,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                 <InspectorBigStat
                   value={formatMoney(d.netPayableDzd, language)}
                   tone={d.status === 'Paid' ? 'ok' : 'accent'}
-                  caption={`${d.periodLabel} · TVA ${d.tvaPercent || 19}% incluse`}
+                  caption={`${d.periodLabel} · TVA ${d.tvaPercent ?? 19}% incluse`}
                   action={
                     d.status !== 'Paid'
                       ? {
@@ -1192,8 +1195,17 @@ export const ContractorBillingView: React.FC<any> = () => {
                   <InspectorKeyValue label="Montant du mois HT" value={formatMoney(d.periodGrossDzd, language)} />
                   <InspectorKeyValue label="Retenue garantie (5%)" value={`-${formatMoney(d.retentionGuaranteeDzd, language)}`} tone="warn" />
                   <InspectorKeyValue label="Amortissement avances" value={`-${formatMoney(d.advanceAmortizationDzd || 0, language)}`} />
-                  <InspectorKeyValue label={`TVA (${d.tvaPercent || 19}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, language)}`} tone="accent" isLast />
+                  <InspectorKeyValue label={`TVA (${d.tvaPercent ?? 19}%)`} value={`+${formatMoney(d.tvaAmountDzd || 0, language)}`} tone="accent" isLast />
                 </InspectorCard>
+              </InspectorSection>
+
+              <InspectorSection index={3} title={isAr ? 'المرفقات والملفات' : isEn ? 'Project Attachments' : 'Pièces jointes marché'}>
+                <EntityAttachmentsPod
+                  entityType="btp_project"
+                  entityId={selectedProject?.id || d.projectId}
+                  entityLabel={selectedProject?.projectCode || d.dgpNumber}
+                  compact
+                />
               </InspectorSection>
             </>
           );
@@ -1315,20 +1327,34 @@ export const ContractorBillingView: React.FC<any> = () => {
                 />
               </div>
               <div>
-                <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
-                  Taux TVA Applicable
-                </label>
-                <LiveSegmentedControl
-                  size="md"
-                  fullWidth
-                  value={vatRate}
-                  onChange={setVatRate}
-                  options={[
-                    { value: '19', label: '19% (Travaux BTP Standard)' },
-                    { value: '9', label: '9% (Logement Social)' },
-                  ]}
-                />
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block t-cap font-medium text-black/65 dark:text-white/65">
+                    Taux TVA Applicable
+                  </label>
+                  {taxContext.isZeroTva && (
+                    <span className="t-cap font-semibold text-amber-700 dark:text-amber-300">
+                      {taxContext.shortBadge}
+                    </span>
+                  )}
+                </div>
+                {taxContext.isZeroTva ? (
+                  <div className="px-3 py-2 rounded-[10px] border border-amber-500/30 bg-amber-500/10 t-cap text-amber-800 dark:text-amber-200">
+                    {taxContext.legalNotice || 'TVA 0%'}
+                  </div>
+                ) : (
+                  <LiveSegmentedControl
+                    size="md"
+                    fullWidth
+                    value={vatRate}
+                    onChange={setVatRate}
+                    options={[
+                      { value: '19', label: '19% (Travaux BTP Standard)' },
+                      { value: '9', label: '9% (Logement Social)' },
+                    ]}
+                  />
+                )}
               </div>
+              <FiscalDateWarningBanner dateIso={new Date().toISOString().split('T')[0]} compact />
               <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
                 <Button
                   type="button"

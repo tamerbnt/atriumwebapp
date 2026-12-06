@@ -65,7 +65,12 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   );
   const { issueEduCertificate, reissueEduCertificate, revokeEduCertificate } = useAtriumActions();
   const certTemplate = useResolvedPrintTemplate('edu_cert', 'service_attestation');
-  const legalIdLines = formatLegalIdsSummaryLines(businessConfig);
+  const legalIdLines = formatLegalIdsSummaryLines(
+    businessConfig?.fiscalProfile,
+    certTemplate.visibleLegalIds,
+    currentBusiness?.category || 'education_training',
+    language as 'fr' | 'en' | 'ar'
+  );
 
   const defaultOrgName = currentBusiness?.displayName || L('Academic Institute', 'Établissement de Formation', 'المؤسسة التكوينية');
   const defaultSignatory = accountFullName || L('Academic Director', 'Directeur Pédagogique', 'المدير البيداغوجي');
@@ -528,7 +533,9 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 </div>
                 {(legalIdLines.length > 0 || certTemplate.footerNote) && (
                   <div className="pt-4 mt-4 border-t border-black/10 text-[11px] text-black/60 space-y-0.5">
-                    {legalIdLines.length > 0 && <div>{legalIdLines.join(' · ')}</div>}
+                    {legalIdLines.length > 0 && (
+                      <div>{legalIdLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}</div>
+                    )}
                     {certTemplate.footerNote && <div>{certTemplate.footerNote}</div>}
                   </div>
                 )}

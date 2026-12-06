@@ -6,11 +6,13 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { AgriCropCycle, AgriParcel, AgriCyclePhase } from '../../../types';
 import {
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
   showToast,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import { KineticModalShell } from '../../ui/kinetic/KineticModalShell';
 
@@ -39,6 +41,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
     }),
     shallowEqualObjects
   );
+  const { allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
 
   const [parcelId, setParcelId] = useState(parcels[0]?.id || '');
@@ -138,7 +141,9 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
       variety: variety.trim(),
       campaignYear: parseInt(campaignYear, 10) || new Date().getFullYear(),
       surfaceAllocatedHa: surfaceVal,
-      seedLotNumber: seedLotNumber.trim() || undefined,
+      seedLotNumber:
+        seedLotNumber.trim() ||
+        (!cycleToEdit ? allocateDocumentNumber('agri_cycle', sowingDate, 'CYC').formattedNumber : undefined),
       seedQuantityKg: seedQuantityKg ? parseFloat(seedQuantityKg) : undefined,
       sowingDate,
       projectedHarvestDate,
@@ -397,6 +402,8 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
               />
             </div>
           </div>
+
+          <FiscalDateWarningBanner dateIso={sowingDate} compact />
 
           <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-[var(--atr-divider)]">
             <Button tone="soft" size={40} onClick={onClose} type="button">

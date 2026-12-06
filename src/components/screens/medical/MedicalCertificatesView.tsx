@@ -25,8 +25,14 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBranchFromState,
+  selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
   useAtriumActions,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { useMedicalData } from './medicalData';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
@@ -77,19 +83,32 @@ const MEMBER_PILL_WARN =
   'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
 
 export const MedicalCertificatesView: React.FC<any> = () => {
-  const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
+  const { language, currentBranch, currentBusiness, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
     (s) => ({
       language: s.language,
       currentBranch: selectCurrentBranchFromState(s),
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       branches: s.branches,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
     }),
     shallowEqualObjects
   );
-  const { retryCloudSync } = useAtriumActions();
+  const { retryCloudSync, allocateDocumentNumber } = useAtriumActions();
   const isAr = language === 'ar';
   const isFr = language === 'fr';
+  const certTemplate = useResolvedPrintTemplate('med_certificat', 'service_attestation');
+  const certLegalLines = useMemo(
+    () =>
+      formatLegalIdsSummaryLines(
+        currentBusinessConfig?.fiscalProfile,
+        certTemplate.visibleLegalIds,
+        currentBusiness?.category,
+        language
+      ),
+    [currentBusinessConfig?.fiscalProfile, certTemplate.visibleLegalIds, currentBusiness?.category, language]
+  );
 
   const { certificates, addCertificate, patients, practitioners } = useMedicalData();
 
@@ -295,6 +314,8 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       durationDays = schedule.durationDays;
       resumptionDate = schedule.resumptionDate;
     }
+    const issueDateIso = new Date().toISOString().slice(0, 10);
+    const certRef = allocateDocumentNumber('med_certificat', startDate || issueDateIso, 'CMED').formattedNumber;
     const newCert: MedicalCertificateRecord = {
       id: `cert_${Date.now()}`,
       certificateType: certType,
@@ -305,7 +326,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       doctorId: selectedDoctorId,
       doctorName: doctor?.fullName || 'Dr. Praticien',
       doctorSpecialty: doctor?.specialty || 'Médecine Générale',
-      issueDate: new Date().toISOString().slice(0, 10),
+      issueDate: issueDateIso,
       startDate: certType === 'ArretDeTravail' ? startDate : undefined,
       endDate: certType === 'ArretDeTravail' ? endDate : undefined,
       durationDays: certType === 'ArretDeTravail' ? durationDays : undefined,
@@ -316,7 +337,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
           ? purpose
           : undefined,
       clinicalFindings,
-      qrHash: `CERT-${certType.slice(0, 4).toUpperCase()}-${Date.now().toString().slice(-4)}-DZ`,
+      qrHash: certRef,
       isSigned: true,
     };
     addCertificate(newCert);
@@ -903,6 +924,14 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                     onClick={handleExportCSV}
                   />
                 </div>
+                <div className="pt-3">
+                  <EntityAttachmentsPod
+                    entityType="medical_patient"
+                    entityId={cert.patientId || cert.id}
+                    entityLabel={cert.patientName}
+                    compact
+                  />
+                </div>
               </InspectorSection>
             )}
           </div>
@@ -940,6 +969,10 @@ export const MedicalCertificatesView: React.FC<any> = () => {
               onSubmit={handleCreateCertificate}
               className="p-6 space-y-4"
             >
+              <FiscalDateWarningBanner
+                dateIso={startDate || new Date().toISOString().slice(0, 10)}
+                compact
+              />
               <div>
                 <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
                   Type de Certificat
@@ -1139,21 +1172,27 @@ export const MedicalCertificatesView: React.FC<any> = () => {
       >
         {retainedActivePrintCert && (
           <div className="printable-document print-format-a4 bg-white text-black w-full rounded-[var(--r-panel,28px)] border border-black/[0.14] shadow-2xl p-8 print:p-0 print:border-0 print:shadow-none flex flex-col justify-between max-h-[90vh] print:max-h-none overflow-y-auto print:overflow-visible">
-            <div className="border-b-2 border-[#d4522f] pb-4 flex justify-between items-start">
+            <div className="border-b-2 pb-4 flex justify-between items-start" style={{ borderColor: certTemplate.accentColor || '#d4522f' }}>
               <div>
-                <h2 className="t-pod font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <h2 className="t-pod font-semibold" style={{ color: certTemplate.accentColor || '#BF431F' }}>
                   {retainedActivePrintCert.doctorName}
                 </h2>
                 <p className="t-small font-semibold text-black">
                   {retainedActivePrintCert.doctorSpecialty}
                 </p>
                 <p className="t-cap text-black/55">
-                  Polyclinique El-Chifa · 14 Rue Didouche Mourad, Alger
+                  {currentBusiness?.name || currentBranch?.name || 'Clinique'}{currentBranch?.address ? ` · ${currentBranch.address}` : ''}
                 </p>
+                {certLegalLines.length > 0 && (
+                  <p className="t-cap text-black/55 mt-0.5 tabular-nums">
+                    {certLegalLines.map((l) => `${l.label}: ${l.value}`).join(' · ')}
+                  </p>
+                )}
               </div>
               <div className="text-right t-cap tabular-nums text-black/55">
                 <p className="font-semibold text-black">RÉPUBLIQUE ALGÉRIENNE</p>
                 <p>CERTIFICAT MÉDICAL OFFICIEL</p>
+                <p className="font-semibold text-black/75 mt-0.5">{retainedActivePrintCert.qrHash}</p>
               </div>
             </div>
 

@@ -182,6 +182,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			bl: "bl",
 			facture: "facture",
 			avoir: "avoir",
+			retour: "retour",
 		};
 		return map[docType] || "facture";
 	}, [docType]);
@@ -413,7 +414,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 		const repMember = staffList.find((s) => s.id === repStaffId);
 		const allocatedDocNumber = isEdit
 			? generatedDocNumber
-			: allocateDocumentNumber(seriesDocKey, date, docType.toUpperCase());
+			: allocateDocumentNumber(seriesDocKey, date, docType.toUpperCase()).formattedNumber;
 		const docPayload = {
 			tenantId: activeAccountId,
 			facilityId: activeBranchId,

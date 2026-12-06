@@ -3,10 +3,12 @@ import { Factory, X, AlertTriangle, PackageCheck } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
+  useAtriumActions,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
   selectCurrentBranchFromState,
 } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { t } from '../../../utils/i18n';
 import { ManufacturingBom, ManufacturingOrder } from '../../../types';
 import { LabelInput } from '../../ui/LabelInput';
@@ -44,6 +46,7 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
     shallowEqualObjects
   );
   const isAr = language === 'ar';
+  const { allocateDocumentNumber } = useAtriumActions();
   const { materials } = useManufacturingData();
 
   const [bomId, setBomId] = useState(orderToEdit?.bomId || boms[0]?.id || '');
@@ -138,13 +141,16 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
         : Math.round((selectedBom.standardLaborHours || 10) * 1200 * batchFactor));
     const parsedPieceRate = Math.max(0, parseFloat(unitPieceRateDzd) || 0);
 
+    const refDateIso = dueDate || new Date().toISOString().slice(0, 10);
     onSave({
       id: orderToEdit ? orderToEdit.id : `of_${Date.now()}`,
       accountId: activeAccountId,
       businessId: currentBusiness?.id || currentBranch?.businessId || '',
       branchId: activeBranchId,
       staffId: currentUser?.id || '',
-      orderNumber: orderToEdit ? orderToEdit.orderNumber : `OF-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      orderNumber: orderToEdit
+        ? orderToEdit.orderNumber
+        : allocateDocumentNumber('mfg_of', refDateIso, 'OF').formattedNumber,
       bomId: selectedBom.id,
       bomCode: selectedBom.bomCode,
       pinnedBomVersion: orderToEdit?.pinnedBomVersion ?? (selectedBom.version || 1),
@@ -155,7 +161,9 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
       actualQuantityProduced: orderToEdit?.actualQuantityProduced || orderToEdit?.quantityProduced || 0,
       quantityProduced: orderToEdit?.actualQuantityProduced || orderToEdit?.quantityProduced || 0,
       scrapQuantity: orderToEdit?.scrapQuantity || 0,
-      batchLotNumber: orderToEdit?.batchLotNumber || `LOT-202610-${Math.floor(1000 + Math.random() * 9000)}`,
+      batchLotNumber:
+        orderToEdit?.batchLotNumber ||
+        allocateDocumentNumber('mfg_lot', refDateIso, 'LOT').formattedNumber,
       startDate: orderToEdit?.startDate || new Date().toISOString(),
       dueDate: new Date(dueDate).toISOString(),
       targetDueDate: new Date(dueDate).toISOString(),
@@ -248,6 +256,10 @@ export const ManufacturingOrderModal: React.FC<ManufacturingOrderModalProps> = (
               required
             />
           </div>
+          <FiscalDateWarningBanner
+            dateIso={dueDate || new Date().toISOString().slice(0, 10)}
+            compact
+          />
           <div
             data-sq="card"
             data-sq-border="none"

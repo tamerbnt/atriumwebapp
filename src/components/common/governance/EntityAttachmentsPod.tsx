@@ -62,6 +62,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
   const attachments = useEntityAttachments(entityType, resolvedId);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -158,20 +159,25 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
   };
 
   const handleDeleteAttachment = (attId: string) => {
-    const res = purgePlatformAttachment(attId);
-    if (!res.ok) {
-      showToast({
-        type: 'warning',
-        title: L('Cannot Remove', 'Suppression bloquée', 'تعذر الحذف'),
-        message:
-          res.reasonCode === 'LEGAL_HOLD_ACTIVE'
-            ? L(
-                'Legal hold is active on this file. Unlock it before deleting.',
-                'Conservation légale active sur ce fichier. Déverrouillez-la d’abord.',
-                'الحفظ القانوني مفعل على هذا الملف. قم بإلغائه أولاً.'
-              )
-            : res.reasonCode || 'PURGE_BLOCKED',
-      });
+    setRemovingId(attId);
+    try {
+      const res = purgePlatformAttachment(attId);
+      if (!res.ok) {
+        showToast({
+          type: 'warning',
+          title: L('Cannot Remove', 'Suppression bloquée', 'تعذر الحذف'),
+          message:
+            res.reasonCode === 'LEGAL_HOLD_ACTIVE'
+              ? L(
+                  'Legal hold is active on this file. Unlock it before deleting.',
+                  'Conservation légale active sur ce fichier. Déverrouillez-la d’abord.',
+                  'الحفظ القانوني مفعل على هذا الملف. قم بإلغائه أولاً.'
+                )
+              : res.reasonCode || 'PURGE_BLOCKED',
+        });
+      }
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -276,9 +282,10 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                   </button>
                   <button
                     type="button"
+                    disabled={removingId === att.id}
                     title={L('Remove Attachment', 'Supprimer', 'حذف')}
                     onClick={() => handleDeleteAttachment(att.id)}
-                    className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 transition-colors"
+                    className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 transition-colors disabled:opacity-50"
                   >
                     <Trash2 size={14} />
                   </button>
