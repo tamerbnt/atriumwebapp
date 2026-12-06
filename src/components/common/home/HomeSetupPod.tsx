@@ -55,21 +55,21 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
         data-sq-border="solid"
         data-testid="home-setup-banner-complete"
         data-guide-target="home-setup-pod"
-        className={`relative bg-[#EFF7F1] dark:bg-[#19231D] px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] ${className}`}
+        className={`relative bg-[var(--ok-bg)] px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] ${className}`}
       >
         <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
           <div
             data-sq="ctl-sm"
             data-sq-border="none"
-            className="w-[34px] h-[34px] bg-[#DDF5E8] dark:bg-[#1A3826] flex items-center justify-center text-[#0B7A45] dark:text-[#4ADE80] shrink-0"
+            className="w-[34px] h-[34px] bg-[var(--card)] flex items-center justify-center text-[var(--ok-fg)] shrink-0"
           >
             <CheckCircle2 size={18} />
           </div>
           <div className="min-w-0">
-            <div className="t-label font-semibold text-[#113B22] dark:text-[#DCFCE7] truncate">
+            <div className="t-label font-semibold text-[var(--ok-fg)] truncate">
               {strings.setupBannerCompleteTitle}
             </div>
-            <div className="t-cap text-[#2D6242] dark:text-[#86EFAC]/80 truncate">
+            <div className="t-cap text-[var(--ok-fg)] opacity-85 truncate">
               {strings.setupBannerCompleteSubtitle}
             </div>
           </div>
@@ -106,7 +106,7 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
       subtitle={strings.setupPodSubtitle}
       icon={<Sparkles size={17} />}
       badge={
-        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[#FCEEE9] dark:bg-[#2E1E19] text-[#B83B1B] dark:text-[#FB923C]">
+        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--brand-text)]">
           {progress.completedCount}/{progress.totalCount} ({progress.percent}%)
         </span>
       }
@@ -121,13 +121,13 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
           {strings.setupEditInSettings}
         </AtriumButton>
       }
-      className={`!bg-[#F3EDE7] dark:!bg-[#191716] ${className}`}
+      className={`!bg-[var(--pod)] ${className}`}
     >
       <div data-testid="home-row-setup" className="flex flex-col gap-[var(--s3,12px)] min-w-0">
         {/* Linear Setup Completion Bar */}
-        <div className="w-full h-1.5 rounded-full bg-[#E8DDD1] dark:bg-[#2B2520] overflow-hidden">
+        <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#d4522f] to-[#684DA8] dark:from-[#FB923C] dark:to-[#A78BFA] transition-all duration-300"
+            className="h-full rounded-full bg-[var(--bar)] transition-all duration-300"
             style={{ width: `${progress.percent}%` }}
           />
         </div>
@@ -148,19 +148,15 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
                 }
                 openSettingsTabAction(step.targetTab, step.targetSection ?? null);
               }}
-              className={`group/step relative sq-elev-card sq-elev-card-hover text-start p-[var(--s3,14px)] flex flex-col justify-between gap-[var(--s2,8px)] transition-colors duration-150 cursor-pointer min-w-0 ${
-                step.completed
-                  ? 'bg-[#FBFDFB] dark:bg-[#1D2520] hover:bg-[#F5FAF7] dark:hover:bg-[#222B25]'
-                  : 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523]'
-              }`}
+              className="group/step relative sq-elev-card sq-elev-card-hover text-start p-[var(--s3,14px)] flex flex-col justify-between gap-[var(--s2,8px)] transition-colors duration-150 cursor-pointer min-w-0 bg-[var(--card)] hover:bg-[var(--hover)]"
             >
               <div className="flex flex-col gap-[var(--s1,6px)]">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 t-small font-semibold ${
                       step.completed
-                        ? 'text-[#0B7A45] dark:text-[#4ADE80]'
-                        : 'text-[#B83B1B] dark:text-[#FB923C]'
+                        ? 'text-[var(--ok-fg)]'
+                        : 'text-[var(--brand-text)]'
                     }`}
                   >
                     {step.completed ? <CheckCircle2 size={14} /> : <Circle size={13} />}
@@ -173,15 +169,15 @@ export const HomeSetupPod: React.FC<HomeSetupPodProps> = ({
                   </span>
                 </div>
 
-                <div className="t-label font-semibold text-[var(--text-1)] dark:text-white line-clamp-1">
+                <div className="t-label font-semibold text-[var(--ink)] line-clamp-1">
                   {step.title}
                 </div>
-                <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] line-clamp-2">
+                <p className="t-cap text-[var(--muted)] line-clamp-2">
                   {step.description}
                 </p>
               </div>
 
-              <div className="pt-1 flex items-center justify-between gap-1 text-[#B83B1B] dark:text-[#FB923C] t-small font-semibold">
+              <div className="pt-1 flex items-center justify-between gap-1 text-[var(--brand-text)] t-small font-semibold">
                 <span className="truncate">{step.actionLabel}</span>
                 <ArrowUpRight
                   size={14}

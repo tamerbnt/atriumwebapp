@@ -316,7 +316,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
         data-sq="panel"
         data-sq-border="solid"
         dir={language === 'ar' ? 'rtl' : 'ltr'}
-        className="relative w-full max-h-[90vh] overflow-hidden flex flex-col bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)]"
+        className="relative w-full max-h-[90vh] overflow-hidden flex flex-col bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)]"
       >
         <div className="p-[var(--s6)] flex flex-col gap-[var(--s4)] overflow-y-auto max-h-[90vh]">
         {/* Header */}
@@ -341,7 +341,7 @@ export const MemberModal: React.FC<MemberModalProps> = React.memo(({
             type="button"
             onClick={requestClose}
             aria-label={t('action_close', language)}
-            className="w-[var(--seg-m-h,32px)] h-[var(--seg-m-h,32px)] rounded-full grid place-items-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[#F3EDE7] dark:hover:bg-[#262422] transition-colors cursor-pointer shrink-0"
+            className="w-[var(--seg-m-h,32px)] h-[var(--seg-m-h,32px)] rounded-full grid place-items-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
           >
             <X size={16} strokeWidth={1.5} />
           </button>

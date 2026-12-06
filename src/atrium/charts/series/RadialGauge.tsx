@@ -254,8 +254,8 @@ export const RadialGauge: React.FC<RadialGaugeProps> = React.memo(
                 cx="167"
                 cy="100"
                 r="7.6"
-                fill="#F4EDE6"
-                stroke="#151413"
+                fill="var(--card)"
+                stroke="var(--ink)"
                 strokeWidth="3.6"
               />
             </g>

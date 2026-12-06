@@ -129,7 +129,7 @@ const WmsBinsSerialsTab: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <ScreenPod>
         <form onSubmit={handleCreateBin} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white">
+          <div className="font-semibold t-small text-[var(--ink)]">
             {L('Warehouse Bins / Locations', 'Emplacements / Rayons (Bins)', 'مواقع الرفوف في المستودع')}
           </div>
           {warehouseOptions.length > 0 && (
@@ -173,8 +173,8 @@ const WmsBinsSerialsTab: React.FC<{
             {bins.map((b) => (
               <div key={b.id} className="atr-cv-auto py-2 flex items-center justify-between gap-2 text-xs">
                 <div>
-                  <span className="font-mono font-semibold">{b.code} — {b.name}</span>
-                  <span className="ml-2 text-black/60 dark:text-white/60">{b.zone || '-'}</span>
+                  <span className="font-mono font-semibold text-[var(--ink)]">{b.code} — {b.name}</span>
+                  <span className="ml-2 text-[var(--muted)]">{b.zone || '-'}</span>
                 </div>
                 <AtriumButton
                   size="xs"
@@ -215,7 +215,7 @@ const WmsBinsSerialsTab: React.FC<{
 
       <ScreenPod>
         <form onSubmit={handleCreateSerial} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white">
+          <div className="font-semibold t-small text-[var(--ink)]">
             {L('Serial Number Tracking', 'Suivi Numéros de Série', 'تتبع الأرقام التسلسلية')}
           </div>
           <LabelSelect
@@ -249,8 +249,8 @@ const WmsBinsSerialsTab: React.FC<{
             {serials.map((sn) => (
               <div key={sn.id} className="atr-cv-auto py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div>
-                  <div className="font-mono font-semibold">{sn.serialNumber}</div>
-                  <div className="text-black/60 dark:text-white/60">{sn.productName} · {sn.status}</div>
+                  <div className="font-mono font-semibold text-[var(--ink)]">{sn.serialNumber}</div>
+                  <div className="text-[var(--muted)]">{sn.productName} · {sn.status}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <AtriumButton
@@ -370,7 +370,7 @@ const WmsTransfersCountsTab: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <ScreenPod>
         <form onSubmit={handleCreateTransfer} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+          <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
             <Truck size={15} />
             <span>{L('Inter-Warehouse Transfer in Transit', 'Transfert Inter-Dépôts en Transit', 'التحويل بين المستودعات')}</span>
           </div>
@@ -423,10 +423,10 @@ const WmsTransfersCountsTab: React.FC<{
         {listHydrated && (
           <div className="pt-3 space-y-2">
             {transfers.map((trf) => (
-              <div key={trf.id} className="atr-cv-auto p-3 bg-[#FAF7F4] dark:bg-[#2B2825] rounded-[var(--r-card,8px)] flex flex-wrap items-center justify-between gap-2">
+              <div key={trf.id} className="atr-cv-auto p-3 bg-[var(--panel)] rounded-[var(--r-card,8px)] flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs">
-                  <div className="font-mono font-bold">{trf.transferNumber} · {trf.status}</div>
-                  <div className="text-black/65 dark:text-white/65">
+                  <div className="font-mono font-bold text-[var(--ink)]">{trf.transferNumber} · {trf.status}</div>
+                  <div className="text-[var(--muted)]">
                     {trf.fromWarehouseName || '-'} → {trf.toWarehouseName || '-'} ({trf.items[0]?.quantity || 0} u)
                   </div>
                 </div>
@@ -458,7 +458,7 @@ const WmsTransfersCountsTab: React.FC<{
 
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+          <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
             <ClipboardCheck size={15} />
             <span>{L('Cycle Counts & Variance Posting', 'Inventaires Tournants & Écarts', 'الجرد الدوري وترحيل الفروقات')}</span>
           </div>
@@ -486,9 +486,9 @@ const WmsTransfersCountsTab: React.FC<{
         {listHydrated && (
           <div className="pt-3 space-y-3">
             {cycleCounts.map((cc) => (
-              <div key={cc.id} className="atr-cv-auto p-3 bg-[#FAF7F4] dark:bg-[#2B2825] rounded-[var(--r-card,8px)] space-y-2">
+              <div key={cc.id} className="atr-cv-auto p-3 bg-[var(--panel)] rounded-[var(--r-card,8px)] space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-mono font-bold">
+                  <div className="text-xs font-mono font-bold text-[var(--ink)]">
                     {cc.countNumber} · {cc.status} · Δ {cc.totalVarianceUnits} u ({formatCentimesDzd(cc.totalVarianceCentimes)})
                   </div>
                   {cc.status !== 'posted' && cc.status !== 'cancelled' && (
@@ -503,12 +503,12 @@ const WmsTransfersCountsTab: React.FC<{
                 </div>
                 <div className="space-y-1.5 max-h-56 overflow-y-auto">
                   {cc.lines.map((line) => (
-                    <div key={line.id} className="grid grid-cols-12 gap-2 items-center text-xs bg-white dark:bg-[#1E1C1A] p-2 rounded-[var(--r-check,6px)]">
+                    <div key={line.id} className="grid grid-cols-12 gap-2 items-center text-xs bg-[var(--card)] p-2 rounded-[var(--r-check,6px)]">
                       <div className="col-span-5 truncate">
-                        <span className="font-semibold">{line.productName}</span>
-                        {line.lotNumber && <span className="text-black/55 dark:text-white/55 font-mono"> · {line.lotNumber}</span>}
+                        <span className="font-semibold text-[var(--ink)]">{line.productName}</span>
+                        {line.lotNumber && <span className="text-[var(--muted)] font-mono"> · {line.lotNumber}</span>}
                       </div>
-                      <div className="col-span-2 font-mono text-black/65 dark:text-white/65">
+                      <div className="col-span-2 font-mono text-[var(--muted)]">
                         Sys: {line.systemQty}{line.activeSalesDeltaQty ? ` (-${line.activeSalesDeltaQty})` : ''}
                       </div>
                       <div className="col-span-3">
@@ -524,7 +524,7 @@ const WmsTransfersCountsTab: React.FC<{
                             })
                           }
                           aria-label={`Counted qty for ${line.productName}`}
-                          className="w-full px-2 py-1 text-xs font-mono border border-stone-300 dark:border-stone-700 bg-transparent rounded-[var(--r-check,6px)]"
+                          className="w-full px-2 py-1 text-xs font-mono border border-[var(--line)] bg-transparent text-[var(--ink)] rounded-[var(--r-check,6px)]"
                         />
                       </div>
                       <div className="col-span-2 font-mono text-end font-semibold">
@@ -688,7 +688,7 @@ const WmsRulesLandedTab: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <ScreenPod>
         <form onSubmit={handleCreateReorderRule} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white">
+          <div className="font-semibold t-small text-[var(--ink)]">
             {L('Reorder Rules (Min / Max)', 'Règles de Réassort (Min/Max)', 'قواعد إعادة التموين')}
           </div>
           <LabelSelect
@@ -715,7 +715,7 @@ const WmsRulesLandedTab: React.FC<{
         {listsHydrated && (
           <div className="pt-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="t-cap font-bold">{L('Suggested Purchases', 'Suggestions Achats', 'اقتراحات الشراء')} ({reorderSuggestions.length})</span>
+              <span className="t-cap font-bold text-[var(--ink)]">{L('Suggested Purchases', 'Suggestions Achats', 'اقتراحات الشراء')} ({reorderSuggestions.length})</span>
               {reorderSuggestions.length > 0 && (
                 <AtriumButton
                   size="xs"
@@ -727,9 +727,9 @@ const WmsRulesLandedTab: React.FC<{
               )}
             </div>
             {reorderSuggestions.map((s) => (
-              <div key={s.ruleId} className="atr-cv-auto p-2 bg-[#FCEFD2]/60 dark:bg-[#3A2E14]/50 rounded-[var(--r-check,6px)] text-xs">
-                <div className="font-semibold">{s.productName}</div>
-                <div className="font-mono text-black/70 dark:text-white/70">
+              <div key={s.ruleId} className="atr-cv-auto p-2 bg-amber-500/12 rounded-[var(--r-check,6px)] text-xs">
+                <div className="font-semibold text-[var(--ink)]">{s.productName}</div>
+                <div className="font-mono text-[var(--muted)]">
                   {L('Avail', 'Dispo', 'متاح')}: {s.currentAvailableQty} / Min {s.minQty} → +{s.suggestedOrderQty} u
                 </div>
               </div>
@@ -740,7 +740,7 @@ const WmsRulesLandedTab: React.FC<{
 
       <ScreenPod>
         <form onSubmit={handleCreateConversion} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+          <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
             <Scale size={15} />
             <span>{L('Unit Conversions (Piece / Carton / Pallet)', 'Conversions d’Unités', 'تحويل الوحدات')}</span>
           </div>
@@ -770,9 +770,9 @@ const WmsRulesLandedTab: React.FC<{
                 productId: c.productId,
               });
               return (
-                <div key={c.id} className="atr-cv-auto p-2 bg-[#FAF7F4] dark:bg-[#2B2825] rounded-[var(--r-check,6px)] flex justify-between font-mono">
+                <div key={c.id} className="atr-cv-auto p-2 bg-[var(--panel)] rounded-[var(--r-check,6px)] flex justify-between font-mono text-[var(--ink)]">
                   <span>1 {c.fromUnit} = {c.conversionFactor} {c.toBaseUnit}</span>
-                  <span className="text-black/55 dark:text-white/55">2 {c.fromUnit} → {check.convertedQuantity} {c.toBaseUnit}</span>
+                  <span className="text-[var(--muted)]">2 {c.fromUnit} → {check.convertedQuantity} {c.toBaseUnit}</span>
                 </div>
               );
             })}
@@ -782,7 +782,7 @@ const WmsRulesLandedTab: React.FC<{
 
       <ScreenPod>
         <form onSubmit={handleApplyLandedCost} className="space-y-3 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+          <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
             <Ship size={15} />
             <span>{L('Landed Cost Allocation', 'Coût d’Approche (Fret & Douane)', 'توزيع تكاليف الاستيراد')}</span>
           </div>
@@ -813,7 +813,7 @@ const WmsRulesLandedTab: React.FC<{
             />
           )}
           {landedCostPreview && (
-            <div className="p-2 bg-[#FAF7F4] dark:bg-[#2B2825] rounded-[var(--r-check,6px)] text-xs font-mono">
+            <div className="p-2 bg-[var(--panel)] rounded-[var(--r-check,6px)] text-xs font-mono text-[var(--ink)]">
               {L('Total Landed', 'Total Frais', 'الإجمالي')}: {formatCentimesDzd(landedCostPreview.totalLandedCentimes)}
               {landedCostPreview.lines[0] && (
                 <div>
@@ -829,14 +829,14 @@ const WmsRulesLandedTab: React.FC<{
         {listsHydrated && (
           <div className="pt-3 space-y-1.5 text-xs">
             {landedCosts.map((a) => (
-              <div key={a.id} className="atr-cv-auto p-2 bg-[#FAF7F4] dark:bg-[#2B2825] rounded-[var(--r-check,6px)] flex items-center justify-between">
+              <div key={a.id} className="atr-cv-auto p-2 bg-[var(--panel)] rounded-[var(--r-check,6px)] flex items-center justify-between text-[var(--ink)]">
                 <span className="font-mono">{a.referenceNumber} · {formatCentimesDzd(a.totalLandedCentimes)}</span>
                 {a.status === 'draft' ? (
                   <AtriumButton size="xs" variant="secondary" onClick={() => applyLandedCostAllocation(a.id)}>
                     {L('Apply', 'Appliquer', 'تطبيق')}
                   </AtriumButton>
                 ) : (
-                  <span className="text-[#0B7A45] dark:text-[#4ADE80] font-semibold">{a.status}</span>
+                  <span className="text-[var(--ok-fg)] font-semibold">{a.status}</span>
                 )}
               </div>
             ))}
@@ -897,7 +897,7 @@ const WmsConsignmentTab: React.FC = () => {
       <div className="lg:col-span-5">
         <ScreenPod>
           <form onSubmit={handleRecordConsignment} className="space-y-3">
-            <div className="font-semibold t-small text-black dark:text-white">
+            <div className="font-semibold t-small text-[var(--ink)]">
               {L('Record Returnable Packaging Movement', 'Mouvement Emballage Consigné', 'حركة عبوات مرتجعة')}
             </div>
             <LabelInput
@@ -936,7 +936,7 @@ const WmsConsignmentTab: React.FC = () => {
 
       <div className="lg:col-span-7">
         <ScreenPod>
-          <div className="font-semibold t-small text-black dark:text-white pb-3 border-b border-[var(--atr-divider)]">
+          <div className="font-semibold t-small text-[var(--ink)] pb-3 border-b border-[var(--atr-divider)]">
             {L('Net Outstanding Consignments by Partner', 'Soldes Emballages Consignés par Tiers', 'أرصدة العبوات المرتجعة حسب العميل')}
           </div>
           {!listHydrated ? null : consignmentBalances.length === 0 ? (
@@ -960,14 +960,14 @@ const WmsConsignmentTab: React.FC = () => {
               {consignmentBalances.map((row) => (
                 <div key={`${row.partyKey}_${row.packagingCode}`} className="atr-cv-auto py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
-                    <div className="font-semibold text-black dark:text-white">{row.partyName}</div>
-                    <div className="font-mono text-black/60 dark:text-white/60">
+                    <div className="font-semibold text-[var(--ink)]">{row.partyName}</div>
+                    <div className="font-mono text-[var(--muted)]">
                       {row.packagingCode} · {row.packagingName} (Out: {row.issuedQty}, Ret: {row.returnedQty}, Lost: {row.lostChargedQty})
                     </div>
                   </div>
                   <div className="text-end font-mono">
-                    <div className="font-bold text-black dark:text-white">{row.netOutstandingQty} u</div>
-                    <div className="text-[#BF431F] dark:text-[#FF8F63]">{formatCentimesDzd(row.netDepositCentimes)}</div>
+                    <div className="font-bold text-[var(--ink)]">{row.netOutstandingQty} u</div>
+                    <div className="text-[var(--brand-text)]">{formatCentimesDzd(row.netDepositCentimes)}</div>
                   </div>
                 </div>
               ))}

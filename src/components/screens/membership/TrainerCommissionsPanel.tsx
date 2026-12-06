@@ -113,15 +113,15 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
           <div
             data-sq="tile"
             data-sq-border="none"
-            className="w-9 h-9 bg-[#d4522f]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+            className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
           >
             <Award className="w-4 h-4" />
           </div>
           <div>
-            <h4 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h4 className="t-pod text-[var(--ink)]">
               {L('Trainer Coaching & Class Commissions', 'Commissions Coachs & Séances', 'عمولات المدربين والحصص')}
             </h4>
-            <p className="t-cap text-black/62 dark:text-white/65 tabular-nums">
+            <p className="t-cap text-[var(--muted)] tabular-nums">
               {pendingCommissions.length} {L('pending', 'en attente', 'معلقة')} · {pendingTotalDzd.toLocaleString()} DZD
             </p>
           </div>
@@ -156,7 +156,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
       </div>
 
       {trainerCommissions.length === 0 ? (
-        <p className="t-small text-black/62 dark:text-white/65 py-4">
+        <p className="t-small text-[var(--muted)] py-4">
           {L(
             'Record per-session or PT package commissions for coaches; posted items are automatically included in payroll slips.',
             'Enregistrez les commissions PT ou cours collectifs des coachs pour les inclure automatiquement dans les bulletins de paie.',
@@ -174,27 +174,27 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
               <div
                 key={comm.id}
                 data-sq="card"
-                className="p-4 bg-[#FBF8F5] dark:bg-[#22201E] flex items-center justify-between gap-3"
+                className="p-4 bg-[var(--panel)] flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="t-label font-semibold text-black dark:text-white truncate">
+                  <div className="t-label font-semibold text-[var(--ink)] truncate">
                     {coachName}
                   </div>
-                  <div className="t-cap text-black/62 dark:text-white/65 truncate">
+                  <div className="t-cap text-[var(--muted)] truncate">
                     {comm.sourceLabel} · {(comm.commissionRateBps / 100).toFixed(1)}%
                   </div>
-                  <div className="t-cap text-black/50 dark:text-white/50 tabular-nums">
+                  <div className="t-cap text-[var(--muted)] tabular-nums">
                     {comm.earnedDate}
                   </div>
                 </div>
                 <div className="text-right shrink-0 space-y-1">
-                  <div className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63] tabular-nums">
+                  <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
                     +{centimesToDzd(comm.commissionCentimes).toLocaleString()} DZD
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
                       comm.status === 'posted_to_payroll'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                         : comm.status === 'cancelled'
                         ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
@@ -224,16 +224,16 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Record Trainer Commission', 'Commission Coach / PT', 'تسجيل عمولة مدرب')}
             </h3>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-black/5 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -275,12 +275,12 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] p-3.5 flex justify-between items-center t-small"
+              className="bg-[var(--hover)] p-3.5 flex justify-between items-center t-small"
             >
-              <span className="text-black/65 dark:text-white/65">
+              <span className="text-[var(--muted)]">
                 {L('Calculated Commission', 'Commission calculée', 'العمولة المحسوبة')}
               </span>
-              <b className="tabular-nums text-[var(--atr-acc,#d4522f)]">
+              <b className="tabular-nums text-[var(--brand-text)]">
                 {previewCommissionDzd.toLocaleString()} DZD
               </b>
             </div>

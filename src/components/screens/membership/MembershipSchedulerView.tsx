@@ -363,10 +363,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (event) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">
               {event.title}
             </span>
-            <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tracking-[0.04em] rtl:normal-case block mt-0.5">
+            <span className="t-small font-semibold text-[var(--brand-text)] tracking-[0.04em] rtl:normal-case block mt-0.5">
               {event.category} · {event.roomOrArea}
             </span>
           </div>
@@ -378,10 +378,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (event) => (
           <div className="min-w-0">
-            <span className="t-small font-semibold text-black dark:text-white block">
+            <span className="t-small font-semibold text-[var(--ink)] block">
               {getDayName(event.dayOfWeek)}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">
+            <span className="t-cap text-[var(--muted)] truncate block">
               {event.trainerOrStaff}
             </span>
           </div>
@@ -398,7 +398,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
               className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold tabular-nums ${
                 isFull
                   ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                  : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
               }`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${isFull ? 'bg-rose-500' : 'bg-emerald-500'}`} />
@@ -412,7 +412,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         header: isAr ? 'التوقيت' : isEn ? 'Time Slot' : 'Créneau Horaire',
         sortable: true,
         renderCell: (event) => (
-          <div className="flex items-center gap-2 tabular-nums t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div className="flex items-center gap-2 tabular-nums t-small font-semibold text-[var(--brand-text)]">
             <Clock size={12} />
             <span>
               {event.startTime} - {event.endTime}
@@ -425,7 +425,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         sortable: true,
         renderCell: (event) => (
-          <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+          <span className="t-small font-medium text-[var(--ink)] truncate block">
             {resolveRecordBranch(event, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -591,7 +591,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       {
         id: 'enroll',
         label: isAr ? 'تسجيل مشترك' : isEn ? 'Enroll Member' : 'Inscrire adhérent',
-        icon: <UserPlus className="w-3.5 h-3.5 text-[#096b40]" />,
+        icon: <UserPlus className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
         onClick: () => openEnrollModal(ev),
       },
     ],
@@ -625,7 +625,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             }))}
           />
         </div>
-        <span className="t-small text-black/62 dark:text-white/65 font-semibold tabular-nums">
+        <span className="t-small text-[var(--muted)] font-semibold tabular-nums">
           {days.find((d) => d.id === selectedDay)?.label} · {currentDayEvents.length}{' '}
           {isAr ? 'حصص' : 'sessions'}
         </span>
@@ -678,22 +678,22 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                     setDrawerOpenerEl(e.currentTarget);
                     setSelectedEvent(event);
                   }}
-                  className="w-full text-left rtl:text-right p-5 bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] transition-all cursor-pointer flex flex-col justify-between group"
+                  className="w-full text-left rtl:text-right p-5 bg-[var(--card)] hover:bg-[var(--hover)] transition-all cursor-pointer flex flex-col justify-between group"
                 >
                   <div className="w-full">
                     <div className="flex items-center justify-between mb-3 gap-2">
-                      <span className="t-small font-semibold tracking-[0.04em] rtl:normal-case bg-[#F3EDE7] dark:bg-[#2B2825] text-black/72 dark:text-white/80 px-2.5 py-1 rounded-full">
+                      <span className="t-small font-semibold tracking-[0.04em] rtl:normal-case bg-[var(--chip)] text-[var(--ink)] px-2.5 py-1 rounded-full">
                         {event.category}
                       </span>
-                      <span className="t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center gap-1">
+                      <span className="t-small tabular-nums font-semibold text-[var(--brand-text)] flex items-center gap-1">
                         <Clock size={12} />
                         {event.startTime} - {event.endTime}
                       </span>
                     </div>
-                    <h3 className="font-semibold t-label text-black dark:text-white group-hover:text-[var(--brand-text,#BF431F)] dark:group-hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors mb-1">
+                    <h3 className="font-semibold t-label text-[var(--ink)] group-hover:text-[var(--brand-text)] transition-colors mb-1">
                       {event.title}
                     </h3>
-                    <div className="space-y-1 t-cap text-black/62 dark:text-white/75">
+                    <div className="space-y-1 t-cap text-[var(--muted)]">
                       <div className="flex items-center gap-2">
                         <MapPin size={12} className="shrink-0" />
                         <span>
@@ -708,14 +708,14 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                   </div>
                   <div className="mt-4 pt-3 border-t border-[var(--atr-divider)] w-full">
                     <div className="flex items-center justify-between t-cap mb-2">
-                      <span className="text-black/62 dark:text-white/65">
+                      <span className="text-[var(--muted)]">
                         {isFull ? (isAr ? 'مكتمل' : 'Complet') : isAr ? 'الأماكن' : 'Capacité'}
                       </span>
-                      <span className="tabular-nums font-semibold text-black/75 dark:text-white/80">
+                      <span className="tabular-nums font-semibold text-[var(--ink)]">
                         {event.enrolledCount}/{event.capacity}
                       </span>
                     </div>
-                    <div className="w-full h-1.5 bg-[#F3EDE7] dark:bg-[#262422] rounded-full overflow-hidden">
+                    <div className="w-full h-1.5 bg-[var(--chip)] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${
                           isFull ? 'bg-rose-500' : fillRatio > 80 ? 'bg-amber-500' : 'bg-emerald-500'
@@ -846,7 +846,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="w-10 h-10 rounded-full bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#36322E] flex items-center justify-center text-black/62 dark:text-white/65 hover:text-black dark:hover:text-white cursor-pointer transition-colors"
+              className="w-10 h-10 rounded-full bg-[var(--panel)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
               title="Toggle Fullscreen"
             >
               <Maximize2 size={15} />
@@ -973,8 +973,8 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         }
         statusClassName={
           selectedEvent && selectedEvent.enrolledCount >= selectedEvent.capacity
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-rose-100/80 dark:bg-rose-950/50 text-[var(--atr-danger)] dark:text-rose-300'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'الحصة والتوقيت' : isEn ? 'Overview' : 'Aperçu & Créneau' },
@@ -1031,10 +1031,10 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                             className="px-3.5 py-2.5 flex items-center justify-between gap-2 border-t border-[var(--atr-divider)] text-xs"
                           >
                             <div className="min-w-0">
-                              <div className="font-semibold text-black dark:text-white truncate">
+                              <div className="font-semibold text-[var(--ink)] truncate">
                                 {mem ? mem.fullName : ce.memberName || ce.memberId}
                               </div>
-                              <div className="text-[11px] text-black/60 dark:text-white/60">
+                              <div className="text-[11px] text-[var(--muted)]">
                                 {ce.status === 'waitlisted'
                                   ? isAr ? 'قائمة انتظار' : isEn ? 'Waitlisted' : 'Liste d’attente'
                                   : isAr ? 'مؤكد' : isEn ? 'Enrolled' : 'Inscrit'}
@@ -1141,7 +1141,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                       label: ev.coachConfirmed
                         ? t('step5_coach_confirmed_badge', language)
                         : t('step5_confirm_coach_action', language),
-                      icon: <CheckCircle2 className="w-[18px] h-[18px] text-[#096b40]" />,
+                      icon: <CheckCircle2 className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
                       disabled: Boolean(ev.coachConfirmed),
                       onClick: () => {
                         confirmScheduleCoach(ev.id);
@@ -1282,24 +1282,24 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
       >
         {enrollModalEvent && (
           <div className="space-y-4">
-            <div className="rounded-xl bg-[#F7F3EE] dark:bg-[#191715] p-3.5 text-xs space-y-1">
-              <div className="font-semibold text-[var(--text-1)] dark:text-white">
+            <div className="rounded-xl bg-[var(--panel)] p-3.5 text-xs space-y-1">
+              <div className="font-semibold text-[var(--ink)]">
                 {enrollModalEvent.title} · {getDayName(enrollModalEvent.dayOfWeek)} {enrollModalEvent.startTime}-{enrollModalEvent.endTime}
               </div>
-              <div className="text-[var(--text-2)] dark:text-white/65 tabular-nums">
+              <div className="text-[var(--muted)] tabular-nums">
                 {enrollModalEvent.enrolledCount} / {enrollModalEvent.capacity}{' '}
                 {isAr ? 'أماكن محجوزة' : isEn ? 'enrolled' : 'inscrits'}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[var(--text-1)] dark:text-white">
+              <label className="block text-xs font-semibold text-[var(--ink)]">
                 {isAr ? 'اختر المشترك' : isEn ? 'Select Member' : 'Choisir un adhérent'}
               </label>
               <select
                 value={enrollMemberId}
                 onChange={(e) => setEnrollMemberId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#22201E] border border-black/15 dark:border-white/15 text-sm text-black dark:text-white"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-sm text-[var(--ink)]"
               >
                 {members.length === 0 ? (
                   <option value="">{isAr ? 'لا يوجد مشتركين' : isEn ? 'No members available' : 'Aucun adhérent disponible'}</option>
@@ -1315,21 +1315,21 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
 
             {classEnrollments.filter((ce) => ce.eventId === enrollModalEvent.id && ce.status !== 'cancelled').length > 0 && (
               <div className="space-y-1.5">
-                <span className="block text-xs font-semibold text-[var(--text-2)] dark:text-white/70">
+                <span className="block text-xs font-semibold text-[var(--muted)]">
                   {isAr ? 'المسجلون في هذه الحصة' : isEn ? 'Current Roster' : 'Liste des inscrits'}
                 </span>
-                <div className="max-h-36 overflow-y-auto divide-y divide-black/[0.06] dark:divide-white/[0.08] rounded-xl border border-black/[0.08] dark:border-white/[0.08]">
+                <div className="max-h-36 overflow-y-auto divide-y divide-[var(--line)] rounded-xl border border-[var(--line)]">
                   {classEnrollments
                     .filter((ce) => ce.eventId === enrollModalEvent.id && ce.status !== 'cancelled')
                     .map((ce) => {
                       const mem = members.find((m) => m.id === ce.memberId);
                       return (
                         <div key={ce.id} className="px-3 py-2 flex items-center justify-between text-xs">
-                          <span className="font-medium text-black dark:text-white truncate">
+                          <span className="font-medium text-[var(--ink)] truncate">
                             {mem ? mem.fullName : ce.memberName || ce.memberId}
                           </span>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${ce.status === 'waitlisted' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${ce.status === 'waitlisted' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'}`}>
                               {ce.status === 'waitlisted'
                                 ? isAr ? 'قائمة انتظار' : isEn ? 'Waitlist' : 'Liste d’attente'
                                 : isAr ? 'مؤكد' : isEn ? 'Enrolled' : 'Inscrit'}
@@ -1386,7 +1386,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
         title={t('step5_duplicate_week_title', language)}
       >
         <div className="space-y-4">
-          <p className="text-xs text-[var(--text-2)] dark:text-white/75">
+          <p className="text-xs text-[var(--muted)]">
             {duplicateTargetIds.length > 0
               ? isAr
                 ? `سيتم نسخ ${duplicateTargetIds.length} حصص محددة إلى الجدول الجديد مع التحقق من التعارضات.`
@@ -1401,13 +1401,13 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
           </p>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[var(--text-1)] dark:text-white">
+            <label className="block text-xs font-semibold text-[var(--ink)]">
               {isAr ? 'إزاحة اليوم' : isEn ? 'Day Offset' : 'Décalage de jour'}
             </label>
             <select
               value={duplicateDayOffset}
               onChange={(e) => setDuplicateDayOffset(Number(e.target.value))}
-              className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#22201E] border border-black/15 dark:border-white/15 text-sm text-black dark:text-white"
+              className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] text-sm text-[var(--ink)]"
             >
               <option value={0}>{isAr ? 'نفس الأيام (تحديث أسبوعي)' : isEn ? 'Same week days (+7d copy)' : 'Mêmes jours (copie semaine suivante)'}</option>
               <option value={1}>{isAr ? '+1 يوم (إزاحة يوم واحد)' : isEn ? '+1 day shift' : '+1 jour (décalage)'}</option>

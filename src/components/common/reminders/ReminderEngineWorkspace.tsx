@@ -210,23 +210,23 @@ export const ReminderEngineWorkspace: React.FC = () => {
       <div
         data-sq="panel"
         data-testid="reminder-quiet-hours-panel"
-        className="bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] p-[var(--card-pad,20px)] flex flex-col gap-4"
+        className="bg-[var(--panel)] border border-[var(--atr-divider)] p-[var(--card-pad,20px)] flex flex-col gap-4"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-10 h-10 flex items-center justify-center shrink-0"
             >
               <Bell size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-1">
-              <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h2 className="t-pod text-[var(--ink)]">
                 {t('phase2_reminder_title', language)}
               </h2>
-              <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {t('phase2_reminder_desc', language)}
               </p>
             </div>
@@ -271,14 +271,14 @@ export const ReminderEngineWorkspace: React.FC = () => {
 
         {/* Quiet Hours Controls */}
         <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 items-center">
-          <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white dark:bg-[#22201E] border border-[var(--atr-divider)]">
+          <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--atr-divider)]">
             <div className="flex items-center gap-2 min-w-0">
               {qhEnabled ? (
-                <Moon size={16} strokeWidth={1.5} className="text-[var(--brand-text)] shrink-0" />
+                <Moon size={16} strokeWidth={1.5} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
               ) : (
-                <BellOff size={16} strokeWidth={1.5} className="text-[var(--text-3)] shrink-0" />
+                <BellOff size={16} strokeWidth={1.5} className="text-[var(--muted)] shrink-0" />
               )}
-              <span className="t-small font-medium text-[var(--text-1)] dark:text-white truncate">
+              <span className="t-small font-medium text-[var(--ink)] truncate">
                 {t('phase2_reminder_quiet_hours', language)}
               </span>
             </div>
@@ -289,8 +289,8 @@ export const ReminderEngineWorkspace: React.FC = () => {
             />
           </div>
 
-          <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-[#22201E] border border-[var(--atr-divider)]">
-            <span className="t-cap text-[var(--text-2)] whitespace-nowrap">
+          <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--atr-divider)]">
+            <span className="t-cap text-[var(--muted)] whitespace-nowrap">
               {L('Start', 'Début', 'البداية')}
             </span>
             <input
@@ -298,12 +298,12 @@ export const ReminderEngineWorkspace: React.FC = () => {
               value={qhStart}
               aria-label={L('Quiet hours start time', 'Début heures calmes', 'بداية ساعات الهدوء')}
               onChange={(e) => setQhStart(e.target.value)}
-              className="bg-transparent text-sm font-medium tabular-nums text-[var(--text-1)] dark:text-white outline-none"
+              className="bg-transparent text-sm font-medium tabular-nums text-[var(--ink)] outline-none"
             />
           </label>
 
-          <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-[#22201E] border border-[var(--atr-divider)]">
-            <span className="t-cap text-[var(--text-2)] whitespace-nowrap">
+          <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--atr-divider)]">
+            <span className="t-cap text-[var(--muted)] whitespace-nowrap">
               {L('End', 'Fin', 'النهاية')}
             </span>
             <input
@@ -311,12 +311,12 @@ export const ReminderEngineWorkspace: React.FC = () => {
               value={qhEnd}
               aria-label={L('Quiet hours end time', 'Fin heures calmes', 'نهاية ساعات الهدوء')}
               onChange={(e) => setQhEnd(e.target.value)}
-              className="bg-transparent text-sm font-medium tabular-nums text-[var(--text-1)] dark:text-white outline-none"
+              className="bg-transparent text-sm font-medium tabular-nums text-[var(--ink)] outline-none"
             />
           </label>
 
-          <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-white dark:bg-[#22201E] border border-[var(--atr-divider)]">
-            <span className="t-small text-[var(--text-1)] dark:text-white truncate">
+          <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--atr-divider)]">
+            <span className="t-small text-[var(--ink)] truncate">
               {L('Allow in-app', 'In-app autorisé', 'السماح داخل التطبيق')}
             </span>
             <LiveSwitch
@@ -327,7 +327,7 @@ export const ReminderEngineWorkspace: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-between xl:justify-end gap-3">
-            <span className="t-cap text-[var(--text-2)] tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {quietHours.timezone || 'Africa/Algiers'} ·{' '}
               {quietNowActive
                 ? L('Quiet now', 'Actif', 'نشط الآن')
@@ -358,19 +358,19 @@ export const ReminderEngineWorkspace: React.FC = () => {
       <div
         data-sq="panel"
         data-testid="reminder-rules-list"
-        className="bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] overflow-hidden"
+        className="bg-[var(--card)] border border-[var(--atr-divider)] overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="t-card font-semibold text-[var(--text-1)] dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('phase2_reminder_rules_title', language)}
             </h3>
-            <span className="t-cap text-[var(--text-2)] tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               · {orderedRules.filter((x) => x.rule?.isEnabled).length}/{orderedRules.length}{' '}
               {L('active', 'actives', 'نشطة')}
             </span>
           </div>
-          <span className="t-cap text-[var(--text-2)]">
+          <span className="t-cap text-[var(--muted)]">
             {L(
               'Idempotent per entity + due date + channel',
               'Idempotent par entité + échéance + canal',
@@ -382,7 +382,7 @@ export const ReminderEngineWorkspace: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse">
             <thead>
-              <tr className="border-b border-[var(--atr-divider)] bg-[#FAF7F4] dark:bg-[#191716] t-cap text-[var(--text-2)]">
+              <tr className="border-b border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--muted)]">
                 <th className="py-2.5 px-4 text-start font-medium">
                   {L('Trigger Event', 'Événement déclencheur', 'الحدث')}
                 </th>
@@ -411,13 +411,13 @@ export const ReminderEngineWorkspace: React.FC = () => {
                   <tr
                     key={meta.eventType}
                     data-testid={`reminder-rule-row-${meta.eventType}`}
-                    className="hover:bg-[#FAF7F4]/70 dark:hover:bg-[#2B2825]/60 transition-colors"
+                    className="hover:bg-[var(--hover)] transition-colors"
                   >
                     <td className="py-2.5 px-4">
-                      <div className="t-small font-medium text-[var(--text-1)] dark:text-white">
+                      <div className="t-small font-medium text-[var(--ink)]">
                         {eventLabel}
                       </div>
-                      <div className="font-mono text-[11px] text-[var(--text-3)]">
+                      <div className="font-mono text-[11px] text-[var(--muted)]">
                         {meta.eventType}
                       </div>
                     </td>
@@ -441,7 +441,7 @@ export const ReminderEngineWorkspace: React.FC = () => {
                           const val = Math.max(0, Math.min(90, Number(e.target.value) || 0));
                           upsertReminderRule({ eventType: rule.eventType, leadDays: val });
                         }}
-                        className="w-16 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-white dark:bg-[#191716] t-small tabular-nums text-[var(--text-1)] dark:text-white"
+                        className="w-16 px-2 py-1 text-end rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] t-small tabular-nums text-[var(--ink)]"
                       />
                     </td>
                     <td className="py-2.5 px-4">
@@ -458,8 +458,8 @@ export const ReminderEngineWorkspace: React.FC = () => {
                               }
                               className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                                 active
-                                  ? 'bg-[var(--brand-fill)] text-white'
-                                  : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                                  ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                                  : 'bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--ink)]'
                               }`}
                             >
                               {ch.label}
@@ -478,7 +478,7 @@ export const ReminderEngineWorkspace: React.FC = () => {
                             templateId: e.target.value || '',
                           })
                         }
-                        className="max-w-[180px] px-2.5 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-white dark:bg-[#191716] text-xs text-[var(--text-1)] dark:text-white"
+                        className="max-w-[180px] px-2.5 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] text-xs text-[var(--ink)]"
                       >
                         <option value="">{L('Auto / Default', 'Auto / Défaut', 'تلقائي')}</option>
                         {templates.map((tpl) => (
@@ -511,10 +511,10 @@ export const ReminderEngineWorkspace: React.FC = () => {
       <div
         data-sq="panel"
         data-testid="reminder-delivery-log-panel"
-        className="bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] overflow-hidden"
+        className="bg-[var(--card)] border border-[var(--atr-divider)] overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-[var(--atr-divider)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#F3EDE7] dark:bg-[#191716] rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--panel)] rounded-lg">
             {(
               [
                 { id: 'all', label: L('All', 'Tous', 'الكل'), count: logCounts.all },
@@ -538,8 +538,8 @@ export const ReminderEngineWorkspace: React.FC = () => {
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
                   statusFilter === tab.id
-                    ? 'bg-white dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white shadow-sm'
-                    : 'text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                    ? 'bg-[var(--card)] text-[var(--ink)] shadow-sm'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 {tab.label} ({tab.count})
@@ -551,7 +551,7 @@ export const ReminderEngineWorkspace: React.FC = () => {
             <Search
               size={14}
               strokeWidth={1.5}
-              className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--text-3)] pointer-events-none"
+              className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
             />
             <input
               type="text"
@@ -559,22 +559,22 @@ export const ReminderEngineWorkspace: React.FC = () => {
               onChange={(e) => setLogSearch(e.target.value)}
               placeholder={L('Filter entity or key…', 'Filtrer entité ou clé…', 'تصفية السجل…')}
               aria-label={L('Search delivery log', 'Rechercher dans le journal', 'بحث في سجل التذكيرات')}
-              className="w-full ps-8 pe-3 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-[#FAF7F4] dark:bg-[#191716] text-xs text-[var(--text-1)] dark:text-white outline-none"
+              className="w-full ps-8 pe-3 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] text-xs text-[var(--ink)] outline-none"
             />
           </div>
         </div>
 
         {filteredLogs.length === 0 ? (
           <div className="p-8 text-center flex flex-col items-center gap-2">
-            <RefreshCw size={20} strokeWidth={1.5} className="text-[var(--text-3)]" />
-            <p className="t-small font-medium text-[var(--text-1)] dark:text-white">
+            <RefreshCw size={20} strokeWidth={1.5} className="text-[var(--muted)]" />
+            <p className="t-small font-medium text-[var(--ink)]">
               {L(
                 'No reminder dispatches recorded yet.',
                 'Aucun rappel journalisé pour le moment.',
                 'لا توجد عمليات إرسال مسجلة بعد.'
               )}
             </p>
-            <p className="t-cap text-[var(--text-2)]">
+            <p className="t-cap text-[var(--muted)]">
               {L(
                 'Run a reminder scan to inspect due items across all enabled rules.',
                 'Lancez une analyse pour détecter les échéances et notifications actives.',
@@ -586,7 +586,7 @@ export const ReminderEngineWorkspace: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
-                <tr className="border-b border-[var(--atr-divider)] bg-[#FAF7F4] dark:bg-[#191716] t-cap text-[var(--text-2)]">
+                <tr className="border-b border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--muted)]">
                   <th className="py-2.5 px-4 text-start font-medium">
                     {L('Reminder', 'Rappel', 'التذكير')}
                   </th>
@@ -608,24 +608,24 @@ export const ReminderEngineWorkspace: React.FC = () => {
                 {filteredLogs.slice(0, 60).map((log) => (
                   <tr
                     key={log.id}
-                    className="hover:bg-[#FAF7F4]/70 dark:hover:bg-[#2B2825]/60 transition-colors"
+                    className="hover:bg-[var(--hover)] transition-colors"
                   >
                     <td className="py-2.5 px-4">
-                      <div className="t-small font-medium text-[var(--text-1)] dark:text-white">
+                      <div className="t-small font-medium text-[var(--ink)]">
                         {log.title}
                       </div>
-                      <div className="t-cap text-[var(--text-2)] truncate max-w-[360px]">
+                      <div className="t-cap text-[var(--muted)] truncate max-w-[360px]">
                         {log.message}
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 t-cap font-medium uppercase whitespace-nowrap text-[var(--text-1)] dark:text-white">
+                    <td className="py-2.5 px-3 t-cap font-medium uppercase whitespace-nowrap text-[var(--ink)]">
                       {log.channel}
                     </td>
                     <td className="py-2.5 px-3">{renderLogStatus(log.status)}</td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--text-2)] max-w-[220px] truncate">
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--muted)] max-w-[220px] truncate">
                       {log.idempotencyKey}
                     </td>
-                    <td className="py-2.5 px-4 text-end t-cap text-[var(--text-2)] tabular-nums whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-end t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">
                       {(log.deliveredAt || log.scheduledFor || log.createdAt).slice(0, 16).replace('T', ' ')}
                     </td>
                   </tr>

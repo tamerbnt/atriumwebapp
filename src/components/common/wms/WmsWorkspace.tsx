@@ -237,22 +237,22 @@ export const WmsWorkspace: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] flex items-center justify-center text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]"
+              className="w-9 h-9 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
             >
               <Boxes size={18} />
             </div>
             <div>
-              <h3 className="t-small font-bold text-black dark:text-white">
+              <h3 className="t-small font-bold text-[var(--ink)]">
                 {t('phase2_wms_title', L('Shared Warehouse & FEFO Inventory (WMS)', 'Entrepôt Partagé & Traçabilité FEFO (WMS)', 'المستودع المشترك وتتبع الصلاحية FEFO'))}
               </h3>
-              <p className="t-cap text-black/60 dark:text-white/65">
+              <p className="t-cap text-[var(--muted)]">
                 {t('phase2_wms_subtitle', L('Lots & expiry FEFO, bins, serials, cycle counts, in-transit transfers, landed cost & returnable crates.', 'Lots FEFO, emplacements, numéros de série, inventaires, transferts en transit, coût de revient & consignes.', 'الدفعات وتاريخ الانتهاء، الرفوف، الأرقام التسلسلية، الجرد، التحويلات وتكلفة الاستيراد والتعبئة المرتجعة.'))}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="t-cap font-semibold text-black/65 dark:text-white/70">
+            <span className="t-cap font-semibold text-[var(--muted)]">
               {t('phase2_wms_neg_policy', L('Negative Stock Policy:', 'Politique stock négatif :', 'سياسة المخزون السالب:'))}
             </span>
             {(['block', 'warn', 'allow'] as WmsNegativeStockPolicy[]).map((pol) => (
@@ -295,7 +295,7 @@ export const WmsWorkspace: React.FC = () => {
           <div className="lg:col-span-5 space-y-4">
             <ScreenPod>
               <form onSubmit={handleCreateLot} className="space-y-3">
-                <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+                <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                   <Plus size={15} />
                   <span>{L('Register Lot / Batch', 'Enregistrer un Lot / Batch', 'تسجيل دفعة / مخزون')}</span>
                 </div>
@@ -365,7 +365,7 @@ export const WmsWorkspace: React.FC = () => {
 
             <ScreenPod>
               <form onSubmit={handleFefoConsume} className="space-y-3">
-                <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+                <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                   <PackageCheck size={15} />
                   <span>{L('Atomic FEFO Stock Dispatch', 'Sortie Stock Atomique FEFO', 'إخراج مخزون FEFO')}</span>
                 </div>
@@ -403,7 +403,7 @@ export const WmsWorkspace: React.FC = () => {
                   {L('Consume FEFO', 'Déduire selon FEFO', 'خصم وفق FEFO')}
                 </AtriumButton>
                 {lastConsumeMsg && (
-                  <div className="p-2.5 text-xs font-mono bg-[#FAF7F4] dark:bg-[#2B2825] border border-[var(--atr-divider)] rounded-[var(--r-card,8px)]">
+                  <div className="p-2.5 text-xs font-mono bg-[var(--panel)] border border-[var(--atr-divider)] rounded-[var(--r-card,8px)] text-[var(--ink)]">
                     {lastConsumeMsg}
                   </div>
                 )}
@@ -414,11 +414,11 @@ export const WmsWorkspace: React.FC = () => {
           <div className="lg:col-span-7 space-y-4">
             <ScreenPod>
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--atr-divider)]">
-                <span className="t-small font-bold text-black dark:text-white">
+                <span className="t-small font-bold text-[var(--ink)]">
                   {L('Active FEFO Pick Queue (Earliest Expiry First)', 'File FEFO Active (Date Proche en Premier)', 'قائمة السحب FEFO (الأقرب انتهاءً أولاً)')}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="t-cap font-mono text-black/60 dark:text-white/60">
+                  <span className="t-cap font-mono text-[var(--muted)]">
                     {fefoSortedLots.length} {L('sellable lots', 'lots disponibles', 'دفعة متاحة')}
                   </span>
                   {fefoSortedLots.length > 0 && (
@@ -465,10 +465,10 @@ export const WmsWorkspace: React.FC = () => {
                   {fefoSortedLots.map((lot) => (
                     <div key={lot.id} className="atr-cv-auto py-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="font-semibold t-small text-black dark:text-white truncate">
+                        <div className="font-semibold t-small text-[var(--ink)] truncate">
                           {lot.productName} · <span className="font-mono">{lot.lotNumber}</span>
                         </div>
-                        <div className="t-cap text-black/60 dark:text-white/60 font-mono">
+                        <div className="t-cap text-[var(--muted)] font-mono">
                           {L('Qty', 'Qté', 'الكمية')}: {lot.qtyOnHand} · {L('Cost', 'Coût', 'التكلفة')}: {formatCentimesDzd(lot.unitCostCentimes)}
                           {lot.expiryDate ? ` · EXP ${lot.expiryDate}` : ''}
                         </div>
@@ -514,14 +514,14 @@ export const WmsWorkspace: React.FC = () => {
 
               {nonSellableLots.length > 0 && (
                 <div className="mt-4 pt-3 border-t border-[var(--atr-divider)]">
-                  <div className="t-cap font-semibold text-[#B8321C] dark:text-[#FF8D7A] mb-2 flex items-center gap-1.5">
+                  <div className="t-cap font-semibold text-[var(--atr-danger)] mb-2 flex items-center gap-1.5">
                     <AlertTriangle size={14} />
                     <span>{L('Blocked / Expired / Recalled Lots', 'Lots Bloqués / Expirés / Rappelés', 'دفعات محظورة / منتهية / مسترجعة')}</span>
                   </div>
                   <div className="space-y-2">
                     {nonSellableLots.map((lot) => (
-                      <div key={lot.id} className="p-2.5 bg-[#FDE4DF]/50 dark:bg-[#3D1E1A]/40 rounded-[var(--r-card,8px)] flex items-center justify-between gap-2">
-                        <div className="t-cap font-mono text-black dark:text-white">
+                      <div key={lot.id} className="p-2.5 bg-rose-500/12 border border-rose-500/20 rounded-[var(--r-card,8px)] flex items-center justify-between gap-2">
+                        <div className="t-cap font-mono text-[var(--ink)]">
                           {lot.lotNumber} ({lot.productName}) · <strong>{lot.recallStatus}</strong>
                           {lot.expiryDate ? ` · EXP ${lot.expiryDate}` : ''}
                         </div>

@@ -90,7 +90,7 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
     <>
       <div
         ref={detRef}
-        className="det absolute bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2C1D18] rounded-[var(--r-card,16px)] box-border z-0 pointer-events-none"
+        className="det absolute bg-[var(--atr-hl)] rounded-[var(--r-card,16px)] box-border z-0 pointer-events-none"
         style={
           detRef
             ? DET_CONTROLLED_BASE_STYLE
@@ -223,10 +223,10 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
                     }}
                     className={`relative h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] t-small flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors duration-140 whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
                       btn.disabled
-                        ? 'cursor-not-allowed [--sq-stroke:var(--sq-css-ctl)] bg-white/70 dark:bg-[#262422]/70 text-[var(--text-3)]'
+                        ? 'cursor-not-allowed [--sq-stroke:var(--sq-css-ctl)] bg-[var(--card)]/70 text-[var(--text-3)]'
                         : btn.isDanger
                         ? 'cursor-pointer [--sq-stroke:#F5BDB3] dark:[--sq-stroke:#5C2B24] bg-[#FDE4DF]/60 dark:bg-[#3D1E1A]/60 text-[#B8321C] dark:text-[#FF8D7A] hover:bg-[#c0283d] hover:text-white hover:[--sq-stroke:#c0283d]'
-                        : 'cursor-pointer [--sq-stroke:var(--sq-css-ctl)] bg-white dark:bg-[#262422] hover:bg-[#1F1D1B] hover:text-white hover:[--sq-stroke:#1F1D1B] dark:hover:bg-[var(--brand-fill)] dark:hover:text-white dark:hover:[--sq-stroke:var(--brand-fill)] text-[var(--text-1)]'
+                        : 'cursor-pointer [--sq-stroke:var(--sq-css-ctl)] bg-[var(--card)] hover:bg-[var(--hero)] hover:text-[var(--hero-t)] hover:[--sq-stroke:var(--hero)] dark:hover:bg-[var(--pri)] dark:hover:text-[var(--on-pri)] dark:hover:[--sq-stroke:var(--pri)] text-[var(--ink)]'
                     }`}
                   >
                     {btn.icon}

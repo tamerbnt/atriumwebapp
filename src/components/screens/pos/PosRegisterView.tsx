@@ -803,9 +803,9 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-5 bg-white dark:bg-[#22201E] sq-elev-card space-y-4"
+                  className="p-5 bg-[var(--card)] sq-elev-card space-y-4"
                 >
-                  <h2 className="t-card font-semibold text-black dark:text-white">
+                  <h2 className="t-card font-semibold text-[var(--ink)]">
                     {t('shop_receipt_branding_title')}
                   </h2>
                   <div className="space-y-3 t-cap">
@@ -867,11 +867,11 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                     />
                     <div className="pt-2 space-y-2">
                       <div
-                        className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]"
+                        className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--chip)]"
                         data-sq="ctl-sm"
                         data-sq-border="none"
                       >
-                        <span className="t-cap font-semibold text-black/75 dark:text-white/80">
+                        <span className="t-cap font-semibold text-[var(--ink)]/80">
                           {t('shop_toggle_tax')}
                         </span>
                         <LiveSwitch
@@ -883,11 +883,11 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                         />
                       </div>
                       <div
-                        className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]"
+                        className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--chip)]"
                         data-sq="ctl-sm"
                         data-sq-border="none"
                       >
-                        <span className="t-cap font-semibold text-black/75 dark:text-white/80">
+                        <span className="t-cap font-semibold text-[var(--ink)]/80">
                           {t('shop_toggle_cashier')}
                         </span>
                         <LiveSwitch
@@ -899,11 +899,11 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                         />
                       </div>
                       <div
-                        className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]"
+                        className="flex items-center justify-between gap-3 px-3 py-2 bg-[var(--chip)]"
                         data-sq="ctl-sm"
                         data-sq-border="none"
                       >
-                        <span className="t-cap font-semibold text-black/75 dark:text-white/80">
+                        <span className="t-cap font-semibold text-[var(--ink)]/80">
                           {t('shop_toggle_barcode')}
                         </span>
                         <LiveSwitch
@@ -921,12 +921,12 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-5 bg-white dark:bg-[#22201E] sq-elev-card flex flex-col items-center"
+                  className="p-5 bg-[var(--card)] sq-elev-card flex flex-col items-center"
                 >
-                  <div className="mb-3 t-small font-semibold text-black/55 dark:text-white/55">
+                  <div className="mb-3 t-small font-semibold text-[var(--muted)]">
                     {t('shop_preview_title')}
                   </div>
-                  <div className="w-[300px] bg-white text-black p-5 shadow-xl tabular-nums t-cap leading-relaxed border-t-4 border-[var(--brand-fill,#C9461F)]">
+                  <div className="w-[300px] bg-white text-black p-5 shadow-xl tabular-nums t-cap leading-relaxed border-t-4 border-[var(--pri)]">
                     <div className="text-center space-y-1 pb-3 border-b border-dashed border-black/[0.22]">
                       <div className="t-card font-semibold">{receiptConfig.headerTitle}</div>
                       {receiptConfig.subHeader && (
@@ -1076,7 +1076,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         <span
           data-sq="ctl-sm"
           data-sq-border="solid"
-          className="h-8 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--atr-okbg)] text-[var(--atr-ok)] dark:text-[#5BE3A3]"
+          className="h-8 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--ok-bg)] text-[var(--ok-fg)]"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-current" />
           <span>{L('Drawer Open', 'Caisse ouverte', 'الدرج مفتوح')}</span>
@@ -1100,7 +1100,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         onClick={() => setSoundEnabled((s) => !s)}
         data-sq="ctl-sm"
         data-sq-border="solid"
-        className="w-8 h-8 flex items-center justify-center bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#22201E] text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer"
+        className="w-8 h-8 flex items-center justify-center bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
         aria-label={soundEnabled ? 'Mute POS sound' : 'Enable POS sound'}
       >
         {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
@@ -1129,7 +1129,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
               <span
                 data-sq="ctl-sm"
                 data-sq-border="solid"
-                className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--brand-tint)] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]"
+                className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--atr-hl)] text-[var(--brand-text)]"
               >
                 <UtensilsCrossed size={12} />
                 <span>{selectedTable.label}</span>

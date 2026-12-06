@@ -269,8 +269,8 @@ export const Seek: React.FC<SeekProps> = React.memo(({
           }}
           className={`sek-lens-btn absolute start-0 top-0 h-full flex items-center justify-center cursor-pointer z-10 transition-colors ${
             variant === "ghost"
-              ? "text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-[var(--text-dark-2)] dark:hover:text-white"
-              : "text-black/65 hover:text-black dark:text-white/70 dark:hover:text-white"
+              ? "text-[var(--muted)] hover:text-[var(--ink)]"
+              : "text-[var(--muted)] hover:text-[var(--ink)]"
           }`}
           style={{
             width: `${shutSize}px`,
@@ -324,7 +324,7 @@ export const Seek: React.FC<SeekProps> = React.memo(({
             type="button"
             data-no-liquid="true"
             onClick={handleClear}
-            className="sek-clear absolute end-[var(--s2,8px)] top-1/2 -translate-y-1/2 w-[var(--s5,20px)] h-[var(--s5,20px)] rounded-full flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-colors cursor-pointer z-20"
+            className="sek-clear absolute end-[var(--s2,8px)] top-1/2 -translate-y-1/2 w-[var(--s5,20px)] h-[var(--s5,20px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer z-20"
             title="Clear search"
             aria-label="Clear search"
           >

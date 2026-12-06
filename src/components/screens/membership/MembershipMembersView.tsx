@@ -115,7 +115,7 @@ const getMemberInitialsColor = (name: any) => {
   const ch = name ? String(name).trim()[0]?.toLowerCase() : '';
   if (ch === 'a') return '#D946EF';
   if (ch === 's') return '#2563EB';
-  if (ch === 'y') return '#d4522f';
+  if (ch === 'y') return '#E11D48';
   if (ch === 'n') return '#10B981';
   if (ch === 'r') return '#06B6D4';
   return '#8B5CF6';
@@ -1157,7 +1157,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           id: 'status',
           label: isBlocked ? 'Débloquer' : 'Geler',
           icon: isBlocked ? (
-            <Unlock className="w-3.5 h-3.5 text-[#096b40]" />
+            <Unlock className="w-3.5 h-3.5 text-[var(--ok-fg)]" />
           ) : (
             <Lock className="w-3.5 h-3.5 text-amber-500" />
           ),
@@ -1166,7 +1166,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         {
           id: 'delete',
           label: 'Supprimer',
-          icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+          icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
           onClick: () => handleDeleteRow(m.id),
         },
       ];
@@ -1720,7 +1720,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               data-sq-border="none"
               data-testid="members-autorenew-alerts-btn"
               onClick={() => setIsAutoRenewModalOpen(true)}
-              className="h-10 px-3.5 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#36322E] text-black dark:text-white t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              className="h-10 px-3.5 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
               title={
                 language === 'ar'
                   ? 'التجديد التلقائي وتنبيهات الانتهاء'
@@ -1729,7 +1729,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   : 'Auto-renewals & alerts'
               }
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+              <RefreshCw className="w-3.5 h-3.5 text-[var(--brand-text)]" />
               <span className="hidden sm:inline">
                 {language === 'ar'
                   ? 'التجديد التلقائي'
@@ -1738,7 +1738,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   : 'Auto-Renewals'}
               </span>
               {(autoRenewalCandidates.length > 0 || expiringCount > 0) && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#d4522f] text-white tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--badge-bg)] text-[var(--badge-fg)] tabular-nums">
                   {autoRenewalCandidates.length + expiringCount}
                 </span>
               )}
@@ -1864,32 +1864,32 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
         onClose={() => setIsAutoRenewModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"
           data-sq-border="solid"
           data-testid="members-autorenew-modal"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[88vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[88vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-[#d4522f]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+                className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
               >
                 <BellRing className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="t-card font-semibold text-black dark:text-white">
+                <h3 className="t-card font-semibold text-[var(--ink)]">
                   {language === 'ar'
                     ? 'التجديد التلقائي وتذكيرات الانتهاء'
                     : language === 'fr'
                     ? 'Renouvellements Auto & Rappels Échéance'
                     : 'Auto-Renewals & Expiry Reminders'}
                 </h3>
-                <p className="t-cap text-black/62 dark:text-white/65">
+                <p className="t-cap text-[var(--muted)]">
                   {language === 'ar'
                     ? `${autoRenewalCandidates.length} اشتراكات جاهزة للتجديد التلقائي · ${expiringCount} قريبة الانتهاء`
                     : language === 'fr'
@@ -1902,7 +1902,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
               type="button"
               onClick={() => setIsAutoRenewModalOpen(false)}
               aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1916,14 +1916,14 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
                   className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold text-black dark:text-white truncate">
+                    <div className="font-semibold text-[var(--ink)] truncate">
                       {c.member.fullName}
                     </div>
-                    <div className="text-black/60 dark:text-white/65 truncate">
+                    <div className="text-[var(--muted)] truncate">
                       {c.plan.name} → {c.nextExpirationDate}
                     </div>
                   </div>
-                  <span className="font-semibold tabular-nums text-[#096b40] dark:text-[#5BE3A3] shrink-0">
+                  <span className="font-semibold tabular-nums text-[var(--ok-fg)] shrink-0">
                     {centimesToDzd(c.renewalAmountCentimes).toLocaleString()} DZD
                   </span>
                 </div>
@@ -1933,7 +1933,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 t-small text-black/68 dark:text-white/70"
+              className="bg-[var(--panel)] p-4 t-small text-[var(--muted)]"
             >
               {language === 'ar'
                 ? 'لا توجد اشتراكات مفعّلة للتجديد التلقائي مستحقة خلال 7 أيام.'

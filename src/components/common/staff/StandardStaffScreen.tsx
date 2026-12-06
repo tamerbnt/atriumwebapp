@@ -275,7 +275,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         acts.push({
           id: 'del',
           label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-          icon: <Trash2 className="w-4 h-4 text-[#c0283d]" strokeWidth={1.5} />,
+          icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
           onClick: () => foundation.handleDeleteStaff(s),
         });
       }

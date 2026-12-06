@@ -370,7 +370,7 @@ export const CatalogueStockTab: React.FC<CatalogueStockTabProps> = React.memo(
                     ? 'bg-[var(--dbg)] text-[var(--atr-danger)]'
                     : isLow
                     ? 'bg-[var(--wbg)] text-[var(--atr-warn)] dark:text-[#F0C25A]'
-                    : 'bg-[var(--atr-okbg)] text-[var(--atr-ok)] dark:text-[#5BE3A3]'
+                    : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                 }`}
               >
                 {isOut

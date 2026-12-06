@@ -186,22 +186,21 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] pb-3 flex flex-col gap-[var(--s3,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] pb-3 flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
-              className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
+              className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
             >
               <Sliders size={20} strokeWidth={1.5} />
             </div>
             <div>
-              <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h2 className="t-pod text-[var(--ink)]">
                 {t('phase2_plat_title', language)}
               </h2>
-              <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {currentBusiness?.name} · {t('phase2_plat_subtitle', language)}
               </p>
             </div>
@@ -229,13 +228,13 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
           <div className="sq-elev-card">
             <div
               data-sq="panel"
-              className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
+              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {t('phase2_plat_rules_heading', language)}
                 </h3>
-                <label className="inline-flex items-center gap-2 t-cap text-[var(--text-2)] cursor-pointer">
+                <label className="inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={soleOwnerOverride}
@@ -251,7 +250,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                   value={editScope}
                   onChange={(e) => setEditScope(e.target.value as ApprovalActionScope)}
                   data-sq="ctl"
-                  className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
                 >
                   {APPROVAL_ACTION_SCOPES.map((sc) => (
                     <option key={sc} value={sc}>
@@ -267,18 +266,18 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                   placeholder="10000"
                   aria-label="Rule threshold DZD"
                   data-sq="ctl"
-                  className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
                 />
                 <button
                   type="submit"
                   data-sq="ctl"
-                  className="h-[38px] px-4 bg-[var(--brand-fill)] text-white t-small font-semibold cursor-pointer"
+                  className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer"
                 >
                   {t('phase2_plat_save_rule_btn', language)}
                 </button>
               </form>
 
-              <label className="inline-flex items-center gap-2 t-cap text-[var(--text-2)] cursor-pointer">
+              <label className="inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={editDualControl}
@@ -292,18 +291,18 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                   <div
                     key={r.id}
                     data-sq="card"
-                    className="atr-cv-auto p-3 bg-[#F8F5F1] dark:bg-[#191716] flex items-center justify-between gap-2 t-small"
+                    className="atr-cv-auto p-3 bg-[var(--panel)] flex items-center justify-between gap-2 t-small"
                   >
                     <div>
-                      <div className="font-semibold text-[var(--text-1)] dark:text-white">
+                      <div className="font-semibold text-[var(--ink)]">
                         {r.ruleName}
                       </div>
-                      <div className="t-cap text-[var(--text-2)]">
+                      <div className="t-cap text-[var(--muted)]">
                         {r.actionScope} · ≥ {centimesToDzd(r.thresholdCentimes).toLocaleString()} DZD ·{' '}
                         {r.requireDualControl ? 'Maker-Checker' : 'Single Approver'}
                       </div>
                     </div>
-                    <span className="t-cap font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="t-cap font-semibold text-[var(--ok-fg)]">
                       {r.isActive ? 'ACTIVE' : 'OFF'}
                     </span>
                   </div>
@@ -315,9 +314,9 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
           <div className="sq-elev-card">
             <div
               data-sq="panel"
-              className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
+              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
             >
-              <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h3 className="t-pod text-[var(--ink)]">
                 {t('phase2_plat_requests_heading', language)}
               </h3>
 
@@ -328,7 +327,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     value={reqScope}
                     onChange={(e) => setReqScope(e.target.value as ApprovalActionScope)}
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
                   >
                     {APPROVAL_ACTION_SCOPES.map((sc) => (
                       <option key={sc} value={sc}>
@@ -342,7 +341,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqEntityLabel(e.target.value)}
                     placeholder={t('phase2_plat_req_entity_ph', language)}
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
                   />
                   <input
                     type="number"
@@ -351,7 +350,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqAmountDzd(e.target.value)}
                     placeholder="Amount DZD"
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -363,7 +362,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqPercent(e.target.value)}
                     placeholder="% delta"
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
                   />
                   <input
                     type="text"
@@ -371,13 +370,13 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqReason(e.target.value)}
                     placeholder={t('phase2_plat_req_reason_ph', language)}
                     data-sq="ctl"
-                    className="sm:col-span-2 h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                    className="sm:col-span-2 h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
                   />
                 </div>
                 <button
                   type="submit"
                   data-sq="ctl"
-                  className="h-[38px] px-4 bg-neutral-900 text-white t-small font-semibold cursor-pointer self-start"
+                  className="h-[38px] px-4 bg-[var(--hero)] text-[var(--hero-t)] t-small font-semibold cursor-pointer self-start"
                 >
                   {t('phase2_plat_submit_req_btn', language)}
                 </button>
@@ -385,19 +384,19 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
 
               <div className="flex flex-col gap-2">
                 {requests.length === 0 ? (
-                  <p className="t-cap text-[var(--text-2)]">{t('phase2_plat_no_requests', language)}</p>
+                  <p className="t-cap text-[var(--muted)]">{t('phase2_plat_no_requests', language)}</p>
                 ) : (
                   requests.map((r) => (
                     <div
                       key={r.id}
                       data-sq="card"
-                      className="atr-cv-auto p-3 bg-[#F8F5F1] dark:bg-[#191716] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="atr-cv-auto p-3 bg-[var(--panel)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="t-small">
-                        <div className="font-semibold text-[var(--text-1)] dark:text-white">
+                        <div className="font-semibold text-[var(--ink)]">
                           {r.entityLabel} · {centimesToDzd(r.amountCentimes).toLocaleString()} DZD
                         </div>
-                        <div className="t-cap text-[var(--text-2)]">
+                        <div className="t-cap text-[var(--muted)]">
                           {r.actionScope} · {r.requestedByName} · <strong>{r.status}</strong> — {r.reason}
                         </div>
                       </div>
@@ -407,7 +406,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                             type="button"
                             data-sq="ctl-sm"
                             onClick={() => handleDecideRequest(r.id, 'approved')}
-                            className="h-[32px] px-3 bg-emerald-600 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="h-[32px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <CheckCircle2 size={14} />
                             <span>{t('phase2_plat_approve_btn', language)}</span>
@@ -416,7 +415,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                             type="button"
                             data-sq="ctl-sm"
                             onClick={() => handleDecideRequest(r.id, 'rejected')}
-                            className="h-[32px] px-3 bg-rose-600 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                            className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <XCircle size={14} />
                             <span>{t('phase2_sec_reject_btn', language)}</span>

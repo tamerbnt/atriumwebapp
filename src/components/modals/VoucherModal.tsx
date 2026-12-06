@@ -77,21 +77,21 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
       <div className="flex flex-col gap-[var(--s5)]">
         {/* Active Entitlement Status */}
         <div className="sq-elev-card">
-          <div data-sq="card" className="p-[var(--s4)] bg-[#F3EDE7] dark:bg-[#191716] flex items-center justify-between gap-[var(--s3)]">
+          <div data-sq="card" className="p-[var(--s4)] bg-[var(--pod)] flex items-center justify-between gap-[var(--s3)]">
             <div className="flex flex-col gap-[var(--s1)]">
-              <span className="t-cap font-medium text-[var(--text-2)]">
+              <span className="t-cap font-medium text-[var(--muted)]">
                 {t('settings_license_entitlement', language)}
               </span>
-              <div className="t-label font-semibold text-[var(--text-1)] tabular-nums">
+              <div className="t-label font-semibold text-[var(--ink)] tabular-nums">
                 {subscription.plan.name} {language === 'ar' ? `الرتبة #${subscription.plan.tierRank}` : language === 'fr' ? `Niveau #${subscription.plan.tierRank}` : `Tier Rank #${subscription.plan.tierRank}`}
               </div>
-              <span className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+              <span className="t-cap font-semibold text-[var(--brand-text)]">
                 {subscription.isLifetime
                   ? t('settings_lifetime_badge', language)
                   : t('settings_trial_badge', language)}
               </span>
             </div>
-            <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0">
+            <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
               <Shield size={20} strokeWidth={1.75} />
             </div>
           </div>
@@ -149,8 +149,8 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
         )}
 
         {/* Preset Sample Vouchers */}
-        <div className="pt-[var(--s3)] border-t border-[var(--color-border)] flex flex-col gap-[var(--s2)]">
-          <span className="t-small font-medium text-[var(--text-2)]">
+        <div className="pt-[var(--s3)] border-t border-[var(--line)] flex flex-col gap-[var(--s2)]">
+          <span className="t-small font-medium text-[var(--muted)]">
             {t('voucher_preset_title', language)}
           </span>
           <div className="flex flex-col gap-[var(--s2)]">
@@ -160,17 +160,17 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
                   type="button"
                   data-sq="card"
                   onClick={() => handleApplyPreset(v.code)}
-                  className="w-full text-start p-[var(--s3)] bg-white dark:bg-[#22201E] hover:dark:bg-[#282523] flex items-center justify-between gap-[var(--s3)] group cursor-pointer transition-colors"
+                  className="w-full text-start p-[var(--s3)] bg-[var(--card)] hover:bg-[var(--hover)] flex items-center justify-between gap-[var(--s3)] group cursor-pointer transition-colors"
                 >
                   <div className="flex flex-col gap-[var(--s1)]">
-                    <div className="t-small font-semibold text-[var(--text-1)]">
+                    <div className="t-small font-semibold text-[var(--ink)]">
                       {v.label}
                     </div>
-                    <span className="t-cap tabular-nums text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] font-semibold">
+                    <span className="t-cap tabular-nums text-[var(--brand-text)] font-semibold">
                       {v.code}
                     </span>
                   </div>
-                  <span className="t-cap font-semibold text-[var(--text-2)] group-hover:text-[var(--brand-text)] dark:group-hover:text-[var(--brand-on-dark)] shrink-0">
+                  <span className="t-cap font-semibold text-[var(--muted)] group-hover:text-[var(--brand-text)] shrink-0">
                     {t('voucher_fill_code', language)}
                   </span>
                 </button>

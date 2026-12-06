@@ -116,10 +116,10 @@ export const UndoHistoryPopover: React.FC<UndoHistoryPopoverProps> = ({
     <div
       role="dialog"
       aria-label={l3('سجل التراجع والعمليات', "Historique d'annulation", 'Undo History')}
-      className="sq-elev-pop absolute top-[calc(100%+8px)] end-0 w-[min(420px,calc(100vw-24px))] bg-white dark:bg-[#262422] border border-black/[0.05] dark:border-white/[0.08] rounded-[20px] z-[120] overflow-hidden flex flex-col max-h-[min(78vh,560px)]"
+      className="sq-elev-pop absolute top-[calc(100%+8px)] end-0 w-[min(420px,calc(100vw-24px))] bg-[var(--atr-pop)] border border-[var(--line)] rounded-[20px] z-[120] overflow-hidden flex flex-col max-h-[min(78vh,560px)]"
     >
       {/* Filters Toolbar (Headerless Popover) */}
-      <div className="px-4 py-3 border-b border-black/[0.05] dark:border-white/[0.07] flex flex-col gap-2.5 bg-[#FBF8F5] dark:bg-[#191716]">
+      <div className="px-4 py-3 border-b border-[var(--line)] flex flex-col gap-2.5 bg-[var(--panel)]">
         <div className="flex items-end gap-2">
           <div className="flex-1 min-w-0">
             <LabelInput
@@ -193,14 +193,14 @@ export const UndoHistoryPopover: React.FC<UndoHistoryPopoverProps> = ({
       </div>
 
       {/* Entries Timeline */}
-      <div className="flex-1 overflow-y-auto divide-y divide-[var(--atr-line,#E6DED6)]">
+      <div className="flex-1 overflow-y-auto divide-y divide-[var(--line)]">
         {filteredEntries.length === 0 ? (
           <div className="px-4 py-10 text-center flex flex-col items-center gap-2">
-            <Clock size={22} strokeWidth={1.5} className="text-[var(--text-3)]" />
-            <p className="t-label text-[var(--text-1)]">
+            <Clock size={22} strokeWidth={1.5} className="text-[var(--muted)]" />
+            <p className="t-label text-[var(--ink)]">
               {l3('لا توجد عمليات مطابقة', 'Aucune action correspondante', 'No matching operations')}
             </p>
-            <p className="t-cap text-[var(--text-2)] max-w-[260px]">
+            <p className="t-cap text-[var(--muted)] max-w-[260px]">
               {l3(
                 'ستظهر جميع عمليات الإنشاء والتعديل والحذف هنا للتراجع السريع.',
                 'Toutes les créations, modifications et suppressions apparaîtront ici.',
@@ -218,8 +218,8 @@ export const UndoHistoryPopover: React.FC<UndoHistoryPopoverProps> = ({
                 }}
                 className="mt-1 h-7 px-3 rounded-[8px] t-small font-medium cursor-pointer transition-colors"
                 style={{
-                  color: 'var(--facility-accent, var(--brand-fill, #C9461F))',
-                  background: 'var(--facility-accent-dim, rgba(201, 70, 31, 0.12))',
+                  color: 'var(--facility-accent, var(--brand-text))',
+                  background: 'var(--facility-accent-dim, var(--atr-hl))',
                 }}
               >
                 {l3('إعادة ضبط الفلاتر', 'Réinitialiser les filtres', 'Reset filters')}
@@ -235,7 +235,7 @@ export const UndoHistoryPopover: React.FC<UndoHistoryPopoverProps> = ({
             return (
               <div
                 key={entry.id}
-                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--atr-soft,#ede6e0)]/40 transition-colors"
+                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--hover)] transition-colors"
               >
                 <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                   <div className="flex items-center gap-1.5 t-cap text-[var(--text-3)] flex-wrap">
@@ -294,8 +294,8 @@ export const UndoHistoryPopover: React.FC<UndoHistoryPopoverProps> = ({
                       }}
                       className="h-8 px-2.5 rounded-[8px] flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
                       style={{
-                        color: 'var(--facility-accent, var(--brand-fill, #C9461F))',
-                        background: 'var(--facility-accent-dim, rgba(201, 70, 31, 0.12))',
+                        color: 'var(--facility-accent, var(--brand-text))',
+                        background: 'var(--facility-accent-dim, var(--atr-hl))',
                       }}
                     >
                       <Undo2 size={13} strokeWidth={2} />
@@ -313,7 +313,7 @@ export const UndoHistoryPopover: React.FC<UndoHistoryPopoverProps> = ({
                           setBusyId(null);
                         }
                       }}
-                      className="h-8 px-2.5 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--atr-soft,#ede6e0)] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
                     >
                       <Redo2 size={13} strokeWidth={1.8} />
                       <span>{getRedoButtonLabel(language)}</span>

@@ -1831,7 +1831,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           <div className="flex flex-col gap-4">
             <ScreenPod>
               <div className="flex items-center justify-between px-1">
-                <h2 className="t-pod text-[var(--text-1)] dark:text-white flex items-center gap-2">
+                <h2 className="t-pod text-[var(--ink)] flex items-center gap-2">
                   <QrCode size={17} className="text-[var(--brand-text)]" />
                   <span>{L('Counter QR & Links', 'QR Comptoir & Liens', 'رمز QR والروابط')}</span>
                 </h2>
@@ -1849,13 +1849,13 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-white dark:bg-[#22201E] flex flex-col items-center text-center gap-2.5"
+                className="p-4 bg-[var(--card)] flex flex-col items-center text-center gap-2.5"
               >
                 <canvas ref={qrCanvasRef} className="rounded-xl bg-white p-2 shadow-2xs" />
-                <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                <div className="t-small font-semibold text-[var(--ink)]">
                   /s/{site.slug}
                 </div>
-                <p className="t-cap text-[var(--text-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {L('Scan to open bilingual site & track orders', 'Scanner pour commander ou suivre un dossier', 'امسح الرمز لفتح الموقع')}
                 </p>
               </div>
@@ -1863,11 +1863,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3.5 bg-white dark:bg-[#22201E] flex flex-col gap-3"
+                className="p-3.5 bg-[var(--card)] flex flex-col gap-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="t-cap text-[var(--text-2)]">{L('Public URL', 'Lien public', 'الرابط العام')}</span>
+                    <span className="t-cap text-[var(--muted)]">{L('Public URL', 'Lien public', 'الرابط العام')}</span>
                     <p className="t-small font-semibold truncate">{publicSiteUrl}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -1886,7 +1886,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       target="_blank"
                       rel="noreferrer"
                       data-sq="ctl-sm"
-                      className="h-8 px-2.5 bg-[var(--brand-fill)] text-white t-small font-semibold inline-flex items-center gap-1"
+                      className="h-8 px-2.5 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold inline-flex items-center gap-1"
                     >
                       <ExternalLink size={13} />
                     </a>
@@ -1895,8 +1895,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
                 <div className="pt-2.5 border-t border-[var(--atr-divider)] flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="t-cap text-[var(--text-2)]">{L('Order Tracking', 'Suivi client', 'تتبع الطلبات')}</span>
-                    <p className="t-cap truncate text-[var(--text-1)] dark:text-white">/s/{site.slug}/track</p>
+                    <span className="t-cap text-[var(--muted)]">{L('Order Tracking', 'Suivi client', 'تتبع الطلبات')}</span>
+                    <p className="t-cap truncate text-[var(--ink)]">/s/{site.slug}/track</p>
                   </div>
                   <Button
                     type="button"
@@ -1914,7 +1914,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
             <ScreenPod>
               <div className="flex items-center justify-between px-1">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white flex items-center gap-2">
+                <h3 className="t-pod text-[var(--ink)] flex items-center gap-2">
                   <History size={16} className="text-[var(--brand-text)]" />
                   <span>{L('Version Snapshots', 'Versions publiées', 'سجل النسخ')}</span>
                 </h3>
@@ -1948,17 +1948,17 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   />
                 </KineticEmptyStateMotion>
               ) : (
-                <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)]">
+                <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] divide-y divide-[var(--atr-divider)]">
                   {site.versions.slice(0, 4).map((ver) => (
                     <div key={ver.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 t-cap">
                       <div className="min-w-0">
                         <div className="t-small font-semibold truncate">v{ver.versionNumber}</div>
-                        <div className="t-cap text-[var(--text-2)] truncate tabular-nums">
+                        <div className="t-cap text-[var(--muted)] truncate tabular-nums">
                           {new Date(ver.publishedAt).toLocaleString()}
                         </div>
                       </div>
                       {site.publishedVersionId === ver.id ? (
-                        <span className="px-2 py-0.5 rounded-full bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3] font-semibold shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold shrink-0">
                           {L('Live', 'En ligne', 'الحالية')}
                         </span>
                       ) : (
@@ -1986,10 +1986,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           <ScreenPod className="gap-4">
             <div className="flex items-center justify-between px-1">
               <div>
-                <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h2 className="t-pod text-[var(--ink)]">
                   {L('Brand Identity & Bilingual Content', 'Identité & Contenu FR/AR', 'الهوية والمحتوى ثنائي اللغة')}
                 </h2>
-                <p className="t-cap text-[var(--text-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {L('Changes autosave to draft and reflect immediately in the live preview.', 'Sauvegarde brouillon instantanée avec aperçu en direct.', 'تحفظ التعديلات تلقائياً وتظهر مباشرة في المعاينة.')}
                 </p>
               </div>
@@ -2009,7 +2009,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               </div>
             )}
 
-            <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E] space-y-4">
+            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabelInput
                   label={L('URL Slug', 'Identifiant URL (slug)', 'معرف الرابط')}
@@ -2083,7 +2083,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               {/* Branded Accent Color Swatches + Logo Upload */}
               <div className="pt-3 border-t border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="t-cap text-[var(--text-2)] me-1">
+                  <span className="t-cap text-[var(--muted)] me-1">
                     {L('Accent', 'Couleur thème', 'اللون')}:
                   </span>
                   {ACCENT_PRESETS.map((hex) => {
@@ -2095,7 +2095,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                         aria-label={`Select accent ${hex}`}
                         onClick={() => handleDraftPatch({ draftContent: { accentHex: hex } })}
                         className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
-                          active ? 'scale-110 ring-2 ring-offset-2 ring-[var(--text-1)]' : 'hover:scale-105'
+                          active ? 'scale-110 ring-2 ring-offset-2 ring-[var(--ink)]' : 'hover:scale-105'
                         }`}
                         style={{ backgroundColor: hex }}
                       />
@@ -2104,7 +2104,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   <label
                     data-sq="ctl-sm"
                     data-sq-border="solid"
-                    className="h-7 px-2 inline-flex items-center gap-1.5 bg-[#FBF8F5] dark:bg-[#2B2825] cursor-pointer t-cap"
+                    className="h-7 px-2 inline-flex items-center gap-1.5 bg-[var(--chip)] cursor-pointer t-cap"
                   >
                     <input
                       type="color"
@@ -2140,13 +2140,13 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               </div>
             </div>
 
-            <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E] space-y-3">
+            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                  <h3 className="t-small font-semibold text-[var(--ink)]">
                     {L('Social Media & Contact Links', 'Réseaux sociaux & Coordonnées', 'حسابات التواصل الاجتماعي')}
                   </h3>
-                  <p className="t-cap text-[var(--text-2)]">
+                  <p className="t-cap text-[var(--muted)]">
                     {L(
                       'Displayed in your website header bar and footer contact block.',
                       'Affichés dans l’en-tête et le pied de page de votre site.',
@@ -2441,15 +2441,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    className="w-9 h-9 bg-[#d4522f]/12 text-[var(--brand-text)] grid place-items-center shrink-0"
+                    className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
                   >
                     <ImageIcon size={17} />
                   </div>
                   <div>
-                    <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                    <h3 className="t-pod text-[var(--ink)]">
                       {L('Website Photo Showcase', 'Galerie Photos Vitrine (Site uniquement)', 'معرض صور الموقع')}
                     </h3>
-                    <p className="t-cap text-[var(--text-2)]">
+                    <p className="t-cap text-[var(--muted)]">
                       {L('Highlight featured items, interior photos, or menus directly on your storefront.', 'Mettez en avant vos réalisations ou visuels sans modifier l’ERP.', 'أبرز صور أعمالك ومنتجاتك على الواجهة.')}
                     </p>
                   </div>
@@ -2521,7 +2521,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       key={sh.id}
                       data-sq="card"
                       data-sq-border="solid"
-                      className="bg-white dark:bg-[#22201E] overflow-hidden flex flex-col group"
+                      className="bg-[var(--card)] overflow-hidden flex flex-col group"
                     >
                       <div className="aspect-[4/3] overflow-hidden bg-black/5">
                         <img
@@ -2534,7 +2534,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                         <div className="min-w-0">
                           <div className="t-small font-semibold truncate">{sh.titleFr}</div>
                           {sh.priceCentimes !== null && sh.priceCentimes !== undefined && (
-                            <div className="t-cap text-[var(--text-2)] tabular-nums">
+                            <div className="t-cap text-[var(--muted)] tabular-nums">
                               {centimesToDzd(sh.priceCentimes).toLocaleString()} DZD
                             </div>
                           )}
@@ -2603,7 +2603,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               <ScreenPod>
                 <div className="flex items-center justify-between gap-2 px-1">
                   <div>
-                    <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                    <h3 className="t-pod text-[var(--ink)]">
                       {displayInboxOffering === 'services'
                         ? L('Published Services & Coaching', 'Services & Coaching en ligne', 'الخدمات وبرامج التدريب')
                         : displayInboxOffering === 'products'
@@ -2612,7 +2612,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                         ? L('Courses & Training Programs', 'Cours & Formations publiés', 'الدورات والتكوينات')
                         : L('Equipment & Activation Gear (PLV)', 'Matériel & Équipements PLV', 'المعدات والتجهيزات')}
                     </h3>
-                    <p className="t-cap text-[var(--text-2)]">
+                    <p className="t-cap text-[var(--muted)]">
                       {L(
                         'Showing matching storefront offerings and incoming customer inquiries below.',
                         'Offres correspondantes publiées sur le site et demandes clients filtrées ci-dessous.',
@@ -2620,7 +2620,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       )}
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] t-small font-semibold tabular-nums">
+                  <span className="px-2.5 py-1 rounded-full bg-[var(--chip)] text-[var(--ink)] t-small font-semibold tabular-nums">
                     {filteredInboxCatalogItems.length}
                   </span>
                 </div>
@@ -2643,23 +2643,23 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                         key={item.id}
                         data-sq="card"
                         data-sq-border="solid"
-                        className="p-3.5 bg-white dark:bg-[#22201E] flex items-start justify-between gap-3"
+                        className="p-3.5 bg-[var(--card)] flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-1">
-                          <div className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate">
+                          <div className="t-small font-semibold text-[var(--ink)] truncate">
                             {isAr && item.titleAr ? item.titleAr : item.titleFr}
                           </div>
                           {item.descFr && (
-                            <p className="t-cap text-[var(--text-2)] line-clamp-2">{item.descFr}</p>
+                            <p className="t-cap text-[var(--muted)] line-clamp-2">{item.descFr}</p>
                           )}
                           <div className="flex flex-wrap items-center gap-2 pt-1">
-                            <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] tabular-nums">
+                            <span className="t-small font-semibold text-[var(--brand-text)] tabular-nums">
                               {item.priceOnRequest
                                 ? L('On request', 'Sur devis', 'عند الطلب')
                                 : `${centimesToDzd(item.priceCentimes).toLocaleString()} DZD`}
                             </span>
                             {item.stockQty !== null && item.stockQty !== undefined && (
-                              <span className="t-cap text-[var(--text-2)] tabular-nums">
+                              <span className="t-cap text-[var(--muted)] tabular-nums">
                                 · {L('Stock', 'Stock', 'المخزون')}: {item.stockQty}
                               </span>
                             )}
@@ -2669,8 +2669,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                               item.isVisible
-                                ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-                                : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+                                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                             }`}
                           >
                             {item.isVisible ? L('Visible', 'Visible', 'ظاهر') : L('Hidden', 'Masqué', 'مخفي')}
@@ -2679,7 +2679,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                             <button
                               type="button"
                               onClick={() => handleToggleCatalogVisibility(item)}
-                              className="t-cap font-semibold text-[var(--brand-text,#BF431F)] hover:underline cursor-pointer"
+                              className="t-cap font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                             >
                               {item.isVisible ? L('Hide', 'Masquer', 'إخفاء') : L('Show', 'Afficher', 'إظهار')}
                             </button>
@@ -2968,10 +2968,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           <ScreenPod className="gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
               <div>
-                <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h2 className="t-pod text-[var(--ink)]">
                   {L('Storefront Engagement & Conversion Metrics', 'Statistiques de visite & Engagement', 'إحصائيات الزيارات والتفاعل')}
                 </h2>
-                <p className="t-cap text-[var(--text-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {L('Tracked views, WhatsApp/call taps, shares, and campaign UTM sources.', 'Vues, clics WhatsApp/appel, partages et sources UTM.', 'المشاهدات، نقرات التواصل ومصادر الحملة.')}
                 </p>
               </div>
@@ -2998,15 +2998,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   key={stat.label}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-white dark:bg-[#22201E] flex flex-col justify-between gap-2 min-h-[116px]"
+                  className="p-4 bg-[var(--card)] flex flex-col justify-between gap-2 min-h-[116px]"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[var(--text-2)]">
+                  <div className="flex items-center justify-between gap-2 text-[var(--muted)]">
                     <span className="t-cap truncate">{stat.label}</span>
                     <span className="text-[var(--brand-text)] shrink-0">{stat.icon}</span>
                   </div>
                   <SpringNumber
                     value={stat.val}
-                    className="t-kpi-m font-semibold tabular-nums text-[var(--text-1)] dark:text-white"
+                    className="t-kpi-m font-semibold tabular-nums text-[var(--ink)]"
                   />
                 </div>
               ))}
@@ -3037,7 +3037,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           </ScreenPod>
 
           <ScreenPod>
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white px-1">
+            <h3 className="t-pod text-[var(--ink)] px-1">
               {L('Campaign & UTM Traffic Sources', 'Sources de trafic UTM & Campagnes', 'مصادر الزيارات والحملات')}
             </h3>
             {utmEntries.length === 0 ? (
@@ -3054,11 +3054,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 />
               </KineticEmptyStateMotion>
             ) : (
-              <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)]">
+              <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] divide-y divide-[var(--atr-divider)]">
                 {utmEntries.map(([source, count]) => (
                   <div key={source} className="px-4 py-3 flex items-center justify-between gap-3">
                     <span className="t-small font-semibold">{source}</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#d4522f]/10 text-[var(--brand-text)] t-small font-semibold tabular-nums">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-small font-semibold tabular-nums">
                       {count}
                     </span>
                   </div>

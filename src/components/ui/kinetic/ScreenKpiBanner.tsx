@@ -56,22 +56,22 @@ const WhiteKpiCard: React.FC<{
 
   const activeStrokeVars = isEmerald
     ? '[--sq-stroke:rgba(16,185,129,0.55)] dark:[--sq-stroke:rgba(52,211,153,0.65)]'
-    : '[--sq-stroke:rgba(212,82,47,0.60)] dark:[--sq-stroke:rgba(232,100,63,0.68)]';
+    : '[--sq-stroke:var(--pri)]';
 
   const inactiveStrokeVars =
     '[--sq-stroke:var(--sq-stroke-card,transparent)] dark:[--sq-stroke:var(--sq-stroke-card)] dark:group-hover:[--sq-stroke:var(--sq-stroke-ctl-hover,url(#sq-spec-dark-ctl-hover))]';
 
   const glowGradient = isEmerald
-    ? 'bg-[radial-gradient(240px_circle_at_90%_10%,rgba(16,185,129,0.09),transparent_70%)] dark:bg-[radial-gradient(240px_circle_at_90%_10%,rgba(16,185,129,0.14),transparent_70%)]'
-    : 'bg-[radial-gradient(240px_circle_at_90%_10%,rgba(212,82,47,0.09),transparent_70%)] dark:bg-[radial-gradient(240px_circle_at_90%_10%,rgba(232,100,63,0.14),transparent_70%)]';
+    ? 'bg-[radial-gradient(240px_circle_at_90%_10%,color-mix(in_srgb,var(--ok-fg)_12%,transparent),transparent_70%)]'
+    : 'bg-[radial-gradient(240px_circle_at_90%_10%,color-mix(in_srgb,var(--pri)_12%,transparent),transparent_70%)]';
 
   const chipClass = isEmerald
-    ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-950/40'
-    : 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] bg-[#d4522f]/10';
+    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+    : 'text-[var(--brand-text)] bg-[var(--atr-hl)]';
 
   const filteredPillClass = isEmerald
-    ? 'text-emerald-800 dark:text-emerald-300 bg-emerald-500/12'
-    : 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] bg-[#d4522f]/12';
+    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+    : 'text-[var(--brand-text)] bg-[var(--atr-hl)]';
 
   const content = (
     <>
@@ -112,14 +112,14 @@ const WhiteKpiCard: React.FC<{
       </div>
       <div
         ref={countRef}
-        className="relative z-10 t-kpi-m text-[var(--text-1)] dark:text-white mt-auto"
+        className="relative z-10 t-kpi-m text-[var(--ink)] mt-auto"
       >
         {card.formatValue ? card.formatValue(card.count) : card.count}
       </div>
     </>
   );
 
-  const sharedClass = `relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] transition-colors duration-200 text-left rtl:text-right flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] h-full w-full select-none focus:outline-none ${
+  const sharedClass = `relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-[var(--card)] hover:bg-[var(--hover)] transition-colors duration-200 text-left rtl:text-right flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] h-full w-full select-none focus:outline-none ${
     card.onToggle ? 'cursor-pointer' : ''
   } ${card.isActive ? activeStrokeVars : inactiveStrokeVars}`;
 
@@ -202,10 +202,10 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
       ref={bannerRef}
       data-sq="panel"
       data-sq-border="solid"
-      className={`bg-[#F3EDE7] dark:bg-[#191716] rounded-[var(--r-panel,28px)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] ${className}`}
+      className={`bg-[var(--pod)] rounded-[var(--r-panel,28px)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] ${className}`}
     >
       <div className="pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s3,12px)]">
-        <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+        <h2 className="t-pod text-[var(--ink)]">
           {heading}
         </h2>
       </div>
@@ -213,19 +213,19 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
         <WhiteKpiCard card={primaryCard} defaultTone="emerald" language={language} />
         <WhiteKpiCard card={secondaryCard} defaultTone="terracotta" language={language} />
 
-        {/* 3rd Dark Espresso Card with #FF8F63 orange figure */}
+        {/* 3rd Dark Hero Card */}
         <div className="group sq-elev-card sq-elev-card-hover h-full">
           <div
             data-surface="dark"
             data-sq="card"
             data-sq-border="solid"
-            className="relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-gradient-to-br from-[#282523] to-[#22201E] [--sq-stroke:var(--sq-stroke-obsidian,url(#sq-spec-dark-card))] text-white flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] h-full"
+            className="relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] h-full"
           >
             <div className="relative z-10 flex items-center justify-between gap-[var(--s2,8px)]">
-              <span className="t-small text-[var(--text-dark-2)] truncate">
+              <span className="t-small text-[var(--hero-m)] truncate">
                 {darkCard.label}
               </span>
-              <span className="inline-flex items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] px-[var(--s2,8px)] rounded-full t-small bg-[#3D2817] text-[var(--brand-on-dark)] shrink-0">
+              <span className="inline-flex items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] px-[var(--s2,8px)] rounded-full t-small bg-[var(--hero-line)] text-[var(--logo)] shrink-0">
                 <span ref={darkChipCountRef}>
                   {darkCard.formatBadgeValue
                     ? darkCard.formatBadgeValue(darkCard.badgeCount)
@@ -236,13 +236,13 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
             </div>
             <div
               ref={darkBigCountRef}
-              className="relative z-10 t-kpi-m text-[var(--brand-on-dark)] mt-auto"
+              className="relative z-10 t-kpi-m text-[var(--logo)] mt-auto"
             >
               {darkCard.formatValue
                 ? darkCard.formatValue(darkCard.valueCount)
                 : `${darkCard.valuePrefix ?? '+'}${darkCard.valueCount}${darkCard.valueSuffix ?? ''}`}
             </div>
-            <p className="relative z-10 t-cap text-[var(--text-dark-2)] truncate">{darkCard.caption}</p>
+            <p className="relative z-10 t-cap text-[var(--hero-m)] truncate">{darkCard.caption}</p>
           </div>
         </div>
       </div>

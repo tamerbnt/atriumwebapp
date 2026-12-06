@@ -137,7 +137,7 @@ export const MembershipStaffView: React.FC<any> = () => {
       {
         id: 'punch',
         label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-        icon: <Fingerprint className="w-3.5 h-3.5 text-[#096b40]" />,
+        icon: <Fingerprint className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
         onClick: () => foundation.handlePunchPointage(member.id),
       },
       {
@@ -190,19 +190,19 @@ export const MembershipStaffView: React.FC<any> = () => {
       sortable: true,
       cell: (member) => (
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/62 dark:text-white/65 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.chairOrStudio && (
                 <>
                   <span>·</span>
-                  <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-medium">{member.chairOrStudio}</span>
+                  <span className="text-[var(--brand-text)] font-medium">{member.chairOrStudio}</span>
                 </>
               )}
             </div>
@@ -231,10 +231,10 @@ export const MembershipStaffView: React.FC<any> = () => {
                   ? 'bg-amber-500'
                   : member.status === 'frozen'
                   ? 'bg-rose-500'
-                  : 'bg-[#8A8178]'
+                  : 'bg-[var(--muted)]'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -274,7 +274,7 @@ export const MembershipStaffView: React.FC<any> = () => {
       header: isAr ? 'رمز البادج RFID' : isEn ? 'RFID Badge' : 'Badge Tourniquet RFID',
       accessorKey: 'badgeToken',
       cell: (member) => (
-        <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
+        <span className="tabular-nums t-cap text-[var(--muted)]">
           {member.badgeToken || member.cardId || '—'}
         </span>
       ),
@@ -284,7 +284,7 @@ export const MembershipStaffView: React.FC<any> = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+        <span className="t-cap text-[var(--muted)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),
@@ -294,7 +294,7 @@ export const MembershipStaffView: React.FC<any> = () => {
       header: isAr ? 'نوع العقد' : isEn ? 'Contract' : 'Contrat',
       accessorKey: 'contractType',
       cell: (member) => (
-        <span className="t-small font-semibold text-black/70 dark:text-white/75">
+        <span className="t-small font-semibold text-[var(--muted)]">
           {member.contractType || member.recruitmentType || 'CDI'}
         </span>
       ),
@@ -308,8 +308,8 @@ export const MembershipStaffView: React.FC<any> = () => {
       renderCell: (member) => {
         const b = resolveRecordBranch(member, branchesById, currentBranch, language);
         return (
-          <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <div className="flex items-center gap-1 t-cap text-[var(--muted)] truncate">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">{b.name}</span>
           </div>
         );
@@ -320,7 +320,7 @@ export const MembershipStaffView: React.FC<any> = () => {
       header: isAr ? 'الراتب القاعدي' : isEn ? 'Base Salary' : 'Salaire de Base',
       accessorKey: 'salary',
       cell: (member) => (
-        <span className="t-small font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+        <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
           {member.salary ? `${member.salary.toLocaleString()} DZD` : '—'}
         </span>
       ),

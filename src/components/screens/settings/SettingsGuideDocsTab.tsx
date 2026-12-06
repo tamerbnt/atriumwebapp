@@ -358,28 +358,28 @@ export const SettingsGuideDocsTab: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s4,16px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                 className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
               >
                 <BookOpen size={20} strokeWidth={1.6} />
               </div>
               <div>
-                <h2 className="t-pod text-[var(--text-1)] dark:text-white">{headingCopy.title}</h2>
-                <p className="t-cap text-[var(--text-2)]">{headingCopy.subtitle}</p>
+                <h2 className="t-pod text-[var(--ink)]">{headingCopy.title}</h2>
+                <p className="t-cap text-[var(--muted)]">{headingCopy.subtitle}</p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-white/80 dark:bg-[#22201E]">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[var(--card)]">
                 <GuideAtriumMark markRef={markRef} size={32} />
-                <span className="t-small font-semibold tabular-nums text-[var(--text-1)] dark:text-white">
+                <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
                   {Math.round(overallRatio * 100)}%
                 </span>
               </div>
@@ -399,7 +399,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
             {/* Static v7 Native Emblem Showcase Card */}
             <div
               data-sq="card"
-              className="bg-[#0E0B0A] text-white p-4 flex flex-col items-center justify-center gap-2 min-h-[190px]"
+              className="bg-[var(--hero)] text-[var(--hero-t)] p-4 flex flex-col items-center justify-center gap-2 min-h-[190px]"
             >
               <div className="w-[144px] h-[144px] flex items-center justify-center">
                 <V7NativeEmblem
@@ -407,7 +407,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
                   category={canonicalCategory}
                 />
               </div>
-              <span className="t-cap text-white/70 text-center">
+              <span className="t-cap text-[var(--hero-b)] text-center">
                 {pack?.overviewTitle[language] || canonicalCategory}
               </span>
             </div>
@@ -415,23 +415,23 @@ export const SettingsGuideDocsTab: React.FC = () => {
             {/* Category Context + Mission Dots Preference */}
             <div
               data-sq="card"
-              className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s4,16px)]"
+              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s4,16px)]"
             >
               <div className="flex flex-col gap-[var(--s2,8px)]">
-                <h3 className="t-card text-[var(--text-1)] dark:text-white">
+                <h3 className="t-card text-[var(--ink)]">
                   {pack?.overviewTitle[language] || canonicalCategory}
                 </h3>
-                <p className="t-body text-[var(--text-2)]">
+                <p className="t-body text-[var(--muted)]">
                   {pack?.overviewSummary[language] || ''}
                 </p>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
                 <div className="min-w-0">
-                  <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     {headingCopy.dotsLabel}
                   </div>
-                  <div className="t-cap text-[var(--text-2)]">{headingCopy.dotsDesc}</div>
+                  <div className="t-cap text-[var(--muted)]">{headingCopy.dotsDesc}</div>
                 </div>
                 <Toggle
                   checked={snap.missionDotsEnabled}
@@ -448,14 +448,14 @@ export const SettingsGuideDocsTab: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex items-center justify-between px-[var(--s3,12px)] pt-[var(--s1,4px)]">
             <div>
-              <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h3 className="t-pod text-[var(--ink)]">
                 {headingCopy.missionsTitle}
               </h3>
-              <p className="t-cap text-[var(--text-2)]">{headingCopy.missionsSub}</p>
+              <p className="t-cap text-[var(--muted)]">{headingCopy.missionsSub}</p>
             </div>
           </div>
 
@@ -466,7 +466,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
                 <div
                   key={mission.moduleId}
                   data-sq="card"
-                  className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s3,12px)]"
+                  className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s3,12px)]"
                 >
                   <div className="flex flex-col gap-[var(--s2,8px)]">
                     <div className="flex items-center justify-between gap-2">
@@ -476,8 +476,8 @@ export const SettingsGuideDocsTab: React.FC = () => {
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
                           isDone
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'bg-[#FCEEE9] text-[#B83B1B] dark:bg-[#2E1E19] dark:text-[#FF8F63]'
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                            : 'bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
                         }`}
                       >
                         {isDone ? <CheckCircle2 size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
@@ -485,16 +485,16 @@ export const SettingsGuideDocsTab: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="t-card text-[var(--text-1)] dark:text-white">
+                    <div className="t-card text-[var(--ink)]">
                       {mission.title[language] || mission.title.fr}
                     </div>
-                    <p className="t-cap text-[var(--text-2)]">
+                    <p className="t-cap text-[var(--muted)]">
                       {mission.body[language] || mission.body.fr}
                     </p>
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                    <span className="t-cap text-[var(--text-3)]">
+                    <span className="t-cap text-[var(--muted)]">
                       {mission.effortLabel[language] || mission.effortLabel.fr}
                     </span>
                     <AtriumButton
@@ -517,11 +517,11 @@ export const SettingsGuideDocsTab: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">{headingCopy.docsTitle}</h3>
-            <p className="t-cap text-[var(--text-2)]">{headingCopy.docsSub}</p>
+            <h3 className="t-pod text-[var(--ink)]">{headingCopy.docsTitle}</h3>
+            <p className="t-cap text-[var(--muted)]">{headingCopy.docsSub}</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)]">
@@ -531,19 +531,19 @@ export const SettingsGuideDocsTab: React.FC = () => {
                 <div
                   key={doc.id}
                   data-sq="card"
-                  className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex items-start gap-[var(--s3,12px)]"
+                  className="bg-[var(--card)] p-[var(--card-pad,20px)] flex items-start gap-[var(--s3,12px)]"
                 >
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                    style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                     className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
                   >
                     <Icon size={18} strokeWidth={1.6} />
                   </div>
                   <div className="flex flex-col gap-1 min-w-0">
-                    <div className="t-card text-[var(--text-1)] dark:text-white">{doc.title}</div>
-                    <p className="t-cap text-[var(--text-2)]">{doc.summary}</p>
+                    <div className="t-card text-[var(--ink)]">{doc.title}</div>
+                    <p className="t-cap text-[var(--muted)]">{doc.summary}</p>
                     <p className="t-small text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] pt-1">
                       {doc.detail}
                     </p>
@@ -556,9 +556,9 @@ export const SettingsGuideDocsTab: React.FC = () => {
           {/* Compact Shared Shell Tour Jump Pills */}
           <div
             data-sq="card"
-            className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s2,8px)]"
+            className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s2,8px)]"
           >
-            <div className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+            <div className="t-small font-semibold text-[var(--ink)]">
               {headingCopy.tourStepsTitle}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -568,7 +568,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => guideController.startTour(idx)}
-                  className="px-3 py-1.5 rounded-[8px] bg-[#F3EDE7] dark:bg-[#2B2825] hover:bg-[#EAE1D8] dark:hover:bg-[#332F2B] t-small text-[var(--text-1)] dark:text-white cursor-pointer transition-colors"
+                  className="px-3 py-1.5 rounded-[8px] bg-[var(--chip)] hover:bg-[var(--hover)] t-small text-[var(--ink)] cursor-pointer transition-colors"
                 >
                   {idx + 1}. {st.title[language] || st.title.fr}
                 </button>
@@ -583,16 +583,16 @@ export const SettingsGuideDocsTab: React.FC = () => {
         <div className="sq-elev-card">
           <div
             data-sq="panel"
-            className="bg-[#EFEBF7] dark:bg-[#1D1924] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+            className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
               <div className="flex items-center gap-[var(--s2,8px)]">
-                <Wrench size={17} className="text-[#5B41A1] dark:text-[#C4B5FD]" />
+                <Wrench size={17} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
                 <div>
-                  <div className="t-pod text-[#241B38] dark:text-white">
+                  <div className="t-pod text-[var(--ink)]">
                     Guide Developer Inspector (DEV)
                   </div>
-                  <div className="t-cap text-[#5A5047] dark:text-white/70">
+                  <div className="t-cap text-[var(--muted)]">
                     Replay tour state, preview end modal, and inspect v7 Native Emblems across all 16 categories
                   </div>
                 </div>
@@ -621,7 +621,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-[var(--card-gap,12px)]">
               <div
                 data-sq="card"
-                className="bg-[#0E0B0A] p-3 flex flex-col items-center justify-center gap-2 min-h-[180px]"
+                className="bg-[var(--hero)] text-[var(--hero-t)] p-3 flex flex-col items-center justify-center gap-2 min-h-[180px]"
               >
                 <div className="w-[132px] h-[132px]">
                   <V7NativeEmblem
@@ -629,14 +629,14 @@ export const SettingsGuideDocsTab: React.FC = () => {
                     category={devPreviewCategory}
                   />
                 </div>
-                <span className="t-cap text-white/70">
+                <span className="t-cap text-[var(--hero-b)]">
                   {devPreviewPack?.emblemFamily} · {devPreviewPack?.emblemGenerator}
                 </span>
               </div>
 
               <div
                 data-sq="card"
-                className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-3"
+                className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
               >
                 <div className="flex flex-wrap gap-1.5">
                   {ALL_16_GUIDE_CATEGORIES.map((cat) => (
@@ -646,8 +646,8 @@ export const SettingsGuideDocsTab: React.FC = () => {
                       onClick={() => setDevPreviewCategory(cat)}
                       className={`px-2.5 py-1 rounded-[8px] t-small cursor-pointer transition-colors ${
                         devPreviewCategory === cat
-                          ? 'bg-[#C9461F] text-white'
-                          : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white'
+                          ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                          : 'bg-[var(--chip)] text-[var(--ink)]'
                       }`}
                     >
                       {cat}
@@ -655,7 +655,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
                   ))}
                 </div>
                 {devPreviewPack && (
-                  <div className="t-cap text-[var(--text-2)] pt-1 border-t border-[var(--atr-divider)]">
+                  <div className="t-cap text-[var(--muted)] pt-1 border-t border-[var(--atr-divider)]">
                     <strong>{devPreviewPack.overviewTitle[language]}:</strong>{' '}
                     {devPreviewPack.overviewSummary[language]} ({devPreviewPack.missions.length} missions)
                   </div>

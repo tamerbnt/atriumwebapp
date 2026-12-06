@@ -176,16 +176,16 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-5 max-h-[92vh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
+        <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
           <div className="flex items-center gap-2.5">
-            <Scale size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <Scale size={20} className="text-[var(--brand-text)]" />
             <div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'قيد محاسبي مزدوج (SCF 07-11)' : isEn ? 'New Double-Entry SCF Journal' : 'Nouvelle Écriture Comptable SCF'}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr ? 'توازن إجباري بالملّيم (Débit = Crédit)' : isEn ? 'Strict centime balance required (Debit = Credit)' : 'Contrôle strict partie double en centimes (Débit = Crédit)'}
               </p>
             </div>
@@ -194,7 +194,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-            className="p-1.5 rounded-lg text-black/55 dark:text-white/55 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -263,9 +263,9 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
             )}
           </div>
 
-          <div className="space-y-2 border-t border-b border-[var(--atr-divider)] py-3">
+          <div className="space-y-2 border-t border-b border-[var(--line)] py-3">
             <div className="flex items-center justify-between">
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'أسطر القيد' : isEn ? 'Journal Lines' : 'Lignes comptables'}
               </span>
               <AtriumButton type="button" variant="outline" size="xs" icon={<Plus size={13} />} onClick={handleAddLine}>
@@ -277,7 +277,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
               {lines.map((line, index) => (
                 <div
                   key={line.key}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-[#F7F3EE] dark:bg-[#1E1C1A] p-2.5 rounded-lg"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-[var(--panel)] p-2.5 rounded-lg"
                 >
                   <div className="sm:col-span-5">
                     <LabelSelect
@@ -333,7 +333,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
                       disabled={lines.length <= 2}
                       onClick={() => handleRemoveLine(line.key)}
                       aria-label={isAr ? 'حذف' : 'Remove'}
-                      className="p-2 text-black/45 dark:text-white/45 hover:text-rose-600 disabled:opacity-30 cursor-pointer"
+                      className="p-2 text-[var(--muted)] hover:text-[var(--atr-danger)] disabled:opacity-30 cursor-pointer"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -343,33 +343,33 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[#F3EDE7] dark:bg-[#1E1C1A] tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 rounded-lg bg-[var(--panel)] tabular-nums">
             <div className="flex flex-wrap items-center gap-4 t-small">
               <span>
-                <span className="text-black/55 dark:text-white/55 me-1.5">
+                <span className="text-[var(--muted)] me-1.5">
                   {isAr ? 'مجموع المدين:' : isEn ? 'Total Debit:' : 'Total Débit :'}
                 </span>
-                <strong className="text-black dark:text-white">
+                <strong className="text-[var(--ink)]">
                   {formatMoney(centimesToDzd(validation.totalDebitCentimes), language)}
                 </strong>
               </span>
               <span>
-                <span className="text-black/55 dark:text-white/55 me-1.5">
+                <span className="text-[var(--muted)] me-1.5">
                   {isAr ? 'مجموع الدائن:' : isEn ? 'Total Credit:' : 'Total Crédit :'}
                 </span>
-                <strong className="text-black dark:text-white">
+                <strong className="text-[var(--ink)]">
                   {formatMoney(centimesToDzd(validation.totalCreditCentimes), language)}
                 </strong>
               </span>
             </div>
             <div className="flex items-center gap-1.5 t-small font-semibold">
               {validation.isValid ? (
-                <span className="text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
+                <span className="text-[var(--ok-fg)] inline-flex items-center gap-1.5">
                   <CheckCircle2 size={15} />
                   <span>Δ = 0.00 DA</span>
                 </span>
               ) : (
-                <span className="text-rose-700 dark:text-rose-400 inline-flex items-center gap-1.5">
+                <span className="text-[var(--atr-danger)] inline-flex items-center gap-1.5">
                   <AlertTriangle size={15} />
                   <span>
                     Δ = {centimesToDzd(Math.abs(validation.deltaCentimes)).toFixed(2)} DA
@@ -382,7 +382,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
           {(submitError || (!validation.isValid && lines.some((l) => l.debitStr || l.creditStr))) && (
             <div
               data-testid="scf-balance-error"
-              className="px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200 t-cap"
+              className="px-3 py-2 rounded-lg border border-rose-500/30 bg-rose-500/12 text-[var(--atr-danger)] t-cap"
             >
               {submitError || validation.errorMessage}
             </div>

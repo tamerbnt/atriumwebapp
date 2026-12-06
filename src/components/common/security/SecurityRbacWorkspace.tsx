@@ -334,21 +334,21 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] pb-3 flex flex-col gap-[var(--s3,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] pb-3 flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
               data-sq="tile"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <Shield size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-[2px]">
-              <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h2 className="t-pod text-[var(--ink)]">
                 {t('phase2_sec_title', language)}
               </h2>
-              <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {t('phase2_sec_subtitle', language)}
               </p>
             </div>
@@ -375,14 +375,14 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
         <div className="sq-elev-card">
           <div
             data-sq="panel"
-            className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
+            className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
           >
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-[var(--s3,12px)]">
               <div className="flex flex-col gap-[2px]">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {t('phase2_sec_rbac_title', language)}
                 </h3>
-                <p className="t-cap text-[var(--text-2)] tabular-nums">
+                <p className="t-cap text-[var(--muted)] tabular-nums">
                   {visibleRoleDefs.length} / {allCategoryRoles.length}{' '}
                   {langKey === 'ar' ? 'أدوار ظاهرة' : langKey === 'fr' ? 'rôles affichés' : 'roles shown'} · {category}
                 </p>
@@ -393,10 +393,10 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                 data-testid="rbac-business-size-control"
                 className="flex flex-wrap items-center gap-[6px]"
               >
-                <span className="t-cap font-semibold text-[var(--text-2)] me-1">
+                <span className="t-cap font-semibold text-[var(--muted)] me-1">
                   {langKey === 'ar' ? 'حجم المنشأة:' : langKey === 'fr' ? 'Taille :' : 'Size:'}
                 </span>
-                <div className="inline-flex items-center p-[3px] rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] gap-[2px]">
+                <div className="inline-flex items-center p-[3px] rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] gap-[2px]">
                   {BUSINESS_SIZE_TIERS.map((tier) => {
                     const active = businessSize === tier.id;
                     return (
@@ -407,8 +407,8 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                         onClick={() => updateBusinessSize(tier.id as BusinessSize)}
                         className={`h-[30px] px-2.5 rounded-[7px] t-cap font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[var(--brand-fill)] text-white'
-                            : 'text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                            ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
                         }`}
                       >
                         {tier.id === 'solo'
@@ -427,13 +427,13 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
               <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                <label className="flex items-center gap-[var(--s2,8px)] t-small font-semibold text-[var(--text-1)] dark:text-white">
+                <label className="flex items-center gap-[var(--s2,8px)] t-small font-semibold text-[var(--ink)]">
                   <span>{t('phase2_sec_role_label', language)}:</span>
                   <select
                     data-testid="rbac-role-select"
                     value={selectedRole}
                     onChange={(e) => setSelectedRole(e.target.value)}
-                    className="h-[36px] px-[var(--s3,12px)] rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small font-semibold"
+                    className="h-[36px] px-[var(--s3,12px)] rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small font-semibold"
                   >
                     {visibleRoleDefs.map((def) => (
                       <option key={def.key} value={def.key}>
@@ -448,10 +448,10 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   data-testid="rbac-toggle-all-roles"
                   data-sq="ctl-sm"
                   onClick={() => setShowAllRoles((prev) => !prev)}
-                  className={`h-[36px] px-3 rounded-[var(--r-ctl,10px)] border border-[var(--atr-divider)] t-cap font-semibold cursor-pointer transition-colors ${
+                  className={`h-[36px] px-3 rounded-[var(--r-ctl,10px)] border border-[var(--line)] t-cap font-semibold cursor-pointer transition-colors ${
                     showAllRoles
-                      ? 'bg-[#2B2825] text-white dark:bg-white dark:text-neutral-900'
-                      : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white hover:bg-[#E7E0D7] dark:hover:bg-[#2B2825]'
+                      ? 'bg-[var(--hero)] text-[var(--hero-t)]'
+                      : 'bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--hover)]'
                   }`}
                 >
                   {showAllRoles
@@ -473,7 +473,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => handleApplyPreset('defaults')}
-                  className="h-[32px] px-[10px] bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white t-cap font-semibold cursor-pointer"
+                  className="h-[32px] px-[10px] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-cap font-semibold cursor-pointer"
                 >
                   {t('phase2_sec_preset_defaults', language)}
                 </button>
@@ -481,7 +481,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => handleApplyPreset('operational')}
-                  className="h-[32px] px-[10px] bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white t-cap font-semibold cursor-pointer"
+                  className="h-[32px] px-[10px] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-cap font-semibold cursor-pointer"
                 >
                   {t('phase2_sec_preset_operational', language)}
                 </button>
@@ -489,7 +489,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => handleApplyPreset('readonly')}
-                  className="h-[32px] px-[10px] bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white t-cap font-semibold cursor-pointer"
+                  className="h-[32px] px-[10px] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-cap font-semibold cursor-pointer"
                 >
                   {t('phase2_sec_preset_readonly', language)}
                 </button>
@@ -497,7 +497,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => handleApplyPreset('full')}
-                  className="h-[32px] px-[10px] bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white t-cap font-semibold cursor-pointer"
+                  className="h-[32px] px-[10px] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-cap font-semibold cursor-pointer"
                 >
                   {t('phase2_sec_preset_full', language)}
                 </button>
@@ -505,7 +505,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   type="button"
                   data-sq="ctl-sm"
                   onClick={handleResetMatrix}
-                  className="h-[32px] px-[10px] bg-[#FDF4F0] dark:bg-[#2E1E19] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  className="h-[32px] px-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw size={13} />
                   <span>{t('phase2_sec_reset_matrix', language)}</span>
@@ -516,21 +516,21 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
             {/* Allowed Screens Preview Strip */}
             <div
               data-testid="rbac-allowed-screens-preview"
-              className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#FAF7F4] dark:bg-[#191716] border border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]"
+              className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] border border-[var(--line)] flex flex-col gap-[var(--s2,8px)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="t-cap font-semibold text-[var(--text-1)] dark:text-white">
+                <span className="t-cap font-semibold text-[var(--ink)]">
                   {langKey === 'ar'
                     ? 'الشاشات المصرح بها لهذا الدور'
                     : langKey === 'fr'
                     ? 'Écrans autorisés pour ce rôle'
                     : 'Allowed Screens for Selected Role'}{' '}
-                  <span className="text-[var(--text-2)] tabular-nums">
+                  <span className="text-[var(--muted)] tabular-nums">
                     ({allowedScreensPreview.length})
                   </span>
                 </span>
                 {selectedRoleDef?.description && (
-                  <span className="t-cap text-[var(--text-2)]">
+                  <span className="t-cap text-[var(--muted)]">
                     {selectedRoleDef.description[langKey]}
                   </span>
                 )}
@@ -541,7 +541,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                   return (
                     <span
                       key={screenId}
-                      className="px-2 py-0.5 rounded-[6px] border border-[var(--atr-divider)] bg-white dark:bg-[#22201E] t-cap text-[var(--text-1)] dark:text-white"
+                      className="px-2 py-0.5 rounded-[6px] border border-[var(--line)] bg-[var(--card)] t-cap text-[var(--ink)]"
                     >
                       {lbl}
                     </span>
@@ -550,7 +550,7 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
               </div>
             </div>
 
-            <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#F7F4F0] dark:bg-[#191716] t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] flex items-center gap-[var(--s2,8px)]">
+            <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] t-cap text-[var(--muted)] flex items-center gap-[var(--s2,8px)]">
               <Lock size={14} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
               <span>{t('phase2_sec_owner_protected_note', language)}</span>
             </div>
@@ -558,29 +558,29 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-start border-collapse">
                 <thead>
-                  <tr className="border-b border-[var(--atr-divider)]">
-                    <th className="py-2.5 px-3 text-start t-cap font-semibold text-[var(--text-2)]">
+                  <tr className="border-b border-[var(--line)]">
+                    <th className="py-2.5 px-3 text-start t-cap font-semibold text-[var(--muted)]">
                       {t('phase2_sec_col_resource', language)}
                     </th>
                     {RBAC_ACTIONS.map((act) => (
                       <th
                         key={act}
-                        className="py-2.5 px-2 text-center t-cap font-semibold text-[var(--text-2)]"
+                        className="py-2.5 px-2 text-center t-cap font-semibold text-[var(--muted)]"
                       >
                         {ACTION_LABEL_MAP[act][langKey]}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--atr-divider)]">
+                <tbody className="divide-y divide-[var(--line)]">
                   {RBAC_RESOURCES.map((resource) => {
                     const isOwnerLocked = isExecutiveRbacRole(normalizedSelectedRole);
                     return (
                       <tr
                         key={resource}
-                        className="atr-cv-auto hover:bg-[#FAF7F4] dark:hover:bg-[#262422]/60 transition-colors"
+                        className="atr-cv-auto hover:bg-[var(--hover)] transition-colors"
                       >
-                        <td className="py-2.5 px-3 t-small font-medium text-[var(--text-1)] dark:text-white">
+                        <td className="py-2.5 px-3 t-small font-medium text-[var(--ink)]">
                           <div className="flex items-center gap-2">
                             <span>{RESOURCE_LABEL_MAP[resource][langKey]}</span>
                             {isOwnerLocked && (
@@ -618,10 +618,10 @@ export const SecurityRbacWorkspace: React.FC<SecurityRbacWorkspaceProps> = ({
                                 onClick={() => handleToggleCell(resource, action, allowed)}
                                 className={`w-8 h-8 rounded-[8px] inline-flex items-center justify-center transition-colors ${
                                   isOwnerLocked
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 opacity-75 cursor-not-allowed'
+                                    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)] opacity-75 cursor-not-allowed'
                                     : allowed
-                                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/30 cursor-pointer'
-                                    : 'bg-neutral-200/70 dark:bg-[#2B2825] text-neutral-500 dark:text-neutral-400 hover:bg-neutral-300/70 cursor-pointer'
+                                    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)] hover:opacity-85 cursor-pointer'
+                                    : 'bg-[var(--chip)] text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer'
                                 }`}
                               >
                                 {allowed ? <Check size={14} /> : <X size={14} />}

@@ -137,8 +137,8 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
     <form onSubmit={handleSaveCalendar} className="sq-elev-card">
       <div
         data-sq="panel"
-        className={`bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-          highlighted ? 'ring-2 ring-[var(--brand-text)]' : ''
+        className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
+          highlighted ? 'ring-2 ring-[var(--pri)]' : ''
         }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
@@ -146,21 +146,21 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <Lock size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-[var(--s1,4px)]">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="t-pod text-[var(--text-1)]">
+                <h3 className="t-pod text-[var(--ink)]">
                   {L('Fiscal Year & Closure', 'Exercice comptable', 'السنة المالية والإغلاق')}
                 </h3>
                 <span className="t-cap text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] font-semibold tabular-nums">
                   · {L('Active FY', 'Exercice actif', 'السنة النشطة')} {activeFiscalYear}
                 </span>
               </div>
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {L(
                   'Configure fiscal year start date, soft-close alerts, and future date guardrails.',
                   "L'exercice de l'entreprise et les dates autorisées sur les documents et les écritures.",
@@ -178,7 +178,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
 
         <div
           data-sq="card"
-          className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
+          className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s4,16px)]"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s4,16px)]">
             <LabelSelect
@@ -221,7 +221,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
                   },
                 ]}
               />
-              <span className="t-cap text-[var(--text-3)]">
+              <span className="t-cap text-[var(--muted)]">
                 {L(
                   'Determines the year label when a fiscal year spans two calendar years.',
                   'L’année sous laquelle un exercice à cheval sur deux années civiles est désigné.',
@@ -252,7 +252,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
                   </AtriumButton>
                 )}
               </div>
-              <span className="t-cap text-[var(--text-3)]">
+              <span className="t-cap text-[var(--muted)]">
                 {L(
                   'Documents dated on or before this date display a non-blocking audit warning banner. Leave empty to keep all periods open.',
                   'Les documents datés de ce jour ou avant affichent un avertissement non bloquant. Laissez vide pour laisser toutes les périodes ouvertes.',
@@ -278,7 +278,7 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
                 onChange={(val) => setMaxFutureDaysText(val)}
                 placeholder="365"
               />
-              <span className="t-cap text-[var(--text-3)]">
+              <span className="t-cap text-[var(--muted)]">
                 {L(
                   'How far ahead a document can be dated without triggering a warning. Leave empty for unlimited.',
                   "Jusqu'où un document peut être daté dans le futur sans alerte. Laissez vide pour ne pas limiter.",
@@ -288,17 +288,17 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
             </div>
 
             {initialCal.hardClosedUntil && (
-              <div className="p-3 rounded-[12px] bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)] flex items-center gap-3">
-                <Calendar size={18} className="text-rose-600 shrink-0" />
+              <div className="p-3 rounded-[12px] bg-[var(--panel)] border border-[var(--line)] flex items-center gap-3">
+                <Calendar size={18} className="text-[var(--atr-danger)] shrink-0" />
                 <div>
-                  <p className="t-small font-semibold text-[var(--text-1)] tabular-nums">
+                  <p className="t-small font-semibold text-[var(--ink)] tabular-nums">
                     {L(
                       `Definitive seal: ${initialCal.hardClosedUntil}`,
                       `Scellement définitif : ${initialCal.hardClosedUntil}`,
                       `الختم النهائي: ${initialCal.hardClosedUntil}`
                     )}
                   </p>
-                  <p className="t-cap text-[var(--text-3)]">
+                  <p className="t-cap text-[var(--muted)]">
                     {L(
                       'Entries prior to this date carry an immutable closure audit flag.',
                       'Les écritures antérieures portent une mention d’audit de clôture définitive.',

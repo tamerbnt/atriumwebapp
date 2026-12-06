@@ -219,7 +219,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
       <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] w-full pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s1,4px)]">
         {/* Left: Inter SemiBold 17px/22px Pod Title + Polite aria-live count */}
         <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-          <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+          <h2 className="t-pod text-[var(--ink)]">
             {title}
           </h2>
           {liveRegionText && (
@@ -268,8 +268,8 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                 onClick={onToggleFilterModal}
                 className={`relative h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn cursor-pointer transition-colors select-none ${
                   hasActiveAdvancedFilters || isFilterModalOpen
-                    ? 'bg-[#d4522f]/12 dark:bg-[#d4522f]/15 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] [--sq-stroke:rgba(201,70,31,0.5)]'
-                    : 'bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white hover:bg-[#FBF8F5] dark:hover:bg-[#2B2825]'
+                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)] [--sq-stroke:var(--pri)]'
+                    : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
                 }`}
                 title={
                   language === 'ar'
@@ -285,15 +285,15 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                   strokeWidth={1.5}
                   className={
                     hasActiveAdvancedFilters
-                      ? 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
-                      : 'text-[var(--text-2)] dark:text-[var(--text-dark-2)]'
+                      ? 'text-[var(--brand-text)]'
+                      : 'text-[var(--muted)]'
                   }
                 />
                 <span>
                   {language === 'ar' ? 'مرشحات' : language === 'fr' ? 'Filtres' : 'Filters'}
                 </span>
                 {activeFiltersCount > 0 && (
-                  <span className="min-w-[var(--badge-h,22px)] h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] rounded-full t-small flex items-center justify-center bg-[var(--brand-fill)] text-white tabular-nums">
+                  <span className="min-w-[var(--badge-h,22px)] h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] rounded-full t-small flex items-center justify-center bg-[var(--pri)] text-[var(--on-pri)] tabular-nums">
                     {activeFiltersCount}
                   </span>
                 )}
@@ -360,14 +360,14 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
             <span
               key={chip.key}
               title={chip.title || chip.label}
-              className="inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[#d4522f]/12 dark:bg-[#d4522f]/20 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-small"
+              className="inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-small"
             >
               <span>{chip.label}</span>
               <button
                 type="button"
                 data-no-liquid="true"
                 onClick={chip.onRemove}
-                className="hover:text-[var(--text-1)] dark:hover:text-white transition-colors cursor-pointer"
+                className="hover:text-[var(--ink)] transition-colors cursor-pointer"
                 title={
                   language === 'ar'
                     ? 'إزالة المرشح'
@@ -393,7 +393,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
                   ? 'Réinitialiser tous les filtres'
                   : 'Reset all filters'
               }
-              className="t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)] hover:text-[var(--text-1)] dark:hover:text-white underline cursor-pointer px-[var(--s1,4px)]"
+              className="t-small text-[var(--muted)] hover:text-[var(--ink)] underline cursor-pointer px-[var(--s1,4px)]"
             >
               {language === 'ar' ? 'إعادة' : language === 'fr' ? 'Effacer' : 'Reset'}
             </button>

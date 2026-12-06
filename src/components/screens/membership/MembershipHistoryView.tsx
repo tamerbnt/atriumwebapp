@@ -258,15 +258,15 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       sortable: true,
       renderCell: (sale) => (
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-[#F3EDE7] dark:bg-[#262422] flex items-center justify-center t-small font-semibold text-black/75 dark:text-white/80 shrink-0">
+          <div className="w-8 h-8 rounded-full bg-[var(--chip)] flex items-center justify-center t-small font-semibold text-[var(--ink)] shrink-0">
             {(sale.memberName || 'G').charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">
               {sale.memberName ||
                 (language === 'ar' ? 'زائر غير مسجل' : language === 'fr' ? 'Client de passage' : 'Guest Walk-In')}
             </span>
-            <span className="t-small tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold block">
+            <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold block">
               #{sale.id}
             </span>
           </div>
@@ -278,11 +278,11 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       header: language === 'ar' ? 'طريقة الدفع' : language === 'fr' ? 'Règlement' : 'Tender',
       sortable: true,
       renderCell: (sale) => (
-        <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold bg-[#F3EDE7] dark:bg-[#262422] text-black/75 dark:text-white/80">
+        <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--ink)]">
           {sale.paymentMethod === 'Cash' && <Banknote size={12} className="text-emerald-600" />}
           {sale.paymentMethod === 'Card' && <CreditCard size={12} className="text-blue-600" />}
           {sale.paymentMethod === 'Split' && <CreditCard size={12} className="text-purple-600" />}
-          {sale.paymentMethod === 'MemberBalance' && <User size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+          {sale.paymentMethod === 'MemberBalance' && <User size={12} className="text-[var(--brand-text)]" />}
           <span>{getLocalizedPaymentMethod(sale.paymentMethod)}</span>
         </span>
       ),
@@ -317,12 +317,12 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         <div className="tabular-nums">
           <span
             className={`t-label font-semibold tabular-nums block ${
-              sale.status === 'Refunded' ? 'line-through text-black/55 dark:text-white/55' : 'text-black dark:text-white'
+              sale.status === 'Refunded' ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'
             }`}
           >
             {formatMoney(sale.totalAmount)}
           </span>
-          <span className="t-cap text-black/62 dark:text-white/65 block">
+          <span className="t-cap text-[var(--muted)] block">
             {new Date(sale.createdAt).toLocaleDateString()}
           </span>
         </div>
@@ -333,7 +333,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       header: language === 'ar' ? 'الفرع' : language === 'fr' ? 'Branche' : 'Branch',
       sortable: true,
       renderCell: (sale) => (
-        <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+        <span className="t-small font-medium text-[var(--ink)] truncate block">
           {resolveRecordBranch(sale, branchesById, currentBranch, language).name}
         </span>
       ),
@@ -476,7 +476,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             {
               id: 'refund',
               label: language === 'ar' ? 'استرجاع' : language === 'fr' ? 'Rembourser' : 'Refund',
-              icon: <RotateCcw className="w-3.5 h-3.5 text-[#c0283d]" />,
+              icon: <RotateCcw className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
               onClick: () => {
                 setSelectedSale(sale);
                 setIsRefundModalOpen(true);
@@ -737,8 +737,8 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         }
         statusClassName={
           selectedSale?.status === 'Refunded'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-rose-100/80 dark:bg-rose-950/50 text-[var(--atr-danger)] dark:text-rose-300'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'overview', label: language === 'ar' ? 'ملخص الوصل' : language === 'fr' ? 'Aperçu ticket' : 'Overview' },
@@ -843,7 +843,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                           {
                             id: 'refund',
                             label: language === 'ar' ? 'استرجاع' : language === 'fr' ? 'Rembourser' : 'Refund',
-                            icon: <RotateCcw className="w-[18px] h-[18px] text-[#c0283d]" />,
+                            icon: <RotateCcw className="w-[18px] h-[18px] text-[var(--atr-danger)]" />,
                             onClick: () => setIsRefundModalOpen(true),
                           },
                         ]
@@ -893,13 +893,13 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         maxWidthClass="max-w-md"
         zIndexClass="z-[70]"
         role="alertdialog"
-        scrimClassName="bg-[#1F1D1B]/50"
+        scrimClassName="bg-black/50"
       >
         {retainedRefundSale && (
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] w-full p-6 space-y-5 [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] w-full p-6 space-y-5 [--sq-stroke:var(--sq-stroke-pop)] max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center gap-3">
               <div
@@ -910,10 +910,10 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
                 <RotateCcw size={20} />
               </div>
               <div>
-                <h3 className="t-card font-semibold text-black dark:text-white">
+                <h3 className="t-card font-semibold text-[var(--ink)]">
                   {language === 'ar' ? 'تأكيد استرجاع المعاملة' : language === 'fr' ? 'Confirmer le remboursement' : 'Confirm Transaction Refund'}
                 </h3>
-                <p className="t-cap text-black/62 dark:text-white/65 tabular-nums">
+                <p className="t-cap text-[var(--muted)] tabular-nums">
                   #{retainedRefundSale.id} • {formatMoney(retainedRefundSale.totalAmount)}
                 </p>
               </div>

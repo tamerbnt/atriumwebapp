@@ -134,12 +134,12 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
   };
 
   const statusToneClass = (st?: TaskStatus) => {
-    if (st === 'done') return 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]';
+    if (st === 'done') return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     if (st === 'blocked' || st === 'cancelled')
-      return 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#c0283d] dark:text-[#FF8D7A]';
+      return 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300';
     if (st === 'in_progress' || st === 'in_review')
-      return 'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]';
-    return 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+      return 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300';
+    return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300';
   };
 
   const tabs = useMemo(
@@ -265,7 +265,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         key={step.id}
                         data-sq="card"
                         data-sq-border="solid"
-                        className="px-3 py-2.5 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3"
+                        className="px-3 py-2.5 bg-[var(--card)] flex items-center justify-between gap-3"
                       >
                         <button
                           type="button"
@@ -275,8 +275,8 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                           <span
                             className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border transition-colors ${
                               step.done
-                                ? 'bg-[#096b40] border-[#096b40] text-white'
-                                : 'border-[var(--atr-divider)] bg-[#F5F1EC] dark:bg-[#2B2825] text-transparent'
+                                ? 'bg-[var(--ok-bg)] border-[var(--ok-fg)]/40 text-[var(--ok-fg)]'
+                                : 'border-[var(--atr-divider)] bg-[var(--chip)] text-transparent'
                             }`}
                           >
                             <Check size={12} strokeWidth={2.5} />
@@ -284,8 +284,8 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                           <span
                             className={`t-small truncate ${
                               step.done
-                                ? 'line-through text-[var(--text-3)]'
-                                : 'text-[var(--text-1)] dark:text-white'
+                                ? 'line-through text-[var(--muted)]'
+                                : 'text-[var(--ink)]'
                             }`}
                           >
                             {step.label}
@@ -317,7 +317,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               >
                 <form
                   onSubmit={(e) => void handleCommentSubmit(e, item)}
-                  className="flex flex-col gap-2 p-3 rounded-[var(--r-card,16px)] bg-[#F5F1EC] dark:bg-[#22201E]"
+                  className="flex flex-col gap-2 p-3 rounded-[var(--r-card,16px)] bg-[var(--chip)]"
                 >
                   <LabelInput
                     label=""
@@ -469,7 +469,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-[#FDE4DF] dark:bg-[#3D1E1A] [--sq-stroke:rgba(192,40,61,0.3)] text-[#B8321C] dark:text-[#FF8D7A] t-small flex items-start gap-2"
+                className="p-3 bg-rose-50 dark:bg-rose-950/40 [--sq-stroke:rgba(192,40,61,0.3)] text-rose-700 dark:text-rose-300 t-small flex items-start gap-2"
               >
                 <ShieldAlert size={16} className="shrink-0 mt-0.5" />
                 <div>
@@ -553,7 +553,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               index={3}
               title={L('Assigned Team (Multi-Staff)', 'Équipe assignée (Multi-membres)', 'الفريق المكلف')}
               action={
-                <span className="px-2 py-0.5 rounded-full bg-[var(--brand-fill)]/12 text-[var(--brand-text)] t-cap font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap font-bold tabular-nums">
                   {assignedIds.size}
                 </span>
               }
@@ -578,18 +578,18 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         onClick={() => onToggleAssignee(item, member.id)}
                         className={`px-3 py-2 flex items-center justify-between gap-2 text-left rtl:text-right cursor-pointer transition-colors ${
                           isAssigned
-                            ? 'bg-white dark:bg-[#2B2825] [--sq-stroke:var(--brand-fill)] text-[var(--text-1)] dark:text-white'
-                            : 'bg-[#F5F1EC] dark:bg-[#22201E] [--sq-stroke:rgba(23,19,15,0.08)] text-[var(--text-2)]'
+                            ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
+                            : 'bg-[var(--chip)] [--sq-stroke:var(--line)] text-[var(--muted)]'
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="t-small font-semibold truncate">{member.fullName}</div>
-                          <div className="t-cap text-[var(--text-3)] truncate">{member.role}</div>
+                          <div className="t-cap text-[var(--muted)] truncate">{member.role}</div>
                         </div>
                         <span
                           className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border ${
                             isAssigned
-                              ? 'bg-[var(--brand-fill)] border-[var(--brand-fill)] text-white'
+                              ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
                               : 'border-[var(--atr-divider)] text-transparent'
                           }`}
                         >

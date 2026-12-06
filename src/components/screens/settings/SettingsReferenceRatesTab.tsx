@@ -219,21 +219,21 @@ export const SettingsReferenceRatesTab: React.FC = () => {
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
       {/* 1. Tenant Per-Branch Wilaya Tariff Zones (Tenant + Branch RLS) */}
       <div className="sq-elev-card">
-        <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+        <div data-sq="panel" className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
+                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
               >
                 <MapPin size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {t('ref_tenant_tariffs_title', language)}
                 </h3>
-                <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {t('ref_tenant_tariffs_desc', language)}
                 </p>
               </div>
@@ -254,17 +254,17 @@ export const SettingsReferenceRatesTab: React.FC = () => {
               <div
                 key={rule.zone}
                 data-sq="card"
-                className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+                className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="t-label font-semibold text-[var(--text-1)] dark:text-white">
+                  <span className="t-label font-semibold text-[var(--ink)]">
                     {rule.zone.replace('_', ' · ')}
                   </span>
-                  <span className="t-small tabular-nums text-[var(--text-2)]">
+                  <span className="t-small tabular-nums text-[var(--muted)]">
                     {rule.baseWeightKg} kg
                   </span>
                 </div>
-                <div className="t-cap tabular-nums text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                <div className="t-cap tabular-nums text-[var(--muted)]">
                   {rule.homeBasePriceDzd} DZD / {rule.stopDeskBasePriceDzd} DZD (+{rule.overweightPerKgDzd}/kg)
                 </div>
               </div>
@@ -275,19 +275,19 @@ export const SettingsReferenceRatesTab: React.FC = () => {
 
       {/* 2. Global Statutory Rates (Effective-Dated + Platform Admin Verification) */}
       <div className="sq-elev-card">
-        <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+        <div data-sq="panel" className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
+                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
               >
                 <Scale size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
                 <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                  <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                  <h3 className="t-pod text-[var(--ink)]">
                     {t('ref_statutory_title', language)}
                   </h3>
                   {adminStatus.isAdmin && (
@@ -331,7 +331,7 @@ export const SettingsReferenceRatesTab: React.FC = () => {
           {!adminStatus.isAdmin && (
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-white/80 dark:bg-[#22201E] text-[var(--text-2)] dark:text-[var(--text-dark-2)] t-cap flex items-center gap-[var(--s2,8px)]"
+              className="p-[var(--s3,12px)] bg-[var(--card)] text-[var(--muted)] t-cap flex items-center gap-[var(--s2,8px)]"
             >
               <ShieldAlert size={16} className="text-amber-600 shrink-0" />
               <span>{t('ref_readonly_notice', language)}</span>
@@ -369,46 +369,46 @@ export const SettingsReferenceRatesTab: React.FC = () => {
 
           {/* Active Snapshot Summary */}
           <div className="grid grid-cols-2 lg:grid-cols-6 gap-[var(--card-gap,12px)]">
-            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-[var(--text-2)] block">{t('ref_version_code', language)}</span>
-              <span className="t-label font-semibold text-[var(--text-1)] dark:text-white block mt-1">
+            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">{t('ref_version_code', language)}</span>
+              <span className="t-label font-semibold text-[var(--ink)] block mt-1">
                 {activeRate.versionCode}
               </span>
             </div>
-            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-[var(--text-2)] block">{t('ref_effective_from', language)}</span>
-              <span className="t-label font-semibold tabular-nums text-[var(--text-1)] dark:text-white block mt-1">
+            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">{t('ref_effective_from', language)}</span>
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)] block mt-1">
                 {activeRate.effectiveFrom ?? t('ref_date_unknown', language)}
               </span>
             </div>
-            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-[var(--text-2)] block">{t('ref_cnas_rates', language)}</span>
-              <span className="t-label font-semibold tabular-nums text-[var(--text-1)] dark:text-white block mt-1">
+            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">{t('ref_cnas_rates', language)}</span>
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)] block mt-1">
                 {activeRate.cnasSalarialRate != null ? `${(activeRate.cnasSalarialRate * 100).toFixed(0)}%` : 'NULL'} /{' '}
                 {activeRate.cnasPatronalRate != null ? `${(activeRate.cnasPatronalRate * 100).toFixed(0)}%` : 'NULL'}
               </span>
             </div>
-            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-[var(--text-2)] block">{t('ref_irg_exemption', language)}</span>
-              <span className="t-label font-semibold tabular-nums text-[var(--text-1)] dark:text-white block mt-1">
+            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">{t('ref_irg_exemption', language)}</span>
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)] block mt-1">
                 {activeRate.irgExemptionThresholdDzd != null
                   ? `<= ${activeRate.irgExemptionThresholdDzd.toLocaleString()} DZD`
                   : 'NULL'}
               </span>
             </div>
-            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-[var(--text-2)] block">{t('ref_snmg_label', language)}</span>
+            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">{t('ref_snmg_label', language)}</span>
               <span
                 className={`t-label font-semibold tabular-nums block mt-1 ${
-                  activeRate.snmgDzd == null ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--text-1)] dark:text-white'
+                  activeRate.snmgDzd == null ? 'text-[var(--atr-danger)]' : 'text-[var(--ink)]'
                 }`}
               >
                 {activeRate.snmgDzd != null ? `${activeRate.snmgDzd.toLocaleString()} DZD` : t('ref_snmg_not_set', language)}
               </span>
             </div>
-            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-[var(--text-2)] block">{t('ref_tva_rates', language)}</span>
-              <span className="t-label font-semibold tabular-nums text-[var(--text-1)] dark:text-white block mt-1">
+            <div data-sq="card" className="p-[var(--card-pad,16px)] bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">{t('ref_tva_rates', language)}</span>
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)] block mt-1">
                 {activeRate.tvaRates ? activeRate.tvaRates.map((r) => `${r}%`).join(' / ') : 'NULL'}
               </span>
             </div>
@@ -419,13 +419,13 @@ export const SettingsReferenceRatesTab: React.FC = () => {
             <form
               onSubmit={(e) => void handlePublishNewVersion(e)}
               data-sq="card"
-              className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s3,12px)]"
+              className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s3,12px)]"
             >
               <div>
-                <h4 className="t-card text-[var(--text-1)] dark:text-white">
+                <h4 className="t-card text-[var(--ink)]">
                   {t('ref_new_version_title', language)}
                 </h4>
-                <p className="t-cap text-[var(--text-2)]">{t('ref_new_version_desc', language)}</p>
+                <p className="t-cap text-[var(--muted)]">{t('ref_new_version_desc', language)}</p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--card-gap,12px)]">
                 <LabelInput
@@ -486,20 +486,20 @@ export const SettingsReferenceRatesTab: React.FC = () => {
               <div
                 key={rate.id}
                 data-sq="card"
-                className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+                className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="t-card text-[var(--text-1)] dark:text-white">{rate.versionCode}</span>
-                    <span className="t-small tabular-nums text-[var(--text-2)]">
+                    <span className="t-card text-[var(--ink)]">{rate.versionCode}</span>
+                    <span className="t-small tabular-nums text-[var(--muted)]">
                       {t('ref_effective_from', language)}: {rate.effectiveFrom ?? t('ref_date_unknown', language)}
                     </span>
                     <span
                       className={`px-[var(--pill-px,10px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full t-small font-semibold ${
                         rate.verificationStatus === 'verified'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                           : rate.verificationStatus === 'superseded'
-                          ? 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
+                          ? 'bg-[var(--chip)] text-[var(--muted)]'
                           : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                       }`}
                     >
@@ -510,7 +510,7 @@ export const SettingsReferenceRatesTab: React.FC = () => {
                         : t('ref_status_unverified', language)}
                     </span>
                   </div>
-                  {rate.notes && <p className="t-cap text-[var(--text-2)]">{rate.notes}</p>}
+                  {rate.notes && <p className="t-cap text-[var(--muted)]">{rate.notes}</p>}
                 </div>
 
                 {adminStatus.isAdmin && rate.verificationStatus === 'unverified' && (
@@ -544,31 +544,31 @@ export const SettingsReferenceRatesTab: React.FC = () => {
 
       {/* 3. Wilaya Reference List (unverified) */}
       <div className="sq-elev-card">
-        <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+        <div data-sq="panel" className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
             <div className="flex flex-col gap-[var(--s1,4px)]">
               <div className="flex items-center gap-2">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {t('ref_wilayas_title', language)}
                 </h3>
-                <span className="px-[var(--pill-px,10px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-2)] t-small">
+                <span className="px-[var(--pill-px,10px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full bg-[var(--chip)] text-[var(--muted)] t-small">
                   {t('ref_wilayas_legacy_badge', language)}
                 </span>
               </div>
-              <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {t('ref_wilayas_desc', language)}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)]" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                 <input
                   type="text"
                   value={wilayaSearch}
                   onChange={(e) => setWilayaSearch(e.target.value)}
                   placeholder={t('ref_wilayas_search_ph', language)}
-                  className="h-[34px] pl-8 pr-3 rounded-[var(--ctl-r,10px)] bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white t-small border border-[var(--atr-divider)] focus:outline-none"
+                  className="h-[34px] pl-8 pr-3 rounded-[var(--ctl-r,10px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] focus:outline-none"
                 />
               </div>
               {adminStatus.isAdmin && wilayas.some((w) => w.verificationStatus === 'unverified') && (
@@ -586,10 +586,10 @@ export const SettingsReferenceRatesTab: React.FC = () => {
             </div>
           </div>
 
-          <div data-sq="card" className="bg-white dark:bg-[#22201E] overflow-x-auto max-h-[380px]">
+          <div data-sq="card" className="bg-[var(--card)] overflow-x-auto max-h-[380px]">
             <table className="w-full text-start border-collapse">
-              <thead className="sticky top-0 bg-[#FAF7F4] dark:bg-[#2B2825] border-b border-[var(--atr-divider)]">
-                <tr className="t-cap text-[var(--text-2)]">
+              <thead className="sticky top-0 bg-[var(--panel)] border-b border-[var(--atr-divider)]">
+                <tr className="t-cap text-[var(--muted)]">
                   <th className="py-2.5 px-3 text-start">{t('ref_wilayas_col_code', language)}</th>
                   <th className="py-2.5 px-3 text-start">{t('ref_wilayas_col_name', language)}</th>
                   <th className="py-2.5 px-3 text-start">{t('ref_wilayas_col_zone', language)}</th>
@@ -601,22 +601,22 @@ export const SettingsReferenceRatesTab: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-[var(--atr-divider)] t-small">
                 {filteredWilayas.map((w) => (
-                  <tr key={w.code} className="hover:bg-[#FAF7F4]/60 dark:hover:bg-[#2B2825]/40">
-                    <td className="py-2 px-3 tabular-nums font-semibold text-[var(--text-1)] dark:text-white">
+                  <tr key={w.code} className="hover:bg-[var(--hover)]">
+                    <td className="py-2 px-3 tabular-nums font-semibold text-[var(--ink)]">
                       {String(w.code).padStart(2, '0')}
                     </td>
-                    <td className="py-2 px-3 text-[var(--text-1)] dark:text-white">
+                    <td className="py-2 px-3 text-[var(--ink)]">
                       {language === 'ar' ? w.nameAr : language === 'en' ? w.nameEn : w.nameFr}
-                      <span className="text-[var(--text-3)] ms-2 t-cap">
+                      <span className="text-[var(--muted)] ms-2 t-cap">
                         {language === 'ar' ? w.nameFr : w.nameAr}
                       </span>
                     </td>
-                    <td className="py-2 px-3 text-[var(--text-2)]">{w.defaultZone}</td>
+                    <td className="py-2 px-3 text-[var(--muted)]">{w.defaultZone}</td>
                     <td className="py-2 px-3">
                       <span
                         className={`px-2 py-0.5 rounded-full t-cap font-semibold ${
                           w.verificationStatus === 'verified'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                             : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
                         }`}
                       >

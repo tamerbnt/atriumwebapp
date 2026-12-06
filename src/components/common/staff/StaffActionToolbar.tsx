@@ -228,10 +228,10 @@ export const StaffActionToolbar: React.FC<StaffActionToolbarProps> = React.memo(
       data-no-liquid="true"
       data-sq="ctl"
       onClick={onOpenPointage}
-      className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn cursor-pointer transition-colors bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white/85 hover:bg-[#FBF8F5] dark:hover:bg-[#2B2825] shrink-0"
+      className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn cursor-pointer transition-colors bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)] shrink-0"
       title={isAr ? 'كشك البصمة السريع' : isEn ? 'Quick Attendance Clock-In' : 'Kiosk Pointage RFID / PIN'}
     >
-      <QrCode size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+      <QrCode size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
       <span>{isAr ? 'تسجيل الحضور' : isEn ? 'Clock In' : 'Pointage'}</span>
     </button>
   );

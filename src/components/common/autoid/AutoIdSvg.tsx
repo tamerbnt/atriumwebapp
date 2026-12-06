@@ -89,9 +89,9 @@ export const StandardBarcodeSvg: React.FC<StandardBarcodeSvgProps> = React.memo(
           ))}
         </svg>
         {showText && (
-          <div className="text-[11px] font-mono tracking-widest text-stone-800 dark:text-stone-200 mt-0.5 select-all">
+          <div className="text-[11px] font-mono tracking-widest text-[var(--ink)] mt-0.5 select-all">
             {encoded.normalizedValue}
-            <span className="ml-1.5 text-[9px] uppercase text-stone-500">
+            <span className="ml-1.5 text-[9px] uppercase text-[var(--muted)]">
               [{encoded.format.toUpperCase()}]
             </span>
           </div>

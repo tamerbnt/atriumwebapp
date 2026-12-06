@@ -153,15 +153,15 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
   const getStatusClass = (status?: string) => {
     switch (status) {
       case 'frozen':
-        return 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+        return 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
       case 'vacation':
       case 'on_leave':
-        return 'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]';
+        return 'bg-sky-500/15 text-sky-700 dark:text-sky-300';
       case 'terminated':
-        return 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+        return 'bg-rose-500/12 text-[var(--atr-danger)]';
       case 'active':
       default:
-        return 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+        return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     }
   };
 
@@ -223,18 +223,18 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
         title={staff?.fullName || (isAr ? 'عضو الفريق' : isEn ? 'Staff Member' : 'Collaborateur')}
         subtitle={`ID: RFID-${(staff?.id || '00000000').slice(0, 8).toUpperCase()}`}
         avatarText={staff ? extractInitials(staff.fullName) : 'ST'}
-        avatarColor={staff ? computeInitialsColor(staff.fullName) : '#d4522f'}
+        avatarColor={staff ? computeInitialsColor(staff.fullName) : 'var(--pri)'}
         branchName={staffBranch?.name}
         statusLabel={getStatusLabel(staff?.status)}
         statusClassName={getStatusClass(staff?.status)}
         headerPills={
           staff ? (
             <>
-              <span className="pill inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2E1E19] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] truncate max-w-full">
+              <span className="pill inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] truncate max-w-full">
                 {staff.role || 'Staff'}
               </span>
               {staff.status === 'active' && (
-                <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]">
+                <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--ok-bg)] text-[var(--ok-fg)]">
                   <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
                   {isAr ? 'في الخدمة' : isEn ? 'In Service' : 'En Poste'}
                 </span>
@@ -450,7 +450,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                         {
                           id: 'end',
                           label: isAr ? 'إنهاء العقد' : isEn ? 'Terminate' : 'Fin de contrat',
-                          icon: <AlertTriangle className="w-4 h-4 text-[#c0283d]" strokeWidth={1.5} />,
+                          icon: <AlertTriangle className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
                           disabled: activeStaff.status === 'terminated',
                           onClick: () => handleLifecycleAction('terminate', activeStaff.id),
                         },
@@ -497,7 +497,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   {
                     id: 'badge',
                     label: isAr ? 'البادج' : isEn ? 'Verified' : 'Badge actif',
-                    icon: <BadgeCheck className="w-4 h-4 text-[#096b40]" strokeWidth={1.5} />,
+                    icon: <BadgeCheck className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />,
                     onClick: () =>
                       handleCopyToast(
                         activeStaff.badgeToken || activeStaff.cardId || activeStaff.id.slice(0, 8)

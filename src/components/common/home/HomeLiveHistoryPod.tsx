@@ -85,7 +85,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
       subtitle={subtitle || strings.historiqueSubtitle}
       icon={<History size={17} />}
       badge={
-        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[#EFE7DF] dark:bg-[#2B2825] text-[#5B41A1] dark:text-[#C4B5FD]">
+        <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold tabular-nums bg-[var(--chip)] text-[var(--ink)]">
           {filteredEvents.length} {strings.historiqueEventsCount}
         </span>
       }
@@ -94,7 +94,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
           <div className="relative min-w-[200px] sm:min-w-[240px]">
             <Search
               size={14}
-              className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--text-2)] pointer-events-none"
+              className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
             />
             <input
               type="search"
@@ -103,7 +103,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
               placeholder={strings.historiqueSearchPlaceholder}
               aria-label={strings.historiqueSearchPlaceholder}
               data-testid="home-historique-search"
-              className="w-full h-[36px] ps-8 pe-3 rounded-[var(--r-ctl,10px)] bg-[#F5F1EC] dark:bg-[#292624] border border-transparent t-small text-[var(--text-1)] dark:text-white placeholder:text-[var(--text-2)] focus:bg-white dark:focus:bg-[#2E2B28] focus:outline-none focus:border-[#d4522f] dark:focus:border-[#FB923C] focus:ring-2 focus:ring-[#d4522f]/15 dark:focus:ring-[#FB923C]/20 transition-colors"
+              className="w-full h-[36px] ps-8 pe-3 rounded-[var(--r-ctl,10px)] bg-[var(--chip)] border border-transparent t-small text-[var(--ink)] placeholder:text-[var(--muted)] focus:bg-[var(--card)] focus:outline-none focus:border-[var(--focus-ring)] focus:ring-2 focus:ring-[var(--atr-hl)] transition-colors"
             />
           </div>
 
@@ -138,8 +138,8 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
                   onClick={() => setActiveFilter(chip.id)}
                   className={`inline-flex items-center gap-[6px] h-[30px] px-3 rounded-full t-small font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     isSelected
-                      ? 'bg-[#2B1F19] dark:bg-[#FB923C] text-white dark:text-[#151413]'
-                      : 'bg-white/80 dark:bg-[#22201E] text-[var(--text-2)] dark:text-[var(--text-dark-2)] hover:bg-white dark:hover:bg-[#2B2825] hover:text-[var(--text-1)] dark:hover:text-white'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                      : 'bg-[var(--card)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <span>{chip.label}</span>

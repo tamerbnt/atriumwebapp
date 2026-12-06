@@ -245,8 +245,8 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         sortable: true,
         renderCell: (slip) => (
           <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-            <div className="t-label font-semibold text-[var(--text-1)] dark:text-white">{slip.staffFullName}</div>
-            <div className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums">
+            <div className="t-label font-semibold text-[var(--ink)]">{slip.staffFullName}</div>
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               {slip.matricule} · {slip.role}
             </div>
           </div>
@@ -257,7 +257,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         header: isAr ? 'طريقة الدفع' : isEn ? 'Method' : 'Mode',
         sortable: true,
         renderCell: (slip) => (
-          <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white/85">
+          <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--ink)]">
             {formatPaymentMethod(slip.paymentMethod)}
           </span>
         ),
@@ -282,8 +282,8 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
             <span
               className={`inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold ${
                 slip.isPaid
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+                  ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                  : 'bg-amber-500/12 text-amber-700 dark:text-amber-400'
               }`}
             >
               {slip.isPaid ? (isAr ? 'مدفوع' : isEn ? 'Paid' : 'Payé') : isAr ? 'معلق' : isEn ? 'Pending' : 'À Payer'}
@@ -301,7 +301,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
               {isAr ? 'موقوف' : isEn ? 'Blocked' : 'Bloqué'}
             </span>
           ) : (
-            <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+            <span className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
               {slip.netAPayer.toLocaleString()} DZD
             </span>
           ),
@@ -397,7 +397,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         acts.push({
           id: 'pay',
           label: isAr ? 'دفع' : isEn ? 'Pay' : 'Payer',
-          icon: <CheckCircle2 className="w-4 h-4 text-[#096b40]" strokeWidth={1.5} />,
+          icon: <CheckCircle2 className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />,
           onClick: () => onMarkSlipPaid(slip.id),
         });
       }
@@ -428,7 +428,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
       <div className="sq-elev-card">
         <div
           data-sq="card"
-          className="flex flex-col gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E]"
+          className="flex flex-col gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-[var(--card)]"
         >
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)]">
             <div className="flex items-center gap-[var(--s3,12px)] flex-wrap">
@@ -492,10 +492,10 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   data-testid="payroll-run-status-pill"
                   className={`inline-flex items-center h-[var(--pill-h,24px)] gap-[var(--pill-gap,6px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold ${
                     activeRun.status === 'paid'
-                      ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                       : activeRun.status === 'approved'
-                      ? 'bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300'
-                      : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                      ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                      : 'bg-amber-500/12 text-amber-800 dark:text-amber-300'
                   }`}
                 >
                   {activeRun.status === 'paid'
@@ -505,7 +505,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                     : isAr ? 'مسودة قيد المراجعة' : isEn ? 'Draft' : 'Brouillon'}
                 </span>
               ) : (
-                <span className="t-label text-[var(--text-2)] dark:text-white/65">
+                <span className="t-label text-[var(--muted)]">
                   {isAr ? 'لم يتم احتساب الرواتب بعد' : isEn ? 'Payroll not calculated yet' : 'Paie non encore générée'}
                 </span>
               )}
@@ -516,7 +516,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                 variant="secondary"
                 size="md"
                 onClick={() => setIsAdvanceModalOpen(true)}
-                icon={<Plus className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" strokeWidth={1.5} />}
+                icon={<Plus className="w-4 h-4 text-[var(--brand-text)]" strokeWidth={1.5} />}
               >
                 <span>{isAr ? 'سلفة' : isEn ? 'Advance' : 'Acompte'}</span>
               </AtriumButton>
@@ -527,7 +527,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   size="md"
                   data-testid="payroll-adjustment-btn"
                   onClick={handleGenerateAdjustment}
-                  icon={<RefreshCw className="w-4 h-4 text-[var(--text-2)] dark:text-white/75" strokeWidth={1.5} />}
+                  icon={<RefreshCw className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />}
                 >
                   <span>{isAr ? 'دفعة تسوية' : isEn ? 'Adjustment Run' : 'Paie Ajustement'}</span>
                 </AtriumButton>
@@ -537,7 +537,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                   size="md"
                   data-testid="payroll-calculate-btn"
                   onClick={handleGenerate}
-                  icon={<RefreshCw className="w-4 h-4 text-[var(--text-2)] dark:text-white/75" strokeWidth={1.5} />}
+                  icon={<RefreshCw className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />}
                 >
                   <span>
                     {activeSlips.length > 0
@@ -596,11 +596,11 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
             activeSnmgDzd === null ||
             belowSnmgStaffCount > 0 ||
             blockedSlips.length > 0) && (
-            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-black/[0.06] dark:border-white/[0.06] t-cap">
+            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-[var(--line)] t-cap">
               {activeVerificationStatus !== 'verified' && (
                 <span
                   data-testid="payroll-rates-unverified-badge"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold bg-amber-500/15 text-amber-900 dark:text-amber-300"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
                   {isAr ? 'المعدلات غير موثقة' : isEn ? 'Rates not verified' : 'Barèmes non vérifiés'}
@@ -609,7 +609,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
               {activeRateBasis === 'legacy' && (
                 <span
                   data-testid="payroll-legacy-basis-badge"
-                  className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-[#F3EDE7] text-[var(--text-1)] dark:bg-[#2B2825] dark:text-white/85"
+                  className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-[var(--chip)] text-[var(--ink)]"
                 >
                   {isAr ? 'مرجع موروث' : isEn ? 'Legacy basis' : 'Base héritée'}
                 </span>
@@ -617,7 +617,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
               {!activeRoundingVerified && (
                 <span
                   data-testid="payroll-rounding-unverified-badge"
-                  className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+                  className="inline-flex items-center px-2.5 py-1 rounded-full font-semibold bg-amber-500/12 text-amber-900 dark:text-amber-300"
                 >
                   {isAr
                     ? `التقريب (${activeRoundingMode}) غير موثق`
@@ -672,56 +672,56 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'صافي الأجور' : isEn ? 'Net Pay' : 'Net à Payer'}</p>
-            <p className="t-kpi-m mt-auto text-[var(--brand-accent,#D9532B)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
+            <p className="t-label text-[var(--muted)]">{isAr ? 'صافي الأجور' : isEn ? 'Net Pay' : 'Net à Payer'}</p>
+            <p className="t-kpi-m mt-auto text-[var(--brand-accent)] tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
               <span>{totalNet > 0 ? totalNet.toLocaleString() : '0'}</span>
-              <span className="t-unit text-[var(--text-2)] dark:text-white/65">DZD</span>
+              <span className="t-unit text-[var(--muted)]">DZD</span>
             </p>
-            <p className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums">{activeSlips.length} {isAr ? 'قسيمة' : isEn ? 'slips' : 'bulletins'}</p>
+            <p className="t-cap text-[var(--muted)] tabular-nums">{activeSlips.length} {isAr ? 'قسيمة' : isEn ? 'slips' : 'bulletins'}</p>
           </div>
         </div>
 
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'الضمان الاجتماعي' : isEn ? 'Social Security' : 'Cotisations'}</p>
-            <p className="t-kpi-m mt-auto text-emerald-600 dark:text-emerald-400 tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
+            <p className="t-label text-[var(--muted)]">{isAr ? 'الضمان الاجتماعي' : isEn ? 'Social Security' : 'Cotisations'}</p>
+            <p className="t-kpi-m mt-auto text-[var(--ok-fg)] tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
               <span>{totalCnas > 0 ? totalCnas.toLocaleString() : '0'}</span>
-              <span className="t-unit text-[var(--text-2)] dark:text-white/65">DZD</span>
+              <span className="t-unit text-[var(--muted)]">DZD</span>
             </p>
-            <p className="t-cap text-[var(--text-2)] dark:text-white/65">{isAr ? 'الموظف وصاحب العمل' : isEn ? 'Staff + Employer' : 'Salarial + Patronal'}</p>
+            <p className="t-cap text-[var(--muted)]">{isAr ? 'الموظف وصاحب العمل' : isEn ? 'Staff + Employer' : 'Salarial + Patronal'}</p>
           </div>
         </div>
 
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'ضريبة الدخل' : isEn ? 'Income Tax' : 'Impôt'}</p>
-            <p className="t-kpi-m mt-auto text-[var(--text-1)] dark:text-white tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
+            <p className="t-label text-[var(--muted)]">{isAr ? 'ضريبة الدخل' : isEn ? 'Income Tax' : 'Impôt'}</p>
+            <p className="t-kpi-m mt-auto text-[var(--ink)] tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
               <span>{totalIrg > 0 ? totalIrg.toLocaleString() : '0'}</span>
-              <span className="t-unit text-[var(--text-2)] dark:text-white/65">DZD</span>
+              <span className="t-unit text-[var(--muted)]">DZD</span>
             </p>
-            <p className="t-cap text-[var(--text-2)] dark:text-white/65">{isAr ? 'مقتطع' : isEn ? 'Withheld' : 'Retenue'}</p>
+            <p className="t-cap text-[var(--muted)]">{isAr ? 'مقتطع' : isEn ? 'Withheld' : 'Retenue'}</p>
           </div>
         </div>
 
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'السلفيات' : isEn ? 'Advances' : 'Acomptes'}</p>
+            <p className="t-label text-[var(--muted)]">{isAr ? 'السلفيات' : isEn ? 'Advances' : 'Acomptes'}</p>
             <p className="t-kpi-m mt-auto text-amber-600 dark:text-amber-400 tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
               <span>{totalAdvances > 0 ? totalAdvances.toLocaleString() : '0'}</span>
-              <span className="t-unit text-[var(--text-2)] dark:text-white/65">DZD</span>
+              <span className="t-unit text-[var(--muted)]">DZD</span>
             </p>
-            <p className="t-cap text-[var(--text-2)] dark:text-white/65">{isAr ? 'مخصوم' : isEn ? 'Deducted' : 'Déduits'}</p>
+            <p className="t-cap text-[var(--muted)]">{isAr ? 'مخصوم' : isEn ? 'Deducted' : 'Déduits'}</p>
           </div>
         </div>
       </div>
@@ -775,13 +775,13 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-white dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div
             className="flex items-center justify-between border-b border-[var(--atr-divider)]"
             style={{ padding: 'var(--pod-head-pad, 4px 12px 12px)' }}
           >
-            <h4 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h4 className="t-pod text-[var(--ink)]">
               {isAr ? 'السلفيات' : isEn ? 'Salary Advances' : 'Acomptes'}
             </h4>
             <button
@@ -789,7 +789,7 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
               onClick={() => setIsAdvanceModalOpen(true)}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="flex items-center h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] gap-[var(--btn-sm-gap,6px)] t-btn text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] bg-[#d4522f]/10 hover:bg-[#d4522f]/20 transition-colors cursor-pointer"
+              className="flex items-center h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] gap-[var(--btn-sm-gap,6px)] t-btn text-[var(--brand-text)] bg-[var(--atr-hl)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" strokeWidth={1.5} />
               <span>{isAr ? 'سلفة' : isEn ? 'New Advance' : 'Acompte'}</span>
@@ -823,24 +823,24 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                 <div
                   key={adv.id}
                   data-sq="card"
-                  className="p-[var(--card-pad,20px)] card-opt bg-[#FBF8F5] dark:bg-[#22201E] flex items-center justify-between gap-[var(--s3,12px)]"
+                  className="p-[var(--card-pad,20px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s3,12px)]"
                 >
                   <div className="flex flex-col gap-[var(--title-cap-gap,2px)] min-w-0">
-                    <div className="t-label font-semibold text-[var(--text-1)] dark:text-white truncate">{adv.staffName}</div>
-                    <div className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums truncate">
+                    <div className="t-label font-semibold text-[var(--ink)] truncate">{adv.staffName}</div>
+                    <div className="t-cap text-[var(--muted)] tabular-nums truncate">
                       {adv.voucherNumber} · {adv.dateIssued}
                     </div>
-                    {adv.reason && <div className="t-cap text-[var(--text-2)] dark:text-white/75 italic truncate">&quot;{adv.reason}&quot;</div>}
+                    {adv.reason && <div className="t-cap text-[var(--muted)] italic truncate">&quot;{adv.reason}&quot;</div>}
                   </div>
                   <div className="text-right flex flex-col items-end gap-[var(--s1,4px)] shrink-0">
-                    <div className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">{adv.amountDzd.toLocaleString()} DZD</div>
+                    <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">{adv.amountDzd.toLocaleString()} DZD</div>
                     <div className="flex items-center gap-1.5">
                       {adv.status === 'pending' && onWaiveAdvance && (
                         <button
                           type="button"
                           data-testid={`waive-advance-${adv.id}`}
                           onClick={() => onWaiveAdvance(adv.id)}
-                          className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 text-[var(--text-2)] dark:text-white/80 transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                         >
                           <Ban className="w-3 h-3" />
                           <span>{isAr ? 'إلغاء' : isEn ? 'Waive' : 'Annuler'}</span>
@@ -849,10 +849,10 @@ export const StaffPayrollSubView: React.FC<StaffPayrollSubViewProps> = ({
                       <span
                         className={`inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold ${
                           adv.status === 'deducted'
-                            ? 'bg-[#E6DED6] text-[var(--text-1)] dark:bg-[#3A3734] dark:text-white/80'
+                            ? 'bg-[var(--chip)] text-[var(--ink)]'
                             : adv.status === 'waived'
-                            ? 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                            ? 'bg-[var(--chip)] text-[var(--muted)]'
+                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
                         }`}
                       >
                         {adv.status === 'deducted'

@@ -714,19 +714,19 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
         <div
           data-sq="panel"
           dir={isAr ? 'rtl' : 'ltr'}
-          style={{ '--sq-stroke': 'rgba(212,82,47,0.4)' } as React.CSSProperties}
-          className="relative w-full bg-[#262422] overflow-hidden flex flex-col max-h-[90vh]"
+          style={{ '--sq-stroke': 'var(--hero-line)' } as React.CSSProperties}
+          className="relative w-full bg-[var(--hero)] overflow-hidden flex flex-col max-h-[90vh]"
         >
         
         {/* Ambient Top Glow */}
         <div
           className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full blur-3xl opacity-30 pointer-events-none"
-          style={{ background: 'radial-gradient(circle, #d4522f 0%, transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, var(--pri) 0%, transparent 70%)' }}
         />
 
         {/* Modal Header */}
-        <div className="relative z-10 px-[var(--modal-pad,24px)] pt-[var(--modal-pad,24px)] pb-[var(--s4,16px)] border-b border-white/10 flex items-center justify-between gap-[var(--s4,16px)] shrink-0">
-          <h2 className="t-dialog font-medium text-white truncate min-w-0">
+        <div className="relative z-10 px-[var(--modal-pad,24px)] pt-[var(--modal-pad,24px)] pb-[var(--s4,16px)] border-b border-[var(--hero-line)] flex items-center justify-between gap-[var(--s4,16px)] shrink-0">
+          <h2 className="t-dialog font-medium text-[var(--hero-t)] truncate min-w-0">
             {data.title[language] || data.title.en}
           </h2>
 
@@ -734,7 +734,7 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
             type="button"
             data-no-liquid="true"
             onClick={onClose}
-            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] shrink-0 rounded-full grid place-items-center bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] shrink-0 rounded-full grid place-items-center bg-white/5 hover:bg-white/10 text-[var(--hero-m)] hover:text-[var(--hero-t)] transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <X size={16} strokeWidth={1.5} />
@@ -748,21 +748,22 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
               <div
                 key={idx}
                 data-sq="card"
-                className="card-opt p-[var(--card-pad,20px)] bg-[#22201E] flex flex-col gap-[var(--s2,8px)] transition-colors"
+                style={{ '--sq-stroke': 'var(--hero-line)' } as React.CSSProperties}
+                className="card-opt p-[var(--card-pad,20px)] bg-white/[0.04] flex flex-col gap-[var(--s2,8px)] transition-colors"
               >
                 <div className="flex items-center gap-[var(--s2,8px)]">
                   <div
                     data-sq="check"
                     data-sq-border="none"
-                    className="w-[var(--s6,24px)] h-[var(--s6,24px)] bg-[#d4522f]/20 flex items-center justify-center text-[var(--brand-on-dark,#FF8F63)] t-small shrink-0 tabular-nums"
+                    className="w-[var(--s6,24px)] h-[var(--s6,24px)] bg-[var(--atr-hl)] flex items-center justify-center text-[var(--logo)] t-small shrink-0 tabular-nums"
                   >
                     {idx + 1}
                   </div>
-                  <h4 className="t-card font-medium text-white">
+                  <h4 className="t-card font-medium text-[var(--hero-t)]">
                     {mech.title[language] || mech.title.en}
                   </h4>
                 </div>
-                <p className="t-body text-[var(--text-dark-2,#A99E92)] ps-[var(--s7,32px)]">
+                <p className="t-body text-[var(--hero-m)] ps-[var(--s7,32px)]">
                   {mech.desc[language] || mech.desc.en}
                 </p>
               </div>
@@ -772,20 +773,20 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
           {/* Quantifiable Result Card */}
           <div
             data-sq="card"
-            style={{ '--sq-stroke': 'rgba(212,82,47,0.3)' } as React.CSSProperties}
-            className="card-opt p-[var(--card-pad,20px)] bg-gradient-to-r from-[#22201E] to-[#1D1B19] flex items-center gap-[var(--s4,16px)]"
+            style={{ '--sq-stroke': 'var(--logo)' } as React.CSSProperties}
+            className="card-opt p-[var(--card-pad,20px)] bg-white/[0.06] flex items-center gap-[var(--s4,16px)]"
           >
-            <div className="t-kpi-m text-[var(--brand-on-dark,#FF8F63)] uppercase tabular-nums shrink-0">
+            <div className="t-kpi-m text-[var(--logo)] uppercase tabular-nums shrink-0">
               {data.result.stat}
             </div>
-            <div className="t-body text-white/90">
+            <div className="t-body text-[var(--hero-b)]">
               {data.result.label[language] || data.result.label.en}
             </div>
           </div>
         </div>
 
         {/* Modal Footer */}
-        <div className="relative z-10 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-t border-white/10 flex items-center justify-end gap-[var(--s3,12px)] bg-[#1E1C1A] shrink-0">
+        <div className="relative z-10 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-t border-[var(--hero-line)] flex items-center justify-end gap-[var(--s3,12px)] bg-black/20 shrink-0">
           <AtriumButton
             type="button"
             variant="secondary"

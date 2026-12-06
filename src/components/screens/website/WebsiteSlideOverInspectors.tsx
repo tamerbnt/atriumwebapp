@@ -76,10 +76,10 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
 
   const statusTone = (st?: string) => {
     if (st === 'converted' || st === 'confirmed')
-      return 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]';
+      return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     if (st === 'rejected' || st === 'cancelled')
-      return 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#c0283d] dark:text-[#FF8D7A]';
-    return 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+      return 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300';
+    return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300';
   };
 
   return (
@@ -247,7 +247,7 @@ export const SubmissionSlideOverInspector: React.FC<SubmissionInspectorProps> = 
 
             {sub.notes && (
               <InspectorSection index={2} title={L('Visitor Notes', 'Note du client', 'ملاحظة الزائر')}>
-                <InspectorCard className="py-3 t-body text-[var(--text-1)] dark:text-white">
+                <InspectorCard className="py-3 t-body text-[var(--ink)]">
                   {sub.notes}
                 </InspectorCard>
               </InspectorSection>
@@ -309,8 +309,8 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
       }
       statusClassName={
         item?.isVisible
-          ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]'
-          : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
       }
       holdToDelete={false}
       onClose={onClose}
@@ -335,7 +335,7 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
             <InspectorCard className="py-3 flex items-center justify-between gap-3">
               <div>
                 <div className="t-small font-semibold">{L('Show on Public Site', 'Afficher sur le site', 'عرض في الموقع')}</div>
-                <div className="t-cap text-[var(--text-2)]">
+                <div className="t-cap text-[var(--muted)]">
                   {L('Toggle public ordering & display without editing ERP', 'Activez ou masquez cet article en un clic', 'إظهار أو إخفاء العنصر بنقرة واحدة')}
                 </div>
               </div>
@@ -416,7 +416,7 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
       title={L('Storefront Preview & Versions', 'Aperçu & Historique Versions', 'تفاصيل المعاينة والنسخ')}
       subtitle={site ? `/s/${site.slug} · ${site.templateKey}` : ''}
       avatarText="WEB"
-      avatarColor={site?.draftContent.accentHex || '#d4522f'}
+      avatarColor={site?.draftContent.accentHex || 'var(--pri)'}
       statusLabel={
         hasUnpublishedChanges
           ? L('Draft Pending', 'Brouillon en attente', 'مسودة غير منشورة')
@@ -424,8 +424,8 @@ export const PreviewSlideOverInspector: React.FC<PreviewVersionInspectorProps> =
       }
       statusClassName={
         hasUnpublishedChanges
-          ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-          : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]'
+          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+          : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
       }
       tabs={[
         { id: 'readiness', label: L('Launch & Links', 'Publication & Liens', 'النشر والروابط') },

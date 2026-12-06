@@ -70,7 +70,7 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
           <Info
             size={14}
             strokeWidth={2}
-            style={{ color: activeToast.facilityAccent || "var(--facility-accent, var(--brand-fill, #C9461F))" }}
+            style={{ color: activeToast.facilityAccent || "var(--facility-accent, var(--pri))" }}
           />
         );
     }

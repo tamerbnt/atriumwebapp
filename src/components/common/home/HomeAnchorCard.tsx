@@ -78,27 +78,27 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       data-sq="panel"
       data-sq-border="solid"
       data-surface="dark"
-      className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,28px)] sq-elev-card bg-[#17130F] dark:bg-[#141210] ${
-        isInteractive ? 'hover:bg-[#1E1914] dark:hover:bg-[#1A1714]' : ''
-      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-white flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-colors duration-150`}
+      className={`h-full min-h-[260px] flex-1 rounded-[var(--r-panel,28px)] sq-elev-card bg-[var(--hero)] ${
+        isInteractive ? 'hover:brightness-110' : ''
+      } p-[var(--s6,24px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s4,16px)] relative overflow-hidden transition-all duration-150`}
     >
       {/* Top metadata row: Eyebrow + Short Date */}
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-white/55 truncate">
+        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--hero-m)] truncate">
           {resolvedEyebrow}
         </span>
-        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-white/55 whitespace-nowrap shrink-0 tabular-nums">
+        <span className="text-[11px] font-medium tracking-[0.08em] uppercase text-[var(--hero-m)] whitespace-nowrap shrink-0 tabular-nums">
           {resolvedDate}
         </span>
       </div>
 
       {/* Main Condensed Headline + Narrative Summary */}
       <div className="flex flex-col gap-3 my-auto py-1">
-        <h2 className="font-display rtl:[font-family:'Cairo',var(--font-display)] font-bold text-[clamp(2.5rem,4vw,3.5rem)] leading-[0.95] rtl:leading-[1.15] tracking-[-0.01em] uppercase text-white break-words">
+        <h2 className="font-display rtl:[font-family:'Cairo',var(--font-display)] font-bold text-[clamp(2.5rem,4vw,3.5rem)] leading-[0.95] rtl:leading-[1.15] tracking-[-0.01em] uppercase text-[var(--hero-t)] break-words">
           {resolvedHeadline}
         </h2>
         {resolvedSummary && (
-          <p className="text-[13.5px] leading-[1.48] text-white/75 max-w-[46ch]">
+          <p className="text-[13.5px] leading-[1.48] text-[var(--hero-b)] max-w-[46ch]">
             {resolvedSummary}
           </p>
         )}
@@ -106,13 +106,13 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
 
       {/* Bottom Hairline Divider + 3-Stat Strip */}
       {resolvedStats.length > 0 && (
-        <div className="pt-[var(--s4,16px)] border-t border-white/[0.1] grid grid-cols-3 gap-[var(--s3,12px)]">
+        <div className="pt-[var(--s4,16px)] border-t border-[var(--hero-line)] grid grid-cols-3 gap-[var(--s3,12px)]">
           {resolvedStats.map((stat, idx) => (
             <div key={idx} className="min-w-0 flex flex-col gap-[2px]">
-              <span className="font-display rtl:[font-family:'Cairo',var(--font-ui)] font-bold text-[26px] leading-[1.08] text-white tabular-nums truncate">
+              <span className="font-display rtl:[font-family:'Cairo',var(--font-ui)] font-bold text-[26px] leading-[1.08] text-[var(--hero-t)] tabular-nums truncate">
                 {stat.value}
               </span>
-              <span className="text-[12px] leading-[1.3] text-white/55 truncate">
+              <span className="text-[12px] leading-[1.3] text-[var(--hero-m)] truncate">
                 {stat.label}
               </span>
             </div>
@@ -135,7 +135,7 @@ export const HomeAnchorCard: React.FC<HomeAnchorCardProps> = ({
       type="button"
       data-no-liquid="true"
       onClick={handleClick}
-      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FB923C] rounded-[var(--r-panel,28px)] ${className}`}
+      className={`h-full w-full flex flex-col text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--r-panel,28px)] ${className}`}
     >
       {cardBody}
     </button>

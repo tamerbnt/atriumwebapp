@@ -444,8 +444,8 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
             <span
               className={`t-label truncate ${
                 selectedOption
-                  ? 'text-[var(--text-1)] dark:text-white'
-                  : 'text-[var(--text-2)] dark:text-[var(--text-dark-2)]'
+                  ? 'text-[var(--ink)]'
+                  : 'text-[var(--muted)]'
               }`}
             >
               {selectedOption
@@ -479,10 +479,10 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
         >
           {showSearch && (
             <div className="pb-[var(--s2,8px)] mb-[var(--s1,4px)] border-b border-[var(--atr-line)]">
-              <div className="relative flex items-center rounded-[var(--r-ctl-sm,10px)] bg-[#F5F1EC] dark:bg-[#292624] focus-within:bg-white dark:focus-within:bg-[#2E2B28] border border-black/[0.06] dark:border-white/[0.08] transition-colors">
+              <div className="relative flex items-center rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] focus-within:bg-[var(--card)] border border-[var(--line)] transition-colors">
                 <Search
                   size={14}
-                  className="absolute start-3 text-[var(--text-3)] pointer-events-none"
+                  className="absolute start-3 text-[var(--muted)] pointer-events-none"
                 />
                 <input
                   ref={searchInputRef}
@@ -501,14 +501,14 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                     }
                   }}
                   placeholder={defaultSearchPlaceholder}
-                  className="w-full h-[var(--btn-sm-h,32px)] ps-8 pe-8 t-body bg-transparent border-0 text-[var(--text-1)] dark:text-white placeholder:text-[var(--text-3)] focus:outline-none"
+                  className="w-full h-[var(--btn-sm-h,32px)] ps-8 pe-8 t-body bg-transparent border-0 text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     data-no-liquid="true"
                     onClick={() => setSearchQuery('')}
-                    className="absolute end-2 text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-[var(--text-dark-2)] dark:hover:text-white p-1 cursor-pointer"
+                    className="absolute end-2 text-[var(--muted)] hover:text-[var(--ink)] p-1 cursor-pointer"
                     aria-label="Clear search"
                   >
                     <X size={12} />

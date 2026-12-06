@@ -192,27 +192,27 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
     <div className="sq-elev-card">
       <div
         data-sq="panel"
-        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+        className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
           <div className="flex items-center gap-[var(--card-head-gap,12px)]">
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <CreditCard size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-[var(--s1,4px)]">
-              <h3 className="t-pod text-[var(--text-1)]">
+              <h3 className="t-pod text-[var(--ink)]">
                 {L(
                   'Client Card Studio · 32 Branded Templates',
                   'Cartes Clients · 32 Modèles & Charte par défaut',
                   'بطاقات العملاء · 32 قالباً والهوية الافتراضية'
                 )}
               </h3>
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {L(
                   `Suggested for ${currentBusiness.category}: ${suggestedTpl.name}. You may freely choose any of the 32 templates.`,
                   `Suggestion pour votre activité : ${suggestedTpl.nameFr}. Tous les 32 modèles restent librement sélectionnables.`,
@@ -235,24 +235,24 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
 
         <div
           data-sq="card"
-          className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] grid grid-cols-1 xl:grid-cols-12 gap-5"
+          className="p-[var(--card-pad,20px)] bg-[var(--card)] grid grid-cols-1 xl:grid-cols-12 gap-5"
         >
           {/* Left column: Template Picker + Color + Logo + Display Info */}
           <div className="xl:col-span-7 space-y-5">
             {/* Series Switch & 32-Card Lazy Gallery */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="t-small font-semibold text-[var(--text-1)]">
+                <div className="t-small font-semibold text-[var(--ink)]">
                   {L('1. Select Default Template (32 styles)', '1. Choisir un modèle (32 styles)', '1. اختر القالب الافتراضي (32 نمطاً)')}
                 </div>
-                <div className="inline-flex rounded-xl bg-[#F3EDE7] dark:bg-[#191716] p-1 gap-1">
+                <div className="inline-flex rounded-xl bg-[var(--chip)] p-1 gap-1">
                   <button
                     type="button"
                     onClick={() => setSeriesTab(1)}
                     className={`px-3 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
                       seriesTab === 1
-                        ? 'bg-white dark:bg-[#2B2825] text-[var(--text-1)] shadow-xs'
-                        : 'text-[var(--text-2)]'
+                        ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
+                        : 'text-[var(--muted)]'
                     }`}
                   >
                     {L('Series 1 · Verticals (16)', 'Série 1 · Métiers (16)', 'السلسلة 1 · المهن (16)')}
@@ -262,8 +262,8 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                     onClick={() => setSeriesTab(2)}
                     className={`px-3 py-1 rounded-lg t-cap font-semibold cursor-pointer transition-colors ${
                       seriesTab === 2
-                        ? 'bg-white dark:bg-[#2B2825] text-[var(--text-1)] shadow-xs'
-                        : 'text-[var(--text-2)]'
+                        ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
+                        : 'text-[var(--muted)]'
                     }`}
                   >
                     {L('Series 2 · Universal Art (16)', 'Série 2 · Universels (16)', 'السلسلة 2 · فنون عامة (16)')}
@@ -286,8 +286,8 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                       onClick={() => setTemplateKey(tpl.key)}
                       className={`group text-left rounded-xl p-2 border transition-all cursor-pointer ${
                         selected
-                          ? 'border-[var(--atr-acc,#E8643F)] bg-[#FDF4F0] dark:bg-[#2E201C] ring-1 ring-[var(--atr-acc,#E8643F)]'
-                          : 'border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#1C1A18] hover:border-stone-400'
+                          ? 'border-[var(--pri)] bg-[var(--atr-hl)] ring-1 ring-[var(--pri)]'
+                          : 'border-[var(--line)] bg-[var(--panel)] hover:border-[var(--muted)]'
                       }`}
                     >
                       <div className="flex justify-center overflow-hidden rounded-lg mb-1.5">
@@ -328,15 +328,15 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
             {/* Brand Color Studio */}
             <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="t-small font-semibold flex items-center gap-1.5 text-[var(--text-1)]">
-                  <Palette size={15} className="text-[var(--atr-acc,#E8643F)]" />
+                <div className="t-small font-semibold flex items-center gap-1.5 text-[var(--ink)]">
+                  <Palette size={15} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
                   {L('2. Brand Color & Readability Guard', '2. Couleur de marque & Lisibilité', '2. لون العلامة والتباين')}
                 </div>
                 <button
                   type="button"
                   disabled={!canEdit}
                   onClick={() => handleCommitHex(DEFAULT_ATRIUM_BRAND_HEX)}
-                  className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer"
+                  className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 >
                   <RotateCcw size={12} />
                   {L('Reset Atrium Orange', 'Orange Atrium', 'البرتقالي الافتراضي')}
@@ -354,7 +354,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                       onClick={() => handleCommitHex(sw.hex)}
                       title={isEn ? sw.name : sw.nameFr}
                       className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer flex items-center justify-center ${
-                        active ? 'scale-110 border-stone-900 dark:border-white' : 'border-black/15'
+                        active ? 'scale-110 border-[var(--ink)]' : 'border-black/15'
                       }`}
                       style={{ backgroundColor: sw.hex }}
                     >
@@ -387,7 +387,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   onBlur={() => handleCommitHex(hexInput)}
                   maxLength={7}
                   aria-label="Brand Hex"
-                  className="w-24 px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#191716] font-mono t-cap uppercase"
+                  className="w-24 px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] font-mono t-cap uppercase"
                 />
 
                 <span
@@ -428,7 +428,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   value={paletteNameDraft}
                   onChange={(e) => setPaletteNameDraft(e.target.value)}
                   placeholder={L('Palette name (optional)', 'Nom de palette (optionnel)', 'اسم اللوحة (اختياري)')}
-                  className="px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#191716] t-cap w-44"
+                  className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] t-cap w-44"
                 />
                 {canEdit && (
                   <AtriumButton
@@ -444,7 +444,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                 {savedPalettes.map((pal) => (
                   <span
                     key={pal.id}
-                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-cap"
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--chip)] border border-[var(--line)] t-cap"
                   >
                     <button
                       type="button"
@@ -462,7 +462,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                           setSavedPalettes(next);
                           updateBusinessCardBranding({ savedPalettes: next });
                         }}
-                        className="text-black/45 hover:text-rose-600 cursor-pointer"
+                        className="text-[var(--muted)] hover:text-[var(--atr-danger)] cursor-pointer"
                         aria-label={`Delete palette ${pal.name}`}
                       >
                         ×
@@ -498,12 +498,12 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                 />
               </div>
 
-              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F7F3EE] dark:bg-[#191716]">
+              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[var(--panel)]">
                 <div className="space-y-0.5">
-                  <div className="t-small font-semibold">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     {L('Card Logo (PNG / JPG / WebP / SVG ≤ 1.5 MB)', 'Logo carte (PNG / JPG / WebP / SVG ≤ 1,5 Mo)', 'شعار البطاقة (PNG / JPG / WebP / SVG)')}
                   </div>
-                  <div className="t-cap text-[var(--text-2)]">
+                  <div className="t-cap text-[var(--muted)]">
                     {L(
                       'Falls back to 2-letter monogram if omitted. Animated rasters rejected.',
                       'Monogramme 2 lettres automatique si absent. GIF/APNG bloqués.',
@@ -572,20 +572,20 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
           </div>
 
           {/* Right column: Live Interactive Front/Back Preview + Proof Notice */}
-          <div className="xl:col-span-5 flex flex-col justify-between gap-4 p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)]">
+          <div className="xl:col-span-5 flex flex-col justify-between gap-4 p-4 rounded-2xl bg-[var(--panel)] border border-[var(--line)]">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="t-small font-semibold text-[var(--text-1)]">
-                    {activeTemplate.nameFr} · <span className="t-cap text-[var(--text-2)]">{activeTemplate.era}</span>
+                  <div className="t-small font-semibold text-[var(--ink)]">
+                    {activeTemplate.nameFr} · <span className="t-cap text-[var(--muted)]">{activeTemplate.era}</span>
                   </div>
-                  <div className="t-cap text-[var(--text-2)]">{activeTemplate.material}</div>
+                  <div className="t-cap text-[var(--muted)]">{activeTemplate.material}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setPreviewSide((s) => (s === 'front' ? 'back' : 'front'))}
-                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#2B2825] border border-[var(--atr-divider)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <FlipHorizontal2 size={13} />
                     {previewSide === 'front' ? L('Back', 'Verso', 'الخلف') : L('Front', 'Recto', 'الأمام')}
@@ -596,7 +596,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                     className={`px-2.5 py-1 rounded-lg border t-cap font-semibold inline-flex items-center gap-1 cursor-pointer ${
                       showGuides
                         ? 'bg-pink-50 border-pink-400 text-pink-700'
-                        : 'bg-white dark:bg-[#2B2825] border-[var(--atr-divider)]'
+                        : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)]'
                     }`}
                   >
                     <Eye size={13} />
@@ -607,8 +607,8 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                     onClick={() => setRtlPreview((r) => !r)}
                     className={`px-2 py-1 rounded-lg border t-cap font-semibold cursor-pointer ${
                       rtlPreview
-                        ? 'bg-stone-900 text-white border-stone-900'
-                        : 'bg-white dark:bg-[#2B2825] border-[var(--atr-divider)]'
+                        ? 'bg-[var(--hero)] text-[var(--hero-t)] border-[var(--hero)]'
+                        : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)]'
                     }`}
                   >
                     {rtlPreview ? 'AR/RTL' : 'FR/LTR'}
@@ -642,8 +642,8 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
               </div>
             </div>
 
-            <div className="rounded-xl bg-white/85 dark:bg-[#22201E] p-3 border border-[var(--atr-divider)] t-cap text-[var(--text-2)] space-y-1">
-              <div className="font-semibold text-[var(--text-1)]">
+            <div className="rounded-xl bg-[var(--card)] p-3 border border-[var(--line)] t-cap text-[var(--muted)] space-y-1">
+              <div className="font-semibold text-[var(--ink)]">
                 {L('Screen vs Print Color Notice', 'Notice d’épreuve écran / impression', 'ملاحظة تطابق الألوان')}
               </div>
               <p className="m-0 leading-relaxed">

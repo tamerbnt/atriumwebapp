@@ -32,17 +32,17 @@ export function useHomeRole(): string {
   return useContext(HomeRoleContext);
 }
 
-/** Warm Walnut/Sandstone Pod surface for Hero Pulse column */
+/** Tokenized Pod surface for Hero Pulse column */
 export const HOME_POD_PULSE_CLASS =
-  '!bg-[#F2E6DA] dark:!bg-[#1D1916] [&>div:first-child>div:first-child>h2]:!text-[#2C1E15] dark:[&>div:first-child>div:first-child>h2]:!text-white';
+  '!bg-[var(--pod)] [&>div:first-child>div:first-child>h2]:!text-[var(--ink)]';
 
-/** Soft Complementary Lavender-Linen Pod surface for Priority & Modules Pods */
+/** Tokenized Pod surface for Priority & Modules Pods */
 export const HOME_POD_DIRECTORY_CLASS =
-  '!bg-[#EFEBF7] dark:!bg-[#1D1924] [&>div:first-child>div:first-child>h2]:!text-[#241B38] dark:[&>div:first-child>div:first-child>h2]:!text-white';
+  '!bg-[var(--pod)] [&>div:first-child>div:first-child>h2]:!text-[var(--ink)]';
 
-/** Neutral Sandstone-Linen Pod surface for Live Daily Historique */
+/** Tokenized Pod surface for Live Daily Historique */
 export const HOME_POD_HISTORIQUE_CLASS =
-  '!bg-[#F5F1EC] dark:!bg-[#191716] [&>div:first-child>div:first-child>h2]:!text-[#241913] dark:[&>div:first-child>div:first-child>h2]:!text-white';
+  '!bg-[var(--pod)] [&>div:first-child>div:first-child>h2]:!text-[var(--ink)]';
 
 export interface HomeShellProps {
   roleKey?: string;
@@ -225,31 +225,31 @@ export const HomeShell: React.FC<HomeShellProps> = ({
               aria-hidden="true"
               data-sq="tile-lg"
               data-sq-border="none"
-              className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[#EAE1D8] dark:bg-[#262320] flex items-center justify-center text-[#17130F] dark:text-white/90 shrink-0"
+              className="relative w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)] shrink-0"
             >
               <Compass size={24} strokeWidth={2} />
             </div>
 
             <div className="min-w-0 flex-1 flex flex-col gap-[var(--ph-sub-gap,4px)]">
-              <h1 className="t-page text-[#241913] dark:text-white truncate">
+              <h1 className="t-page text-[var(--ink)] truncate">
                 {greeting}
                 {firstName ? (
                   <>
                     {language === 'ar' ? '، ' : ', '}
-                    <span className="text-[var(--brand-accent,#D9532B)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <span className="text-[var(--brand-text)]">
                       {firstName}
                     </span>
                   </>
                 ) : null}
               </h1>
-              <p className="t-body font-medium text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
-                <span className="font-semibold text-[#17130F] dark:text-white/90">
+              <p className="t-body font-medium text-[var(--muted)] truncate">
+                <span className="font-semibold text-[var(--ink)]">
                   {hallTitle}
                 </span>
                 {contextParts.length > 0 && (
                   <>
                     {' · '}
-                    <span className="text-[var(--text-1)] dark:text-white/85">
+                    <span className="text-[var(--ink)]">
                       {contextParts.join(' · ')}
                     </span>
                   </>

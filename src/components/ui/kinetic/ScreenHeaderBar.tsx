@@ -56,17 +56,17 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
           <div
             data-sq="tile-lg"
             data-sq-border="solid"
-            className="relative w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] bg-[#F3EDE7] dark:bg-white/[0.07] flex items-center justify-center text-[var(--text-1)] dark:text-white"
+            className="relative w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)]"
           >
             {icon}
           </div>
         </div>
         <div className="min-w-0 flex flex-col gap-[var(--ph-sub-gap,4px)]">
-          <h1 className="t-page text-[var(--text-1)] dark:text-white truncate">
+          <h1 className="t-page text-[var(--ink)] truncate">
             {title}
           </h1>
           {subtitle && (
-            <p className="t-body text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+            <p className="t-body text-[var(--muted)] truncate">
               {subtitle}
             </p>
           )}

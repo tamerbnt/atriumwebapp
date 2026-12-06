@@ -26,7 +26,7 @@ export const SkeletonKpiGrid: React.FC<SkeletonKpiGridProps> = ({
           key={`kpi_skel_${i}`}
           data-sq="card"
           data-sq-border="solid"
-          className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
+          className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
         >
           <div className="flex items-center justify-between gap-[var(--s2,8px)]">
             <SkeletonText size="xs" width="45%" />
@@ -101,7 +101,7 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
         className="w-full p-[var(--table-pad,8px)] bg-white dark:bg-[#22201E]"
       >
         {/* Table Header Row */}
-        <div className="h-[var(--head-h,36px)] flex items-center px-[var(--row-inset,12px)] border-b border-[var(--atr-divider)] bg-[#F3EDE7]/80 dark:bg-[#191716]/70 gap-[var(--col-gap,16px)]">
+        <div className="h-[var(--head-h,36px)] flex items-center px-[var(--row-inset,12px)] border-b border-[var(--atr-divider)] bg-[var(--pod)]/80 gap-[var(--col-gap,16px)]">
           <SkeletonBox width={20} height={20} rounded="rounded-[var(--r-check,6px)]" className="shrink-0" />
           {columns.map((col, idx) => (
             <div
@@ -361,7 +361,7 @@ export const SkeletonPageHeader: React.FC<SkeletonPageHeaderProps> = ({
             width={actionBtnWidth}
             height={40}
             sq="ctl"
-            className="!bg-[#d4522f]/25"
+            className="!bg-[var(--pri)]/25"
           />
         )}
       </div>
@@ -410,7 +410,7 @@ export const SkeletonSchedulerView: React.FC<SkeletonSchedulerViewProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
       >
         <div className="flex flex-col gap-[var(--s1,4px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
           <SkeletonText size="sm" width="240px" />
@@ -461,7 +461,7 @@ export const SkeletonSchedulerView: React.FC<SkeletonSchedulerViewProps> = ({
               <SkeletonBox width={76} height={24} rounded="rounded-full" />
             </div>
             <div className="flex flex-col gap-[var(--s1,4px)] mt-auto">
-              <SkeletonText size="2xl" width="120px" className="!bg-[#d4522f]/30" />
+              <SkeletonText size="2xl" width="120px" className="!bg-[var(--pri)]/30" />
               <SkeletonText size="xs" width="110px" />
             </div>
           </div>
@@ -571,10 +571,10 @@ const SkeletonPodCard: React.FC<{
 }> = ({ kind, spanClass, featured = false, hasFilter = true }) => {
   const isKpi = kind === 'kpi-spark' || kind === 'kpi-inverse';
   const surfaceClass = featured
-    ? 'bg-[#22201E] [--sq-stroke:var(--sq-stroke-obsidian)]'
-    : 'bg-white dark:bg-[#22201E]';
+    ? 'bg-[var(--hero)] [--sq-stroke:var(--hero-line)]'
+    : 'bg-[var(--card)]';
   const mutedBoxClass = featured ? '!bg-white/10' : '';
-  const accentBoxClass = featured ? '!bg-[#ee7452]/35' : '!bg-[#d4522f]/25';
+  const accentBoxClass = featured ? '!bg-[var(--logo)]/35' : '!bg-[var(--pri)]/25';
 
   return (
     <div
@@ -910,7 +910,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
               <SkeletonBox height={36} sq="ctl" sqBorder="none" />
             </div>
 
-            <SkeletonButton height={48} className="w-full !bg-[#d4522f]/35" />
+            <SkeletonButton height={48} className="w-full !bg-[var(--pri)]/35" />
           </div>
         </div>
       </div>
@@ -983,7 +983,7 @@ export const SkeletonCalendarTimeline: React.FC<SkeletonCalendarTimelineProps> =
                   key={`slot_card_${colIdx}_${slotIdx}`}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-[var(--s4,16px)] bg-[#F3EDE7] dark:bg-[#22201E] flex flex-col gap-[var(--s2,8px)]"
+                  className="p-[var(--s4,16px)] bg-[var(--pod)] flex flex-col gap-[var(--s2,8px)]"
                 >
                   <div className="flex items-center justify-between">
                     <SkeletonText size="xs" width="60px" />
@@ -1195,14 +1195,14 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
                   data-sq-border="solid"
                   className={`p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] ${
                     isDarkCard
-                      ? 'bg-[#22201E] [--sq-stroke:var(--sq-stroke-obsidian)]'
-                      : 'bg-white dark:bg-[#22201E]'
+                      ? 'bg-[var(--hero)] [--sq-stroke:var(--hero-line)]'
+                      : 'bg-[var(--card)]'
                   }`}
                 >
                   <div className="flex flex-col gap-[var(--s2,8px)]">
                     <div className="flex items-center justify-between gap-[var(--s2,8px)]">
                       <SkeletonText size="xs" width="128px" className={isDarkCard ? '!bg-white/15' : ''} />
-                      {isDarkCard && <SkeletonBox width={72} height={24} rounded="rounded-full" className="!bg-[#3D2817]" />}
+                      {isDarkCard && <SkeletonBox width={72} height={24} rounded="rounded-full" className="!bg-[var(--hero-line)]" />}
                     </div>
                     {!isDarkCard && <SkeletonBox width={88} height={24} rounded="rounded-full" />}
                   </div>
@@ -1210,7 +1210,7 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
                     <SkeletonText
                       size="2xl"
                       width="72px"
-                      className={isDarkCard ? '!bg-[#FB923C]/40' : ''}
+                      className={isDarkCard ? '!bg-[var(--logo)]/40' : ''}
                     />
                     {isDarkCard && <SkeletonText size="xs" width="160px" className="!bg-white/10" />}
                   </div>
@@ -1701,7 +1701,7 @@ export const SkeletonHomeView: React.FC<{
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[#F2E6DA] dark:bg-[#1D1916] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
         >
           <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
             <SkeletonText size="base" width="150px" />
@@ -1709,7 +1709,7 @@ export const SkeletonHomeView: React.FC<{
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="bg-[#231914] [--sq-stroke:var(--sq-stroke-obsidian)] p-[var(--card-pad,20px)] min-h-[118px] flex flex-col justify-between shrink-0"
+            className="bg-[var(--hero)] [--sq-stroke:var(--hero-line)] p-[var(--card-pad,20px)] min-h-[118px] flex flex-col justify-between shrink-0"
           >
             <SkeletonText size="xs" width="45%" />
             <SkeletonText size="xl" width="60%" />
@@ -1717,7 +1717,7 @@ export const SkeletonHomeView: React.FC<{
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#22201E] p-[var(--s3,12px)] flex items-center justify-between gap-3"
+            className="bg-[var(--card)] p-[var(--s3,12px)] flex items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3 flex-1">
               <SkeletonBox width={36} height={36} sq="tile" className="shrink-0" />
@@ -1733,7 +1733,7 @@ export const SkeletonHomeView: React.FC<{
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[#EFEBF7] dark:bg-[#1D1924] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
         >
           <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
             <SkeletonText size="base" width="165px" />
@@ -1746,7 +1746,7 @@ export const SkeletonHomeView: React.FC<{
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[#EFEBF7] dark:bg-[#1D1924] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
       >
         <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
           <SkeletonText size="base" width="180px" />
@@ -1762,7 +1762,7 @@ export const SkeletonHomeView: React.FC<{
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[#FAF6F1] dark:bg-[#191716] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
       >
         <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)] flex flex-wrap items-center justify-between gap-3">
           <SkeletonText size="base" width="190px" />
@@ -1775,7 +1775,7 @@ export const SkeletonHomeView: React.FC<{
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)] px-[var(--card-pad,16px)]"
+          className="bg-[var(--card)] divide-y divide-[var(--atr-divider)] px-[var(--card-pad,16px)]"
         >
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={`hhist_${i}`} className="py-[var(--s3,12px)] flex items-center justify-between gap-4">
@@ -1796,7 +1796,7 @@ export const SkeletonHomeView: React.FC<{
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[#F7F2EC] dark:bg-[#191716] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
         >
           <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)] flex items-center justify-between gap-3">
             <SkeletonText size="base" width="210px" />

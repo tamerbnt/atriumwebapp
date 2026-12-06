@@ -121,7 +121,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
         data-sq-border="solid"
         className="w-full bg-white text-black flex flex-col max-h-[94vh] overflow-hidden print:max-h-none print:border-none print-format-a4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
           <span className="t-small font-semibold truncate">{reportTitle}</span>
           <div className="flex flex-wrap items-center gap-1.5">
             <AtriumButton
@@ -160,7 +160,7 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="p-1.5 text-white/75 hover:text-white cursor-pointer"
+              className="p-1.5 text-[var(--hero-m)] hover:text-[var(--hero-t)] cursor-pointer"
             >
               <X size={18} />
             </button>

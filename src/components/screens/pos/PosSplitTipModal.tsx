@@ -200,11 +200,11 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
         {/* Channel selector + Table tag */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="t-small font-semibold text-black/70 dark:text-white/75">
+            <span className="t-small font-semibold text-[var(--muted)]">
               {L('Order Channel', 'Canal de commande', 'قناة الطلب')}
             </span>
             {tableLabel && (
-              <span className="t-cap font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="t-cap font-semibold text-[var(--brand-text)]">
                 {tableLabel}
               </span>
             )}
@@ -226,10 +226,10 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-3 bg-[#F5F1EC] dark:bg-[#191716] space-y-2.5"
+            className="p-3 bg-[var(--chip)] space-y-2.5"
           >
-            <div className="flex items-center gap-1.5 t-small font-semibold text-black dark:text-white">
-              <Truck size={14} className="text-[var(--brand-text,#BF431F)]" />
+            <div className="flex items-center gap-1.5 t-small font-semibold text-[var(--ink)]">
+              <Truck size={14} className="text-[var(--brand-text)]" />
               <span>{L('Delivery Dispatch Details', 'Détails de livraison', 'بيانات التوصيل')}</span>
             </div>
             <LabelInput
@@ -270,7 +270,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
 
         {/* Tip selector */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75">
+          <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
             <span>{L('Tip / Gratuity (Optional)', 'Pourboire (Optionnel)', 'الإكرامية (اختياري)')}</span>
             <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
               {tipInput > 0 ? `+${formatMoney(tipInput)}` : formatMoney(0)}
@@ -286,8 +286,8 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 data-sq-border="solid"
                 className={`px-3 py-1.5 t-small font-semibold tabular-nums cursor-pointer ${
                   tipInput === amt
-                    ? 'bg-neutral-900 dark:bg-white text-white dark:text-black [--sq-stroke:transparent]'
-                    : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black dark:text-white'
+                    ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
+                    : 'bg-[var(--card)] text-[var(--ink)]'
                 }`}
               >
                 {amt === 0 ? L('No Tip', 'Sans', 'بدون') : `+${amt} DA`}
@@ -300,7 +300,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
               value={tipInput || ''}
               onChange={(e) => setTipInput(Math.max(0, parseFloat(e.target.value) || 0))}
               placeholder={L('Custom DA', 'Autre DA', 'مبلغ آخر')}
-              className="w-24 h-8 px-2.5 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[#F5F1EC] dark:bg-[#2B2825] tabular-nums text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
+              className="w-24 h-8 px-2.5 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
             />
           </div>
         </div>
@@ -309,12 +309,12 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
         <div
           data-sq="card"
           data-sq-border="none"
-          className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex items-center justify-between tabular-nums"
+          className="p-3 bg-[var(--chip)] flex items-center justify-between tabular-nums"
         >
-          <span className="t-small font-semibold text-black/75 dark:text-white/80">
+          <span className="t-small font-semibold text-[var(--ink)]/80">
             {L('Total Payable (incl. Tip/Fee)', 'Total à encaisser (TTC + Pourboire)', 'المبلغ المستحق للدفع')}
           </span>
-          <span className="t-pod font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <span className="t-pod font-semibold text-[var(--brand-text)]">
             {formatMoney(payableDzd)}
           </span>
         </div>
@@ -358,15 +358,15 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             )}
 
             {singleMethod === 'Cash' && (
-              <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
+              <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--chip)] space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="t-small font-semibold text-black/55 dark:text-white/55">
+                  <span className="t-small font-semibold text-[var(--muted)]">
                     {t('shop_cash_settlement')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setTenderedInput(payableDzd.toString())}
-                    className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                    className="t-small font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                   >
                     {t('shop_exact_cash_btn', { amount: formatMoney(payableDzd) })}
                   </button>
@@ -383,7 +383,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                   corner={12}
                 />
                 <div className="flex items-center justify-between pt-1">
-                  <span className="t-small font-semibold text-black/55 dark:text-white/55">
+                  <span className="t-small font-semibold text-[var(--muted)]">
                     {t('pos_change_due_label')} :
                   </span>
                   <span className="t-pod font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -408,7 +408,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
 
             {splitMode === 'equal' && (
               <div className="flex items-center justify-between gap-3">
-                <span className="t-small font-semibold text-black/70 dark:text-white/75">
+                <span className="t-small font-semibold text-[var(--muted)]">
                   {L('Number of Guests / Parts', 'Nombre de convives / parts', 'عدد الحصص')}
                 </span>
                 <div className="flex items-center gap-2">
@@ -421,8 +421,8 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                       data-sq-border="solid"
                       className={`w-8 h-8 t-small font-semibold tabular-nums cursor-pointer ${
                         splitCount === n
-                          ? 'bg-[var(--brand-fill,#C9461F)] text-white [--sq-stroke:transparent]'
-                          : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black dark:text-white'
+                          ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
+                          : 'bg-[var(--card)] text-[var(--ink)]'
                       }`}
                     >
                       {n}
@@ -443,7 +443,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                   }))
               ).map((sh, idx) => (
                 <div key={sh.id} className="grid grid-cols-12 gap-2 items-center">
-                  <div className="col-span-4 t-cap font-semibold text-black dark:text-white truncate">
+                  <div className="col-span-4 t-cap font-semibold text-[var(--ink)] truncate">
                     {sh.label}
                   </div>
                   <div className="col-span-4">
@@ -462,7 +462,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                           return next;
                         });
                       }}
-                      className="w-full h-9 px-2 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white"
+                      className="w-full h-9 px-2 t-cap rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] text-[var(--ink)]"
                     >
                       <option value="Cash">{t('pos_tender_cash')}</option>
                       <option value="Card">{t('pos_tender_card')}</option>
@@ -486,10 +486,10 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                             prev.map((item, i) => (i === idx ? { ...item, customAmountDzd: v } : item))
                           );
                         }}
-                        className="w-full h-9 px-2 t-small tabular-nums text-end rounded-[var(--r-ctl-sm,10px)] bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white"
+                        className="w-full h-9 px-2 t-small tabular-nums text-end rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] text-[var(--ink)]"
                       />
                     ) : (
-                      <div className="t-small font-semibold tabular-nums text-end text-black dark:text-white">
+                      <div className="t-small font-semibold tabular-nums text-end text-[var(--ink)]">
                         {formatMoney(sh.customAmountDzd || 0)}
                       </div>
                     )}
@@ -499,7 +499,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
             </div>
 
             <div className="flex items-center justify-between t-small font-semibold tabular-nums">
-              <span className="text-black/55 dark:text-white/55">
+              <span className="text-[var(--muted)]">
                 {L('Split Balance Check:', 'Équilibre répartition :', 'حالة التوزيع:')}
               </span>
               <span className={splitComputation.isBalanced ? 'text-emerald-600' : 'text-red-500'}>
@@ -531,7 +531,7 @@ export const PosSplitTipModal: React.FC<PosSplitTipModalProps> = ({
                 aria-label={L('Opening Float', 'Fond initial', 'الرصيد الافتتاحي')}
                 value={quickFloatInput}
                 onChange={(e) => setQuickFloatInput(e.target.value)}
-                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#22201E] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
+                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border border-amber-300 dark:border-amber-700 bg-[var(--card)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
               />
               <Button
                 type="button"

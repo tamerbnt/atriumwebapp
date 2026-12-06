@@ -30,9 +30,9 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
   data: propData,
   height = 160,
   maxScale,
-  activeColor = '#d4522f',
+  activeColor = 'var(--bar)',
   barColor,
-  mutedColor = '#E8DFD8',
+  mutedColor = 'var(--chip)',
   showYAxis = true,
   unit = '',
   title,
@@ -105,7 +105,7 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="inline-flex items-center h-[var(--seg-m-h,32px)] p-[var(--seg-m-pad,2px)] bg-[#F3EDE7] dark:bg-[#191716] border-0 self-start sm:self-auto"
+              className="inline-flex items-center h-[var(--seg-m-h,32px)] p-[var(--seg-m-pad,2px)] bg-[var(--chip)] border-0 self-start sm:self-auto"
               role="group"
             >
               {filterOptions.map((opt) => {
@@ -117,8 +117,8 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
                     onClick={() => handlePeriodChange(opt.id)}
                     className={`px-[var(--seg-px,12px)] h-[calc(var(--seg-m-h,32px)-4px)] rounded-[var(--r-thumb,9px)] t-small transition-all duration-150 cursor-pointer select-none ${
                       isSelected
-                        ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shadow-[0_1px_3px_rgba(23,19,15,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                        : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                        ? 'bg-[var(--card)] text-[var(--brand-text)] shadow-[0_1px_3px_rgba(23,19,15,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {opt.label}
@@ -151,7 +151,7 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
             {/* Horizontal grid lines */}
             <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
               {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="border-b border-black/[0.05] dark:border-white/[0.06] w-full" />
+                <div key={i} className="border-b border-[var(--line)] w-full" />
               ))}
             </div>
 
@@ -176,7 +176,7 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
                     } ${
                       isHighlighted
                         ? 'opacity-95 shadow-xs'
-                        : 'bg-[#F2ECE7] dark:bg-[#2B2825] hover:bg-[#E2D8D0] dark:hover:bg-[#3A3632]'
+                        : 'bg-[var(--chip)] hover:bg-[var(--hover)]'
                     }`}
                   />
                 </div>
@@ -195,18 +195,18 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
                 <div
                   data-sq="ctl"
                   data-sq-border="solid"
-                  className="bg-[#262422]/95 text-white backdrop-blur-md px-3 py-2 border-0 [--sq-stroke:url(#sq-spec-dark-pop)] flex items-center gap-2 whitespace-nowrap text-left rtl:text-right"
+                  className="bg-[var(--tip-bg)] text-[var(--tip-fg)] backdrop-blur-md px-3 py-2 border-0 flex items-center gap-2 whitespace-nowrap text-left rtl:text-right"
                 >
                   <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
-                    <div className="t-small text-[var(--text-dark-2,#A99E92)]">
+                    <div className="t-small text-[var(--tip-fg)] opacity-75">
                       {hoveredBar.label}
                     </div>
-                    <div className="t-small font-semibold tabular-nums text-white flex items-center gap-[var(--s1,4px)]">
+                    <div className="t-small font-semibold tabular-nums text-[var(--tip-fg)] flex items-center gap-[var(--s1,4px)]">
                       <span>{hoveredBar.value.toLocaleString()}</span>
-                      {unit && <span className="t-cap text-[var(--text-dark-2,#A99E92)]">{unit}</span>}
+                      {unit && <span className="t-cap text-[var(--tip-fg)] opacity-75">{unit}</span>}
                     </div>
                   </div>
-                  <span className="t-small tabular-nums font-semibold px-[var(--s2,8px)] py-[var(--s1,4px)] rounded-[var(--r-check,6px)] bg-white/10 text-white/90">
+                  <span className="t-small tabular-nums font-semibold px-[var(--s2,8px)] py-[var(--s1,4px)] rounded-[var(--r-check,6px)] bg-[var(--tip-fg)]/10 text-[var(--tip-fg)]">
                     {Math.round((hoveredBar.value / totalValue) * 100)}%
                   </span>
                 </div>
@@ -215,12 +215,12 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
           </div>
 
           {/* Labels below bars */}
-          <div className="flex justify-around t-small text-[var(--text-2)] pt-[var(--s2,8px)] px-[var(--s1,4px)]">
+          <div className="flex justify-around t-small text-[var(--muted)] pt-[var(--s2,8px)] px-[var(--s1,4px)]">
             {normalizedBars.map((bar, idx) => (
               <span
                 key={idx}
                 className={`truncate text-center transition-colors ${
-                  hoveredIdx === idx ? 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] font-semibold' : ''
+                  hoveredIdx === idx ? 'text-[var(--brand-text)] font-semibold' : ''
                 }`}
               >
                 {bar.label}

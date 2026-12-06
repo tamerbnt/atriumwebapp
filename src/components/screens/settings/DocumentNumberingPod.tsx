@@ -239,7 +239,7 @@ export const DocumentNumberingPod: React.FC = () => {
     <div className="sq-elev-card">
       <div
         data-sq="panel"
-        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+        className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
       >
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
@@ -247,16 +247,16 @@ export const DocumentNumberingPod: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <Hash size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-0.5">
-              <h3 className="t-pod text-[var(--text-1)]">
+              <h3 className="t-pod text-[var(--ink)]">
                 {L('Document Numbering', 'Numérotation des documents', 'ترقيم المستندات')}
               </h3>
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {L(
                   'Configure reference pattern construction and reset cadence for each document type.',
                   'Configurez la construction de la référence de chaque type de document et le moment où sa séquence repart.',
@@ -266,19 +266,19 @@ export const DocumentNumberingPod: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 t-cap text-[var(--text-2)] tabular-nums shrink-0">
+          <div className="flex items-center gap-3 t-cap text-[var(--muted)] tabular-nums shrink-0">
             <span>
-              <strong className="text-[var(--text-1)]">{seriesList.length}</strong>{' '}
+              <strong className="text-[var(--ink)]">{seriesList.length}</strong>{' '}
               {L('series', 'séries', 'سلاسل')}
             </span>
             <span>·</span>
             <span>
-              <strong className="text-[var(--text-1)]">{usedCount}</strong>{' '}
+              <strong className="text-[var(--ink)]">{usedCount}</strong>{' '}
               {L('used', 'utilisées', 'مستخدمة')}
             </span>
             <span>·</span>
             <span>
-              <strong className="text-[var(--text-1)]">{resettableCount}</strong>{' '}
+              <strong className="text-[var(--ink)]">{resettableCount}</strong>{' '}
               {L('auto-reset', 'réinitialisées', 'تُعاد تلقائياً')}
             </span>
           </div>
@@ -289,7 +289,7 @@ export const DocumentNumberingPod: React.FC = () => {
           <div className="relative w-full md:max-w-xs">
             <Search
               size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)] pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
             />
             <input
               type="text"
@@ -300,7 +300,7 @@ export const DocumentNumberingPod: React.FC = () => {
                 'Rechercher un document ou un format…',
                 'ابحث عن مستند أو صيغة…'
               )}
-              className="w-full h-9 pl-9 pr-3 rounded-[10px] bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] t-small text-[var(--text-1)] placeholder:text-[var(--text-3)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-fill)]"
+              className="w-full h-9 pl-9 pr-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]"
             />
           </div>
 
@@ -322,8 +322,8 @@ export const DocumentNumberingPod: React.FC = () => {
                 onClick={() => setDomainFilter(tab.id)}
                 className={`px-2.5 py-1 rounded-[8px] t-cap font-medium transition-colors cursor-pointer ${
                   domainFilter === tab.id
-                    ? 'bg-[var(--brand-fill)] text-white'
-                    : 'bg-white dark:bg-[#22201E] text-[var(--text-2)] hover:text-[var(--text-1)] border border-[var(--atr-divider)]'
+                    ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                    : 'bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)] border border-[var(--line)]'
                 }`}
               >
                 {tab.label}
@@ -340,15 +340,15 @@ export const DocumentNumberingPod: React.FC = () => {
               <div key={group.domain} className="flex flex-col gap-2">
                 <div className="flex items-center gap-2 px-2">
                   {meta.icon}
-                  <span className="t-cap font-semibold tracking-wide text-[var(--text-2)] uppercase">
+                  <span className="t-cap font-semibold tracking-wide text-[var(--muted)] uppercase">
                     {meta.label}
                   </span>
-                  <span className="t-cap text-[var(--text-3)] tabular-nums">{group.items.length}</span>
+                  <span className="t-cap text-[var(--muted)] tabular-nums">{group.items.length}</span>
                 </div>
 
                 <div
                   data-sq="card"
-                  className="bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[14px] divide-y divide-[var(--atr-divider)] overflow-hidden"
+                  className="bg-[var(--card)] border border-[var(--line)] rounded-[14px] divide-y divide-[var(--atr-divider)] overflow-hidden"
                 >
                   {group.items.map((series) => {
                     const preview = resolveNextSeriesPreview(
@@ -376,33 +376,33 @@ export const DocumentNumberingPod: React.FC = () => {
                         key={series.id}
                         type="button"
                         onClick={() => openEditor(series)}
-                        className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF7F3] dark:hover:bg-[#292624] transition-colors cursor-pointer"
+                        className="w-full text-left px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--hover)] transition-colors cursor-pointer"
                       >
                         <div className="min-w-0">
-                          <div className="t-small font-semibold text-[var(--text-1)] truncate">
+                          <div className="t-small font-semibold text-[var(--ink)] truncate">
                             {label}
                           </div>
-                          <div className="text-[12px] font-mono text-[var(--text-3)] truncate">
+                          <div className="text-[12px] font-mono text-[var(--muted)] truncate">
                             {series.pattern}
                           </div>
                         </div>
 
                         <div className="flex items-center gap-4 shrink-0">
                           <div className="text-right">
-                            <div className="px-2.5 py-0.5 rounded-[8px] bg-[#F5F1EC] dark:bg-[#191716] border border-[var(--atr-divider)] font-mono text-[12px] font-semibold text-[var(--text-1)] tabular-nums">
+                            <div className="px-2.5 py-0.5 rounded-[8px] bg-[var(--chip)] border border-[var(--line)] font-mono text-[12px] font-semibold text-[var(--ink)] tabular-nums">
                               {preview}
                             </div>
-                            <div className="t-cap text-[var(--text-3)] mt-0.5 tabular-nums">
+                            <div className="t-cap text-[var(--muted)] mt-0.5 tabular-nums">
                               {usedText}
                             </div>
                           </div>
 
-                          <div className="hidden sm:flex items-center gap-1.5 t-cap text-[var(--text-2)] min-w-[140px] justify-end">
-                            <RefreshCw size={12} className="shrink-0 text-[var(--text-3)]" />
+                          <div className="hidden sm:flex items-center gap-1.5 t-cap text-[var(--muted)] min-w-[140px] justify-end">
+                            <RefreshCw size={12} className="shrink-0 text-[var(--muted)]" />
                             <span>{cadenceLabel(series.resetCadence)}</span>
                           </div>
 
-                          <ChevronRight size={15} className="text-[var(--text-3)] shrink-0" />
+                          <ChevronRight size={15} className="text-[var(--muted)] shrink-0" />
                         </div>
                       </button>
                     );
@@ -430,14 +430,14 @@ export const DocumentNumberingPod: React.FC = () => {
       >
         {editingSeries && (
           <form onSubmit={handleSaveSeries} className="flex flex-col gap-4">
-            <div className="p-3.5 rounded-[12px] bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)] flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-[12px] bg-[var(--panel)] border border-[var(--line)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Layers size={15} className="text-[var(--brand-text)]" />
-                <span className="t-cap text-[var(--text-2)]">
+                <span className="t-cap text-[var(--muted)]">
                   {L('Next reference preview', 'Aperçu prochaine référence', 'معاينة المرجع القادم')}
                 </span>
               </div>
-              <span className="font-mono text-sm font-bold text-[var(--text-1)] tabular-nums">
+              <span className="font-mono text-sm font-bold text-[var(--ink)] tabular-nums">
                 {modalPreview}
               </span>
             </div>
@@ -482,10 +482,10 @@ export const DocumentNumberingPod: React.FC = () => {
                         prev ? `${prev}${prev.endsWith('-') || prev.endsWith('/') ? '' : '-'}${tok.token}` : tok.token
                       )
                     }
-                    className="px-2 py-0.5 rounded-[6px] bg-[#F5F1EC] dark:bg-[#292624] border border-[var(--atr-divider)] t-cap font-mono text-[var(--text-1)] hover:border-[var(--brand-fill)] cursor-pointer"
+                    className="px-2 py-0.5 rounded-[6px] bg-[var(--chip)] border border-[var(--line)] t-cap font-mono text-[var(--ink)] hover:border-[var(--pri)] cursor-pointer"
                   >
                     {tok.token}{' '}
-                    <span className="font-sans text-[var(--text-3)]">
+                    <span className="font-sans text-[var(--muted)]">
                       · {isAr ? tok.hintAr : isFr ? tok.hintFr : tok.hintEn}
                     </span>
                   </button>

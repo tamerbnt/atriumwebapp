@@ -92,7 +92,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'edit',
             tooltip: 'Edit',
             icon: <Pencil className="w-4 h-4" strokeWidth={1.5} />,
-            iconColor: '#d4522f',
+            iconColor: 'var(--pri)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
               onEdit();
@@ -164,7 +164,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'kebab-view',
             label: 'View',
-            icon: <Eye className="w-4 h-4 text-black/65 dark:text-white/70" />,
+            icon: <Eye className="w-4 h-4 text-[var(--muted)]" />,
             onClick: () => onViewDetails(),
           },
         ]
@@ -174,7 +174,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'kebab-edit',
             label: 'Edit',
-            icon: <Pencil className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+            icon: <Pencil className="w-4 h-4 text-[var(--brand-text)]" />,
             onClick: () => onEdit(),
           },
         ]
@@ -188,7 +188,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             icon: (
               <Pin
                 className={`w-4 h-4 ${
-                  isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-black/65 dark:text-white/70'
+                  isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[var(--muted)]'
                 }`}
               />
             ),
@@ -245,12 +245,12 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           data-sq-border="solid"
           className={`absolute inset-0 z-0 pointer-events-none transition-colors duration-150 ${
             isSelected
-              ? 'bg-[#FCEEE8]/70 [--sq-stroke:rgba(212,82,47,0.5)] dark:bg-[#d4522f]/15 dark:[--sq-stroke:rgba(232,100,63,0.55)]'
+              ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
               : isHovered
-              ? 'bg-[#FBF8F5] dark:bg-[#282523]'
+              ? 'bg-[var(--hover)]'
               : isPinned
-              ? 'bg-white dark:bg-[#22201E] [--sq-stroke:rgba(245,158,11,0.45)] dark:[--sq-stroke:rgba(251,191,36,0.38)]'
-              : 'bg-white dark:bg-[#22201E]'
+              ? 'bg-[var(--card)] [--sq-stroke:rgba(245,158,11,0.45)]'
+              : 'bg-[var(--card)]'
           }`}
         />
 
@@ -267,7 +267,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
               e.stopPropagation();
               setIsKebabOpen((prev) => !prev);
             }}
-            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer"
             title="Options"
           >
             <MoreVertical className="w-4 h-4" strokeWidth={1.5} />
@@ -320,12 +320,12 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
                     : 'cubic-bezier(0.4, 0, 1, 1)',
                   transitionDelay: `${isHovered ? enterDelay : exitDelay}ms`,
                 }}
-                className={`w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] rounded-full bg-white dark:bg-[#2B2825] border-0 shadow-[0_4px_14px_rgba(23,19,15,0.09)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
+                className={`w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] rounded-full bg-[var(--card)] border-0 shadow-[0_4px_14px_rgba(23,19,15,0.09)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center transition-all disabled:opacity-45 disabled:cursor-not-allowed ${
                   action.disabled
                     ? ''
                     : action.isSpecialDelete
-                    ? 'hover:scale-105 active:scale-95 cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/40'
-                    : 'hover:scale-105 active:scale-95 cursor-pointer hover:bg-[#FDF4F0] dark:hover:bg-[#3A3632]'
+                    ? 'hover:scale-105 active:scale-95 cursor-pointer hover:bg-red-500/10'
+                    : 'hover:scale-105 active:scale-95 cursor-pointer hover:bg-[var(--hover)]'
                 }`}
               >
                 {action.icon}

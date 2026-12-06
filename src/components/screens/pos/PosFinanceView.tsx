@@ -83,7 +83,7 @@ const getInitials2 = (name: string): string => {
 };
 
 const MEMBER_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300';
 
 interface PosExpense {
   id: string;
@@ -572,7 +572,7 @@ export const PosFinanceView: React.FC = () => {
         width: '100px',
         sortable: true,
         renderCell: (e) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {e.reference}
           </span>
         ),
@@ -584,9 +584,9 @@ export const PosFinanceView: React.FC = () => {
         sortable: true,
         renderCell: (e) => (
           <div>
-            <div className="font-semibold t-small text-black dark:text-white truncate">{e.payee}</div>
+            <div className="font-semibold t-small text-[var(--ink)] truncate">{e.payee}</div>
             {e.notes && (
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">{e.notes}</div>
+              <div className="t-cap text-[var(--muted)] truncate">{e.notes}</div>
             )}
           </div>
         ),
@@ -597,7 +597,7 @@ export const PosFinanceView: React.FC = () => {
         width: '120px',
         sortable: true,
         renderCell: (e) => (
-          <span className="t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
+          <span className="t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--ink)]/75">
             {e.category}
           </span>
         ),
@@ -607,7 +607,7 @@ export const PosFinanceView: React.FC = () => {
         header: isAr ? 'الوسيلة' : 'Mode',
         width: '105px',
         renderCell: (e) => (
-          <span className="t-cap text-black/70 dark:text-white/75">
+          <span className="t-cap text-[var(--muted)]">
             {e.paymentMethod === 'Cash' ? 'Espèces' : e.paymentMethod}
           </span>
         ),
@@ -629,7 +629,7 @@ export const PosFinanceView: React.FC = () => {
         width: '120px',
         sortable: true,
         renderCell: (e) => (
-          <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+          <span className="t-small font-medium text-[var(--ink)]/80 truncate block">
             {resolveRecordBranch(e, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -645,7 +645,7 @@ export const PosFinanceView: React.FC = () => {
               ev.stopPropagation();
               handleDeleteExpense(e.id);
             }}
-            className="text-black/55 dark:text-white/55 hover:text-red-500 cursor-pointer p-1"
+            className="text-[var(--muted)] hover:text-red-500 cursor-pointer p-1"
             title="Delete entry"
           >
             <Trash2 size={14} />
@@ -696,7 +696,7 @@ export const PosFinanceView: React.FC = () => {
               disabled={isClosingZ}
               data-guide-action="pos-close-z"
               onClick={handleRequestCloseZReport}
-              icon={<Printer size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+              icon={<Printer size={15} className="text-[var(--brand-text)]" />}
             >
               {isAr ? 'إغلاق وإصدار تقرير Z' : isEn ? 'Close Drawer & Issue Z' : 'Clôturer & Émettre Z'}
             </AtriumButton>
@@ -745,8 +745,8 @@ export const PosFinanceView: React.FC = () => {
       <ScreenPod>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex flex-wrap items-center gap-3 t-cap tabular-nums">
-            <span className="text-black/60 dark:text-white/65">
-              Fond <strong className="text-black dark:text-white">{formatMoney(openingFloat)}</strong>
+            <span className="text-[var(--muted)]">
+              Fond <strong className="text-[var(--ink)]">{formatMoney(openingFloat)}</strong>
             </span>
             <span>+</span>
             <span className="text-emerald-600 dark:text-emerald-400">
@@ -757,7 +757,7 @@ export const PosFinanceView: React.FC = () => {
               Sorties <strong>-{formatMoney(financeTotals.totalCashPayouts)}</strong>
             </span>
             <span>=</span>
-            <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">
+            <span className="text-[var(--brand-text)] font-semibold">
               {formatMoney(financeTotals.expectedCashInDrawer)}
             </span>
             {financeTotals.tipsCollectedDzd > 0 && (
@@ -785,7 +785,7 @@ export const PosFinanceView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 t-small font-semibold text-black/65 dark:text-white/70">
+            <label className="flex items-center gap-2 t-small font-semibold text-[var(--muted)]">
               <span>{isAr ? 'الرصيد الافتتاحي:' : 'Fond initial:'}</span>
               <input
                 type="number"
@@ -796,7 +796,7 @@ export const PosFinanceView: React.FC = () => {
                   setOpeningFloatInput(e.target.value);
                   setDrawerFloatError(null);
                 }}
-                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white disabled:opacity-65 focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
+                className="w-24 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-65 focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
               />
             </label>
             {drawerFloatError && !openSession && (
@@ -804,14 +804,14 @@ export const PosFinanceView: React.FC = () => {
                 {drawerFloatError}
               </span>
             )}
-            <label className="flex items-center gap-2 t-small font-semibold text-black/65 dark:text-white/70">
+            <label className="flex items-center gap-2 t-small font-semibold text-[var(--muted)]">
               <span>{isAr ? 'المعدود فعلياً:' : 'Espèces comptées:'}</span>
               <input
                 type="number"
                 placeholder="DA réel"
                 value={actualCashInput}
                 onChange={(e) => setActualCashInput(e.target.value)}
-                className="w-28 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30"
+                className="w-28 h-8 px-2.5 t-small tabular-nums font-semibold rounded-[var(--r-ctl-sm,10px)] border-0 bg-[var(--chip)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30"
               />
             </label>
           </div>
@@ -821,20 +821,20 @@ export const PosFinanceView: React.FC = () => {
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-4 bg-white dark:bg-[#22201E] sq-elev-card space-y-2"
+            className="p-4 bg-[var(--card)] sq-elev-card space-y-2"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Banknote size={16} className="text-emerald-500" />
-                <span className="t-small font-semibold text-black/75 dark:text-white/80">
+                <span className="t-small font-semibold text-[var(--ink)]/80">
                   {isAr ? 'الدفع نقداً' : 'Règlement Espèces'}
                 </span>
               </div>
-              <span className="tabular-nums t-small font-semibold text-black/55 dark:text-white/55">
+              <span className="tabular-nums t-small font-semibold text-[var(--muted)]">
                 {financeTotals.totalGrossSales > 0 ? `${Math.round((financeTotals.cashSales / financeTotals.totalGrossSales) * 100)}%` : '0%'}
               </span>
             </div>
-            <div className="t-dialog font-semibold tabular-nums text-black dark:text-white">
+            <div className="t-dialog font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(financeTotals.cashSales)}
             </div>
           </div>
@@ -842,20 +842,20 @@ export const PosFinanceView: React.FC = () => {
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-4 bg-white dark:bg-[#22201E] sq-elev-card space-y-2"
+            className="p-4 bg-[var(--card)] sq-elev-card space-y-2"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CreditCard size={16} className="text-blue-500" />
-                <span className="t-small font-semibold text-black/75 dark:text-white/80">
+                <span className="t-small font-semibold text-[var(--ink)]/80">
                   CIB & Carte Edahabia
                 </span>
               </div>
-              <span className="tabular-nums t-small font-semibold text-black/55 dark:text-white/55">
+              <span className="tabular-nums t-small font-semibold text-[var(--muted)]">
                 {financeTotals.totalGrossSales > 0 ? `${Math.round((financeTotals.cardSales / financeTotals.totalGrossSales) * 100)}%` : '0%'}
               </span>
             </div>
-            <div className="t-dialog font-semibold tabular-nums text-black dark:text-white">
+            <div className="t-dialog font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(financeTotals.cardSales)}
             </div>
           </div>
@@ -863,20 +863,20 @@ export const PosFinanceView: React.FC = () => {
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-4 bg-white dark:bg-[#22201E] sq-elev-card space-y-2"
+            className="p-4 bg-[var(--card)] sq-elev-card space-y-2"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Coins size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                <span className="t-small font-semibold text-black/75 dark:text-white/80">
+                <Coins size={16} className="text-[var(--brand-text)]" />
+                <span className="t-small font-semibold text-[var(--ink)]/80">
                   BaridiMob & Virements
                 </span>
               </div>
-              <span className="tabular-nums t-small font-semibold text-black/55 dark:text-white/55">
+              <span className="tabular-nums t-small font-semibold text-[var(--muted)]">
                 {financeTotals.totalGrossSales > 0 ? `${Math.round((financeTotals.baridiMobSales / financeTotals.totalGrossSales) * 100)}%` : '0%'}
               </span>
             </div>
-            <div className="t-dialog font-semibold tabular-nums text-black dark:text-white">
+            <div className="t-dialog font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(financeTotals.baridiMobSales)}
             </div>
           </div>
@@ -1054,7 +1054,7 @@ export const PosFinanceView: React.FC = () => {
         title={inspectingExpense?.payee || ''}
         subtitle={inspectingExpense ? `${inspectingExpense.reference} · ${new Date(inspectingExpense.createdAt).toLocaleString()}` : undefined}
         avatarText={inspectingExpense ? getInitials2(inspectingExpense.payee) : 'DP'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={inspectingExpense ? resolveRecordBranch(inspectingExpense, branchesById, currentBranch, language).name : undefined}
         statusLabel={inspectingExpense?.category}
         statusClassName={MEMBER_PILL_DANGER}
@@ -1241,10 +1241,10 @@ export const PosFinanceView: React.FC = () => {
       {posZReports.length > 0 && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'أرشيف تقارير Z وإعادة الطباعة' : isEn ? 'Z-Report Archive & Reprints' : 'Archive Rapports Z & Réimpressions'}
             </h3>
-            <span className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {posZReports.length} {isAr ? 'تقارير' : 'rapports'}
             </span>
           </div>
@@ -1256,10 +1256,10 @@ export const PosFinanceView: React.FC = () => {
                   key={rep.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-3.5 bg-white dark:bg-[#22201E] space-y-2 t-cap"
+                  className="p-3.5 bg-[var(--card)] space-y-2 t-cap"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold tabular-nums text-black dark:text-white">
+                    <span className="font-semibold tabular-nums text-[var(--ink)]">
                       {rep.zNumber || rep.localCloseRef}
                     </span>
                     <span
@@ -1278,12 +1278,12 @@ export const PosFinanceView: React.FC = () => {
                         : isAr ? 'معتمد' : isEn ? 'Finalized' : 'Définitif'}
                     </span>
                   </div>
-                  <div className="text-black/62 dark:text-white/65 tabular-nums">
+                  <div className="text-[var(--muted)] tabular-nums">
                     {new Date(rep.closedAt).toLocaleString()} · {rep.closedByName || 'Cashier'}
                   </div>
-                  <div className="flex items-center justify-between tabular-nums font-semibold text-black dark:text-white">
+                  <div className="flex items-center justify-between tabular-nums font-semibold text-[var(--ink)]">
                     <span>{formatMoney(centimesToDzd(rep.actualCashCentimes))}</span>
-                    <span className="text-black/55 dark:text-white/55">
+                    <span className="text-[var(--muted)]">
                       {rep.reprintedCount > 0 ? `×${rep.reprintedCount}` : ''}
                     </span>
                   </div>

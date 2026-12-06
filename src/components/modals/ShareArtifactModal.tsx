@@ -156,19 +156,19 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-[580px] rounded-2xl bg-[var(--atr-card,#fff)] dark:bg-[#22201E] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/[0.07] dark:border-white/[0.08]">
+      <div className="w-full max-w-[580px] rounded-2xl bg-[var(--atr-pop)] border border-[var(--line)] shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--line)]">
           <div className="min-w-0">
-            <h2 className="t-h3 text-[var(--text-1)] dark:text-white truncate">{title}</h2>
+            <h2 className="t-h3 text-[var(--ink)] truncate">{title}</h2>
             {subtitle && (
-              <p className="t-small text-[var(--text-2)] dark:text-white/60 truncate">{subtitle}</p>
+              <p className="t-small text-[var(--muted)] truncate">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text-2)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -176,24 +176,24 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
 
         <div className="p-5 space-y-4">
           <div className={displayQr ? 'grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-3 items-start' : ''}>
-            <div className="rounded-xl bg-[#F7F3EE] dark:bg-[#191715] border border-black/[0.08] dark:border-white/[0.08] p-4 max-h-52 overflow-y-auto">
+            <div className="rounded-xl bg-[var(--panel)] border border-[var(--line)] p-4 max-h-52 overflow-y-auto">
               <pre
-                className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--text-1)] dark:text-white/90 m-0 break-all"
+                className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--ink)] m-0 break-all"
                 dir={isRtl ? 'rtl' : 'ltr'}
               >
                 {combinedShareText}
               </pre>
             </div>
             {displayQr && (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-black/[0.08] bg-white p-2.5 shrink-0">
+              <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--line)] bg-white p-2.5 shrink-0">
                 <IsoQrSvg value={displayQr} className="w-28 h-28" />
-                <span className="text-[10px] font-mono text-stone-500 mt-1">AUTO-ID QR</span>
+                <span className="text-[10px] font-mono text-stone-600 mt-1">AUTO-ID QR</span>
               </div>
             )}
           </div>
 
           {shareNote && (
-            <p className="text-xs text-[#096b40] dark:text-[#5BE3A3]">{shareNote}</p>
+            <p className="text-xs text-[var(--ok-fg)]">{shareNote}</p>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -253,14 +253,14 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#25D366]/12 text-[#0b6e35] dark:text-[#6ee7a8] text-xs font-semibold hover:bg-[#25D366]/20 transition-colors"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--ok-bg)] text-[var(--ok-fg)] text-xs font-semibold hover:opacity-90 transition-opacity"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>WhatsApp</span>
               </a>
               <a
                 href={mailHref}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] text-[var(--text-1)] dark:text-white text-xs font-semibold hover:bg-black/[0.1] transition-colors"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--chip)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--hover)] transition-colors"
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>Email</span>

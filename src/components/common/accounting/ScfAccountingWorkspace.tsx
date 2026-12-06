@@ -304,20 +304,20 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       <div
         data-sq="card"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4"
+        className="bg-[var(--card)] p-4 sm:p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <Scale size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <Scale size={20} className="text-[var(--brand-text)]" />
             <div>
-              <h2 className={compactHeader ? 't-label font-semibold text-black dark:text-white' : 't-card font-semibold text-black dark:text-white'}>
+              <h2 className={compactHeader ? 't-label font-semibold text-[var(--ink)]' : 't-card font-semibold text-[var(--ink)]'}>
                 {isAr
                   ? 'المحاسبة العامة المزدوجة (SCF 07-11)'
                   : isEn
                     ? 'Shared SCF Accounting Engine (Loi 07-11)'
                     : 'Comptabilité Générale Partagée SCF (Loi 07-11)'}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? 'الترحيل التلقائي، ميزان المراجعة، المطابقة البنكية ومساعدة G50'
                   : isEn
@@ -331,7 +331,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => openSettingsTab('business_fiscal', 'fiscal_closure', 'fiscal_closure')}
-                className="px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] t-cap text-black/70 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer tabular-nums"
+                className="px-2.5 py-1 rounded-lg border border-[var(--line)] t-cap text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer tabular-nums"
               >
                 {isAr ? 'السنة المالية:' : isEn ? 'Fiscal Year:' : 'Exercice :'} {String(fiscalCalendar.fiscalStartDay || 1).padStart(2, '0')}/{String(fiscalCalendar.fiscalStartMonth || 1).padStart(2, '0')}
                 {fiscalCalendar.hardClosedUntil ? ` · 🔒 ${fiscalCalendar.hardClosedUntil}` : fiscalCalendar.softClosedUntil ? ` · ⚠ ${fiscalCalendar.softClosedUntil}` : ''}
@@ -341,7 +341,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setVerticalScope((v) => (v === 'vertical' ? 'all' : 'vertical'))}
-                className="px-3 py-1.5 rounded-lg border border-[var(--atr-divider)] t-cap font-medium text-black dark:text-white hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[var(--line)] t-cap font-medium text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 {verticalScope === 'vertical'
                   ? isAr ? 'عرض كل النشاطات' : isEn ? 'Show All Verticals' : 'Tout le cabinet / société'
@@ -361,22 +361,22 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
         </div>
 
         {/* Unified 4-metric strip (flat grid with hairline dividers) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border border-[var(--atr-divider)] rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-[var(--atr-divider)] tabular-nums">
+        <div className="grid grid-cols-2 lg:grid-cols-4 border border-[var(--line)] rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)] tabular-nums">
           <div className="p-3">
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {isAr ? 'القيود المرحّلة' : isEn ? 'Posted Entries' : 'Écritures comptables'}
             </div>
-            <div className="t-card font-semibold text-black dark:text-white mt-0.5">
+            <div className="t-card font-semibold text-[var(--ink)] mt-0.5">
               {scopedEntries.length}
             </div>
           </div>
           <div className="p-3">
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {isAr ? 'توازن القيد المزدوج' : isEn ? 'Double-Entry Balance' : 'Équilibre Partie Double'}
             </div>
-            <div className="t-card font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5 flex items-center gap-1.5">
+            <div className="t-card font-semibold text-[var(--ok-fg)] mt-0.5 flex items-center gap-1.5">
               <span>{formatMoney(centimesToDzd(ledgerTotals.debit), language)}</span>
-              <span className="t-cap font-mono text-emerald-600 dark:text-emerald-300">
+              <span className="t-cap font-mono text-[var(--ok-fg)]">
                 {ledgerTotals.balanced ? 'Δ=0' : 'Δ≠0'}
               </span>
             </div>
@@ -384,16 +384,16 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('queue')}
-            className="p-3 text-start hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
+            className="p-3 text-start hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {isAr ? 'قيود قيد الانتظار' : isEn ? 'Unposted Queue' : 'File d’attente SCF'}
             </div>
             <div
               className={`t-card font-semibold mt-0.5 flex items-center gap-1.5 ${
                 pendingFailuresCount > 0
                   ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-black dark:text-white'
+                  : 'text-[var(--ink)]'
               }`}
             >
               {pendingFailuresCount > 0 && <AlertTriangle size={16} />}
@@ -401,10 +401,10 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
             </div>
           </button>
           <div className="p-3">
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {isAr ? 'الفترات المغلقة' : isEn ? 'Closed Periods' : 'Périodes clôturées'}
             </div>
-            <div className="t-card font-semibold text-black dark:text-white mt-0.5">
+            <div className="t-card font-semibold text-[var(--ink)] mt-0.5">
               {closedPeriodsCount}
             </div>
           </div>
@@ -430,7 +430,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
       >
       {/* TAB 1: JOURNAL */}
       {displayTab === 'journal' && (
-        <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+        <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div className="sm:col-span-2">
               <LabelInput
@@ -476,12 +476,12 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
           </div>
 
           {filteredEntries.length === 0 ? (
-            <div className="py-10 text-center space-y-2 border border-dashed border-[var(--atr-divider)] rounded-xl">
-              <BookOpen size={24} className="mx-auto text-black/35 dark:text-white/35" />
-              <p className="t-small font-medium text-black dark:text-white">
+            <div className="py-10 text-center space-y-2 border border-dashed border-[var(--line)] rounded-xl">
+              <BookOpen size={24} className="mx-auto text-[var(--muted)]" />
+              <p className="t-small font-medium text-[var(--ink)]">
                 {isAr ? 'لا توجد قيود مسجلة بعد' : isEn ? 'No SCF entries recorded yet' : 'Aucune écriture SCF enregistrée'}
               </p>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? 'تصدر الفواتير أو المدفوعات تلقائياً قيوداً هنا، أو أضف قيداً يدوياً.'
                   : isEn
@@ -490,28 +490,28 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-[var(--atr-divider)] border border-[var(--atr-divider)] rounded-xl overflow-hidden">
+            <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
               {filteredEntries.map((entry) => {
                 const isExpanded = expandedEntryId === entry.id;
                 return (
-                  <div key={entry.id} className="atr-cv-auto bg-white dark:bg-[#262422]">
+                  <div key={entry.id} className="atr-cv-auto bg-[var(--card)]">
                     <div
                       onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
-                      className="p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer"
+                      className="p-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[var(--hover)] cursor-pointer"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                          <span className="font-mono t-small font-semibold text-[var(--brand-text)]">
                             {entry.entryNumber}
                           </span>
-                          <span className="font-mono t-cap px-1.5 py-0.5 rounded bg-[#F3EDE7] dark:bg-[#1E1C1A] text-black/80 dark:text-white/80">
+                          <span className="font-mono t-cap px-1.5 py-0.5 rounded bg-[var(--chip)] text-[var(--ink)]">
                             {entry.journalCode}
                           </span>
-                          <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+                          <span className="t-cap tabular-nums text-[var(--muted)]">
                             {entry.entryDate} · {entry.pieceRef}
                           </span>
                           {entry.currency !== 'DZD' && (
-                            <span className="font-mono t-cap text-blue-700 dark:text-blue-300">
+                            <span className="font-mono t-cap text-[var(--brand-text)]">
                               [{entry.currency} @ {entry.fxRate}]
                             </span>
                           )}
@@ -521,12 +521,12 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="t-small font-medium text-black dark:text-white truncate">
+                        <div className="t-small font-medium text-[var(--ink)] truncate">
                           {entry.libelle}
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                        <span className="t-small font-semibold text-black dark:text-white">
+                        <span className="t-small font-semibold text-[var(--ink)]">
                           {formatMoney(centimesToDzd(entry.totalDebitCentimes), language)}
                         </span>
                         {entry.status === 'posted' && entry.sourceEventType !== 'reversal' && (
@@ -549,8 +549,8 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                     </div>
 
                     {(isExpanded || filteredEntries.length <= 8) && (
-                      <div className="px-3.5 pb-3 pt-1 bg-[#FAF8F5] dark:bg-[#1F1D1B] border-t border-[var(--atr-divider)]">
-                        <div className="grid grid-cols-12 gap-2 t-cap font-semibold text-black/55 dark:text-white/55 pb-1">
+                      <div className="px-3.5 pb-3 pt-1 bg-[var(--panel)] border-t border-[var(--line)]">
+                        <div className="grid grid-cols-12 gap-2 t-cap font-semibold text-[var(--muted)] pb-1">
                           <span className="col-span-2 font-mono">Compte</span>
                           <span className="col-span-6">Intitulé / Tiers</span>
                           <span className="col-span-2 text-end">Débit</span>
@@ -559,21 +559,21 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                         {entry.lines.map((l) => (
                           <div
                             key={l.id}
-                            className="grid grid-cols-12 gap-2 t-cap py-1 border-t border-[var(--atr-divider)]/60 tabular-nums"
+                            className="grid grid-cols-12 gap-2 t-cap py-1 border-t border-[var(--line)] tabular-nums"
                           >
-                            <span className="col-span-2 font-mono font-semibold text-black dark:text-white">
+                            <span className="col-span-2 font-mono font-semibold text-[var(--ink)]">
                               {l.accountCode}
                             </span>
-                            <span className="col-span-6 text-black/80 dark:text-white/80 truncate">
+                            <span className="col-span-6 text-[var(--ink)] truncate">
                               {l.accountLabel}
                               {l.partyName ? ` · ${l.partyName}` : ''}
                             </span>
-                            <span className="col-span-2 text-end font-medium text-black dark:text-white">
+                            <span className="col-span-2 text-end font-medium text-[var(--ink)]">
                               {l.debitCentimes > 0
                                 ? formatMoney(centimesToDzd(l.debitCentimes), language)
                                 : '—'}
                             </span>
-                            <span className="col-span-2 text-end font-medium text-black dark:text-white">
+                            <span className="col-span-2 text-end font-medium text-[var(--ink)]">
                               {l.creditCentimes > 0
                                 ? formatMoney(centimesToDzd(l.creditCentimes), language)
                                 : '—'}
@@ -581,7 +581,7 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                           </div>
                         ))}
                         {isExpanded && (
-                          <div className="pt-2.5 mt-2 border-t border-[var(--atr-divider)]">
+                          <div className="pt-2.5 mt-2 border-t border-[var(--line)]">
                             <EntityAttachmentsPod
                               entityType="scf_entry"
                               entityId={entry.id}
@@ -638,23 +638,23 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="w-full bg-white dark:bg-[#262422] p-5 space-y-4 [--sq-stroke:var(--sq-stroke-pop)]"
+            className="w-full bg-[var(--atr-pop)] text-[var(--ink)] p-5 space-y-4 [--sq-stroke:var(--sq-stroke-pop)]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-2.5">
-              <span className="t-label font-semibold text-black dark:text-white">
+            <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
+              <span className="t-label font-semibold text-[var(--ink)]">
                 {isAr ? 'تأكيد عكس القيد' : isEn ? 'Confirm Reversal' : 'Contre-passation d’écriture'}
               </span>
               <button
                 type="button"
                 onClick={() => setReversalTarget(null)}
-                className="p-1 text-black/50 dark:text-white/50 cursor-pointer"
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Fermer"
               >
                 <X size={16} />
               </button>
             </div>
-            <p className="t-cap text-black/75 dark:text-white/75">
-              <span className="font-mono font-semibold">{reversalTarget.entryNumber}</span> ·{' '}
+            <p className="t-cap text-[var(--muted)]">
+              <span className="font-mono font-semibold text-[var(--ink)]">{reversalTarget.entryNumber}</span> ·{' '}
               {reversalTarget.libelle}
             </p>
             <form onSubmit={handleConfirmReversal} className="space-y-3">

@@ -226,37 +226,37 @@ const RFM_BADGE_MAP: Record<string, { labelFr: string; labelEn: string; labelAr:
     labelFr: 'Champion',
     labelEn: 'Champion',
     labelAr: 'ممتاز',
-    cls: 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]',
+    cls: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   },
   loyal: {
     labelFr: 'Fidèle',
     labelEn: 'Loyal',
     labelAr: 'وفي',
-    cls: 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]',
+    cls: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   },
   promising: {
     labelFr: 'Prometteur',
     labelEn: 'Promising',
     labelAr: 'واعد',
-    cls: 'bg-[#E0F2FE] text-[#0369A1] dark:bg-[#172A3A] dark:text-[#7DD3FC]',
+    cls: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
   },
   new: {
     labelFr: 'Nouveau',
     labelEn: 'New',
     labelAr: 'جديد',
-    cls: 'bg-[#F3EDE7] text-black/75 dark:bg-[#2B2825] dark:text-white/80',
+    cls: 'bg-[var(--chip)] text-[var(--ink)]',
   },
   at_risk: {
     labelFr: 'À relancer',
     labelEn: 'At Risk',
     labelAr: 'يحتاج متابعة',
-    cls: 'bg-[#FCEFD2] text-[#8A5A06] dark:bg-[#3A2E14] dark:text-[#FFD166]',
+    cls: 'bg-[var(--tip-bg)] text-[var(--tip-fg)]',
   },
   dormant: {
     labelFr: 'Dormant',
     labelEn: 'Dormant',
     labelAr: 'خامل',
-    cls: 'bg-[#FDE4DF] text-[#B8321C] dark:bg-[#3D1E1A] dark:text-[#FF8D7A]',
+    cls: 'bg-rose-500/12 text-[var(--atr-danger)]',
   },
 };
 
@@ -1152,7 +1152,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
       {
         id: 'delete',
         label: L('Delete', 'Supprimer', 'حذف'),
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => void deleteClientRecord(client),
       },
     ],
@@ -1741,8 +1741,8 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 data-sq-border="solid"
                 className={`px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#1D1A18] dark:bg-white text-white dark:text-[#1D1A18] [--sq-stroke:transparent]'
-                    : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825]'
+                    ? 'bg-[var(--hero)] text-[var(--hero-t)] [--sq-stroke:transparent]'
+                    : 'bg-[var(--panel)] text-[var(--muted)] hover:bg-[var(--hover)]'
                 }`}
               >
                 {preset.label}
@@ -1755,7 +1755,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               key={sv.id}
               data-sq="ctl-sm"
               data-sq-border="solid"
-              className="inline-flex items-center gap-1 bg-[#FAF6F1] dark:bg-[#262422] px-2.5 py-1 text-[11px] font-semibold text-black/80 dark:text-white/85"
+              className="inline-flex items-center gap-1 bg-[var(--chip)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)]"
             >
               <button
                 type="button"
@@ -1773,7 +1773,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 type="button"
                 onClick={() => handleDeleteSmartView(sv.id)}
                 aria-label={L('Remove view', 'Supprimer vue', 'حذف العرض')}
-                className="text-black/45 dark:text-white/45 hover:text-red-500 cursor-pointer"
+                className="text-[var(--muted)] hover:text-[var(--atr-danger)] cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -1788,18 +1788,18 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                   value={saveViewName}
                   onChange={(e) => setSaveViewName(e.target.value)}
                   placeholder={L('View name...', 'Nom de vue...', 'اسم العرض...')}
-                  className="h-7 px-2 text-xs rounded-[var(--r-ctl-sm,10px)] border border-black/15 dark:border-white/15 bg-white dark:bg-[#191715] text-black dark:text-white focus:outline-none"
+                  className="h-7 px-2 text-xs rounded-[var(--r-ctl-sm,10px)] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="h-7 px-2.5 text-[11px] font-semibold rounded-[var(--r-ctl-sm,10px)] bg-[var(--brand-fill,#C9461F)] text-white cursor-pointer"
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-[var(--r-ctl-sm,10px)] bg-[var(--pri)] text-[var(--on-pri)] cursor-pointer"
                 >
                   {L('Save', 'OK', 'حفظ')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsSaveViewOpen(false)}
-                  className="h-7 px-1.5 text-xs text-black/55 dark:text-white/55 cursor-pointer"
+                  className="h-7 px-1.5 text-xs text-[var(--muted)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1808,7 +1808,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               <button
                 type="button"
                 onClick={() => setIsSaveViewOpen(true)}
-                className="px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                className="px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline cursor-pointer"
               >
                 + {L('Save View', 'Sauver Vue', 'حفظ العرض')}
               </button>
@@ -1820,7 +1820,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               onClick={() => handleOpenBadgeSheet(filteredClients.slice(0, 8))}
               data-sq="ctl-sm"
               data-sq-border="solid"
-              className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-[#F5F1EC] dark:bg-[#22201E] text-black/75 dark:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+              className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <Printer className="w-3 h-3" />
               {L('Print CR80 Sheet', 'Planche Badges CR80', 'طباعة بطاقات CR80')}
@@ -1840,7 +1840,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           }
         >
         {isLoading && clients.length === 0 ? (
-          <div className="py-12 text-center t-small text-black/60 dark:text-white/60">
+          <div className="py-12 text-center t-small text-[var(--muted)]">
             {L('Loading client directory...', 'Chargement du répertoire clients...', 'جاري تحميل قائمة العملاء...')}
           </div>
         ) : (
@@ -2227,18 +2227,18 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           onSubmit={handleSaveForm}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2.5">
               <span
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-[#d4522f]/12 text-[#ab391a] dark:text-[#FF8D7A] grid place-items-center"
+                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center"
               >
                 <Users className="w-4 h-4" />
               </span>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {editingClient
                   ? `${L('Edit', 'Modifier', 'تعديل')} ${singularLabel}`
                   : `${L('New', 'Nouveau', 'جديد')} ${singularLabel}`}
@@ -2247,7 +2247,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="w-8 h-8 rounded-full grid place-items-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] cursor-pointer"
               aria-label={L('Close', 'Fermer', 'إغلاق')}
             >
               <X className="w-4 h-4" />
@@ -2546,22 +2546,22 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           onSubmit={handleSendBulkCampaign}
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2.5">
               <span
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-[#d4522f]/12 text-[#ab391a] dark:text-[#FF8D7A] grid place-items-center"
+                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center"
               >
                 <Send className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="t-card font-semibold text-black dark:text-white">
+                <h3 className="t-card font-semibold text-[var(--ink)]">
                   {L('Bulk Omnichannel Campaign', 'Campagne Omnicanale Groupée', 'حملة تواصل جماعية')}
                 </h3>
-                <p className="t-cap text-black/60 dark:text-white/60">
+                <p className="t-cap text-[var(--muted)]">
                   {bulkSelectedClients.length} {pluralLabel.toLowerCase()}
                 </p>
               </div>
@@ -2569,7 +2569,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
             <button
               type="button"
               onClick={() => setBulkCampaignOpen(false)}
-              className="w-8 h-8 rounded-full grid place-items-center hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center hover:bg-[var(--hover)] cursor-pointer"
               aria-label={L('Close', 'Fermer', 'إغلاق')}
             >
               <X className="w-4 h-4" />
@@ -2648,9 +2648,9 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap flex flex-wrap items-center justify-between gap-2"
+            className="p-3 bg-[var(--panel)] t-cap flex flex-wrap items-center justify-between gap-2"
           >
-            <span className="text-black/75 dark:text-white/80">
+            <span className="text-[var(--ink)]">
               {L('Eligible contacts', 'Contacts joignables', 'جهات الاتصال المتوفرة')}:{' '}
               <strong className="tabular-nums">
                 {
@@ -2661,7 +2661,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                 / {bulkSelectedClients.length}
               </strong>
             </span>
-            <span className="text-black/55 dark:text-white/55">
+            <span className="text-[var(--muted)]">
               {L('Dispatched via CRM provider / queue', 'Routage via fournisseur CRM / file', 'إرسال عبر مزود CRM')}
             </span>
           </div>

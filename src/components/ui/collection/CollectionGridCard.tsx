@@ -71,7 +71,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       id: 'fan-edit',
       tooltip: 'Edit',
       icon: <Pencil className="w-3.5 h-3.5" />,
-      iconColor: '#d4522f',
+      iconColor: 'var(--pri)',
       onClick: (e) => {
         e.stopPropagation();
         onEdit?.();
@@ -81,7 +81,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       id: 'fan-pay',
       tooltip: 'Pay',
       icon: <DollarSign className="w-3.5 h-3.5" />,
-      iconColor: '#d4522f',
+      iconColor: 'var(--pri)',
       onClick: (e) => {
         e.stopPropagation();
         onPay?.();
@@ -107,7 +107,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       icon: (
         <Pin
           className={`w-3.5 h-3.5 ${
-            isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-black/62 dark:text-white/65'
+            isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[var(--muted)]'
           }`}
         />
       ),
@@ -143,7 +143,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       <div
         onClick={onCardClick}
         className={`relative w-[260px] p-6 sq-elev-card sq-elev-card-hover flex flex-col items-center justify-center text-center cursor-pointer ${
-          isSelected ? 'text-white' : ''
+          isSelected ? 'text-[var(--on-pri)]' : ''
         }`}
       >
         {/* Squircle card surface (background/stroke) so corner-fan buttons outside card bounds are never clipped */}
@@ -153,12 +153,12 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
           data-sq-border={isSelected ? 'none' : 'solid'}
           className={`absolute inset-0 z-0 pointer-events-none transition-colors duration-200 ${
             isSelected
-              ? 'bg-gradient-to-br from-[#d4522f] to-[#a8583c]'
+              ? 'bg-gradient-to-br from-[var(--pri)] to-[var(--pri-h)]'
               : isHovered
-              ? 'bg-[#FCF9F6] dark:bg-[#282523]'
+              ? 'bg-[var(--hover)]'
               : isPinned
-              ? 'bg-white dark:bg-[#22201E] [--sq-stroke:rgba(245,158,11,0.5)]'
-              : 'bg-white dark:bg-[#22201E]'
+              ? 'bg-[var(--card)] [--sq-stroke:rgba(245,158,11,0.5)]'
+              : 'bg-[var(--card)]'
           }`}
         />
 
@@ -192,10 +192,10 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
                     : 'cubic-bezier(0.4, 0, 1, 1)',
                   transitionDelay: `${delay}ms`,
                 }}
-                className={`absolute -top-4 -right-4 w-9 h-9 rounded-full bg-white dark:bg-[#2B2825] border-0 shadow-[0_4px_14px_rgba(23,19,15,0.1)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center transition-transform hover:scale-115 active:scale-95 cursor-pointer z-50 ${
+                className={`absolute -top-4 -right-4 w-9 h-9 rounded-full bg-[var(--card)] border-0 shadow-[0_4px_14px_rgba(23,19,15,0.1)] dark:shadow-[0_6px_16px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center transition-transform hover:scale-115 active:scale-95 cursor-pointer z-50 ${
                   btn.isSpecialDelete
-                    ? 'hover:bg-red-50 dark:hover:bg-red-950/40'
-                    : 'hover:bg-[#F3EDE7] dark:hover:bg-[#3A3632]'
+                    ? 'hover:bg-red-500/10'
+                    : 'hover:bg-[var(--hover)]'
                 }`}
               >
                 {btn.icon}

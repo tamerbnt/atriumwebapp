@@ -25,26 +25,25 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
     <div
       data-sq="card"
       data-sq-border="solid"
-      data-surface="dark"
-      className={`flex-1 sq-elev-card bg-gradient-to-br from-[#2B1F19] via-[#1F1713] to-[#161210] p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-white relative overflow-hidden flex flex-col justify-between group/kiosk ${className}`}
+      className={`flex-1 sq-elev-card bg-[var(--kiosk-bg)] p-[var(--card-pad,20px)] card-opt border border-[var(--kiosk-bdr)] [--sq-stroke:var(--kiosk-bdr)] text-[var(--kiosk-ink)] relative overflow-hidden flex flex-col justify-between group/kiosk ${className}`}
       data-testid={`home-kiosk-${config.id}`}
     >
-      {/* Subtle architectural sparkline backdrop in Lavender + Terracotta */}
+      {/* Subtle architectural sparkline backdrop in palette accent tokens */}
       <div
         aria-hidden="true"
-        className="absolute -right-4 -bottom-4 opacity-35 group-hover/kiosk:opacity-55 transition-opacity pointer-events-none"
+        className="absolute -right-4 -bottom-4 opacity-30 group-hover/kiosk:opacity-50 transition-opacity pointer-events-none"
       >
         <svg width="160" height="84" viewBox="0 0 140 80" fill="none">
           <path
             d="M8 58 L38 40 L68 48 L98 20 L132 25"
-            stroke="#FB923C"
+            stroke="var(--pri)"
             strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
           <path
             d="M12 66 L44 52 L74 58 L106 32 L134 36"
-            stroke="#A78BFA"
+            stroke="var(--bar)"
             strokeWidth="1.75"
             strokeOpacity="0.65"
             strokeLinecap="round"
@@ -59,52 +58,52 @@ export const HomeKioskCard: React.FC<HomeKioskCardProps> = ({
             <span
               data-sq="tile"
               data-sq-border="solid"
-              className="relative w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-gradient-to-br from-[#FB923C]/20 to-[#A78BFA]/20 border-0 [--sq-stroke:var(--sq-css-ctl)] text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center shrink-0"
+              className="relative w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--kiosk-chip-bg)] border border-[var(--kiosk-chip-bdr)] [--sq-stroke:var(--kiosk-chip-bdr)] text-[var(--kiosk-pill-fg)] flex items-center justify-center shrink-0"
             >
               {config.icon}
             </span>
             <div className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
-              <span className="t-small text-[#C4B5FD] block truncate">
+              <span className="t-small text-[var(--kiosk-pill-fg)] block truncate">
                 {config.eyebrow}
               </span>
-              <h3 className="t-pod text-white truncate">
+              <h3 className="t-pod text-[var(--kiosk-ink)] truncate">
                 {config.title}
               </h3>
-              <p className="t-cap text-[var(--text-dark-2,#A99E92)] line-clamp-2">
+              <p className="t-cap text-[var(--kiosk-mut)] line-clamp-2">
                 {config.subtitle}
               </p>
             </div>
           </div>
 
           <div className="text-end shrink-0 flex flex-col gap-[var(--title-cap-gap,2px)]">
-            <span className="t-kpi-m text-[var(--brand-on-dark,#FF8F63)] tabular-nums block">
+            <span className="t-kpi-m text-[var(--kiosk-pill-fg)] tabular-nums block">
               {config.metricValue}
             </span>
-            <span className="t-cap text-[var(--text-dark-2,#A99E92)] block whitespace-nowrap">
+            <span className="t-cap text-[var(--kiosk-dim)] block whitespace-nowrap">
               {config.metricLabel}
             </span>
           </div>
         </div>
 
         {config.items.length > 0 && (
-          <ul className="divide-y divide-white/[0.09] border-t border-b border-white/[0.09]">
+          <ul className="divide-y divide-[var(--kiosk-bdr)] border-t border-b border-[var(--kiosk-bdr)]">
             {config.items.slice(0, 3).map((item) => (
               <li
                 key={item.id}
                 className="py-[var(--s2,8px)] flex items-center justify-between gap-[var(--s3,12px)]"
               >
                 <div className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
-                  <span className="t-label text-white truncate block">
+                  <span className="t-label text-[var(--kiosk-ink)] truncate block">
                     {item.primary}
                   </span>
                   {item.secondary && (
-                    <span className="t-cap text-[var(--text-dark-2,#A99E92)] truncate block tabular-nums">
+                    <span className="t-cap text-[var(--kiosk-mut)] truncate block tabular-nums">
                       {item.secondary}
                     </span>
                   )}
                 </div>
                 {item.trailing && (
-                  <span className="t-label font-semibold text-[var(--brand-on-dark,#FF8F63)] tabular-nums whitespace-nowrap shrink-0">
+                  <span className="t-label font-semibold text-[var(--kiosk-pill-fg)] tabular-nums whitespace-nowrap shrink-0">
                     {item.trailing}
                   </span>
                 )}

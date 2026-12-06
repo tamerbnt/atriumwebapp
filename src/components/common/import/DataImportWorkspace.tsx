@@ -295,23 +295,22 @@ export const DataImportWorkspace: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
+                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
               >
                 <FileSpreadsheet size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {t('phase2_import_title', language)}
                 </h3>
-                <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {t('phase2_import_subtitle', language)}
                 </p>
               </div>
@@ -348,89 +347,89 @@ export const DataImportWorkspace: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-            <h4 className="t-card text-[var(--text-1)] dark:text-white">
+            <h4 className="t-card text-[var(--ink)]">
               {t('phase2_import_step_1', language)}
             </h4>
-            <span className="t-cap text-[var(--text-2)] tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {L('Existing records:', 'Enregistrements existants :', 'السجلات الحالية:')}{' '}
-              <strong className="text-[var(--text-1)] dark:text-white">{existingItems.length}</strong>
+              <strong className="text-[var(--ink)]">{existingItems.length}</strong>
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--card-gap,12px)]">
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-entity-select" className="t-cap font-semibold text-[var(--text-2)]">
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
+              <label htmlFor="import-entity-select" className="t-cap font-semibold text-[var(--muted)]">
                 {t('phase2_import_entity_label', language)}
               </label>
               <select
                 id="import-entity-select"
                 value={entityType}
                 onChange={(e) => handleEntityChange(e.target.value as ImportEntityType)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
               >
                 {ENTITY_ORDER.map((et) => (
-                  <option key={et} value={et} className="bg-white dark:bg-[#22201E]">
+                  <option key={et} value={et} className="bg-[var(--card)] text-[var(--ink)]">
                     {getEntityLabel(et)}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-encoding-select" className="t-cap font-semibold text-[var(--text-2)]">
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
+              <label htmlFor="import-encoding-select" className="t-cap font-semibold text-[var(--muted)]">
                 {t('phase2_import_encoding_label', language)}
               </label>
               <select
                 id="import-encoding-select"
                 value={encoding}
                 onChange={(e) => handleEncodingChange(e.target.value as ImportEncoding)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
               >
-                <option value="auto" className="bg-white dark:bg-[#22201E]">Auto (UTF-8 / Win-1256 / Latin1)</option>
-                <option value="utf-8" className="bg-white dark:bg-[#22201E]">UTF-8</option>
-                <option value="utf-16le" className="bg-white dark:bg-[#22201E]">UTF-16LE (Excel Unicode)</option>
-                <option value="windows-1256" className="bg-white dark:bg-[#22201E]">Windows-1256 (Arabic)</option>
-                <option value="iso-8859-1" className="bg-white dark:bg-[#22201E]">ISO-8859-1 (French Latin)</option>
+                <option value="auto" className="bg-[var(--card)] text-[var(--ink)]">Auto (UTF-8 / Win-1256 / Latin1)</option>
+                <option value="utf-8" className="bg-[var(--card)] text-[var(--ink)]">UTF-8</option>
+                <option value="utf-16le" className="bg-[var(--card)] text-[var(--ink)]">UTF-16LE (Excel Unicode)</option>
+                <option value="windows-1256" className="bg-[var(--card)] text-[var(--ink)]">Windows-1256 (Arabic)</option>
+                <option value="iso-8859-1" className="bg-[var(--card)] text-[var(--ink)]">ISO-8859-1 (French Latin)</option>
               </select>
             </div>
 
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-delimiter-select" className="t-cap font-semibold text-[var(--text-2)]">
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
+              <label htmlFor="import-delimiter-select" className="t-cap font-semibold text-[var(--muted)]">
                 {t('phase2_import_delimiter_label', language)}
               </label>
               <select
                 id="import-delimiter-select"
                 value={delimiter}
                 onChange={(e) => handleDelimiterChange(e.target.value as ImportDelimiter)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
               >
-                <option value="auto" className="bg-white dark:bg-[#22201E]">Auto (, / ; / Tab)</option>
-                <option value=";" className="bg-white dark:bg-[#22201E]">Semicolon (;)</option>
-                <option value="," className="bg-white dark:bg-[#22201E]">Comma (,)</option>
-                <option value={'\t'} className="bg-white dark:bg-[#22201E]">Tab (\t)</option>
+                <option value="auto" className="bg-[var(--card)] text-[var(--ink)]">Auto (, / ; / Tab)</option>
+                <option value=";" className="bg-[var(--card)] text-[var(--ink)]">Semicolon (;)</option>
+                <option value="," className="bg-[var(--card)] text-[var(--ink)]">Comma (,)</option>
+                <option value={'\t'} className="bg-[var(--card)] text-[var(--ink)]">Tab (\t)</option>
               </select>
             </div>
 
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]">
-              <label htmlFor="import-dup-policy-select" className="t-cap font-semibold text-[var(--text-2)]">
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
+              <label htmlFor="import-dup-policy-select" className="t-cap font-semibold text-[var(--muted)]">
                 {t('phase2_import_dup_policy_label', language)}
               </label>
               <select
                 id="import-dup-policy-select"
                 value={duplicatePolicy}
                 onChange={(e) => setDuplicatePolicy(e.target.value as ImportDuplicatePolicy)}
-                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
               >
-                <option value="skip" className="bg-white dark:bg-[#22201E]">
+                <option value="skip" className="bg-[var(--card)] text-[var(--ink)]">
                   {L('Skip duplicates', 'Ignorer doublons', 'تخطي المكرر')}
                 </option>
-                <option value="update" className="bg-white dark:bg-[#22201E]">
+                <option value="update" className="bg-[var(--card)] text-[var(--ink)]">
                   {L('Update matching records', 'Mettre à jour', 'تحديث السجلات المطابقة')}
                 </option>
-                <option value="merge" className="bg-white dark:bg-[#22201E]">
+                <option value="merge" className="bg-[var(--card)] text-[var(--ink)]">
                   {L('Merge non-empty fields', 'Fusionner champs', 'دمج الحقول غير الفارغة')}
                 </option>
               </select>
@@ -440,20 +439,20 @@ export const DataImportWorkspace: React.FC = () => {
           {/* File Drop / Pick Bar */}
           <div
             data-sq="card"
-            className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+            className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
           >
             <div className="flex items-center gap-[var(--s3,12px)]">
               <div
                 data-sq="ctl-sm"
-                className="w-[38px] h-[38px] bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center shrink-0 text-[var(--brand-text)]"
+                className="w-[38px] h-[38px] bg-[var(--chip)] flex items-center justify-center shrink-0 text-[var(--brand-text)]"
               >
                 <Upload size={18} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[2px]">
-                <span className="t-label font-semibold text-[var(--text-1)] dark:text-white">
+                <span className="t-label font-semibold text-[var(--ink)]">
                   {fileName || t('phase2_import_upload_file', language)}
                 </span>
-                <span className="t-cap text-[var(--text-2)] tabular-nums">
+                <span className="t-cap text-[var(--muted)] tabular-nums">
                   {parsedTable
                     ? `${parsedTable.sourceFormat.toUpperCase()} · ${parsedTable.detectedEncoding.toUpperCase()} · ${parsedTable.rows.length} ${L('rows', 'lignes', 'صفوف')}`
                     : L('Supports 50k+ CSV rows, OOXML .xlsx, and Excel XML', 'Supporte +50k lignes CSV, .xlsx et XML', 'يدعم +50 ألف صف CSV وملفات .xlsx وXML')}
@@ -490,8 +489,8 @@ export const DataImportWorkspace: React.FC = () => {
           </div>
 
           {showPasteBox && (
-            <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s2,8px)]">
-              <label htmlFor="import-paste-textarea" className="t-cap font-semibold text-[var(--text-2)]">
+            <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s2,8px)]">
+              <label htmlFor="import-paste-textarea" className="t-cap font-semibold text-[var(--muted)]">
                 {L('Paste spreadsheet rows (tab or CSV/semicolon separated)', 'Coller les lignes CSV / Excel', 'ألصق صفوف الجدول هنا')}
               </label>
               <textarea
@@ -500,7 +499,7 @@ export const DataImportWorkspace: React.FC = () => {
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder={'name,priceAmount,stockQuantity\nWhey Isolate,12500,15'}
-                className="w-full p-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small font-mono"
+                className="w-full p-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] t-small font-mono"
               />
               <div className="flex justify-end">
                 <AtriumButton type="button" size="sm" onClick={handleParsePasted}>
@@ -520,10 +519,10 @@ export const DataImportWorkspace: React.FC = () => {
           <div className="sq-elev-card">
             <div
               data-sq="panel"
-              className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
+              className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-                <h4 className="t-card text-[var(--text-1)] dark:text-white">
+                <h4 className="t-card text-[var(--ink)]">
                   {t('phase2_import_step_2', language)}
                 </h4>
 
@@ -534,7 +533,7 @@ export const DataImportWorkspace: React.FC = () => {
                         aria-label={L('Saved mapping templates', 'Modèles enregistrés', 'القوالب المحفوظة')}
                         value={selectedMappingId}
                         onChange={(e) => handleApplySavedTemplate(e.target.value)}
-                        className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white t-small"
+                        className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
                       >
                         <option value="">{L('Saved templates...', 'Modèles enregistrés...', 'اختر قالباً...')}</option>
                         {entityMappings.map((m) => (
@@ -551,7 +550,7 @@ export const DataImportWorkspace: React.FC = () => {
                             setSelectedMappingId('');
                           }}
                           aria-label={L('Delete selected template', 'Supprimer modèle', 'حذف القالب')}
-                          className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          className="w-[34px] h-[34px] rounded-[8px] flex items-center justify-center text-[var(--atr-danger)] hover:bg-rose-500/12 cursor-pointer"
                         >
                           <Trash2 size={15} strokeWidth={1.5} />
                         </button>
@@ -575,7 +574,7 @@ export const DataImportWorkspace: React.FC = () => {
                 <div
                   data-sq="card"
                   style={{ '--sq-stroke': 'rgba(245,158,11,0.5)' } as React.CSSProperties}
-                  className="p-[var(--s3,12px)] bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 t-small flex items-center gap-[var(--s2,8px)]"
+                  className="p-[var(--s3,12px)] bg-amber-500/12 text-amber-700 dark:text-amber-300 t-small flex items-center gap-[var(--s2,8px)]"
                 >
                   <AlertTriangle size={16} strokeWidth={1.5} className="shrink-0" />
                   <span>
@@ -590,11 +589,11 @@ export const DataImportWorkspace: React.FC = () => {
                   <div
                     key={header}
                     data-sq="card"
-                    className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+                    className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
                   >
                     <label
                       htmlFor={`map-col-${header}`}
-                      className="t-cap font-semibold text-[var(--text-1)] dark:text-white truncate"
+                      className="t-cap font-semibold text-[var(--ink)] truncate"
                       title={header}
                     >
                       {header}
@@ -605,13 +604,13 @@ export const DataImportWorkspace: React.FC = () => {
                       onChange={(e) =>
                         setColumnMap((prev) => ({ ...prev, [header]: e.target.value }))
                       }
-                      className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small"
+                      className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
                     >
-                      <option value="" className="bg-white dark:bg-[#22201E]">
+                      <option value="" className="bg-[var(--card)] text-[var(--ink)]">
                         {L('-- Ignore Column --', '-- Ignorer --', '-- تجاهل العمود --')}
                       </option>
                       {schema.fields.map((f) => (
-                        <option key={f.key} value={f.key} className="bg-white dark:bg-[#22201E]">
+                        <option key={f.key} value={f.key} className="bg-[var(--card)] text-[var(--ink)]">
                           {getFieldLabel(f)}
                           {f.required ? ' *' : ''}
                         </option>
@@ -629,7 +628,7 @@ export const DataImportWorkspace: React.FC = () => {
                   value={templateNameInput}
                   onChange={(e) => setTemplateNameInput(e.target.value)}
                   placeholder={L('New template name (e.g. Supplier Excel)...', 'Nom du modèle...', 'اسم القالب الجديد...')}
-                  className="flex-1 h-[36px] px-[var(--s3,12px)] rounded-[8px] border border-[var(--atr-border)] bg-white dark:bg-[#22201E] text-[var(--text-1)] dark:text-white t-small"
+                  className="flex-1 h-[36px] px-[var(--s3,12px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small"
                 />
                 <Button
                   type="button"
@@ -649,24 +648,24 @@ export const DataImportWorkspace: React.FC = () => {
           <div className="sq-elev-card">
             <div
               data-sq="panel"
-              className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
+              className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
             >
               <div className="flex items-center justify-between">
-                <h4 className="t-card text-[var(--text-1)] dark:text-white">
+                <h4 className="t-card text-[var(--ink)]">
                   {t('phase2_import_step_3', language)}
                 </h4>
-                <span className="t-cap text-[var(--text-2)] tabular-nums">
+                <span className="t-cap text-[var(--muted)] tabular-nums">
                   {L(`Showing ${previewRows.length} of ${parsedTable.rows.length}`, `Aperçu ${previewRows.length} / ${parsedTable.rows.length}`, `عرض ${previewRows.length} من ${parsedTable.rows.length}`)}
                 </span>
               </div>
 
-              <div data-sq="card" className="bg-white dark:bg-[#22201E] overflow-x-auto">
+              <div data-sq="card" className="bg-[var(--card)] overflow-x-auto">
                 <table className="w-full text-start border-collapse">
                   <thead>
-                    <tr className="border-b border-[var(--atr-divider)]">
-                      <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--text-2)] text-start">#</th>
+                    <tr className="border-b border-[var(--line)]">
+                      <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--muted)] text-start">#</th>
                       {parsedTable.headers.map((h) => (
-                        <th key={h} className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--text-2)] text-start whitespace-nowrap">
+                        <th key={h} className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--muted)] text-start whitespace-nowrap">
                           {h}
                         </th>
                       ))}
@@ -674,12 +673,12 @@ export const DataImportWorkspace: React.FC = () => {
                   </thead>
                   <tbody>
                     {previewRows.map((row, rIdx) => (
-                      <tr key={rIdx} className="border-b border-[var(--atr-divider)] last:border-b-0">
-                        <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap text-[var(--text-2)] tabular-nums">
+                      <tr key={rIdx} className="border-b border-[var(--line)] last:border-b-0">
+                        <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap text-[var(--muted)] tabular-nums">
                           {rIdx + 1}
                         </td>
                         {parsedTable.headers.map((_, cIdx) => (
-                          <td key={cIdx} className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small text-[var(--text-1)] dark:text-white whitespace-nowrap">
+                          <td key={cIdx} className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small text-[var(--ink)] whitespace-nowrap">
                             {row[cIdx] ?? ''}
                           </td>
                         ))}
@@ -696,10 +695,10 @@ export const DataImportWorkspace: React.FC = () => {
             <div className="sq-elev-card">
               <div
                 data-sq="panel"
-                className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
+                className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)]">
-                  <h4 className="t-card text-[var(--text-1)] dark:text-white">
+                  <h4 className="t-card text-[var(--ink)]">
                     {t('phase2_import_step_4', language)}
                   </h4>
 
@@ -723,25 +722,25 @@ export const DataImportWorkspace: React.FC = () => {
 
                 {/* Dry-Run KPI Counters */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-[var(--s2,8px)]">
-                  <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E]">
-                    <div className="t-cap text-[var(--text-2)]">{L('To Insert', 'À créer', 'للإدخال')}</div>
-                    <div className="t-pod text-emerald-700 dark:text-emerald-400 tabular-nums">{dryRun.toInsert}</div>
+                  <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+                    <div className="t-cap text-[var(--muted)]">{L('To Insert', 'À créer', 'للإدخال')}</div>
+                    <div className="t-pod text-[var(--ok-fg)] tabular-nums">{dryRun.toInsert}</div>
                   </div>
-                  <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E]">
-                    <div className="t-cap text-[var(--text-2)]">{L('To Update', 'À maj', 'للتحديث')}</div>
-                    <div className="t-pod text-sky-700 dark:text-sky-400 tabular-nums">{dryRun.toUpdate}</div>
+                  <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+                    <div className="t-cap text-[var(--muted)]">{L('To Update', 'À maj', 'للتحديث')}</div>
+                    <div className="t-pod text-[var(--brand-text)] tabular-nums">{dryRun.toUpdate}</div>
                   </div>
-                  <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E]">
-                    <div className="t-cap text-[var(--text-2)]">{L('To Merge', 'À fusionner', 'للدمج')}</div>
-                    <div className="t-pod text-indigo-700 dark:text-indigo-400 tabular-nums">{dryRun.toMerge}</div>
+                  <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+                    <div className="t-cap text-[var(--muted)]">{L('To Merge', 'À fusionner', 'للدمج')}</div>
+                    <div className="t-pod text-indigo-600 dark:text-indigo-400 tabular-nums">{dryRun.toMerge}</div>
                   </div>
-                  <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E]">
-                    <div className="t-cap text-[var(--text-2)]">{L('Skipped Dupes', 'Doublons ignorés', 'مكررات متخطاة')}</div>
-                    <div className="t-pod text-[var(--text-2)] tabular-nums">{dryRun.toSkip}</div>
+                  <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)]">
+                    <div className="t-cap text-[var(--muted)]">{L('Skipped Dupes', 'Doublons ignorés', 'مكررات متخطاة')}</div>
+                    <div className="t-pod text-[var(--muted)] tabular-nums">{dryRun.toSkip}</div>
                   </div>
-                  <div data-sq="card" className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] col-span-2 sm:col-span-1">
-                    <div className="t-cap text-[var(--text-2)]">{L('Row Errors', 'Erreurs', 'أخطاء الصفوف')}</div>
-                    <div className={`t-pod tabular-nums ${dryRun.errorCount > 0 ? 'text-rose-600' : 'text-[var(--text-1)] dark:text-white'}`}>
+                  <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] col-span-2 sm:col-span-1">
+                    <div className="t-cap text-[var(--muted)]">{L('Row Errors', 'Erreurs', 'أخطاء الصفوف')}</div>
+                    <div className={`t-pod tabular-nums ${dryRun.errorCount > 0 ? 'text-[var(--atr-danger)]' : 'text-[var(--ink)]'}`}>
                       {dryRun.errorCount}
                     </div>
                   </div>
@@ -749,29 +748,29 @@ export const DataImportWorkspace: React.FC = () => {
 
                 {/* Row-Level Error Table */}
                 {dryRun.errors.length > 0 && (
-                  <div data-sq="card" className="bg-white dark:bg-[#22201E] max-h-[240px] overflow-auto">
+                  <div data-sq="card" className="bg-[var(--card)] max-h-[240px] overflow-auto">
                     <table className="w-full text-start border-collapse">
                       <thead>
-                        <tr className="border-b border-[var(--atr-divider)]">
-                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--text-2)] text-start">{L('Row', 'Ligne', 'الصف')}</th>
-                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--text-2)] text-start">{L('Column', 'Colonne', 'العمود')}</th>
-                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--text-2)] text-start">{L('Error', 'Erreur', 'الخطأ')}</th>
-                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--text-2)] text-start">{L('Raw Value', 'Valeur', 'القيمة')}</th>
+                        <tr className="border-b border-[var(--line)]">
+                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--muted)] text-start">{L('Row', 'Ligne', 'الصف')}</th>
+                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--muted)] text-start">{L('Column', 'Colonne', 'العمود')}</th>
+                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--muted)] text-start">{L('Error', 'Erreur', 'الخطأ')}</th>
+                          <th className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap font-semibold text-[var(--muted)] text-start">{L('Raw Value', 'Valeur', 'القيمة')}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {dryRun.errors.slice(0, 100).map((err, idx) => (
-                          <tr key={idx} className="border-b border-[var(--atr-divider)] last:border-b-0">
-                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small tabular-nums font-semibold text-rose-600">
+                          <tr key={idx} className="border-b border-[var(--line)] last:border-b-0">
+                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small tabular-nums font-semibold text-[var(--atr-danger)]">
                               #{err.rowNumber}
                             </td>
-                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small text-[var(--text-1)] dark:text-white">
+                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small text-[var(--ink)]">
                               {err.column || '—'}
                             </td>
-                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small text-rose-700 dark:text-rose-300">
+                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-small text-[var(--atr-danger)]">
                               {isAr ? err.messageAr : isEn ? err.messageEn : err.messageFr}
                             </td>
-                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap text-[var(--text-2)] font-mono">
+                            <td className="py-[var(--s2,8px)] px-[var(--s3,12px)] t-cap text-[var(--muted)] font-mono">
                               {err.rawValue || '—'}
                             </td>
                           </tr>
@@ -784,22 +783,22 @@ export const DataImportWorkspace: React.FC = () => {
                 {/* Commit Controls */}
                 <div
                   data-sq="card"
-                  className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+                  className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
                 >
                   <div className="flex items-center gap-[var(--s3,12px)]">
-                    <label htmlFor="import-chunk-size" className="t-small font-semibold text-[var(--text-2)]">
+                    <label htmlFor="import-chunk-size" className="t-small font-semibold text-[var(--muted)]">
                       {L('Batch Chunk Size:', 'Taille de lot :', 'حجم الدفعة:')}
                     </label>
                     <select
                       id="import-chunk-size"
                       value={chunkSize}
                       onChange={(e) => setChunkSize(Number(e.target.value))}
-                      className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--atr-border)] bg-transparent text-[var(--text-1)] dark:text-white t-small tabular-nums"
+                      className="h-[34px] px-[var(--s2,8px)] rounded-[8px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-small tabular-nums"
                     >
-                      <option value={100} className="bg-white dark:bg-[#22201E]">100 rows / chunk</option>
-                      <option value={250} className="bg-white dark:bg-[#22201E]">250 rows / chunk</option>
-                      <option value={500} className="bg-white dark:bg-[#22201E]">500 rows / chunk</option>
-                      <option value={1000} className="bg-white dark:bg-[#22201E]">1000 rows / chunk</option>
+                      <option value={100} className="bg-[var(--card)] text-[var(--ink)]">100 rows / chunk</option>
+                      <option value={250} className="bg-[var(--card)] text-[var(--ink)]">250 rows / chunk</option>
+                      <option value={500} className="bg-[var(--card)] text-[var(--ink)]">500 rows / chunk</option>
+                      <option value={1000} className="bg-[var(--card)] text-[var(--ink)]">1000 rows / chunk</option>
                     </select>
                   </div>
 
@@ -825,19 +824,19 @@ export const DataImportWorkspace: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex items-center justify-between">
-            <h4 className="t-card text-[var(--text-1)] dark:text-white">
+            <h4 className="t-card text-[var(--ink)]">
               {t('phase2_import_step_5', language)}
             </h4>
-            <span className="t-cap text-[var(--text-2)] tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {jobs.length} {L('jobs', 'imports', 'عمليات')}
             </span>
           </div>
 
           {jobs.length === 0 ? (
-            <div data-sq="card" className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex items-center gap-[var(--s3,12px)] text-[var(--text-2)] t-small">
+            <div data-sq="card" className="p-[var(--card-pad,20px)] bg-[var(--card)] flex items-center gap-[var(--s3,12px)] text-[var(--muted)] t-small">
               <Database size={18} strokeWidth={1.5} className="shrink-0" />
               <span>
                 {L(
@@ -853,29 +852,29 @@ export const DataImportWorkspace: React.FC = () => {
                 <div
                   key={job.id}
                   data-sq="card"
-                  className="p-[var(--card-pad,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+                  className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
                 >
                   <div className="flex flex-col gap-[4px]">
                     <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                      <span className="t-label font-semibold text-[var(--text-1)] dark:text-white">
+                      <span className="t-label font-semibold text-[var(--ink)]">
                         {job.fileName}
                       </span>
-                      <span className="px-[8px] h-[22px] inline-flex items-center rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] t-cap font-semibold text-[var(--text-1)] dark:text-white">
+                      <span className="px-[8px] h-[22px] inline-flex items-center rounded-full bg-[var(--chip)] t-cap font-semibold text-[var(--ink)]">
                         {getEntityLabel(job.entityType)}
                       </span>
                       <span
                         className={`px-[8px] h-[22px] inline-flex items-center rounded-full t-cap font-semibold ${
                           job.status === 'committed'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                             : job.status === 'rolled_back'
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'bg-rose-500/15 text-[var(--atr-danger)]'
                         }`}
                       >
                         {job.status}
                       </span>
                     </div>
-                    <div className="t-cap text-[var(--text-2)] tabular-nums">
+                    <div className="t-cap text-[var(--muted)] tabular-nums">
                       +{job.insertedRows} {L('inserted', 'créés', 'مضاف')} · ~{job.updatedRows}{' '}
                       {L('updated', 'maj', 'محدّث')} · ={job.mergedRows}{' '}
                       {L('merged', 'fusionnés', 'مدمج')} · {job.skippedRows}{' '}

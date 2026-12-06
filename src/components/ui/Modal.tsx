@@ -55,18 +55,18 @@ export const Modal: React.FC<ModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className={`relative w-full max-h-[90vh] flex flex-col overflow-hidden bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] ${isPrintModal ? 'print:max-h-none print:overflow-visible print:border-0 print:shadow-none' : ''}`}
+        className={`relative w-full max-h-[90vh] flex flex-col overflow-hidden bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] ${isPrintModal ? 'print:max-h-none print:overflow-visible print:border-0 print:shadow-none' : ''}`}
       >
         {/* Header */}
         <div className={`flex items-center justify-between gap-[var(--s4,16px)] p-[var(--modal-pad,24px)] pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0 ${isPrintModal ? 'print:hidden' : ''}`}>
-          <h2 className="t-dialog text-[var(--text-1)] dark:text-white truncate min-w-0">
+          <h2 className="t-dialog text-[var(--ink)] truncate min-w-0">
             {title}
           </h2>
           <button
             type="button"
             data-no-liquid="true"
             onClick={onClose}
-            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-[var(--text-dark-2)] dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] transition-colors cursor-pointer shrink-0"
+            className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] transition-colors cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X size={16} strokeWidth={1.5} />

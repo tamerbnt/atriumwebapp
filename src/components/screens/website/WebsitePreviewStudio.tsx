@@ -308,15 +308,15 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
           <div
             data-sq="tile"
             data-sq-border="none"
-            className="w-9 h-9 bg-[#d4522f]/12 text-[var(--brand-text)] grid place-items-center shrink-0"
+            className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
           >
             <Eye size={17} />
           </div>
           <div className="min-w-0">
-            <h2 className="t-pod text-[var(--text-1)] dark:text-white truncate">
+            <h2 className="t-pod text-[var(--ink)] truncate">
               {L('Interactive Storefront Studio', 'Aperçu interactif de la vitrine', 'معاينة المتجر التفاعلية')}
             </h2>
-            <p className="t-cap text-[var(--text-2)] truncate">
+            <p className="t-cap text-[var(--muted)] truncate">
               {tpl.templateKey} ·{' '}
               {hasUnpublishedChanges
                 ? L('Live draft preview', 'Brouillon en direct', 'معاينة المسودة')

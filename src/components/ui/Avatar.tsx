@@ -8,7 +8,7 @@ interface AvatarProps {
 }
 
 const AVATAR_COLORS = [
-  '#d4522f', // Terracotta Brand
+  'var(--pri)', // Theme Primary Brand
   '#8B5CF6', // Purple
   '#06B6D4', // Cyan
   '#10B981', // Emerald
@@ -46,9 +46,10 @@ export const Avatar: React.FC<AvatarProps> = ({ name, size = 40, imageUrl, class
         height: size,
         borderRadius: '50%',
         backgroundColor: bgColor,
+        color: bgColor === 'var(--pri)' ? 'var(--on-pri)' : '#FFFFFF',
         fontSize: Math.max(12, Math.round(size * 0.38)),
       }}
-      className={`flex items-center justify-center font-semibold text-white shrink-0 select-none shadow-sm ${className}`}
+      className={`flex items-center justify-center font-semibold shrink-0 select-none shadow-sm ${className}`}
       title={name}
     >
       {initial}

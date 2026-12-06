@@ -154,7 +154,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
       <div
         data-sq="bar-ctl"
         data-sq-border="solid"
-        className="flex items-center h-[var(--top-ctl-h,40px)] gap-[var(--s2,8px)] px-[var(--s3,12px)] rounded-[8px] bg-[#F3EDE7]/95 dark:bg-[#22201E] t-small shadow-[0_1px_4px_rgba(23,19,15,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] relative z-[1]"
+        className="flex items-center h-[var(--top-ctl-h,40px)] gap-[var(--s2,8px)] px-[var(--s3,12px)] rounded-[8px] bg-[var(--chip)] t-small border border-[var(--line)] relative z-[1]"
       >
         {activeTimer.isRunning ? (
           <>
@@ -162,7 +162,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
             <button
               type="button"
               onClick={() => setScreen(isFreelance ? 'analytics' : 'scheduler')}
-              className="t-small text-[var(--text-1)] dark:text-white tabular-nums hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] transition-colors cursor-pointer"
+              className="t-small text-[var(--ink)] tabular-nums hover:text-[var(--brand-text)] transition-colors cursor-pointer"
               title={t('topbar_tt_view_timer', language)}
             >
               {formatDuration(activeTimer.elapsedSeconds)}
@@ -210,10 +210,10 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
           <button
             type="button"
             onClick={() => setScreen(isFreelance ? 'analytics' : 'scheduler')}
-            className="flex items-center gap-[var(--s2,8px)] t-small text-[var(--text-1)] dark:text-white hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] transition-colors cursor-pointer"
+            className="flex items-center gap-[var(--s2,8px)] t-small text-[var(--ink)] hover:text-[var(--brand-text)] transition-colors cursor-pointer"
             title={t('topbar_tt_open_timer', language)}
           >
-            <Clock size={16} strokeWidth={1.5} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
+            <Clock size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
             <span>{t('topbar_btn_start_timer', language)}</span>
           </button>
         )}
@@ -582,13 +582,13 @@ const TopBarInner: React.FC<TopBarProps> = ({
               {isLast ? (
                 <span
                   aria-current="page"
-                  className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] t-small font-semibold text-[var(--text-1)] dark:text-white min-w-0 px-[var(--s2,8px)]"
+                  className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] t-small font-semibold text-[var(--ink)] min-w-0 px-[var(--s2,8px)]"
                 >
                   <CurrentIcon
                     size={16}
                     strokeWidth={1.5}
                     aria-hidden="true"
-                    className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+                    className="text-[var(--brand-text)] shrink-0"
                   />
                   <span className="truncate max-w-[160px] sm:max-w-[240px]">{node.label}</span>
                 </span>
@@ -1178,7 +1178,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
           data-sq="bar-ctl"
           data-sq-border="none"
           onClick={onToggleMobileMenu}
-          className="lg:hidden w-[var(--top-ctl-h,40px)] h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center justify-center text-[var(--text-1)] dark:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] cursor-pointer shrink-0"
+          className="lg:hidden w-[var(--top-ctl-h,40px)] h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           aria-label="Toggle mobile navigation menu"
         >
           <MenuIcon size={20} strokeWidth={1.5} />
@@ -1528,7 +1528,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   {(actingStaffSession?.staffName || currentUser.fullName).charAt(0).toUpperCase()}
                 </div>
                 <div className="flex flex-col text-left rtl:text-right min-w-0">
-                  <span className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate max-w-[120px]">
+                  <span className="t-small font-semibold text-[var(--ink)] truncate max-w-[120px]">
                     {(actingStaffSession?.staffName || currentUser.fullName).split(' ')[0]}
                   </span>
                 </div>

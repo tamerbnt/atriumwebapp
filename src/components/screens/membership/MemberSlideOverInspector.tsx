@@ -584,12 +584,12 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
     ? L('Expired', 'Expiré', 'منتهي')
     : L('Active', 'Actif', 'نشط');
   const statusPillCls = isBlocked
-    ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
+    ? 'bg-rose-100/80 dark:bg-rose-950/50 text-[var(--atr-danger)] dark:text-rose-300'
     : isFrozenStatus
-    ? 'bg-[#E0F2FE] dark:bg-[#172A3A] text-[#0369A1] dark:text-[#7DD3FC]'
+    ? 'bg-sky-100/80 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300'
     : isExpired
-    ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-    : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+    ? 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+    : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 
   const balanceAmount = Math.round((activeMember as any)?.balance || 0);
 
@@ -617,7 +617,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       {/* Full-Screen Scrim (.scrim) */}
       <div
         ref={scrimRef}
-        className="scrim scrim-inspector fixed inset-0 z-[50] bg-[#1F1D1B]/40"
+        className="scrim scrim-inspector fixed inset-0 z-[50] bg-black/40"
         onMouseDown={onClose}
         aria-hidden="true"
       />
@@ -631,7 +631,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
         aria-labelledby="member-drawer-title"
         data-sq="panel"
         data-sq-border="solid"
-        className="pnl pnl-inspector fixed end-[14px] top-[14px] bottom-[14px] w-[560px] max-w-[calc(100vw-28px)] z-[51] bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--atr-ink,#000000)] dark:text-white flex flex-col overflow-hidden font-sans select-none"
+        className="pnl pnl-inspector fixed end-[14px] top-[14px] bottom-[14px] w-[560px] max-w-[calc(100vw-28px)] z-[51] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] text-[var(--ink)] flex flex-col overflow-hidden font-sans select-none"
       >
         {activeMember && (
           <>
@@ -640,7 +640,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
               <span
                 data-sq="tile-lg"
                 data-sq-border="none"
-                className="pav w-12 h-12 bg-[var(--atr-acc,#d4522f)] text-white font-semibold t-label grid place-items-center shrink-0"
+                className="pav w-12 h-12 bg-[var(--pri)] text-[var(--on-pri)] font-semibold t-label grid place-items-center shrink-0"
                 aria-hidden="true"
               >
                 {initials}
@@ -649,16 +649,16 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
               <div className="pt flex-1 min-w-0">
                 <h2
                   id="member-drawer-title"
-                  className="m-0 mb-1 font-semibold t-dialog leading-tight text-[var(--atr-ink,#000000)] dark:text-white truncate"
+                  className="m-0 mb-1 font-semibold t-dialog leading-tight text-[var(--ink)] truncate"
                 >
                   {memberName}
                 </h2>
                 <div className="pills flex gap-1.5 flex-wrap">
-                  <span className="pill inline-flex items-center px-2 py-[2px] rounded-full t-small font-medium bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2C1D18] text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] truncate max-w-full">
+                  <span className="pill inline-flex items-center px-2 py-[2px] rounded-full t-small font-medium bg-[var(--atr-hl)] text-[var(--atr-acc-text)] truncate max-w-full">
                     {planName}
                   </span>
                   {memberBranch && (
-                    <span className="pill inline-flex items-center px-2 py-[2px] rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate max-w-full">
+                    <span className="pill inline-flex items-center px-2 py-[2px] rounded-full t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate max-w-full">
                       {memberBranch.name}
                     </span>
                   )}
@@ -667,13 +667,13 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                     {statusLabel}
                   </span>
                   {!isBlocked && (
-                    <span className="pill inline-flex items-center gap-1 px-2 py-[2px] rounded-full t-small font-medium bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]">
+                    <span className="pill inline-flex items-center gap-1 px-2 py-[2px] rounded-full t-small font-medium bg-[var(--ok-bg)] text-[var(--ok-fg)]">
                       <ShieldCheck className="w-3 h-3" />
                       {L('Verified', 'Vérifié', 'موثق')}
                     </span>
                   )}
                 </div>
-                <small className="block mt-1 tabular-nums t-cap text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68">
+                <small className="block mt-1 tabular-nums t-cap text-[var(--muted)]">
                   ID: RFID-{activeMember.id.slice(0, 8).toUpperCase()}
                 </small>
               </div>
@@ -686,7 +686,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   onClick={() => handleStep(-1)}
                   aria-label={L('Previous member', 'Adhérent précédent', 'العضو السابق')}
                   title={L('Previous member', 'Adhérent précédent', 'العضو السابق')}
-                  className="w-[34px] h-[34px] rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] grid place-items-center p-0 text-[var(--atr-ink,#000000)] dark:text-white hover:not-disabled:bg-[var(--atr-hl,rgba(212,82,47,0.12))] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:not-disabled:bg-[var(--atr-hl)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <ChevronUp className="w-4 h-4" />
                 </button>
@@ -697,7 +697,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   onClick={() => handleStep(1)}
                   aria-label={L('Next member', 'Adhérent suivant', 'العضو التالي')}
                   title={L('Next member', 'Adhérent suivant', 'العضو التالي')}
-                  className="w-[34px] h-[34px] rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] grid place-items-center p-0 text-[var(--atr-ink,#000000)] dark:text-white hover:not-disabled:bg-[var(--atr-hl,rgba(212,82,47,0.12))] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:not-disabled:bg-[var(--atr-hl)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <ChevronDown className="w-4 h-4" />
                 </button>
@@ -708,7 +708,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   onClick={onClose}
                   aria-label={L('Close drawer', 'Fermer la fiche', 'إغلاق اللوحة')}
                   title={L('Close', 'Fermer', 'إغلاق')}
-                  className="w-[34px] h-[34px] rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] grid place-items-center p-0 text-[var(--atr-ink,#000000)] dark:text-white hover:bg-[var(--atr-hl,rgba(212,82,47,0.12))] cursor-pointer transition-colors"
+                  className="w-[34px] h-[34px] rounded-full bg-[var(--chip)] grid place-items-center p-0 text-[var(--ink)] hover:bg-[var(--atr-hl)] cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -771,7 +771,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   >
                     <span
                       ref={holdFillRef}
-                      className="absolute inset-0 bg-[#c0283d] pointer-events-none origin-bottom transform-gpu"
+                      className="absolute inset-0 bg-[var(--atr-danger)] pointer-events-none origin-bottom transform-gpu"
                       style={{ transform: 'translate3d(0, 0, 0) scaleY(0)' }}
                     />
                     <span ref={holdTextWrapRef} className="relative z-10 inline-flex items-center">
@@ -815,9 +815,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq="card"
                         data-sq-border="none"
                         onClick={() => onCheckIn(activeMember)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2C1D18] text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] t-small font-medium leading-tight text-center cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] t-small font-medium leading-tight text-center cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
                           <UserCheck className="w-[18px] h-[18px]" />
                         </span>
                         <span>{L('Check in', 'Enregistrer présence', 'تسجيل الحضور')}</span>
@@ -829,9 +829,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq="card"
                         data-sq-border="none"
                         onClick={(e) => onEdit(activeMember, e.currentTarget)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
                           <Pencil className="w-[18px] h-[18px]" />
                         </span>
                         <span>{L('Edit', 'Modifier', 'تعديل')}</span>
@@ -843,11 +843,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq="card"
                         data-sq-border="none"
                         onClick={() => onToggleBlock(activeMember)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
                           {isBlocked ? (
-                            <Unlock className="w-[18px] h-[18px] text-[var(--atr-ok,#096b40)]" />
+                            <Unlock className="w-[18px] h-[18px] text-[var(--ok-fg)]" />
                           ) : (
                             <Lock className="w-[18px] h-[18px] text-amber-500" />
                           )}
@@ -861,9 +861,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq="card"
                         data-sq-border="none"
                         onClick={() => onRenew(activeMember)}
-                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-4 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[38px] h-[38px] bg-[var(--card)] grid place-items-center">
                           <RotateCcw className="w-[18px] h-[18px]" />
                         </span>
                         <span>{L('Renew plan', 'Renouveler', 'تجديد الاشتراك')}</span>
@@ -877,13 +877,13 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq-border="none"
                         data-testid="member-freeze-trigger"
                         onClick={() => setFreezeModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
                           {isFrozenStatus ? (
-                            <PlayCircle className="w-[16px] h-[16px] text-[#096b40]" />
+                            <PlayCircle className="w-[16px] h-[16px] text-[var(--ok-fg)]" />
                           ) : (
-                            <PauseCircle className="w-[16px] h-[16px] text-[#0369A1]" />
+                            <PauseCircle className="w-[16px] h-[16px] text-sky-600 dark:text-sky-400" />
                           )}
                         </span>
                         <span>
@@ -900,9 +900,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq-border="none"
                         data-testid="member-switch-plan-trigger"
                         onClick={() => setSwitchPlanModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
                           <ArrowRightLeft className="w-[16px] h-[16px]" />
                         </span>
                         <span>{L('Switch plan', 'Changer pack', 'تبديل الباقة')}</span>
@@ -915,9 +915,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq-border="none"
                         data-testid="member-refund-sessions-trigger"
                         onClick={() => setRefundModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
                           <RotateCcw className="w-[16px] h-[16px] text-amber-600" />
                         </span>
                         <span>{L('Refund', 'Rembourser', 'استرداد حصص')}</span>
@@ -930,9 +930,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         data-sq-border="none"
                         data-testid="member-qr-pass-trigger"
                         onClick={() => setQrPassModalOpen(true)}
-                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#332F2B] text-[var(--atr-ink,#000000)] dark:text-white t-small font-medium leading-tight text-center transition-colors cursor-pointer"
+                        className="flex flex-col items-center gap-2 pt-3 px-2 pb-3 border-0 bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium leading-tight text-center transition-colors cursor-pointer"
                       >
-                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-white dark:bg-[#22201E] grid place-items-center">
+                        <span data-sq="tile" data-sq-border="none" className="ic w-[34px] h-[34px] bg-[var(--card)] grid place-items-center">
                           <QrCode className="w-[16px] h-[16px]" />
                         </span>
                         <span>{L('QR Pass', 'Badge QR', 'بطاقة QR')}</span>
@@ -941,26 +941,26 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   </section>
 
                   <section style={{ '--k': 1 } as React.CSSProperties}>
-                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-2 border-0">
+                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Membership plan', 'Formule d’abonnement', 'باقة الاشتراك')}</span>
+                        <span className="text-[var(--muted)]">{L('Membership plan', 'Formule d’abonnement', 'باقة الاشتراك')}</span>
                         <b className="tabular-nums t-body text-end">{planName}</b>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Expiration date', 'Date d’échéance', 'تاريخ الانتهاء')}</span>
+                        <span className="text-[var(--muted)]">{L('Expiration date', 'Date d’échéance', 'تاريخ الانتهاء')}</span>
                         <b className="tabular-nums t-body text-end">{memberExp || L('Not specified', 'Non spécifiée', 'غير محدد')}</b>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Days remaining', 'Jours restants', 'الأيام المتبقية')}</span>
+                        <span className="text-[var(--muted)]">{L('Days remaining', 'Jours restants', 'الأيام المتبقية')}</span>
                         <b
                           className="tabular-nums t-body text-end"
                           style={{
                             color:
                               daysRemaining < 0
-                                ? 'var(--atr-danger, #c0283d)'
+                                ? 'var(--atr-danger)'
                                 : daysRemaining < 14
-                                ? 'var(--atr-acc, #d4522f)'
-                                : 'var(--atr-ok, #096b40)',
+                                ? 'var(--brand-text)'
+                                : 'var(--ok-fg)',
                           }}
                         >
                           {daysRemaining < 0
@@ -969,9 +969,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                         </b>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Remaining sessions', 'Séances restantes', 'الحصص المتبقية')}</span>
+                        <span className="text-[var(--muted)]">{L('Remaining sessions', 'Séances restantes', 'الحصص المتبقية')}</span>
                         {remainingSessions != null && totalPlanSessions != null ? (
-                          <b className="tabular-nums t-body text-end text-[var(--atr-ok,#096b40)] dark:text-[#5BE3A3]">
+                          <b className="tabular-nums t-body text-end text-[var(--ok-fg)]">
                             {remainingSessions} / {totalPlanSessions} {L('sessions', 'séances', 'حصص')}
                           </b>
                         ) : remainingSessions != null ? (
@@ -987,7 +987,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       <div className="bar2 h-[8px] rounded-full bg-[var(--atr-divider)] overflow-hidden mt-0.5 mb-3">
                         <i
                           ref={barFillRef}
-                          className="block w-full h-full rounded-full bg-[var(--atr-ok,#096b40)] dark:bg-[#5BE3A3] origin-left rtl:origin-right"
+                          className="block w-full h-full rounded-full bg-[var(--ok-fg)] origin-left rtl:origin-right"
                           style={{ transform: 'scaleX(0)' }}
                         />
                       </div>
@@ -996,9 +996,9 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
 
                   <section style={{ '--k': 2 } as React.CSSProperties}>
                     <h3>{L('Contact & access', 'Contact & accès', 'الاتصال والدخول')}</h3>
-                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-2 border-0">
+                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75 flex items-center gap-2">
+                        <span className="text-[var(--muted)] flex items-center gap-2">
                           <Phone className="w-[15px] h-[15px]" />
                           {L('Phone', 'Téléphone', 'الهاتف')}
                         </span>
@@ -1010,16 +1010,16 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               data-sq="ctl-sm"
                               data-sq-border="none"
                               onClick={() => handleCopy(memberPhone, 'phone')}
-                              className="w-7 h-7 border-0 bg-transparent hover:bg-[var(--atr-hl,rgba(212,82,47,0.12))] grid place-items-center text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68 hover:text-[var(--atr-acc,#d4522f)] cursor-pointer"
+                              className="w-7 h-7 border-0 bg-transparent hover:bg-[var(--atr-hl)] grid place-items-center text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
                               aria-label={L('Copy phone', 'Copier le téléphone', 'نسخ الهاتف')}
                             >
-                              {copiedField === 'phone' ? <Check className="w-3.5 h-3.5 text-[var(--atr-ok,#096b40)]" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedField === 'phone' ? <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           )}
                         </span>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75 flex items-center gap-2">
+                        <span className="text-[var(--muted)] flex items-center gap-2">
                           <Mail className="w-[15px] h-[15px]" />
                           {L('Email', 'E-mail', 'البريد الإلكتروني')}
                         </span>
@@ -1031,10 +1031,10 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                               data-sq="ctl-sm"
                               data-sq-border="none"
                               onClick={() => handleCopy(memberEmail, 'email')}
-                              className="w-7 h-7 border-0 bg-transparent hover:bg-[var(--atr-hl,rgba(212,82,47,0.12))] grid place-items-center text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68 hover:text-[var(--atr-acc,#d4522f)] cursor-pointer"
+                              className="w-7 h-7 border-0 bg-transparent hover:bg-[var(--atr-hl)] grid place-items-center text-[var(--muted)] hover:text-[var(--brand-text)] cursor-pointer"
                               aria-label={L('Copy email', "Copier l'e-mail", 'نسخ البريد')}
                             >
-                              {copiedField === 'email' ? <Check className="w-3.5 h-3.5 text-[var(--atr-ok,#096b40)]" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedField === 'email' ? <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           )}
                         </span>
@@ -1044,10 +1044,10 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
 
                   <section style={{ '--k': 2 } as React.CSSProperties}>
                     <h3>{L('Auto-renew & Family pack', 'Renouvellement & Famille', 'التجديد التلقائي والعائلة')}</h3>
-                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-3 border-0 space-y-3">
+                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-3 border-0 space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <span className="flex items-center gap-2 t-body">
-                          <RefreshCw className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+                          <RefreshCw className="w-4 h-4 text-[var(--brand-text)]" />
                           <span>{L('Auto-renew subscription', 'Renouvellement auto', 'تجديد تلقائي')}</span>
                         </span>
                         <button
@@ -1065,8 +1065,8 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           }}
                           className={`px-3 py-1 rounded-full t-small font-semibold cursor-pointer transition-colors ${
                             activeMember.autoRenew
-                              ? 'bg-[#DDF5E8] text-[#096b40] dark:bg-[#143324] dark:text-[#5BE3A3]'
-                              : 'bg-black/8 text-black/65 dark:bg-white/10 dark:text-white/70'
+                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                              : 'bg-[var(--chip)] text-[var(--muted)]'
                           }`}
                         >
                           {activeMember.autoRenew ? L('ON', 'ACTIF', 'مفعل') : L('OFF', 'INACTIF', 'معطل')}
@@ -1074,7 +1074,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       </div>
 
                       <div className="pt-2 border-t border-[var(--atr-divider)] space-y-2">
-                        <div className="flex items-center gap-2 t-cap text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">
+                        <div className="flex items-center gap-2 t-cap text-[var(--muted)]">
                           <Users className="w-3.5 h-3.5" />
                           <span>{L('Family / Couple Pack ID', 'Groupe Famille / Couple', 'كود باقة العائلة')}</span>
                         </div>
@@ -1093,7 +1093,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                             aria-label={L('Family role', 'Rôle famille', 'الدور')}
                             value={familyRoleInput}
                             onChange={(e) => setFamilyRoleInput(e.target.value as 'primary' | 'dependent')}
-                            className="h-9 px-2.5 rounded-xl bg-white dark:bg-[#2B2825] border border-black/10 dark:border-white/10 text-xs"
+                            className="h-9 px-2.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs text-[var(--ink)]"
                           >
                             <option value="primary">{L('Primary', 'Titulaire', 'رئيسي')}</option>
                             <option value="dependent">{L('Dependent', 'Rattaché', 'تابع')}</option>
@@ -1144,20 +1144,20 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Badge & turnstile', 'Badge & portique', 'البطاقة والبوابة')}</h3>
-                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-2 border-0">
+                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Badge', 'Badge', 'البطاقة')}</span>
+                        <span className="text-[var(--muted)]">{L('Badge', 'Badge', 'البطاقة')}</span>
                         <b className="tabular-nums t-body">RFID-{activeMember.id.slice(0, 8).toUpperCase()}</b>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] border-b border-[var(--atr-divider)] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Status', 'Statut', 'الحالة')}</span>
+                        <span className="text-[var(--muted)]">{L('Status', 'Statut', 'الحالة')}</span>
                         <span className={`pill inline-flex items-center gap-2 px-2.5 py-[3px] rounded-full t-small font-medium ${statusPillCls}`}>
                           <i className="w-1.5 h-1.5 rounded-full bg-current" />
                           {statusLabel}
                         </span>
                       </div>
                       <div className="kv flex justify-between items-center gap-3 py-[11px] t-body">
-                        <span className="text-[var(--atr-mut,rgba(0,0,0,0.72))] dark:text-white/75">{L('Remaining sessions', 'Séances restantes', 'الحصص المتبقية')}</span>
+                        <span className="text-[var(--muted)]">{L('Remaining sessions', 'Séances restantes', 'الحصص المتبقية')}</span>
                         <b className="tabular-nums t-body">{remainingSessions}</b>
                       </div>
                     </div>
@@ -1188,7 +1188,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                   <section style={{ '--k': 1 } as React.CSSProperties}>
                     <h3>{L('Recent check-ins', 'Passages récents', 'سجل الدخول الأخير')}</h3>
                     {memberCheckInHistory.length > 0 ? (
-                      <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-2 border-0">
+                      <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                         {memberCheckInHistory.slice(0, 8).map((log) => {
                           const ok =
                             log.accessStatus === 'Granted' ||
@@ -1216,15 +1216,15 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                     ? L('Front Desk Scanner', 'Scanner Accueil', 'ماسح الاستقبال')
                                     : L('Desk Check-in', 'Validation Accueil', 'تأكيد الاستقبال')}
                                 </span>
-                                <small className="tabular-nums t-cap text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68">
+                                <small className="tabular-nums t-cap text-[var(--muted)]">
                                   {tsLabel}
                                 </small>
                               </span>
                               <span
                                 className={`pill px-2.5 py-[3px] rounded-full t-small font-medium ${
                                   ok
-                                    ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]'
-                                    : 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#c0283d] dark:text-[#FF8D7A]'
+                                    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                                    : 'bg-rose-100/80 dark:bg-rose-950/50 text-[var(--atr-danger)] dark:text-rose-300'
                                 }`}
                               >
                                 {ok ? L('Granted', 'Accepté', 'مقبول') : L('Denied', 'Refusé', 'مرفوض')}
@@ -1266,11 +1266,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                 <>
                   <section style={{ '--k': 0 } as React.CSSProperties}>
                     <h3>{L('Balance due', 'Solde à régler', 'الرصيد المستحق')}</h3>
-                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-4 border-0">
+                    <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-4 border-0">
                       <div
                         className="big tabular-nums t-kpi-m uppercase my-1"
                         style={{
-                          color: balanceAmount > 0 ? 'var(--atr-acc, #d4522f)' : 'var(--atr-ok, #096b40)',
+                          color: balanceAmount > 0 ? 'var(--brand-text)' : 'var(--ok-fg)',
                         }}
                       >
                         {balanceAmount > 0 ? `${balanceAmount.toLocaleString('en-US')} DZD` : L('Settled', 'Soldé', 'مسدد')}
@@ -1319,7 +1319,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       </Button>
                     </div>
                     {memberUnifiedDocs.length > 0 && (
-                      <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-2 border-0 mb-2">
+                      <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0 mb-2">
                         {memberUnifiedDocs.slice(0, 8).map((doc) => {
                           const totalDzd = centimesToDzd(doc.totalTtcCentimes);
                           const dueDzd = centimesToDzd(doc.balanceDueCentimes);
@@ -1333,7 +1333,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                 <span className="font-medium block truncate">
                                   {doc.docNumber || doc.draftNumber} · {doc.docType.toUpperCase()}
                                 </span>
-                                <small className="tabular-nums t-cap text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68">
+                                <small className="tabular-nums t-cap text-[var(--muted)]">
                                   {doc.docDate}
                                 </small>
                               </span>
@@ -1344,8 +1344,8 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                 <span
                                   className={`px-2 py-[2px] rounded-full t-small font-medium ${
                                     paid
-                                      ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]'
-                                      : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+                                      ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                                      : 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
                                   }`}
                                 >
                                   {paid ? L('Paid', 'Payée', 'مدفوعة') : L('Due', 'À régler', 'مستحقة')}
@@ -1353,7 +1353,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                 <button
                                   type="button"
                                   onClick={() => setPrintUnifiedDoc(doc)}
-                                  className="p-1.5 rounded-lg text-black/60 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                                  className="p-1.5 rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
                                   aria-label={L('Print', 'Imprimer', 'طباعة')}
                                 >
                                   <Printer className="w-3.5 h-3.5" />
@@ -1365,7 +1365,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       </div>
                     )}
                     {memberInvoiceHistory.length > 0 ? (
-                      <div data-sq="card" data-sq-border="none" className="card bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#22201E] px-[18px] py-2 border-0">
+                      <div data-sq="card" data-sq-border="none" className="card bg-[var(--panel)] px-[18px] py-2 border-0">
                         {memberInvoiceHistory.slice(0, 8).map((inv) => {
                           const paid = inv.status !== 'Voided' && inv.paymentMethod !== 'Credit';
                           const label =
@@ -1379,7 +1379,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                             >
                               <span>
                                 <span className="font-medium block">{label}</span>
-                                <small className="tabular-nums t-cap text-[var(--atr-mut,rgba(0,0,0,0.68))] dark:text-white/68">
+                                <small className="tabular-nums t-cap text-[var(--muted)]">
                                   {dateStr}
                                 </small>
                               </span>
@@ -1390,8 +1390,8 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                                 <span
                                   className={`pill px-2 py-[2px] rounded-full t-small font-medium ${
                                     paid
-                                      ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]'
-                                      : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+                                      ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                                      : 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
                                   }`}
                                 >
                                   {paid ? L('Paid', 'Payée', 'مدفوعة') : L('Due', 'À régler', 'مستحقة')}

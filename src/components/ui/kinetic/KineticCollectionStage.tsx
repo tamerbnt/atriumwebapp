@@ -147,7 +147,7 @@ function KineticCollectionStageInner<T>({
     <div
       data-sq="row"
       data-sq-border="solid"
-      className="th th-adherents relative shrink-0 bg-white dark:bg-[#22201E] text-black dark:text-white box-border select-none"
+      className="th th-adherents relative shrink-0 bg-[var(--card)] text-[var(--ink)] box-border select-none"
       data-v={viewMode === 'grid' ? 'g' : 'l'}
       aria-hidden={viewMode === 'grid'}
     >
@@ -176,15 +176,15 @@ function KineticCollectionStageInner<T>({
         onClick={onToggleSelectAll}
         className={`cb relative w-[var(--check,20px)] h-[var(--check,20px)] grid place-items-center p-0 cursor-pointer ${
           selectedCount === totalCount && totalCount > 0
-            ? 'bg-[var(--brand-fill)] [--sq-stroke:var(--brand-fill)] text-white'
-            : 'bg-white dark:bg-[#2B2825] [--sq-stroke:rgba(23,19,15,0.12)] dark:[--sq-stroke:rgba(255,255,255,0.16)] hover:[--sq-stroke:var(--brand-text)] text-transparent'
+            ? 'bg-[var(--pri)] [--sq-stroke:var(--pri)] text-[var(--on-pri)]'
+            : 'bg-[var(--card)] [--sq-stroke:var(--line)] hover:[--sq-stroke:var(--pri)] text-transparent'
         }`}
       >
         <Check
           size={12}
           strokeWidth={2}
           className={`transition-opacity duration-120 ${
-            selectedCount > 0 ? 'opacity-100 text-white' : 'opacity-0'
+            selectedCount > 0 ? 'opacity-100 text-[var(--on-pri)]' : 'opacity-0'
           }`}
         />
       </button>
@@ -211,8 +211,8 @@ function KineticCollectionStageInner<T>({
               <i
                 className={`not-italic t-small px-[var(--s2,8px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full ${
                   isOn
-                    ? 'bg-[var(--atr-hl,rgba(212,82,47,0.12))] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
-                    : 'bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#2B2927] text-[var(--text-2)] dark:text-[var(--text-dark-2)]'
+                    ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                    : 'bg-[var(--chip)] text-[var(--muted)]'
                 }`}
               >
                 {isOn ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}

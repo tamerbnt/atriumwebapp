@@ -188,38 +188,38 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
           data-sq="panel"
           data-sq-border="solid"
           style={{ '--sq-stroke': 'var(--sq-stroke-pop)' } as React.CSSProperties}
-          className="bg-white dark:bg-[#262422] w-full max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] relative print:p-0 print:bg-white print:shadow-none"
+          className="bg-[var(--atr-pop)] w-full max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] relative print:p-0 print:bg-white print:shadow-none"
         >
           {/* Header Toolbar (hidden on print) */}
           <div className="flex items-center justify-between pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] print:hidden gap-2 flex-wrap shrink-0">
             <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
-              <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] bg-[#d4522f]/10 tabular-nums">
+              <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold text-[var(--brand-text)] bg-[var(--atr-hl)] tabular-nums">
                 {slip.receiptNumber}
               </span>
-              <span className="t-label text-[var(--text-2)] dark:text-white/75">
+              <span className="t-label text-[var(--muted)]">
                 {slip.periodLabel}
               </span>
               {isBlockedSlip && (
                 <span
                   data-testid="payslip-print-blocked-badge"
-                  className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
+                  className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-rose-500/15 text-rose-700 dark:text-rose-300"
                 >
                   {L('Manual calculation required · Blocked', 'Calcul manuel requis · Bloqué', 'حساب يدوي مطلوب — موقوف')}
                 </span>
               )}
               {isUnverifiedRate && (
-                <span className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1 h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-300">
                   <AlertTriangle className="w-3 h-3" />
                   {unverifiedLabel}
                 </span>
               )}
               {isLegacyBasis && (
-                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[#F3EDE7] text-[var(--text-2)] dark:bg-[#2B2825] dark:text-white/75">
+                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--muted)]">
                   {legacyBasisLabel}
                 </span>
               )}
               {isRoundingUnverified && (
-                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold bg-amber-500/12 text-amber-800 dark:text-amber-300">
                   {roundingUnverifiedLabel}
                 </span>
               )}
@@ -241,7 +241,7 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={L('Close', 'Fermer', 'إغلاق')}
-                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-white/65 dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] cursor-pointer"
+                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.5} />
               </button>

@@ -171,7 +171,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
           <div
             data-sq="card"
             style={{ '--sq-stroke': 'var(--atr-line)' } as React.CSSProperties}
-            className="p-[var(--s4,16px)] bg-[#F5F1EC] dark:bg-[#292624] t-body text-[var(--atr-ink-3)]"
+            className="p-[var(--s4,16px)] bg-[var(--hover)] t-body text-[var(--atr-ink-3)]"
           >
             {isAr
               ? 'تم تحديث رقم النسخة على الخادم دون اختلاف في الحقول المرئية. يمكنك إعادة الحفظ أو اعتماد نسخة الخادم.'
@@ -183,7 +183,7 @@ export const ConcurrencyConflictModal: React.FC = () => {
           <div
             data-sq="table"
             style={{ '--sq-stroke': 'var(--atr-line)' } as React.CSSProperties}
-            className="overflow-hidden bg-[#F5F1EC] dark:bg-[#292624] divide-y divide-[var(--atr-line)]"
+            className="overflow-hidden bg-[var(--hover)] divide-y divide-[var(--atr-line)]"
           >
             {diffRows.map((row) => {
               const picked = selectedSourceByField[row.key] || 'local';

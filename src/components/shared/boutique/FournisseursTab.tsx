@@ -284,7 +284,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
           <span
             className={`inline-flex items-center h-[22px] px-2 rounded-[6px] text-[12px] font-semibold ${
               d.status === 'Received'
-                ? 'bg-[var(--atr-okbg)] text-[var(--atr-ok)] dark:text-[#5BE3A3]'
+                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                 : 'bg-[var(--wbg)] text-[var(--atr-warn)] dark:text-[#F0C25A]'
             }`}
           >
@@ -379,7 +379,7 @@ export const FournisseursTab: React.FC<FournisseursTabProps> = ({
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-3.5 rounded-[16px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="p-3.5 rounded-[16px] bg-[var(--card)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 rounded-[11px] bg-[var(--wbg)] text-[var(--atr-warn)] dark:text-[#F0C25A] grid place-items-center shrink-0">

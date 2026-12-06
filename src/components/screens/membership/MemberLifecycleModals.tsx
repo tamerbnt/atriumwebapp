@@ -194,31 +194,31 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-freeze-modal"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[90vh] overflow-y-auto space-y-4"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[90vh] overflow-y-auto space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#d4522f]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
               {isFrozen ? <PlayCircle className="w-5 h-5" /> : <PauseCircle className="w-5 h-5" />}
             </div>
             <div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isFrozen
                   ? pickL(locale, 'Resume Membership', 'Reprendre l’abonnement', 'استئناف الاشتراك')
                   : pickL(locale, 'Freeze Membership', 'Geler l’abonnement', 'تجميد الاشتراك')}
               </h3>
-              <p className="t-cap text-black/62 dark:text-white/65">{member.fullName}</p>
+              <p className="t-cap text-[var(--muted)]">{member.fullName}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/65 dark:text-white/70 hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -229,25 +229,25 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2 t-small"
+              className="bg-[var(--hover)] p-4 space-y-2 t-small"
             >
               <div className="flex justify-between">
-                <span className="text-black/65 dark:text-white/65">
+                <span className="text-[var(--muted)]">
                   {pickL(locale, 'Frozen since', 'Gelé depuis', 'مجمد منذ')}
                 </span>
-                <b className="tabular-nums">{(member.frozenAt || '').slice(0, 10) || '—'}</b>
+                <b className="tabular-nums text-[var(--ink)]">{(member.frozenAt || '').slice(0, 10) || '—'}</b>
               </div>
               <div className="flex justify-between">
-                <span className="text-black/65 dark:text-white/65">
+                <span className="text-[var(--muted)]">
                   {pickL(locale, 'Days frozen', 'Jours de gel', 'أيام التجميد')}
                 </span>
-                <b className="tabular-nums">{resumePreview.actualFrozenDays}d</b>
+                <b className="tabular-nums text-[var(--ink)]">{resumePreview.actualFrozenDays}d</b>
               </div>
               <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)]">
-                <span className="text-black/65 dark:text-white/65">
+                <span className="text-[var(--muted)]">
                   {pickL(locale, 'Extended expiry', 'Nouvelle échéance', 'تاريخ الانتهاء الجديد')}
                 </span>
-                <b className="tabular-nums text-[#096b40] dark:text-[#5BE3A3]">
+                <b className="tabular-nums text-[var(--ok-fg)]">
                   {resumePreview.extendedExpiryDate}
                 </b>
               </div>
@@ -275,23 +275,23 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="bg-[#F5F1EC] dark:bg-[#22201E] p-3.5 space-y-1.5 t-cap"
+                className="bg-[var(--hover)] p-3.5 space-y-1.5 t-cap"
               >
                 <div className="flex justify-between">
-                  <span className="text-black/65 dark:text-white/65">
+                  <span className="text-[var(--muted)]">
                     {pickL(locale, 'Freeze allowance used', 'Quota utilisé', 'الرصيد المستخدم')}
                   </span>
-                  <b className="tabular-nums">
+                  <b className="tabular-nums text-[var(--ink)]">
                     {member.freezeDaysUsed || 0} / {DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle}{' '}
                     {pickL(locale, 'days', 'jours', 'يوم')}
                   </b>
                 </div>
                 {freezePreview && (
                   <div className="flex justify-between">
-                    <span className="text-black/65 dark:text-white/65">
+                    <span className="text-[var(--muted)]">
                       {pickL(locale, 'Freeze until', 'Fin de gel estimée', 'نهاية التجميد')}
                     </span>
-                    <b className="tabular-nums">{freezePreview.freezeUntilIso}</b>
+                    <b className="tabular-nums text-[var(--ink)]">{freezePreview.freezeUntilIso}</b>
                   </div>
                 )}
               </div>
@@ -313,12 +313,12 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                       )}
                     </span>
                   </div>
-                  <label className="flex items-center gap-2 t-small font-medium cursor-pointer text-black dark:text-white">
+                  <label className="flex items-center gap-2 t-small font-medium cursor-pointer text-[var(--ink)]">
                     <input
                       type="checkbox"
                       checked={allowActiveOverride}
                       onChange={(e) => setAllowActiveOverride(e.target.checked)}
-                      className="rounded accent-[#d4522f]"
+                      className="rounded accent-[var(--pri)]"
                     />
                     <span>
                       {pickL(
@@ -343,7 +343,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
               )}
 
               {freezePreview?.error === 'EXCEEDS_MAX_FREEZE_DAYS' && (
-                <p className="t-small text-[#c0283d] dark:text-[#FF8D7A] font-medium">
+                <p className="t-small text-[var(--atr-danger)] font-medium">
                   {pickL(
                     locale,
                     `Exceeds maximum ${DEFAULT_FREEZE_POLICY.maxFreezeDaysPerCycle} days per cycle.`,
@@ -353,7 +353,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                 </p>
               )}
               {freezePreview?.error === 'INVALID_STATUS' && (
-                <p className="t-small text-[#c0283d] dark:text-[#FF8D7A] font-medium">
+                <p className="t-small text-[var(--atr-danger)] font-medium">
                   {pickL(
                     locale,
                     'Only active members can be frozen.',
@@ -367,14 +367,14 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
 
           {memberHistory.length > 0 && (
             <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
-              <div className="t-cap font-semibold text-black/62 dark:text-white/65">
+              <div className="t-cap font-semibold text-[var(--muted)]">
                 {pickL(locale, 'Freeze Audit History', 'Historique des gels', 'سجل التجميد')}
               </div>
               <div className="space-y-1 max-h-28 overflow-y-auto">
                 {memberHistory.map((h) => (
                   <div
                     key={h.id}
-                    className="flex justify-between items-center text-xs py-1 text-black/80 dark:text-white/80"
+                    className="flex justify-between items-center text-xs py-1 text-[var(--ink)]"
                   >
                     <span>
                       {h.action === 'freeze'
@@ -382,7 +382,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
                         : pickL(locale, 'Resumed', 'Repris', 'استئناف')}{' '}
                       · {h.daysFrozen}d
                     </span>
-                    <span className="tabular-nums text-black/55 dark:text-white/55">
+                    <span className="tabular-nums text-[var(--muted)]">
                       {h.recordedAt.slice(0, 10)}
                     </span>
                   </div>
@@ -498,29 +498,29 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-plan-switch-modal"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#d4522f]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
               <ArrowRightLeft className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {pickL(locale, 'Mid-Cycle Plan Switch', 'Changement de formule prorata', 'تغيير الباقة أثناء الدورة')}
               </h3>
-              <p className="t-cap text-black/62 dark:text-white/65">{member.fullName}</p>
+              <p className="t-cap text-[var(--muted)]">{member.fullName}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/65 dark:text-white/70 hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -543,35 +543,35 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2 t-small"
+              className="bg-[var(--hover)] p-4 space-y-2 t-small"
             >
               <div className="flex justify-between">
-                <span className="text-black/65 dark:text-white/65">
+                <span className="text-[var(--muted)]">
                   {pickL(locale, 'Prorated credit', 'Crédit prorata restant', 'رصيد التعديل المتبقي')}
                 </span>
-                <b className="tabular-nums text-[#096b40] dark:text-[#5BE3A3]">
+                <b className="tabular-nums text-[var(--ok-fg)]">
                   -{formatMoney(centimesToDzd(preview.creditRemainingCentimes), 'DZD')}
                 </b>
               </div>
               <div className="flex justify-between">
-                <span className="text-black/65 dark:text-white/65">
+                <span className="text-[var(--muted)]">
                   {pickL(locale, 'Target plan price', 'Tarif nouvelle formule', 'سعر الباقة الجديدة')}
                 </span>
-                <b className="tabular-nums">
+                <b className="tabular-nums text-[var(--ink)]">
                   {formatMoney(centimesToDzd(preview.newPlanPriceCentimes), 'DZD')}
                 </b>
               </div>
               <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)]">
-                <span className="font-semibold">
+                <span className="font-semibold text-[var(--ink)]">
                   {preview.netDeltaCentimes >= 0
                     ? pickL(locale, 'Net balance to charge', 'Différence à régler', 'الفرق المستحق')
                     : pickL(locale, 'Net credit avoir', 'Avoir en faveur adhérent', 'رصيد فائض للعضو')}
                 </span>
-                <b className="tabular-nums text-[var(--atr-acc,#d4522f)]">
+                <b className="tabular-nums text-[var(--brand-text)]">
                   {formatMoney(centimesToDzd(Math.abs(preview.netDeltaCentimes)), 'DZD')}
                 </b>
               </div>
-              <div className="flex justify-between text-xs text-black/62 dark:text-white/62 pt-1">
+              <div className="flex justify-between text-xs text-[var(--muted)] pt-1">
                 <span>
                   {pickL(locale, 'New expiry', 'Échéance', 'الانتهاء')}: {preview.nextExpirationDate}
                 </span>
@@ -685,22 +685,22 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
         data-sq="panel"
         data-sq-border="solid"
         data-testid="member-session-refund-modal"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
       >
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#d4522f]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--atr-acc-text)] grid place-items-center shrink-0"
             >
               <RotateCcw className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {pickL(locale, 'Refund Unused Sessions', 'Remboursement séances', 'استرداد الحصص المتبقية')}
               </h3>
-              <p className="t-cap text-black/62 dark:text-white/65">
+              <p className="t-cap text-[var(--muted)]">
                 {member.fullName} · {member.remainingSessions ?? 0}{' '}
                 {pickL(locale, 'left', 'restantes', 'متبقية')}
               </p>
@@ -710,7 +710,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
             type="button"
             onClick={onClose}
             aria-label={pickL(locale, 'Close', 'Fermer', 'إغلاق')}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/65 dark:text-white/70 hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -738,33 +738,33 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
           <div
             data-sq="card"
             data-sq-border="none"
-            className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2 t-small"
+            className="bg-[var(--hover)] p-4 space-y-2 t-small"
           >
             {preview.allowed ? (
               <>
                 <div className="flex justify-between">
-                  <span className="text-black/65 dark:text-white/65">
+                  <span className="text-[var(--muted)]">
                     {pickL(locale, 'Gross refund', 'Montant brut', 'المبلغ الإجمالي')}
                   </span>
-                  <b className="tabular-nums">
+                  <b className="tabular-nums text-[var(--ink)]">
                     {formatMoney(centimesToDzd(preview.grossRefundCentimes), 'DZD')}
                   </b>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-black/65 dark:text-white/65">
+                  <span className="text-[var(--muted)]">
                     {pickL(locale, 'Remaining after refund', 'Séances restantes après', 'الحصص بعد الاسترداد')}
                   </span>
-                  <b className="tabular-nums">{preview.remainingAfterRefund}</b>
+                  <b className="tabular-nums text-[var(--ink)]">{preview.remainingAfterRefund}</b>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold">
-                  <span>{pickL(locale, 'Net Refund', 'Net à rembourser', 'الصافي للاسترداد')}</span>
-                  <b className="tabular-nums text-[#096b40] dark:text-[#5BE3A3]">
+                  <span className="text-[var(--ink)]">{pickL(locale, 'Net Refund', 'Net à rembourser', 'الصافي للاسترداد')}</span>
+                  <b className="tabular-nums text-[var(--ok-fg)]">
                     {formatMoney(centimesToDzd(preview.netRefundCentimes), 'DZD')}
                   </b>
                 </div>
               </>
             ) : (
-              <p className="text-[#c0283d] dark:text-[#FF8D7A] font-medium">
+              <p className="text-[var(--atr-danger)] font-medium">
                 {preview.error === 'NO_REFUNDABLE_PLAN'
                   ? pickL(
                       locale,

@@ -93,9 +93,9 @@ const Customer360TasksTab: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+      <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-          <StickyNote className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+          <StickyNote className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
           {L('Add Note / Call Log', 'Ajouter une note / compte-rendu', 'إضافة ملاحظة / مكالمة')}
         </h4>
         <LabelSelect
@@ -137,9 +137,9 @@ const Customer360TasksTab: React.FC<{
         </Button>
       </div>
 
-      <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+      <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-          <Clock className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+          <Clock className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
           {L('Schedule Follow-Up Task', 'Planifier une relance', 'جدولة مهمة متابعة')}
         </h4>
         <LabelInput
@@ -190,17 +190,17 @@ const Customer360TasksTab: React.FC<{
         </Button>
 
         {partyTasks.length > 0 && (
-          <div className="pt-2 space-y-2 border-t border-[var(--atr-divider)]">
+          <div className="pt-2 space-y-2 border-t border-[var(--line)]">
             {partyTasks.map((task) => (
               <div
                 key={task.id}
-                className="atr-cv-auto flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/80 dark:bg-black/20 t-small"
+                className="atr-cv-auto flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small"
               >
                 <div className="min-w-0">
                   <div className={task.status === 'done' ? 'line-through opacity-60 font-medium' : 'font-medium'}>
                     {task.title}
                   </div>
-                  <div className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+                  <div className="t-cap text-[var(--muted)] tabular-nums">
                     {task.channel} · {task.dueAt.slice(0, 10)} · {task.status}
                   </div>
                 </div>
@@ -221,10 +221,10 @@ const Customer360TasksTab: React.FC<{
         )}
 
         {partyNotes.length > 0 && (
-          <div className="pt-2 space-y-1.5 border-t border-[var(--atr-divider)]">
+          <div className="pt-2 space-y-1.5 border-t border-[var(--line)]">
             {partyNotes.slice(0, 6).map((n) => (
-              <div key={n.id} className="atr-cv-auto t-small px-3 py-2 rounded-xl bg-white/60 dark:bg-black/15">
-                <div className="t-cap font-semibold text-black/65 dark:text-white/65">
+              <div key={n.id} className="atr-cv-auto t-small px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)]">
+                <div className="t-cap font-semibold text-[var(--muted)]">
                   {n.noteType.toUpperCase()} · {n.authorName} · {n.createdAt.slice(0, 10)}
                 </div>
                 <div>{n.body}</div>
@@ -374,11 +374,11 @@ const Customer360CommsTab: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+      <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         {activeParty.optOutAll && (
           <div
             data-testid="crm-optout-alert"
-            className="flex items-center gap-2 p-3 rounded-xl bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#c0283d] dark:text-[#FF8D7A] t-small font-semibold"
+            className="flex items-center gap-2 p-3 rounded-xl bg-rose-500/12 text-[var(--atr-danger)] t-small font-semibold"
           >
             <ShieldBan className="w-4 h-4 shrink-0" />
             <span>
@@ -392,7 +392,7 @@ const Customer360CommsTab: React.FC<{
         )}
 
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="t-cap text-black/65 dark:text-white/65">
+          <span className="t-cap text-[var(--muted)]">
             {gatewayStatus[commChannel]
               ? L('Server gateway ready', 'Passerelle serveur connectée', 'البوابة متصلة بالخادم')
               : L('Local handoff mode (configure server env for auto-send)', 'Mode relai local (WhatsApp Web / Mail)', 'وضع التحويل اليدوي')}
@@ -409,7 +409,7 @@ const Customer360CommsTab: React.FC<{
         </div>
 
         {showTplForm && (
-          <div className="p-3 rounded-xl bg-white/85 dark:bg-black/25 space-y-2 border border-[var(--atr-divider)]">
+          <div className="p-3 rounded-xl bg-[var(--card)] space-y-2 border border-[var(--line)]">
             <div className="grid grid-cols-2 gap-2">
               <LabelInput
                 field="newTplName"
@@ -496,7 +496,7 @@ const Customer360CommsTab: React.FC<{
           />
         </div>
 
-        <div className="p-3 rounded-xl bg-white/80 dark:bg-black/25 space-y-1.5">
+        <div className="p-3 rounded-xl bg-[var(--card)] text-[var(--ink)] space-y-1.5">
           {previewRender.subject && (
             <div className="t-small font-semibold">{previewRender.subject}</div>
           )}
@@ -533,8 +533,8 @@ const Customer360CommsTab: React.FC<{
                 onClick={() => setCommChannel(ch)}
                 className={`px-3 py-1.5 rounded-full t-small font-semibold cursor-pointer ${
                   commChannel === ch
-                    ? 'bg-[var(--atr-acc,#d4522f)] text-white'
-                    : 'bg-white/70 dark:bg-white/10 text-black/75 dark:text-white/75'
+                    ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                    : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
                 }`}
               >
                 {ch.toUpperCase()}
@@ -546,7 +546,7 @@ const Customer360CommsTab: React.FC<{
             {!activeParty.optOutAll && commChannel === 'email' && activeParty.email && (
               <a
                 href={`mailto:${encodeURIComponent(activeParty.email)}?subject=${encodeURIComponent(previewRender.subject)}&body=${encodeURIComponent(previewRender.body)}`}
-                className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#2B2825] t-small font-semibold inline-flex items-center gap-1.5 text-black dark:text-white"
+                className="px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5"
               >
                 <Mail className="w-3.5 h-3.5" />
                 {L('Email app', 'Client mail', 'تطبيق البريد')}
@@ -557,7 +557,7 @@ const Customer360CommsTab: React.FC<{
                 href={`https://wa.me/${phoneNorm.e164.replace(/\+/g, '')}?text=${encodeURIComponent(previewRender.body)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3] t-small font-semibold inline-flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold inline-flex items-center gap-1.5"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 WhatsApp Web
@@ -584,50 +584,50 @@ const Customer360CommsTab: React.FC<{
       {hydrated && (
         <div
           data-testid="crm-delivery-log"
-          className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-2"
+          className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-2"
         >
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <Phone className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+            <Phone className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
             {L('Delivery Log', 'Journal d’envoi', 'سجل الإرسال')}
           </h4>
           {partyComms.length === 0 ? (
-            <p className="t-small text-black/60 dark:text-white/60 m-0 py-2">
+            <p className="t-small text-[var(--muted)] m-0 py-2">
               {L('No outbound messages logged yet.', 'Aucun envoi journalisé.', 'لا توجد رسائل مسجلة بعد.')}
             </p>
           ) : (
             partyComms.map((log) => (
               <div
                 key={log.id}
-                className="atr-cv-auto flex items-start justify-between gap-2 p-3 rounded-xl bg-white/80 dark:bg-black/20 t-small"
+                className="atr-cv-auto flex items-start justify-between gap-2 p-3 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small"
               >
                 <div className="min-w-0">
                   <div className="font-semibold flex items-center gap-1.5 flex-wrap">
                     <span>{log.channel.toUpperCase()}</span>
-                    <span className="tabular-nums text-black/65 dark:text-white/65">
+                    <span className="tabular-nums text-[var(--muted)]">
                       → {log.recipientAddress || '—'}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full t-cap font-semibold ${
                         log.status === 'sent'
-                          ? 'bg-[#DDF5E8] text-[#096b40]'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                           : log.status === 'blocked_opt_out'
-                          ? 'bg-[#FCEFD2] text-[#8A5A06]'
-                          : 'bg-[#FDE4DF] text-[#c0283d]'
+                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                          : 'bg-rose-500/12 text-[var(--atr-danger)]'
                       }`}
                     >
                       {log.status}
                     </span>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       #{log.attempts}
                     </span>
                   </div>
                   {log.errorMessage && (
-                    <div className="t-cap text-[#c0283d] dark:text-[#FF8D7A] mt-0.5">
+                    <div className="t-cap text-[var(--atr-danger)] mt-0.5">
                       {log.errorCode ? `[${log.errorCode}] ` : ''}
                       {log.errorMessage}
                     </div>
                   )}
-                  <div className="t-cap text-black/70 dark:text-white/70 truncate mt-0.5">
+                  <div className="t-cap text-[var(--muted)] truncate mt-0.5">
                     {log.renderedBody}
                   </div>
                 </div>
@@ -777,10 +777,10 @@ const Customer360VaultTab: React.FC<{
   return (
     <div className="space-y-4">
       {/* Wallet / Digital Avoir */}
-      <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+      <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+            <Wallet className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
             {L('Digital Wallet / Avoir & Loyalty', 'Portefeuille Avoir & Points Fidélité', 'المحفظة ونقاط الولاء')}
           </h4>
           <span className="t-small font-bold tabular-nums">
@@ -821,9 +821,9 @@ const Customer360VaultTab: React.FC<{
           </Button>
         </div>
         {partyWallets.length > 0 && (
-          <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
+          <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
             {partyWallets.slice(0, 5).map((w) => (
-              <div key={w.id} className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/70 dark:bg-black/20 t-cap">
+              <div key={w.id} className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-cap">
                 <span>{w.note || w.entryType}</span>
                 <span className="font-semibold tabular-nums">
                   {w.amountCentimes !== 0 ? `${Math.round(w.amountCentimes / 100)} DA` : ''}{' '}
@@ -837,9 +837,9 @@ const Customer360VaultTab: React.FC<{
 
       {/* Relationships (Company <-> Contact / Family / Fleet) */}
       {hydrated && (
-        <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+        <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+            <Building2 className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
             {L('Company, Family & Fleet Graph', 'Contacts Liés / Famille / Flotte', 'العلاقات والشركات المرتبطة')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -900,18 +900,18 @@ const Customer360VaultTab: React.FC<{
           </Button>
 
           {partyRels.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
+            <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
               {partyRels.map((rel) => {
                 const otherId = rel.parentPartyId === activeParty.id ? rel.childPartyId : rel.parentPartyId;
                 const other = parties.find((p) => p.id === otherId);
                 return (
                   <div
                     key={rel.id}
-                    className="atr-cv-auto flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/75 dark:bg-black/20 t-small"
+                    className="atr-cv-auto flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--card)] text-[var(--ink)] t-small"
                   >
                     <div className="min-w-0">
                       <span className="font-semibold">{other?.displayName || otherId}</span>{' '}
-                      <span className="t-cap text-black/60 dark:text-white/60">
+                      <span className="t-cap text-[var(--muted)]">
                         · {rel.relationshipKind.replace('_', ' ')}
                         {rel.roleTitle ? ` (${rel.roleTitle})` : ''}
                       </span>
@@ -919,7 +919,7 @@ const Customer360VaultTab: React.FC<{
                     <button
                       type="button"
                       onClick={() => removeCrmRelationship(rel.id)}
-                      className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                      className="text-[var(--atr-danger)] hover:opacity-80 cursor-pointer"
                       aria-label="Remove relation"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -934,9 +934,9 @@ const Customer360VaultTab: React.FC<{
 
       {/* Client Document Vault & Custom Fields */}
       {hydrated && (
-        <div className="p-4 rounded-2xl bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+        <div className="p-4 rounded-2xl bg-[var(--panel)] text-[var(--ink)] space-y-3">
           <h4 className="m-0 font-semibold t-label flex items-center gap-2">
-            <FilePlus2 className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+            <FilePlus2 className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
             {L('KYC & Client Document Vault', 'Coffre Documentaire KYC / Contrats', 'خزينة الوثائق والمرفقات')}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -957,18 +957,18 @@ const Customer360VaultTab: React.FC<{
               <Button type="button" tone="soft" size={36} onClick={handleRegisterVaultEntry}>
                 {L('Register', 'Indexer', 'تسجيل')}
               </Button>
-              <label className="px-3 py-2 rounded-xl bg-[var(--atr-acc,#d4522f)] text-white t-small font-semibold cursor-pointer">
+              <label className="px-3 py-2 rounded-xl bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer">
                 {L('Upload', 'Fichier', 'رفع')}
                 <input type="file" className="hidden" onChange={handleVaultFilePick} />
               </label>
             </div>
           </div>
           {partyAttachments.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t border-[var(--atr-divider)]">
+            <div className="space-y-1.5 pt-2 border-t border-[var(--line)]">
               {partyAttachments.map((att) => (
-                <div key={att.id} className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/75 dark:bg-black/20 t-cap">
+                <div key={att.id} className="atr-cv-auto flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--card)] text-[var(--ink)] t-cap">
                   <span className="font-medium truncate">{att.fileName}</span>
-                  <span className="text-black/55 dark:text-white/55 tabular-nums">
+                  <span className="text-[var(--muted)] tabular-nums">
                     {Math.max(1, Math.round(att.sizeBytes / 1024))} KB · {att.createdAt.slice(0, 10)}
                   </span>
                 </div>
@@ -977,9 +977,9 @@ const Customer360VaultTab: React.FC<{
           )}
 
           {/* Custom Fields Section */}
-          <div className="pt-3 border-t border-[var(--atr-divider)] space-y-2">
+          <div className="pt-3 border-t border-[var(--line)] space-y-2">
             <div className="t-small font-semibold flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+              <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
               {L('Custom CRM Fields', 'Champs personnalisés CRM', 'حقول CRM مخصصة')}
             </div>
             <div className="flex items-end gap-2">

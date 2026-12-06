@@ -159,12 +159,12 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2">
-              <BookOpenCheck size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <BookOpenCheck size={18} className="text-[var(--brand-text)]" />
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {L('Customer Credit Ledger (Carnet de dettes)', 'Carnet de Dettes Clients (Crédit Comptoir)', 'دفتر ديون الزبائن (الكريدت)')}
                 </h2>
-                <p className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                <p className="t-cap text-[var(--muted)] tabular-nums">
                   {L('Total Outstanding:', 'Encours total :', 'إجمالي الديون القائمة:')} <strong>{formatMoney(totalOutstandingDzd)}</strong> · {carnetSummaries.length} {L('accounts', 'comptes', 'حساب')}
                 </p>
               </div>
@@ -219,12 +219,12 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                     key={c.customerKey}
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-4 bg-white dark:bg-[#22201E] sq-elev-card space-y-3"
+                    className="p-4 bg-[var(--card)] sq-elev-card space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="t-small font-semibold text-black dark:text-white truncate">{c.customerName}</div>
-                        <div className="t-cap text-black/55 dark:text-white/55">
+                        <div className="t-small font-semibold text-[var(--ink)] truncate">{c.customerName}</div>
+                        <div className="t-cap text-[var(--muted)]">
                           {c.customerPhone || '—'} · {c.entryCount} {L('entries', 'mvt.', 'حركة')}
                         </div>
                       </div>
@@ -242,13 +242,13 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex justify-between t-cap text-black/55 dark:text-white/55 tabular-nums">
+                      <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
                         <span>{L('Credit Limit', 'Plafond', 'سقف الائتمان')}</span>
                         <span>{formatMoney(c.creditLimitDzd)} ({limitRatio}%)</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${c.overLimit ? 'bg-red-500' : 'bg-[var(--brand-fill,#C9461F)]'}`}
+                          className={`h-full rounded-full ${c.overLimit ? 'bg-red-500' : 'bg-[var(--pri)]'}`}
                           style={{ width: `${limitRatio}%` }}
                         />
                       </div>
@@ -398,12 +398,12 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <Eye size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <Eye size={18} className="text-[var(--brand-text)]" />
             <div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {L('Optical Prescriptions & Lab Order Tracking', 'Ordonnances Optiques & Suivi Montage Atelier', 'وصفات البصريات ومتابعة ورشة العدسات')}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {prescriptions.length} {L('recorded prescription(s)', 'ordonnance(s) enregistrée(s)', 'وصفة بصرية مسجلة')}
               </p>
             </div>
@@ -446,12 +446,12 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                 key={rx.id}
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-white dark:bg-[#22201E] sq-elev-card space-y-3"
+                className="p-4 bg-[var(--card)] sq-elev-card space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="t-small font-semibold text-black dark:text-white">{rx.customerName}</div>
-                    <div className="t-cap text-black/55 dark:text-white/55">
+                    <div className="t-small font-semibold text-[var(--ink)]">{rx.customerName}</div>
+                    <div className="t-cap text-[var(--muted)]">
                       {rx.prescribedAt} · {rx.customerPhone || '—'} · PD {rx.pdMm ?? '—'}mm
                     </div>
                   </div>
@@ -460,23 +460,23 @@ export const PosCarnetOpticalPanel: React.FC<PosCarnetOpticalPanelProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs tabular-nums bg-[#F5F1EC] dark:bg-[#191716] p-2.5 rounded-lg">
+                <div className="grid grid-cols-2 gap-2 text-xs tabular-nums bg-[var(--chip)] p-2.5 rounded-lg">
                   <div>
-                    <div className="font-semibold text-black/60 dark:text-white/60">OD (Right)</div>
-                    <div className="font-semibold text-black dark:text-white">
+                    <div className="font-semibold text-[var(--muted)]">OD (Right)</div>
+                    <div className="font-semibold text-[var(--ink)]">
                       SPH {rx.odSphere ?? 0} · CYL {rx.odCylinder ?? 0} · AX {rx.odAxis ?? 0}°
                     </div>
                   </div>
                   <div>
-                    <div className="font-semibold text-black/60 dark:text-white/60">OS (Left)</div>
-                    <div className="font-semibold text-black dark:text-white">
+                    <div className="font-semibold text-[var(--muted)]">OS (Left)</div>
+                    <div className="font-semibold text-[var(--ink)]">
                       SPH {rx.osSphere ?? 0} · CYL {rx.osCylinder ?? 0} · AX {rx.osAxis ?? 0}°
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 t-cap">
-                  <span className="text-black/65 dark:text-white/70 truncate">
+                  <span className="text-[var(--muted)] truncate">
                     {rx.frameModel ? `${rx.frameModel} · ` : ''}{rx.lensType || ''}
                   </span>
                   {rx.labStatus !== 'delivered' && (

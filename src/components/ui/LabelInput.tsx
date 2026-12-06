@@ -305,10 +305,10 @@ export function LabelInput({
           style={initialPaths.bg ? { clipPath: `path('${initialPaths.bg}')` } : undefined}
         />
         <svg ref={svgRef} className="lbi-ring" width="100%" height={H} viewBox={`0 0 ${initialW} ${H}`} aria-hidden="true">
-          <path ref={rightPathRef} d={initialPaths.right} style={error ? { stroke: "#B8321C", strokeWidth: 1.5 } : undefined} />
-          <path ref={leftPathRef} d={initialPaths.left} style={error ? { stroke: "#B8321C", strokeWidth: 1.5 } : undefined} />
-          <path ref={gapLPathRef} className="lbi-gap" d={initialPaths.gapL} pathLength={1} style={error ? { stroke: "#B8321C", strokeWidth: 1.5 } : undefined} />
-          <path ref={gapRPathRef} className="lbi-gap" d={initialPaths.gapR} pathLength={1} style={error ? { stroke: "#B8321C", strokeWidth: 1.5 } : undefined} />
+          <path ref={rightPathRef} d={initialPaths.right} style={error ? { stroke: "var(--atr-danger)", strokeWidth: 1.5 } : undefined} />
+          <path ref={leftPathRef} d={initialPaths.left} style={error ? { stroke: "var(--atr-danger)", strokeWidth: 1.5 } : undefined} />
+          <path ref={gapLPathRef} className="lbi-gap" d={initialPaths.gapL} pathLength={1} style={error ? { stroke: "var(--atr-danger)", strokeWidth: 1.5 } : undefined} />
+          <path ref={gapRPathRef} className="lbi-gap" d={initialPaths.gapR} pathLength={1} style={error ? { stroke: "var(--atr-danger)", strokeWidth: 1.5 } : undefined} />
         </svg>
 
         <label
@@ -316,7 +316,7 @@ export function LabelInput({
           htmlFor={id}
           ref={lab}
           dir={isRtl ? "rtl" : "ltr"}
-          style={error ? { color: "#B8321C" } : undefined}
+          style={error ? { color: "var(--atr-danger)" } : undefined}
         >
           {labelSpans}
         </label>
@@ -389,7 +389,7 @@ export function LabelInput({
         <p
           id={resolvedErrorId}
           role="alert"
-          className="t-small text-[#B8321C] flex items-center gap-[var(--s1,4px)]"
+          className="t-small text-[var(--atr-danger)] flex items-center gap-[var(--s1,4px)]"
         >
           <AlertCircle size={16} strokeWidth={1.5} className="shrink-0" />
           <span>{error}</span>

@@ -129,7 +129,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-[var(--s4,16px)] bg-gradient-to-br from-[#121110] via-[#1A1715] to-[#26211C] overflow-y-auto select-none">
       {/* Background Subtle Ambient Glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#d4522f]/15 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[var(--pri)]/15 rounded-full blur-[120px] pointer-events-none" />
 
       {/* Floating Language Switcher in Top End */}
       <div className="absolute top-[var(--s4,16px)] end-[var(--s4,16px)] z-20">
@@ -137,9 +137,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           <button
             type="button"
             onClick={() => setLangMenuOpen(!langMenuOpen)}
-            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full bg-[#22201E]/95 text-white t-btn flex items-center gap-[var(--btn-sm-gap,6px)] hover:bg-[#2B2825] transition-colors cursor-pointer shadow-lg backdrop-blur-md"
+            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full bg-white/10 text-white t-btn flex items-center gap-[var(--btn-sm-gap,6px)] hover:bg-white/15 transition-colors cursor-pointer shadow-lg backdrop-blur-md"
           >
-            <Globe size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)]" />
+            <Globe size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark)]" />
             <span>
               {language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English'}
             </span>
@@ -153,7 +153,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               <div
                 data-sq="table"
                 data-sq-border="solid"
-                className="w-full rounded-[var(--r-table,20px)] bg-[#262422] [--sq-stroke:var(--sq-stroke-obsidian)] p-[var(--s2,8px)] flex flex-col gap-[var(--s1,4px)]"
+                className="w-full rounded-[var(--r-table,20px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] p-[var(--s2,8px)] flex flex-col gap-[var(--s1,4px)]"
               >
                 <button
                   type="button"
@@ -164,7 +164,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                     setLangMenuOpen(false);
                   }}
                   className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                    isLanguageAuto ? 'bg-[#d4522f]/20 text-[var(--brand-on-dark,#FF8F63)] font-semibold' : 'text-white/85 hover:bg-[#2B2825] hover:text-white'
+                    isLanguageAuto ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold' : 'text-white/85 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span>🌐 {t('settings_system_default', language)}</span>
@@ -180,7 +180,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                     setLangMenuOpen(false);
                   }}
                   className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                    !isLanguageAuto && language === 'en' ? 'bg-[#d4522f]/20 text-[var(--brand-on-dark,#FF8F63)] font-semibold' : 'text-white/85 hover:bg-[#2B2825] hover:text-white'
+                    !isLanguageAuto && language === 'en' ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold' : 'text-white/85 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span>🇺🇸 English (US)</span>
@@ -195,7 +195,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                     setLangMenuOpen(false);
                   }}
                   className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                    !isLanguageAuto && language === 'fr' ? 'bg-[#d4522f]/20 text-[var(--brand-on-dark,#FF8F63)] font-semibold' : 'text-white/85 hover:bg-[#2B2825] hover:text-white'
+                    !isLanguageAuto && language === 'fr' ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold' : 'text-white/85 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span>🇫🇷 Français</span>
@@ -210,7 +210,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                     setLangMenuOpen(false);
                   }}
                   className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                    !isLanguageAuto && language === 'ar' ? 'bg-[#d4522f]/20 text-[var(--brand-on-dark,#FF8F63)] font-semibold' : 'text-white/85 hover:bg-[#2B2825] hover:text-white'
+                    !isLanguageAuto && language === 'ar' ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold' : 'text-white/85 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span>🇩🇿 العربية (RTL)</span>
@@ -234,13 +234,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             <div
               data-sq="tile-lg"
               data-sq-border="solid"
-              className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-[#2A2420] [--sq-stroke:#483B33] flex items-center justify-center p-[var(--s2,8px)]"
+              className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-white/[0.06] [--sq-stroke:rgba(255,255,255,0.14)] flex items-center justify-center p-[var(--s2,8px)]"
             >
-              <FiveCubesLogo size={24} cubeColor="#d4522f" />
+              <FiveCubesLogo size={24} cubeColor="var(--logo)" />
             </div>
             <div className="flex flex-col items-center gap-[var(--ph-sub-gap,4px)]">
               <h1 className="t-page text-white">ATRIUM</h1>
-              <p className="t-body text-[var(--text-dark-2,#A99E92)] max-w-xs">
+              <p className="t-body text-[var(--text-dark-2)] max-w-xs">
                 {t('login_subtitle', language)}
               </p>
             </div>
@@ -283,17 +283,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               data-sq="ctl"
               data-sq-border="solid"
               onClick={() => handleFastOwnerLogin('mehdisamih79@gmail.com')}
-              className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-[#2A2420] hover:bg-[#342D28] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
+              className="w-full h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl,12px)] bg-white/[0.07] hover:bg-white/[0.12] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
               title="Instant sign-in without Google OAuth"
             >
-              <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark,#FF8F63)]" />
+              <Sparkles size={16} strokeWidth={1.5} className="text-[var(--brand-on-dark)]" />
               <span>{t('login_fast_access', language)}</span>
             </button>
           </div>
 
           <div className="relative flex py-[var(--s1,4px)] items-center gap-[var(--s3,12px)]">
             <div className="flex-grow border-t border-white/[0.08]"></div>
-            <span className="flex-shrink t-cap text-[var(--text-dark-2,#A99E92)]">
+            <span className="flex-shrink t-cap text-[var(--text-dark-2)]">
               {language === 'ar' ? 'أو الدخول بكلمة المرور / رمز PIN' : language === 'fr' ? 'ou connexion par mot de passe / code PIN' : 'or sign in with password / PIN'}
             </span>
             <div className="flex-grow border-t border-white/[0.08]"></div>
@@ -303,7 +303,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           <div
             data-sq="ctl"
             data-sq-border="none"
-            className="grid grid-cols-2 h-[var(--seg-l-h,40px)] p-[var(--seg-l-pad,4px)] rounded-[var(--r-ctl,12px)] bg-[#191716] t-btn"
+            className="grid grid-cols-2 h-[var(--seg-l-h,40px)] p-[var(--seg-l-pad,4px)] rounded-[var(--r-ctl,12px)] bg-black/35 t-btn"
           >
             <button
               type="button"
@@ -315,7 +315,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               }}
               className={`h-[var(--btn-sm-h,32px)] px-[var(--seg-px,12px)] rounded-[var(--r-thumb,9px)] transition-all cursor-pointer flex items-center justify-center gap-[var(--btn-sm-gap,6px)] ${
                 authMode === 'password'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white font-semibold'
+                  ? 'bg-[var(--pri)] text-[var(--on-pri)] font-semibold'
                   : 'text-white/70 hover:text-white'
               }`}
             >
@@ -332,7 +332,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               }}
               className={`h-[var(--btn-sm-h,32px)] px-[var(--seg-px,12px)] rounded-[var(--r-thumb,9px)] transition-all cursor-pointer flex items-center justify-center gap-[var(--btn-sm-gap,6px)] ${
                 authMode === 'pin'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white font-semibold'
+                  ? 'bg-[var(--pri)] text-[var(--on-pri)] font-semibold'
                   : 'text-white/70 hover:text-white'
               }`}
             >
@@ -376,7 +376,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   <button
                     type="button"
                     onClick={() => setForgotPasswordOpen(true)}
-                    className="t-small text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                    className="t-small text-[var(--brand-on-dark)] hover:underline cursor-pointer"
                   >
                     {language === 'ar' ? 'نسيت كلمة المرور؟' : language === 'fr' ? 'Mot de passe oublié ?' : 'Forgot password?'}
                   </button>
@@ -394,12 +394,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               </div>
 
               <div className="flex items-center justify-between pt-[var(--s1,4px)]">
-                <label className="flex items-center gap-[var(--s2,8px)] cursor-pointer t-body text-[var(--text-dark-2,#A99E92)]">
+                <label className="flex items-center gap-[var(--s2,8px)] cursor-pointer t-body text-[var(--text-dark-2)]">
                   <input
                     type="checkbox"
                     checked={rememberDevice}
                     onChange={(e) => setRememberDevice(e.target.checked)}
-                    className="rounded-[var(--r-check,6px)] border-white/[0.16] text-[var(--brand-fill,#C9461F)] focus:ring-0"
+                    className="rounded-[var(--r-check,6px)] border-white/[0.16] text-[var(--pri)] focus:ring-0"
                   />
                   <span>{language === 'ar' ? 'تذكر هذا الجهاز' : language === 'fr' ? 'Mémoriser ce terminal' : 'Remember this terminal'}</span>
                 </label>
@@ -420,7 +420,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             /* TERMINAL PIN PAD FORM */
             <div className="flex flex-col items-center gap-[var(--s4,16px)]">
               <div className="text-center flex flex-col items-center gap-[var(--s3,12px)]">
-                <p className="t-body text-[var(--text-dark-2,#A99E92)]">
+                <p className="t-body text-[var(--text-dark-2)]">
                   {language === 'ar'
                     ? 'أدخل رمز PIN المكون من 4 أرقام لفتح هذا الجهاز'
                     : language === 'fr'
@@ -436,8 +436,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                         key={idx}
                         className={`w-[var(--s4,16px)] h-[var(--s4,16px)] rounded-full transition-all ${
                           isFilled
-                            ? 'bg-[var(--brand-fill,#C9461F)] scale-110 shadow-xs'
-                            : 'bg-[#2B2825]'
+                            ? 'bg-[var(--pri)] scale-110 shadow-xs'
+                            : 'bg-white/15'
                         }`}
                       />
                     );
@@ -460,10 +460,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                     }}
                     className={`h-[var(--tile-lg,48px)] rounded-[var(--r-ctl,12px)] t-card tabular-nums flex items-center justify-center transition-all cursor-pointer ${
                       btn === 'C'
-                        ? 'bg-[#2B2825] text-white/75 hover:bg-[#332F2B] hover:text-white'
+                        ? 'bg-white/[0.08] text-white/75 hover:bg-white/[0.14] hover:text-white'
                         : btn === '⌫'
-                        ? 'bg-[#2B2825] text-white/75 hover:bg-[#332F2B] hover:text-white'
-                        : 'bg-[#22201E] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white hover:bg-[#2B2825] hover:[--sq-stroke:var(--sq-css-ctl-hover,rgba(255,255,255,0.21))] active:scale-95'
+                        ? 'bg-white/[0.08] text-white/75 hover:bg-white/[0.14] hover:text-white'
+                        : 'bg-white/[0.05] [--sq-stroke:rgba(255,255,255,0.135)] text-white hover:bg-white/[0.10] hover:[--sq-stroke:rgba(255,255,255,0.22)] active:scale-95'
                     }`}
                   >
                     {btn}
@@ -471,7 +471,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                 ))}
               </div>
 
-              <p className="text-center t-cap text-[var(--text-dark-2,#A99E92)] tabular-nums">
+              <p className="text-center t-cap text-[var(--text-dark-2)] tabular-nums">
                 {language === 'ar'
                   ? 'أدخل رمز PIN الخاص بحسابك'
                   : language === 'fr'
@@ -483,7 +483,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
 
           {/* Onboarding Link Section (Section 11.2) */}
           <div className="text-center pt-[var(--s3,12px)] border-t border-white/[0.08] flex flex-col items-center gap-[var(--s2,8px)]">
-            <p className="t-body text-[var(--text-dark-2,#A99E92)]">
+            <p className="t-body text-[var(--text-dark-2)]">
               {language === 'ar'
                 ? 'هل تؤسس نشاطاً تجارياً أو فرعاً جديداً؟'
                 : language === 'fr'
@@ -493,7 +493,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             <button
               type="button"
               onClick={onStartOnboarding}
-              className="t-btn font-semibold text-[var(--brand-on-dark,#FF8F63)] hover:underline flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
+              className="t-btn font-semibold text-[var(--brand-on-dark)] hover:underline flex items-center justify-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
             >
               <Sparkles size={16} strokeWidth={1.5} />
               <span>{language === 'ar' ? 'إنشاء نشاط جديد' : language === 'fr' ? 'Créer un espace' : 'Create a Business'}</span>
@@ -513,12 +513,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="w-full rounded-[var(--r-panel,28px)] bg-[#262422] [--sq-stroke:url(#sq-spec-dark-pop)] p-[var(--modal-pad,24px)] text-white flex flex-col gap-[var(--modal-gap,20px)]"
+          className="w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] p-[var(--modal-pad,24px)] text-[var(--ink)] flex flex-col gap-[var(--modal-gap,20px)]"
         >
           <h3 className="t-dialog font-medium">
             {language === 'ar' ? 'استرجاع كلمة المرور' : language === 'fr' ? 'Récupération du mot de passe' : 'Password Recovery'}
           </h3>
-          <p className="t-body text-[var(--text-dark-2,#A99E92)]">
+          <p className="t-body text-[var(--muted)]">
             {language === 'ar'
               ? 'لأمان المحطات وأجهزة سطح المكتب، يتم إرسال رموز الاسترجاع إلى البريد الإلكتروني المعتمد أو عبر القسيمة الرئيسية.'
               : language === 'fr'
@@ -528,7 +528,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-[#1D1B19] [--sq-stroke:var(--sq-stroke-obsidian)] t-small text-white/75"
+            className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-css-card)] t-small text-[var(--muted)]"
           >
             {language === 'ar'
               ? <>تلميح: سجّل الدخول باستخدام عنوان بريدك الإلكتروني المعتمد أو رمز PIN المكون من 4 أرقام.</>

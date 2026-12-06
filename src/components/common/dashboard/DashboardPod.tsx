@@ -29,7 +29,7 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
     <section
       data-sq="panel"
       data-sq-border="solid"
-      className={`relative bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col justify-start min-w-0 ${className}`}
+      className={`relative bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col justify-start min-w-0 ${className}`}
     >
       <div
         data-guide-target={headerGuideTarget}
@@ -41,20 +41,20 @@ export const DashboardPod: React.FC<DashboardPodProps> = ({
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="relative w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[#FBF8F5] dark:bg-[#2B2825] flex items-center justify-center text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0"
+              className="relative w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] bg-[var(--tile)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
             >
               {icon}
             </div>
           )}
           <div className="min-w-0 flex-1 flex flex-col gap-[var(--s1,4px)]">
             <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
-              <h2 className="t-pod dark:font-medium text-[var(--text-1)]">
+              <h2 className="t-pod dark:font-medium text-[var(--ink)]">
                 {title}
               </h2>
               {badge}
             </div>
             {subtitle && (
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {subtitle}
               </p>
             )}

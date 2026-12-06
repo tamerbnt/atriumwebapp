@@ -159,9 +159,9 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
       <form onSubmit={handleSubmit} className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
         {Array.isArray(product.variants) && product.variants.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75">
+            <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
               <span>{L('Select Variant / Size', 'Choisir la variante / taille', 'اختر المقاس أو النوع')}</span>
-              <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+              <span className="t-cap tabular-nums text-[var(--muted)]">
                 {L('Available:', 'Disponible :', 'المتوفر:')} {availableStock} {product.unit || 'pcs'}
               </span>
             </div>
@@ -179,10 +179,10 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                     data-sq-border="solid"
                     className={`p-2.5 text-start cursor-pointer transition-colors ${
                       selected
-                        ? 'bg-[var(--brand-fill,#C9461F)] text-white [--sq-stroke:transparent]'
+                        ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
                         : isOut
-                        ? 'bg-[#F5F1EC] dark:bg-[#191716] text-black/45 dark:text-white/45'
-                        : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black dark:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825]'
+                        ? 'bg-[var(--chip)] text-[var(--muted)]'
+                        : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
                     }`}
                   >
                     <div className="t-small font-semibold truncate">{v.label}</div>
@@ -205,12 +205,12 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
               const picked = selectedModifiers[grp.id] || [];
               return (
                 <div key={grp.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75">
+                  <div className="flex items-center justify-between t-small font-semibold text-[var(--muted)]">
                     <span className="flex items-center gap-1.5">
-                      <Sparkles size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                      <Sparkles size={13} className="text-[var(--brand-text)]" />
                       {grp.name}
                     </span>
-                    <span className="t-cap text-black/50 dark:text-white/50">
+                    <span className="t-cap text-[var(--muted)]">
                       {!grp.multiSelect
                         ? L('Single choice', 'Choix unique', 'خيار واحد')
                         : L('Multiple', 'Multi-choix', 'متعدد')}
@@ -228,8 +228,8 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
                           data-sq-border="solid"
                           className={`px-3 py-1.5 t-small font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                             active
-                              ? 'bg-neutral-900 dark:bg-white text-white dark:text-black [--sq-stroke:transparent]'
-                              : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black dark:text-white hover:bg-[#EFE9E2]'
+                              ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:transparent]'
+                              : 'bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--hover)]'
                           }`}
                         >
                           {active && <Check size={12} />}
@@ -259,7 +259,7 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
               min="0.01"
               value={weightInput}
               onChange={setWeightInput}
-              prefix={<Scale size={15} className="text-[var(--brand-text,#BF431F)]" />}
+              prefix={<Scale size={15} className="text-[var(--brand-text)]" />}
               width="100%"
               height={40}
               corner={12}
@@ -292,21 +292,21 @@ export const PosVariantModifierModal: React.FC<PosVariantModifierModalProps> = (
         <div
           data-sq="card"
           data-sq-border="none"
-          className="p-3.5 bg-[#F5F1EC] dark:bg-[#191716] flex items-center justify-between tabular-nums"
+          className="p-3.5 bg-[var(--chip)] flex items-center justify-between tabular-nums"
         >
           <div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {L('Unit Snapshot', 'Prix unitaire figé', 'سعر الوحدة')}
             </div>
-            <div className="t-small font-semibold text-black dark:text-white">
+            <div className="t-small font-semibold text-[var(--ink)]">
               {formatMoney(unitPriceDzd)} × {effectiveQty} {product.isWeighted ? 'kg' : product.unit || 'pcs'}
             </div>
           </div>
           <div className="text-end">
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {L('Line Total', 'Total ligne', 'إجمالي السطر')}
             </div>
-            <div className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+            <div className="t-label font-semibold text-[var(--brand-text)]">
               {formatMoney(Math.round(unitPriceDzd * effectiveQty))}
             </div>
           </div>

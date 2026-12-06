@@ -202,10 +202,10 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">
             <div>
-              <h2 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h2 className="t-pod text-[var(--ink)]">
                 {t('pm_rh_title_portal')}
               </h2>
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {t('pm_rh_portal_sub')}
               </p>
             </div>
@@ -218,13 +218,13 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
           >
             <div className="space-y-4">
               <div className="text-center pb-2 border-b border-[var(--atr-divider)]">
-                <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tracking-wide">
+                <span className="t-small font-semibold text-[var(--brand-text)] tracking-wide">
                   {t('pm_rh_portal_join_title')}
                 </span>
-                <h3 className="t-label font-semibold text-black dark:text-white">
+                <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('pm_rh_portal_form_title')}
                 </h3>
-                <p className="t-cap text-black/55 dark:text-white/55">
+                <p className="t-cap text-[var(--muted)]">
                   {t('pm_rh_portal_form_sub')}
                 </p>
               </div>
@@ -232,7 +232,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-3 bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] t-small font-semibold text-center"
+                  className="p-3 bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold text-center"
                 >
                   {t('pm_rh_portal_success')}
                 </div>
@@ -325,7 +325,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <span className="t-small font-semibold text-black dark:text-white block">
+                  <span className="t-small font-semibold text-[var(--ink)] block">
                     {isAr ? 'الأدوار المطلوبة' : isEn ? 'Desired Roles' : 'Rôles souhaités'}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -339,8 +339,8 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                           data-sq="ctl-sm"
                           className={`px-2.5 py-1 t-cap font-semibold transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#d4522f] text-white'
-                              : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black/70 dark:text-white/75'
+                              ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                              : 'bg-[var(--chip)] text-[var(--muted)]'
                           }`}
                         >
                           {roleOpt.label}
@@ -353,9 +353,9 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-2.5 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-2"
+                    className="p-2.5 bg-[var(--chip)] flex items-center justify-between gap-2"
                   >
-                    <span className="t-cap font-semibold text-black dark:text-white">
+                    <span className="t-cap font-semibold text-[var(--ink)]">
                       {isAr ? 'رخصة سياقة' : isEn ? 'Driver License' : 'Permis B'}
                     </span>
                     <LiveSwitch
@@ -367,9 +367,9 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-2.5 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-2"
+                    className="p-2.5 bg-[var(--chip)] flex items-center justify-between gap-2"
                   >
-                    <span className="t-cap font-semibold text-black dark:text-white">
+                    <span className="t-cap font-semibold text-[var(--ink)]">
                       {isAr ? 'يمتلك مركبة' : isEn ? 'Vehicle Owner' : 'Véhiculé'}
                     </span>
                     <LiveSwitch
@@ -382,9 +382,9 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
+                  className="p-3 bg-[var(--chip)] space-y-2"
                 >
-                  <span className="t-small font-semibold text-black dark:text-white block">
+                  <span className="t-small font-semibold text-[var(--ink)] block">
                     {t('pm_compta_tab_ccp')}
                   </span>
                   <div className="grid grid-cols-3 gap-2">
@@ -439,12 +439,12 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
         <ScreenPod>
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <Users size={17} className="text-[var(--brand-text,#BF431F)]" />
-              <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+              <Users size={17} className="text-[var(--brand-text)]" />
+              <h3 className="t-pod text-[var(--ink)]">
                 {isAr ? 'تقييم طلبات المنشطين' : isEn ? 'Recent Talent Signups' : 'Inscriptions Talents Récentes'}
               </h3>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] t-small font-semibold tabular-nums">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)] t-small font-semibold tabular-nums">
               {pmTalents.length}
             </span>
           </div>
@@ -455,20 +455,20 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                 key={talent.id}
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3.5 bg-white dark:bg-[#22201E] flex items-start justify-between gap-3"
+                className="p-3.5 bg-[var(--card)] flex items-start justify-between gap-3"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="t-small font-semibold text-black dark:text-white truncate">
+                    <span className="t-small font-semibold text-[var(--ink)] truncate">
                       {talent.fullName}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         talent.status === 'active'
-                          ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                           : talent.status === 'in_review'
-                          ? 'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]'
-                          : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+                          ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300'
+                          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
                       }`}
                     >
                       {talent.status === 'active'
@@ -478,7 +478,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                         : isAr ? 'موقوف' : 'Pause'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-cap text-black/60 dark:text-white/65">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 t-cap text-[var(--muted)]">
                     <span className="inline-flex items-center gap-1">
                       <Phone size={11} /> {talent.phone}
                     </span>
@@ -486,7 +486,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                       <MapPin size={11} /> {talent.wilayaCode} - {talent.wilayaName}
                     </span>
                   </div>
-                  <div className="t-cap text-black/50 dark:text-white/50 truncate">
+                  <div className="t-cap text-[var(--muted)] truncate">
                     {talent.desiredRoles?.join(' · ') || 'Animator'}
                   </div>
                 </div>
@@ -508,7 +508,7 @@ export const WebsiteProjectTalentSignupPanel: React.FC = () => {
                       type="button"
                       onClick={() => updatePmTalentStatus(talent.id, 'paused')}
                       data-sq="ctl-sm"
-                      className="p-1.5 bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:text-black cursor-pointer"
+                      className="p-1.5 bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                       title={isAr ? 'إيقاف مؤقت' : 'Mettre en pause'}
                     >
                       <PauseCircle size={14} />

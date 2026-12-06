@@ -203,14 +203,14 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
     <section
       data-testid="step7a-payroll-dry-run-panel"
       dir={isAr ? 'rtl' : 'ltr'}
-      className={`rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-[#22201E] p-5 space-y-5 ${className}`}
+      className={`rounded-2xl border border-[var(--line)] bg-[var(--card)] p-5 space-y-5 ${className}`}
     >
       {/* Header & Read-Only Guardrail Banner */}
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <FileSearch size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <FileSearch size={18} className="text-[var(--brand-text)] shrink-0" />
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {isAr
                 ? 'فحص وترحيل بيانات الرواتب السحابي (7أ / 7ب)'
                 : isEn
@@ -218,7 +218,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
                 : 'Inspecteur & Reprise Paie Cloud (Étapes 7a / 7b)'}
             </h3>
           </div>
-          <p className="t-cap text-black/65 dark:text-white/65">
+          <p className="t-cap text-[var(--muted)]">
             {isAr
               ? 'فحص بيانات localStorage وتنفيذ ترحيل إدراج فقط (بدون حذف النسخة المحلية الاحتياطية).'
               : isEn
@@ -328,13 +328,13 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           </div>
         )}
 
-        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#FAF6F1] dark:bg-[#191716] p-3.5 flex items-start gap-2.5">
-          <AlertTriangle size={16} className="text-black/65 dark:text-white/70 shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-3.5 flex items-start gap-2.5">
+          <AlertTriangle size={16} className="text-[var(--muted)] shrink-0 mt-0.5" />
           <div className="space-y-0.5 min-w-0">
-            <div className="t-small font-semibold text-black dark:text-white">
+            <div className="t-small font-semibold text-[var(--ink)]">
               {report.statutoryBasisBadge}
             </div>
-            <div className="t-cap text-black/62 dark:text-white/65 tabular-nums">
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               Scanned {report.scannedKeys.length} keys · {totalLegacyRecords} cached · {totalNewToRemote} new
             </div>
           </div>
@@ -343,28 +343,28 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
 
       {/* Scanned localStorage Keys & Entity Matrix */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#FBF8F5] dark:bg-[#191716] p-4 space-y-2.5">
-          <div className="flex items-center gap-2 t-small font-semibold text-black dark:text-white">
-            <Database size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 space-y-2.5">
+          <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
+            <Database size={14} className="text-[var(--brand-text)]" />
             <span>{isAr ? 'مفاتيح localStorage المفحوصة' : isEn ? 'Scanned localStorage Keys' : 'Clés localStorage analysées'}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse t-cap">
               <thead>
-                <tr className="border-b border-black/[0.07] dark:border-white/[0.07] text-black/55 dark:text-white/55">
+                <tr className="border-b border-[var(--line)] text-[var(--muted)]">
                   <th className="py-1.5 font-semibold text-start">Key</th>
                   <th className="py-1.5 font-semibold text-start">State</th>
                   <th className="py-1.5 font-semibold text-end">Records</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.05]">
+              <tbody className="divide-y divide-[var(--line)]">
                 {report.scannedKeys.map((sk) => (
                   <tr key={sk.key}>
-                    <td className="py-1.5 font-mono text-[11px] text-black dark:text-white">{sk.key}</td>
-                    <td className="py-1.5 text-black/70 dark:text-white/75">
+                    <td className="py-1.5 font-mono text-[11px] text-[var(--ink)]">{sk.key}</td>
+                    <td className="py-1.5 text-[var(--muted)]">
                       {sk.present ? (isEn ? 'Present' : isAr ? 'موجود' : 'Présent') : isEn ? 'Absent' : isAr ? 'غائب' : 'Absent'}
                     </td>
-                    <td className="py-1.5 text-end tabular-nums font-semibold text-black dark:text-white">
+                    <td className="py-1.5 text-end tabular-nums font-semibold text-[var(--ink)]">
                       {sk.recordCount}
                     </td>
                   </tr>
@@ -374,15 +374,15 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           </div>
         </div>
 
-        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-[#FBF8F5] dark:bg-[#191716] p-4 space-y-2.5">
-          <div className="flex items-center gap-2 t-small font-semibold text-black dark:text-white">
-            <Layers size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+        <div className="rounded-xl border border-[var(--line)] bg-[var(--panel)] p-4 space-y-2.5">
+          <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
+            <Layers size={14} className="text-[var(--brand-text)]" />
             <span>{isAr ? 'ملخص الكيانات والفروقات' : isEn ? 'Entity Migration Breakdown' : 'Synthèse par Entité'}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse t-cap">
               <thead>
-                <tr className="border-b border-black/[0.07] dark:border-white/[0.07] text-black/55 dark:text-white/55">
+                <tr className="border-b border-[var(--line)] text-[var(--muted)]">
                   <th className="py-1.5 font-semibold text-start">Entity</th>
                   <th className="py-1.5 font-semibold text-end">Cached</th>
                   <th className="py-1.5 font-semibold text-end">New</th>
@@ -390,18 +390,18 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
                   <th className="py-1.5 font-semibold text-end">Remote</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.05]">
+              <tbody className="divide-y divide-[var(--line)]">
                 {report.entitySummaries.map((sum) => (
                   <tr key={sum.entityKind}>
-                    <td className="py-1.5 font-medium text-black dark:text-white">{entityLabel(sum.entityKind)}</td>
-                    <td className="py-1.5 text-end tabular-nums text-black dark:text-white">{sum.legacyTotalCount}</td>
+                    <td className="py-1.5 font-medium text-[var(--ink)]">{entityLabel(sum.entityKind)}</td>
+                    <td className="py-1.5 text-end tabular-nums text-[var(--ink)]">{sum.legacyTotalCount}</td>
                     <td className="py-1.5 text-end tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                       {sum.newToRemoteCount}
                     </td>
                     <td className="py-1.5 text-end tabular-nums font-semibold text-amber-700 dark:text-amber-400">
                       {sum.fieldDiffCount}
                     </td>
-                    <td className="py-1.5 text-end tabular-nums text-black/75 dark:text-white/75">
+                    <td className="py-1.5 text-end tabular-nums text-[var(--muted)]">
                       {sum.remoteTotalCount}
                     </td>
                   </tr>
@@ -454,9 +454,9 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
           skeleton={<VerticalTabSkeleton preset="collection_table" rowCount={4} />}
         >
         {displayTab === 'mappings' && (
-          <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
+          <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.uuidMappings.length === 0 ? (
-              <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
                 <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
                 <span>{isEn ? 'No legacy localStorage payroll IDs detected in this tenant scope.' : 'Aucun identifiant hérité détecté dans le cache local pour cette entreprise.'}</span>
               </div>
@@ -464,20 +464,20 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
               <div className="overflow-x-auto max-h-56 overflow-y-auto">
                 <table className="w-full text-start border-collapse t-cap">
                   <thead>
-                    <tr className="border-b border-black/[0.07] dark:border-white/[0.07] text-black/55 dark:text-white/55">
+                    <tr className="border-b border-[var(--line)] text-[var(--muted)]">
                       <th className="py-1.5 font-semibold text-start">Entity</th>
                       <th className="py-1.5 font-semibold text-start">Legacy ID</th>
                       <th className="py-1.5 font-semibold text-start">Target UUID</th>
                       <th className="py-1.5 font-semibold text-start">Label</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.05]">
+                  <tbody className="divide-y divide-[var(--line)]">
                     {report.uuidMappings.map((m) => (
                       <tr key={`${m.entityKind}-${m.legacyId}`}>
-                        <td className="py-1.5 text-black/75 dark:text-white/80">{entityLabel(m.entityKind)}</td>
-                        <td className="py-1.5 font-mono text-[11px] text-black dark:text-white">{m.legacyId}</td>
+                        <td className="py-1.5 text-[var(--muted)]">{entityLabel(m.entityKind)}</td>
+                        <td className="py-1.5 font-mono text-[11px] text-[var(--ink)]">{m.legacyId}</td>
                         <td className="py-1.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">{m.mappedUuid}</td>
-                        <td className="py-1.5 text-black/75 dark:text-white/80">{m.label}</td>
+                        <td className="py-1.5 text-[var(--muted)]">{m.label}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -488,9 +488,9 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
         )}
 
         {displayTab === 'diffs' && (
-          <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
+          <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.fieldDiffs.length === 0 ? (
-              <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
                 <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
                 <span>{isEn ? 'No field drift detected between cached IDs and remote store.' : 'Aucune divergence de champs détectée entre cache et base.'}</span>
               </div>
@@ -499,13 +499,13 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
                 {report.fieldDiffs.map((diff) => (
                   <div
                     key={`${diff.entityKind}-${diff.mappedUuid}`}
-                    className="rounded-lg bg-[#FAF6F1] dark:bg-[#191716] p-3 t-cap space-y-1"
+                    className="rounded-lg bg-[var(--panel)] p-3 t-cap space-y-1"
                   >
-                    <div className="font-semibold text-black dark:text-white">
+                    <div className="font-semibold text-[var(--ink)]">
                       {entityLabel(diff.entityKind)} · {diff.label}
                     </div>
                     {diff.differences.map((d) => (
-                      <div key={d.field} className="text-black/70 dark:text-white/75 tabular-nums">
+                      <div key={d.field} className="text-[var(--muted)] tabular-nums">
                         <span className="font-mono text-[11px]">{d.field}</span>: local{' '}
                         <strong className="text-amber-700 dark:text-amber-400">{String(d.localValue)}</strong> vs remote{' '}
                         <strong className="text-emerald-700 dark:text-emerald-400">{String(d.remoteValue)}</strong>
@@ -519,9 +519,9 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
         )}
 
         {displayTab === 'collisions' && (
-          <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
+          <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.periodCollisions.length === 0 ? (
-              <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
                 <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
                 <span>{isEn ? 'Zero duplicate payroll period collisions detected.' : 'Aucun doublon de période de paie détecté.'}</span>
               </div>
@@ -530,7 +530,7 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
                 {report.periodCollisions.map((col) => (
                   <div
                     key={col.collisionKey}
-                    className="rounded-lg border border-rose-300/70 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 p-3 t-cap space-y-1"
+                    className="rounded-lg border border-rose-300/70 dark:border-rose-800/70 bg-rose-500/10 p-3 t-cap space-y-1"
                   >
                     <div className="font-semibold text-rose-900 dark:text-rose-200 tabular-nums">
                       {col.periodMonth}/{col.periodYear} ({col.runType} #{col.adjustmentSeq})
@@ -546,9 +546,9 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
         )}
 
         {displayTab === 'accounts' && (
-          <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5">
+          <div className="rounded-xl border border-[var(--line)] p-3.5">
             {report.missingAccountWarnings.length === 0 ? (
-              <div className="flex items-center gap-2 t-cap text-black/62 dark:text-white/65 py-2">
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)] py-2">
                 <CheckCircle2 size={15} className="text-emerald-600 dark:text-emerald-400" />
                 <span>{isEn ? 'All CCP and bank transfer staff/slips have disbursement coordinates.' : 'Tous les dossiers CCP et virements possèdent leurs coordonnées.'}</span>
               </div>
@@ -556,19 +556,19 @@ export const PayrollMigrationDryRunPanel: React.FC<PayrollMigrationDryRunPanelPr
               <div className="overflow-x-auto max-h-56 overflow-y-auto">
                 <table className="w-full text-start border-collapse t-cap">
                   <thead>
-                    <tr className="border-b border-black/[0.07] dark:border-white/[0.07] text-black/55 dark:text-white/55">
+                    <tr className="border-b border-[var(--line)] text-[var(--muted)]">
                       <th className="py-1.5 font-semibold text-start">Source</th>
                       <th className="py-1.5 font-semibold text-start">Staff</th>
                       <th className="py-1.5 font-semibold text-start">Method</th>
                       <th className="py-1.5 font-semibold text-start">Missing Fields</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.05]">
+                  <tbody className="divide-y divide-[var(--line)]">
                     {report.missingAccountWarnings.map((w) => (
                       <tr key={`${w.source}-${w.entityId}`}>
-                        <td className="py-1.5 text-black/75 dark:text-white/80">{w.source}</td>
-                        <td className="py-1.5 font-medium text-black dark:text-white">{w.staffName}</td>
-                        <td className="py-1.5 uppercase text-black/70 dark:text-white/75">{w.paymentMethod}</td>
+                        <td className="py-1.5 text-[var(--muted)]">{w.source}</td>
+                        <td className="py-1.5 font-medium text-[var(--ink)]">{w.staffName}</td>
+                        <td className="py-1.5 uppercase text-[var(--muted)]">{w.paymentMethod}</td>
                         <td className="py-1.5 font-mono text-[11px] text-rose-700 dark:text-rose-400">
                           {w.missingFields.join(', ')}
                         </td>

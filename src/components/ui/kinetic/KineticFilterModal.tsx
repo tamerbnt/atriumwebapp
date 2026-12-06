@@ -69,11 +69,11 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full max-h-[85vh] bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] text-[var(--text-1)] overflow-hidden select-text"
+        className="relative w-full max-h-[85vh] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-pop)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] text-[var(--ink)] overflow-hidden select-text"
       >
         <div className="flex items-center justify-between pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0">
           <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
-            <div className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full bg-[#d4522f]/12 dark:bg-[#d4522f]/20 flex items-center justify-center text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shadow-2xs shrink-0">
+            <div className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shadow-2xs shrink-0">
               <SlidersHorizontal size={16} strokeWidth={1.5} />
             </div>
             <span className="t-dialog text-[var(--text-1)] truncate">
@@ -100,7 +100,7 @@ export const KineticFilterModal: React.FC<KineticFilterModalProps> = React.memo(
               type="button"
               data-no-liquid="true"
               onClick={onClose}
-              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] text-[var(--text-2)] hover:text-[var(--text-1)] flex items-center justify-center cursor-pointer transition-colors"
+              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
               aria-label="Close filters"
             >
               <X size={16} strokeWidth={1.5} />

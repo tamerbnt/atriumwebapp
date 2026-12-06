@@ -382,7 +382,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
             {
               id: 'settle',
               label: isAr ? 'تأكيد التسديد' : isEn ? 'Mark Settled' : 'Encaisser',
-              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[#096b40]" />,
+              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
               onClick: () => handleSettleTx(tx),
             },
           ]
@@ -558,14 +558,14 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (tx) => (
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-[#F3EDE7] dark:bg-[#262422] flex items-center justify-center t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[var(--chip)] flex items-center justify-center t-small font-semibold text-[var(--brand-text)] shrink-0">
               {tx.memberName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <span className="t-label font-semibold text-black dark:text-white truncate block">
+              <span className="t-label font-semibold text-[var(--ink)] truncate block">
                 {tx.memberName}
               </span>
-              <span className="tabular-nums t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold block">
+              <span className="tabular-nums t-small text-[var(--brand-text)] font-semibold block">
                 {tx.id} · {tx.date}
               </span>
               <span className="t-cap text-amber-700 dark:text-amber-300 font-medium block">
@@ -582,10 +582,10 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (tx) => (
           <div className="min-w-0">
-            <span className="t-small font-semibold text-black dark:text-white truncate block">
+            <span className="t-small font-semibold text-[var(--ink)] truncate block">
               {tx.plan}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65">
+            <span className="t-cap text-[var(--muted)]">
               {tx.paymentMethod === 'BaridiMob'
                 ? 'BaridiMob'
                 : tx.paymentMethod === 'Card'
@@ -606,7 +606,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
           <span
             className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
               tx.status === 'Settled'
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                 : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
             }`}
           >
@@ -628,10 +628,10 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (tx) => (
           <div className="tabular-nums">
-            <span className="tabular-nums t-label font-semibold text-black dark:text-white block">
+            <span className="tabular-nums t-label font-semibold text-[var(--ink)] block">
               {formatMoney(tx.amount)}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65 block">{tx.date}</span>
+            <span className="t-cap text-[var(--muted)] block">{tx.date}</span>
           </div>
         ),
       },
@@ -641,7 +641,7 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         accessorKey: 'branchName',
         sortable: true,
         renderCell: (tx) => (
-          <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+          <span className="t-small font-medium text-[var(--ink)] truncate block">
             {tx.branchName || currentBranch?.name || 'Main'}
           </span>
         ),
@@ -946,8 +946,8 @@ export const MembershipFinanceView: React.FC = React.memo(() => {
         }
         statusClassName={
           selectedTx?.status === 'Settled'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-amber-100/80 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Aperçu & Montant' },

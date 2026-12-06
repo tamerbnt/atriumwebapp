@@ -242,21 +242,21 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
-        className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[80vh]"
+        className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[80vh]"
       >
         {/* Kinetic Search Input Bar */}
         <div
           className={`p-[var(--s4,16px)] border-b transition-colors flex items-center gap-[var(--s3,12px)] ${
             isFocused
-              ? 'border-[#d4522f]/40 bg-[#FDF4F0]/40 dark:bg-[#2B2825]/60'
+              ? 'border-[var(--focus-ring)]/40 bg-[var(--atr-hl)]'
               : 'border-[var(--atr-divider)] bg-transparent'
           }`}
         >
           <div
             className={`w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-full flex items-center justify-center shrink-0 transition-transform ${
               isBusy
-                ? 'scale-110 text-[var(--text-1,#17130F)] dark:text-white'
-                : 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+                ? 'scale-110 text-[var(--ink)]'
+                : 'text-[var(--brand-text)]'
             }`}
           >
             <Search size={16} strokeWidth={isBusy ? 2 : 1.5} />
@@ -282,7 +282,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               busyTimerRef.current = setTimeout(() => setIsBusy(false), 240);
             }}
             placeholder={t('cmd_palette_placeholder', language)}
-            className="w-full bg-transparent t-body text-[var(--text-1,#17130F)] dark:text-white placeholder:text-[var(--text-3,#766C62)] dark:placeholder:text-[var(--text-dark-2,#A99E92)] focus:outline-none"
+            className="w-full bg-transparent t-body text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
           />
           {query.length > 0 && (
             <button
@@ -291,7 +291,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              className="p-[var(--s1,4px)] rounded-full text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--text-1,#17130F)] dark:hover:text-white transition-colors cursor-pointer"
+              className="p-[var(--s1,4px)] rounded-full text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
               title={
                 language === 'ar'
                   ? 'مسح البحث'
@@ -306,7 +306,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-[var(--s1,4px)] rounded-full text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--text-1,#17130F)] dark:hover:text-white transition-colors cursor-pointer"
+            className="p-[var(--s1,4px)] rounded-full text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
             title={
               language === 'ar'
                 ? 'إغلاق (Esc)'
@@ -315,7 +315,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 : 'Close (Esc)'
             }
           >
-            <span className="t-small h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] tabular-nums">
+            <span className="t-small h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center rounded-[var(--r-check,6px)] bg-[var(--chip)] tabular-nums">
               Esc
             </span>
           </button>
@@ -328,7 +328,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           className="overflow-y-auto overscroll-contain p-[var(--s2,8px)] flex flex-col gap-[var(--s3,12px)]"
         >
           {flatMatches.length === 0 ? (
-            <div className="py-[var(--s8,48px)] text-center t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">
+            <div className="py-[var(--s8,48px)] text-center t-cap text-[var(--muted)]">
               {t('cmd_palette_no_results', language)} {query && `"${query}"`}.
             </div>
           ) : (
@@ -367,8 +367,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                         onClick={() => handleSelectPrimary(match)}
                         className={`w-full flex items-center justify-between gap-[var(--s2,8px)] px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] text-start transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#FDF4F0] dark:bg-[#2B2825] text-[var(--text-1,#17130F)] dark:text-white'
-                            : 'text-[var(--text-2,#5A5047)] dark:text-white/85 hover:bg-[#FAF7F4] dark:hover:bg-[#22201E]'
+                            ? 'bg-[var(--atr-hl)] text-[var(--ink)]'
+                            : 'text-[var(--muted)] hover:bg-[var(--hover)]'
                         }`}
                       >
                         <div className="flex items-center gap-[var(--av-to-text,12px)] min-w-0 flex-1">
@@ -385,7 +385,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
                           <div className="min-w-0 flex-1 flex flex-col gap-[var(--name-sub-gap,2px)]">
                             <div className="flex items-center gap-[6px] min-w-0">
-                              <span className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white truncate">
+                              <span className="t-label font-semibold text-[var(--ink)] truncate">
                                 <HighlightText
                                   text={match.doc.title}
                                   ranges={match.titleHighlights}
@@ -399,8 +399,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                                       : match.doc.tone === 'blue'
                                       ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
                                       : match.doc.tone === 'brand'
-                                      ? 'bg-[color-mix(in_srgb,var(--brand-fill)_12%,transparent)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
-                                      : 'bg-[#EFE9E2] dark:bg-[#22201E] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]'
+                                      ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                                      : 'bg-[var(--chip)] text-[var(--muted)]'
                                   }`}
                                 >
                                   {match.doc.metaBadge}
@@ -409,7 +409,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                             </div>
 
                             {match.doc.subtitle && (
-                              <div className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] truncate">
+                              <div className="t-cap text-[var(--muted)] truncate">
                                 <HighlightText
                                   text={match.doc.subtitle}
                                   ranges={match.subtitleHighlights}
@@ -432,8 +432,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                             }}
                             className={`w-[28px] h-[28px] rounded-[8px] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-white dark:bg-[#1E1C1A] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shadow-2xs'
-                                : 'bg-[#EFE9E2]/70 dark:bg-[#22201E] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)]'
+                                ? 'bg-[var(--card)] text-[var(--brand-text)] shadow-2xs'
+                                : 'bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--brand-text)]'
                             }`}
                           >
                             {renderTrailingVerbIcon(match.doc.trailingAction.verb, 14)}
@@ -449,34 +449,34 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         </div>
 
         {/* Footer Shortcut Hints & Partial Index Progress */}
-        <div className="p-[var(--s3,12px)] bg-[#F5F1EC] dark:bg-[#22201E] border-t border-[var(--atr-divider)] flex items-center justify-between gap-[var(--s2,8px)] t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">
+        <div className="p-[var(--s3,12px)] bg-[var(--panel)] border-t border-[var(--atr-divider)] flex items-center justify-between gap-[var(--s2,8px)] t-cap text-[var(--muted)]">
           <div className="flex items-center gap-[var(--s3,12px)] flex-wrap">
             <span className="flex items-center gap-[var(--s1,4px)]">
-              <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-white dark:bg-[#2B2825] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--text-1,#17130F)] dark:text-white shadow-2xs">
+              <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-[var(--card)] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--ink)] shadow-2xs">
                 ↑↓
               </kbd>
               {language === 'ar' ? 'تنقل' : language === 'fr' ? 'Naviguer' : 'Navigate'}
             </span>
             <span className="flex items-center gap-[var(--s1,4px)]">
-              <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-white dark:bg-[#2B2825] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--text-1,#17130F)] dark:text-white shadow-2xs">
+              <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-[var(--card)] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--ink)] shadow-2xs">
                 ↵
               </kbd>
               {language === 'ar' ? 'فتح' : language === 'fr' ? 'Ouvrir' : 'Open'}
             </span>
             <span className="hidden sm:flex items-center gap-[var(--s1,4px)]">
-              <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-white dark:bg-[#2B2825] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--text-1,#17130F)] dark:text-white shadow-2xs">
+              <kbd className="h-[var(--badge-h,22px)] px-[var(--badge-px,6px)] inline-flex items-center bg-[var(--card)] rounded-[var(--r-check,6px)] t-small tabular-nums text-[var(--ink)] shadow-2xs">
                 ⇧↵
               </kbd>
               {language === 'ar' ? 'إجراء سريع' : language === 'fr' ? 'Action rapide' : 'Quick Action'}
             </span>
             {results.isPartialIndex && (
-              <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="tabular-nums text-[var(--brand-text)]">
                 {results.indexedCount.toLocaleString()} / {results.totalSourceCount.toLocaleString()}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-[var(--s1,4px)] t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+          <div className="flex items-center gap-[var(--s1,4px)] t-small text-[var(--brand-text)] shrink-0">
             <Command size={16} strokeWidth={1.5} />
             <span className="tabular-nums">{results.totalMatches}</span>
           </div>

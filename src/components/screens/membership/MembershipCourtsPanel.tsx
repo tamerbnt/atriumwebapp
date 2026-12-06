@@ -137,10 +137,10 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--atr-divider)]">
           <div>
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {L('Courts, Lanes & Sports Resources', 'Terrains, Couloirs & Ressources', 'الملاعب والممرات والمرافق')}
             </h2>
-            <p className="t-cap text-black/62 dark:text-white/65">
+            <p className="t-cap text-[var(--muted)]">
               {L(
                 'Shared booking calendar for padel, tennis, pool lanes, and private studios.',
                 'Réservations partagées : padel, tennis, couloirs piscine et studios privés.',
@@ -194,19 +194,19 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                   key={unit.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-[#FAF7F3] dark:bg-[#22201E] space-y-3 flex flex-col justify-between"
+                  className="p-4 bg-[var(--panel)] space-y-3 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="t-small font-semibold px-2.5 py-0.5 rounded-full bg-white dark:bg-[#2B2825] text-black/75 dark:text-white/80 uppercase">
+                      <span className="t-small font-semibold px-2.5 py-0.5 rounded-full bg-[var(--card)] text-[var(--ink)] uppercase">
                         {unit.type}
                       </span>
-                      <span className="t-small font-semibold tabular-nums text-[var(--atr-acc,#d4522f)]">
+                      <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
                         {(unit.hourlyRate || unit.dailyRate || 0).toLocaleString()} DZD/h
                       </span>
                     </div>
-                    <h3 className="t-label font-semibold text-black dark:text-white">{unit.name}</h3>
-                    <p className="t-cap text-black/62 dark:text-white/65">
+                    <h3 className="t-label font-semibold text-[var(--ink)]">{unit.name}</h3>
+                    <p className="t-cap text-[var(--muted)]">
                       {activeBookings} {L('upcoming booking(s)', 'réservation(s) active(s)', 'حجز نشط')}
                     </p>
                   </div>
@@ -222,7 +222,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
 
       {courtBookings.length > 0 && (
         <ScreenPod>
-          <h3 className="t-card font-semibold text-black dark:text-white mb-3">
+          <h3 className="t-card font-semibold text-[var(--ink)] mb-3">
             {L('Court & Resource Reservations', 'Réservations Terrains & Zones', 'سجل حجوزات الملاعب')}
           </h3>
           <div className="divide-y divide-[var(--atr-divider)]">
@@ -232,10 +232,10 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                 className="py-3 flex flex-wrap items-center justify-between gap-3"
               >
                 <div>
-                  <div className="t-small font-semibold text-black dark:text-white">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     {bk.unitName} · {bk.renterName}
                   </div>
-                  <div className="t-cap text-black/62 dark:text-white/65 tabular-nums">
+                  <div className="t-cap text-[var(--muted)] tabular-nums">
                     {bk.startDateTime.replace('T', ' ').slice(0, 16)} → {bk.endDateTime.slice(11, 16)} ·{' '}
                     {bk.totalAmount.toLocaleString()} DZD
                   </div>
@@ -246,7 +246,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                       bk.status === 'Cancelled'
                         ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
                         : bk.status === 'Completed'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
                     }`}
                   >
@@ -290,21 +290,21 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
         onClose={() => setIsAddUnitOpen(false)}
         maxWidthClass="max-w-sm"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Add Court / Resource', 'Nouveau Terrain / Zone', 'إضافة ملعب / مرفق')}
             </h3>
             <button
               type="button"
               onClick={() => setIsAddUnitOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-black/5 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -353,21 +353,21 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
         onClose={() => setIsAddBookingOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Book Court / Resource', 'Réserver Terrain / Zone', 'حجز ملعب أو مرفق')}
             </h3>
             <button
               type="button"
               onClick={() => setIsAddBookingOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-black/5 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

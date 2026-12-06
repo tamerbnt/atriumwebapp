@@ -112,8 +112,8 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         sortable: true,
         renderCell: (log) => (
           <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-            <div className="t-label font-semibold text-[var(--text-1)] dark:text-white">{log.staffName}</div>
-            <div className="t-cap text-[var(--text-2)] dark:text-white/65">{log.staffRole}</div>
+            <div className="t-label font-semibold text-[var(--ink)]">{log.staffName}</div>
+            <div className="t-cap text-[var(--muted)]">{log.staffRole}</div>
           </div>
         ),
       },
@@ -122,7 +122,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         header: isAr ? 'الطريقة' : isEn ? 'Method' : 'Méthode',
         sortable: true,
         renderCell: (log) => (
-          <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white/85 t-small font-semibold">
+          <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[var(--chip)] text-[var(--ink)] t-small font-semibold">
             {log.method}
           </span>
         ),
@@ -135,8 +135,8 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
           <span
             className={`inline-flex items-center h-[var(--pill-h,24px)] gap-[var(--pill-gap,6px)] px-[var(--pill-px,10px)] rounded-full t-small font-semibold ${
               log.type === 'in'
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                : 'bg-red-500/12 text-[var(--atr-danger)]'
             }`}
           >
             {log.type === 'in' ? (isAr ? 'دخول' : isEn ? 'In' : 'Arrivée') : isAr ? 'خروج' : isEn ? 'Out' : 'Sortie'}
@@ -148,7 +148,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         header: isAr ? 'التوقيت' : isEn ? 'Time' : 'Date & Heure',
         sortable: true,
         renderCell: (log) => (
-          <span className="t-cap text-[var(--text-2)] dark:text-white/80 tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             {log.timestamp ? new Date(log.timestamp).toLocaleString('fr-FR') : log.date}
           </span>
         ),
@@ -253,7 +253,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
       <div className="sq-elev-card">
         <div
           data-sq="card"
-          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E]"
+          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-[var(--card)]"
         >
         <BeadTabs
           className="min-w-0 flex-1"
@@ -287,7 +287,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
         />
 
         <div className="flex items-center gap-2 px-[var(--s2,8px)]">
-          <div className="t-label text-[var(--text-2)] dark:text-white/75">
+          <div className="t-label text-[var(--muted)]">
             {historyMode === 'salaires'
               ? isAr ? 'أرشيف الرواتب' : isEn ? 'Payroll archive' : 'Archives paie'
               : historyMode === 'pointages'
@@ -346,7 +346,7 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
                 <div key={run.id} className="sq-elev-card">
                   <div
                     data-sq="panel"
-                    className="bg-white dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+                    className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
                   >
                     <div
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] border-b border-[var(--atr-divider)]"
@@ -355,18 +355,18 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
                       <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                         <div
                           data-sq="tile"
-                          className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
+                          className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center justify-center shrink-0"
                         >
                           <CheckCircle2 className="w-5 h-5" strokeWidth={1.75} />
                         </div>
                         <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-                          <h4 className="t-card text-[var(--text-1)] dark:text-white flex items-center gap-[var(--s2,8px)]">
+                          <h4 className="t-card text-[var(--ink)] flex items-center gap-[var(--s2,8px)]">
                             <span>{run.title}</span>
-                            <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 t-small font-semibold">
+                            <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold">
                               {run.status === 'paid' ? (isAr ? 'مدفوعة' : isEn ? 'Paid' : 'Payée') : isAr ? 'مسودة' : isEn ? 'Draft' : 'Brouillon'}
                             </span>
                           </h4>
-                          <p className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums">
+                          <p className="t-cap text-[var(--muted)] tabular-nums">
                             {run.slipsCount} {isAr ? 'موظف' : isEn ? 'staff' : 'agents'} · {run.approvedAt?.slice(0, 10) || run.createdAt.slice(0, 10)}
                           </p>
                         </div>
@@ -374,16 +374,16 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
 
                       <div className="flex items-center gap-[var(--s4,16px)] tabular-nums">
                         <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-                          <span className="text-[var(--text-2)] dark:text-white/65 block t-cap">{isAr ? 'الصافي' : isEn ? 'Net' : 'Net'}</span>
-                          <span className="t-card text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{run.totalNet.toLocaleString()} DZD</span>
+                          <span className="text-[var(--muted)] block t-cap">{isAr ? 'الصافي' : isEn ? 'Net' : 'Net'}</span>
+                          <span className="t-card text-[var(--brand-text)]">{run.totalNet.toLocaleString()} DZD</span>
                         </div>
                         <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-                          <span className="text-[var(--text-2)] dark:text-white/65 block t-cap">{isAr ? 'الضمان' : isEn ? 'Social' : 'Social'}</span>
-                          <span className="t-label font-semibold text-emerald-600 dark:text-emerald-400">{(run.totalCnasSalarial + run.totalCnasPatronal).toLocaleString()} DZD</span>
+                          <span className="text-[var(--muted)] block t-cap">{isAr ? 'الضمان' : isEn ? 'Social' : 'Social'}</span>
+                          <span className="t-label font-semibold text-[var(--ok-fg)]">{(run.totalCnasSalarial + run.totalCnasPatronal).toLocaleString()} DZD</span>
                         </div>
                         <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-                          <span className="text-[var(--text-2)] dark:text-white/65 block t-cap">{isAr ? 'الضريبة' : isEn ? 'Tax' : 'Impôt'}</span>
-                          <span className="t-label font-semibold text-[var(--text-1)] dark:text-white">{run.totalIrg.toLocaleString()} DZD</span>
+                          <span className="text-[var(--muted)] block t-cap">{isAr ? 'الضريبة' : isEn ? 'Tax' : 'Impôt'}</span>
+                          <span className="t-label font-semibold text-[var(--ink)]">{run.totalIrg.toLocaleString()} DZD</span>
                         </div>
                       </div>
                     </div>
@@ -393,19 +393,19 @@ export const StaffHistorySubView: React.FC<StaffHistorySubViewProps> = ({
                         <div
                           key={slip.id}
                           data-sq="card"
-                          className="p-[var(--card-pad,20px)] card-opt bg-[#FBF8F5] dark:bg-[#22201E] flex items-center justify-between gap-[var(--s3,12px)]"
+                          className="p-[var(--card-pad,20px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s3,12px)]"
                         >
                           <div className="flex flex-col gap-[var(--title-cap-gap,2px)] min-w-0">
-                            <div className="t-label font-semibold text-[var(--text-1)] dark:text-white truncate">{slip.staffFullName}</div>
-                            <div className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums truncate">{slip.matricule} · {slip.role}</div>
-                            <div className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">{slip.netAPayer.toLocaleString()} DZD</div>
+                            <div className="t-label font-semibold text-[var(--ink)] truncate">{slip.staffFullName}</div>
+                            <div className="t-cap text-[var(--muted)] tabular-nums truncate">{slip.matricule} · {slip.role}</div>
+                            <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">{slip.netAPayer.toLocaleString()} DZD</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setActiveSlipForPrint(slip)}
                             data-sq="ctl-sm"
                             data-sq-border="none"
-                            className="flex items-center h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] gap-[var(--btn-sm-gap,6px)] t-btn bg-[#F3EDE7] dark:bg-[#2B2825] hover:bg-[#EDE6DF] dark:hover:bg-[#332F2B] text-[var(--text-1)] dark:text-white/85 hover:text-[var(--brand-text,#BF431F)] transition-all cursor-pointer shrink-0"
+                            className="flex items-center h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] gap-[var(--btn-sm-gap,6px)] t-btn bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] hover:text-[var(--brand-text)] transition-all cursor-pointer shrink-0"
                           >
                             <Printer className="w-4 h-4" strokeWidth={1.5} />
                             <span>{isAr ? 'قسيمة' : isEn ? 'Slip' : 'Fiche'}</span>

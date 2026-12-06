@@ -39,10 +39,10 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
     badgeVariant;
 
   const badgeColors: Record<string, string> = {
-    amber: 'bg-[#3D2817] text-[#FB923C]',
-    orange: 'bg-[#3D2415] text-[#FB923C]',
-    green: 'bg-[#143320] text-[#34D399]',
-    red: 'bg-[#361517] text-[#F87171]',
+    amber: 'bg-amber-950/70 text-amber-300',
+    orange: 'bg-white/10 text-[var(--brand-on-dark,var(--logo))]',
+    green: 'bg-emerald-950/70 text-emerald-300',
+    red: 'bg-rose-950/70 text-rose-300',
   };
 
   const currentBadgeColor = badgeColors[normalizedVariant] || badgeColors.orange;
@@ -52,14 +52,14 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
       data-surface="dark"
       data-sq="card"
       data-sq-border="solid"
-      className={`sq-elev-card bg-[#22201E] p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-white relative overflow-hidden min-h-[var(--kpi-min-h,168px)] flex flex-col gap-[var(--s3,12px)] group select-none ${className}`}
+      className={`sq-elev-card bg-[var(--hero)] p-[var(--card-pad,20px)] card-opt border-0 [--sq-stroke:var(--sq-stroke-obsidian)] text-[var(--hero-t)] relative overflow-hidden min-h-[var(--kpi-min-h,168px)] flex flex-col gap-[var(--s3,12px)] group select-none ${className}`}
     >
       {showSparkline && (
         <div className="absolute -right-3 -bottom-4 opacity-25 group-hover:opacity-40 transition-opacity pointer-events-none">
           <svg width="120" height="70" viewBox="0 0 120 70" fill="none">
             <path
               d="M5 50 L30 35 L55 42 L80 18 L110 22"
-              stroke="#FF8F63"
+              stroke="var(--brand-on-dark, var(--logo))"
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -69,7 +69,7 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
       )}
 
       <div className="flex flex-col gap-[var(--s2,8px)]">
-        <span className="t-small text-[var(--text-dark-2,#A99E92)] block truncate">
+        <span className="t-small text-[var(--hero-m)] block truncate">
           {displayTitle}
         </span>
         {displayBadge && (
@@ -82,17 +82,17 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
       </div>
 
       <div className="flex items-baseline gap-[var(--num-unit-gap,6px)] z-10 mt-auto">
-        <span className="t-kpi-m text-[var(--brand-on-dark,#FF8F63)] rtl:[font-family:var(--font-ui)] rtl:font-medium rtl:text-2xl">
+        <span className="t-kpi-m text-[var(--brand-on-dark,var(--logo))] rtl:[font-family:var(--font-ui)] rtl:font-medium rtl:text-2xl">
           {value}
         </span>
         {unit && (
-          <span className="t-cap text-[var(--text-dark-2,#A99E92)]">
+          <span className="t-cap text-[var(--hero-m)]">
             {unit}
           </span>
         )}
       </div>
       {displaySubtitle && (
-        <span className="t-cap text-[var(--text-dark-2,#A99E92)] tabular-nums block z-10">
+        <span className="t-cap text-[var(--hero-m)] tabular-nums block z-10">
           {displaySubtitle}
         </span>
       )}

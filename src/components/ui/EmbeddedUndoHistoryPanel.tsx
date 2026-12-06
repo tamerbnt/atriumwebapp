@@ -124,7 +124,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
       {/* Sub-toolbar: Scope toggle + Op filters + Availability + Clear */}
       <div
         data-sq="card"
-        className="p-3.5 bg-[#FBF8F5] dark:bg-[#22201E] flex flex-col gap-3"
+        className="p-3.5 bg-[var(--panel)] flex flex-col gap-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -132,17 +132,17 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
               data-sq="tile"
               className="w-8 h-8 flex items-center justify-center shrink-0"
               style={{
-                background: 'var(--facility-accent-dim, rgba(201, 70, 31, 0.12))',
-                color: 'var(--facility-accent, var(--brand-fill, #C9461F))',
+                background: 'var(--facility-accent-dim, var(--atr-hl))',
+                color: 'var(--facility-accent, var(--pri))',
               }}
             >
               <Undo2 size={15} strokeWidth={1.8} />
             </div>
             <div className="min-w-0">
-              <div className="t-label font-semibold text-[var(--text-1)] dark:text-white truncate">
+              <div className="t-label font-semibold text-[var(--ink)] truncate">
                 {l3('سجل الإلغاء والتراجع (Ctrl+Z)', "Journal d'annulations & Rétablissement (Ctrl+Z)", 'Undo & Rollback Log (Ctrl+Z)')}
               </div>
-              <div className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums">
+              <div className="t-cap text-[var(--muted)] tabular-nums">
                 {scopedAvailableCount}{' '}
                 {l3('متاح للتراجع في هذا النطاق', 'annulables dans cette vue', 'reversible in this scope')}
                 {!lockVerticalScope && scopeMode === 'vertical' && availableCount > scopedAvailableCount
@@ -157,15 +157,15 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
               <div
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="inline-flex items-center p-0.5 bg-[#EFE9E2] dark:bg-[#191716]"
+                className="inline-flex items-center p-0.5 bg-[var(--chip)]"
               >
                 <button
                   type="button"
                   onClick={() => setScopeMode('vertical')}
                   className={`h-7 px-2.5 rounded-[7px] t-small cursor-pointer transition-colors ${
                     scopeMode === 'vertical'
-                      ? 'bg-[var(--facility-accent-dim,rgba(201,70,31,0.12))] text-[var(--facility-accent,var(--brand-text,#BF431F))] font-semibold'
-                      : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                      ? 'bg-[var(--facility-accent-dim,var(--atr-hl))] text-[var(--facility-accent,var(--brand-text))] font-semibold'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {l3('هذا القسم', 'Ce module', 'This module')}
@@ -175,8 +175,8 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                   onClick={() => setScopeMode('facility')}
                   className={`h-7 px-2.5 rounded-[7px] t-small cursor-pointer transition-colors flex items-center gap-1 ${
                     scopeMode === 'facility'
-                      ? 'bg-[var(--facility-accent-dim,rgba(201,70,31,0.12))] text-[var(--facility-accent,var(--brand-text,#BF431F))] font-semibold'
-                      : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                      ? 'bg-[var(--facility-accent-dim,var(--atr-hl))] text-[var(--facility-accent,var(--brand-text))] font-semibold'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   <Layers size={12} />
@@ -212,8 +212,8 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                   onClick={() => setOpFilter(op)}
                   className={`h-7 px-2.5 rounded-[8px] t-small whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
-                      ? 'bg-white dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white font-semibold shadow-2xs'
-                      : 'text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                      ? 'bg-[var(--card)] text-[var(--ink)] font-semibold shadow-2xs'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {getOpLabel(op)}
@@ -228,20 +228,20 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                 <Search
                   size={13}
                   strokeWidth={1.6}
-                  className="absolute left-2.5 rtl:left-auto rtl:right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-3)] pointer-events-none"
+                  className="absolute left-2.5 rtl:left-auto rtl:right-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
                 />
                 <input
                   type="text"
                   value={effectiveSearch}
                   onChange={(e) => setEffectiveSearch(e.target.value)}
                   placeholder={l3('بحث في الإلغاءات...', 'Filtrer les annulations...', 'Filter undo entries...')}
-                  className="w-full h-7 ps-7 pe-6 rounded-[8px] border-0 bg-[#F5F1EC] dark:bg-[#2B2825] focus:bg-white dark:focus:bg-[#312D2A] t-small text-[var(--text-1)] dark:text-white placeholder:text-[var(--text-3)] focus:outline-none focus:ring-2 focus:ring-[var(--facility-accent,#d4522f)]/30 transition-all"
+                  className="w-full h-7 ps-7 pe-6 rounded-[8px] border-0 bg-[var(--chip)] focus:bg-[var(--card)] t-small text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--facility-accent,var(--focus-ring))]/30 transition-all"
                 />
                 {effectiveSearch && (
                   <button
                     type="button"
                     onClick={() => setEffectiveSearch('')}
-                    className="absolute right-1.5 rtl:right-auto rtl:left-1.5 top-1/2 -translate-y-1/2 text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer"
+                    className="absolute right-1.5 rtl:right-auto rtl:left-1.5 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                     aria-label="Clear filter search"
                   >
                     <X size={12} />
@@ -261,8 +261,8 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                     onClick={() => setStatusFilter(st)}
                     className={`h-7 px-2.5 rounded-[7px] t-cap whitespace-nowrap cursor-pointer transition-colors ${
                       active
-                        ? 'font-semibold text-[var(--facility-accent,var(--brand-text,#BF431F))] bg-[var(--facility-accent-dim,rgba(201,70,31,0.12))]'
-                        : 'text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                        ? 'font-semibold text-[var(--facility-accent,var(--brand-text))] bg-[var(--facility-accent-dim,var(--atr-hl))]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {getStatusLabel(st)}
@@ -309,7 +309,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
       ) : (
         <div
           data-sq="card"
-          className="sq-elev-card bg-white dark:bg-[#22201E] divide-y divide-black/[0.045] dark:divide-white/[0.06] overflow-hidden"
+          className="sq-elev-card bg-[var(--card)] divide-y divide-[var(--line)] overflow-hidden"
         >
           {filteredEntries.map((entry) => {
             const isUndone = entry.status === 'undone';
@@ -324,11 +324,11 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
             return (
               <div
                 key={entry.id}
-                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FBF8F5] dark:hover:bg-[#262422]/70 transition-colors"
+                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--hover)] transition-colors"
               >
                 <div className="min-w-0 flex-1 flex flex-col gap-0.5">
-                  <div className="flex items-center gap-1.5 t-cap text-[var(--text-3)] flex-wrap">
-                    <span className="font-medium text-[var(--text-2)] dark:text-white/80">
+                  <div className="flex items-center gap-1.5 t-cap text-[var(--muted)] flex-wrap">
+                    <span className="font-medium text-[var(--ink)]/80">
                       {getVerticalDisplayName(entry.vertical, language)}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -340,7 +340,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                     {entry.affectedCount && entry.affectedCount > 1 && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="tabular-nums font-semibold text-[var(--text-2)] dark:text-white/75">
+                        <span className="tabular-nums font-semibold text-[var(--ink)]/75">
                           {entry.affectedCount} {l3('عناصر', 'éléments', 'items')}
                         </span>
                       </>
@@ -348,7 +348,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                     {isUndone && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                        <span className="inline-flex items-center gap-1 text-[var(--ok-fg)] font-medium">
                           <CheckCircle2 size={11} />
                           {l3('تم التراجع', 'Annulé', 'Undone')}
                         </span>
@@ -359,7 +359,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                         <span aria-hidden="true">·</span>
                         <span
                           title={entry.lastError}
-                          className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-medium"
+                          className="inline-flex items-center gap-1 text-[var(--atr-danger)] font-medium"
                         >
                           <AlertCircle size={11} />
                           {l3('خطأ', 'Erreur', 'Error')}
@@ -370,7 +370,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
 
                   <p
                     className={`t-label truncate ${
-                      isUndone ? 'text-[var(--text-2)] line-through' : 'text-[var(--text-1)] dark:text-white'
+                      isUndone ? 'text-[var(--muted)] line-through' : 'text-[var(--ink)]'
                     }`}
                     title={entry.summary}
                   >
@@ -393,8 +393,8 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                       }}
                       className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
                       style={{
-                        color: 'var(--facility-accent, var(--brand-fill, #C9461F))',
-                        background: 'var(--facility-accent-dim, rgba(201, 70, 31, 0.12))',
+                        color: 'var(--facility-accent, var(--brand-text))',
+                        background: 'var(--facility-accent-dim, var(--atr-hl))',
                       }}
                     >
                       <Undo2 size={13} strokeWidth={2} />
@@ -412,7 +412,7 @@ export const EmbeddedUndoHistoryPanel: React.FC<EmbeddedUndoHistoryPanelProps> =
                           setBusyId(null);
                         }
                       }}
-                      className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
+                      className="h-8 px-3 rounded-[8px] flex items-center gap-1.5 t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
                     >
                       <Redo2 size={13} strokeWidth={1.8} />
                       <span>{getRedoButtonLabel(language)}</span>

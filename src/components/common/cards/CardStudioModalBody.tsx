@@ -777,19 +777,19 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         dir={isAr ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className={`bg-white dark:bg-[#262422] w-full flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:border-none ${printFormatClass}`}
+        className={`bg-[var(--atr-pop)] text-[var(--ink)] w-full flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:border-none ${printFormatClass}`}
       >
         {/* Top Studio Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0 print:hidden">
           <div className="flex items-center gap-2 min-w-0">
-            <CreditCard size={18} className="text-[var(--atr-acc,#d4522f)] shrink-0" />
+            <CreditCard size={18} className="text-[var(--pri)] shrink-0" />
             <div className="min-w-0">
               <h3 className="t-small font-semibold truncate">
                 {isBatchMode
                   ? `${L('Batch Print Studio', 'Impression en lot', 'طباعة مجموعة بطاقات')} (${renderedBatchSubjects.length})`
                   : `${subject.fullName} · ${isAr ? activeTemplate.nameAr : isEn ? activeTemplate.name : activeTemplate.nameFr}`}
               </h3>
-              <div className="text-[11px] font-mono text-stone-400 truncate">
+              <div className="text-[11px] font-mono text-[var(--hero-m)] truncate">
                 #{activeCardNumber} · {activeCard ? activeCard.status.toUpperCase() : 'DRAFT'}
                 {activeCard?.nfcNdefWrittenAt ? ' · NDEF WRITTEN' : ''}
               </div>
@@ -855,7 +855,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               type="button"
               onClick={onClose}
               aria-label={L('Close', 'Fermer', 'إغلاق')}
-              className="p-1.5 text-white/75 hover:text-white cursor-pointer"
+              className="p-1.5 text-[var(--hero-t)]/75 hover:text-[var(--hero-t)] cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -863,7 +863,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         </div>
 
         {/* Studio Navigation & Print Specs Toolbar */}
-        <div className="px-5 py-2.5 border-b border-[var(--atr-divider)] bg-[#F7F4F0] dark:bg-[#1E1C1A] flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <div className="px-5 py-2.5 border-b border-[var(--atr-divider)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2 print:hidden">
           {!isBatchMode ? (
             <div className="flex items-center gap-1.5">
               {(
@@ -921,7 +921,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
               ))}
             </div>
 
-            <label className="inline-flex items-center gap-1.5 cursor-pointer text-stone-700 dark:text-stone-300">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer text-[var(--ink)]">
               <LiveSwitch
                 checked={withBleed}
                 aria-label="Bleed 3mm"
@@ -1011,7 +1011,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                 return (
                   <div
                     key={`${item.id}_${idx}`}
-                    className="p-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/70 dark:bg-stone-900/40 flex flex-col gap-3 items-center break-inside-avoid"
+                    className="p-3 rounded-xl border border-[var(--line)] bg-[var(--panel)] flex flex-col gap-3 items-center break-inside-avoid"
                   >
                     <CardCanvasPreview
                       templateKey={tpl.key}
@@ -1080,7 +1080,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                     {L('Series 2 · World & Pop (16)', 'Série 2 · Universel (16)', 'السلسلة 2 (16)')}
                   </Button>
                 </div>
-                <span className="text-xs text-stone-500">
+                <span className="text-xs text-[var(--muted)]">
                   {L('Suggested for your vertical:', 'Suggéré pour votre secteur :', 'مقترح لنشاطك:')}{' '}
                   <strong>{isAr ? suggestedTpl.nameAr : isEn ? suggestedTpl.name : suggestedTpl.nameFr}</strong>
                 </span>
@@ -1100,8 +1100,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       }}
                       className={`group rounded-2xl p-3 border text-left transition flex flex-col gap-2 cursor-pointer ${
                         selected
-                          ? 'border-[var(--atr-acc,#d4522f)] bg-[#FFF8F5] dark:bg-[#2F211B] ring-2 ring-[var(--atr-acc,#d4522f)]/30'
-                          : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-[#1E1C1A] hover:border-stone-400'
+                          ? 'border-[var(--pri)] bg-[var(--atr-hl)] ring-2 ring-[var(--pri)]/30'
+                          : 'border-[var(--line)] bg-[var(--card)] hover:border-[var(--muted)]'
                       }`}
                     >
                       <div className="flex justify-center overflow-hidden rounded-[11px]">
@@ -1126,15 +1126,15 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                       </div>
                       <div className="flex items-center justify-between gap-2 w-full">
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                          <div className="text-xs font-semibold text-[var(--ink)] truncate">
                             {isAr ? tpl.nameAr : isEn ? tpl.name : tpl.nameFr}
                           </div>
-                          <div className="text-[10px] text-stone-500 truncate">
+                          <div className="text-[10px] text-[var(--muted)] truncate">
                             {tpl.era} · {tpl.material}
                           </div>
                         </div>
                         {isSuggested && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-semibold inline-flex items-center gap-0.5 shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--tip-bg)] text-[var(--tip-fg)] text-[10px] font-semibold inline-flex items-center gap-0.5 shrink-0">
                             <Sparkles className="w-2.5 h-2.5" />
                             {L('Suggested', 'Suggéré', 'مقترح')}
                           </span>
@@ -1147,10 +1147,10 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
             </div>
           ) : activeTab === 'hardware' ? (
             <div className="space-y-4">
-              <div className="rounded-xl border border-stone-200 dark:border-stone-700 p-4 bg-stone-50/70 dark:bg-stone-900/40 space-y-3">
+              <div className="rounded-xl border border-[var(--line)] p-4 bg-[var(--panel)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Nfc className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+                    <Nfc className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
                     <span className="t-small font-semibold">
                       {L('NFC / RFID Tag Binding & NDEF Encoding', 'Association NFC / RFID & Écriture NDEF', 'ربط NFC / RFID وكتابة NDEF')}
                     </span>
@@ -1207,12 +1207,12 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                 )}
 
                 {inspectedNdef && (
-                  <div className="rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-3 text-xs space-y-1">
+                  <div className="rounded-lg border border-[var(--line)] bg-[var(--card)] p-3 text-xs space-y-1">
                     <div className="font-semibold">
                       UID {inspectedNdef.uid}
                     </div>
                     {inspectedNdef.records.length === 0 ? (
-                      <div className="text-stone-500">
+                      <div className="text-[var(--muted)]">
                         {L('Blank NDEF tag — ready to write', 'Tag NDEF vierge — prêt à encoder', 'بطاقة فارغة جاهزة')}
                       </div>
                     ) : (
@@ -1247,7 +1247,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
 
               {/* Card Audit Events */}
               {cardEvents.length > 0 && (
-                <div className="rounded-xl border border-stone-200 dark:border-stone-700 p-4 space-y-2">
+                <div className="rounded-xl border border-[var(--line)] p-4 space-y-2">
                   <div className="t-small font-semibold">
                     {L('Card Lifecycle & Scan Audit', 'Historique d’émission et de scan', 'سجل أحداث البطاقة')}
                   </div>
@@ -1255,10 +1255,10 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                     {cardEvents.map((ev) => (
                       <div
                         key={ev.id}
-                        className="flex items-center justify-between py-1 border-b border-stone-100 dark:border-stone-800 last:border-b-0"
+                        className="flex items-center justify-between py-1 border-b border-[var(--line)] last:border-b-0"
                       >
                         <span className="font-mono font-semibold uppercase">{ev.type}</span>
-                        <span className="text-stone-500 tabular-nums">
+                        <span className="text-[var(--muted)] tabular-nums">
                           {new Date(ev.at).toLocaleString()}
                         </span>
                       </div>
@@ -1311,7 +1311,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-stone-200 dark:border-stone-700 bg-[#F3EDE7] dark:bg-[#191715] p-4 flex flex-col items-center gap-4 print:border-none print:bg-white print:p-0">
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 flex flex-col items-center gap-4 print:border-none print:bg-white print:p-0">
                   {(cardSide === 'front' || cardSide === 'both') && (
                     <div className="flex flex-col items-center gap-1">
                       <CardCanvasPreview
@@ -1338,7 +1338,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         lazy={false}
                         instanceId={`studio_f_${subject.id}`}
                       />
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 print:hidden">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)] print:hidden">
                         {L('Front · 85.6 × 54 mm (CR80)', 'Recto · 85,6 × 54 mm', 'الأمام')}
                       </span>
                     </div>
@@ -1370,13 +1370,13 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         lazy={false}
                         instanceId={`studio_b_${subject.id}`}
                       />
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 print:hidden">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)] print:hidden">
                         {L('Back · Code 128C (12 digits)', 'Verso · Code 128C (12 chiffres)', 'الخلف')}
                       </span>
                     </div>
                   )}
 
-                  <div className="text-[11px] text-stone-500 text-center print:hidden">
+                  <div className="text-[11px] text-[var(--muted)] text-center print:hidden">
                     {L(
                       'On-screen preview uses sRGB; physical CMYK PVC printing may shift slightly — order a proof card.',
                       'L’aperçu écran est en sRGB ; l’impression PVC CMJN peut légèrement varier — commandez un bon à tirer.',
@@ -1388,13 +1388,13 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
 
               {/* Right: Template Switcher, Live Brand Color, Logo, Text & Card Lifecycle */}
               <div className="space-y-4 print:hidden">
-                <div className="rounded-xl border border-stone-200 dark:border-stone-700 p-3.5 space-y-3">
+                <div className="rounded-xl border border-[var(--line)] p-3.5 space-y-3 bg-[var(--card)]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[11px] uppercase tracking-wider text-stone-500 font-semibold">
+                      <div className="text-[11px] uppercase tracking-wider text-[var(--muted)] font-semibold">
                         {L('Active Template', 'Modèle actif', 'القالب النشط')}
                       </div>
-                      <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
+                      <div className="text-sm font-semibold text-[var(--ink)] truncate">
                         {isAr ? activeTemplate.nameAr : isEn ? activeTemplate.name : activeTemplate.nameFr}
                       </div>
                     </div>
@@ -1405,10 +1405,10 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   </div>
 
                   {/* Color Swatches + Scrubber + WCAG Readability */}
-                  <div className="space-y-2 pt-2 border-t border-stone-200 dark:border-stone-700">
+                  <div className="space-y-2 pt-2 border-t border-[var(--line)]">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold inline-flex items-center gap-1.5">
-                        <Palette className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+                        <Palette className="w-3.5 h-3.5 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
                         {L('Brand Color', 'Couleur de marque', 'لون العلامة')}
                       </span>
                       <span
@@ -1432,7 +1432,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                             title={isFr(locale) ? sw.nameFr : sw.name}
                             onClick={() => handleCommitColor(sw.hex)}
                             className={`w-6 h-6 rounded-full border-2 cursor-pointer transition-transform ${
-                              active ? 'scale-110 border-stone-900 dark:border-white' : 'border-transparent'
+                              active ? 'scale-110 border-[var(--ink)]' : 'border-transparent'
                             }`}
                             style={{ backgroundColor: sw.hex }}
                           />
@@ -1444,7 +1444,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                           type="button"
                           title={pal.name}
                           onClick={() => handleCommitColor(pal.hex)}
-                          className="w-6 h-6 rounded-md border border-stone-300 cursor-pointer"
+                          className="w-6 h-6 rounded-md border border-[var(--line)] cursor-pointer"
                           style={{ backgroundColor: pal.hex }}
                         />
                       ))}
@@ -1455,7 +1455,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         value={normalizeHex(hexInput, DEFAULT_ATRIUM_BRAND_HEX)}
                         onInput={(e) => handleScrubColor((e.target as HTMLInputElement).value)}
                         onChange={(e) => handleCommitColor(e.target.value)}
-                        className="w-8 h-6 p-0 border border-stone-300 rounded cursor-pointer bg-transparent"
+                        className="w-8 h-6 p-0 border border-[var(--line)] rounded cursor-pointer bg-transparent"
                       />
                       <input
                         type="text"
@@ -1463,7 +1463,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                         onChange={(e) => setHexInput(e.target.value)}
                         onBlur={() => handleCommitColor(hexInput)}
                         maxLength={7}
-                        className="w-20 px-2 py-1 text-xs font-mono rounded border border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-800"
+                        className="w-20 px-2 py-1 text-xs font-mono rounded border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)]"
                       />
                       <Button
                         type="button"
@@ -1488,7 +1488,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                   </div>
 
                   {/* Business Display Name, Kind Label & Valid Until */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-stone-200 dark:border-stone-700">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[var(--line)]">
                     <LabelInput
                       field="studioBizName"
                       label={L('Business Name (max 40)', 'Nom enseigne (max 40)', 'اسم المؤسسة')}
@@ -1565,10 +1565,10 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                 </div>
 
                 {/* Card Issuance & Lifecycle Controls */}
-                <div className="rounded-xl border border-stone-200 dark:border-stone-700 p-3.5 space-y-2.5 bg-stone-50/70 dark:bg-stone-900/40">
+                <div className="rounded-xl border border-[var(--line)] p-3.5 space-y-2.5 bg-[var(--panel)]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-mono">
-                      <QrCode className="w-4 h-4 text-[var(--atr-acc,#d4522f)]" />
+                      <QrCode className="w-4 h-4 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
                       <span className="truncate max-w-[230px]">{activeQrPayload}</span>
                     </div>
                     <Button type="button" tone="soft" size={28} onClick={handleCopyShortUrl}>

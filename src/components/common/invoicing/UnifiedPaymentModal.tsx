@@ -125,11 +125,11 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-white dark:bg-[#22201E] text-black dark:text-white p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
           <div className="flex items-center gap-2">
-            <Wallet size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <Wallet size={18} className="text-[var(--brand-text)]" />
             <h2 className="t-card font-semibold">
               {isAr ? 'تسجيل تحصيل مالي' : isEn ? 'Collect Payment' : 'Enregistrer un encaissement'}
             </h2>
@@ -137,14 +137,14 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white cursor-pointer"
+            className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="p-3 rounded-xl bg-[#FAF7F4] dark:bg-[#191716] flex items-center justify-between t-cap">
-          <span className="text-black/60 dark:text-white/60">{isAr ? 'العميل / العضو' : isEn ? 'Party' : 'Tiers'}</span>
+        <div className="p-3 rounded-xl bg-[var(--panel)] flex items-center justify-between t-cap">
+          <span className="text-[var(--muted)]">{isAr ? 'العميل / العضو' : isEn ? 'Party' : 'Tiers'}</span>
           <span className="font-semibold">{partyName}</span>
         </div>
 
@@ -184,7 +184,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
           />
 
           {isInstrument && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-500/20">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
               <LabelInput
                 label={isAr ? 'رقم الصك *' : isEn ? 'Instrument # *' : 'N° Chèque / Effet *'}
                 value={instrumentNumber}
@@ -209,7 +209,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
 
           {openInvoices.length > 0 && (
             <div className="space-y-1.5">
-              <div className="t-small font-semibold text-black/70 dark:text-white/70">
+              <div className="t-small font-semibold text-[var(--muted)]">
                 {isAr
                   ? 'توزيع على الفواتير المفتوحة'
                   : isEn
@@ -222,7 +222,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
                   return (
                     <label
                       key={doc.id}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[#FAF7F4] dark:bg-[#191716] cursor-pointer t-cap"
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--panel)] cursor-pointer t-cap"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <input
@@ -238,7 +238,7 @@ export const UnifiedPaymentModal: React.FC<UnifiedPaymentModalProps> = ({
                           }
                         />
                         <span className="font-semibold truncate">{doc.docNumber || doc.draftNumber}</span>
-                        <span className="text-black/55 dark:text-white/55">{doc.docDate}</span>
+                        <span className="text-[var(--muted)]">{doc.docDate}</span>
                       </span>
                       <span className="tabular-nums font-semibold shrink-0">
                         {formatMoney(centimesToDzd(doc.balanceDueCentimes))}

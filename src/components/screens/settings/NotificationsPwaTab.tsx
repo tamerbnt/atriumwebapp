@@ -160,7 +160,7 @@ export const NotificationsPwaTab: React.FC = () => {
       <div data-guide-target="settings-notifications" className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div
             className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]"
@@ -169,16 +169,16 @@ export const NotificationsPwaTab: React.FC = () => {
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                 className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
               >
                 <Smartphone size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {L('Mobile App (PWA) & Web Push Notifications', 'Application Installable (PWA) & Push Web', 'تثبيت التطبيق وإشعارات المتصفح')}
                 </h3>
-                <p className="t-cap text-[var(--text-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {L(
                     'Install Atrium on desktop or Android/iOS home screen and receive background Web Push alerts.',
                     'Installez Atrium sur bureau, Android ou iOS et activez les alertes Push en arrière-plan.',
@@ -205,7 +205,7 @@ export const NotificationsPwaTab: React.FC = () => {
           {pushMessage && (
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] t-cap text-[var(--text-2)] truncate"
+              className="p-[var(--s3,12px)] bg-[var(--card)] t-cap text-[var(--muted)] truncate"
             >
               {pushMessage}
             </div>
@@ -217,25 +217,25 @@ export const NotificationsPwaTab: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
             <div className="flex items-center gap-[var(--card-head-gap,12px)]">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                 className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
               >
                 <Sparkles size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+                <h3 className="t-pod text-[var(--ink)]">
                   {L('Alert Presets & Channel Matrix', 'Préréglages & Canaux par événement', 'تفضيلات وقنوات الإشعارات')}
                 </h3>
-                <p className="t-cap text-[var(--text-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {L('Active profile:', 'Profil actif :', 'الوضع الحالي:')}{' '}
-                  <strong className="font-semibold text-[var(--text-1)] dark:text-white">{activePreset}</strong>
+                  <strong className="font-semibold text-[var(--ink)]">{activePreset}</strong>
                 </p>
               </div>
             </div>
@@ -259,10 +259,10 @@ export const NotificationsPwaTab: React.FC = () => {
             </div>
           </div>
 
-          <div data-sq="card" className="bg-white dark:bg-[#22201E] overflow-x-auto">
+          <div data-sq="card" className="bg-[var(--card)] overflow-x-auto">
             <table className="w-full text-left rtl:text-right border-collapse">
               <thead>
-                <tr className="border-b border-[var(--atr-divider)] t-cap text-[var(--text-2)]">
+                <tr className="border-b border-[var(--atr-divider)] t-cap text-[var(--muted)]">
                   <th className="py-3 px-4 font-semibold">{L('Notification Type', 'Événement', 'نوع التنبيه')}</th>
                   <th className="py-3 px-4 font-semibold text-center">{L('In-App', 'Interne', 'داخل التطبيق')}</th>
                   <th className="py-3 px-4 font-semibold text-center">
@@ -281,7 +281,7 @@ export const NotificationsPwaTab: React.FC = () => {
                       key={row.kind}
                       className="border-b last:border-b-0 border-[var(--atr-divider)] t-small"
                     >
-                      <td className="py-3 px-4 font-medium text-[var(--text-1)] dark:text-white">
+                      <td className="py-3 px-4 font-medium text-[var(--ink)]">
                         {isAr ? meta.ar : isFr ? meta.fr : meta.en}
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -319,23 +319,23 @@ export const NotificationsPwaTab: React.FC = () => {
         <div className="sq-elev-card">
           <div
             data-sq="panel"
-            className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+            className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
           >
-            <div className="flex items-center gap-2 px-[var(--s2,8px)] text-rose-700 dark:text-rose-400">
+            <div className="flex items-center gap-2 px-[var(--s2,8px)] text-[var(--atr-danger)]">
               <AlertTriangle size={18} strokeWidth={1.5} />
               <h3 className="t-pod">
                 {L('Failed External Deliveries (Dead Letters)', 'Échecs de livraison externes', 'تنبيهات فشل الإرسال')}
               </h3>
             </div>
-            <div data-sq="card" className="bg-white dark:bg-[#22201E] divide-y divide-[var(--atr-divider)]">
+            <div data-sq="card" className="bg-[var(--card)] divide-y divide-[var(--atr-divider)]">
               {deadLetters.map((dl) => (
                 <div key={dl.id} className="p-3 flex items-center justify-between gap-3 t-cap">
                   <div>
-                    <span className="font-semibold text-[var(--text-1)] dark:text-white">{dl.channel}</span>
-                    <span className="mx-1.5 text-[var(--text-3)]">·</span>
-                    <span className="text-rose-600">{dl.error}</span>
+                    <span className="font-semibold text-[var(--ink)]">{dl.channel}</span>
+                    <span className="mx-1.5 text-[var(--muted)]">·</span>
+                    <span className="text-[var(--atr-danger)]">{dl.error}</span>
                   </div>
-                  <time className="text-[var(--text-3)] tabular-nums">
+                  <time className="text-[var(--muted)] tabular-nums">
                     {new Date(dl.createdAt).toLocaleString()}
                   </time>
                 </div>

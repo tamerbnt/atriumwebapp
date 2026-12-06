@@ -161,23 +161,23 @@ export const OrganizationAttachmentsPod: React.FC = () => {
     <div className="sq-elev-card">
       <div
         data-sq="panel"
-        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+        className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
           <div className="flex items-center gap-[var(--card-head-gap,12px)]">
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <Paperclip size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-0.5">
-              <h3 className="t-pod text-[var(--text-1)]">
+              <h3 className="t-pod text-[var(--ink)]">
                 {L('Document Attachments Vault', 'Pièces jointes & Justificatifs', 'خزينة المرفقات والوثائق')}
               </h3>
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {L(
                   'Central archive for signed quotes, supplier bills, legal deeds, and sector records.',
                   'Archive centralisée des justificatifs liés aux documents, factures, chantiers, patients ou dossiers.',
@@ -187,8 +187,8 @@ export const OrganizationAttachmentsPod: React.FC = () => {
             </div>
           </div>
 
-          <span className="t-cap text-[var(--text-2)] tabular-nums shrink-0">
-            <strong className="text-[var(--text-1)]">{attachments.length}</strong>{' '}
+          <span className="t-cap text-[var(--muted)] tabular-nums shrink-0">
+            <strong className="text-[var(--ink)]">{attachments.length}</strong>{' '}
             {L('files', 'fichiers', 'ملفات')}
           </span>
         </div>
@@ -196,7 +196,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
         {/* Upload bar */}
         <div
           data-sq="card"
-          className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[14px] grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
+          className="p-4 bg-[var(--card)] border border-[var(--line)] rounded-[14px] grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
         >
           <div className="md:col-span-4">
             <LabelSelect
@@ -208,7 +208,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
           </div>
           <div className="md:col-span-5">
             <label className="flex flex-col gap-1">
-              <span className="t-cap text-[var(--text-2)] font-medium">
+              <span className="t-cap text-[var(--muted)] font-medium">
                 {L('Reference / Label (optional)', 'Référence / Libellé (optionnel)', 'المرجع / الوصف (اختياري)')}
               </span>
               <input
@@ -216,7 +216,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                 value={uploadRefLabel}
                 onChange={(e) => setUploadRefLabel(e.target.value)}
                 placeholder="EX: F-2026-00012 / RC 2026"
-                className="h-10 px-3 rounded-[10px] bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-fill)]"
+                className="h-10 px-3 rounded-[10px] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]"
               />
             </label>
           </div>
@@ -247,21 +247,21 @@ export const OrganizationAttachmentsPod: React.FC = () => {
           <div className="relative w-full sm:max-w-xs">
             <Search
               size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-3)] pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
             />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={L('Search files or references…', 'Rechercher un fichier…', 'بحث في المرفقات…')}
-              className="w-full h-9 pl-9 pr-3 rounded-[10px] bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] t-small text-[var(--text-1)]"
+              className="w-full h-9 pl-9 pr-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
           </div>
           <div className="w-full sm:w-56">
             <select
               value={entityFilter}
               onChange={(e) => setEntityFilter(e.target.value)}
-              className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] t-small text-[var(--text-1)]"
+              className="w-full h-9 px-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="all">{L('All Scopes', 'Tous les types', 'كل الأنواع')}</option>
               {entityOptions.map((o) => (
@@ -276,10 +276,10 @@ export const OrganizationAttachmentsPod: React.FC = () => {
         {/* Attachment list */}
         <div
           data-sq="card"
-          className="bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[14px] divide-y divide-[var(--atr-divider)]"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[14px] divide-y divide-[var(--atr-divider)]"
         >
           {attachments.length === 0 ? (
-            <div className="p-8 text-center t-small text-[var(--text-3)]">
+            <div className="p-8 text-center t-small text-[var(--muted)]">
               {L(
                 'No attachments stored yet. Attach files directly from invoices, vertical dossiers, or above.',
                 'Aucune pièce jointe enregistrée. Ajoutez-en depuis vos factures, dossiers métiers ou ci-dessus.',
@@ -302,13 +302,13 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                     {isImg ? (
                       <ImageIcon size={16} className="text-[var(--brand-text)] shrink-0" />
                     ) : (
-                      <FileText size={16} className="text-[var(--text-2)] shrink-0" />
+                      <FileText size={16} className="text-[var(--muted)] shrink-0" />
                     )}
                     <div className="min-w-0">
-                      <p className="t-small font-semibold text-[var(--text-1)] truncate">
+                      <p className="t-small font-semibold text-[var(--ink)] truncate">
                         {att.fileName}
                       </p>
-                      <p className="t-cap text-[var(--text-3)] truncate tabular-nums">
+                      <p className="t-cap text-[var(--muted)] truncate tabular-nums">
                         {att.entityType} · {att.entityLabel} · {formatBytes(att.sizeBytes)} · SHA{' '}
                         {att.sha256.slice(0, 8)}
                       </p>
@@ -331,7 +331,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                           });
                         }
                       }}
-                      className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/5 dark:hover:bg-white/10"
+                      className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]"
                       title={L('Copy Signed Link', 'Copier lien signé', 'نسخ الرابط الموقّع')}
                     >
                       <ExternalLink size={15} />
@@ -342,7 +342,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                       className={`p-1.5 rounded-[8px] ${
                         att.legalHold
                           ? 'text-amber-600 bg-amber-500/10'
-                          : 'text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/5 dark:hover:bg-white/10'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
                       }`}
                       title={L('Toggle Legal Hold', 'Gel légal', 'الحفظ القانوني')}
                     >
@@ -363,7 +363,7 @@ export const OrganizationAttachmentsPod: React.FC = () => {
                           });
                         }
                       }}
-                      className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10"
+                      className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/10"
                       title={L('Delete', 'Supprimer', 'حذف')}
                     >
                       <Trash2 size={15} />

@@ -58,7 +58,7 @@ export const HomeOperationalRow: React.FC<HomeOperationalRowProps> = ({
       icon={icon}
       badge={badge}
       rightControls={rightControls}
-      className={`!bg-[#F3EDE7] dark:!bg-[#191716] ${className}`}
+      className={`!bg-[var(--pod)] ${className}`}
     >
       <div
         data-testid="home-row-operations"

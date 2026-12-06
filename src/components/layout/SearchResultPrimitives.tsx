@@ -196,16 +196,16 @@ export function getToneTileClasses(tone: SearchTone, isSelected: boolean): strin
       case 'amber':
         return 'bg-amber-600 text-white dark:bg-amber-500';
       case 'brand':
-        return 'bg-[var(--brand-fill,#C9461F)] text-white';
+        return 'bg-[var(--pri)] text-[var(--on-pri)]';
       case 'neutral':
       default:
-        return 'bg-[var(--text-1,#17130F)] text-white dark:bg-white dark:text-[#17130F]';
+        return 'bg-[var(--ink)] text-[var(--card)]';
     }
   }
 
   switch (tone) {
     case 'brand':
-      return 'bg-[color-mix(in_srgb,var(--brand-fill)_12%,transparent)] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]';
+      return 'bg-[var(--atr-hl)] text-[var(--brand-text)]';
     case 'blue':
       return 'bg-blue-500/12 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400';
     case 'emerald':
@@ -214,7 +214,7 @@ export function getToneTileClasses(tone: SearchTone, isSelected: boolean): strin
       return 'bg-amber-500/14 text-amber-700 dark:bg-amber-400/18 dark:text-amber-400';
     case 'neutral':
     default:
-      return 'bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]';
+      return 'bg-[var(--tile)] text-[var(--muted)]';
   }
 }
 
@@ -230,9 +230,9 @@ export function getGroupHeaderMeta(
   if (group === 'recents') {
     return {
       label: language === 'ar' ? 'عمليات البحث الأخيرة' : language === 'fr' ? 'Récents' : 'Recent',
-      dotClass: 'bg-[var(--text-3,#766C62)]',
-      labelClass: 'text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]',
-      pillClass: 'bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]',
+      dotClass: 'bg-[var(--muted)]',
+      labelClass: 'text-[var(--muted)]',
+      pillClass: 'bg-[var(--chip)] text-[var(--muted)]',
     };
   }
   if (group === 'actions') {
@@ -243,10 +243,9 @@ export function getGroupHeaderMeta(
           : language === 'fr'
           ? 'Actions rapides'
           : 'Quick Actions',
-      dotClass: 'bg-[var(--brand-fill,#C9461F)]',
-      labelClass: 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]',
-      pillClass:
-        'bg-[color-mix(in_srgb,var(--brand-fill)_12%,transparent)] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]',
+      dotClass: 'bg-[var(--pri)]',
+      labelClass: 'text-[var(--brand-text)]',
+      pillClass: 'bg-[var(--atr-hl)] text-[var(--brand-text)]',
     };
   }
   if (group === 'screens') {

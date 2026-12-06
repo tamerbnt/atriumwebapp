@@ -2696,7 +2696,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   );
 
   const brandConfig = useMemo(() => ({
-    mark: <AtriumLogo variant="mark" height={28} style={{ color: '#F2793F' }} />,
+    mark: <AtriumLogo variant="mark" height={28} style={{ color: 'var(--logo)' }} />,
     title: 'ATRIUM',
   }), []);
 
@@ -2784,7 +2784,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
           aria-expanded={clientMenuOpen}
           aria-label={`${switcherLabel}: ${clientBrandName} · ${clientBranchLabel}`}
           title={`${clientBrandName} · ${clientBranchLabel}`}
-          className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[8px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FF8F63] focus-visible:outline-offset-2"
+          className="w-full flex items-center gap-[8px] px-[8px] py-[6px] rounded-[8px] border border-transparent bg-transparent text-left rtl:text-right cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] focus-visible:outline-offset-2"
         >
           <span data-sb-footer-tile="" className="inline-flex shrink-0">
             <BusinessBrandTile
@@ -2803,17 +2803,17 @@ const SidebarInner: React.FC<SidebarProps> = ({
               fontFamily: "var(--font-sidebar, 'Space Grotesk', sans-serif)",
             }}
           >
-            <span className="text-[13.5px] font-semibold leading-[17px] text-white truncate">
+            <span className="text-[13.5px] font-semibold leading-[17px] text-[var(--rail-ict)] truncate">
               {clientBrandName}
             </span>
-            <span className="text-[10.5px] font-normal leading-[13px] uppercase tracking-[0.14em] text-[#CFC6BC] truncate">
+            <span className="text-[10.5px] font-normal leading-[13px] uppercase tracking-[0.14em] text-[var(--rail-ic)] truncate">
               {clientBranchLabel}
             </span>
           </span>
           <span
             data-atr-chev=""
             aria-hidden="true"
-            className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-[6px] text-[#CFC6BC]"
+            className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-[6px] text-[var(--rail-ic)]"
             style={{
               opacity: 'clamp(0, (var(--open, 1) - 0.5) * 2.4, 1)',
             }}
@@ -2904,7 +2904,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
         onRequestClose={() => setClientMenuOpen(false)}
         placement="top-start"
         width={308}
-        className="!border !border-solid !border-[#17130F]/12 dark:!border-white/16 !shadow-[0_20px_50px_rgba(17,15,13,0.28)] dark:!shadow-[0_22px_56px_rgba(0,0,0,0.72)]"
+        className="!border !border-solid !border-[var(--line)] !shadow-[var(--atr-shadow-pop)]"
         aria-label={
           language === 'ar'
             ? 'المنشآت والفروع'
@@ -2945,7 +2945,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
                   setClientMenuOpen(false);
                 }}
                 className={`${popoverClasses.item} ${
-                  isBizActive ? 'bg-[#FDF4F0] dark:bg-[#2E201C]' : ''
+                  isBizActive ? 'bg-[var(--atr-hl)]' : ''
                 }`}
               >
                 <BusinessBrandTile
@@ -2985,7 +2985,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
                           setClientMenuOpen(false);
                         }}
                         className={`${popoverClasses.item} !py-1.5 ${
-                          isBranchActive ? 'bg-[#FDF4F0] dark:bg-[#2E201C]' : ''
+                          isBranchActive ? 'bg-[var(--atr-hl)]' : ''
                         }`}
                       >
                         <GitBranch

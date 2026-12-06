@@ -96,13 +96,13 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
         {/* Top Summary Card */}
         <div
           data-sq="panel"
-          className="p-[var(--pod-pad,12px)] bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-[var(--card-gap,12px)]"
+          className="p-[var(--pod-pad,12px)] bg-[var(--pod)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           <div className="flex items-center justify-between px-[var(--s1,4px)] pt-[var(--s1,4px)]">
-            <span className="t-small text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
+            <span className="t-small text-[var(--muted)]">
               {isAr ? 'تاريخ العملية' : isEn ? 'Close Date' : 'Date Clôture'}
             </span>
-            <span className="t-small font-semibold text-[var(--text-1,#17130F)] dark:text-white tabular-nums">
+            <span className="t-small font-semibold text-[var(--ink)] tabular-nums">
               {closure.closureDate}
             </span>
           </div>
@@ -110,31 +110,31 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--s2,8px)]">
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+              className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
-              <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'الافتتاح' : isEn ? 'Opening' : 'Fond Initial'}</span>
-              <span className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white tabular-nums">{formatMoney(closure.openingFloatDzd || 0, language)}</span>
+              <span className="t-cap text-[var(--muted)]">{isAr ? 'الافتتاح' : isEn ? 'Opening' : 'Fond Initial'}</span>
+              <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{formatMoney(closure.openingFloatDzd || 0, language)}</span>
             </div>
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+              className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
-              <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'المقبوضات' : isEn ? 'Cash In' : 'Encaissements'}</span>
-              <span className="t-label font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+{formatMoney(closure.totalCashReceivedDzd || 0, language)}</span>
+              <span className="t-cap text-[var(--muted)]">{isAr ? 'المقبوضات' : isEn ? 'Cash In' : 'Encaissements'}</span>
+              <span className="t-label font-semibold text-[var(--ok-fg)] tabular-nums">+{formatMoney(closure.totalCashReceivedDzd || 0, language)}</span>
             </div>
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+              className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
-              <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'رسوم الطابع' : isEn ? 'Stamp Tax' : 'Timbre Fiscal'}</span>
+              <span className="t-cap text-[var(--muted)]">{isAr ? 'رسوم الطابع' : isEn ? 'Stamp Tax' : 'Timbre Fiscal'}</span>
               <span className="t-label font-semibold text-amber-600 dark:text-amber-400 tabular-nums">{formatMoney(closure.totalTimbreAccruedDzd || 0, language)}</span>
             </div>
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+              className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
             >
-              <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'المتوقع' : isEn ? 'Expected' : 'Théorique'}</span>
-              <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">{formatMoney(closure.theoreticalCashDzd || 0, language)}</span>
+              <span className="t-cap text-[var(--muted)]">{isAr ? 'المتوقع' : isEn ? 'Expected' : 'Théorique'}</span>
+              <span className="t-label font-semibold text-[var(--brand-text)] tabular-nums">{formatMoney(closure.theoreticalCashDzd || 0, language)}</span>
             </div>
           </div>
         </div>
@@ -143,14 +143,14 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="card-opt p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
+            className="card-opt p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s4,16px)]"
           >
             <div className="flex items-center justify-between pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
-              <span className="t-small font-semibold text-[var(--text-1,#17130F)] dark:text-white flex items-center gap-[var(--icon-text-gap,8px)]">
-                <Coins size={16} strokeWidth={1.5} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-[var(--icon-text-gap,8px)]">
+                <Coins size={16} strokeWidth={1.5} className="text-[var(--brand-text)]" />
                 {isAr ? 'عد الأوراق' : isEn ? 'Cash Count' : 'Comptage Billets'}
               </span>
-              <span className={`t-small font-semibold tabular-nums ${isBalanced ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              <span className={`t-small font-semibold tabular-nums ${isBalanced ? 'text-[var(--ok-fg)]' : 'text-[var(--atr-danger)]'}`}>
                 {isBalanced
                   ? (isAr ? 'متطابق' : isEn ? 'Balanced' : 'Conforme')
                   : `${isAr ? 'الفارق' : isEn ? 'Diff' : 'Écart'}: ${discrepancy > 0 ? '+' : ''}${formatMoney(discrepancy, language)}`}
@@ -166,7 +166,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                   onChange={(val) => setB2000(Math.max(0, parseInt(val, 10) || 0))}
                   height={40}
                 />
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] text-center tabular-nums">
+                <span className="t-cap text-[var(--muted)] text-center tabular-nums">
                   = {formatMoney(b2000 * 2000, language)}
                 </span>
               </div>
@@ -178,7 +178,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                   onChange={(val) => setB1000(Math.max(0, parseInt(val, 10) || 0))}
                   height={40}
                 />
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] text-center tabular-nums">
+                <span className="t-cap text-[var(--muted)] text-center tabular-nums">
                   = {formatMoney(b1000 * 1000, language)}
                 </span>
               </div>
@@ -190,7 +190,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                   onChange={(val) => setB500(Math.max(0, parseInt(val, 10) || 0))}
                   height={40}
                 />
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] text-center tabular-nums">
+                <span className="t-cap text-[var(--muted)] text-center tabular-nums">
                   = {formatMoney(b500 * 500, language)}
                 </span>
               </div>
@@ -202,7 +202,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                   onChange={(val) => setB200(Math.max(0, parseInt(val, 10) || 0))}
                   height={40}
                 />
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] text-center tabular-nums">
+                <span className="t-cap text-[var(--muted)] text-center tabular-nums">
                   = {formatMoney(b200 * 200, language)}
                 </span>
               </div>
@@ -214,7 +214,7 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
                   onChange={(val) => setB100(Math.max(0, parseInt(val, 10) || 0))}
                   height={40}
                 />
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] text-center tabular-nums">
+                <span className="t-cap text-[var(--muted)] text-center tabular-nums">
                   = {formatMoney(b100 * 100, language)}
                 </span>
               </div>
@@ -223,12 +223,12 @@ export const CashClosureModal: React.FC<CashClosureModalProps> = ({
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="flex items-center justify-between p-[var(--s3,12px)] bg-[#F5F1EC] dark:bg-[#22201E]"
+              className="flex items-center justify-between p-[var(--s3,12px)] bg-[var(--hover)]"
             >
-              <span className="t-label text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
+              <span className="t-label text-[var(--muted)]">
                 {isAr ? 'العد الفعلي' : isEn ? 'Counted Total' : 'Total Compté'}
               </span>
-              <span className="t-unit font-semibold tabular-nums text-[var(--text-1,#17130F)] dark:text-white">
+              <span className="t-unit font-semibold tabular-nums text-[var(--ink)]">
                 {formatMoney(countedTotal, language)}
               </span>
             </div>

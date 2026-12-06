@@ -307,11 +307,11 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-white dark:bg-[#1E1C1A] text-black dark:text-white overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] overflow-hidden flex flex-col max-h-[90vh]"
       >
-        <div className="flex items-center justify-between px-5 py-3.5 bg-stone-900 text-white shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <QrCode size={18} className="text-[var(--atr-acc,#d4522f)]" />
+            <QrCode size={18} className="text-[var(--brand-on-dark)]" />
             <span className="t-small font-semibold truncate">
               {title ||
                 L(
@@ -324,7 +324,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
           <button
             type="button"
             onClick={() => void stopAllHardware().then(onClose)}
-            className="p-1.5 text-white/75 hover:text-white cursor-pointer"
+            className="p-1.5 text-[var(--hero-m)] hover:text-[var(--hero-t)] cursor-pointer"
             aria-label={L('Close', 'Fermer', 'إغلاق')}
           >
             <X size={18} />
@@ -332,7 +332,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
         </div>
 
         <div className="p-4 space-y-3 overflow-y-auto">
-          <div className="relative rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-stone-800">
+          <div className="relative rounded-xl overflow-hidden bg-black aspect-video flex items-center justify-center border border-[var(--line)]">
             <video
               ref={videoRef}
               playsInline
@@ -404,7 +404,7 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
                   : L('Connect RFID Serial', 'Lecteur RFID Série', 'ربط قارئ RFID')}
               </AtriumButton>
             </div>
-            <label className="flex items-center gap-1.5 text-xs text-stone-700 dark:text-stone-300 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs text-[var(--muted)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={continuousMode}
@@ -434,20 +434,20 @@ export const UniversalCameraScannerModal: React.FC<UniversalCameraScannerModalPr
           </form>
 
           {recentScans.length > 0 && (
-            <div className="border border-stone-200 dark:border-stone-700 rounded-lg p-2.5 space-y-1.5 bg-stone-50 dark:bg-stone-900/50">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            <div className="border border-[var(--line)] rounded-lg p-2.5 space-y-1.5 bg-[var(--panel)]">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                 {L('Recent Captures', 'Derniers scans', 'أحدث عمليات المسح')}
               </div>
               {recentScans.map((ev) => (
                 <div
                   key={ev.id}
-                  className="flex items-center justify-between text-xs gap-2 py-1 border-b border-stone-200/70 dark:border-stone-800 last:border-b-0"
+                  className="flex items-center justify-between text-xs gap-2 py-1 border-b border-[var(--line)] last:border-b-0"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                    <CheckCircle2 size={13} className="text-[var(--ok-fg)] shrink-0" />
                     <span className="font-mono truncate">{ev.raw}</span>
                   </div>
-                  <span className="text-[11px] text-stone-500 shrink-0">
+                  <span className="text-[11px] text-[var(--muted)] shrink-0">
                     {ev.lookupHit ? ev.lookupHit.label : ev.parsed.format}
                   </span>
                 </div>

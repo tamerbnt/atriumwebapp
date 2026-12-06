@@ -62,17 +62,17 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
         data-sq="panel"
         data-sq-border="solid"
         dir={isAr ? 'rtl' : 'ltr'}
-        className="bg-white dark:bg-[#262422] w-full p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] relative [--sq-stroke:var(--sq-stroke-pop)]"
+        className="bg-[var(--atr-pop)] w-full p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] relative [--sq-stroke:var(--sq-css-pop)]"
       >
           <div className="flex items-center justify-between gap-[var(--s3,12px)] pb-[var(--s3,12px)] border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0">
               <div
                 data-sq="tile"
-                className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[#d4522f]/10 flex items-center justify-center text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0"
+                className="w-[var(--tile-md,40px)] h-[var(--tile-md,40px)] bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
               >
                 <DollarSign className="w-5 h-5" strokeWidth={1.75} />
               </div>
-              <h3 className="t-dialog text-[var(--text-1)] dark:text-white truncate">
+              <h3 className="t-dialog text-[var(--ink)] truncate">
                 {isAr ? 'سلفة راتب' : isEn ? 'Salary Advance' : 'Acompte Salaire'}
               </h3>
             </div>
@@ -81,7 +81,7 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-white/65 dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] transition-colors cursor-pointer shrink-0"
+              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
@@ -110,17 +110,17 @@ export const SalaryAdvanceModal: React.FC<SalaryAdvanceModalProps> = ({
                 value={amount}
                 onChange={setAmount}
                 height={40}
-                suffix={<span className="t-small text-[var(--text-2)] dark:text-white/65">DZD</span>}
+                suffix={<span className="t-small text-[var(--muted)]">DZD</span>}
               />
               {selectedStaff?.salary && (
-                <p className="t-cap text-[var(--text-2)] dark:text-white/65 tabular-nums">
+                <p className="t-cap text-[var(--muted)] tabular-nums">
                   {isAr ? `الحد: ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} دج` : isEn ? `Max: ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} DZD` : `Max : ${Math.round(selectedStaff.salary * 0.8).toLocaleString()} DZD`}
                 </p>
               )}
             </div>
 
             <div className="flex flex-col gap-[var(--s1,4px)]">
-              <label className="block t-small font-medium text-[var(--text-2)] dark:text-white/80">
+              <label className="block t-small font-medium text-[var(--muted)]">
                 {isAr ? 'الدفع' : isEn ? 'Method' : 'Paiement'}
               </label>
               <LiveSegmentedControl

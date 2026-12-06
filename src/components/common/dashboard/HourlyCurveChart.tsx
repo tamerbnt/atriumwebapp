@@ -17,7 +17,7 @@ export interface HourlyCurveChartProps {
 export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
   data: propData = [12, 18, 45, 60, 85, 92, 70, 48, 30, 20],
   labels: propLabels = ['00:00', '05:00', '10:00', '15:00', '20:00'],
-  color = '#10B981',
+  color = 'var(--bar)',
   height = 160,
   className = '',
   title,
@@ -136,7 +136,7 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="inline-flex items-center h-[var(--seg-m-h,32px)] p-[var(--seg-m-pad,2px)] bg-[#F4EFEA] dark:bg-[#191716] border-0 self-start sm:self-auto"
+              className="inline-flex items-center h-[var(--seg-m-h,32px)] p-[var(--seg-m-pad,2px)] bg-[var(--chip)] border-0 self-start sm:self-auto"
               role="group"
               aria-label="Hourly Filter"
             >
@@ -149,8 +149,8 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
                     onClick={() => handlePeriodChange(opt.id)}
                     className={`px-[var(--seg-px,12px)] h-[calc(var(--seg-m-h,32px)-4px)] rounded-[var(--r-thumb,9px)] t-small transition-all duration-150 cursor-pointer select-none ${
                       isSelected
-                        ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shadow-[0_1px_3px_rgba(23,19,15,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                        : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                        ? 'bg-[var(--card)] text-[var(--brand-text)] shadow-[0_1px_3px_rgba(23,19,15,0.08)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {opt.label}
@@ -177,7 +177,7 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
           preserveAspectRatio="none"
         >
           <defs>
-            <linearGradient id={`grad-hourly-${color.replace('#', '')}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <linearGradient id={`grad-hourly-${color.replace(/[^a-zA-Z0-9_-]/g, '')}`} x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor={color} stopOpacity="0.28" />
               <stop offset="100%" stopColor={color} stopOpacity="0.0" />
             </linearGradient>
@@ -187,7 +187,7 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
           </defs>
 
           {/* Area fill */}
-          <path d={areaD} fill={`url(#grad-hourly-${color.replace('#', '')})`} />
+          <path d={areaD} fill={`url(#grad-hourly-${color.replace(/[^a-zA-Z0-9_-]/g, '')})`} />
 
           {/* Line stroke */}
           <path
@@ -205,7 +205,7 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
               cx={p.x}
               cy={p.y}
               r={hoverIdx === idx ? 4.5 : 2}
-              fill={hoverIdx === idx ? '#FFFFFF' : color}
+              fill={hoverIdx === idx ? 'var(--card)' : color}
               stroke={hoverIdx === idx ? color : 'none'}
               strokeWidth={hoverIdx === idx ? 2 : 0}
               className="transition-all duration-150"
@@ -229,7 +229,7 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
                 cx={activePoint.x}
                 cy={activePoint.y}
                 r="6"
-                fill="#FFFFFF"
+                fill="var(--card)"
                 stroke={color}
                 strokeWidth="2.5"
                 filter="url(#dot-glow)"
@@ -250,15 +250,15 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
             <div
               data-sq="ctl"
               data-sq-border="solid"
-              className="bg-[#262422]/95 text-white backdrop-blur-md px-3 py-2 border-0 [--sq-stroke:url(#sq-spec-dark-pop)] flex items-center gap-2 whitespace-nowrap text-left rtl:text-right"
+              className="bg-[var(--tip-bg)] text-[var(--tip-fg)] backdrop-blur-md px-3 py-2 border-0 flex items-center gap-2 whitespace-nowrap text-left rtl:text-right"
             >
               <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
-                <div className="t-small text-[var(--text-dark-2,#A99E92)]">
+                <div className="t-small text-[var(--tip-fg)] opacity-75">
                   {activeLabel}
                 </div>
-                <div className="t-small font-semibold tabular-nums text-white flex items-center gap-[var(--s1,4px)]">
+                <div className="t-small font-semibold tabular-nums text-[var(--tip-fg)] flex items-center gap-[var(--s1,4px)]">
                   <span>{activePoint.val.toLocaleString()}</span>
-                  <span className="t-cap text-[var(--text-dark-2,#A99E92)]">{unitLabel}</span>
+                  <span className="t-cap text-[var(--tip-fg)] opacity-75">{unitLabel}</span>
                 </div>
               </div>
 
@@ -266,8 +266,8 @@ export const HourlyCurveChart: React.FC<HourlyCurveChartProps> = ({
                 <span
                   className={`t-small font-semibold px-[var(--s2,8px)] py-[var(--s1,4px)] rounded-[var(--r-check,6px)] tabular-nums ${
                     deltaPct >= 0
-                      ? 'bg-emerald-950/80 text-emerald-400'
-                      : 'bg-rose-950/80 text-rose-400'
+                      ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                      : 'bg-rose-950/80 text-rose-300'
                   }`}
                 >
                   {deltaPct >= 0 ? `+${deltaPct}%` : `${deltaPct}%`}

@@ -43,7 +43,7 @@ const BinderCard: React.FC<{ children: React.ReactNode; className?: string }> = 
   className = '',
 }) => (
   <div
-    className={`rounded-2xl bg-[#161514] border border-white/[0.07] p-3.5 flex flex-col gap-2.5 ${className}`}
+    className={`rounded-2xl bg-[color-mix(in_srgb,var(--hero)_88%,#fff)] border border-[var(--hero-line)] p-3.5 flex flex-col gap-2.5 ${className}`}
   >
     {children}
   </div>
@@ -221,7 +221,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
         <div role="status" aria-label="Loading workspace preferences" className="flex flex-col gap-[var(--pod-gap,16px)]">
           <span className="sr-only">Loading preferences...</span>
           {/* Panel 1: Language & Localization */}
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+          <div data-sq="panel" className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
             <div className="flex items-center justify-between px-3 py-2">
               <div className="flex items-center gap-3">
                 <SkeletonBox width={40} height={40} sq="tile" />
@@ -234,7 +234,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} data-sq="card" className="p-5 bg-white dark:bg-[#22201E] flex flex-col gap-2">
+                <div key={i} data-sq="card" className="p-5 bg-[var(--card)] flex flex-col gap-2">
                   <SkeletonText size="base" width="50%" />
                   <SkeletonText size="xs" width="75%" />
                 </div>
@@ -279,7 +279,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} data-sq="card" className="p-5 bg-white/70 dark:bg-[#22201E] flex flex-col gap-2">
+                <div key={i} data-sq="card" className="p-5 bg-[var(--card)]/70 flex flex-col gap-2">
                   <SkeletonText size="sm" width="55%" />
                   <SkeletonText size="xs" width="85%" />
                 </div>
@@ -382,7 +382,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
                 <SkeletonBox key={i} width={150} height={36} sq="ctl" />
               ))}
             </div>
-            <div className="rounded-2xl border-2 border-dashed border-neutral-300 dark:border-neutral-700 p-8 flex flex-col items-center gap-3 bg-white/60 dark:bg-[#22201E]/60">
+            <div className="rounded-2xl border-2 border-dashed border-[var(--line)] p-8 flex flex-col items-center gap-3 bg-[var(--card)]/60">
               <SkeletonCircle size={44} />
               <SkeletonText size="base" width={220} />
               <SkeletonText size="xs" width={160} />
@@ -499,7 +499,7 @@ export const BiAnalyticsTabSkeleton: React.FC<{ subTab: string }> = ({ subTab })
             <div
               key={i}
               data-sq="card"
-              className="p-4 bg-white dark:bg-[#1E1C1A] border border-black/[0.06] dark:border-white/10 flex flex-col gap-3 min-h-[146px]"
+              className="p-4 bg-[var(--card)] border border-[var(--line)] flex flex-col gap-3 min-h-[146px]"
             >
               <div className="flex items-start justify-between">
                 <div className="flex flex-col gap-1.5 w-2/3">
@@ -509,7 +509,7 @@ export const BiAnalyticsTabSkeleton: React.FC<{ subTab: string }> = ({ subTab })
                 <SkeletonBox width={54} height={22} rounded="rounded-lg" />
               </div>
               <SkeletonText size="2xl" width="55%" />
-              <div className="pt-2 border-t border-black/5 dark:border-white/10 flex justify-between">
+              <div className="pt-2 border-t border-[var(--line)] flex justify-between">
                 <SkeletonText size="xs" width="38%" />
                 <SkeletonText size="xs" width="26%" />
               </div>

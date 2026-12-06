@@ -90,12 +90,12 @@ const ProductTile = React.memo<ProductTileProps>(
       : stockOkText;
 
     const stockColorClass = isService
-      ? 'bg-[var(--atr-soft)] text-[var(--text-2)]'
+      ? 'bg-[var(--chip)] text-[var(--muted)]'
       : isOut
-      ? 'bg-[var(--dbg,rgba(192,40,61,0.10))] text-[var(--atr-danger,#C0283D)]'
+      ? 'bg-[var(--dbg,rgba(192,40,61,0.10))] text-[var(--atr-danger)]'
       : isLow
       ? 'bg-[var(--wbg,rgba(232,179,63,0.18))] text-[var(--atr-warn,#8A5200)] dark:text-[#F0C25A]'
-      : 'bg-[var(--atr-okbg,rgba(11,122,74,0.12))] text-[var(--atr-ok,#096b40)] dark:text-[#5BE3A3]';
+      : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 
     return (
       <div
@@ -112,10 +112,10 @@ const ProductTile = React.memo<ProductTileProps>(
           disabled={disabled}
           onClick={() => onAdd(id)}
           aria-pressed={inCartQty > 0}
-          className={`w-full h-[128px] text-start p-3 rounded-[var(--r-card,16px)] border transition-colors flex flex-col justify-between gap-1.5 cursor-pointer select-none disabled:opacity-55 disabled:cursor-not-allowed bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] ${
+          className={`w-full h-[128px] text-start p-3 rounded-[var(--r-card,16px)] border transition-colors flex flex-col justify-between gap-1.5 cursor-pointer select-none disabled:opacity-55 disabled:cursor-not-allowed bg-[var(--card)] ${
             inCartQty > 0 || isSelected
-              ? 'border-[var(--brand-fill,#C9461F)] ring-1 ring-[var(--brand-fill,#C9461F)]'
-              : 'border-[var(--atr-line,rgba(23,19,15,0.10))] hover:border-[var(--brand-fill,#C9461F)]'
+              ? 'border-[var(--pri)] ring-1 ring-[var(--pri)]'
+              : 'border-[var(--line)] hover:border-[var(--pri)]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 w-full">
@@ -149,7 +149,7 @@ const ProductTile = React.memo<ProductTileProps>(
         {inCartQty > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 -end-2 min-w-[28px] h-[26px] px-1.5 rounded-[8px] bg-[var(--brand-fill,#C9461F)] text-white text-[12.5px] font-semibold leading-[26px] text-center tabular-nums shadow-xs"
+            className="pointer-events-none absolute -top-2 -end-2 min-w-[28px] h-[26px] px-1.5 rounded-[8px] bg-[var(--pri)] text-[var(--on-pri)] text-[12.5px] font-semibold leading-[26px] text-center tabular-nums shadow-xs"
           >
             ×{inCartQty}
           </span>
@@ -396,9 +396,9 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             }}
             data-sq="ctl"
             data-sq-border="solid"
-            className="flex-1 min-w-[140px] sm:min-w-[180px] h-[44px] px-3.5 rounded-[12px] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border border-[var(--atr-line)] focus-within:border-[var(--brand-fill,#C9461F)] flex items-center gap-2.5"
+            className="flex-1 min-w-[140px] sm:min-w-[180px] h-[44px] px-3.5 rounded-[12px] bg-[var(--card)] border border-[var(--line)] focus-within:border-[var(--pri)] flex items-center gap-2.5"
           >
-            <Search size={17} className="text-[var(--text-2)] shrink-0" />
+            <Search size={17} className="text-[var(--muted)] shrink-0" />
             <input
               type="search"
               value={searchQuery}
@@ -406,7 +406,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               placeholder={strings.searchPlaceholder}
               aria-label={strings.searchPlaceholder}
               autoComplete="off"
-              className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[14px] text-[var(--text-1)] placeholder:text-[var(--text-2)]"
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[14px] text-[var(--ink)] placeholder:text-[var(--muted)]"
             />
             {searchQuery && (
               <button
@@ -414,7 +414,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                 data-no-liquid="true"
                 onClick={() => onSearchChange('')}
                 aria-label={strings.resetFilters}
-                className="w-6 h-6 rounded-[6px] grid place-items-center text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--atr-soft)] cursor-pointer"
+                className="w-6 h-6 rounded-[6px] grid place-items-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer"
               >
                 <X size={14} />
               </button>
@@ -426,7 +426,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                 onClick={onOpenScanner}
                 title={strings.scanTriggerLabel}
                 aria-label={strings.scanTriggerLabel}
-                className="w-8 h-8 rounded-[8px] grid place-items-center text-[var(--text-2)] hover:text-[var(--brand-text,#BF431F)] hover:bg-[var(--atr-hl)] cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-[8px] grid place-items-center text-[var(--muted)] hover:text-[var(--brand-text)] hover:bg-[var(--atr-hl)] cursor-pointer shrink-0"
               >
                 <ScanBarcode size={18} />
               </button>
@@ -442,14 +442,14 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
             onClick={() => setIsFilterOpen(true)}
             className={`h-[44px] px-3.5 rounded-[12px] border flex items-center gap-2 text-[13px] font-medium cursor-pointer shrink-0 transition-colors ${
               activeFilterCount > 0
-                ? 'bg-[var(--atr-hl)] border-[var(--brand-fill,#C9461F)] text-[var(--brand-text,#BF431F)]'
-                : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+                ? 'bg-[var(--atr-hl)] border-[var(--pri)] text-[var(--brand-text)]'
+                : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--pri)]'
             }`}
           >
             <SlidersHorizontal size={15} />
             <span>{strings.filterBtn}</span>
             {activeFilterCount > 0 && (
-              <span className="min-w-[20px] h-[20px] px-1.5 rounded-[6px] bg-[var(--brand-fill,#C9461F)] text-white text-[12px] font-semibold leading-[20px] text-center tabular-nums">
+              <span className="min-w-[20px] h-[20px] px-1.5 rounded-[6px] bg-[var(--pri)] text-[var(--on-pri)] text-[12px] font-semibold leading-[20px] text-center tabular-nums">
                 {activeFilterCount}
               </span>
             )}
@@ -462,7 +462,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               data-sq="ctl"
               data-sq-border="solid"
               onClick={onOpenCustomItem}
-              className="h-[44px] px-3 rounded-[12px] border border-[var(--atr-line)] bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] hover:border-[var(--brand-fill,#C9461F)] text-[13px] font-medium text-[var(--text-1)] flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="h-[44px] px-3 rounded-[12px] border border-[var(--line)] bg-[var(--card)] hover:border-[var(--pri)] text-[13px] font-medium text-[var(--ink)] flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <Plus size={15} />
               <span>{customItemLabel || strings.addArticle}</span>
@@ -486,16 +486,16 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               onClick={() => onCategoryFilterChange('All')}
               className={`h-[38px] px-3.5 rounded-[10px] border inline-flex items-center gap-2 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 categoryFilter === 'All'
-                  ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
-                  : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+                  ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
+                  : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--pri)]'
               }`}
             >
               <span>{strings.allCategories}</span>
               <span
                 className={`min-w-[20px] h-[20px] px-1.5 rounded-[6px] text-[11px] font-semibold leading-[20px] text-center tabular-nums ${
                   categoryFilter === 'All'
-                    ? 'bg-black/15 text-white'
-                    : 'bg-[var(--atr-soft)] text-[var(--text-2)]'
+                    ? 'bg-[var(--on-pri)]/15 text-[var(--on-pri)]'
+                    : 'bg-[var(--chip)] text-[var(--muted)]'
                 }`}
               >
                 {totalCatalogCount}
@@ -513,16 +513,16 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
                   onClick={() => onCategoryFilterChange(isOn ? 'All' : cat.value)}
                   className={`h-[38px] px-3.5 rounded-[10px] border inline-flex items-center gap-2 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                     isOn
-                      ? 'bg-[var(--brand-fill,#C9461F)] border-[var(--brand-fill,#C9461F)] text-white'
-                      : 'bg-[var(--atr-elev,#FFFFFF)] dark:bg-[#1B1A18] border-[var(--atr-line)] text-[var(--text-1)] hover:border-[var(--brand-fill,#C9461F)]'
+                      ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
+                      : 'bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--pri)]'
                   }`}
                 >
                   <span>{cat.label}</span>
                   <span
                     className={`min-w-[20px] h-[20px] px-1.5 rounded-[6px] text-[11px] font-semibold leading-[20px] text-center tabular-nums ${
                       isOn
-                        ? 'bg-black/15 text-white'
-                        : 'bg-[var(--atr-soft)] text-[var(--text-2)]'
+                        ? 'bg-[var(--on-pri)]/15 text-[var(--on-pri)]'
+                        : 'bg-[var(--chip)] text-[var(--muted)]'
                     }`}
                   >
                     {cat.count}
@@ -541,14 +541,14 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
               .map((ch: ActiveFilterChip) => (
                 <span
                   key={ch.key}
-                  className="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-[#d4522f]/12 dark:bg-[#d4522f]/20 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-small"
+                  className="inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-small"
                 >
                   <span>{ch.label}</span>
                   <button
                     type="button"
                     data-no-liquid="true"
                     onClick={ch.onRemove}
-                    className="hover:text-[var(--text-1)] cursor-pointer"
+                    className="hover:text-[var(--ink)] cursor-pointer"
                     aria-label={`Remove ${ch.label}`}
                   >
                     <X size={12} />
@@ -563,7 +563,7 @@ export const ArticlesCatalogPanel: React.FC<ArticlesCatalogPanelProps> = React.m
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="relative flex-1 min-h-[350px] overflow-y-auto bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col"
+            className="relative flex-1 min-h-[350px] overflow-y-auto bg-[var(--app)] p-[var(--pod-pad,12px)] flex flex-col"
           >
             <CollectionEmptyState
               title={strings.emptyCatalogTitle}

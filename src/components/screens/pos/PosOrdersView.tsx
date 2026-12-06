@@ -98,11 +98,11 @@ const getInitials2 = (name: string): string => {
 };
 
 const MEMBER_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const MEMBER_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300';
 const MEMBER_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300';
 
 type SalesStatusFilter = 'all' | 'completed' | 'refunded';
 
@@ -518,10 +518,10 @@ export const PosOrdersView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <div>
-            <span className="tabular-nums font-semibold t-small text-black dark:text-white block">
+            <span className="tabular-nums font-semibold t-small text-[var(--ink)] block">
               #{s.id.slice(-6).toUpperCase()}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums block">
+            <span className="t-cap text-[var(--muted)] tabular-nums block">
               {new Date(s.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           </div>
@@ -534,11 +534,11 @@ export const PosOrdersView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {s.memberName || t('shop_receipt_walkin')}
             </div>
             {s.customerPhone && (
-              <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+              <div className="t-cap text-[var(--muted)] tabular-nums truncate">
                 {s.customerPhone}
               </div>
             )}
@@ -554,13 +554,13 @@ export const PosOrdersView: React.FC = () => {
             {s.items.slice(0, 2).map((it, idx) => (
               <span
                 key={idx}
-                className="t-small text-black/70 dark:text-white/75 font-medium bg-[#EFE9E2] dark:bg-[#2B2825] px-2 py-1 rounded-[var(--r-check,6px)]"
+                className="t-small text-[var(--ink)]/75 font-medium bg-[var(--chip)] px-2 py-1 rounded-[var(--r-check,6px)]"
               >
                 {it.quantity}x {it.productName.split('(')[0].trim()}
               </span>
             ))}
             {s.items.length > 2 && (
-              <span className="t-small font-semibold text-black/55 dark:text-white/55">
+              <span className="t-small font-semibold text-[var(--muted)]">
                 +{s.items.length - 2}
               </span>
             )}
@@ -587,9 +587,9 @@ export const PosOrdersView: React.FC = () => {
               ) : isCard ? (
                 <CreditCard size={14} className="text-blue-500 shrink-0" />
               ) : (
-                <Coins size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                <Coins size={14} className="text-[var(--brand-text)] shrink-0" />
               )}
-              <span className="font-medium text-black dark:text-white truncate">{label}</span>
+              <span className="font-medium text-[var(--ink)] truncate">{label}</span>
             </div>
           );
         },
@@ -600,7 +600,7 @@ export const PosOrdersView: React.FC = () => {
         width: '125px',
         sortable: true,
         renderCell: (s) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(s.totalAmount)}
           </span>
         ),
@@ -631,7 +631,7 @@ export const PosOrdersView: React.FC = () => {
         width: '120px',
         sortable: true,
         renderCell: (s) => (
-          <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+          <span className="t-small font-medium text-[var(--ink)]/80 truncate block">
             {resolveRecordBranch(s, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -650,10 +650,10 @@ export const PosOrdersView: React.FC = () => {
               }}
               data-sq="ctl-sm"
               data-sq-border="solid"
-              className="h-8 px-2.5 hover:bg-[#FAF6F1] dark:hover:bg-[#2B2825] t-small font-semibold text-black/70 dark:text-white flex items-center gap-1 cursor-pointer transition-colors"
+              className="h-8 px-2.5 hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] flex items-center gap-1 cursor-pointer transition-colors"
               title="Ticket Thermique 80mm"
             >
-              <Printer size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <Printer size={13} className="text-[var(--brand-text)]" />
               <span>{isAr ? 'وصل' : 'Reçu'}</span>
             </button>
             {s.status !== 'Refunded' && (
@@ -665,7 +665,7 @@ export const PosOrdersView: React.FC = () => {
                 }}
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="h-8 px-2 text-black/55 dark:text-white/55 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
+                className="h-8 px-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
                 title="Refund / Avoir"
               >
                 <RotateCcw size={13} />
@@ -687,10 +687,10 @@ export const PosOrdersView: React.FC = () => {
         sortable: true,
         renderCell: (po) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block">
+            <span className="font-semibold t-small text-[var(--ink)] block">
               {po.referenceName}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {new Date(po.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {(po as any).cashierName || 'Caisse'}
             </span>
           </div>
@@ -705,13 +705,13 @@ export const PosOrdersView: React.FC = () => {
             {po.items.slice(0, 3).map((it, idx) => (
               <span
                 key={idx}
-                className="px-2 py-1 rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] t-small font-medium text-black/70 dark:text-white/75"
+                className="px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] t-small font-medium text-[var(--ink)]/75"
               >
                 {it.quantity}x {it.productName}
               </span>
             ))}
             {po.items.length > 3 && (
-              <span className="t-small font-semibold text-black/55 dark:text-white/55">
+              <span className="t-small font-semibold text-[var(--muted)]">
                 +{po.items.length - 3}
               </span>
             )}
@@ -724,7 +724,7 @@ export const PosOrdersView: React.FC = () => {
         width: '130px',
         sortable: true,
         renderCell: (po) => (
-          <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">
             {formatMoney(po.totalAmount)}
           </span>
         ),
@@ -735,7 +735,7 @@ export const PosOrdersView: React.FC = () => {
         width: '120px',
         sortable: true,
         renderCell: (po) => (
-          <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+          <span className="t-small font-medium text-[var(--ink)]/80 truncate block">
             {resolveRecordBranch(po, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -756,7 +756,7 @@ export const PosOrdersView: React.FC = () => {
               }}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="h-8 px-3 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center gap-1 hover:opacity-90 cursor-pointer"
+              className="h-8 px-3 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 hover:opacity-90 cursor-pointer"
             >
               <PlayCircle size={13} />
               <span>{isAr ? 'استئناف' : 'Reprendre'}</span>
@@ -769,7 +769,7 @@ export const PosOrdersView: React.FC = () => {
               }}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="h-8 px-2 text-black/55 dark:text-white/55 hover:text-rose-500 cursor-pointer"
+              className="h-8 px-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
               title="Supprimer le ticket"
             >
               <Trash2 size={14} />
@@ -1401,7 +1401,7 @@ export const PosOrdersView: React.FC = () => {
         title={inspectingSale ? `Ticket #${inspectingSale.id.slice(-8).toUpperCase()}` : ''}
         subtitle={inspectingSale ? `${inspectingSale.memberName || t('shop_receipt_walkin')} · ${new Date(inspectingSale.createdAt).toLocaleString()}` : undefined}
         avatarText={inspectingSale?.memberName ? getInitials2(inspectingSale.memberName) : 'TK'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={inspectingSale ? resolveRecordBranch(inspectingSale, branchesById, currentBranch, language).name : undefined}
         statusLabel={inspectingSale?.status === 'Refunded' ? (isAr ? 'مسترجع' : 'Remboursé') : isAr ? 'مسدد' : 'Encaissé'}
         statusClassName={inspectingSale?.status === 'Refunded' ? MEMBER_PILL_DANGER : MEMBER_PILL_OK}
@@ -1541,7 +1541,7 @@ export const PosOrdersView: React.FC = () => {
         title={inspectingParked?.referenceName || ''}
         subtitle={inspectingParked ? new Date(inspectingParked.createdAt).toLocaleString() : undefined}
         avatarText={inspectingParked ? getInitials2(inspectingParked.referenceName) : 'PK'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={inspectingParked ? resolveRecordBranch(inspectingParked, branchesById, currentBranch, language).name : undefined}
         statusLabel={isAr ? 'في الانتظار' : 'En pause'}
         statusClassName={MEMBER_PILL_WARN}
@@ -1847,7 +1847,7 @@ export const PosOrdersView: React.FC = () => {
         title={isAr ? 'تأكيد استرجاع الوصل (Avoir)' : isEn ? 'Confirm Refund' : 'Confirmer le Remboursement (Avoir)'}
       >
         <div className="space-y-4" dir={isRtl ? 'rtl' : 'ltr'}>
-          <p className="t-cap text-black/55 dark:text-white/55">
+          <p className="t-cap text-[var(--muted)]">
             {isAr
               ? 'اختر الكميات المراد إرجاعها لكل منتج ليتم إعادتها إلى المخزون.'
               : isEn
@@ -1869,11 +1869,11 @@ export const PosOrdersView: React.FC = () => {
                     key={key}
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-3 bg-[#FAF6F1] dark:bg-[#191716] flex items-center justify-between gap-3 t-cap"
+                    className="p-3 bg-[var(--chip)] flex items-center justify-between gap-3 t-cap"
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold text-black dark:text-white truncate">{line.productName}</div>
-                      <div className="text-black/60 dark:text-white/60 tabular-nums">
+                      <div className="font-semibold text-[var(--ink)] truncate">{line.productName}</div>
+                      <div className="text-[var(--muted)] tabular-nums">
                         {isAr ? 'المتاح:' : isEn ? 'Remaining:' : 'Restant:'} {line.remainingRefundableQuantity}/{line.soldQuantity}
                         {unitPrice > 0 ? ` · ${formatMoney(unitPrice)}` : ''}
                       </div>
@@ -1887,7 +1887,7 @@ export const PosOrdersView: React.FC = () => {
                             [key]: Math.max(0, (prev[key] ?? 0) - 1),
                           }))
                         }
-                        className="w-7 h-7 rounded-md bg-white dark:bg-[#2B2825] font-semibold cursor-pointer"
+                        className="w-7 h-7 rounded-md bg-[var(--card)] text-[var(--ink)] font-semibold cursor-pointer"
                       >
                         -
                       </button>
@@ -1903,7 +1903,7 @@ export const PosOrdersView: React.FC = () => {
                           );
                           setRefundQuantities((prev) => ({ ...prev, [key]: v }));
                         }}
-                        className="w-12 h-7 text-center rounded-md bg-white dark:bg-[#2B2825] font-semibold text-black dark:text-white"
+                        className="w-12 h-7 text-center rounded-md bg-[var(--card)] font-semibold text-[var(--ink)]"
                       />
                       <button
                         type="button"
@@ -1913,7 +1913,7 @@ export const PosOrdersView: React.FC = () => {
                             [key]: Math.min(line.remainingRefundableQuantity, (prev[key] ?? 0) + 1),
                           }))
                         }
-                        className="w-7 h-7 rounded-md bg-white dark:bg-[#2B2825] font-semibold cursor-pointer"
+                        className="w-7 h-7 rounded-md bg-[var(--card)] text-[var(--ink)] font-semibold cursor-pointer"
                       >
                         +
                       </button>
@@ -1925,10 +1925,10 @@ export const PosOrdersView: React.FC = () => {
           )}
 
           <div className="flex items-center justify-between text-sm font-semibold tabular-nums pt-1">
-            <span className="text-black/65 dark:text-white/65">
+            <span className="text-[var(--muted)]">
               {isAr ? 'مجموع الاسترجاع:' : isEn ? 'Refund Estimate:' : 'Montant estimé:'}
             </span>
-            <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+            <span className="text-[var(--brand-text)]">
               {formatMoney(
                 refundableLines.reduce((sum, line) => {
                   const key = line.productId || line.productName;

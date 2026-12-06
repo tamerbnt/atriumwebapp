@@ -464,10 +464,10 @@ export const MembershipDashboardView: React.FC<MembershipDashboardViewProps> = (
               key={metric.label}
               data-sq="card"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#22201E] p-3.5 flex flex-col gap-1"
+              className="bg-[var(--card)] p-3.5 flex flex-col gap-1"
             >
-              <span className="t-cap text-black/62 dark:text-white/65 truncate">{metric.label}</span>
-              <span className="t-card font-semibold text-black dark:text-white tabular-nums">
+              <span className="t-cap text-[var(--muted)] truncate">{metric.label}</span>
+              <span className="t-card font-semibold text-[var(--ink)] tabular-nums">
                 {metric.value}
               </span>
             </div>

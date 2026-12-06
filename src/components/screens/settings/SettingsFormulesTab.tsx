@@ -464,20 +464,20 @@ export const SettingsFormulesTab: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
         >
           <div className="flex items-start gap-[var(--card-head-gap,12px)] px-[var(--s2,8px)] min-w-0">
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <Sparkles size={18} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-[2px] min-w-0">
               <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                <span className="t-card font-semibold text-[var(--text-1)]">
+                <span className="t-card font-semibold text-[var(--ink)]">
                   {L('Trade Preset & Active Modules', 'Préréglage Métier & Modules Actifs', 'الإعداد المهني والوحدات المفعّلة')}
                 </span>
                 <span className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
@@ -503,7 +503,7 @@ export const SettingsFormulesTab: React.FC = () => {
                 value={selectedPresetId}
                 onChange={(e) => setSelectedPresetId(e.target.value)}
                 data-sq="ctl-sm"
-                className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-white dark:bg-[#22201E] text-[var(--text-1)] t-small border border-[var(--atr-divider)] rounded-[var(--r-ctl-sm,10px)]"
+                className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] rounded-[var(--r-ctl-sm,10px)]"
               >
                 {categoryTrades.map((t) => (
                   <option
@@ -534,7 +534,7 @@ export const SettingsFormulesTab: React.FC = () => {
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
         >
           {/* Pod Header */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)]">
@@ -542,14 +542,14 @@ export const SettingsFormulesTab: React.FC = () => {
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                 className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
               >
                 <Layers size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--text-1)]">{titleText}</h3>
-                <p className="t-cap text-[var(--text-2)]">{subtitleText}</p>
+                <h3 className="t-pod text-[var(--ink)]">{titleText}</h3>
+                <p className="t-cap text-[var(--muted)]">{subtitleText}</p>
               </div>
             </div>
 
@@ -559,7 +559,7 @@ export const SettingsFormulesTab: React.FC = () => {
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => setScreen('shop')}
-                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-white dark:bg-[#22201E] hover:bg-[#FAF7F4] dark:hover:bg-[#2B2825] text-[var(--text-1)] t-small font-medium cursor-pointer transition-colors"
+                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
                 >
                   {L(`Spaces (${rentableUnits.length})`, `Gérer Salles (${rentableUnits.length})`, `القاعات (${rentableUnits.length})`)}
                 </button>
@@ -569,7 +569,7 @@ export const SettingsFormulesTab: React.FC = () => {
                   type="button"
                   data-sq="ctl-sm"
                   onClick={() => setScreen('shop')}
-                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-white dark:bg-[#22201E] hover:bg-[#FAF7F4] dark:hover:bg-[#2B2825] text-[var(--text-1)] t-small font-medium cursor-pointer transition-colors"
+                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
                 >
                   {L(`Courses (${eduCourses.length})`, `Catalogue Cours (${eduCourses.length})`, `البرامج (${eduCourses.length})`)}
                 </button>
@@ -648,20 +648,20 @@ export const SettingsFormulesTab: React.FC = () => {
                   <div key={plan.id} className="sq-elev-card">
                     <div
                       data-sq="card"
-                      className="p-[var(--s4,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+                      className="p-[var(--s4,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
                     >
                       <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
                         <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                          <span className="t-card font-semibold text-[var(--text-1)]">{plan.name}</span>
+                          <span className="t-card font-semibold text-[var(--ink)]">{plan.name}</span>
                           <span
                             className={`t-small font-semibold tabular-nums ${
-                              plan.isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-neutral-500'
+                              plan.isActive ? 'text-[var(--ok-fg)]' : 'text-[var(--muted)]'
                             }`}
                           >
                             {plan.isActive ? L('Active', 'Active', 'نشطة') : L('Archived', 'Archivée', 'مؤرشفة')}
                           </span>
                         </div>
-                        <p className="t-cap text-[var(--text-2)] truncate">
+                        <p className="t-cap text-[var(--muted)] truncate">
                           {plan.description || '—'} ·{' '}
                           <span className="tabular-nums">
                             {plan.durationDays != null
@@ -694,7 +694,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => openEditPlan(plan)}
                               title={L('Edit', 'Modifier', 'تعديل')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               <Edit2 size={15} strokeWidth={1.5} />
                             </button>
@@ -702,7 +702,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => toggleMembershipPlanActive(plan.id)}
                               title={plan.isActive ? L('Archive', 'Archiver', 'أرشفة') : L('Restore', 'Réactiver', 'استعادة')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               {plan.isActive ? <Archive size={15} strokeWidth={1.5} /> : <RotateCcw size={15} strokeWidth={1.5} />}
                             </button>
@@ -710,7 +710,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => handleDeletePlan(plan)}
                               title={L('Delete', 'Supprimer', 'حذف')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
                             >
                               <Trash2 size={15} strokeWidth={1.5} />
                             </button>
@@ -748,14 +748,14 @@ export const SettingsFormulesTab: React.FC = () => {
                   <div key={srv.id} className="sq-elev-card">
                     <div
                       data-sq="card"
-                      className="p-[var(--s4,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+                      className="p-[var(--s4,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
                     >
                       <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
                         <div className="flex items-center gap-[var(--s2,8px)]">
-                          <span className="t-card font-semibold text-[var(--text-1)]">{srv.name}</span>
-                          <span className="t-cap text-[var(--text-2)]">{srv.category}</span>
+                          <span className="t-card font-semibold text-[var(--ink)]">{srv.name}</span>
+                          <span className="t-cap text-[var(--muted)]">{srv.category}</span>
                         </div>
-                        <p className="t-cap text-[var(--text-2)] tabular-nums">
+                        <p className="t-cap text-[var(--muted)] tabular-nums">
                           {srv.durationMinutes} min · {L('Commission', 'Commission', 'العمولة')}: {srv.commissionRate ?? 35}%
                         </p>
                       </div>
@@ -769,7 +769,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => openEditService(srv)}
                               title={L('Edit', 'Modifier', 'تعديل')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-[var(--text-2)] cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               <Edit2 size={15} strokeWidth={1.5} />
                             </button>
@@ -777,7 +777,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => deleteServiceItem(srv.id)}
                               title={L('Delete', 'Supprimer', 'حذف')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
                             >
                               <Trash2 size={15} strokeWidth={1.5} />
                             </button>
@@ -819,7 +819,7 @@ export const SettingsFormulesTab: React.FC = () => {
                   <div key={frm.id} className="sq-elev-card">
                     <div
                       data-sq="card"
-                      className="p-[var(--s4,16px)] bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+                      className="p-[var(--s4,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
                     >
                       <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
                         <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
@@ -828,16 +828,16 @@ export const SettingsFormulesTab: React.FC = () => {
                               {frm.code}
                             </span>
                           )}
-                          <span className="t-card font-semibold text-[var(--text-1)]">{frm.name}</span>
+                          <span className="t-card font-semibold text-[var(--ink)]">{frm.name}</span>
                           <span
                             className={`t-small font-medium ${
-                              frm.isActive ? 'text-emerald-700 dark:text-emerald-400' : 'text-neutral-500'
+                              frm.isActive ? 'text-[var(--ok-fg)]' : 'text-[var(--muted)]'
                             }`}
                           >
                             {frm.isActive ? L('Active', 'Active', 'نشطة') : L('Archived', 'Archivée', 'مؤرشفة')}
                           </span>
                         </div>
-                        <p className="t-cap text-[var(--text-2)] truncate">
+                        <p className="t-cap text-[var(--muted)] truncate">
                           {frm.description || '—'} ·{' '}
                           <span className="tabular-nums">
                             TVA {frm.taxRate}%
@@ -848,7 +848,7 @@ export const SettingsFormulesTab: React.FC = () => {
                       </div>
 
                       <div className="flex items-center justify-between sm:justify-end gap-[var(--s3,12px)] shrink-0">
-                        <span className="t-card font-semibold text-[var(--text-1)] tabular-nums">
+                        <span className="t-card font-semibold text-[var(--ink)] tabular-nums">
                           {frm.priceAmount > 0
                             ? formatMoney(frm.priceAmount, frm.currency || currency)
                             : `${frm.ratePercent}%`}
@@ -859,7 +859,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => openEditFormule(frm)}
                               title={L('Edit', 'Modifier', 'تعديل')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               <Edit2 size={15} strokeWidth={1.5} />
                             </button>
@@ -867,7 +867,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => duplicateCategoryFormule(frm.id)}
                               title={L('Duplicate', 'Dupliquer', 'نسخ')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               <Copy size={15} strokeWidth={1.5} />
                             </button>
@@ -875,7 +875,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => toggleCategoryFormuleActive(frm.id)}
                               title={frm.isActive ? L('Archive', 'Archiver', 'أرشفة') : L('Restore', 'Réactiver', 'استعادة')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
                               {frm.isActive ? <Archive size={15} strokeWidth={1.5} /> : <RotateCcw size={15} strokeWidth={1.5} />}
                             </button>
@@ -883,7 +883,7 @@ export const SettingsFormulesTab: React.FC = () => {
                               type="button"
                               onClick={() => handleDeleteFormule(frm)}
                               title={L('Delete', 'Supprimer', 'حذف')}
-                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 cursor-pointer transition-colors"
+                              className="w-[34px] h-[34px] rounded-full flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[var(--atr-danger)] cursor-pointer transition-colors"
                             >
                               <Trash2 size={15} strokeWidth={1.5} />
                             </button>

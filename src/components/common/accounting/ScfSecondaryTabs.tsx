@@ -92,17 +92,17 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
     useAtriumActions();
 
   return (
-    <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+    <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="t-label font-semibold text-black dark:text-white">
+          <h3 className="t-label font-semibold text-[var(--ink)]">
             {isAr
               ? 'قائمة القيود المعلقة وإعادة المحاولة'
               : isEn
                 ? 'Unposted Queue & Failure Recovery'
                 : 'Écritures en Attente & File de Reprise SCF'}
           </h3>
-          <p className="t-cap text-black/55 dark:text-white/55">
+          <p className="t-cap text-[var(--muted)]">
             {isAr
               ? 'لا يتم تجاهل أي قيد مرفوض: أعد فتح الفترة أو أعد المحاولة.'
               : isEn
@@ -113,14 +113,14 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
       </div>
 
       {scfPostingFailures.length === 0 ? (
-        <div className="py-10 text-center space-y-2 border border-dashed border-[var(--atr-divider)] rounded-xl">
-          <CheckCircle2 size={24} className="mx-auto text-emerald-600" />
-          <p className="t-small font-medium text-black dark:text-white">
+        <div className="py-10 text-center space-y-2 border border-dashed border-[var(--line)] rounded-xl">
+          <CheckCircle2 size={24} className="mx-auto text-[var(--ok-fg)]" />
+          <p className="t-small font-medium text-[var(--ink)]">
             {isAr ? 'لا توجد قيود معلقة' : isEn ? 'Zero unposted items' : 'Aucune écriture en attente'}
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--atr-divider)] border border-[var(--atr-divider)] rounded-xl overflow-hidden">
+        <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
           {scfPostingFailures.map((f) => {
             const fPeriodKey = f.entryDate.slice(0, 7);
             return (
@@ -131,28 +131,28 @@ const ScfQueueTab: React.FC<{ canManagePeriods: boolean }> = ({ canManagePeriods
               >
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono t-small font-semibold text-black dark:text-white">
+                    <span className="font-mono t-small font-semibold text-[var(--ink)]">
                       {f.sourceRef}
                     </span>
-                    <span className="font-mono t-cap px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200">
+                    <span className="font-mono t-cap px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-200">
                       {f.errorCode}
                     </span>
-                    <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+                    <span className="t-cap tabular-nums text-[var(--muted)]">
                       {f.entryDate} · {f.attempts} {isAr ? 'محاولة' : 'tentative(s)'}
                     </span>
                     <span
                       className={`t-cap font-semibold ${
                         f.status === 'resolved'
-                          ? 'text-emerald-700 dark:text-emerald-400'
+                          ? 'text-[var(--ok-fg)]'
                           : f.status === 'dismissed'
-                            ? 'text-black/45 dark:text-white/45'
+                            ? 'text-[var(--muted)]'
                             : 'text-amber-700 dark:text-amber-300'
                       }`}
                     >
                       [{f.status}]
                     </span>
                   </div>
-                  <p className="t-cap text-rose-700 dark:text-rose-300">{f.errorMessage}</p>
+                  <p className="t-cap text-[var(--atr-danger)]">{f.errorMessage}</p>
                 </div>
                 {f.status === 'pending' && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -250,11 +250,11 @@ const ScfPeriodsChartTab: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+      <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Lock size={18} className="text-[var(--brand-text,#BF431F)]" />
-            <h3 className="t-label font-semibold text-black dark:text-white">
+            <Lock size={18} className="text-[var(--brand-text)]" />
+            <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'إغلاق وفتح الفترات المحاسبية' : isEn ? 'Accounting Period Locks' : 'Clôture & Réouverture des Périodes'}
             </h3>
           </div>
@@ -303,21 +303,21 @@ const ScfPeriodsChartTab: React.FC<{
         </div>
 
         {mergedPeriods.length > 0 && (
-          <div className="divide-y divide-[var(--atr-divider)] border border-[var(--atr-divider)] rounded-xl overflow-hidden">
+          <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
             {mergedPeriods.map((p) => (
               <div key={p.periodKey} className="atr-cv-auto p-2.5 px-3.5 flex items-center justify-between gap-2 t-cap">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-mono font-semibold text-black dark:text-white">{p.periodKey}</span>
+                  <span className="font-mono font-semibold text-[var(--ink)]">{p.periodKey}</span>
                   <span
                     className={`font-semibold ${
                       p.status === 'closed'
-                        ? 'text-rose-700 dark:text-rose-300'
-                        : 'text-emerald-700 dark:text-emerald-400'
+                        ? 'text-[var(--atr-danger)]'
+                        : 'text-[var(--ok-fg)]'
                     }`}
                   >
                     {p.status === 'closed' ? 'Clôturée' : 'Ouverte'}
                   </span>
-                  {p.reopenReason && <span className="text-black/55 dark:text-white/55">· {p.reopenReason}</span>}
+                  {p.reopenReason && <span className="text-[var(--muted)]">· {p.reopenReason}</span>}
                 </div>
                 <AtriumButton
                   variant="ghost"
@@ -338,8 +338,8 @@ const ScfPeriodsChartTab: React.FC<{
         )}
       </div>
 
-      <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
-        <h3 className="t-label font-semibold text-black dark:text-white">
+      <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
+        <h3 className="t-label font-semibold text-[var(--ink)]">
           {isAr ? 'دليل الحسابات (SCF Classes 1–7)' : isEn ? 'Chart of Accounts (SCF Classes 1–7)' : 'Plan Comptable SCF (Classes 1 à 7)'}
         </h3>
 
@@ -377,12 +377,12 @@ const ScfPeriodsChartTab: React.FC<{
             />
           </div>
           <div className="sm:col-span-3 flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 t-cap text-black/75 dark:text-white/75 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 t-cap text-[var(--muted)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={newAcctReconcilable}
                 onChange={(e) => setNewAcctReconcilable(e.target.checked)}
-                className="accent-[#BF431F]"
+                className="accent-[var(--pri)]"
               />
               <span>Rapproch.</span>
             </label>
@@ -393,21 +393,21 @@ const ScfPeriodsChartTab: React.FC<{
         </form>
 
         {tableHydrated && (
-          <div className="overflow-x-auto border border-[var(--atr-divider)] rounded-xl max-h-80 overflow-y-auto">
+          <div className="overflow-x-auto border border-[var(--line)] rounded-xl max-h-80 overflow-y-auto">
             <table className="w-full text-start border-collapse t-cap">
               <thead>
-                <tr className="bg-[#FAF8F5] dark:bg-[#1E1C1A] border-b border-[var(--atr-divider)] text-black/60 dark:text-white/60">
+                <tr className="bg-[var(--panel)] border-b border-[var(--line)] text-[var(--muted)]">
                   <th className="p-2 text-start font-mono">Code</th>
                   <th className="p-2 text-start">Intitulé</th>
                   <th className="p-2 text-start">Classe</th>
                   <th className="p-2 text-start">Nature</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--atr-divider)]">
+              <tbody className="divide-y divide-[var(--line)]">
                 {scfAccounts.map((a) => (
                   <tr key={a.id} className="atr-cv-auto">
-                    <td className="p-2 font-mono font-semibold text-black dark:text-white">{a.code}</td>
-                    <td className="p-2 text-black dark:text-white">
+                    <td className="p-2 font-mono font-semibold text-[var(--ink)]">{a.code}</td>
+                    <td className="p-2 text-[var(--ink)]">
                       {isAr ? a.labelAr : isEn ? a.labelEn : a.labelFr}
                     </td>
                     <td className="p-2 tabular-nums">{a.scfClass}</td>
@@ -586,7 +586,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
       {subTab === 'queue' && <ScfQueueTab canManagePeriods={canManagePeriods} />}
 
       {subTab === 'trial_balance' && trialBalance && (
-        <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+        <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-end gap-3">
               <div className="w-44">
@@ -626,10 +626,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
           </div>
 
           {tableHydrated && (
-            <div className="overflow-x-auto border border-[var(--atr-divider)] rounded-xl">
+            <div className="overflow-x-auto border border-[var(--line)] rounded-xl">
               <table className="w-full text-start border-collapse tabular-nums t-cap">
                 <thead>
-                  <tr className="bg-[#FAF8F5] dark:bg-[#1E1C1A] border-b border-[var(--atr-divider)] text-black/60 dark:text-white/60">
+                  <tr className="bg-[var(--panel)] border-b border-[var(--line)] text-[var(--muted)]">
                     <th className="p-2.5 text-start font-mono">Compte</th>
                     <th className="p-2.5 text-start">Intitulé SCF</th>
                     <th className="p-2.5 text-end">Mvt Débit</th>
@@ -638,26 +638,26 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
                     <th className="p-2.5 text-end">Solde Créditeur</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--atr-divider)]">
+                <tbody className="divide-y divide-[var(--line)]">
                   {trialBalance.rows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-6 text-center text-black/55 dark:text-white/55">
+                      <td colSpan={6} className="p-6 text-center text-[var(--muted)]">
                         {isAr ? 'لا توجد حركات لهذه الفترة' : 'Aucun mouvement sur cette période'}
                       </td>
                     </tr>
                   ) : (
                     trialBalance.rows.map((r) => (
-                      <tr key={r.accountCode} className="atr-cv-auto hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                        <td className="p-2.5 font-mono font-semibold text-black dark:text-white">{r.accountCode}</td>
-                        <td className="p-2.5 text-black dark:text-white">{r.accountLabel}</td>
+                      <tr key={r.accountCode} className="atr-cv-auto hover:bg-[var(--hover)]">
+                        <td className="p-2.5 font-mono font-semibold text-[var(--ink)]">{r.accountCode}</td>
+                        <td className="p-2.5 text-[var(--ink)]">{r.accountLabel}</td>
                         <td className="p-2.5 text-end">{formatMoney(centimesToDzd(r.totalDebitCentimes), language)}</td>
                         <td className="p-2.5 text-end">{formatMoney(centimesToDzd(r.totalCreditCentimes), language)}</td>
-                        <td className="p-2.5 text-end font-semibold text-black dark:text-white">
+                        <td className="p-2.5 text-end font-semibold text-[var(--ink)]">
                           {r.closingDebitBalanceCentimes > 0
                             ? formatMoney(centimesToDzd(r.closingDebitBalanceCentimes), language)
                             : '—'}
                         </td>
-                        <td className="p-2.5 text-end font-semibold text-black dark:text-white">
+                        <td className="p-2.5 text-end font-semibold text-[var(--ink)]">
                           {r.closingCreditBalanceCentimes > 0
                             ? formatMoney(centimesToDzd(r.closingCreditBalanceCentimes), language)
                             : '—'}
@@ -666,7 +666,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
                     ))
                   )}
                 </tbody>
-                <tfoot className="bg-[#FAF8F5] dark:bg-[#1E1C1A] border-t-2 border-[var(--atr-divider)] font-semibold">
+                <tfoot className="bg-[var(--panel)] border-t-2 border-[var(--line)] font-semibold">
                   <tr>
                     <td colSpan={2} className="p-2.5">
                       TOTAUX ({trialBalance.isBalanced ? 'Équilibré Δ=0' : 'Déséquilibré'})
@@ -684,7 +684,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
       )}
 
       {subTab === 'general_ledger' && generalLedger && (
-        <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+        <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-end gap-3 flex-1 min-w-[260px]">
               <div className="flex-1 min-w-[240px]">
@@ -715,10 +715,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
           </div>
 
           {tableHydrated && (
-            <div className="overflow-x-auto border border-[var(--atr-divider)] rounded-xl">
+            <div className="overflow-x-auto border border-[var(--line)] rounded-xl">
               <table className="w-full text-start border-collapse tabular-nums t-cap">
                 <thead>
-                  <tr className="bg-[#FAF8F5] dark:bg-[#1E1C1A] border-b border-[var(--atr-divider)] text-black/60 dark:text-white/60">
+                  <tr className="bg-[var(--panel)] border-b border-[var(--line)] text-[var(--muted)]">
                     <th className="p-2.5 text-start">Date</th>
                     <th className="p-2.5 text-start font-mono">N° Écriture</th>
                     <th className="p-2.5 text-start">Pièce</th>
@@ -728,10 +728,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
                     <th className="p-2.5 text-end">Solde progressif</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--atr-divider)]">
+                <tbody className="divide-y divide-[var(--line)]">
                   {generalLedger.rows.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="p-6 text-center text-black/55 dark:text-white/55">
+                      <td colSpan={7} className="p-6 text-center text-[var(--muted)]">
                         {isAr ? 'لا توجد حركات لهذا الحساب' : 'Aucune écriture pour ce compte'}
                       </td>
                     </tr>
@@ -748,7 +748,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
                         <td className="p-2.5 text-end">
                           {r.creditCentimes > 0 ? formatMoney(centimesToDzd(r.creditCentimes), language) : '—'}
                         </td>
-                        <td className="p-2.5 text-end font-semibold text-black dark:text-white">
+                        <td className="p-2.5 text-end font-semibold text-[var(--ink)]">
                           {formatMoney(centimesToDzd(r.runningBalanceCentimes), language)}
                         </td>
                       </tr>
@@ -762,7 +762,7 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
       )}
 
       {subTab === 'reconciliation' && bankRecon && (
-        <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+        <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div className="sm:col-span-2">
               <LabelSelect
@@ -785,25 +785,25 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 border border-[var(--atr-divider)] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[var(--atr-divider)] tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 border border-[var(--line)] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)] tabular-nums">
             <div className="p-3">
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 {isAr ? 'الرصيد الدفتري' : isEn ? 'Book Balance' : 'Solde Comptable'}
               </div>
-              <div className="t-label font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-label font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(bankRecon.bookBalanceCentimes), language)}
               </div>
             </div>
             <div className="p-3">
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 {isAr ? 'الرصيد المطابق' : isEn ? 'Reconciled Balance' : 'Solde Rapproché'} ({bankRecon.reconciledCount})
               </div>
-              <div className="t-label font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+              <div className="t-label font-semibold text-[var(--ok-fg)] mt-0.5">
                 {formatMoney(centimesToDzd(bankRecon.reconciledBalanceCentimes), language)}
               </div>
             </div>
             <div className="p-3">
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 {isAr ? 'الفارق غير المطابق' : isEn ? 'Unreconciled Delta' : 'Écart Non Rapproché'} ({bankRecon.unreconciledCount})
               </div>
               <div className="t-label font-semibold text-amber-700 dark:text-amber-300 mt-0.5">
@@ -812,9 +812,9 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
             </div>
           </div>
 
-          <div className="divide-y divide-[var(--atr-divider)] border border-[var(--atr-divider)] rounded-xl overflow-hidden">
+          <div className="divide-y divide-[var(--line)] border border-[var(--line)] rounded-xl overflow-hidden">
             {bankRecon.lines.length === 0 ? (
-              <div className="p-6 text-center t-cap text-black/55 dark:text-white/55">
+              <div className="p-6 text-center t-cap text-[var(--muted)]">
                 <Landmark size={20} className="mx-auto mb-1 opacity-50" />
                 {isAr ? 'لا توجد حركات بنكية أو نقدية في هذا الحساب' : 'Aucun mouvement à rapprocher sur ce compte'}
               </div>
@@ -835,28 +835,28 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
                           reconStatementDate
                         )
                       }
-                      className="w-4 h-4 accent-[#BF431F] cursor-pointer"
+                      className="w-4 h-4 accent-[var(--pri)] cursor-pointer"
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 t-small">
-                        <span className="font-mono font-semibold text-black dark:text-white">{row.entryNumber}</span>
-                        <span className="t-cap text-black/55 dark:text-white/55">{row.entryDate} · {row.pieceRef}</span>
+                        <span className="font-mono font-semibold text-[var(--ink)]">{row.entryNumber}</span>
+                        <span className="t-cap text-[var(--muted)]">{row.entryDate} · {row.pieceRef}</span>
                         {row.reconciled && row.reconciliationRef && (
-                          <span className="font-mono t-cap text-emerald-700 dark:text-emerald-400">
+                          <span className="font-mono t-cap text-[var(--ok-fg)]">
                             [{row.reconciliationRef}]
                           </span>
                         )}
                       </div>
-                      <div className="t-cap text-black/75 dark:text-white/75 truncate">{row.libelle}</div>
+                      <div className="t-cap text-[var(--muted)] truncate">{row.libelle}</div>
                     </div>
                   </div>
                   <div className="t-small font-semibold">
                     {row.debitCentimes > 0 ? (
-                      <span className="text-emerald-700 dark:text-emerald-400">
+                      <span className="text-[var(--ok-fg)]">
                         +{formatMoney(centimesToDzd(row.debitCentimes), language)}
                       </span>
                     ) : (
-                      <span className="text-rose-700 dark:text-rose-400">
+                      <span className="text-[var(--atr-danger)]">
                         -{formatMoney(centimesToDzd(row.creditCentimes), language)}
                       </span>
                     )}
@@ -869,10 +869,10 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
       )}
 
       {subTab === 'g50_aid' && g50Report && (
-        <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#262422] p-4 sm:p-5 space-y-4">
+        <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4 sm:p-5 space-y-4">
           <div
             data-testid="scf-g50-disclaimer"
-            className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-500/40 bg-amber-50/90 dark:bg-amber-950/30 text-amber-950 dark:text-amber-100 t-small"
+            className="flex items-start gap-2.5 p-3 rounded-xl border border-amber-500/40 bg-amber-500/12 text-[var(--ink)] t-small"
           >
             <span className="font-medium">{g50Report.disclaimer}</span>
           </div>
@@ -896,30 +896,30 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--atr-divider)] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[var(--atr-divider)] tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--line)] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)] tabular-nums">
             <div className="p-3.5">
-              <div className="t-cap text-black/55 dark:text-white/55">CA Imposable HT (70*)</div>
-              <div className="t-card font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-cap text-[var(--muted)]">CA Imposable HT (70*)</div>
+              <div className="t-card font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(g50Report.taxableTurnoverHtCentimes), language)}
               </div>
             </div>
             <div className="p-3.5">
-              <div className="t-cap text-black/55 dark:text-white/55">TVA Collectée (4457)</div>
-              <div className="t-card font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-cap text-[var(--muted)]">TVA Collectée (4457)</div>
+              <div className="t-card font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(g50Report.tvaCollectedCentimes), language)}
               </div>
             </div>
             <div className="p-3.5">
-              <div className="t-cap text-black/55 dark:text-white/55">TVA Déductible (4456)</div>
-              <div className="t-card font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-cap text-[var(--muted)]">TVA Déductible (4456)</div>
+              <div className="t-card font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(g50Report.tvaDeductibleCentimes), language)}
               </div>
             </div>
             <div className="p-3.5">
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 {g50Report.netTvaPayableCentimes > 0 ? 'TVA Nette à Payer' : 'Précompte TVA'}
               </div>
-              <div className="t-card font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] mt-0.5">
+              <div className="t-card font-semibold text-[var(--brand-text)] mt-0.5">
                 {g50Report.netTvaPayableCentimes > 0
                   ? formatMoney(centimesToDzd(g50Report.netTvaPayableCentimes), language)
                   : formatMoney(centimesToDzd(g50Report.tvaCreditCarryForwardCentimes), language)}
@@ -927,22 +927,22 @@ export const ScfSecondaryTabs: React.FC<ScfSecondaryTabsProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 border border-[var(--atr-divider)] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[var(--atr-divider)] tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 border border-[var(--line)] rounded-xl divide-y sm:divide-y-0 sm:divide-x divide-[var(--line)] tabular-nums">
             <div className="p-3">
-              <div className="t-cap text-black/55 dark:text-white/55">Timbre Fiscal (447000)</div>
-              <div className="t-label font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-cap text-[var(--muted)]">Timbre Fiscal (447000)</div>
+              <div className="t-label font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(g50Report.timbreFiscalCentimes), language)}
               </div>
             </div>
             <div className="p-3">
-              <div className="t-cap text-black/55 dark:text-white/55">IRG Salaires (442000)</div>
-              <div className="t-label font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-cap text-[var(--muted)]">IRG Salaires (442000)</div>
+              <div className="t-label font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(g50Report.irgSalariesCentimes), language)}
               </div>
             </div>
             <div className="p-3">
-              <div className="t-cap text-black/55 dark:text-white/55">CNAS à Payer (431000)</div>
-              <div className="t-label font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-cap text-[var(--muted)]">CNAS à Payer (431000)</div>
+              <div className="t-label font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(centimesToDzd(g50Report.cnasPayableCentimes), language)}
               </div>
             </div>

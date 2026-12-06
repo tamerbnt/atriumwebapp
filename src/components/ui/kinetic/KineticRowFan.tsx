@@ -82,7 +82,7 @@ export const KineticRowFan: React.FC<KineticRowFanProps> = React.memo(({
             data-a={action.id}
             disabled={action.disabled}
             style={{ '--i': staggerIdx } as React.CSSProperties}
-            className={`act border-0 bg-[var(--atr-bg,#F3EDE7)] text-[var(--atr-ink,#000000)] dark:bg-[#2B2927] dark:text-white disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`act border-0 bg-[var(--chip)] text-[var(--ink)] disabled:opacity-45 disabled:cursor-not-allowed ${
               action.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
             } ${
               action.isDanger ? 'act-danger' : ''

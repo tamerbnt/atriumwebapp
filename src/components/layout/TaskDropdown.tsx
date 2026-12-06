@@ -581,7 +581,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="rounded-[var(--r-panel,28px)] bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col"
+        className="rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col"
       >
         {/* Header: Active user scope + Open count + Filter toggle */}
         <div className="flex items-center justify-between gap-2 px-[var(--s4,16px)] pt-[var(--s3,12px)] pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
@@ -589,15 +589,15 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
             <span
               data-sq="check"
               data-sq-border="none"
-              className="w-6 h-6 rounded-[6px] bg-[var(--brand-fill)] text-white flex items-center justify-center text-[11px] font-semibold shrink-0"
+              className="w-6 h-6 rounded-[6px] bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center text-[11px] font-semibold shrink-0"
             >
               {(resolution.actorDisplayName || 'U').charAt(0).toUpperCase()}
             </span>
             <div className="flex flex-col min-w-0">
-              <span className="t-label font-semibold text-[var(--text-1)] dark:text-white truncate">
+              <span className="t-label font-semibold text-[var(--ink)] truncate">
                 {L('Tasks', 'Tâches', 'المهام')} · {firstName}
               </span>
-              <span className="t-cap text-[var(--text-3)] dark:text-[var(--text-dark-2)] tabular-nums">
+              <span className="t-cap text-[var(--muted)] tabular-nums">
                 {resolution.openCount}{' '}
                 {L('remaining', 'en cours', 'قيد الإنجاز')}
                 {resolution.doneTodayCount > 0
@@ -607,7 +607,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 bg-[#F3EDE7] dark:bg-[#1B1917] p-0.5 rounded-[10px]">
+          <div className="flex items-center gap-1 shrink-0 bg-[var(--chip)] p-0.5 rounded-[10px]">
             <button
               type="button"
               data-no-liquid=""
@@ -617,8 +617,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
               }}
               className={`px-2 py-1 rounded-[8px] t-cap font-medium transition-colors cursor-pointer ${
                 filterMode === 'all'
-                  ? 'bg-white dark:bg-[#2E2B28] text-[var(--text-1)] dark:text-white shadow-2xs'
-                  : 'text-[var(--text-3)] hover:text-[var(--text-1)] dark:hover:text-white'
+                  ? 'bg-[var(--card)] text-[var(--ink)] shadow-2xs'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               {L('All', 'Toutes', 'الكل')}
@@ -632,8 +632,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
               }}
               className={`px-2 py-1 rounded-[8px] t-cap font-medium transition-colors cursor-pointer ${
                 filterMode === 'open'
-                  ? 'bg-white dark:bg-[#2E2B28] text-[var(--text-1)] dark:text-white shadow-2xs'
-                  : 'text-[var(--text-3)] hover:text-[var(--text-1)] dark:hover:text-white'
+                  ? 'bg-[var(--card)] text-[var(--ink)] shadow-2xs'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
               {L('Active', 'À faire', 'الحالية')}
@@ -651,7 +651,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.98 }}
                 transition={{ duration: reducedMotion ? 0 : 0.16 }}
-                className="tst-toast-item h-[var(--list-row-min-h,60px)] t-label text-black/80 dark:text-white/85"
+                className="tst-toast-item h-[var(--list-row-min-h,60px)] t-label text-[var(--ink)]"
                 data-kind="success"
                 data-sq="card"
                 data-sq-border="solid"
@@ -688,8 +688,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                     data-sq-border="solid"
                     className={`rounded-[var(--r-card,16px)] border border-[var(--sq-stroke-row)] transition-colors ${
                       isDone
-                        ? 'bg-[#F3EDE7]/75 dark:bg-[#191715]/85 opacity-80'
-                        : 'bg-[#FBF8F5] dark:bg-[#1E1C1A] hover:bg-[#F6EFE9] dark:hover:bg-[#23201E]'
+                        ? 'bg-[var(--chip)] opacity-80'
+                        : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
                     }`}
                   >
                     <div
@@ -702,7 +702,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                           handleToggleTaskDone(task);
                         }
                       }}
-                      className="flex items-start gap-[var(--s3,12px)] px-[var(--s3,12px)] py-[10px] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)] rounded-[var(--r-card,16px)]"
+                      className="flex items-start gap-[var(--s3,12px)] px-[var(--s3,12px)] py-[10px] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-[var(--r-card,16px)]"
                     >
                       {/* Animated Squircle Checkbox */}
                       <motion.span
@@ -714,8 +714,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                         data-sq-border="none"
                         className={`mt-0.5 w-5 h-5 rounded-[6px] grid place-items-center shrink-0 border transition-colors ${
                           isDone
-                            ? 'bg-[var(--brand-fill)] border-[var(--brand-fill)] text-white shadow-2xs'
-                            : 'bg-white dark:bg-[#2A2724] border-[var(--sq-stroke-ctl-hover)] text-transparent hover:border-[var(--brand-accent)]'
+                            ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)] shadow-2xs'
+                            : 'bg-[var(--card)] border-[var(--sq-stroke-ctl-hover)] text-transparent hover:border-[var(--pri)]'
                         }`}
                       >
                         <AnimatePresence initial={false}>
@@ -744,8 +744,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                           <span
                             className={`t-label font-medium truncate transition-colors ${
                               isDone
-                                ? 'line-through text-[var(--text-3)] dark:text-[var(--text-dark-2)]'
-                                : 'text-[var(--text-1)] dark:text-white'
+                                ? 'line-through text-[var(--muted)]'
+                                : 'text-[var(--ink)]'
                             }`}
                           >
                             {task.title}
@@ -759,7 +759,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                           />
                         </div>
 
-                        <div className="flex items-center flex-wrap gap-2 t-cap text-[var(--text-3)] dark:text-[var(--text-dark-2)]">
+                        <div className="flex items-center flex-wrap gap-2 t-cap text-[var(--muted)]">
                           <span
                             className={`inline-flex items-center gap-1 tabular-nums ${
                               due.isOverdue
@@ -776,7 +776,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                           </span>
 
                           {isPool && (
-                            <span className="px-1.5 py-0.5 rounded-[6px] bg-black/5 dark:bg-white/10 text-[10px] font-medium">
+                            <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--chip)] text-[10px] font-medium text-[var(--ink)]">
                               {L('Pool', 'Équipe', 'الفريق')}
                             </span>
                           )}
@@ -786,7 +786,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                               type="button"
                               data-no-liquid=""
                               onClick={(e) => toggleExpanded(task.id, e)}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-[var(--text-2)] dark:text-[var(--text-dark-2)] tabular-nums cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--muted)] tabular-nums cursor-pointer transition-colors"
                               title={L('Show checklist', 'Afficher les étapes', 'عرض الخطوات')}
                             >
                               <ListChecks size={11} strokeWidth={1.75} />
@@ -833,8 +833,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                                 <span
                                   className={`w-3.5 h-3.5 rounded-[4px] grid place-items-center shrink-0 border transition-colors ${
                                     step.done
-                                      ? 'bg-[#096b40] border-[#096b40] text-white'
-                                      : 'bg-white dark:bg-[#2A2724] border-[var(--sq-stroke-ctl-hover)] text-transparent group-hover/step:border-[#096b40]'
+                                      ? 'bg-[var(--ok-fg)] border-[var(--ok-fg)] text-[var(--on-pri)]'
+                                      : 'bg-[var(--card)] border-[var(--sq-stroke-ctl-hover)] text-transparent group-hover/step:border-[var(--ok-fg)]'
                                   }`}
                                 >
                                   <Check size={9} strokeWidth={2.75} />
@@ -842,8 +842,8 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                                 <span
                                   className={`t-cap truncate ${
                                     step.done
-                                      ? 'line-through text-[var(--text-3)]'
-                                      : 'text-[var(--text-2)] dark:text-[var(--text-dark-2)]'
+                                      ? 'line-through text-[var(--muted)]'
+                                      : 'text-[var(--ink)]'
                                   }`}
                                 >
                                   {step.label}
@@ -870,7 +870,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
               onClose();
               openQuickTaskModal();
             }}
-            className="t-small font-medium text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] hover:underline flex items-center gap-1.5 cursor-pointer"
+            className="t-small font-medium text-[var(--brand-text)] hover:underline flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={14} strokeWidth={2} />
             <span>{L('New task', 'Nouvelle tâche', 'مهمة جديدة')}</span>
@@ -884,7 +884,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
                 setScreen('tasks');
                 onClose();
               }}
-              className="t-small font-medium text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white hover:underline flex items-center gap-1 cursor-pointer"
+              className="t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:underline flex items-center gap-1 cursor-pointer"
             >
               <CheckSquare size={13} strokeWidth={1.75} />
               <span>{L('All tasks', 'Toutes les tâches', 'كل المهام')}</span>

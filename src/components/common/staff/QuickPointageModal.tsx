@@ -112,8 +112,8 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
         {successMessage && (
           <div
             data-sq="card"
-            style={{ '--sq-stroke': '#A7F3D0' } as React.CSSProperties}
-            className="p-[var(--s3,12px)] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 t-label flex items-center gap-[var(--s2,8px)] animate-in fade-in"
+            style={{ '--sq-stroke': 'var(--sq-css-card)' } as React.CSSProperties}
+            className="p-[var(--s3,12px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] t-label flex items-center gap-[var(--s2,8px)] animate-in fade-in"
           >
             <CheckCircle2 size={16} strokeWidth={1.5} className="shrink-0" />
             <span>{successMessage}</span>
@@ -122,7 +122,7 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
 
         {/* Quick Click Staff Members list */}
         <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]">
-          <div className="t-small text-[var(--text-2)] dark:text-white/70">
+          <div className="t-small text-[var(--muted)]">
             {isAr ? 'تسجيل سريع' : isEn ? 'Quick Log' : 'Pointage Rapide'}
           </div>
           <div className="max-h-48 overflow-y-auto flex flex-col gap-[var(--row-gap,8px)] pe-[var(--s1,4px)]">
@@ -131,22 +131,22 @@ export const QuickPointageModal: React.FC<QuickPointageModalProps> = ({
                 key={member.id}
                 onClick={() => onPunch(member.id, punchType, 'manual')}
                 data-sq="row"
-                className="flex items-center justify-between px-[var(--row-inset,12px)] py-[var(--s2,8px)] bg-[#F5F1EC] dark:bg-[#22201E] hover:bg-[#EAE2D9] dark:hover:bg-[#2B2825] cursor-pointer transition-colors"
+                className="flex items-center justify-between px-[var(--row-inset,12px)] py-[var(--s2,8px)] bg-[var(--chip)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
-                  <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center t-small font-semibold text-[var(--text-1)] dark:text-white shrink-0">
+                  <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--tile)] flex items-center justify-center t-small font-semibold text-[var(--ink)] shrink-0">
                     {member.fullName.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex flex-col gap-[var(--title-cap-gap,2px)]">
-                    <div className="t-label font-semibold text-[var(--text-1)] dark:text-white truncate">
+                    <div className="t-label font-semibold text-[var(--ink)] truncate">
                       {member.fullName}
                     </div>
-                    <div className="t-cap text-[var(--text-2)] dark:text-white/70 truncate tabular-nums">
+                    <div className="t-cap text-[var(--muted)] truncate tabular-nums">
                       {member.role} · PIN: {member.pinCode || '1234'}
                     </div>
                   </div>
                 </div>
-                <span className="t-btn text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0 flex items-center gap-[var(--s1,4px)]">
+                <span className="t-btn text-[var(--brand-text)] shrink-0 flex items-center gap-[var(--s1,4px)]">
                   <span>{punchType === 'in' ? (isAr ? 'دخول' : isEn ? 'In' : 'Entrée') : (isAr ? 'خروج' : isEn ? 'Out' : 'Sortie')}</span>
                   <ArrowRight size={16} strokeWidth={1.5} className="rtl:rotate-180" />
                 </span>

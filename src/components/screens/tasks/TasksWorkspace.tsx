@@ -1165,10 +1165,10 @@ export const TasksWorkspace: React.FC = () => {
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-2"
+          className="p-3 bg-[var(--chip)] flex flex-col gap-2"
         >
           <div className="flex items-center justify-between">
-            <span className="t-cap font-semibold text-[var(--text-2)] flex items-center gap-1.5">
+            <span className="t-cap font-semibold text-[var(--muted)] flex items-center gap-1.5">
               <ListChecks size={13} />
               {L('Checklist Steps', 'Étapes de contrôle', 'خطوات الروتين')}
             </span>
@@ -1182,12 +1182,12 @@ export const TasksWorkspace: React.FC = () => {
                 key={step.id}
                 type="button"
                 onClick={() => handleToggleChecklist(task, step.id)}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#22201E] flex items-center gap-2 text-left rtl:text-right cursor-pointer hover:opacity-90"
+                className="px-2.5 py-1.5 rounded-lg bg-[var(--card)] flex items-center gap-2 text-left rtl:text-right cursor-pointer hover:opacity-90"
               >
                 <span
                   className={`w-4 h-4 rounded grid place-items-center shrink-0 border ${
                     step.done
-                      ? 'bg-[#096b40] border-[#096b40] text-white'
+                      ? 'bg-[var(--ok-bg)] border-[var(--ok-fg)]/40 text-[var(--ok-fg)]'
                       : 'border-[var(--atr-divider)] text-transparent'
                   }`}
                 >
@@ -1195,7 +1195,7 @@ export const TasksWorkspace: React.FC = () => {
                 </span>
                 <span
                   className={`t-cap truncate ${
-                    step.done ? 'line-through text-[var(--text-3)]' : 'text-[var(--text-1)] dark:text-white'
+                    step.done ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'
                   }`}
                 >
                   {step.label}
@@ -1227,7 +1227,7 @@ export const TasksWorkspace: React.FC = () => {
       title: rule.name,
       subline: rule.triggerEvent,
       avatarText: 'AU',
-      avatarColor: rule.killSwitched ? '#B8321C' : rule.isEnabled ? '#096b40' : '#8A5A06',
+      avatarColor: rule.killSwitched ? '#E11D48' : rule.isEnabled ? '#059669' : '#D97706',
       categoryLabel: rule.dryRun
         ? L('Dry-Run Simulation', 'Simulation (Dry-run)', 'معاينة فقط')
         : L('Live Creation', 'Création directe', 'توليد مباشر'),
@@ -1742,9 +1742,9 @@ export const TasksWorkspace: React.FC = () => {
                   data-testid="routines-config-toolbar-btn"
                   onMouseEnter={() => preloadTabModule(loadRoutineConfigModal)}
                   onClick={() => setIsRoutineConfigOpen(true)}
-                  className="h-10 px-3.5 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#36322E] text-black dark:text-white t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                 >
-                  <Settings2 className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+                  <Settings2 className="w-3.5 h-3.5 text-[var(--brand-text)]" />
                   <span>{L('Configure Routines', 'Configurer routines', 'إعداد الروتين')}</span>
                 </button>
               ) : (
@@ -1754,10 +1754,10 @@ export const TasksWorkspace: React.FC = () => {
                   data-sq="ctl"
                   data-sq-border="none"
                   onClick={() => setIsSaveFilterOpen(true)}
-                  className="h-10 px-3.5 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE2D9] dark:hover:bg-[#36322E] text-black dark:text-white t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+                  className="h-10 px-3.5 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                   title={L('Save current filter view', 'Enregistrer la vue actuelle', 'حفظ الفلتر الحالي')}
                 >
-                  <Bookmark className="w-3.5 h-3.5 text-[var(--atr-acc,#d4522f)]" />
+                  <Bookmark className="w-3.5 h-3.5 text-[var(--brand-text)]" />
                   <span className="hidden sm:inline">
                     {L('Save View', 'Enregistrer vue', 'حفظ الفلتر')}
                   </span>
@@ -2088,7 +2088,7 @@ export const TasksWorkspace: React.FC = () => {
         title={detailRule?.name || ''}
         subtitle={detailRule?.triggerEvent || ''}
         avatarText="AU"
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         statusLabel={
           detailRule?.killSwitched
             ? L('Kill-Switched', 'Coupe-circuit', 'موقوف طارئ')
@@ -2288,16 +2288,16 @@ export const TasksWorkspace: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-[var(--text-1)] dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Reason for Blocking', 'Motif du blocage', 'سبب التوقف')}
             </h3>
             <button
               type="button"
               onClick={() => setBlockTargetTaskId(null)}
-              className="w-8 h-8 rounded-full grid place-items-center text-[var(--text-2)] hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -2332,16 +2332,16 @@ export const TasksWorkspace: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-[var(--text-1)] dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Save Filter View', 'Enregistrer la vue filtrée', 'حفظ الفلتر الحالي')}
             </h3>
             <button
               type="button"
               onClick={() => setIsSaveFilterOpen(false)}
-              className="w-8 h-8 rounded-full grid place-items-center text-[var(--text-2)] hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -2377,16 +2377,16 @@ export const TasksWorkspace: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-[var(--text-1)] dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Reassign Staff (One or Many)', 'Réaffecter à l’équipe', 'إعادة إسناد للفريق')}
             </h3>
             <button
               type="button"
               onClick={() => setIsBulkReassignOpen(false)}
-              className="w-8 h-8 rounded-full grid place-items-center text-[var(--text-2)] hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer"
+              className="w-8 h-8 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -2411,18 +2411,18 @@ export const TasksWorkspace: React.FC = () => {
                     }
                     className={`px-3 py-2 flex items-center justify-between gap-2 cursor-pointer ${
                       selected
-                        ? 'bg-[#F5F1EC] dark:bg-[#2B2825] [--sq-stroke:var(--brand-fill)]'
-                        : 'bg-white dark:bg-[#22201E]'
+                        ? 'bg-[var(--chip)] [--sq-stroke:var(--pri)]'
+                        : 'bg-[var(--card)]'
                     }`}
                   >
                     <div className="text-left rtl:text-right min-w-0">
                       <div className="t-small font-semibold truncate">{member.fullName}</div>
-                      <div className="t-cap text-[var(--text-2)] truncate">{member.role}</div>
+                      <div className="t-cap text-[var(--muted)] truncate">{member.role}</div>
                     </div>
                     <span
                       className={`w-5 h-5 rounded-md grid place-items-center border ${
                         selected
-                          ? 'bg-[var(--brand-fill)] border-[var(--brand-fill)] text-white'
+                          ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
                           : 'border-[var(--atr-divider)] text-transparent'
                       }`}
                     >

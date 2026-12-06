@@ -48,9 +48,9 @@ const getInitials2 = (name: string): string => {
 };
 
 const MEMBER_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const MEMBER_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300';
 
 export const PosHistoryView: React.FC = () => {
   const { language, isRtl } = useTranslation();
@@ -302,10 +302,10 @@ export const PosHistoryView: React.FC = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {m.productName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-cap text-[var(--muted)] truncate">
               {m.reason || 'Mouvement régulier'}
             </div>
           </div>
@@ -371,8 +371,8 @@ export const PosHistoryView: React.FC = () => {
         width: '1.5*',
         minWidth: '120px',
         renderCell: (m) => (
-          <span className="tabular-nums t-cap text-black/55 dark:text-white/55">
-            {m.previousStock} → <span className="font-semibold text-black dark:text-white">{m.newStock}</span>
+          <span className="tabular-nums t-cap text-[var(--muted)]">
+            {m.previousStock} → <span className="font-semibold text-[var(--ink)]">{m.newStock}</span>
           </span>
         ),
       },
@@ -383,7 +383,7 @@ export const PosHistoryView: React.FC = () => {
         minWidth: '110px',
         sortable: true,
         renderCell: (m) => (
-          <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+          <span className="t-small font-medium text-[var(--ink)]/80 truncate block">
             {resolveRecordBranch(m, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -395,7 +395,7 @@ export const PosHistoryView: React.FC = () => {
         minWidth: '130px',
         sortable: true,
         renderCell: (m) => (
-          <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             {new Date(m.createdAt).toLocaleString()}
           </span>
         ),
@@ -653,7 +653,7 @@ export const PosHistoryView: React.FC = () => {
         title={inspectingMovement?.productName || ''}
         subtitle={inspectingMovement ? `${inspectingMovement.type} · ${new Date(inspectingMovement.createdAt).toLocaleString()}` : undefined}
         avatarText={inspectingMovement ? getInitials2(inspectingMovement.productName) : 'MV'}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={inspectingMovement ? resolveRecordBranch(inspectingMovement, branchesById, currentBranch, language).name : undefined}
         statusLabel={inspectingMovement ? (inspectingMovement.quantity >= 0 ? `+${inspectingMovement.quantity}` : `${inspectingMovement.quantity}`) : undefined}
         statusClassName={inspectingMovement && inspectingMovement.quantity >= 0 ? MEMBER_PILL_OK : MEMBER_PILL_DANGER}

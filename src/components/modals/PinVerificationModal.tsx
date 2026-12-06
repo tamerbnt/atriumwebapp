@@ -145,7 +145,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
     >
       <div
         data-sq="panel"
-        className={`bg-white dark:bg-[#262422] w-full p-[var(--s6)] flex flex-col gap-[var(--s4)] text-center transition-colors ${
+        className={`bg-[var(--atr-pop)] w-full p-[var(--s6)] flex flex-col gap-[var(--s4)] text-center transition-colors ${
           shake ? 'animate-shake' : ''
         }`}
         dir={isRtl ? 'rtl' : 'ltr'}
@@ -153,13 +153,13 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
           {/* Header with Close */}
           <div className="flex items-center justify-between gap-[var(--s2)]">
             <div className="w-[var(--seg-m-h,32px)]" />
-            <div data-sq="tile-lg" data-sq-border="none" className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[#d4522f]/15 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center">
+            <div data-sq="tile-lg" data-sq-border="none" className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center">
               <Lock size={24} strokeWidth={2} />
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="w-[var(--seg-m-h,32px)] h-[var(--seg-m-h,32px)] rounded-full flex items-center justify-center text-[var(--text-2)] hover:text-[var(--text-1)] bg-[#F3EDE7] hover:bg-[#EAE3DC] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] transition-colors cursor-pointer"
+              className="w-[var(--seg-m-h,32px)] h-[var(--seg-m-h,32px)] rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={16} strokeWidth={1.5} />
             </button>
@@ -205,17 +205,17 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
                   data-sq="tile-lg"
                   style={{
                     '--sq-stroke': isError
-                      ? '#f43f5e'
+                      ? 'var(--atr-danger)'
                       : hasDigit
-                      ? 'var(--brand-fill)'
-                      : 'var(--color-border)',
+                      ? 'var(--pri)'
+                      : 'var(--line)',
                   } as React.CSSProperties}
                   className={`w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] flex items-center justify-center t-dialog tabular-nums transition-all ${
                     isError
-                      ? 'bg-rose-50 dark:bg-rose-950/30 text-rose-600'
+                      ? 'bg-rose-500/12 text-[var(--atr-danger)]'
                       : hasDigit
-                      ? 'bg-[#d4522f]/10 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
-                      : 'bg-[#F5F1EC] dark:bg-[#22201E] text-[var(--text-3)]'
+                      ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                      : 'bg-[var(--hover)] text-[var(--muted)]'
                   }`}
                 >
                   {hasDigit ? '•' : ''}
@@ -225,7 +225,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
           </div>
 
           {isError && (
-            <p className="t-small text-rose-500 animate-in fade-in">
+            <p className="t-small text-[var(--atr-danger)] animate-in fade-in">
               {isRtl
                 ? 'رمز PIN غير صحيح أو غير مصرح له'
                 : language === 'fr'
@@ -243,7 +243,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
                 data-sq="ctl"
                 data-sq-border="none"
                 onClick={() => handleDigit(digit)}
-                className="h-[var(--tile-lg,48px)] bg-[#F3EDE7] hover:bg-[#EAE3DC] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] active:scale-95 text-[var(--text-1)] t-unit font-semibold tabular-nums transition-all flex items-center justify-center cursor-pointer"
+                className="h-[var(--tile-lg,48px)] bg-[var(--chip)] hover:bg-[var(--hover)] active:scale-95 text-[var(--ink)] t-unit font-semibold tabular-nums transition-all flex items-center justify-center cursor-pointer"
               >
                 {digit}
               </button>
@@ -253,7 +253,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               data-sq="ctl"
               data-sq-border="none"
               onClick={handleClear}
-              className="h-[var(--tile-lg,48px)] bg-[#F3EDE7] hover:bg-[#EAE3DC] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] active:scale-95 text-[var(--text-2)] t-small font-semibold transition-all flex items-center justify-center cursor-pointer"
+              className="h-[var(--tile-lg,48px)] bg-[var(--chip)] hover:bg-[var(--hover)] active:scale-95 text-[var(--muted)] t-small font-semibold transition-all flex items-center justify-center cursor-pointer"
             >
               {isRtl ? 'مسح' : 'C'}
             </button>
@@ -262,7 +262,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               data-sq="ctl"
               data-sq-border="none"
               onClick={() => handleDigit('0')}
-              className="h-[var(--tile-lg,48px)] bg-[#F3EDE7] hover:bg-[#EAE3DC] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] active:scale-95 text-[var(--text-1)] t-unit font-semibold tabular-nums transition-all flex items-center justify-center cursor-pointer"
+              className="h-[var(--tile-lg,48px)] bg-[var(--chip)] hover:bg-[var(--hover)] active:scale-95 text-[var(--ink)] t-unit font-semibold tabular-nums transition-all flex items-center justify-center cursor-pointer"
             >
               0
             </button>
@@ -271,7 +271,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               data-sq="ctl"
               data-sq-border="none"
               onClick={handleBackspace}
-              className="h-[var(--tile-lg,48px)] bg-[#F3EDE7] hover:bg-[#EAE3DC] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] active:scale-95 text-[var(--text-2)] t-btn transition-all flex items-center justify-center cursor-pointer"
+              className="h-[var(--tile-lg,48px)] bg-[var(--chip)] hover:bg-[var(--hover)] active:scale-95 text-[var(--muted)] t-btn transition-all flex items-center justify-center cursor-pointer"
             >
               <Delete size={16} strokeWidth={1.5} />
             </button>

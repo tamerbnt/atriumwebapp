@@ -140,7 +140,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="rounded-[var(--r-panel,28px)] bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col"
+        className="rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col"
       >
       {notifications.length > 0 && (
         <div className="flex items-center justify-end gap-[var(--s2,8px)] px-[var(--s3,12px)] pt-[var(--s3,12px)] t-small text-[var(--text-2)]">
@@ -181,7 +181,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.97 }}
               transition={{ duration: 0.15 }}
-              className="tst-toast-item h-[var(--list-row-min-h,60px)] t-label text-black/80 dark:text-white/85"
+              className="tst-toast-item h-[var(--list-row-min-h,60px)] t-label text-[var(--ink)]"
               data-kind="success"
               data-sq="card"
               data-sq-border="solid"
@@ -312,7 +312,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
             openSettingsTabAction('notifications_pwa');
             onClose();
           }}
-          className="t-small font-medium text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white hover:underline cursor-pointer"
+          className="t-small font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:underline cursor-pointer"
         >
           {language === 'ar'
             ? 'الإشعارات والتطبيق'

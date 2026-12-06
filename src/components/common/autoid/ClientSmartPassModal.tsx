@@ -68,30 +68,30 @@ export const ClientSmartPassModal: React.FC<ClientSmartPassModalProps> = ({
       isPrintModal={true}
       maxWidthClass="max-w-5xl print:max-w-none"
       zIndexClass="z-[75]"
-      scrimClassName="bg-[#1F1D1B]/55 print:p-0 print:bg-white print:static"
+      scrimClassName="bg-black/55 print:p-0 print:bg-white print:static"
       ariaLabel={L('Client Card Studio', 'Studio Carte Client', 'استوديو بطاقة العميل')}
     >
       {isOpen ? (
         <Suspense
           fallback={
             <div
-              className="p-8 flex flex-col items-center justify-center gap-3 text-center bg-white dark:bg-[#262422] rounded-2xl"
+              className="p-8 flex flex-col items-center justify-center gap-3 text-center bg-[var(--atr-pop)] text-[var(--ink)] rounded-2xl"
               data-qr-payload={subject.qrToken}
             >
               {subject.qrToken ? (
-                <div className="p-2.5 rounded-xl bg-white border border-stone-200">
+                <div className="p-2.5 rounded-xl bg-white border border-[var(--line)]">
                   <IsoQrSvg value={subject.qrToken} sizePx={112} className="w-28 h-28" />
                 </div>
               ) : null}
-              <div className="text-sm font-medium text-stone-800 dark:text-stone-100">
+              <div className="text-sm font-medium text-[var(--ink)]">
                 {subject.fullName}
               </div>
               {subject.qrToken ? (
-                <div className="text-[11px] font-mono text-stone-500 break-all max-w-sm">
+                <div className="text-[11px] font-mono text-[var(--muted)] break-all max-w-sm">
                   {subject.qrToken}
                 </div>
               ) : null}
-              <div className="text-xs text-stone-500">
+              <div className="text-xs text-[var(--muted)]">
                 {L('Loading card studio...', 'Chargement du studio carte...', 'جارٍ تحميل استوديو البطاقة...')}
               </div>
             </div>

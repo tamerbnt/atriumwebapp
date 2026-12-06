@@ -173,12 +173,12 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
       maxWidthClass="max-w-4xl"
       zIndexClass="z-[9999]"
       ariaLabel={L('Configure Daily Routines', 'Configurer les routines quotidiennes', 'إعداد الروتين اليومي')}
-      scrimClassName="bg-[#1F1D1B]/50 p-3 sm:p-6"
+      scrimClassName="bg-black/50 p-3 sm:p-6"
     >
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
@@ -186,19 +186,19 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#d4522f]/12 text-[var(--brand-text)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
             >
               <Settings2 size={20} />
             </div>
             <div className="min-w-0">
-              <h2 className="t-card font-semibold text-[var(--text-1)] dark:text-white truncate">
+              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
                 {L(
                   'Configure Daily Routines & Templates',
                   'Configurer les routines quotidiennes',
                   'إعداد قوالب الروتين اليومي'
                 )}
               </h2>
-              <p className="t-cap text-[var(--text-2)] truncate">
+              <p className="t-cap text-[var(--muted)] truncate">
                 {L(
                   'Create templates, checklist steps, schedules, and default staff assignees',
                   'Gérez vos modèles de routines, étapes, fréquences et équipes assignées',
@@ -211,7 +211,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={L('Close', 'Fermer', 'إغلاق')}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-2)] hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
@@ -220,9 +220,9 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
           {/* Template List Sidebar */}
-          <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-e border-[var(--atr-divider)] bg-[#F5F1EC] dark:bg-[#191716] p-4 flex flex-col gap-3">
+          <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-e border-[var(--atr-divider)] bg-[var(--chip)] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {L('Routine Templates', 'Modèles actifs', 'القوالب')} ({templates.length})
               </span>
               <Button
@@ -263,19 +263,19 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                       onClick={() => hydrateFromTemplate(tpl)}
                       className={`p-3 text-left rtl:text-right flex flex-col gap-1 cursor-pointer transition-colors ${
                         active
-                          ? 'bg-white dark:bg-[#262422] [--sq-stroke:var(--brand-fill)]'
-                          : 'bg-white/65 dark:bg-[#22201E] [--sq-stroke:transparent] hover:bg-white dark:hover:bg-[#262422]'
+                          ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
+                          : 'bg-[var(--card)]/70 [--sq-stroke:transparent] hover:bg-[var(--card)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate">
+                        <span className="t-small font-semibold text-[var(--ink)] truncate">
                           {tpl.title}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
                             tpl.isActive
-                              ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#096b40] dark:text-[#5BE3A3]'
-                              : 'bg-black/10 dark:bg-white/10 text-[var(--text-2)]'
+                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                              : 'bg-[var(--hover)] text-[var(--muted)]'
                           }`}
                         >
                           {tpl.isActive
@@ -283,7 +283,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                             : L('Paused', 'Pause', 'متوقف')}
                         </span>
                       </div>
-                      <span className="t-cap text-[var(--text-2)] tabular-nums truncate">
+                      <span className="t-cap text-[var(--muted)] tabular-nums truncate">
                         {tpl.steps.length} {L('steps', 'étapes', 'خطوات')} · {tpl.timeOfDay} ·{' '}
                         {tpl.assignedStaffIds.length || L('Pool', 'Pool', 'فريق')}
                       </span>
@@ -300,7 +300,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             className="lg:col-span-8 p-5 flex flex-col gap-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="t-pod text-[var(--text-1)] dark:text-white">
+              <span className="t-pod text-[var(--ink)]">
                 {selectedId === 'new'
                   ? L('New Routine Template', 'Nouvelle routine', 'قالب روتين جديد')
                   : L('Edit Routine Template', 'Modifier la routine', 'تعديل القالب')}
@@ -348,9 +348,9 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-3.5 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-3"
+              className="p-3.5 bg-[var(--chip)] flex flex-col gap-3"
             >
-              <div className="flex items-center gap-2 t-small font-semibold text-[var(--text-1)] dark:text-white">
+              <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
                 <CalendarClock size={15} className="text-[var(--brand-text)]" />
                 <span>{L('Recurrence & Schedule', 'Planification & Récurrence', 'الجدول والتكرار')}</span>
               </div>
@@ -408,14 +408,14 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-3.5 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-2.5"
+              className="p-3.5 bg-[var(--chip)] flex flex-col gap-2.5"
             >
               <div className="flex items-center justify-between">
-                <span className="t-small font-semibold text-[var(--text-1)] dark:text-white flex items-center gap-1.5">
+                <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
                   <ListChecks size={15} className="text-[var(--brand-text)]" />
                   <span>{L('Checklist Steps *', 'Étapes de contrôle *', 'خطوات الروتين *')}</span>
                 </span>
-                <span className="t-cap text-[var(--text-2)] tabular-nums">{steps.length}</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums">{steps.length}</span>
               </div>
 
               {steps.length === 0 ? (
@@ -430,9 +430,9 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                     <div
                       key={`${step}_${idx}`}
                       data-sq="ctl-sm"
-                      className="px-3 py-2 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2"
+                      className="px-3 py-2 bg-[var(--card)] flex items-center justify-between gap-2"
                     >
-                      <span className="t-small text-[var(--text-1)] dark:text-white truncate">
+                      <span className="t-small text-[var(--ink)] truncate">
                         {idx + 1}. {step}
                       </span>
                       <button
@@ -474,10 +474,10 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-3.5 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-2.5"
+              className="p-3.5 bg-[var(--chip)] flex flex-col gap-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="t-small font-semibold text-[var(--text-1)] dark:text-white flex items-center gap-1.5">
+                <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
                   <Users size={15} className="text-[var(--brand-text)]" />
                   <span>{L('Default Staff Assignment', 'Équipe par défaut', 'الفريق الافتراضي')}</span>
                 </span>
@@ -515,18 +515,18 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                           onClick={() => handleToggleStaff(member.id)}
                           className={`px-3 py-2 flex items-center justify-between gap-2 text-left rtl:text-right cursor-pointer transition-colors ${
                             checked
-                              ? 'bg-white dark:bg-[#262422] [--sq-stroke:var(--brand-fill)] text-[var(--text-1)] dark:text-white'
-                              : 'bg-white/60 dark:bg-[#22201E] [--sq-stroke:transparent] text-[var(--text-2)]'
+                              ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
+                              : 'bg-[var(--card)]/70 [--sq-stroke:transparent] text-[var(--muted)]'
                           }`}
                         >
                           <div className="min-w-0">
                             <div className="t-small font-semibold truncate">{member.fullName}</div>
-                            <div className="t-cap text-[var(--text-3)] truncate">{member.role}</div>
+                            <div className="t-cap text-[var(--muted)] truncate">{member.role}</div>
                           </div>
                           <span
                             className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border ${
                               checked
-                                ? 'bg-[var(--brand-fill)] border-[var(--brand-fill)] text-white'
+                                ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
                                 : 'border-[var(--atr-divider)] text-transparent'
                             }`}
                           >

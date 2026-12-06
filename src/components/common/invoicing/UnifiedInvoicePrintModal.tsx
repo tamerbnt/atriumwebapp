@@ -181,12 +181,12 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
             formatMode === '80mm' ? 'print-format-80mm' : 'print-format-a4'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
             <div className="flex items-center gap-2">
               <span className="tabular-nums t-cap font-semibold px-2 py-0.5 rounded bg-white/10">
                 {displayNumber}
               </span>
-              <span className="t-cap text-white/75">
+              <span className="t-cap text-[var(--hero-b)]">
                 {doc.status === 'Draft'
                   ? isAr ? 'مسودة غير مرقمة' : isEn ? 'Provisional Draft' : 'Brouillon non numéroté'
                   : isAr ? 'نسخة رسمية' : isEn ? 'Official Document' : 'Pièce officielle'}
@@ -197,7 +197,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                 type="button"
                 onClick={() => setFormatMode('a4')}
                 className={`px-2.5 py-1 rounded text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
-                  formatMode === 'a4' ? 'bg-white text-black' : 'bg-white/10 text-white/80'
+                  formatMode === 'a4' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/10 text-[var(--hero-b)]'
                 }`}
               >
                 A4
@@ -206,7 +206,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                 type="button"
                 onClick={() => setFormatMode('80mm')}
                 className={`px-2.5 py-1 rounded text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${
-                  formatMode === '80mm' ? 'bg-white text-black' : 'bg-white/10 text-white/80'
+                  formatMode === '80mm' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'bg-white/10 text-[var(--hero-b)]'
                 }`}
               >
                 80mm
@@ -226,7 +226,7 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 text-white/75 hover:text-white cursor-pointer"
+                className="p-1.5 text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={18} />

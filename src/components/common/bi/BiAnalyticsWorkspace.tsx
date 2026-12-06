@@ -281,19 +281,19 @@ export const BiAnalyticsWorkspace: React.FC = () => {
 
   return (
     <div
-      className="flex flex-col gap-5 p-4 md:p-6 max-w-7xl mx-auto w-full text-[var(--text-primary,#191716)] dark:text-[#F5F2EE]"
+      className="flex flex-col gap-5 p-4 md:p-6 max-w-7xl mx-auto w-full text-[var(--ink)]"
       dir={language === 'ar' ? 'rtl' : 'ltr'}
     >
       {/* Header & Global Controls */}
       <div
         data-sq="panel"
-        className="sq-elev-card rounded-3xl p-5 border border-[var(--border-subtle,rgba(0,0,0,0.08))] dark:border-white/10 bg-white/85 dark:bg-[#1E1C1A]/85 backdrop-blur-md"
+        className="sq-elev-card rounded-3xl p-5 border border-[var(--line)] bg-[var(--card)] backdrop-blur-md"
       >
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div
               data-sq="tile"
-              className="w-11 h-11 rounded-2xl bg-[var(--brand-accent,#D4522F)]/15 text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63] flex items-center justify-center shrink-0"
+              className="w-11 h-11 rounded-2xl bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
             >
               <BarChart2 size={22} />
             </div>
@@ -301,10 +301,10 @@ export const BiAnalyticsWorkspace: React.FC = () => {
               <h1 className="text-xl md:text-2xl font-bold tracking-tight">
                 {t('phase2_bi_title', language)}
               </h1>
-              <p className="text-xs md:text-sm text-[var(--text-secondary,#6B635C)] dark:text-[#B5AEA6] mt-0.5">
+              <p className="text-xs md:text-sm text-[var(--muted)] mt-0.5">
                 {t('phase2_bi_subtitle', language)}
               </p>
-              <p className="text-[11px] font-medium text-[var(--text-secondary,#6B635C)] dark:text-[#9A9188] mt-1 tabular-nums">
+              <p className="text-[11px] font-medium text-[var(--muted)] mt-1 tabular-nums">
                 {evaluated.bounds.periodStart} → {evaluated.bounds.periodEnd} ({t('phase2_bi_vs_previous', language)}:{' '}
                 {evaluated.bounds.previousPeriodStart} → {evaluated.bounds.previousPeriodEnd})
               </p>
@@ -317,7 +317,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
               data-sq="ctl"
               data-sq-border="solid"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border-0 [--sq-stroke:rgba(23,19,15,0.10)] dark:[--sq-stroke:rgba(255,255,255,0.15)] bg-black/[0.03] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.11] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <FileSpreadsheet size={15} />
               <span>{t('phase2_bi_export_csv', language)}</span>
@@ -327,7 +327,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
               data-sq="ctl"
               data-sq-border="none"
               onClick={() => handleGenerateSnapshotAndA4()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[var(--brand-accent,#D4522F)] text-white hover:opacity-95 transition-opacity shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-[var(--pri)] text-[var(--on-pri)] hover:opacity-95 transition-opacity shadow-sm cursor-pointer"
             >
               <Printer size={15} />
               <span>{t('phase2_bi_generate_snapshot', language)}</span>
@@ -336,9 +336,9 @@ export const BiAnalyticsWorkspace: React.FC = () => {
         </div>
 
         {/* Period & Branch Filters */}
-        <div className="mt-4 pt-4 border-t border-black/5 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-4 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Calendar size={14} className="text-[var(--text-secondary,#6B635C)] me-1" />
+            <Calendar size={14} className="text-[var(--muted)] me-1" />
             {PERIOD_PRESETS.map((p) => {
               const active = preset === p.id;
               return (
@@ -350,8 +350,8 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                   onClick={() => setPreset(p.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[var(--brand-accent,#D4522F)] text-white'
-                      : 'bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12]'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                      : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)]'
                   }`}
                 >
                   {t(p.key, language)}
@@ -365,7 +365,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                   aria-label="Custom period start"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="px-2.5 py-1 rounded-lg text-xs border border-black/15 dark:border-white/15 bg-white dark:bg-[#141210]"
+                  className="px-2.5 py-1 rounded-lg text-xs border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)]"
                 />
                 <span className="text-xs opacity-60">→</span>
                 <input
@@ -373,19 +373,19 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                   aria-label="Custom period end"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="px-2.5 py-1 rounded-lg text-xs border border-black/15 dark:border-white/15 bg-white dark:bg-[#141210]"
+                  className="px-2.5 py-1 rounded-lg text-xs border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)]"
                 />
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            <Filter size={14} className="text-[var(--text-secondary,#6B635C)]" />
+            <Filter size={14} className="text-[var(--muted)]" />
             <select
               aria-label={t('phase2_bi_branch_col', language)}
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium border border-black/10 dark:border-white/15 bg-white dark:bg-[#141210]"
+              className="px-3 py-1.5 rounded-xl text-xs font-medium border border-[var(--line)] bg-[var(--panel)] text-[var(--ink)]"
             >
               <option value="all">{t('phase2_bi_all_branches', language)}</option>
               {activeBranches.map((br) => (
@@ -436,11 +436,11 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                 <div
                   key={ev.kpiCode}
                   data-sq="card"
-                  className="sq-elev-card rounded-2xl p-4 border border-black/[0.07] dark:border-white/10 bg-white/90 dark:bg-[#1E1C1A]/90 flex flex-col justify-between gap-3"
+                  className="sq-elev-card rounded-2xl p-4 border border-[var(--line)] bg-[var(--card)] flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-secondary,#6B635C)] dark:text-[#A59D94]">
+                      <span className="text-[11px] uppercase tracking-wider font-semibold text-[var(--muted)]">
                         {ev.category}
                       </span>
                       <h3 className="text-sm font-bold mt-0.5">{renderMetricLabel(ev)}</h3>
@@ -448,10 +448,10 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold tabular-nums ${
                         ev.trend === 'flat'
-                          ? 'bg-black/[0.06] dark:bg-white/10 text-[var(--text-secondary,#6B635C)]'
+                          ? 'bg-[var(--chip)] text-[var(--muted)]'
                           : isPositiveTrend
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : 'bg-rose-500/12 text-[var(--atr-danger)]'
                       }`}
                     >
                       {ev.trend === 'up' ? (
@@ -470,7 +470,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                     {formatBiMetricDisplayValue(ev, language)}
                   </div>
 
-                  <div className="text-[11px] text-[var(--text-secondary,#6B635C)] dark:text-[#A59D94] flex flex-col gap-1 pt-2 border-t border-black/5 dark:border-white/10">
+                  <div className="text-[11px] text-[var(--muted)] flex flex-col gap-1 pt-2 border-t border-[var(--line)]">
                     <div className="flex items-center justify-between">
                       <span>{t('phase2_bi_vs_previous', language)}</span>
                       <span className="font-semibold tabular-nums">
@@ -483,7 +483,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                     {targetDisplay && (
                       <div className="flex items-center justify-between">
                         <span>{t('phase2_bi_target_label', language)}</span>
-                        <span className="font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63]">
+                        <span className="font-semibold tabular-nums text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
                           {targetDisplay}
                         </span>
                       </div>
@@ -501,7 +501,7 @@ export const BiAnalyticsWorkspace: React.FC = () => {
           {agingHydrated && (
           <div
             data-sq="panel"
-            className="sq-elev-card rounded-2xl p-5 border border-black/[0.07] dark:border-white/10 bg-white/90 dark:bg-[#1E1C1A]/90"
+            className="sq-elev-card rounded-2xl p-5 border border-[var(--line)] bg-[var(--card)]"
           >
             <h2 className="text-base font-bold mb-4">{t('phase2_bi_aging_title', language)}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -509,17 +509,17 @@ export const BiAnalyticsWorkspace: React.FC = () => {
                 <div
                   key={b.bucket}
                   data-sq="card"
-                  className="rounded-xl p-3.5 border border-black/[0.06] dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04]"
+                  className="rounded-xl p-3.5 border border-[var(--line)] bg-[var(--panel)]"
                 >
-                  <div className="text-xs font-semibold text-[var(--text-secondary,#6B635C)] dark:text-[#B5AEA6]">
+                  <div className="text-xs font-semibold text-[var(--muted)]">
                     {agingBucketLabels[b.bucket]}
                   </div>
                   <div className="text-lg font-extrabold mt-1 tabular-nums">
                     {centimesToDzd(b.amountCentimes).toLocaleString(locale)} DZD
                   </div>
-                  <div className="mt-2 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                  <div className="mt-2 h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--brand-accent,#D4522F)]"
+                      className="h-full rounded-full bg-[var(--bar)]"
                       style={{ width: `${Math.min(100, Math.max(0, b.sharePercent))}%` }}
                     />
                   </div>

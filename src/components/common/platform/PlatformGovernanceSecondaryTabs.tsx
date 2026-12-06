@@ -205,9 +205,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
+          className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
         >
-          <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+          <h3 className="t-pod text-[var(--ink)]">
             {t('phase2_plat_attachments_tab', language)}
           </h3>
           <form onSubmit={handleRegisterAttachment} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -216,7 +216,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               value={attEntityType}
               onChange={(e) => setAttEntityType(e.target.value)}
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             >
               <option value="invoice">invoice</option>
               <option value="expense">expense</option>
@@ -229,7 +229,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               onChange={(e) => setAttEntityId(e.target.value)}
               placeholder="FAC-2026-001"
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             />
             <input
               type="text"
@@ -237,14 +237,14 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               onChange={(e) => setAttFileName(e.target.value)}
               placeholder="contract.pdf"
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             />
             <select
               aria-label="Attachment MIME type"
               value={attMimeType}
               onChange={(e) => setAttMimeType(e.target.value)}
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             >
               <option value="application/pdf">application/pdf</option>
               <option value="image/png">image/png</option>
@@ -258,7 +258,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               onChange={(e) => setAttSizeBytes(e.target.value)}
               placeholder="Size bytes"
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
             />
             <input
               type="number"
@@ -267,9 +267,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               onChange={(e) => setAttRetentionDays(e.target.value)}
               placeholder="Retention days"
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
             />
-            <label className="sm:col-span-2 inline-flex items-center gap-2 t-cap text-[var(--text-2)] cursor-pointer">
+            <label className="sm:col-span-2 inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={attLegalHold}
@@ -280,7 +280,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
             <button
               type="submit"
               data-sq="ctl"
-              className="sm:col-span-2 h-[38px] px-4 bg-[var(--brand-fill)] text-white t-small font-semibold cursor-pointer"
+              className="sm:col-span-2 h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer"
             >
               {t('phase2_plat_register_att_btn', language)}
             </button>
@@ -289,14 +289,14 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
           {lastSignedUrl && (
             <div
               data-sq="card"
-              className="p-3 bg-emerald-50 dark:bg-emerald-950/30 t-cap text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2"
+              className="p-3 bg-[var(--ok-bg)] t-cap text-[var(--ok-fg)] flex items-center justify-between gap-2"
             >
               <span className="truncate font-mono">{lastSignedUrl}</span>
               <button
                 type="button"
                 data-sq="ctl-sm"
                 onClick={() => copyText(lastSignedUrl, language)}
-                className="h-[28px] px-2 bg-white dark:bg-[#22201E] text-[var(--text-1)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                className="h-[28px] px-2 bg-[var(--card)] text-[var(--ink)] inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <Copy size={12} />
               </button>
@@ -309,13 +309,13 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 <div
                   key={att.id}
                   data-sq="card"
-                  className="atr-cv-auto p-3 bg-[#F8F5F1] dark:bg-[#191716] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  className="atr-cv-auto p-3 bg-[var(--panel)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="t-small min-w-0">
-                    <div className="font-semibold text-[var(--text-1)] dark:text-white truncate">
+                    <div className="font-semibold text-[var(--ink)] truncate">
                       {att.fileName} ({Math.round(att.sizeBytes / 1024)} KB)
                     </div>
-                    <div className="t-cap text-[var(--text-2)] truncate">
+                    <div className="t-cap text-[var(--muted)] truncate">
                       {att.entityType}:{att.entityId} · scan: {att.virusScanStatus} ·{' '}
                       {att.legalHold ? 'LEGAL HOLD' : `${att.retentionDays}d`}
                     </div>
@@ -330,7 +330,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                           setLastSignedUrl(signed.signedUrl);
                         }
                       }}
-                      className="h-[30px] px-2.5 bg-white dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white t-cap inline-flex items-center gap-1 cursor-pointer"
+                      className="h-[30px] px-2.5 bg-[var(--card)] text-[var(--ink)] t-cap inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Link2 size={12} />
                       <span>{t('phase2_plat_signed_url_btn', language)}</span>
@@ -341,8 +341,8 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                       onClick={() => toggleAttachmentLegalHold(att.id)}
                       className={`h-[30px] px-2.5 t-cap inline-flex items-center gap-1 cursor-pointer ${
                         att.legalHold
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white'
+                          ? 'bg-amber-700 text-white'
+                          : 'bg-[var(--chip)] text-[var(--ink)]'
                       }`}
                     >
                       {att.legalHold ? <Lock size={12} /> : <Unlock size={12} />}
@@ -365,7 +365,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                           });
                         }
                       }}
-                      className="h-[30px] px-2.5 bg-rose-600 text-white t-cap inline-flex items-center gap-1 cursor-pointer"
+                      className="h-[30px] px-2.5 bg-rose-700 text-white t-cap inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -381,9 +381,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
         <div className="sq-elev-card">
           <div
             data-sq="panel"
-            className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-3"
+            className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
           >
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_plat_custom_fields_title', language)}
             </h3>
             <form onSubmit={handleSaveCustomField} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -392,7 +392,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 value={cfEntityType}
                 onChange={(e) => setCfEntityType(e.target.value)}
                 data-sq="ctl"
-                className="h-[38px] px-2 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-2 bg-[var(--panel)] text-[var(--ink)] t-small"
               >
                 <option value="invoice">invoice</option>
                 <option value="member">member</option>
@@ -405,7 +405,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 onChange={(e) => setCfKey(e.target.value)}
                 placeholder="po_number"
                 data-sq="ctl"
-                className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
               />
               <input
                 type="text"
@@ -413,14 +413,14 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 onChange={(e) => setCfLabel(e.target.value)}
                 placeholder="PO Reference"
                 data-sq="ctl"
-                className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
               />
               <select
                 aria-label="Custom field type"
                 value={cfType}
                 onChange={(e) => setCfType(e.target.value as PlatformCustomFieldType)}
                 data-sq="ctl"
-                className="h-[38px] px-2 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-2 bg-[var(--panel)] text-[var(--ink)] t-small"
               >
                 <option value="text">text</option>
                 <option value="number">number</option>
@@ -430,7 +430,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               <button
                 type="submit"
                 data-sq="ctl"
-                className="sm:col-span-4 h-[36px] px-4 bg-neutral-900 text-white t-small font-semibold cursor-pointer"
+                className="sm:col-span-4 h-[36px] px-4 bg-[var(--hero)] text-[var(--hero-t)] t-small font-semibold cursor-pointer"
               >
                 {t('phase2_plat_add_custom_field_btn', language)}
               </button>
@@ -440,7 +440,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 <span
                   key={cf.id}
                   data-sq="ctl-sm"
-                  className="px-3 py-1 bg-[#F3EDE7] dark:bg-[#191716] t-cap text-[var(--text-1)] dark:text-white"
+                  className="px-3 py-1 bg-[var(--panel)] t-cap text-[var(--ink)]"
                 >
                   {cf.entityType}.{cf.fieldKey} ({cf.fieldType})
                 </span>
@@ -452,11 +452,11 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
         <div className="sq-elev-card">
           <div
             data-sq="panel"
-            className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-3"
+            className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
           >
             <div className="flex items-center gap-2">
               <Printer size={16} className="text-[var(--brand-text)]" />
-              <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+              <h3 className="t-pod text-[var(--ink)]">
                 {t('phase2_plat_print_templates_title', language)}
               </h3>
             </div>
@@ -467,7 +467,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                   value={tplDocType}
                   onChange={(e) => setTplDocType(e.target.value as PrintTemplateDocType)}
                   data-sq="ctl"
-                  className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
                 >
                   <option value="invoice">invoice</option>
                   <option value="quote">quote</option>
@@ -481,7 +481,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                   onChange={(e) => setTplAccent(e.target.value)}
                   placeholder="#D4522F"
                   data-sq="ctl"
-                  className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small font-mono"
+                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small font-mono"
                 />
               </div>
               <input
@@ -490,9 +490,9 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
                 onChange={(e) => setTplFooter(e.target.value)}
                 placeholder={t('phase2_plat_tpl_footer_ph', language)}
                 data-sq="ctl"
-                className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+                className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
               />
-              <div className="flex flex-wrap gap-4 t-cap text-[var(--text-2)]">
+              <div className="flex flex-wrap gap-4 t-cap text-[var(--muted)]">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -513,7 +513,7 @@ const PlatformAttachmentsTab: React.FC<{ language: Language }> = ({ language }) 
               <button
                 type="submit"
                 data-sq="ctl"
-                className="h-[36px] px-4 bg-[var(--brand-fill)] text-white t-small font-semibold cursor-pointer self-start"
+                className="h-[36px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer self-start"
               >
                 {t('phase2_plat_save_tpl_btn', language)}
               </button>
@@ -577,9 +577,9 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
     <div className="sq-elev-card">
       <div
         data-sq="panel"
-        className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
+        className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
       >
-        <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+        <h3 className="t-pod text-[var(--ink)]">
           {t('phase2_plat_api_keys_tab', language)}
         </h3>
 
@@ -587,9 +587,9 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
           <div
             data-sq="card"
             style={{ '--sq-stroke': 'rgba(16,185,129,0.45)' } as React.CSSProperties}
-            className="p-4 bg-emerald-50 dark:bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="p-4 bg-[var(--ok-bg)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
-            <div className="t-small text-emerald-900 dark:text-emerald-200">
+            <div className="t-small text-[var(--ok-fg)]">
               <div className="font-semibold">{t('phase2_plat_one_time_secret', language)}</div>
               <code className="font-mono text-xs break-all">{revealedToken}</code>
             </div>
@@ -613,7 +613,7 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
               onChange={(e) => setApiKeyLabel(e.target.value)}
               placeholder={t('phase2_plat_api_label_ph', language)}
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             />
             <input
               type="number"
@@ -623,12 +623,12 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
               onChange={(e) => setApiKeyRate(e.target.value)}
               placeholder="RPM (e.g. 120)"
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
             />
             <button
               type="submit"
               data-sq="ctl"
-              className="h-[38px] px-4 bg-[var(--brand-fill)] text-white t-small font-semibold cursor-pointer"
+              className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer"
             >
               {t('phase2_plat_create_api_key_btn', language)}
             </button>
@@ -646,8 +646,8 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
                   onClick={() => toggleScope(sc)}
                   className={`h-[30px] px-3 t-cap font-semibold cursor-pointer ${
                     active
-                      ? 'bg-neutral-900 text-white'
-                      : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-2)]'
+                      ? 'bg-[var(--hero)] text-[var(--hero-t)]'
+                      : 'bg-[var(--panel)] text-[var(--muted)]'
                   }`}
                 >
                   {sc}
@@ -660,19 +660,19 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
         {keysHydrated && (
           <div className="flex flex-col gap-2">
             {apiKeys.length === 0 ? (
-              <p className="t-cap text-[var(--text-2)]">{t('phase2_plat_no_api_keys', language)}</p>
+              <p className="t-cap text-[var(--muted)]">{t('phase2_plat_no_api_keys', language)}</p>
             ) : (
               apiKeys.map((k) => (
                 <div
                   key={k.id}
                   data-sq="card"
-                  className="atr-cv-auto p-3 bg-[#F8F5F1] dark:bg-[#191716] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  className="atr-cv-auto p-3 bg-[var(--panel)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="t-small">
-                    <div className="font-semibold text-[var(--text-1)] dark:text-white">
+                    <div className="font-semibold text-[var(--ink)]">
                       {k.label} · <code className="font-mono">{k.keyPrefix}</code>
                     </div>
-                    <div className="t-cap text-[var(--text-2)]">
+                    <div className="t-cap text-[var(--muted)]">
                       SHA-256: {k.keyHash.slice(0, 12)}… · {k.rateLimitPerMinute} req/min ·{' '}
                       {k.scopes.join(', ')} · <strong>{k.status}</strong>
                     </div>
@@ -682,7 +682,7 @@ const PlatformApiKeysTab: React.FC<{ language: Language }> = ({ language }) => {
                       type="button"
                       data-sq="ctl-sm"
                       onClick={() => revokePlatformApiKey(k.id)}
-                      className="h-[32px] px-3 bg-rose-600 text-white t-cap font-semibold cursor-pointer shrink-0"
+                      className="h-[32px] px-3 bg-rose-700 text-white t-cap font-semibold cursor-pointer shrink-0"
                     >
                       {t('phase2_plat_revoke_btn', language)}
                     </button>
@@ -767,16 +767,16 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-3"
+          className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
         >
-          <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+          <h3 className="t-pod text-[var(--ink)]">
             {t('phase2_plat_webhooks_tab', language)}
           </h3>
 
           {revealedWebhookSecret && (
             <div
               data-sq="card"
-              className="p-3 bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-between gap-2 t-cap"
+              className="p-3 bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center justify-between gap-2 t-cap"
             >
               <code className="font-mono truncate">{revealedWebhookSecret}</code>
               <button
@@ -797,7 +797,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
               onChange={(e) => setWhLabel(e.target.value)}
               placeholder={t('phase2_plat_wh_label_ph', language)}
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             />
             <input
               type="url"
@@ -805,7 +805,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
               onChange={(e) => setWhUrl(e.target.value)}
               placeholder="https://hooks.partner.dz/atrium"
               data-sq="ctl"
-              className="h-[38px] px-3 bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
             />
             <div className="flex flex-wrap gap-2">
               {PLATFORM_WEBHOOK_EVENTS.map((ev) => {
@@ -819,8 +819,8 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                     onClick={() => toggleWhEvent(ev)}
                     className={`h-[28px] px-2.5 t-cap cursor-pointer ${
                       active
-                        ? 'bg-neutral-900 text-white'
-                        : 'bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-2)]'
+                        ? 'bg-[var(--hero)] text-[var(--hero-t)]'
+                        : 'bg-[var(--panel)] text-[var(--muted)]'
                     }`}
                   >
                     {ev}
@@ -831,7 +831,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
             <button
               type="submit"
               data-sq="ctl"
-              className="h-[38px] px-4 bg-[var(--brand-fill)] text-white t-small font-semibold cursor-pointer self-start"
+              className="h-[38px] px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold cursor-pointer self-start"
             >
               {t('phase2_plat_add_webhook_btn', language)}
             </button>
@@ -842,14 +842,14 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
               <div
                 key={w.id}
                 data-sq="card"
-                className="atr-cv-auto p-3 bg-[#F8F5F1] dark:bg-[#191716] flex flex-col gap-2"
+                className="atr-cv-auto p-3 bg-[var(--panel)] flex flex-col gap-2"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="t-small min-w-0">
-                    <div className="font-semibold text-[var(--text-1)] dark:text-white truncate">
+                    <div className="font-semibold text-[var(--ink)] truncate">
                       {w.label} ({w.status})
                     </div>
-                    <div className="t-cap text-[var(--text-2)] truncate">
+                    <div className="t-cap text-[var(--muted)] truncate">
                       {w.endpointUrl} · {w.signingSecretMasked}
                     </div>
                   </div>
@@ -857,7 +857,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                     type="button"
                     data-sq="ctl-sm"
                     onClick={() => togglePlatformWebhookStatus(w.id)}
-                    className="h-[28px] px-2.5 bg-white dark:bg-[#2B2825] t-cap cursor-pointer"
+                    className="h-[28px] px-2.5 bg-[var(--card)] text-[var(--ink)] t-cap cursor-pointer"
                   >
                     {w.status === 'active' ? 'Pause' : 'Resume'}
                   </button>
@@ -873,7 +873,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                         simulateHttpStatus: 200,
                       })
                     }
-                    className="h-[30px] px-3 bg-emerald-600 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="h-[30px] px-3 bg-emerald-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Send size={12} />
                     <span>{t('phase2_plat_send_test_btn', language)}</span>
@@ -888,7 +888,7 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                         simulateHttpStatus: 502,
                       })
                     }
-                    className="h-[30px] px-3 bg-amber-600 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="h-[30px] px-3 bg-amber-700 text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <ShieldAlert size={12} />
                     <span>{t('phase2_plat_sim_fail_btn', language)}</span>
@@ -903,27 +903,27 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
       <div className="sq-elev-card">
         <div
           data-sq="panel"
-          className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] flex flex-col gap-3"
+          className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
         >
           <div className="flex items-center gap-2">
             <FileCheck2 size={16} className="text-[var(--brand-text)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_plat_deliveries_heading', language)}
             </h3>
           </div>
 
           {!deliveriesHydrated ? null : deliveries.length === 0 ? (
-            <p className="t-cap text-[var(--text-2)]">{t('phase2_plat_no_deliveries', language)}</p>
+            <p className="t-cap text-[var(--muted)]">{t('phase2_plat_no_deliveries', language)}</p>
           ) : (
             <div className="flex flex-col gap-2">
               {deliveries.map((d) => (
                 <div
                   key={d.id}
                   data-sq="card"
-                  className="atr-cv-auto p-3 bg-[#F8F5F1] dark:bg-[#191716] flex flex-col gap-1 t-small"
+                  className="atr-cv-auto p-3 bg-[var(--panel)] flex flex-col gap-1 t-small"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[var(--text-1)] dark:text-white">
+                    <span className="font-semibold text-[var(--ink)]">
                       {d.eventType} · #{d.attemptCount} ({d.status})
                     </span>
                     {(d.status === 'retrying' || d.status === 'dead_letter') && (
@@ -933,17 +933,17 @@ const PlatformWebhooksTab: React.FC<{ language: Language }> = ({ language }) => 
                         onClick={() =>
                           retryWebhookDelivery({ deliveryId: d.id, simulateHttpStatus: 200 })
                         }
-                        className="h-[28px] px-2.5 bg-neutral-900 text-white t-cap inline-flex items-center gap-1 cursor-pointer"
+                        className="h-[28px] px-2.5 bg-[var(--hero)] text-[var(--hero-t)] t-cap inline-flex items-center gap-1 cursor-pointer"
                       >
                         <RefreshCw size={12} />
                         <span>{t('phase2_plat_retry_btn', language)}</span>
                       </button>
                     )}
                   </div>
-                  <div className="t-cap text-[var(--text-2)] font-mono truncate">
+                  <div className="t-cap text-[var(--muted)] font-mono truncate">
                     {d.signatureHeader}
                   </div>
-                  <div className="t-cap text-[var(--text-2)]">{d.responseSnippet}</div>
+                  <div className="t-cap text-[var(--muted)]">{d.responseSnippet}</div>
                 </div>
               ))}
             </div>

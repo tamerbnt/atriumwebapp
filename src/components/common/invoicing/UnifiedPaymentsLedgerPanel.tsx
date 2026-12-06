@@ -28,16 +28,16 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
       dir={isRtl ? 'rtl' : 'ltr'}
       data-sq="card"
       data-sq-border="solid"
-      className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] p-4 space-y-3"
+      className="bg-[var(--card)] text-[var(--ink)] [--sq-stroke:var(--sq-stroke-card)] p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Landmark size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+          <Landmark size={16} className="text-[var(--brand-text)]" />
           <h3 className="t-label font-semibold">
             {title || (isAr ? 'سجل المدفوعات والشيكات' : isEn ? 'Unified Payments & Instruments Ledger' : 'Journal Unifié des Règlements & Effets')}
           </h3>
         </div>
-        <span className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+        <span className="t-cap text-[var(--muted)] tabular-nums">
           {payments.length}
         </span>
       </div>
@@ -51,12 +51,12 @@ export const UnifiedPaymentsLedgerPanel: React.FC<UnifiedPaymentsLedgerPanelProp
           return (
             <div key={pay.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 t-cap">
               <div className="min-w-0">
-                <div className="font-semibold text-black dark:text-white flex items-center gap-2">
+                <div className="font-semibold text-[var(--ink)] flex items-center gap-2">
                   <span className="tabular-nums">{pay.paymentNumber}</span>
                   <span>·</span>
                   <span className="truncate">{pay.partyName}</span>
                 </div>
-                <div className="text-black/60 dark:text-white/60 tabular-nums">
+                <div className="text-[var(--muted)] tabular-nums">
                   {pay.paymentDate} · {pay.method.toUpperCase()}
                   {pay.instrumentNumber ? ` #${pay.instrumentNumber}` : ''}
                   {pay.instrumentBank ? ` · ${pay.instrumentBank}` : ''}

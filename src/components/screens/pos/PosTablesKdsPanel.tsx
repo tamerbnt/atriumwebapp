@@ -149,12 +149,12 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <UtensilsCrossed size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <UtensilsCrossed size={18} className="text-[var(--brand-text)]" />
             <div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {L('Floor Plan & Table Assignment', 'Plan de Salle & Tables', 'مخطط الصالة والطاولات')}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {L(
                   'Click any table to take or revise an order in Register, or manage active KDS tickets below.',
                   'Cliquez sur une table pour ouvrir/modifier sa commande en caisse ou suivez la file cuisine ci-dessous.',
@@ -210,14 +210,14 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                 data-sq-border="solid"
                 className={`p-3.5 text-start cursor-pointer transition-all space-y-2 ${
                   isSelected
-                    ? 'bg-[#FFF3EC] dark:bg-[#2F211B] [--sq-stroke:#BF431F]'
+                    ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
                     : isOccupied
-                    ? 'bg-[#FDF4EC] dark:bg-[#29221D] [--sq-stroke:#D97706]'
-                    : 'bg-white dark:bg-[#22201E] hover:bg-[#FAF6F1] dark:hover:bg-[#292624]'
+                    ? 'bg-amber-50 dark:bg-amber-950/30 [--sq-stroke:rgb(217,119,6)]'
+                    : 'bg-[var(--card)] hover:bg-[var(--hover)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="t-small font-semibold text-black dark:text-white truncate">
+                  <span className="t-small font-semibold text-[var(--ink)] truncate">
                     {tbl.label}
                   </span>
                   <span
@@ -232,21 +232,21 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                       : L('Free', 'Libre', 'متاحة')}
                   </span>
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 flex items-center justify-between">
+                <div className="t-cap text-[var(--muted)] flex items-center justify-between">
                   <span>{tbl.zone || 'Main Hall'}</span>
                   <span>{tbl.seats} pl.</span>
                 </div>
                 {linkedOrder ? (
                   <div className="pt-1.5 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap tabular-nums">
-                    <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <span className="font-semibold text-[var(--brand-text)]">
                       {linkedOrder.orderNumber} · v{linkedOrder.revision}
                     </span>
-                    <span className="font-semibold text-black dark:text-white">
+                    <span className="font-semibold text-[var(--ink)]">
                       {formatMoney(linkedOrder.totalCentimes / 100)}
                     </span>
                   </div>
                 ) : (
-                  <div className="pt-1.5 border-t border-[var(--atr-divider)] t-cap text-black/45 dark:text-white/45">
+                  <div className="pt-1.5 border-t border-[var(--atr-divider)] t-cap text-[var(--muted)]">
                     {L('Tap to assign cart', 'Toucher pour servir', 'اضغط لفتح طلب')}
                   </div>
                 )}
@@ -261,12 +261,12 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <ChefHat size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <ChefHat size={18} className="text-[var(--brand-text)]" />
             <div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {L('Kitchen Display Queue (KDS) & Active Orders', 'Écran Cuisine (KDS) & Commandes Actives', 'شاشة المطبخ والطلبات النشطة')}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {activeKdsOrders.length}{' '}
                 {L('active ticket(s) with immutable revision deltas', 'ticket(s) actif(s) avec suivi des modifications', 'طلب(ات) نشطة مع تتبع التعديلات')}
               </p>
@@ -297,16 +297,16 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                 key={order.id}
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-white dark:bg-[#22201E] sq-elev-card flex flex-col justify-between gap-3"
+                className="p-4 bg-[var(--card)] sq-elev-card flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="t-small font-semibold text-black dark:text-white">
+                        <span className="t-small font-semibold text-[var(--ink)]">
                           {order.orderNumber}
                         </span>
-                        <span className="t-cap px-2 py-0.5 rounded bg-[#EFE9E2] dark:bg-[#2B2825] font-semibold text-black/75 dark:text-white/80">
+                        <span className="t-cap px-2 py-0.5 rounded bg-[var(--chip)] font-semibold text-[var(--ink)]/80">
                           {order.orderChannel === 'dine_in'
                             ? order.tableLabel || L('Dine-in', 'Table', 'طاولة')
                             : order.orderChannel === 'delivery'
@@ -321,7 +321,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="t-cap text-black/55 dark:text-white/55 flex items-center gap-1.5 mt-0.5">
+                      <div className="t-cap text-[var(--muted)] flex items-center gap-1.5 mt-0.5">
                         <Clock size={12} />
                         <span>{new Date(order.sentAt || order.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         <span>· {order.waiterName || 'Staff'}</span>
@@ -344,8 +344,8 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                   </div>
 
                   {order.orderChannel === 'delivery' && order.deliveryAddress && (
-                    <div className="p-2 rounded bg-[#F5F1EC] dark:bg-[#191716] t-cap flex items-start gap-1.5 text-black/75 dark:text-white/80">
-                      <Truck size={13} className="shrink-0 mt-0.5 text-[var(--brand-text,#BF431F)]" />
+                    <div className="p-2 rounded bg-[var(--chip)] t-cap flex items-start gap-1.5 text-[var(--ink)]/80">
+                      <Truck size={13} className="shrink-0 mt-0.5 text-[var(--brand-text)]" />
                       <div className="min-w-0">
                         <div className="truncate font-semibold">{order.deliveryAddress}</div>
                         {order.deliveryCourier && <div>{order.deliveryCourier}</div>}
@@ -377,12 +377,12 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                     {order.currentItems.map((it) => (
                       <div key={it.lineKey} className="py-1.5 flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="font-semibold text-black dark:text-white">
+                          <div className="font-semibold text-[var(--ink)]">
                             {it.quantity}× {it.productName}
                             {it.variantLabel ? ` (${it.variantLabel})` : ''}
                           </div>
                           {it.modifiers && it.modifiers.length > 0 && (
-                            <div className="text-black/55 dark:text-white/55">
+                            <div className="text-[var(--muted)]">
                               {it.modifiers.map((m) => m.optionName).join(', ')}
                             </div>
                           )}
@@ -390,7 +390,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
                             <div className="text-amber-700 dark:text-amber-300 italic">{it.notes}</div>
                           )}
                         </div>
-                        <span className="tabular-nums font-semibold text-black/75 dark:text-white/80 shrink-0">
+                        <span className="tabular-nums font-semibold text-[var(--ink)]/80 shrink-0">
                           {formatMoney(it.lineTotalDzd)}
                         </span>
                       </div>
@@ -400,8 +400,8 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
 
                 <div className="pt-2.5 border-t border-[var(--atr-divider)] space-y-2">
                   <div className="flex items-center justify-between t-small font-semibold tabular-nums">
-                    <span className="text-black/60 dark:text-white/60">{L('Total', 'Total', 'المجموع')}</span>
-                    <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <span className="text-[var(--muted)]">{L('Total', 'Total', 'المجموع')}</span>
+                    <span className="text-[var(--brand-text)]">
                       {formatMoney(order.totalCentimes / 100)}
                     </span>
                   </div>
@@ -572,7 +572,7 @@ export const PosTablesKdsPanel: React.FC<PosTablesKdsPanelProps> = ({
         title={L('Transfer Table Order', 'Transférer vers une autre table', 'نقل الطلب إلى طاولة أخرى')}
       >
         <form onSubmit={handleConfirmTransfer} className="space-y-4">
-          <div className="t-small text-black/70 dark:text-white/75">
+          <div className="t-small text-[var(--muted)]">
             {transferOrder?.orderNumber} ({transferOrder?.tableLabel || L('Unassigned', 'Sans table', 'بدون طاولة')})
           </div>
           <LabelSelect

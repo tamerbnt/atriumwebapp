@@ -309,7 +309,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
           borderRadius: 'var(--r-table, 20px)',
           ['--sq-stroke' as string]: 'var(--sq-stroke-pop, rgba(23, 19, 15, 0.08))',
         }}
-        className="flex flex-col max-h-[min(72vh,480px)] overflow-hidden text-[var(--text-1,#17130F)] dark:text-white border border-[var(--atr-line,rgba(23,19,15,0.08))]"
+        className="flex flex-col max-h-[min(72vh,480px)] overflow-hidden text-[var(--ink)] border border-[var(--atr-line)]"
         onMouseDown={(e) => {
           // Keep focus inside TopBar Seek input while clicking rows/buttons inside dropdown
           e.preventDefault();
@@ -322,14 +322,14 @@ const TopBarSearchDropdownBody = React.forwardRef<
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-[36px] h-[36px] flex items-center justify-center bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-3,#766C62)]"
+                className="w-[36px] h-[36px] flex items-center justify-center bg-[var(--tile)] text-[var(--muted)]"
               >
                 <Search size={16} strokeWidth={1.6} />
               </div>
-              <div className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white">
+              <div className="t-label font-semibold text-[var(--ink)]">
                 {noResultsTitle}
               </div>
-              <div className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] max-w-[320px]">
+              <div className="t-cap text-[var(--muted)] max-w-[320px]">
                 {noResultsHint}
               </div>
             </div>
@@ -369,8 +369,8 @@ const TopBarSearchDropdownBody = React.forwardRef<
                         onClick={() => handleSelectPrimary(match)}
                         className={`group flex items-center justify-between gap-[var(--s2,8px)] px-[var(--s2,8px)] py-[7px] rounded-[var(--r-row,12px)] cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-[var(--atr-hl,rgba(23,19,15,0.06))] text-[var(--text-1,#17130F)] dark:text-white'
-                            : 'hover:bg-[var(--atr-hl,rgba(23,19,15,0.04))] text-[var(--text-2,#5A5047)] dark:text-white/85'
+                            ? 'bg-[var(--atr-hl)] text-[var(--ink)]'
+                            : 'hover:bg-[var(--hover)] text-[var(--muted)]'
                         }`}
                       >
                         <div className="flex items-center gap-[10px] min-w-0 flex-1">
@@ -387,7 +387,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
 
                           <div className="min-w-0 flex-1 flex flex-col gap-[1px]">
                             <div className="flex items-center gap-[6px] min-w-0">
-                              <span className="t-label font-medium text-[var(--text-1,#17130F)] dark:text-white truncate">
+                              <span className="t-label font-medium text-[var(--ink)] truncate">
                                 <HighlightText text={match.doc.title} ranges={match.titleHighlights} />
                               </span>
                               {match.doc.metaBadge && (
@@ -398,8 +398,8 @@ const TopBarSearchDropdownBody = React.forwardRef<
                                       : match.doc.tone === 'blue'
                                       ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
                                       : match.doc.tone === 'brand'
-                                      ? 'bg-[color-mix(in_srgb,var(--brand-fill)_12%,transparent)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
-                                      : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]'
+                                      ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                                      : 'bg-[var(--chip)] text-[var(--muted)]'
                                   }`}
                                 >
                                   {match.doc.metaBadge}
@@ -408,7 +408,7 @@ const TopBarSearchDropdownBody = React.forwardRef<
                             </div>
 
                             {match.doc.subtitle && (
-                              <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] truncate">
+                              <span className="t-cap text-[var(--muted)] truncate">
                                 <HighlightText
                                   text={match.doc.subtitle}
                                   ranges={match.subtitleHighlights}
@@ -435,8 +435,8 @@ const TopBarSearchDropdownBody = React.forwardRef<
                             }}
                             className={`w-[28px] h-[28px] rounded-[8px] flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shadow-2xs'
-                                : 'bg-transparent text-[var(--text-3,#766C62)] hover:bg-white dark:hover:bg-[#2B2825] hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)]'
+                                ? 'bg-[var(--card)] text-[var(--brand-text)] shadow-2xs'
+                                : 'bg-transparent text-[var(--muted)] hover:bg-[var(--card)] hover:text-[var(--brand-text)]'
                             }`}
                           >
                             {renderTrailingVerbIcon(match.doc.trailingAction.verb, 14)}
@@ -452,8 +452,8 @@ const TopBarSearchDropdownBody = React.forwardRef<
         </div>
 
         {/* Footer with partial index indicator & Command Palette handoff */}
-        <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] border-t border-[var(--atr-divider,rgba(23,19,15,0.08))] bg-[#F7F3EE]/85 dark:bg-[#22201E] flex items-center justify-between gap-[var(--s2,8px)]">
-          <div className="flex items-center gap-[8px] t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] min-w-0">
+        <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] border-t border-[var(--atr-divider)] bg-[var(--panel)] flex items-center justify-between gap-[var(--s2,8px)]">
+          <div className="flex items-center gap-[8px] t-cap text-[var(--muted)] min-w-0">
             {results.isPartialIndex ? (
               <span className="truncate tabular-nums">
                 {language === 'ar'
@@ -464,11 +464,11 @@ const TopBarSearchDropdownBody = React.forwardRef<
               </span>
             ) : (
               <span className="hidden sm:inline-flex items-center gap-[6px]">
-                <kbd className="px-[5px] py-[1px] rounded-[5px] bg-white dark:bg-[#2B2825] text-[var(--text-1,#17130F)] dark:text-white t-small tabular-nums">
+                <kbd className="px-[5px] py-[1px] rounded-[5px] bg-[var(--card)] text-[var(--ink)] t-small tabular-nums">
                   ↵
                 </kbd>
                 <span>{language === 'ar' ? 'فتح' : language === 'fr' ? 'Ouvrir' : 'Open'}</span>
-                <kbd className="px-[5px] py-[1px] rounded-[5px] bg-white dark:bg-[#2B2825] text-[var(--text-1,#17130F)] dark:text-white t-small tabular-nums ms-1">
+                <kbd className="px-[5px] py-[1px] rounded-[5px] bg-[var(--card)] text-[var(--ink)] t-small tabular-nums ms-1">
                   ⇧↵
                 </kbd>
                 <span>{language === 'ar' ? 'إجراء' : language === 'fr' ? 'Action' : 'Action'}</span>
@@ -488,10 +488,10 @@ const TopBarSearchDropdownBody = React.forwardRef<
                 onClose();
                 onOpenCommandPalette(query);
               }}
-              className="inline-flex items-center gap-[6px] px-[8px] py-[4px] rounded-[8px] t-small font-medium text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:bg-[color-mix(in_srgb,var(--brand-fill)_10%,transparent)] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-[6px] px-[8px] py-[4px] rounded-[8px] t-small font-medium text-[var(--brand-text)] hover:bg-[var(--atr-hl)] transition-colors cursor-pointer shrink-0"
             >
               <span>{viewAllLabel}</span>
-              <span className="inline-flex items-center gap-[2px] px-[5px] py-[1px] rounded-[5px] bg-white/80 dark:bg-[#2B2825] text-[var(--text-2)] dark:text-[var(--text-dark-2)] tabular-nums">
+              <span className="inline-flex items-center gap-[2px] px-[5px] py-[1px] rounded-[5px] bg-[var(--card)] text-[var(--muted)] tabular-nums">
                 <Command size={11} strokeWidth={1.75} />K
               </span>
             </button>

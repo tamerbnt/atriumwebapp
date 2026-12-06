@@ -593,10 +593,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         {isEditing && (
           <div
             data-sq="card"
-            className="p-[var(--s4,16px)] bg-[#F5F1EC] dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-[var(--s3,12px)]"
+            className="p-[var(--s4,16px)] bg-[var(--hover)] flex flex-wrap items-center justify-between gap-[var(--s3,12px)]"
           >
             <div className="flex items-center gap-[var(--s2,8px)]">
-              <span className="t-small text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
+              <span className="t-small text-[var(--muted)]">
                 {t('members_status_col', language)}:
               </span>
               <span
@@ -663,7 +663,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                     type="button"
                     onClick={() => setConfirmingDelete(false)}
                     aria-label={t('action_cancel', language)}
-                    className="p-[var(--s1,4px)] text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-[var(--text-1,#17130F)] dark:hover:text-white rounded-full cursor-pointer"
+                    className="p-[var(--s1,4px)] text-[var(--muted)] hover:text-[var(--ink)] rounded-full cursor-pointer"
                   >
                     <X size={16} strokeWidth={1.5} />
                   </button>
@@ -673,7 +673,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   type="button"
                   onClick={handleDelete}
                   aria-label={t('apt_action_delete_title', language)}
-                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] grid place-items-center text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)] hover:text-rose-600 dark:hover:text-rose-400 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] grid place-items-center text-[var(--muted)] hover:text-rose-600 dark:hover:text-rose-400 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
                   title={t('apt_action_delete_title', language)}
                 >
                   <Trash2 size={16} strokeWidth={1.5} />
@@ -687,13 +687,13 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         {isEditing && showCheckoutPanel && (
           <div
             data-sq="card"
-            className="p-4 bg-[#FBF8F5] dark:bg-[#1E1C1A] border border-[#d4522f]/25 space-y-3"
+            className="p-4 bg-[var(--panel)] border border-[var(--focus-ring)]/25 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h4 className="t-label font-semibold text-black dark:text-white">
+              <h4 className="t-label font-semibold text-[var(--ink)]">
                 {isAr ? 'تسوية الفاتورة والدفع' : isEn ? 'Salon Checkout Settlement' : 'Règlement & Encaissement'}
               </h4>
-              <span className="t-small font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+              <span className="t-small font-semibold tabular-nums text-[var(--ok-fg)]">
                 +{checkoutSettlement.loyaltyPointsEarned} pts
               </span>
             </div>
@@ -784,7 +784,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
             </div>
 
             {consumablePlan.lines.length > 0 && (
-              <div className="p-2 rounded-lg bg-white dark:bg-[#262422] t-cap text-black/75 dark:text-white/75">
+              <div className="p-2 rounded-lg bg-[var(--card)] t-cap text-[var(--muted)]">
                 {isEn ? 'Consumables stock deduction:' : 'Déstockage consommables :'}{' '}
                 {consumablePlan.lines.map((l) => `${l.productName} (-${l.deductQty})`).join(', ')}
               </div>
@@ -794,12 +794,12 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               <div className="t-small tabular-nums space-x-3">
                 <span>
                   {isEn ? 'Net Payable:' : 'Net à encaisser :'}{' '}
-                  <strong className="text-[var(--brand-text,#BF431F)]">
+                  <strong className="text-[var(--brand-text)]">
                     {formatMoney(checkoutSettlement.netPayableDzd)}
                   </strong>
                 </span>
                 {checkoutSettlement.depositAppliedCentimes > 0 && (
-                  <span className="text-emerald-700 dark:text-emerald-300">
+                  <span className="text-[var(--ok-fg)]">
                     ({isEn ? 'Deposit applied:' : 'Acompte déduit :'}{' '}
                     {formatMoney(centimesToDzd(checkoutSettlement.depositAppliedCentimes))})
                   </span>
@@ -816,7 +816,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           {!isEditing && (
             <div className="flex flex-col gap-[var(--s2,8px)]">
               <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)]">
-                <label className="t-label text-[var(--text-1,#17130F)] dark:text-white">
+                <label className="t-label text-[var(--ink)]">
                   {t('apt_field_intake_mode', language)}
                 </label>
                 <LiveSegmentedControl
@@ -882,17 +882,17 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           {isEditing && (
             <div
               data-sq="card"
-              className="p-[var(--s3,12px)] bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-[var(--s3,12px)]"
+              className="p-[var(--s3,12px)] bg-[var(--hover)] flex items-center justify-between gap-[var(--s3,12px)]"
             >
               <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
-                <p className="t-small text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
+                <p className="t-small text-[var(--muted)]">
                   {t('apt_booked_client', language)}
                 </p>
-                <p className="t-card font-semibold text-[var(--text-1,#17130F)] dark:text-white">
+                <p className="t-card font-semibold text-[var(--ink)]">
                   {displayAppointment?.clientName}
                 </p>
               </div>
-              <span className="t-cap text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)] flex items-center gap-[var(--s1,4px)] tabular-nums">
+              <span className="t-cap text-[var(--muted)] flex items-center gap-[var(--s1,4px)] tabular-nums">
                 <Phone size={16} strokeWidth={1.5} /> {displayAppointment?.clientPhone}
               </span>
             </div>
@@ -1046,7 +1046,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                   type="checkbox"
                   checked={allergyOverrideConfirmed}
                   onChange={(e) => setAllergyOverrideConfirmed(e.target.checked)}
-                  className="rounded accent-[#d4522f]"
+                  className="rounded accent-[var(--pri)]"
                 />
                 <span>
                   {isEn
@@ -1145,7 +1145,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
           </div>
 
           {cancellationPolicyPreview && (status === 'Cancelled' || status === 'NoShow') && (
-            <div className="p-2.5 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] t-small text-black dark:text-white">
+            <div className="p-2.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)]">
               {cancellationPolicyPreview.depositStatus === 'refunded'
                 ? isEn
                   ? `Held deposit of ${formatMoney(centimesToDzd(cancellationPolicyPreview.refundedDepositCentimes))} will be refunded (outside cutoff window).`
@@ -1171,7 +1171,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopyBookingLink}
-                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[#F5F1EC] dark:bg-[#2A2724] t-cap font-semibold text-black dark:text-white hover:bg-[#EAE3DB] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[var(--chip)] t-cap font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <Copy size={13} />
                 <span>{isEn ? 'Copy Online Link' : 'Copier lien RDV'}</span>

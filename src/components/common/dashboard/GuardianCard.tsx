@@ -53,7 +53,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
         data-surface="dark"
         data-sq="card"
         data-sq-border="solid"
-        className="bg-[#22201E] rounded-[var(--r-card,16px)] p-[var(--card-pad,20px)] card-opt [--sq-stroke:var(--sq-stroke-obsidian)] text-white relative overflow-hidden flex flex-col justify-between gap-[var(--card-body-gap,20px)] h-full"
+        className="bg-[var(--hero)] rounded-[var(--r-card,16px)] p-[var(--card-pad,20px)] card-opt [--sq-stroke:var(--sq-stroke-obsidian)] text-[var(--hero-t)] relative overflow-hidden flex flex-col justify-between gap-[var(--card-body-gap,20px)] h-full"
       >
         {/* Top row: Title and Toggle */}
         <div className="flex items-center justify-between gap-[var(--card-head-gap,12px)]">
@@ -61,11 +61,11 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-[var(--r-tile,12px)] bg-white/[0.08] text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center shrink-0"
+              className="w-[var(--tile-sm,32px)] h-[var(--tile-sm,32px)] rounded-[var(--r-tile,12px)] bg-white/[0.08] text-[var(--brand-on-dark,var(--logo))] flex items-center justify-center shrink-0"
             >
               <Shield size={16} strokeWidth={1.5} />
             </div>
-            <h4 className="t-card text-white">
+            <h4 className="t-card text-[var(--hero-t)]">
               {title}
             </h4>
           </div>
@@ -75,7 +75,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
             type="button"
             onClick={handleToggle}
             className={`w-12 h-6 rounded-full transition-colors p-1 relative cursor-pointer flex items-center ${
-              isEnabled ? 'bg-white/20' : 'bg-[#2B2825]'
+              isEnabled ? 'bg-white/20' : 'bg-white/10'
             }`}
             title={isEnabled ? 'Active' : 'Disabled'}
           >
@@ -86,7 +86,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
             >
               <div
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isEnabled ? 'bg-[#10B981]' : 'bg-black/40'
+                  isEnabled ? 'bg-emerald-500' : 'bg-black/40'
                 }`}
               />
             </div>
@@ -103,7 +103,7 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
                 cy="56"
                 r={radius}
                 fill="transparent"
-                stroke="#2A2825"
+                stroke="var(--hero-line)"
                 strokeWidth="7"
               />
               {/* Active Gauge */}
@@ -123,10 +123,10 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
 
             {/* Center Score */}
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-[var(--s1,4px)]">
-              <span className="t-unit text-white tabular-nums">
+              <span className="t-unit text-[var(--hero-t)] tabular-nums">
                 {metricValue || `${score}%`}
               </span>
-              <span className="t-small text-[var(--text-dark-2,#A99E92)]">
+              <span className="t-small text-[var(--hero-m)]">
                 {metricLabel || scoreLabel}
               </span>
             </div>
@@ -134,11 +134,11 @@ export const GuardianCard: React.FC<GuardianCardProps> = ({
         </div>
 
         {/* Bottom status indicator */}
-        <div className="flex items-center justify-between pt-[var(--footer-gap,16px)] border-t border-white/[0.06] text-[var(--text-dark-2,#A99E92)]">
+        <div className="flex items-center justify-between pt-[var(--footer-gap,16px)] border-t border-[var(--hero-line)] text-[var(--hero-m)]">
           <span className="t-small text-emerald-400">
             {statusText || 'Active'}
           </span>
-          <span className="t-cap text-[var(--text-dark-2,#A99E92)] tabular-nums">
+          <span className="t-cap text-[var(--hero-m)] tabular-nums">
             {trendText || 'Live'}
           </span>
         </div>

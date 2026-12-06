@@ -19,7 +19,7 @@ const STATUS_DOT_COLOR: Record<HomeRowStatusTone, string> = {
   positive: 'bg-emerald-500 dark:bg-emerald-400',
   warning: 'bg-amber-500 dark:bg-amber-400',
   danger: 'bg-rose-500 dark:bg-rose-400',
-  neutral: 'bg-[#8E8277] dark:bg-neutral-500',
+  neutral: 'bg-[var(--muted)]',
 };
 
 interface ToneStyles {
@@ -34,58 +34,34 @@ interface ToneStyles {
   footerLink: string;
 }
 
+const BASE_CARD_TONE: Omit<ToneStyles, 'iconWell'> = {
+  card: 'bg-[var(--card)] hover:bg-[var(--hover)]',
+  accentText: 'text-[var(--brand-text)]',
+  titleHover: 'group-hover/card:text-[var(--brand-text)]',
+  divider: 'divide-[var(--line)] border-[var(--line)]',
+  rowHover: 'hover:bg-[var(--hover)]',
+  neButton:
+    'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)]',
+  ring: 'focus-visible:ring-[var(--focus-ring)]',
+  footerLink: 'text-[var(--brand-text)]',
+};
+
 const TONE_STYLES: Record<HomeCardTone, ToneStyles> = {
   terracotta: {
-    card: 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F7] dark:hover:bg-[#282523]',
-    iconWell:
-      'bg-[#FCEEE9] dark:bg-[#2E1E19] [--sq-stroke:transparent] text-[#B83B1B] dark:text-[#FB923C]',
-    accentText: 'text-[#B83B1B] dark:text-[#FB923C]',
-    titleHover: 'group-hover/card:text-[#B83B1B] dark:group-hover/card:text-[#FB923C]',
-    divider: 'divide-black/[0.04] dark:divide-white/[0.055] border-black/[0.04] dark:border-white/[0.055]',
-    rowHover: 'hover:bg-[#FDF6F3] dark:hover:bg-white/[0.04]',
-    neButton:
-      'bg-[#F7EEE8] dark:bg-white/[0.07] text-[#3B2A20]/80 dark:text-white/80 hover:bg-[#d4522f] hover:text-white dark:hover:bg-[#FB923C] dark:hover:text-[#151413]',
-    ring: 'focus-visible:ring-[#d4522f]',
-    footerLink: 'text-[#B83B1B] dark:text-[#FB923C]',
+    ...BASE_CARD_TONE,
+    iconWell: 'bg-[var(--m1)] [--sq-stroke:transparent] text-[var(--ink)]',
   },
   brown: {
-    card: 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523]',
-    iconWell:
-      'bg-[#F2E5D8] dark:bg-[#2D231B] [--sq-stroke:transparent] text-[#6B4122] dark:text-[#D9A97E]',
-    accentText: 'text-[#6B4122] dark:text-[#D9A97E]',
-    titleHover: 'group-hover/card:text-[#6B4122] dark:group-hover/card:text-[#D9A97E]',
-    divider: 'divide-black/[0.04] dark:divide-white/[0.055] border-black/[0.04] dark:border-white/[0.055]',
-    rowHover: 'hover:bg-[#F7EFE7] dark:hover:bg-white/[0.04]',
-    neButton:
-      'bg-[#F2E5D8] dark:bg-white/[0.07] text-[#4A301C]/85 dark:text-[#EAD8C7] hover:bg-[#6B4122] hover:text-white dark:hover:bg-[#D9A97E] dark:hover:text-[#151413]',
-    ring: 'focus-visible:ring-[#7C4E2D]',
-    footerLink: 'text-[#6B4122] dark:text-[#D9A97E]',
+    ...BASE_CARD_TONE,
+    iconWell: 'bg-[var(--m2)] [--sq-stroke:transparent] text-[var(--ink)]',
   },
   lavender: {
-    card: 'bg-white dark:bg-[#22201E] hover:bg-[#FAF9FE] dark:hover:bg-[#282523]',
-    iconWell:
-      'bg-[#EFEBF9] dark:bg-[#27213B] [--sq-stroke:transparent] text-[#5B41A1] dark:text-[#C4B5FD]',
-    accentText: 'text-[#5B41A1] dark:text-[#C4B5FD]',
-    titleHover: 'group-hover/card:text-[#5B41A1] dark:group-hover/card:text-[#C4B5FD]',
-    divider: 'divide-black/[0.04] dark:divide-white/[0.055] border-black/[0.04] dark:border-white/[0.055]',
-    rowHover: 'hover:bg-[#F4F0FC] dark:hover:bg-white/[0.04]',
-    neButton:
-      'bg-[#EFEBF9] dark:bg-white/[0.07] text-[#3E2D6E]/85 dark:text-[#DED6FE] hover:bg-[#5B41A1] hover:text-white dark:hover:bg-[#A78BFA] dark:hover:text-[#151413]',
-    ring: 'focus-visible:ring-[#684DA8]',
-    footerLink: 'text-[#5B41A1] dark:text-[#C4B5FD]',
+    ...BASE_CARD_TONE,
+    iconWell: 'bg-[var(--m3)] [--sq-stroke:transparent] text-[var(--ink)]',
   },
   sage: {
-    card: 'bg-white dark:bg-[#22201E] hover:bg-[#F7FCF9] dark:hover:bg-[#282523]',
-    iconWell:
-      'bg-[#EAF6EE] dark:bg-[#1C3024] [--sq-stroke:transparent] text-[#166534] dark:text-[#4ADE80]',
-    accentText: 'text-[#166534] dark:text-[#4ADE80]',
-    titleHover: 'group-hover/card:text-[#166534] dark:group-hover/card:text-[#4ADE80]',
-    divider: 'divide-black/[0.04] dark:divide-white/[0.055] border-black/[0.04] dark:border-white/[0.055]',
-    rowHover: 'hover:bg-[#F2FAF5] dark:hover:bg-white/[0.04]',
-    neButton:
-      'bg-[#EAF6EE] dark:bg-white/[0.07] text-[#14532D]/85 dark:text-[#BBF7D0] hover:bg-[#15803D] hover:text-white dark:hover:bg-[#4ADE80] dark:hover:text-[#151413]',
-    ring: 'focus-visible:ring-[#15803D]',
-    footerLink: 'text-[#166534] dark:text-[#4ADE80]',
+    ...BASE_CARD_TONE,
+    iconWell: 'bg-[var(--m4)] [--sq-stroke:transparent] text-[var(--ink)]',
   },
 };
 
@@ -93,9 +69,9 @@ function resolveTone(id: string, tone?: HomeCardTone): HomeCardTone {
   if (tone) return tone;
   let hash = 0;
   for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) % 3;
+    hash = (hash * 31 + id.charCodeAt(i)) % 4;
   }
-  return hash === 0 ? 'brown' : hash === 1 ? 'lavender' : 'terracotta';
+  return hash === 0 ? 'terracotta' : hash === 1 ? 'brown' : hash === 2 ? 'lavender' : 'sage';
 }
 
 export interface HomePreviewCardProps {
@@ -153,7 +129,7 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
             <span className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
               <span className="flex items-baseline gap-[var(--s2,8px)] min-w-0">
                 <span
-                  className={`t-card dark:font-medium text-[var(--text-1)] dark:text-white truncate transition-colors ${styles.titleHover}`}
+                  className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
                 >
                   {config.title}
                 </span>
@@ -164,7 +140,7 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
                 </span>
               </span>
               {config.subtitle && (
-                <span className="block t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+                <span className="block t-cap text-[var(--muted)] truncate">
                   {config.subtitle}
                 </span>
               )}
@@ -216,12 +192,12 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
                     )}
                     <div className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
                       <div
-                        className={`t-label dark:font-medium text-[var(--text-1)] dark:text-white truncate transition-colors ${styles.titleHover}`}
+                        className={`t-label dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
                       >
                         {row.primary}
                       </div>
                       {row.secondary && (
-                        <div className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate tabular-nums">
+                        <div className="t-cap text-[var(--muted)] truncate tabular-nums">
                           {row.secondary}
                         </div>
                       )}
@@ -229,7 +205,7 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
                   </div>
 
                   {row.trailing && (
-                    <span className="t-small font-semibold text-[var(--text-1)] dark:text-white/85 tabular-nums whitespace-nowrap shrink-0">
+                    <span className="t-small font-semibold text-[var(--ink)] tabular-nums whitespace-nowrap shrink-0">
                       {row.trailing}
                     </span>
                   )}
@@ -261,7 +237,7 @@ export const HomePreviewCard: React.FC<HomePreviewCardProps> = React.memo(({
         <div
           className={`pt-[var(--footer-gap,16px)] border-t flex items-center justify-between gap-[var(--s2,8px)] shrink-0 ${styles.divider}`}
         >
-          <span className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate tabular-nums">
+          <span className="t-cap text-[var(--muted)] truncate tabular-nums">
             {config.countLabel || `${countDisplay}`}
           </span>
           <button
@@ -334,7 +310,7 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
         <div className="min-w-0 flex-1 flex flex-col gap-[var(--title-cap-gap,2px)]">
           <div className="flex items-baseline gap-[var(--s2,8px)] min-w-0">
             <span
-              className={`t-card dark:font-medium text-[var(--text-1)] dark:text-white truncate transition-colors ${styles.titleHover}`}
+              className={`t-card dark:font-medium text-[var(--ink)] truncate transition-colors ${styles.titleHover}`}
             >
               {config.title}
             </span>
@@ -344,7 +320,7 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
               {config.count}
             </span>
           </div>
-          <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+          <p className="t-cap text-[var(--muted)] truncate">
             {config.subtitle}
           </p>
         </div>
@@ -352,7 +328,7 @@ export const HomeCompactStrip: React.FC<HomeCompactStripProps> = ({
 
       <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
         {config.statusText && (
-          <span className="hidden sm:inline t-small font-semibold text-[var(--text-2)] dark:text-white/75 tabular-nums whitespace-nowrap">
+          <span className="hidden sm:inline t-small font-semibold text-[var(--muted)] tabular-nums whitespace-nowrap">
             {config.statusText}
           </span>
         )}

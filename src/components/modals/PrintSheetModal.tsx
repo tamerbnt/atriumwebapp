@@ -209,20 +209,20 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
         aria-modal="true"
         aria-label={title}
       >
-        <div className={`w-full ${widthClass} ${printFormatClass} max-h-[90vh] flex flex-col rounded-2xl bg-[var(--atr-card,#fff)] dark:bg-[#22201E] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white`}>
+        <div className={`w-full ${widthClass} ${printFormatClass} max-h-[90vh] flex flex-col rounded-2xl bg-[var(--atr-pop)] border border-[var(--line)] shadow-2xl overflow-hidden print:max-h-none print:rounded-none print:border-0 print:shadow-none print:bg-white`}>
           {/* Header bar (hidden on print) */}
-          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/[0.07] dark:border-white/[0.08] print:hidden">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--line)] print:hidden">
             <div className="min-w-0">
-              <h2 className="t-h3 text-[var(--text-1)] dark:text-white truncate">{title}</h2>
+              <h2 className="t-h3 text-[var(--ink)] truncate">{title}</h2>
               {subtitle && (
-                <p className="t-small text-[var(--text-2)] dark:text-white/60 truncate">{subtitle}</p>
+                <p className="t-small text-[var(--muted)] truncate">{subtitle}</p>
               )}
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label={language === 'ar' ? 'إغلاق' : language === 'fr' ? 'Fermer' : 'Close'}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text-2)] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -248,9 +248,9 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
           )}
 
           {/* Scrollable Sheet Preview */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#FAF7F4] dark:bg-[#191715] print:overflow-visible print:p-0 print:bg-white">
+          <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-[var(--app)] print:overflow-visible print:p-0 print:bg-white">
             {pages.length === 0 ? (
-              <div className="rounded-xl bg-white dark:bg-[#22201E] p-8 text-center text-sm text-[var(--text-2)]">
+              <div className="rounded-xl bg-[var(--card)] p-8 text-center text-sm text-[var(--muted)]">
                 {language === 'ar'
                   ? 'لا توجد عناصر صالحة للطباعة.'
                   : language === 'fr'
@@ -388,7 +388,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
           </div>
 
           {/* Footer actions (hidden on print) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-black/[0.07] dark:border-white/[0.08] print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[var(--line)] print:hidden">
             <div className="flex flex-wrap items-center gap-2">
               <AtriumButton
                 variant="secondary"

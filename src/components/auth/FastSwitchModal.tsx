@@ -211,15 +211,15 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full rounded-[var(--r-panel,28px)] bg-[#262422] [--sq-stroke:url(#sq-spec-dark-pop)] text-white p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] select-none"
+        className="relative w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] p-[var(--modal-pad,24px)] flex flex-col gap-[var(--modal-gap,20px)] select-none"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-[var(--s3,12px)] border-b border-white/[0.06]">
+        <div className="flex items-center justify-between pb-[var(--s3,12px)] border-b border-[var(--line)]">
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
               data-sq="tile"
               data-sq-border="solid"
-              className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-[#2E1E19] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] flex items-center justify-center text-[var(--brand-on-dark,#FF8F63)] shrink-0"
+              className="w-[var(--tile,40px)] h-[var(--tile,40px)] rounded-[var(--r-tile,12px)] bg-[var(--atr-hl)] [--sq-stroke:var(--sq-css-ctl)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
             >
               {pending2faPin ? (
                 <KeyRound size={20} strokeWidth={1.75} />
@@ -228,7 +228,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               )}
             </div>
             <div className="flex flex-col">
-              <h3 className="t-dialog font-medium text-white">
+              <h3 className="t-dialog font-medium text-[var(--ink)]">
                 {pending2faPin
                   ? t('phase2_sec_2fa_prompt_title', language)
                   : isSessionLocked
@@ -236,7 +236,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                   : t('fast_switch_title_lock', language)}
               </h3>
               {isSessionLocked && (
-                <span className="t-cap text-[var(--brand-on-dark,#FF8F63)]">
+                <span className="t-cap text-[var(--brand-text)]">
                   {sessionLockState?.lockedReason === 'idle_timeout'
                     ? t('phase2_sec_locked_idle_reason', language)
                     : t('phase2_sec_locked_manual_reason', language)}
@@ -248,7 +248,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             <button
               type="button"
               onClick={safeClose}
-              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-[#2B2825] border-0 text-[var(--text-dark-2,#A99E92)] hover:bg-[#36322E] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+              className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] rounded-full bg-[var(--chip)] border-0 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
             >
               <X size={16} strokeWidth={1.5} />
             </button>
@@ -260,14 +260,14 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-rose-950/60 [--sq-stroke:rgba(244,63,94,0.45)] flex items-center gap-[var(--s3,12px)] text-rose-200 t-small"
+            className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-rose-500/10 [--sq-stroke:rgba(244,63,94,0.45)] flex items-center gap-[var(--s3,12px)] text-[var(--atr-danger)] t-small"
           >
-            <AlertCircle size={18} className="text-rose-400 shrink-0" />
+            <AlertCircle size={18} className="text-[var(--atr-danger)] shrink-0" />
             <div className="flex flex-col">
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-[var(--ink)]">
                 {t('phase2_sec_pin_lockout_banner', language)}
               </span>
-              <span className="tabular-nums text-rose-300">
+              <span className="tabular-nums text-[var(--atr-danger)]">
                 {t('phase2_sec_pin_lockout_wait', language)} {lockStatus.remainingSeconds}s
               </span>
             </div>
@@ -278,31 +278,31 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-[#22201E] [--sq-stroke:var(--sq-stroke-obsidian)] flex items-center justify-between gap-[var(--s3,12px)]"
+          className="p-[var(--s4,16px)] rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-css-card)] flex items-center justify-between gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-[var(--av-to-text,12px)]">
-            <div className="w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full bg-[var(--brand-fill,#C9461F)] text-white flex items-center justify-center t-label font-semibold shadow-xs shrink-0">
+            <div className="w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-label font-semibold shadow-xs shrink-0">
               {currentUser.fullName.charAt(0)}
             </div>
             <div className="flex flex-col gap-[var(--name-sub-gap,2px)]">
               <div className="flex items-center gap-[var(--s2,8px)]">
-                <span className="t-label text-white">{currentUser.fullName}</span>
-                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] t-small text-[var(--brand-on-dark,#FF8F63)] bg-[#d4522f]/15 rounded-full">
+                <span className="t-label text-[var(--ink)]">{currentUser.fullName}</span>
+                <span className="inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] t-small text-[var(--brand-text)] bg-[var(--atr-hl)] rounded-full">
                   {currentUser.role}
                 </span>
               </div>
-              <span className="t-cap text-[var(--text-dark-2,#A99E92)]">{currentUser.email}</span>
+              <span className="t-cap text-[var(--muted)]">{currentUser.email}</span>
             </div>
           </div>
-          <span className="t-small text-emerald-400 flex items-center gap-[var(--s1,4px)] shrink-0">
-            <UserCheck size={16} strokeWidth={1.5} /> {t('fast_switch_current_op', language)}
+          <span className="inline-flex items-center gap-[var(--s1,4px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small shrink-0">
+            <UserCheck size={14} strokeWidth={1.75} /> {t('fast_switch_current_op', language)}
           </span>
         </div>
 
         {pending2faPin ? (
           <form onSubmit={handleVerify2faSubmit} className="flex flex-col gap-[var(--s3,12px)]">
-            <div className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-[#22201E] border border-white/[0.08] flex flex-col gap-[var(--s2,8px)]">
-              <div className="flex items-center gap-[var(--s2,8px)] text-[var(--brand-on-dark,#FF8F63)] t-small font-medium">
+            <div className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-[var(--s2,8px)]">
+              <div className="flex items-center gap-[var(--s2,8px)] text-[var(--brand-text)] t-small font-medium">
                 <Shield size={15} />
                 <span>
                   {pending2faName} — {t('phase2_sec_2fa_prompt_desc', language)}
@@ -317,12 +317,12 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                   setError(null);
                 }}
                 placeholder="123456 / ABCD-EFGH"
-                className="w-full h-[var(--btn-h,40px)] px-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-[#191716] border border-white/15 text-white t-label tabular-nums tracking-widest focus:outline-none focus:border-[#d4522f]"
+                className="w-full h-[var(--btn-h,40px)] px-[var(--s3,12px)] rounded-[var(--r-ctl,12px)] bg-[var(--chip)] border border-[var(--line)] text-[var(--ink)] t-label tabular-nums tracking-widest focus:outline-none focus:border-[var(--focus-ring)]"
               />
             </div>
 
             {error && (
-              <div className="text-center text-rose-400 t-small">{error}</div>
+              <div className="text-center text-[var(--atr-danger)] t-small">{error}</div>
             )}
 
             <div className="flex items-center justify-between gap-[var(--s2,8px)]">
@@ -334,7 +334,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                   setTotpCode('');
                   setError(null);
                 }}
-                className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[#2B2825] text-white/85 hover:text-white t-btn flex items-center gap-[var(--s2,8px)] cursor-pointer"
+                className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-btn flex items-center gap-[var(--s2,8px)] cursor-pointer"
               >
                 <ArrowLeft size={15} />
                 <span>{t('phase2_sec_back_to_pin', language)}</span>
@@ -343,7 +343,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               <button
                 type="submit"
                 disabled={lockStatus.isLocked}
-                className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--brand-fill,#C9461F)] hover:opacity-95 text-white t-btn cursor-pointer disabled:opacity-40"
+                className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-btn cursor-pointer disabled:opacity-40"
               >
                 {t('phase2_sec_2fa_verify_btn', language)}
               </button>
@@ -354,7 +354,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             {/* Staff Quick Tap Switch List (hidden when session locked if PIN required) */}
             {!isSessionLocked && (
               <div className="flex flex-col gap-[var(--s2,8px)]">
-                <div className="t-small text-[var(--text-dark-2,#A99E92)]">
+                <div className="t-small text-[var(--muted)]">
                   {t('fast_switch_switch_to', language)}
                 </div>
                 <div className="flex flex-col gap-[var(--s2,8px)] max-h-40 overflow-y-auto pe-[var(--s1,4px)]">
@@ -370,20 +370,20 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                         onClick={() => handleQuickSelectStaff(stf)}
                         className={`w-full px-[var(--row-inset,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] text-start flex items-center justify-between gap-[var(--s3,12px)] transition-colors cursor-pointer disabled:opacity-40 ${
                           isCurrent
-                            ? 'bg-[#2E1E19] [--sq-stroke:#d4522f] text-white font-medium'
-                            : 'bg-[#22201E] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white/85 hover:bg-[#2B2825] hover:text-white'
+                            ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--focus-ring)] text-[var(--ink)] font-medium'
+                            : 'bg-[var(--card)] [--sq-stroke:var(--sq-css-ctl)] text-[var(--ink)] hover:bg-[var(--hover)]'
                         }`}
                       >
                         <div className="flex items-center gap-[var(--av-to-text,12px)] min-w-0">
-                          <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[#2B2825] text-white/90 flex items-center justify-center t-small font-semibold shrink-0">
+                          <div className="w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center t-small font-semibold shrink-0">
                             {stf.fullName.charAt(0)}
                           </div>
                           <div className="flex flex-col gap-[var(--name-sub-gap,2px)] truncate">
                             <div className="t-label truncate">{stf.fullName}</div>
-                            <div className="t-cap text-[var(--text-dark-2,#A99E92)]">{stf.role}</div>
+                            <div className="t-cap text-[var(--muted)]">{stf.role}</div>
                           </div>
                         </div>
-                        <div className="t-small text-[var(--brand-on-dark,#FF8F63)] tabular-nums shrink-0">
+                        <div className="t-small text-[var(--brand-text)] tabular-nums shrink-0">
                           {stf.pinCode
                             ? 'PIN ••••'
                             : language === 'ar'
@@ -400,9 +400,9 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
             )}
 
             {/* 4-Digit Quick PIN Pad */}
-            <div className="pt-[var(--s3,12px)] border-t border-white/[0.08] flex flex-col items-center gap-[var(--s3,12px)]">
+            <div className="pt-[var(--s3,12px)] border-t border-[var(--line)] flex flex-col items-center gap-[var(--s3,12px)]">
               <div className="w-full flex items-center justify-between t-label">
-                <span className="text-[var(--text-dark-2,#A99E92)]">
+                <span className="text-[var(--muted)]">
                   {t('fast_switch_pin_label', language)}
                 </span>
                 <div className="flex items-center gap-[var(--s2,8px)]">
@@ -411,8 +411,8 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                       key={idx}
                       className={`w-[var(--s3,12px)] h-[var(--s3,12px)] rounded-full transition-all ${
                         pinInput.length > idx
-                          ? 'bg-[var(--brand-fill,#C9461F)] scale-110'
-                          : 'bg-[#332F2B]'
+                          ? 'bg-[var(--pri)] scale-110'
+                          : 'bg-[var(--chip)] border border-[var(--line)]'
                       }`}
                     />
                   ))}
@@ -420,7 +420,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               </div>
 
               {error && (
-                <div className="text-center text-rose-400 t-small animate-in fade-in">
+                <div className="text-center text-[var(--atr-danger)] t-small animate-in fade-in">
                   {error}
                 </div>
               )}
@@ -438,7 +438,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                       else if (btn === '⌫') handleBack();
                       else handleDigit(btn);
                     }}
-                    className="h-[var(--btn-h,40px)] rounded-[var(--r-ctl,12px)] bg-[#2B2825] [--sq-stroke:var(--sq-css-ctl,rgba(255,255,255,0.135))] text-white t-btn font-semibold tabular-nums hover:bg-[#36322E] hover:[--sq-stroke:var(--sq-css-ctl-hover,rgba(255,255,255,0.21))] active:scale-95 transition-all cursor-pointer disabled:opacity-40 flex items-center justify-center"
+                    className="h-[var(--btn-h,40px)] rounded-[var(--r-ctl,12px)] bg-[var(--chip)] [--sq-stroke:var(--sq-css-ctl)] text-[var(--ink)] t-btn font-semibold tabular-nums hover:bg-[var(--hover)] hover:[--sq-stroke:var(--sq-css-ctl-hover)] active:scale-95 transition-all cursor-pointer disabled:opacity-40 flex items-center justify-center"
                   >
                     {btn === 'C' ? t('fast_switch_pin_clear', language) : btn}
                   </button>
@@ -449,7 +449,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
         )}
 
         {/* Actions Footer */}
-        <div className="pt-[var(--s3,12px)] border-t border-white/[0.06] flex items-center justify-between gap-[var(--s3,12px)]">
+        <div className="pt-[var(--s3,12px)] border-t border-[var(--line)] flex items-center justify-between gap-[var(--s3,12px)]">
           {!isSessionLocked ? (
             <button
               type="button"
@@ -457,13 +457,13 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
                 safeClose();
                 onOpenOnboarding();
               }}
-              className="t-btn text-[var(--brand-on-dark,#FF8F63)] hover:underline flex items-center gap-[var(--s1,4px)] cursor-pointer"
+              className="t-btn text-[var(--brand-text)] hover:underline flex items-center gap-[var(--s1,4px)] cursor-pointer"
             >
               <Sparkles size={16} strokeWidth={1.5} />
               <span>{t('onboarding_title', language)}</span>
             </button>
           ) : (
-            <span className="t-cap text-[var(--text-dark-2,#A99E92)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_locked_footer_hint', language)}
             </span>
           )}
@@ -476,7 +476,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({
               logout();
               onClose();
             }}
-            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-[#2B2825] hover:bg-rose-950/50 text-white/85 hover:text-rose-400 t-btn flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
+            className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] hover:bg-rose-500/15 text-[var(--ink)] hover:text-[var(--atr-danger)] t-btn flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
           >
             <LogOut size={16} strokeWidth={1.5} />
             <span>{t('topbar_logout', language)}</span>

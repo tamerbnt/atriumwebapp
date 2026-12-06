@@ -214,7 +214,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
     <div className="sq-elev-card">
       <div
         data-sq="panel"
-        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+        className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
       >
         {/* Top bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
@@ -222,18 +222,18 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
             <div
               data-sq="tile"
               data-sq-border="none"
-              style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
               className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
             >
               <FileText size={20} strokeWidth={1.5} />
             </div>
             <div className="flex flex-col gap-0.5">
-              <h3 className="t-pod text-[var(--text-1)]">
+              <h3 className="t-pod text-[var(--ink)]">
                 {viewMode === 'templates'
                   ? L('Document Templates', 'Modèles de documents', 'نماذج المستندات')
                   : L('Default Templates Matrix', 'Modèles par défaut', 'النماذج الافتراضية')}
               </h3>
-              <p className="t-cap text-[var(--text-2)]">
+              <p className="t-cap text-[var(--muted)]">
                 {L(
                   'Customize branding, columns, legal identifiers, and tax rules for invoices, quotes, and sector printouts.',
                   'Personnalisez l’apparence, les mentions légales et les calculs de vos factures, devis et documents métier.',
@@ -273,7 +273,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] t-small text-[var(--text-1)]"
+              className="w-full h-9 px-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="all">{L('All Document Types', 'Tous les types', 'كل أنواع المستندات')}</option>
               {docTypeGroups.map((g) => (
@@ -287,7 +287,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
             <select
               value={scopeFilter}
               onChange={(e) => setScopeFilter(e.target.value as 'all' | 'custom_only' | 'vertical_only')}
-              className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] t-small text-[var(--text-1)]"
+              className="w-full h-9 px-3 rounded-[10px] bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="all">{L('All Scopes', 'Tous', 'الكل')}</option>
               <option value="vertical_only">{L('Sector Documents Only', 'Documents métier', 'مستندات النشاط')}</option>
@@ -305,7 +305,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 <div
                   key={group.docTypeKey}
                   data-sq="card"
-                  className="bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[14px] overflow-hidden"
+                  className="bg-[var(--card)] border border-[var(--line)] rounded-[14px] overflow-hidden"
                 >
                   <button
                     type="button"
@@ -315,18 +315,18 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                         [group.docTypeKey]: !prev[group.docTypeKey],
                       }))
                     }
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[#FAF7F3] dark:hover:bg-[#292624] transition-colors cursor-pointer"
+                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--hover)] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {isOpen ? (
-                        <ChevronDown size={15} className="text-[var(--text-2)] shrink-0" />
+                        <ChevronDown size={15} className="text-[var(--muted)] shrink-0" />
                       ) : (
-                        <ChevronRight size={15} className="text-[var(--text-2)] shrink-0" />
+                        <ChevronRight size={15} className="text-[var(--muted)] shrink-0" />
                       )}
-                      <span className="t-small font-semibold text-[var(--text-1)] truncate">
+                      <span className="t-small font-semibold text-[var(--ink)] truncate">
                         {group.label}
                       </span>
-                      <span className="t-cap text-[var(--text-3)] truncate">
+                      <span className="t-cap text-[var(--muted)] truncate">
                         {group.platformOnly
                           ? L('Platform template only', 'Modèle plateforme uniquement', 'نموذج المنصة فقط')
                           : L(
@@ -336,13 +336,13 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                             )}
                       </span>
                     </div>
-                    <span className="t-cap text-[var(--text-3)] uppercase shrink-0">
+                    <span className="t-cap text-[var(--muted)] uppercase shrink-0">
                       {group.paperFormat}
                     </span>
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-[var(--atr-divider)] divide-y divide-[var(--atr-divider)] bg-[#FAF7F3]/60 dark:bg-[#1C1A18]">
+                    <div className="border-t border-[var(--line)] divide-y divide-[var(--atr-divider)] bg-[var(--panel)]">
                       {group.templates.map((tpl) => {
                         const isActiveDefault = tpl.id === group.activeDefaultId;
                         return (
@@ -355,11 +355,11 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                                 className="w-2.5 h-2.5 rounded-full shrink-0"
                                 style={{ backgroundColor: tpl.accentColor || '#E8643F' }}
                               />
-                              <span className="t-small font-medium text-[var(--text-1)] truncate">
+                              <span className="t-small font-medium text-[var(--ink)] truncate">
                                 {tpl.name || group.label}
                               </span>
                               {isActiveDefault && (
-                                <span className="t-cap font-semibold text-emerald-700 dark:text-emerald-400">
+                                <span className="t-cap font-semibold text-[var(--ok-fg)]">
                                   · {L('Default', 'Par défaut', 'افتراضي')}
                                 </span>
                               )}
@@ -423,7 +423,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
           /* View 2: Modèles par défaut Assignment Matrix */
           <div
             data-sq="card"
-            className="bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[14px] divide-y divide-[var(--atr-divider)]"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[14px] divide-y divide-[var(--atr-divider)]"
           >
             {visibleGroups.map((group) => (
               <div
@@ -431,8 +431,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
               >
                 <div className="min-w-0">
-                  <p className="t-small font-semibold text-[var(--text-1)]">{group.label}</p>
-                  <p className="t-cap text-[var(--text-3)]">
+                  <p className="t-small font-semibold text-[var(--ink)]">{group.label}</p>
+                  <p className="t-cap text-[var(--muted)]">
                     {group.scope === 'all'
                       ? L('Core document', 'Document standard', 'مستند أساسي')
                       : `${L('Sector', 'Métier', 'النشاط')} · ${group.paperFormat.toUpperCase()}`}
@@ -450,7 +450,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                         message: group.label,
                       });
                     }}
-                    className="w-full h-9 px-3 rounded-[10px] bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)]"
+                    className="w-full h-9 px-3 rounded-[10px] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
                   >
                     {group.templates.map((tpl) => (
                       <option key={tpl.id} value={tpl.id}>
@@ -557,8 +557,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                         }
                         className={`px-2 py-1 rounded-[8px] t-cap font-medium border cursor-pointer ${
                           selected
-                            ? 'bg-[var(--brand-fill)] text-white border-[var(--brand-fill)]'
-                            : 'bg-[#FAF7F3] dark:bg-[#191716] text-[var(--text-2)] border-[var(--atr-divider)]'
+                            ? 'bg-[var(--pri)] text-[var(--on-pri)] border-[var(--pri)]'
+                            : 'bg-[var(--panel)] text-[var(--muted)] border-[var(--line)]'
                         }`}
                       >
                         {isAr ? opt.ar : isFr ? opt.fr : opt.en}
@@ -570,7 +570,7 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
 
               {/* Visible Table Columns */}
               <div className="flex flex-col gap-1.5">
-                <span className="t-cap text-[var(--text-2)] font-medium">
+                <span className="t-cap text-[var(--muted)] font-medium">
                   {L('Line Item Columns', 'Colonnes lignes document', 'أعمدة الجدول')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -592,8 +592,8 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                         }
                         className={`px-2 py-1 rounded-[8px] t-cap font-medium border cursor-pointer ${
                           selected
-                            ? 'bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900'
-                            : 'bg-[#FAF7F3] dark:bg-[#191716] text-[var(--text-2)] border-[var(--atr-divider)]'
+                            ? 'bg-[var(--hero)] text-[var(--hero-t)] border-[var(--hero)]'
+                            : 'bg-[var(--panel)] text-[var(--muted)] border-[var(--line)]'
                         }`}
                       >
                         {isAr ? COLUMN_LABELS[col].ar : isFr ? COLUMN_LABELS[col].fr : COLUMN_LABELS[col].en}
@@ -621,9 +621,9 @@ export const DocumentTemplatesStudioPod: React.FC<DocumentTemplatesStudioPodProp
                 ).map(([field, label]) => (
                   <div
                     key={field}
-                    className="flex items-center justify-between px-2.5 py-1.5 rounded-[10px] bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)]"
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-[10px] bg-[var(--panel)] border border-[var(--line)]"
                   >
-                    <span className="t-cap text-[var(--text-1)]">{label}</span>
+                    <span className="t-cap text-[var(--ink)]">{label}</span>
                     <LiveSwitch
                       checked={Boolean(editorTemplate[field])}
                       onCheckedChange={(val) =>

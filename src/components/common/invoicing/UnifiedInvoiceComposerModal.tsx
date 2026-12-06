@@ -278,11 +278,11 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         dir={isRtl ? 'rtl' : 'ltr'}
         data-sq="panel"
         data-sq-border="solid"
-        className="w-full bg-white dark:bg-[#22201E] text-black dark:text-white flex flex-col max-h-[92vh] overflow-hidden"
+        className="w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[92vh] overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] shrink-0">
           <div className="flex items-center gap-2.5">
-            <FileText size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <FileText size={18} className="text-[var(--brand-text)]" />
             <h2 className="t-card font-semibold">
               {editingDraft
                 ? `${isAr ? 'تعديل المسودة' : isEn ? 'Edit Draft' : 'Modifier Brouillon'} · ${editingDraft.draftNumber}`
@@ -293,7 +293,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                     : 'Nouvelle Pièce Commerciale Unifiée'}
             </h2>
             {!editingDraft && previewDocNumber && (
-              <span className="px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-xs tabular-nums text-black/75 dark:text-white/80">
+              <span className="px-2 py-0.5 rounded bg-[var(--chip)] font-mono text-xs tabular-nums text-[var(--ink)]">
                 {previewDocNumber}
               </span>
             )}
@@ -301,7 +301,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-black/60 dark:text-white/60 hover:text-black dark:hover:text-white cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -310,7 +310,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           <FiscalDateWarningBanner dateIso={docDate} />
           {taxContext.isZeroTva && taxContext.regimeBannerText && (
-            <div className="rounded-[12px] border border-sky-300/60 dark:border-sky-700/50 bg-sky-50/80 dark:bg-sky-950/30 px-3.5 py-2.5 t-cap text-sky-900 dark:text-sky-200">
+            <div className="rounded-[12px] border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 t-cap text-sky-900 dark:text-sky-200">
               {taxContext.regimeBannerText}
             </div>
           )}
@@ -386,7 +386,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
           </div>
 
           {currency !== 'DZD' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-500/20">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
               <LabelInput
                 label={isAr ? `سعر الصرف (${currency} → DZD)` : `Taux de change (${currency} → DZD)`}
                 type="number"
@@ -394,7 +394,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                 onChange={(v) => setFxRate(Math.max(0.0001, Number(v) || 1))}
               />
               <div className="flex flex-col justify-center t-cap tabular-nums">
-                <span className="text-black/60 dark:text-white/60">
+                <span className="text-[var(--muted)]">
                   {isAr ? 'المعادل بالدينار' : isEn ? 'DZD Equivalent' : 'Contre-valeur DZD'}
                 </span>
                 <span className="t-label font-semibold">
@@ -406,7 +406,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="t-small font-semibold uppercase tracking-wide text-black/65 dark:text-white/65">
+              <h3 className="t-small font-semibold uppercase tracking-wide text-[var(--muted)]">
                 {isAr ? 'البنود والخدمات' : isEn ? 'Line Items' : 'Lignes de facturation'}
               </h3>
               <AtriumButton
@@ -429,7 +429,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
               {items.map((line, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2 items-end p-3 rounded-xl bg-[#FAF7F4] dark:bg-[#191716] border border-black/[0.08] dark:border-white/[0.08]"
+                  className="grid grid-cols-12 gap-2 items-end p-3 rounded-xl bg-[var(--panel)] border border-[var(--line)]"
                 >
                   <div className="col-span-12 md:col-span-4">
                     <LabelInput
@@ -551,7 +551,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
               value={notesTop}
               onChange={setNotesTop}
             />
-            <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAF7F4] dark:bg-[#191716]">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--panel)]">
               <span className="t-small font-medium">
                 {isAr ? 'إدراج الختم والتوقيع عند الطباعة' : isEn ? 'Include stamp & signature' : 'Inclure cachet & signature'}
               </span>
@@ -559,26 +559,26 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#FAF7F4] dark:bg-[#191716] border border-black/[0.08] dark:border-white/[0.08] grid grid-cols-2 md:grid-cols-5 gap-3 tabular-nums t-cap">
+          <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--line)] grid grid-cols-2 md:grid-cols-5 gap-3 tabular-nums t-cap">
             <div>
-              <div className="text-black/55 dark:text-white/55">Total HT</div>
+              <div className="text-[var(--muted)]">Total HT</div>
               <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalHtFinalCentimes))}</div>
             </div>
             <div>
-              <div className="text-black/55 dark:text-white/55">TVA</div>
+              <div className="text-[var(--muted)]">TVA</div>
               <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalTvaCentimes))}</div>
             </div>
             <div>
-              <div className="text-black/55 dark:text-white/55">Timbre</div>
+              <div className="text-[var(--muted)]">Timbre</div>
               <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.timbreFiscalCentimes))}</div>
             </div>
             <div>
-              <div className="text-black/55 dark:text-white/55">Total TTC</div>
+              <div className="text-[var(--muted)]">Total TTC</div>
               <div className="t-label font-semibold">{formatMoney(centimesToDzd(totals.totalTtcCentimes))}</div>
             </div>
             <div>
-              <div className="text-black/55 dark:text-white/55">Net à Payer</div>
-              <div className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <div className="text-[var(--muted)]">Net à Payer</div>
+              <div className="t-label font-semibold text-[var(--brand-text)]">
                 {formatMoney(centimesToDzd(totals.netToPayCentimes))}
               </div>
             </div>

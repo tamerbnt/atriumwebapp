@@ -1042,7 +1042,7 @@ export function UniversalDataCollection<T>({
         actionsList.push({
           id: 'delete',
           label: storeLanguage === 'ar' ? 'حذف' : storeLanguage === 'fr' ? 'Supprimer' : 'Delete',
-          icon: <Trash2 className="w-4 h-4 text-[#c0283d]" strokeWidth={1.5} />,
+          icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
           onClick: () => onDelete(item),
         });
       }
@@ -1416,7 +1416,7 @@ export function UniversalDataCollection<T>({
               data-sq-border="solid"
               disabled={isLoadingMore}
               onClick={() => void handleLoadMore()}
-              className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] bg-[var(--atr-card)] border border-black/[0.07] dark:border-white/[0.1] hover:bg-[#FAF6F1] dark:hover:bg-white/[0.08] t-btn text-[var(--text-1)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--hover)] t-btn text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               {isLoadingMore
                 ? storeLanguage === 'ar'

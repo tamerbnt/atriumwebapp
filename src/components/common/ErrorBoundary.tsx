@@ -80,14 +80,13 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div
           dir={language === 'ar' ? 'rtl' : 'ltr'}
-          className="min-h-screen w-screen flex items-center justify-center bg-[#0E0D0C] text-white p-[var(--s6,24px)] font-sans"
+          className="min-h-screen w-screen flex items-center justify-center bg-[var(--app,#0E0D0C)] text-[var(--ink,#FFFFFF)] p-[var(--s6,24px)] font-sans"
         >
           <div className="max-w-md w-full sq-elev-pop">
             <div
               data-sq="panel"
               data-sq-border="solid"
-              data-surface="dark"
-              className="w-full bg-[#262422] [--sq-stroke:url(#sq-spec-dark-pop)] rounded-[var(--r-panel,28px)] p-[var(--s7,32px)] text-center flex flex-col items-center gap-[var(--s6,24px)]"
+              className="w-full bg-[var(--atr-pop,#262422)] [--sq-stroke:var(--sq-css-pop)] rounded-[var(--r-panel,28px)] p-[var(--s7,32px)] text-center flex flex-col items-center gap-[var(--s6,24px)]"
             >
               <div
                 data-sq="tile-lg"
@@ -98,10 +97,10 @@ export class ErrorBoundary extends Component<Props, State> {
               </div>
 
               <div className="flex flex-col gap-[var(--s2,8px)]">
-                <h2 className="t-dialog text-white">
+                <h2 className="t-dialog text-[var(--ink,#FFFFFF)]">
                   {t('recovery_console_title', language)}
                 </h2>
-                <p className="t-body text-white/75">
+                <p className="t-body text-[var(--muted,#A99E92)]">
                   {t('recovery_console_desc', language)}
                 </p>
               </div>
@@ -110,12 +109,12 @@ export class ErrorBoundary extends Component<Props, State> {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="w-full p-[var(--s3,12px)] bg-amber-500/10 rounded-[var(--r-card,16px)] text-left [--sq-stroke:rgba(245,158,11,0.35)] t-cap text-amber-200"
+                  className="w-full p-[var(--s3,12px)] bg-amber-500/10 rounded-[var(--r-card,16px)] text-left [--sq-stroke:rgba(245,158,11,0.35)] t-cap text-amber-600 dark:text-amber-200"
                 >
                   <div className="font-semibold">
                     {t('recovery_queue_preserved_title', language)}
                   </div>
-                  <div className="mt-1 tabular-nums text-amber-100/85">
+                  <div className="mt-1 tabular-nums opacity-85">
                     {t('recovery_queue_counts', language, {
                       pending: queueStatus.pendingCount,
                       quarantined: queueStatus.quarantinedCount,
@@ -128,7 +127,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="w-full p-[var(--s3,12px)] bg-[#1D1B19] rounded-[var(--r-card,16px)] text-left [--sq-stroke:var(--sq-stroke-obsidian)] t-cap tabular-nums text-white/90 max-h-32 overflow-y-auto"
+                  className="w-full p-[var(--s3,12px)] bg-[var(--card,#1D1B19)] rounded-[var(--r-card,16px)] text-left [--sq-stroke:var(--sq-css-card)] t-cap tabular-nums text-[var(--ink,#FFFFFF)] max-h-32 overflow-y-auto"
                 >
                   {this.state.error.message}
                 </div>

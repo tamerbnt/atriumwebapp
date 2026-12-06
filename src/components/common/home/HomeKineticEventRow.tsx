@@ -15,7 +15,7 @@ import type { HomeDailyEvent, HomeHistoriqueTone } from './homeTypes';
 
 const STATUS_BADGE_CLASSES: Record<HomeHistoriqueTone, string> = {
   positive:
-    'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+    'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   warning:
     'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
   danger:
@@ -23,7 +23,7 @@ const STATUS_BADGE_CLASSES: Record<HomeHistoriqueTone, string> = {
   info:
     'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
   neutral:
-    'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/80 dark:text-white/85',
+    'bg-[var(--chip)] text-[var(--ink)]',
 };
 
 export interface HomeKineticEventRowProps {
@@ -150,7 +150,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
         role="listitem"
         data-testid={`historique-row-${event.id}`}
         data-expanded={isExpanded ? 'true' : undefined}
-        className="group/hrow relative bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] transition-colors duration-150 overflow-hidden"
+        className="group/hrow relative bg-[var(--card)] hover:bg-[var(--hover)] transition-colors duration-150 overflow-hidden"
         data-sq="row"
         data-sq-border="solid"
       >
@@ -169,14 +169,14 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
             </span>
             <div className="min-w-0 flex-1 flex flex-col gap-[2px]">
               <div className="flex items-center gap-[var(--s2,8px)] min-w-0 flex-wrap">
-                <span className="t-label font-semibold text-[var(--text-1)] dark:text-white truncate">
+                <span className="t-label font-semibold text-[var(--ink)] truncate">
                   {event.title}
                 </span>
-                <span className="inline-flex items-center h-[var(--pill-h,22px)] px-[var(--pill-px,8px)] rounded-full t-small bg-[var(--atr-hl,rgba(212,82,47,0.1))] dark:bg-[#2E1E19] text-[var(--atr-acc-text,#ab391a)] dark:text-[var(--brand-on-dark)] whitespace-nowrap shrink-0">
+                <span className="inline-flex items-center h-[var(--pill-h,22px)] px-[var(--pill-px,8px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] whitespace-nowrap shrink-0">
                   {event.categoryBadge}
                 </span>
               </div>
-              <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate tabular-nums">
+              <p className="t-cap text-[var(--muted)] truncate tabular-nums">
                 {event.subtitle}
               </p>
             </div>
@@ -192,21 +192,21 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
             </span>
 
             <div className="text-end min-w-[78px] hidden md:block">
-              <div className="t-label font-semibold tabular-nums text-[var(--text-1)] dark:text-white whitespace-nowrap">
+              <div className="t-label font-semibold tabular-nums text-[var(--ink)] whitespace-nowrap">
                 {event.metricPrimary}
               </div>
               {event.metricSecondary && (
-                <div className="t-cap tabular-nums text-[var(--text-2)] dark:text-[var(--text-dark-2)] whitespace-nowrap">
+                <div className="t-cap tabular-nums text-[var(--muted)] whitespace-nowrap">
                   {event.metricSecondary}
                 </div>
               )}
             </div>
 
             <div className="hidden lg:flex flex-col items-end min-w-[74px]">
-              <span className="t-small font-medium tabular-nums text-[var(--text-1)] dark:text-white/90 whitespace-nowrap">
+              <span className="t-small font-medium tabular-nums text-[var(--ink)] whitespace-nowrap">
                 {event.timeLabel}
               </span>
-              <span className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate max-w-[110px]">
+              <span className="t-cap text-[var(--muted)] truncate max-w-[110px]">
                 {event.actorOrBranch}
               </span>
             </div>
@@ -233,7 +233,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                       className={`w-[30px] h-[30px] rounded-full flex items-center justify-center cursor-pointer transition-all duration-150 opacity-0 translate-x-2 rtl:-translate-x-2 group-hover/hrow:opacity-100 group-hover/hrow:translate-x-0 focus-visible:opacity-100 focus-visible:translate-x-0 motion-reduce:opacity-100 motion-reduce:translate-x-0 ${
                         act.isDanger
                           ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white'
-                          : 'bg-[#F5EDE4] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white hover:bg-[#d4522f] hover:text-white dark:hover:bg-[#FB923C] dark:hover:text-[#151413]'
+                          : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)]'
                       }`}
                     >
                       {act.icon}
@@ -252,7 +252,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
               }}
               aria-expanded={isExpanded}
               aria-label={event.title}
-              className="w-[32px] h-[32px] rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center text-[var(--text-1)] dark:text-white hover:bg-[#EADFD4] dark:hover:bg-white/[0.14] transition-colors cursor-pointer shrink-0"
+              className="w-[32px] h-[32px] rounded-full bg-[var(--chip)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
             >
               <ChevronDown
                 size={15}
@@ -273,7 +273,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                 ? { maxHeight: isExpanded ? '280px' : '0px', opacity: isExpanded ? 1 : 0 }
                 : undefined
             }
-            className="overflow-hidden border-t border-black/[0.04] dark:border-white/[0.055] bg-[#FBF8F5] dark:bg-[#191716]"
+            className="overflow-hidden border-t border-[var(--line)] bg-[var(--panel)]"
           >
             <div className="px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)] flex-1 min-w-0">
@@ -283,10 +283,10 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                   { label: event.timeLabel, value: event.metricSecondary || event.subtitle },
                 ]).map((col, cIdx) => (
                   <div key={`${event.id}-det-${cIdx}`} className="min-w-0">
-                    <div className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+                    <div className="t-cap text-[var(--muted)] truncate">
                       {col.label}
                     </div>
-                    <div className="t-label font-medium text-[var(--text-1)] dark:text-white truncate tabular-nums">
+                    <div className="t-label font-medium text-[var(--ink)] truncate tabular-nums">
                       {col.value || '—'}
                     </div>
                   </div>
@@ -295,7 +295,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
 
               <div className="flex items-center justify-between lg:justify-end gap-[var(--s3,12px)] shrink-0">
                 {event.notes && (
-                  <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] max-w-xs truncate">
+                  <p className="t-cap text-[var(--muted)] max-w-xs truncate">
                     {event.notes}
                   </p>
                 )}

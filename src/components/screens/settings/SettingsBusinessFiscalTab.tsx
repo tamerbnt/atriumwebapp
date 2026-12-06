@@ -512,27 +512,27 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       )}
 
       {activeSubTab === 'fiscal_closure' && (
-        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <FiscalCalendarClosurePod highlighted={highlighted === 'fiscal_closure'} />
         </React.Suspense>
       )}
       {activeSubTab === 'numbering' && (
-        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <DocumentNumberingPod />
         </React.Suspense>
       )}
       {activeSubTab === 'templates' && (
-        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <DocumentTemplatesStudioPod key="studio_templates" initialView="templates" />
         </React.Suspense>
       )}
       {activeSubTab === 'template_defaults' && (
-        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <DocumentTemplatesStudioPod key="studio_defaults" initialView="defaults" />
         </React.Suspense>
       )}
       {activeSubTab === 'attachments' && (
-        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <OrganizationAttachmentsPod />
         </React.Suspense>
       )}
@@ -548,8 +548,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       >
         <div
           data-sq="panel"
-          className={`bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-            highlighted === 'business_identity' ? 'ring-2 ring-[var(--brand-text)]' : ''
+          className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
+            highlighted === 'business_identity' ? 'ring-2 ring-[var(--pri)]' : ''
           }`}
         >
           <div
@@ -559,16 +559,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                 className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
               >
                 <Building2 size={20} strokeWidth={1.5} />
               </div>
               <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--text-1)]">
+                <h3 className="t-pod text-[var(--ink)]">
                   {L('Business Identity & Logo', 'Identité du Commerce & Logo', 'هوية المنشأة والشعار')}
                 </h3>
-                <p className="t-cap text-[var(--text-2)]">
+                <p className="t-cap text-[var(--muted)]">
                   {L(
                     'Displayed in the navigation shell, invoices, quittances, ordonnances, and receipts.',
                     'Affichée dans la barre latérale, le sélecteur, vos factures, quittances et tickets.',
@@ -586,7 +586,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] grid grid-cols-1 xl:grid-cols-12 gap-5"
+            className="p-[var(--card-pad,20px)] bg-[var(--card)] grid grid-cols-1 xl:grid-cols-12 gap-5"
           >
             {/* Left column: Dashed Logo Dropzone + Monogram + Inputs + Accent Swatches + Size */}
             <div className="xl:col-span-8 flex flex-col gap-[var(--s4,16px)]">
@@ -609,8 +609,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 }}
                 className={`rounded-2xl border-2 border-dashed p-3.5 sm:p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                   isDraggingLogo
-                    ? 'border-[var(--brand-fill)] bg-[#FDF4F0] dark:bg-[#2E201C]'
-                    : 'border-[rgba(23,19,15,0.16)] dark:border-white/15 bg-[#FAF7F3] dark:bg-[#191716]'
+                    ? 'border-[var(--pri)] bg-[var(--atr-hl)]'
+                    : 'border-[var(--dash)] bg-[var(--panel)]'
                 }`}
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -782,7 +782,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                         aria-label={isAr ? sw.labelAr : isFr ? sw.labelFr : sw.label}
                         className={`w-8 h-8 rounded-[10px] transition-transform cursor-pointer flex items-center justify-center ${
                           active
-                            ? 'scale-105 ring-2 ring-offset-2 ring-[#17130F] dark:ring-white dark:ring-offset-[#22201E]'
+                            ? 'scale-105 ring-2 ring-offset-2 ring-[var(--ink)] ring-offset-[var(--card)]'
                             : 'ring-1 ring-black/15 hover:scale-105'
                         }`}
                         style={{ backgroundColor: sw.hex, color: swText }}
@@ -803,7 +803,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                       setHexInput(next);
                     }}
                     onChange={(e) => commitAccentHex(e.target.value, true)}
-                    className="w-9 h-8 rounded-[8px] border border-[var(--atr-divider)] cursor-pointer bg-transparent p-0"
+                    className="w-9 h-8 rounded-[8px] border border-[var(--line)] cursor-pointer bg-transparent p-0"
                   />
 
                   <input
@@ -820,7 +820,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     onBlur={() => commitAccentHex(hexInput, true)}
                     maxLength={7}
                     aria-label="Document Accent Hex"
-                    className="w-24 px-2.5 py-1.5 rounded-[10px] border border-[var(--atr-divider)] bg-[#FAF7F3] dark:bg-[#191716] font-mono t-cap uppercase text-[var(--text-1)]"
+                    className="w-24 px-2.5 py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--panel)] font-mono t-cap uppercase text-[var(--ink)]"
                   />
                 </div>
 
@@ -904,16 +904,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             </div>
 
             {/* Right column: Identity Rules Summary */}
-            <div className="xl:col-span-4 rounded-2xl bg-[#FAF7F3] dark:bg-[#191716] border border-[var(--atr-divider)] p-4 flex flex-col justify-between gap-4">
+            <div className="xl:col-span-4 rounded-2xl bg-[var(--panel)] border border-[var(--line)] p-4 flex flex-col justify-between gap-4">
               <div className="flex flex-col gap-3">
-                <div className="t-cap font-bold tracking-[0.08em] uppercase text-[var(--text-2)]">
+                <div className="t-cap font-bold tracking-[0.08em] uppercase text-[var(--muted)]">
                   {L('Identity Rules', "Règles d'identité", 'قواعد الهوية')}
                 </div>
-                <ul className="m-0 p-0 list-none flex flex-col gap-2.5 t-cap text-[var(--text-2)] leading-relaxed">
+                <ul className="m-0 p-0 list-none flex flex-col gap-2.5 t-cap text-[var(--muted)] leading-relaxed">
                   <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
                     <span>
-                      <strong className="text-[var(--text-1)] font-semibold">
+                      <strong className="text-[var(--ink)] font-semibold">
                         {L('Atrium = the platform.', 'Atrium = la plateforme.', 'أتريوم = المنصة.')}
                       </strong>{' '}
                       {L(
@@ -924,9 +924,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
                     <span>
-                      <strong className="text-[var(--text-1)] font-semibold">
+                      <strong className="text-[var(--ink)] font-semibold">
                         {L('Business = top-left.', 'Le commerce = en haut à gauche.', 'المنشأة = أعلى اليسار.')}
                       </strong>{' '}
                       {L(
@@ -937,9 +937,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
                     <span>
-                      <strong className="text-[var(--text-1)] font-semibold">
+                      <strong className="text-[var(--ink)] font-semibold">
                         {L('Business accent', "L'accent du commerce", 'لون تمييز المنشأة')}
                       </strong>{' '}
                       {L(
@@ -950,9 +950,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
                     <span>
-                      <strong className="text-[var(--text-1)] font-semibold">
+                      <strong className="text-[var(--ink)] font-semibold">
                         {L('Verified contrast:', 'Contraste vérifié :', 'تباين مضمون:')}
                       </strong>{' '}
                       {L(
@@ -963,9 +963,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--brand-fill)] mt-1.5 shrink-0" />
+                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
                     <span>
-                      <strong className="text-[var(--text-1)] font-semibold">
+                      <strong className="text-[var(--ink)] font-semibold">
                         {L('Without a logo:', 'Sans logo :', 'بدون شعار:')}
                       </strong>{' '}
                       {L(
@@ -978,7 +978,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 </ul>
               </div>
 
-              <div className="rounded-xl bg-[#151413] text-white p-3 flex items-center gap-2.5">
+              <div className="rounded-xl bg-[var(--hero)] text-[var(--hero-t)] p-3 flex items-center gap-2.5 border border-[var(--hero-line)]">
                 <BusinessBrandTile
                   size="sm"
                   name={previewBrandName}
@@ -987,8 +987,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                   logoHasTransparency={logoHasTransparency}
                 />
                 <div className="min-w-0 flex flex-col">
-                  <span className="t-small font-semibold truncate text-white">{previewBrandName}</span>
-                  <span className="text-[11px] text-white/65 truncate">
+                  <span className="t-small font-semibold truncate text-[var(--hero-t)]">{previewBrandName}</span>
+                  <span className="text-[11px] text-[var(--hero-m)] truncate">
                     {L('Rail & switcher preview', 'Aperçu rail & sélecteur', 'معاينة الشريط الجانبي والعلوي')}
                   </span>
                 </div>
@@ -1001,7 +1001,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       {/* Card 1B: Default Branded Client Card Studio (Lazy-loaded 32 templates) */}
       <React.Suspense
         fallback={
-          <div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">
+          <div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">
             Chargement du studio cartes clients…
           </div>
         }
@@ -1019,8 +1019,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         <div ref={fiscalRef} className="sq-elev-card">
           <div
             data-sq="panel"
-            className={`bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-              highlighted === 'fiscal_profile' ? 'ring-2 ring-[var(--brand-text)]' : ''
+            className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
+              highlighted === 'fiscal_profile' ? 'ring-2 ring-[var(--pri)]' : ''
             }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
@@ -1028,16 +1028,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 <div
                   data-sq="tile"
                   data-sq-border="none"
-                  style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                  style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                   className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
                 >
                   <Receipt size={20} strokeWidth={1.5} />
                 </div>
                 <div className="flex flex-col gap-[var(--s1,4px)]">
-                  <h3 className="t-pod text-[var(--text-1)]">
+                  <h3 className="t-pod text-[var(--ink)]">
                     {L('Profile Type, Tax Regime & Legal Identifiers', 'Régime Fiscal & Identifiants Légaux', 'النظام الضريبي والمعرفات القانونية')}
                   </h3>
-                  <p className="t-cap text-[var(--text-2)]">
+                  <p className="t-cap text-[var(--muted)]">
                     {L(
                       'Applied automatically across billing, quotes, POS tickets, and printed headers.',
                       'Appliqués automatiquement aux devis, factures, caisses POS et entêtes de documents.',
@@ -1055,7 +1055,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
             <div
               data-sq="card"
-              className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
+              className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s4,16px)]"
             >
               {/* Type de profil & Régime fiscal */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]">
@@ -1191,7 +1191,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
+                <div className="flex items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--chip)] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
                   <div className="flex flex-col">
                     <span className="t-small font-medium text-[var(--text-1)]">
                       {L('Timbre Fiscal (Cash)', 'Timbre Fiscal (Espèces)', 'الطابع الجبائي (نقداً)')}
@@ -1344,8 +1344,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         <div ref={rulesRef} className="sq-elev-card">
           <div
             data-sq="panel"
-            className={`bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-              highlighted === 'category_rules' ? 'ring-2 ring-[var(--brand-text)]' : ''
+            className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
+              highlighted === 'category_rules' ? 'ring-2 ring-[var(--pri)]' : ''
             }`}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
@@ -1353,16 +1353,16 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 <div
                   data-sq="tile"
                   data-sq-border="none"
-                  style={{ backgroundColor: 'var(--color-accent-dim)', color: 'var(--brand-text)' }}
+                  style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
                   className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
                 >
                   <Sliders size={20} strokeWidth={1.5} />
                 </div>
                 <div className="flex flex-col gap-[var(--s1,4px)]">
-                  <h3 className="t-pod text-[var(--text-1)]">
+                  <h3 className="t-pod text-[var(--ink)]">
                     {L('Category Operational Parameters', 'Paramètres Métier Spécifiques', 'معايير التشغيل الخاصة بالفئة')}
                   </h3>
-                  <p className="t-cap text-[var(--text-2)]">
+                  <p className="t-cap text-[var(--muted)]">
                     {L(
                       'Calibrated exclusively for your active business category.',
                       'Options calibrées spécifiquement pour votre secteur d’activité.',
@@ -1380,7 +1380,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
             <div
               data-sq="card"
-              className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)] items-end"
+              className="p-[var(--card-pad,20px)] bg-[var(--card)] grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)] items-end"
             >
               {category === 'membership_session' && (
                 <>
@@ -1966,7 +1966,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             </div>
 
             {Object.keys(errors).length > 0 && (
-              <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] bg-rose-50 dark:bg-rose-950/30 [--sq-stroke:#fecdd3] dark:[--sq-stroke:#9f1239] flex items-center gap-[var(--s2,8px)] t-small text-rose-700 dark:text-rose-300" data-sq="ctl">
+              <div className="px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--atr-danger)]/10 [--sq-stroke:var(--atr-danger)] flex items-center gap-[var(--s2,8px)] t-small text-[var(--atr-danger)]" data-sq="ctl">
                 <AlertTriangle size={15} strokeWidth={1.5} className="shrink-0" />
                 <span>{Object.values(errors)[0]}</span>
               </div>

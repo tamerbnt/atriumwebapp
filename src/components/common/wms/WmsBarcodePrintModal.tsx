@@ -171,9 +171,9 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
           dir={isRtl ? 'rtl' : 'ltr'}
           data-sq="panel"
           data-sq-border="solid"
-          className={`w-full bg-white text-black flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:border-none ${printFormatClass}`}
+          className={`w-full bg-[var(--atr-pop)] text-[var(--ink)] flex flex-col max-h-[90vh] overflow-hidden print:max-h-none print:border-none print:bg-white print:text-black ${printFormatClass}`}
         >
-          <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-stone-900 text-white shrink-0 print:hidden">
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5 bg-[var(--hero)] text-[var(--hero-t)] border-b border-[var(--hero-line)] shrink-0 print:hidden">
             <div className="flex items-center gap-2 min-w-0">
               <Barcode size={18} />
               <span className="t-small font-semibold truncate">
@@ -222,14 +222,14 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={L('Close', 'Fermer', 'إغلاق')}
-                className="p-1.5 text-white/75 hover:text-white cursor-pointer"
+                className="p-1.5 text-[var(--hero-b)] hover:text-[var(--hero-t)] cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
           </div>
 
-          <div className="px-5 py-3 border-b border-stone-200 bg-stone-50 flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="px-5 py-3 border-b border-[var(--line)] bg-[var(--panel)] flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
@@ -255,13 +255,13 @@ export const WmsBarcodePrintModal: React.FC<WmsBarcodePrintModalProps> = ({
               <select
                 value={symbology}
                 onChange={(e) => setSymbology(e.target.value as AutoBarcodeFormat)}
-                className="px-2 py-1 text-xs border border-stone-300 rounded bg-white text-black"
+                className="px-2 py-1 text-xs border border-[var(--line)] rounded bg-[var(--card)] text-[var(--ink)]"
               >
                 <option value="auto">{L('Auto (EAN-13 / Code-128)', 'Auto (EAN-13 / Code-128)', 'تلقائي')}</option>
                 <option value="ean13">EAN-13 (GS1 613)</option>
                 <option value="code128">Code-128</option>
               </select>
-              <label className="flex items-center gap-1 text-xs text-stone-700 cursor-pointer">
+              <label className="flex items-center gap-1 text-xs text-[var(--muted)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeQr}

@@ -449,7 +449,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
             {
               id: 'convert',
               label: t('edu_btn_convert_student'),
-              icon: <UserCheck className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+              icon: <UserCheck className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
               onClick: () => setConversionLead(lead),
             },
           ]
@@ -457,7 +457,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />,
         onClick: () => {
           deleteEduAdmissionLead(lead.id);
           if (selectedLead?.id === lead.id) setSelectedLead(null);
@@ -480,13 +480,13 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="solid"
-              className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
+              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:var(--line)]"
             >
               {lead.studentName.charAt(0)}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate">{lead.studentName}</div>
-              <div className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-medium truncate">{lead.desiredCourseTitle}</div>
+              <div className="font-semibold text-[var(--ink)] truncate">{lead.studentName}</div>
+              <div className="t-small text-[var(--brand-text)] font-medium truncate">{lead.desiredCourseTitle}</div>
             </div>
           </div>
         ),
@@ -499,8 +499,8 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         renderCell: (lead) => {
           const b = resolveRecordBranch(lead, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--ink)]/80 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -513,13 +513,13 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         minWidth: '170px',
         renderCell: (lead) => (
           <div className="space-y-0.5 t-cap">
-            <div className="flex items-center gap-2 text-black/70 dark:text-white/75 tabular-nums t-cap">
-              <Phone size={12} className="text-black/55 dark:text-white/55 shrink-0" />
+            <div className="flex items-center gap-2 text-[var(--muted)] tabular-nums t-cap">
+              <Phone size={12} className="text-[var(--muted)] shrink-0" />
               <span>{lead.phone}</span>
             </div>
             {lead.email && (
-              <div className="flex items-center gap-2 text-black/55 dark:text-white/75 truncate t-cap">
-                <Mail size={12} className="text-black/55 dark:text-white/55 shrink-0" />
+              <div className="flex items-center gap-2 text-[var(--muted)] truncate t-cap">
+                <Mail size={12} className="text-[var(--muted)] shrink-0" />
                 <span className="truncate">{lead.email}</span>
               </div>
             )}
@@ -532,7 +532,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         width: '1.5*',
         minWidth: '130px',
         renderCell: (lead) => (
-          <span className="t-cap text-black/70 dark:text-white/75">
+          <span className="t-cap text-[var(--muted)]">
             {lead.guardianName || (isAr ? 'مترشح راشد' : 'Adult / Self')}
           </span>
         ),
@@ -543,9 +543,9 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         width: '1.3*',
         minWidth: '120px',
         renderCell: (lead) => (
-          <span className="t-cap text-black/70 dark:text-white/75">
+          <span className="t-cap text-[var(--muted)]">
             {lead.placementScore ? (
-              <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="px-2 py-1 rounded-full t-small font-semibold bg-[var(--atr-hl)] text-[var(--brand-text)]">
                 {lead.placementScore}
               </span>
             ) : (
@@ -583,7 +583,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                     e.stopPropagation();
                     setConversionLead(lead);
                   }}
-                  className="p-2 rounded-full bg-[var(--brand-fill,#C9461F)] text-white hover:opacity-90 shadow-2xs cursor-pointer"
+                  className="p-2 rounded-full bg-[var(--pri)] text-[var(--on-pri)] hover:opacity-90 shadow-2xs cursor-pointer"
                   title={t('edu_btn_convert_student')}
                 >
                   <UserCheck size={12} />
@@ -642,14 +642,14 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
       {/* Pipeline Summary Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-[10px] bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] grid place-items-center shrink-0">
+          <span className="w-8 h-8 rounded-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0">
             <ClipboardList size={16} />
           </span>
           <div>
-            <h3 className="t-small font-semibold text-black dark:text-white">
+            <h3 className="t-small font-semibold text-[var(--ink)]">
               {t('edu_admissions_title')}
             </h3>
-            <p className="t-cap text-black/55 dark:text-white/60">
+            <p className="t-cap text-[var(--muted)]">
               {isAr
                 ? `${totalLeads} ملفات · ${admittedCount} مقبول (${conversionRate}%)`
                 : isEn
@@ -673,11 +673,11 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="flex items-center justify-between p-3 px-4 bg-[#FCEEE8] dark:bg-[#22201E] [--sq-stroke:rgba(212,82,47,0.24)] dark:[--sq-stroke:rgba(255,143,99,0.22)] animate-in fade-in slide-in-from-top-2"
+          className="flex items-center justify-between p-3 px-4 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]/25 animate-in fade-in slide-in-from-top-2"
         >
           <div className="flex items-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#d4522f] animate-pulse" />
-            <span className="t-small font-semibold text-black dark:text-white">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--pri)] animate-pulse" />
+            <span className="t-small font-semibold text-[var(--ink)]">
               {selectedLeadIds.size}{' '}
               {isAr ? 'طلبات تسجيل محددة' : isEn ? 'leads selected' : 'dossiers sélectionnés'}
             </span>
@@ -686,7 +686,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedLeadIds(new Set<string>())}
-              className="px-3 py-2 t-small text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white font-medium cursor-pointer"
+              className="px-3 py-2 t-small text-[var(--muted)] hover:text-[var(--ink)] font-medium cursor-pointer"
             >
               {isAr ? 'إلغاء التحديد' : isEn ? 'Deselect' : 'Désélectionner'}
             </button>
@@ -876,11 +876,11 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                   key={stage.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="bg-[#F3EDE7]/65 dark:bg-[#191716] p-3 flex flex-col space-y-3 min-h-[420px]"
+                  className="bg-[var(--chip)]/75 p-3 flex flex-col space-y-3 min-h-[420px]"
                 >
                   <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
-                    <span className="t-small font-semibold text-black dark:text-white">{stage.title}</span>
-                    <span className="w-5 h-5 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75 t-small font-semibold flex items-center justify-center tabular-nums">
+                    <span className="t-small font-semibold text-[var(--ink)]">{stage.title}</span>
+                    <span className="w-5 h-5 rounded-full bg-[var(--hover)] text-[var(--muted)] t-small font-semibold flex items-center justify-center tabular-nums">
                       {leadsInStage.length}
                     </span>
                   </div>
@@ -890,7 +890,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                         <div
                           data-sq="ctl"
                           data-sq-border="solid"
-                          className="p-4 bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] transition-colors space-y-2 group"
+                          className="p-4 bg-[var(--card)] hover:bg-[var(--hover)] transition-colors space-y-2 group"
                         >
                           <button
                             type="button"
@@ -901,30 +901,30 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                             className="w-full text-left rtl:text-right cursor-pointer space-y-2"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="font-semibold text-black dark:text-white t-small group-hover:text-[var(--brand-text,#BF431F)] dark:group-hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors">
+                              <span className="font-semibold text-[var(--ink)] t-small group-hover:text-[var(--brand-text)] transition-colors">
                                 {lead.studentName}
                               </span>
                               {lead.placementScore && (
-                                <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                                <span className="px-2 py-1 rounded-full t-small font-semibold bg-[var(--atr-hl)] text-[var(--brand-text)] tabular-nums">
                                   Score: {lead.placementScore}
                                 </span>
                               )}
                             </div>
-                            <span className="t-small font-medium text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                            <span className="t-small font-medium text-[var(--brand-text)] block">
                               {lead.desiredCourseTitle}
                             </span>
-                            <div className="space-y-1 t-cap text-black/55 dark:text-white/75">
+                            <div className="space-y-1 t-cap text-[var(--muted)]">
                               <div className="flex items-center gap-2">
-                                <Phone size={11} className="text-black/55 dark:text-white/55" />
+                                <Phone size={11} className="text-[var(--muted)]" />
                                 <span>{lead.phone}</span>
                               </div>
                               {lead.guardianName && (
-                                <div className="t-cap text-black/55 dark:text-white/55">
+                                <div className="t-cap text-[var(--muted)]">
                                   {t('edu_guardian_prefix', { name: lead.guardianName })}
                                 </div>
                               )}
                               {lead.source && (
-                                <div className="t-cap text-black/55 dark:text-white/55">
+                                <div className="t-cap text-[var(--muted)]">
                                   Source: {lead.source}
                                 </div>
                               )}
@@ -937,7 +937,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                                 data-sq="ctl-sm"
                                 data-sq-border="none"
                                 onClick={() => setConversionLead(lead)}
-                                className="w-full py-2 px-2 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
+                                className="w-full py-2 px-2 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center gap-2 cursor-pointer hover:opacity-90"
                               >
                                 <UserCheck size={12} />
                                 <span>{t('edu_btn_convert_student')}</span>
@@ -953,7 +953,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                                     updateAdmissionStage(lead.id, stages[nextIndex].id);
                                   }
                                 }}
-                                className="w-full py-1 text-center t-small font-semibold text-black/70 dark:text-white/75 bg-neutral-100 dark:bg-[#2B2825] hover:bg-neutral-200 dark:hover:bg-[#332F2B] transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                                className="w-full py-1 text-center t-small font-semibold text-[var(--muted)] hover:text-[var(--ink)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors flex items-center justify-center gap-1 cursor-pointer"
                               >
                                 <span>Move Next</span>
                                 <ArrowRight size={11} className="rtl:rotate-180" />
@@ -1019,17 +1019,17 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         subtitle={activeLead ? `${activeLead.desiredCourseTitle} · ${activeLead.phone}` : ''}
         categoryLabel={activeLead?.source || (isAr ? 'مترشح' : 'Prospect')}
         avatarText={(activeLead?.studentName || 'LD').slice(0, 2).toUpperCase()}
-        avatarColor="#d4522f"
+        avatarColor="var(--pri)"
         branchName={
           activeLead ? resolveRecordBranch(activeLead, branchesById, currentBranch, language).name : undefined
         }
         statusLabel={activeLead ? stages.find((s) => s.id === activeLead.stage)?.title || activeLead.stage : undefined}
         statusClassName={
           activeLead?.stage === 'Enrolled'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeLead?.stage === 'Admitted'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+            : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
         }
         tabs={[
           { id: 'profile', label: isAr ? 'الملف' : isEn ? 'Profile' : 'Profil' },
@@ -1077,8 +1077,8 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
                         onClick={() => updateAdmissionStage(lead.id, st.id)}
                         className={`px-3 py-2 t-small font-semibold transition-colors cursor-pointer ${
                           lead.stage === st.id
-                            ? 'bg-[var(--brand-fill,#C9461F)] text-white [--sq-stroke:#d4522f]'
-                            : 'bg-[#F3EDE7] dark:bg-[#262422] text-black/80 dark:text-white/80 hover:[--sq-stroke:rgba(212,82,47,0.5)]'
+                            ? 'bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri)]'
+                            : 'bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)] hover:[--sq-stroke:var(--pri)]'
                         }`}
                       >
                         {st.title}
@@ -1184,24 +1184,24 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_lead_modal_title')}
               </h2>
               <button
                 type="button"
                 onClick={() => setConversionLead(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
             <div className="pt-4 space-y-4 t-cap">
-              <p className="text-black/70 dark:text-white/75">
+              <p className="text-[var(--muted)]">
                 You are about to register{' '}
-                <strong className="text-black dark:text-white">{retainedConversionLead.studentName}</strong> into the
+                <strong className="text-[var(--ink)]">{retainedConversionLead.studentName}</strong> into the
                 student CRM and create an active enrollment record.
               </p>
               <LabelSelect
@@ -1290,16 +1290,16 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {t('edu_btn_new_lead')}
             </h2>
             <button
               type="button"
               onClick={() => setIsAddLeadModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} />
             </button>

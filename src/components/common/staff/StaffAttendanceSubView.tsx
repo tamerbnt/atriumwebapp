@@ -189,12 +189,12 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
         );
       case 'vacation':
         return (
-          <span className="inline-flex items-center h-[var(--pill-h,24px)] gap-[var(--pill-gap,6px)] t-small font-semibold text-[var(--text-1)] dark:text-white/80 bg-[#F3EDE7] dark:bg-[#2B2825] px-[var(--pill-px,10px)] rounded-full">
+          <span className="inline-flex items-center h-[var(--pill-h,24px)] gap-[var(--pill-gap,6px)] t-small font-semibold text-[var(--ink)] bg-[var(--chip)] px-[var(--pill-px,10px)] rounded-full">
             {getStatusText(status)}
           </span>
         );
       default:
-        return <span className="text-[var(--text-2)] dark:text-white/60 t-small">—</span>;
+        return <span className="text-[var(--muted)] t-small">—</span>;
     }
   };
 
@@ -264,8 +264,8 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
         sortable: true,
         renderCell: (m) => (
           <div className="flex flex-col gap-[var(--title-cap-gap,2px)]">
-            <div className="t-label font-semibold text-[var(--text-1)] dark:text-white">{m.fullName}</div>
-            <div className="t-cap text-[var(--text-2)] dark:text-white/65">{m.role}</div>
+            <div className="t-label font-semibold text-[var(--ink)]">{m.fullName}</div>
+            <div className="t-cap text-[var(--muted)]">{m.role}</div>
           </div>
         ),
       },
@@ -273,7 +273,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
         key: 'role',
         header: isAr ? 'المنصب' : isEn ? 'Role' : 'Poste',
         sortable: true,
-        renderCell: (m) => <span className="t-body text-[var(--text-2)] dark:text-white/80">{m.role || '—'}</span>,
+        renderCell: (m) => <span className="t-body text-[var(--muted)]">{m.role || '—'}</span>,
       },
       {
         key: 'status',
@@ -286,7 +286,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
         header: isAr ? 'الساعات الأسبوعية' : isEn ? 'Weekly Hours' : 'Heures Hebdo',
         renderCell: (m) => {
           const { hours } = computeWeeklyHours(m.id);
-          return <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">{hours} h</span>;
+          return <span className="t-label font-semibold text-[var(--brand-text)] tabular-nums">{hours} h</span>;
         },
       },
     ],
@@ -370,7 +370,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
       {
         id: 'punch',
         label: isAr ? 'تسجيل حضور' : isEn ? 'Clock In' : 'Pointer',
-        icon: <Fingerprint className="w-4 h-4 text-[#096b40]" strokeWidth={1.5} />,
+        icon: <Fingerprint className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />,
         onClick: () => onPunchStaff(m.id),
       },
       {
@@ -405,24 +405,24 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
       <div className="sq-elev-card">
         <div
           data-sq="card"
-          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-white dark:bg-[#22201E]"
+          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--card-pad,20px)] card-opt bg-[var(--card)]"
         >
           <div className="flex items-center gap-[var(--s3,12px)]">
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="flex items-center gap-[var(--s1,4px)] bg-[#F3EDE7] dark:bg-[#191716] p-[var(--seg-l-pad,4px)] h-[var(--seg-l-h,40px)]"
+              className="flex items-center gap-[var(--s1,4px)] bg-[var(--chip)] p-[var(--seg-l-pad,4px)] h-[var(--seg-l-h,40px)]"
             >
               <button
                 type="button"
                 onClick={() => setCurrentWeekOffset((prev) => prev - 1)}
                 data-sq="thumb"
                 data-sq-border="none"
-                className="w-[var(--seg-thumb-h,32px)] h-[var(--seg-thumb-h,32px)] flex items-center justify-center hover:bg-white dark:hover:bg-[#2B2825] text-[var(--text-1)] dark:text-white/80 transition-colors cursor-pointer"
+                className="w-[var(--seg-thumb-h,32px)] h-[var(--seg-thumb-h,32px)] flex items-center justify-center hover:bg-[var(--card)] text-[var(--ink)] transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <span className="t-label font-semibold px-[var(--s2,8px)] text-[var(--text-1)] dark:text-white tabular-nums">
+              <span className="t-label font-semibold px-[var(--s2,8px)] text-[var(--ink)] tabular-nums">
                 {isAr ? 'أسبوع العمل' : isEn ? 'Week' : 'Semaine du'} {weekDays[0].labelFR} – {weekDays[5].labelFR}
               </span>
               <button
@@ -430,7 +430,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                 onClick={() => setCurrentWeekOffset((prev) => prev + 1)}
                 data-sq="thumb"
                 data-sq-border="none"
-                className="w-[var(--seg-thumb-h,32px)] h-[var(--seg-thumb-h,32px)] flex items-center justify-center hover:bg-white dark:hover:bg-[#2B2825] text-[var(--text-1)] dark:text-white/80 transition-colors cursor-pointer"
+                className="w-[var(--seg-thumb-h,32px)] h-[var(--seg-thumb-h,32px)] flex items-center justify-center hover:bg-[var(--card)] text-[var(--ink)] transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -439,7 +439,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCurrentWeekOffset(0)}
-                className="t-btn text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                className="t-btn text-[var(--brand-text)] hover:underline cursor-pointer"
               >
                 {isAr ? 'العودة لليوم' : isEn ? 'Current week' : 'Semaine actuelle'}
               </button>
@@ -451,7 +451,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
               variant="secondary"
               size="md"
               onClick={() => setIsManualModalOpen(true)}
-              icon={<Plus className="w-4 h-4 text-[var(--text-2)] dark:text-white/75" strokeWidth={1.5} />}
+              icon={<Plus className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />}
             >
               <span>{isAr ? 'تسجيل يدوي' : isEn ? 'Manual Log' : 'Saisie Manuelle'}</span>
             </AtriumButton>
@@ -473,40 +473,40 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'الحضور' : isEn ? 'Present' : 'Présents'}</p>
-            <p className="t-kpi-m mt-auto text-emerald-600 dark:text-emerald-400 tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
+            <p className="t-label text-[var(--muted)]">{isAr ? 'الحضور' : isEn ? 'Present' : 'Présents'}</p>
+            <p className="t-kpi-m mt-auto text-[var(--ok-fg)] tabular-nums flex items-baseline gap-[var(--num-unit-gap,6px)]">
               <span>{presentCount}</span>
-              <span className="t-unit text-[var(--text-2)] dark:text-white/65">/ {staffList.length}</span>
+              <span className="t-unit text-[var(--muted)]">/ {staffList.length}</span>
             </p>
           </div>
         </div>
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'التأخير' : isEn ? 'Late' : 'Retards'}</p>
+            <p className="t-label text-[var(--muted)]">{isAr ? 'التأخير' : isEn ? 'Late' : 'Retards'}</p>
             <p className="t-kpi-m mt-auto text-amber-600 dark:text-amber-400 tabular-nums">{lateCount}</p>
           </div>
         </div>
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'العطل' : isEn ? 'On Leave' : 'En Congé'}</p>
-            <p className="t-kpi-m mt-auto text-[var(--text-1)] dark:text-white tabular-nums">{onLeaveCount}</p>
+            <p className="t-label text-[var(--muted)]">{isAr ? 'العطل' : isEn ? 'On Leave' : 'En Congé'}</p>
+            <p className="t-kpi-m mt-auto text-[var(--ink)] tabular-nums">{onLeaveCount}</p>
           </div>
         </div>
         <div className="sq-elev-card">
           <div
             data-sq="card"
-            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-white dark:bg-[#22201E]"
+            className="p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col justify-between gap-[var(--kpi-gap,12px)] bg-[var(--card)]"
           >
-            <p className="t-label text-[var(--text-2)] dark:text-white/75">{isAr ? 'الالتزام' : isEn ? 'Rate' : 'Assiduité'}</p>
-            <p className="t-kpi-m mt-auto text-[var(--brand-accent,#D9532B)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+            <p className="t-label text-[var(--muted)]">{isAr ? 'الالتزام' : isEn ? 'Rate' : 'Assiduité'}</p>
+            <p className="t-kpi-m mt-auto text-[var(--brand-text)] tabular-nums">
               {Math.round((presentCount / Math.max(1, staffList.length)) * 100)}%
             </p>
           </div>
@@ -562,11 +562,11 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                 <div key={member.id} className="sq-elev-card">
                   <div
                     data-sq="panel"
-                    className="p-[var(--pod-pad,12px)] bg-white dark:bg-[#191716] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
+                    className="p-[var(--pod-pad,12px)] bg-[var(--panel)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
                   >
                     <div className="min-w-[180px] px-[var(--s1,4px)] flex flex-col gap-[var(--title-cap-gap,2px)]">
-                      <div className="t-label font-semibold text-[var(--text-1)] dark:text-white">{member.fullName}</div>
-                      <div className="t-cap text-[var(--text-2)] dark:text-white/65">{member.role}</div>
+                      <div className="t-label font-semibold text-[var(--ink)]">{member.fullName}</div>
+                      <div className="t-cap text-[var(--muted)]">{member.role}</div>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-[var(--s2,8px)] flex-1">
                       {weekDays.map((d) => {
@@ -577,9 +577,9 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                             type="button"
                             onClick={() => cycleDayStatus(member.id, d.dateStr)}
                             data-sq="card"
-                            className="p-[var(--s2,8px)] bg-[#FBF8F5] dark:bg-[#22201E] flex flex-col items-center gap-[var(--s1,4px)] cursor-pointer transition-colors"
+                            className="p-[var(--s2,8px)] bg-[var(--card)] hover:bg-[var(--hover)] flex flex-col items-center gap-[var(--s1,4px)] cursor-pointer transition-colors"
                           >
-                            <span className="t-small text-[var(--text-2)] dark:text-white/65">
+                            <span className="t-small text-[var(--muted)]">
                               {isAr ? d.labelAR : isEn ? d.labelEN : d.labelFR}
                             </span>
                             {renderStatusBadge(st)}
@@ -587,7 +587,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                         );
                       })}
                     </div>
-                    <div className="t-card text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums lg:text-right min-w-[60px] px-[var(--s1,4px)]">
+                    <div className="t-card text-[var(--brand-text)] tabular-nums lg:text-right min-w-[60px] px-[var(--s1,4px)]">
                       {hours} h
                     </div>
                   </div>
@@ -655,9 +655,9 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
                         type="button"
                         onClick={() => cycleDayStatus(m.id, d.dateStr)}
                         data-sq="card"
-                        className="w-full p-[var(--s3,12px)] bg-white dark:bg-[#22201E] hover:dark:bg-[#282523] flex items-center justify-between cursor-pointer transition-colors"
+                        className="w-full p-[var(--s3,12px)] bg-[var(--card)] hover:bg-[var(--hover)] flex items-center justify-between cursor-pointer transition-colors"
                       >
-                        <span className="t-label font-semibold text-[var(--text-1)] dark:text-white">
+                        <span className="t-label font-semibold text-[var(--ink)]">
                           {isAr ? d.labelAR : isEn ? d.labelEN : d.labelFR} ({d.dateStr})
                         </span>
                         {renderStatusBadge(st)}
@@ -681,17 +681,17 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="bg-white dark:bg-[#262422] w-full p-[var(--modal-pad,24px)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col gap-[var(--modal-gap,20px)]"
+          className="bg-[var(--atr-pop)] w-full p-[var(--modal-pad,24px)] [--sq-stroke:var(--sq-css-pop)] flex flex-col gap-[var(--modal-gap,20px)]"
         >
               <div className="flex items-center justify-between gap-[var(--s3,12px)] pb-[var(--s3,12px)] border-b border-[var(--atr-divider)]">
-                <h4 className="t-dialog text-[var(--text-1)] dark:text-white truncate">
+                <h4 className="t-dialog text-[var(--ink)] truncate">
                   {isAr ? 'تسجيل يدوي' : isEn ? 'Manual Log' : 'Pointage Manuel'}
                 </h4>
                 <button
                   type="button"
                   onClick={() => setIsManualModalOpen(false)}
                   aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--text-2)] hover:text-[var(--text-1)] dark:text-white/65 dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] transition-colors cursor-pointer shrink-0"
+                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" strokeWidth={1.5} />
                 </button>
@@ -710,7 +710,7 @@ export const StaffAttendanceSubView: React.FC<StaffAttendanceSubViewProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--s3,12px)] items-end">
                   <div className="flex flex-col gap-[var(--s1,4px)]">
-                    <label className="block t-small font-medium text-[var(--text-2)] dark:text-white/80">
+                    <label className="block t-small font-medium text-[var(--muted)]">
                       {isAr ? 'النوع' : isEn ? 'Type' : 'Type'}
                     </label>
                     <LiveSegmentedControl

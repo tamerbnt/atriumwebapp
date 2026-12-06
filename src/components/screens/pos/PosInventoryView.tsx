@@ -454,21 +454,21 @@ export const PosInventoryView: React.FC = () => {
               height={40}
               corner={12}
             />
-            <label className="flex items-center gap-2 pt-5 t-small font-semibold text-black dark:text-white cursor-pointer">
+            <label className="flex items-center gap-2 pt-5 t-small font-semibold text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={formIsWeighted}
                 onChange={(e) => setFormIsWeighted(e.target.checked)}
-                className="w-4 h-4 accent-[#BF431F]"
+                className="w-4 h-4 accent-[var(--pri)]"
               />
               <span>{L('Sold by Weight', 'Vente au poids (kg)', 'يباع بالوزن (كغ)')}</span>
             </label>
           </div>
 
           {/* Variants Editor */}
-          <div className="p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#191716] space-y-2">
+          <div className="p-3 rounded-xl bg-[var(--chip)] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="t-cap font-semibold text-black/75 dark:text-white/80">
+              <span className="t-cap font-semibold text-[var(--ink)]/80">
                 {L('Variants (Sizes / Colors)', 'Variantes (Tailles / Formats)', 'المتغيرات (أحجام / نكهات)')}
               </span>
               <button
@@ -486,7 +486,7 @@ export const PosInventoryView: React.FC = () => {
                     },
                   ])
                 }
-                className="t-cap font-semibold text-[var(--brand-text,#BF431F)] cursor-pointer hover:underline"
+                className="t-cap font-semibold text-[var(--brand-text)] cursor-pointer hover:underline"
               >
                 + {L('Add Variant', 'Ajouter variante', 'إضافة متغير')}
               </button>
@@ -502,7 +502,7 @@ export const PosInventoryView: React.FC = () => {
                     )
                   }
                   placeholder="Label"
-                  className="col-span-5 h-8 px-2 rounded bg-white dark:bg-[#2B2825] t-cap"
+                  className="col-span-5 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap"
                 />
                 <input
                   type="number"
@@ -515,7 +515,7 @@ export const PosInventoryView: React.FC = () => {
                     )
                   }
                   placeholder="DA"
-                  className="col-span-3 h-8 px-2 rounded bg-white dark:bg-[#2B2825] t-cap tabular-nums"
+                  className="col-span-3 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap tabular-nums"
                 />
                 <input
                   type="number"
@@ -530,7 +530,7 @@ export const PosInventoryView: React.FC = () => {
                     )
                   }
                   placeholder="Qty"
-                  className="col-span-3 h-8 px-2 rounded bg-white dark:bg-[#2B2825] t-cap tabular-nums"
+                  className="col-span-3 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap tabular-nums"
                 />
                 <button
                   type="button"
@@ -544,9 +544,9 @@ export const PosInventoryView: React.FC = () => {
           </div>
 
           {/* Recipe BOM Editor */}
-          <div className="p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#191716] space-y-2">
+          <div className="p-3 rounded-xl bg-[var(--chip)] space-y-2">
             <div className="flex items-center justify-between">
-              <span className="t-cap font-semibold text-black/75 dark:text-white/80">
+              <span className="t-cap font-semibold text-[var(--ink)]/80">
                 {L('Recipe / BOM Ingredients', 'Recette / Fiche Technique (BOM)', 'مكونات الوصفة (BOM)')}
               </span>
               {products.length > 0 && (
@@ -566,7 +566,7 @@ export const PosInventoryView: React.FC = () => {
                       },
                     ]);
                   }}
-                  className="t-cap font-semibold text-[var(--brand-text,#BF431F)] cursor-pointer hover:underline"
+                  className="t-cap font-semibold text-[var(--brand-text)] cursor-pointer hover:underline"
                 >
                   + {L('Add Ingredient', 'Ajouter ingrédient', 'إضافة مكون')}
                 </button>
@@ -592,7 +592,7 @@ export const PosInventoryView: React.FC = () => {
                       )
                     );
                   }}
-                  className="col-span-7 h-8 px-2 rounded bg-white dark:bg-[#2B2825] t-cap"
+                  className="col-span-7 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap"
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -614,7 +614,7 @@ export const PosInventoryView: React.FC = () => {
                       )
                     )
                   }
-                  className="col-span-4 h-8 px-2 rounded bg-white dark:bg-[#2B2825] t-cap tabular-nums"
+                  className="col-span-4 h-8 px-2 rounded bg-[var(--card)] text-[var(--ink)] t-cap tabular-nums"
                 />
                 <button
                   type="button"

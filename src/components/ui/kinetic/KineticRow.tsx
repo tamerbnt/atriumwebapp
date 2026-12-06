@@ -77,21 +77,21 @@ export const KINETIC_STATUS_PILLS: Record<KineticStatusVariant, string> = {
   warning:
     'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
   active:
-    'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+    'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   info:
     'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
   neutral:
-    'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/80 dark:text-white/85',
+    'bg-[var(--chip)] text-[var(--ink)]',
 };
 
-const AVATAR_PALETTE = ['#D946EF', '#2563EB', '#d4522f', '#10B981', '#06B6D4', '#8B5CF6'];
+const AVATAR_PALETTE = ['#D946EF', '#2563EB', 'var(--pri)', '#10B981', '#06B6D4', '#8B5CF6'];
 
 export function computeInitialsColor(text?: string): string {
-  if (!text) return '#d4522f';
+  if (!text) return 'var(--pri)';
   const ch = text.trim()[0]?.toLowerCase() || '';
   if (ch === 'a' || ch === 'm') return '#D946EF';
   if (ch === 's' || ch === 'c' || ch === 'b') return '#2563EB';
-  if (ch === 'y' || ch === 'f' || ch === 'l') return '#d4522f';
+  if (ch === 'y' || ch === 'f' || ch === 'l') return 'var(--pri)';
   if (ch === 'n' || ch === 'k' || ch === 'h') return '#10B981';
   if (ch === 'r' || ch === 't' || ch === 'd') return '#06B6D4';
   const code = ch.charCodeAt(0) || 0;
@@ -258,10 +258,10 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
         data-sq-stroke-w={isSelected && !isOpen ? '1.5' : undefined}
         className={`slab ${
           isOpen
-            ? '!bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:!bg-[#2A1D18] [--sq-stroke:var(--atr-acc,#d4522f)]'
+            ? '!bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
             : isSelected
-            ? 'bg-white dark:bg-[#22201E] [--sq-stroke:var(--atr-acc,#d4522f)]'
-            : 'bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-css-row)]'
+            ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
+            : 'bg-[var(--card)] [--sq-stroke:var(--sq-css-row)]'
         }`}
       />
 
@@ -299,13 +299,13 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           }}
           className={`cb c-cb relative w-[var(--check,20px)] h-[var(--check,20px)] grid place-items-center p-0 cursor-pointer ${
             isSelected
-              ? 'bg-[var(--atr-acc,#d4522f)] [--sq-stroke:var(--atr-acc,#d4522f)] text-white'
-              : 'bg-white dark:bg-[#2B2825] [--sq-stroke:rgba(23,19,15,0.12)] dark:[--sq-stroke:rgba(255,255,255,0.16)] hover:[--sq-stroke:var(--atr-acc,#d4522f)] text-transparent'
+              ? 'bg-[var(--pri)] [--sq-stroke:var(--pri)] text-[var(--on-pri)]'
+              : 'bg-[var(--card)] [--sq-stroke:var(--line)] hover:[--sq-stroke:var(--pri)] text-transparent'
           }`}
         >
           <Check
             className={`w-3.5 h-3.5 stroke-[2.5] transition-opacity duration-120 ${
-              isSelected ? 'opacity-100 text-white' : 'opacity-0'
+              isSelected ? 'opacity-100 text-[var(--on-pri)]' : 'opacity-0'
             }`}
           />
         </button>
@@ -316,8 +316,8 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
         ) : (
           <span className="who c-who flex items-center gap-[var(--av-to-text,12px)] min-w-0 text-left rtl:text-right">
             <span
-              className="av w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full grid place-items-center text-white t-label font-semibold shrink-0 select-none"
-              style={{ backgroundColor: avatarBg }}
+              className="av w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full grid place-items-center t-label font-semibold shrink-0 select-none"
+              style={{ backgroundColor: avatarBg, color: avatarBg === 'var(--pri)' ? 'var(--on-pri)' : '#FFFFFF' }}
               aria-hidden="true"
             >
               {initials}
@@ -331,7 +331,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
                     e.stopPropagation();
                     onOpenDetails?.(rowIdStr, e.currentTarget);
                   }}
-                  className="nm border-0 bg-transparent p-0 text-left rtl:text-right t-label font-bold text-[var(--text-1)] dark:text-white hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] truncate cursor-pointer"
+                  className="nm border-0 bg-transparent p-0 text-left rtl:text-right t-label font-bold text-[var(--ink)] hover:text-[var(--brand-text)] truncate cursor-pointer"
                 >
                   {row.title}
                 </button>
@@ -359,7 +359,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           ) : (
             <span
               title={row.categoryLabel}
-              className="pill inline-flex items-center h-[var(--pill-h,24px)] max-w-full px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2E1E19] text-[var(--atr-acc-text,#ab391a)] dark:text-[var(--brand-on-dark)] truncate"
+              className="pill inline-flex items-center h-[var(--pill-h,24px)] max-w-full px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)] truncate"
             >
               {row.categoryLabel}
             </span>
@@ -385,11 +385,11 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           <div className="dt c-dt min-w-0">{row.metricNode}</div>
         ) : (
           <span className="dt c-dt flex flex-col gap-[var(--name-sub-gap,2px)] min-w-0">
-            <b className="t-label font-semibold tabular-nums text-[var(--text-1)] dark:text-white truncate">
+            <b className="t-label font-semibold tabular-nums text-[var(--ink)] truncate">
               {row.metricPrimary}
             </b>
             {row.metricSecondary && (
-              <small className="t-cap tabular-nums text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+              <small className="t-cap tabular-nums text-[var(--muted)] truncate">
                 {row.metricSecondary}
               </small>
             )}
@@ -402,7 +402,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
         ) : (
           <span
             title={row.branchName || '—'}
-            className="br c-sd inline-flex items-center gap-[var(--s2,8px)] min-w-0 max-w-full t-label text-[var(--text-1)] dark:text-white truncate"
+            className="br c-sd inline-flex items-center gap-[var(--s2,8px)] min-w-0 max-w-full t-label text-[var(--ink)] truncate"
           >
             <span className="inline-block w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-[var(--brand-fill)] shrink-0" />
             <span className="truncate">{row.branchName || '—'}</span>
@@ -428,7 +428,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
         ref={rbRef}
         type="button"
         data-no-liquid="true"
-        className="rb border-0 bg-[var(--atr-bg,#F3EDE7)] dark:bg-[#2B2825] text-[var(--atr-ink,#000000)] dark:text-white cursor-pointer"
+        className="rb border-0 bg-[var(--chip)] text-[var(--ink)] cursor-pointer"
         aria-expanded={isExpanded}
         aria-label={`Aperçu rapide de ${row.title}`}
         onClick={(e) => {

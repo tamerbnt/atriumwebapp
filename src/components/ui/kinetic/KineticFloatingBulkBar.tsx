@@ -102,14 +102,14 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
       role="toolbar"
       aria-label={language === 'ar' ? 'إجراءات جماعية' : language === 'fr' ? 'Actions groupées' : 'Bulk actions'}
       aria-hidden={selectedCount === 0}
-      className={`bar fixed left-1/2 top-[var(--inset,12px)] flex items-center gap-[var(--s2,8px)] h-14 max-w-[calc(100vw-24px)] overflow-x-auto pl-[var(--s5,20px)] pr-[var(--s2,8px)] rounded-full bg-[#262422] text-[#F4EDE6] z-[45] shadow-[0_12px_32px_rgba(27,25,23,0.3)] select-none ${className}`}
+      className={`bar fixed left-1/2 top-[var(--inset,12px)] flex items-center gap-[var(--s2,8px)] h-14 max-w-[calc(100vw-24px)] overflow-x-auto pl-[var(--s5,20px)] pr-[var(--s2,8px)] rounded-full bg-[var(--hero)] text-[var(--hero-t)] z-[45] shadow-[0_12px_32px_rgba(27,25,23,0.3)] select-none ${className}`}
       style={{
         visibility: selectedCount > 0 ? 'visible' : 'hidden',
         pointerEvents: selectedCount > 0 ? 'auto' : 'none',
         opacity: selectedCount > 0 ? 1 : 0,
       }}
     >
-      <b className="t-label font-semibold tabular-nums pr-[var(--s2,8px)] whitespace-nowrap text-white">
+      <b className="t-label font-semibold tabular-nums pr-[var(--s2,8px)] whitespace-nowrap text-[var(--hero-t)]">
         {selectedLabel}
       </b>
 
@@ -122,14 +122,14 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
           title={act.tooltip || act.label}
           tabIndex={selectedCount > 0 ? 0 : -1}
           onClick={act.onClick}
-          className={`h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full text-[#F4EDE6] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed ${
             act.disabled
-              ? 'bg-[#F4EDE6]/10 cursor-not-allowed'
+              ? 'bg-[var(--hero-line)] text-[var(--hero-m)] cursor-not-allowed'
               : act.tone === 'danger'
-              ? 'bg-[#F4EDE6]/12 hover:bg-[var(--brand-fill)] hover:text-white cursor-pointer'
+              ? 'bg-[var(--hero-line)] text-[var(--hero-t)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] cursor-pointer'
               : act.tone === 'accent'
-              ? 'bg-[var(--brand-fill)] hover:bg-[var(--brand-accent)] text-white cursor-pointer'
-              : 'bg-[#F4EDE6]/12 hover:bg-[#F4EDE6]/25 cursor-pointer'
+              ? 'bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] cursor-pointer'
+              : 'bg-[var(--hero-line)] text-[var(--hero-t)] hover:bg-white/20 cursor-pointer'
           }`}
         >
           {act.icon}
@@ -143,7 +143,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
           data-no-liquid="true"
           tabIndex={selectedCount > 0 ? 0 : -1}
           onClick={onExport}
-          className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full bg-[#F4EDE6]/12 hover:bg-[#F4EDE6]/25 text-[#F4EDE6] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors cursor-pointer whitespace-nowrap"
+          className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full bg-[var(--hero-line)] hover:bg-white/20 text-[var(--hero-t)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors cursor-pointer whitespace-nowrap"
         >
           <Download className="w-4 h-4" strokeWidth={1.5} />
           <span>{language === 'ar' ? 'تصدير' : language === 'fr' ? 'Exporter' : 'Export'}</span>
@@ -156,7 +156,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
           data-no-liquid="true"
           tabIndex={selectedCount > 0 ? 0 : -1}
           onClick={onDelete}
-          className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full bg-[#F4EDE6]/12 hover:bg-[var(--brand-fill)] text-[#F4EDE6] hover:text-white flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors cursor-pointer whitespace-nowrap"
+          className="h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] border-0 rounded-full bg-[var(--hero-line)] hover:bg-[var(--pri)] text-[var(--hero-t)] hover:text-[var(--on-pri)] flex items-center gap-[var(--btn-icon-gap,8px)] t-btn transition-colors cursor-pointer whitespace-nowrap"
         >
           <Trash2 className="w-4 h-4" strokeWidth={1.5} />
           <span>{language === 'ar' ? 'حذف' : language === 'fr' ? 'Supprimer' : 'Delete'}</span>
@@ -169,7 +169,7 @@ export const KineticFloatingBulkBar: React.FC<KineticFloatingBulkBarProps> = ({
         tabIndex={selectedCount > 0 ? 0 : -1}
         onClick={onClear}
         aria-label={language === 'ar' ? 'مسح التحديد' : language === 'fr' ? 'Effacer la sélection' : 'Clear selection'}
-        className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] p-0 border-0 rounded-full bg-[#F4EDE6]/12 hover:bg-[#F4EDE6]/25 text-[#F4EDE6] grid place-items-center transition-colors cursor-pointer shrink-0"
+        className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] p-0 border-0 rounded-full bg-[var(--hero-line)] hover:bg-white/20 text-[var(--hero-t)] grid place-items-center transition-colors cursor-pointer shrink-0"
       >
         <X className="w-4 h-4" strokeWidth={1.5} />
       </button>

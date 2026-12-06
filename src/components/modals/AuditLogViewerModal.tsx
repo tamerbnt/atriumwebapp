@@ -163,8 +163,8 @@ export const AuditLogViewerModal: React.FC<AuditLogViewerModalProps> = ({ isOpen
         {error && (
           <div
             data-sq="card"
-            style={{ '--sq-stroke': '#FDA4AF' } as React.CSSProperties}
-            className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/30 flex items-center justify-between gap-[var(--s3,12px)] t-cap text-rose-700 dark:text-rose-300"
+            style={{ '--sq-stroke': 'var(--atr-danger)' } as React.CSSProperties}
+            className="p-[var(--s3,12px)] bg-rose-500/10 flex items-center justify-between gap-[var(--s3,12px)] t-cap text-[var(--atr-danger)]"
           >
             <span>{error}</span>
             <AtriumButton

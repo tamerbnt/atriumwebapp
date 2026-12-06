@@ -205,7 +205,7 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
         </div>
 
         <div className="flex flex-col gap-[var(--s1,4px)]">
-          <label className="t-small font-medium text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
+          <label className="t-small font-medium text-[var(--muted)]">
             {isAr ? 'نطاق الإقامة' : isEn ? 'Party Location' : 'Domicile'}
           </label>
           <LiveSegmentedControl
@@ -243,13 +243,13 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
         {preview && (
           <div
             data-sq="panel"
-            className="p-[var(--pod-pad,12px)] bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-[var(--card-gap,12px)]"
+            className="p-[var(--pod-pad,12px)] bg-[var(--pod)] flex flex-col gap-[var(--card-gap,12px)]"
           >
             <div className="flex items-center justify-between px-[var(--s1,4px)] pt-[var(--s1,4px)]">
-              <span className="t-small font-semibold text-[var(--text-1,#17130F)] dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'الأجل المحسوب' : isEn ? 'Calculated Limit' : 'Calcul Automatique'}
               </span>
-              <span className="t-small tabular-nums h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold">
+              <span className="t-small tabular-nums h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] inline-flex items-center rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold">
                 {preview.baseDays + preview.distanceExtensionDays} {isAr ? 'يوم' : isEn ? 'days' : 'jours'}
               </span>
             </div>
@@ -257,24 +257,24 @@ export const CpcaDeadlineModal: React.FC<CpcaDeadlineModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--s2,8px)]">
               <div
                 data-sq="card"
-                className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+                className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
               >
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'المدة الأساسية' : isEn ? 'Base Days' : 'Délai Base'}</span>
-                <span className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white tabular-nums">{preview.baseDays} j</span>
+                <span className="t-cap text-[var(--muted)]">{isAr ? 'المدة الأساسية' : isEn ? 'Base Days' : 'Délai Base'}</span>
+                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">{preview.baseDays} j</span>
               </div>
               <div
                 data-sq="card"
-                className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s1,4px)]"
+                className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
               >
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'تمديد المسافة' : isEn ? 'Extra Days' : 'Distance'}</span>
-                <span className="t-label font-semibold text-[var(--text-1,#17130F)] dark:text-white tabular-nums">+{preview.distanceExtensionDays} j</span>
+                <span className="t-cap text-[var(--muted)]">{isAr ? 'تمديد المسافة' : isEn ? 'Extra Days' : 'Distance'}</span>
+                <span className="t-label font-semibold text-[var(--ink)] tabular-nums">+{preview.distanceExtensionDays} j</span>
               </div>
               <div
                 data-sq="card"
-                className="p-[var(--s3,12px)] bg-white dark:bg-[#22201E] col-span-2 flex flex-col gap-[var(--s1,4px)]"
+                className="p-[var(--s3,12px)] bg-[var(--card)] col-span-2 flex flex-col gap-[var(--s1,4px)]"
               >
-                <span className="t-cap text-[var(--text-3,#766C62)] dark:text-[var(--text-dark-2,#A99E92)]">{isAr ? 'تاريخ الانتهاء' : isEn ? 'Final Due' : 'Expiration Finale'}</span>
-                <span className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                <span className="t-cap text-[var(--muted)]">{isAr ? 'تاريخ الانتهاء' : isEn ? 'Final Due' : 'Expiration Finale'}</span>
+                <span className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
                   {new Date(preview.terminalExpiryDate).toLocaleDateString('fr-DZ', {
                     weekday: 'short',
                     year: 'numeric',

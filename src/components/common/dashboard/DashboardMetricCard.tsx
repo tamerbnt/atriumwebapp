@@ -35,9 +35,9 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
     badgeVariant;
 
   const badgeColors: Record<string, string> = {
-    green: 'bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400',
+    green: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
     amber: 'bg-amber-50/90 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400',
-    neutral: 'bg-[#F3EDE7] dark:bg-white/10 text-black/75 dark:text-white/80',
+    neutral: 'bg-[var(--chip)] text-[var(--ink)]',
     red: 'bg-red-50/90 dark:bg-red-950/40 text-red-700 dark:text-red-400',
   };
 
@@ -50,11 +50,11 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
       title={tooltip}
       data-sq="card"
       data-sq-border="solid"
-      className={`relative sq-elev-card bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col gap-[var(--s3,12px)] ${className}`}
+      className={`relative sq-elev-card bg-[var(--card)] p-[var(--card-pad,20px)] card-opt min-h-[var(--kpi-min-h,168px)] flex flex-col gap-[var(--s3,12px)] ${className}`}
     >
       <div className="flex flex-col gap-[var(--s2,8px)]">
         <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-          <span className="t-small text-[var(--text-2)] block truncate">
+          <span className="t-small text-[var(--muted)] block truncate">
             {label}
           </span>
           {trend && (
@@ -63,8 +63,8 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
                 trendDirection === 'down'
                   ? 'text-red-700 dark:text-red-400'
                   : trendDirection === 'neutral'
-                  ? 'text-[var(--text-2)]'
-                  : 'text-emerald-700 dark:text-emerald-400'
+                  ? 'text-[var(--muted)]'
+                  : 'text-[var(--ok-fg)]'
               }`}
             >
               {trend}
@@ -83,12 +83,12 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
       </div>
 
       <div className="flex items-baseline gap-[var(--num-unit-gap,6px)] mt-auto">
-        <span className="t-kpi-m text-[var(--text-1)] rtl:[font-family:var(--font-ui)] rtl:font-semibold rtl:text-2xl">
+        <span className="t-kpi-m text-[var(--ink)] rtl:[font-family:var(--font-ui)] rtl:font-semibold rtl:text-2xl">
           {value}
         </span>
       </div>
       {displaySubtext && (
-        <span className="t-cap text-[var(--text-2)] tabular-nums block">
+        <span className="t-cap text-[var(--muted)] tabular-nums block">
           {displaySubtext}
         </span>
       )}

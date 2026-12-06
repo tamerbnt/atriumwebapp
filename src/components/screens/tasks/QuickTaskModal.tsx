@@ -430,7 +430,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-2"
+          className="p-3 bg-[var(--chip)] flex flex-col gap-2"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="t-cap font-semibold text-[var(--text-2)] flex items-center gap-1.5">
@@ -493,19 +493,19 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-2.5"
+            className="p-3 bg-[var(--chip)] flex flex-col gap-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Users size={14} className="text-[var(--brand-text)]" />
-                <span className="t-small font-semibold text-[var(--text-1)] dark:text-white">
+                <span className="t-small font-semibold text-[var(--ink)]">
                   {L(
                     'Assign Staff Members (One or Many)',
                     'Assigner un ou plusieurs membres',
                     'إسناد لموظف واحد أو أكثر'
                   )}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--brand-fill)]/12 text-[var(--brand-text)] t-cap font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap font-bold tabular-nums">
                   {selectedStaffIds.length}
                 </span>
               </div>
@@ -569,23 +569,23 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
                       onClick={() => toggleStaffSelection(member.id)}
                       className={`px-3 py-2 flex items-center justify-between gap-2 text-left rtl:text-right transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-white dark:bg-[#262320] [--sq-stroke:var(--brand-fill)] text-[var(--text-1)] dark:text-white'
-                          : 'bg-white/70 dark:bg-[#22201E] [--sq-stroke:rgba(23,19,15,0.10)] dark:[--sq-stroke:rgba(255,255,255,0.12)] text-[var(--text-2)] hover:text-[var(--text-1)] dark:hover:text-white'
+                          ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
+                          : 'bg-[var(--card)]/70 [--sq-stroke:var(--line)] text-[var(--muted)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className={`w-7 h-7 rounded-full text-[11px] font-bold grid place-items-center shrink-0 ${
                             isSelected
-                              ? 'bg-[var(--brand-fill)] text-white'
-                              : 'bg-[#EAE2D9] dark:bg-[#2F2B28] text-[var(--text-1)] dark:text-white'
+                              ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                              : 'bg-[var(--chip)] text-[var(--ink)]'
                           }`}
                         >
                           {initials || 'S'}
                         </span>
                         <div className="min-w-0">
                           <div className="t-small font-semibold truncate">{member.fullName}</div>
-                          <div className="t-cap text-[var(--text-3)] truncate">
+                          <div className="t-cap text-[var(--muted)] truncate">
                             {member.role}
                             {isOwner ? ` · ${L('Lead', 'Principal', 'رئيسي')}` : ''}
                           </div>
@@ -594,7 +594,7 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
                       <span
                         className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border transition-colors ${
                           isSelected
-                            ? 'bg-[var(--brand-fill)] border-[var(--brand-fill)] text-white'
+                            ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
                             : 'border-[var(--atr-divider)] bg-transparent text-transparent'
                         }`}
                       >
@@ -612,13 +612,13 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col gap-2"
+          className="p-3 bg-[var(--chip)] flex flex-col gap-2"
         >
           <div className="flex items-center justify-between">
-            <span className="t-cap font-semibold text-[var(--text-2)]">
+            <span className="t-cap font-semibold text-[var(--muted)]">
               {L('Checklist Steps (Optional)', 'Sous-tâches / Étapes', 'خطوات التحقق (اختياري)')}
             </span>
-            <span className="t-cap text-[var(--text-3)] tabular-nums">{checklistDrafts.length}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">{checklistDrafts.length}</span>
           </div>
           {checklistDrafts.length > 0 && (
             <div className="flex flex-col gap-1.5 max-h-28 overflow-y-auto">
@@ -626,9 +626,9 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
                 <div
                   key={`${step}_${idx}`}
                   data-sq="ctl-sm"
-                  className="px-2.5 py-1.5 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2"
+                  className="px-2.5 py-1.5 bg-[var(--card)] flex items-center justify-between gap-2"
                 >
-                  <span className="t-cap text-[var(--text-1)] dark:text-white truncate">
+                  <span className="t-cap text-[var(--ink)] truncate">
                     {idx + 1}. {step}
                   </span>
                   <button

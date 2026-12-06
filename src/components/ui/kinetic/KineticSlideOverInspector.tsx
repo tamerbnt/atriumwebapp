@@ -52,7 +52,7 @@ function KineticSlideOverInspectorInner<T>({
   title,
   subtitle,
   avatarText,
-  avatarColor = '#d4522f',
+  avatarColor = 'var(--pri)',
   branchName,
   categoryLabel,
   statusLabel,
@@ -363,7 +363,7 @@ function KineticSlideOverInspectorInner<T>({
     <>
       <div
         ref={scrimRef}
-        className="scrim fixed inset-0 z-[60] bg-[#1F1D1B]/38"
+        className="scrim fixed inset-0 z-[60] bg-black/38"
         style={{
           opacity: 0,
           visibility: 'hidden',
@@ -389,7 +389,7 @@ function KineticSlideOverInspectorInner<T>({
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full h-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden"
+          className="relative w-full h-full bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden"
         >
         {/* Compact Header (.ph) */}
         <div className="ph flex gap-3 items-start px-5 pt-3.5 pb-2">
@@ -398,8 +398,8 @@ function KineticSlideOverInspectorInner<T>({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="pav relative w-12 h-12 grid place-items-center text-white t-label font-semibold select-none"
-                style={{ backgroundColor: avatarColor }}
+                className="pav relative w-12 h-12 grid place-items-center t-label font-semibold select-none"
+                style={{ backgroundColor: avatarColor, color: avatarColor === 'var(--pri)' ? 'var(--on-pri)' : '#FFFFFF' }}
                 aria-hidden="true"
               >
                 {avatarText}
@@ -410,7 +410,7 @@ function KineticSlideOverInspectorInner<T>({
           <div className="pmeta flex-1 min-w-0 flex flex-col gap-1">
             <h2
               id="kinetic-pnl-title"
-              className="m-0 t-dialog leading-tight text-[var(--text-1)] truncate"
+              className="m-0 t-dialog leading-tight text-[var(--ink)] truncate"
             >
               {title}
             </h2>
@@ -419,7 +419,7 @@ function KineticSlideOverInspectorInner<T>({
                 <span
                   className={`pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small ${
                     statusClassName ||
-                    'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#5BE3A3]'
+                    'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                   }`}
                 >
                   <i className="w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-current" />
@@ -427,20 +427,20 @@ function KineticSlideOverInspectorInner<T>({
                 </span>
               )}
               {branchName && (
-                <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[#F3EDE7] dark:bg-[#2B2825] text-[var(--text-1)]">
-                  <span className="w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-[var(--brand-accent,#D9532B)]" />
+                <span className="pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--chip)] text-[var(--ink)]">
+                  <span className="w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-[var(--pri)]" />
                   {branchName}
                 </span>
               )}
               {categoryLabel && (
-                <span className="pill inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl,rgba(212,82,47,0.12))] dark:bg-[#2E1E19] text-[var(--atr-acc-text,#ab391a)] dark:text-[var(--brand-on-dark)]">
+                <span className="pill inline-flex items-center h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small bg-[var(--atr-hl)] text-[var(--brand-text)]">
                   {categoryLabel}
                 </span>
               )}
               {headerPills}
             </div>
             {subtitle && (
-              <span className="block tabular-nums t-cap text-[var(--text-2)] truncate">
+              <span className="block tabular-nums t-cap text-[var(--muted)] truncate">
                 {subtitle}
               </span>
             )}
@@ -455,7 +455,7 @@ function KineticSlideOverInspectorInner<T>({
                   disabled={!hasPrev}
                   onClick={() => handleStep(-1)}
                   aria-label="Previous"
-                  className="w-8 h-8 rounded-full border-0 bg-[#F3EDE7] dark:bg-[#2B2825] grid place-items-center text-[var(--text-1)] disabled:opacity-30 disabled:cursor-not-allowed hover:not-disabled:bg-[#d4522f]/14 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--atr-hl)] transition-colors cursor-pointer"
                 >
                   <ChevronUp className="w-4 h-4" />
                 </button>
@@ -465,7 +465,7 @@ function KineticSlideOverInspectorInner<T>({
                   disabled={!hasNext}
                   onClick={() => handleStep(1)}
                   aria-label="Next"
-                  className="w-8 h-8 rounded-full border-0 bg-[#F3EDE7] dark:bg-[#2B2825] grid place-items-center text-[var(--text-1)] disabled:opacity-30 disabled:cursor-not-allowed hover:not-disabled:bg-[#d4522f]/14 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed hover:not-disabled:bg-[var(--atr-hl)] transition-colors cursor-pointer"
                 >
                   <ChevronDown className="w-4 h-4" />
                 </button>
@@ -477,7 +477,7 @@ function KineticSlideOverInspectorInner<T>({
               data-no-liquid="true"
               onClick={onClose}
               aria-label={resolvedCloseLabel}
-              className="w-8 h-8 rounded-full border-0 bg-[#F3EDE7] dark:bg-[#2B2825] grid place-items-center text-[var(--text-1)] hover:bg-[#d4522f]/14 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full border-0 bg-[var(--chip)] grid place-items-center text-[var(--ink)] hover:bg-[var(--atr-hl)] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

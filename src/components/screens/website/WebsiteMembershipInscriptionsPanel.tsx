@@ -332,11 +332,11 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
           <div className="flex items-center gap-3 min-w-0">
             <Avatar name={lead.fullName} size={36} />
             <div className="min-w-0">
-              <div className="t-label font-semibold text-black dark:text-white truncate flex items-center gap-2">
+              <div className="t-label font-semibold text-[var(--ink)] truncate flex items-center gap-2">
                 <span>{lead.fullName}</span>
-                {isPinned && <Pin size={11} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+                {isPinned && <Pin size={11} className="text-[var(--brand-text)] shrink-0" />}
               </div>
-              <div className="t-cap text-black/62 dark:text-white/70 truncate">
+              <div className="t-cap text-[var(--muted)] truncate">
                 {lead.phoneNumber} · {lead.email}
               </div>
             </div>
@@ -349,7 +349,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       header: language === 'ar' ? 'الباقة المفضلة' : language === 'fr' ? 'Formule souhaitée' : `Preferred ${terminology.plan}`,
       sortable: true,
       renderCell: (lead) => (
-        <span className="inline-block px-2 py-1 rounded-full bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] t-small font-semibold truncate max-w-full">
+        <span className="inline-block px-2 py-1 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-small font-semibold truncate max-w-full">
           {lead.preferredPlanName || plans[0]?.name || 'Standard Package'}
         </span>
       ),
@@ -387,10 +387,10 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       sortable: true,
       renderCell: (lead) => (
         <div className="tabular-nums">
-          <span className="t-small font-medium text-black dark:text-white block">
+          <span className="t-small font-medium text-[var(--ink)] block">
             {new Date(lead.createdAt).toLocaleDateString()}
           </span>
-          <span className="t-cap text-black/62 dark:text-white/65 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {lead.source}
           </span>
         </div>
@@ -401,7 +401,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       header: language === 'ar' ? 'الفرع' : language === 'fr' ? 'Branche' : 'Branch',
       sortable: true,
       renderCell: (lead) => (
-        <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+        <span className="t-small font-medium text-[var(--ink)]/85 truncate block">
           {resolveRecordBranch(lead, branchesById, currentBranch, language).name}
         </span>
       ),
@@ -590,13 +590,13 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             {
               id: 'convert',
               label: language === 'ar' ? 'اعتماد' : language === 'fr' ? 'Convertir' : 'Convert',
-              icon: <UserCheck className="w-3.5 h-3.5 text-[#096b40]" />,
+              icon: <UserCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />,
               onClick: () => handleStartConversion(lead),
             },
             {
               id: 'decline',
               label: language === 'ar' ? 'رفض' : language === 'fr' ? 'Refuser' : 'Decline',
-              icon: <X className="w-3.5 h-3.5 text-[#c0283d]" />,
+              icon: <X className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />,
               onClick: () => updateLeadStatus(lead.id, 'Declined'),
             },
           ]
@@ -636,14 +636,14 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       {/* Compact Pipeline Summary Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
         <div className="flex items-center gap-2">
-          <span className="w-8 h-8 rounded-[10px] bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] grid place-items-center shrink-0">
+          <span className="w-8 h-8 rounded-[10px] bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0">
             <ClipboardList size={16} />
           </span>
           <div>
-            <h3 className="t-small font-semibold text-black dark:text-white">
+            <h3 className="t-small font-semibold text-[var(--ink)]">
               {titleOverride || `${terminology.registration} ${t('reg_requests_title', language)}`}
             </h3>
-            <p className="t-cap text-black/55 dark:text-white/60">
+            <p className="t-cap text-[var(--muted)]">
               {language === 'ar'
                 ? `${approvedCount} معتمد · ${pendingCount} قيد المراجعة · ${conversionRate}% تحويل`
                 : language === 'fr'
@@ -815,10 +815,10 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
         statusLabel={selectedLead ? localizeStatus(selectedLead.status, language) : undefined}
         statusClassName={
           selectedLead?.status === 'Approved'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : selectedLead?.status === 'Declined'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+            : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
         }
         tabs={[
           { id: 'overview', label: language === 'ar' ? 'المرشح' : language === 'fr' ? 'Aperçu candidat' : 'Overview' },
@@ -901,7 +901,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
                           {
                             id: 'decline',
                             label: language === 'ar' ? 'رفض الطلب' : language === 'fr' ? 'Refuser dossier' : 'Decline',
-                            icon: <X className="w-[18px] h-[18px] text-[#c0283d]" />,
+                            icon: <X className="w-[18px] h-[18px] text-rose-600 dark:text-rose-400" />,
                             onClick: () => {
                               updateLeadStatus(lead.id, 'Declined');
                               setSelectedLead(null);
@@ -982,22 +982,22 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-4 bg-[#FBF8F5] dark:bg-[#262422] t-cap space-y-1"
+              className="p-4 bg-[var(--chip)] t-cap space-y-1"
             >
               <div>
-                <strong className="text-black dark:text-white">
+                <strong className="text-[var(--ink)]">
                   {language === 'ar' ? 'المتقدم:' : language === 'fr' ? 'Candidat :' : 'Applicant:'}
                 </strong>{' '}
                 {conversionLead.fullName}
               </div>
               <div>
-                <strong className="text-black dark:text-white">
+                <strong className="text-[var(--ink)]">
                   {language === 'ar' ? 'الهاتف:' : language === 'fr' ? 'Téléphone :' : 'Phone:'}
                 </strong>{' '}
                 {conversionLead.phoneNumber} · {conversionLead.email}
               </div>
               <div>
-                <strong className="text-black dark:text-white">
+                <strong className="text-[var(--ink)]">
                   {language === 'ar' ? 'القناة:' : language === 'fr' ? 'Canal :' : 'Source:'}
                 </strong>{' '}
                 {conversionLead.source}
@@ -1025,7 +1025,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-3 bg-[#d4522f]/10 [--sq-stroke:rgba(212,82,47,0.2)] t-cap text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]"
+              className="p-3 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]/25 t-cap text-[var(--brand-text)]"
             >
               {language === 'ar'
                 ? 'عند التأكيد، سيتم إنشاء معرف بطاقة RFID تلقائياً، واعتماد الطلب، وتسجيل المشترك مباشرة.'

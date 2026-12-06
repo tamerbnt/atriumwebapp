@@ -102,7 +102,7 @@ export const PosClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'add_loyalty',
         label: L('+100 Points', '+100 Pts Fidélité', '+100 نقطة'),
-        icon: <Award className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <Award className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client, upsertClient) => {
           const nextPts = (client.loyaltyPoints || 0) + 100;
           void upsertClient({ ...client, loyaltyPoints: nextPts });

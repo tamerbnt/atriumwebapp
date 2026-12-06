@@ -168,12 +168,12 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
       <form
         onSubmit={handleSaveSecurityPolicy}
         data-sq="panel"
-        className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
+        className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
       >
         <div className="flex items-center justify-between gap-[var(--s2,8px)]">
           <div className="flex items-center gap-[var(--s2,8px)]">
             <Lock size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_session_policy_title', language)}
             </h3>
           </div>
@@ -181,7 +181,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
             type="button"
             data-sq="ctl-sm"
             onClick={() => lockActiveSession('manual_lock')}
-            className="h-[32px] px-[12px] bg-[#2B2825] text-white t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-[32px] px-[12px] bg-[var(--hero)] text-[var(--hero-t)] t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Lock size={13} />
             <span>{t('phase2_sec_lock_now', language)}</span>
@@ -190,7 +190,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--s3,12px)]">
           <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--text-2)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_idle_minutes', language)}
             </span>
             <input
@@ -199,12 +199,12 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               max={480}
               value={timeoutMin}
               onChange={(e) => setTimeoutMin(Number(e.target.value) || 15)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--text-2)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_pin_max_attempts', language)}
             </span>
             <input
@@ -213,12 +213,12 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               max={20}
               value={maxAttempts}
               onChange={(e) => setMaxAttempts(Number(e.target.value) || 5)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--text-2)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_pin_lock_seconds', language)}
             </span>
             <input
@@ -227,33 +227,33 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
               max={3600}
               value={lockSeconds}
               onChange={(e) => setLockSeconds(Number(e.target.value) || 300)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
             />
           </label>
         </div>
 
         <div className="flex flex-col gap-[var(--s2,8px)]">
-          <label className="flex items-center justify-between p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#FAF7F4] dark:bg-[#191716] cursor-pointer">
-            <span className="t-small text-[var(--text-1)] dark:text-white">
+          <label className="flex items-center justify-between p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] cursor-pointer">
+            <span className="t-small text-[var(--ink)]">
               {t('phase2_sec_require_pin_idle', language)}
             </span>
             <input
               type="checkbox"
               checked={requirePinOnIdle}
               onChange={(e) => setRequirePinOnIdle(e.target.checked)}
-              className="w-4 h-4 accent-[#C9461F]"
+              className="w-4 h-4 accent-[var(--pri)]"
             />
           </label>
 
-          <label className="flex items-center justify-between p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#FAF7F4] dark:bg-[#191716] cursor-pointer">
-            <span className="t-small text-[var(--text-1)] dark:text-white">
+          <label className="flex items-center justify-between p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] cursor-pointer">
+            <span className="t-small text-[var(--ink)]">
               {t('phase2_sec_log_sensitive_reads', language)}
             </span>
             <input
               type="checkbox"
               checked={logSensitiveReads}
               onChange={(e) => setLogSensitiveReads(e.target.checked)}
-              className="w-4 h-4 accent-[#C9461F]"
+              className="w-4 h-4 accent-[var(--pri)]"
             />
           </label>
         </div>
@@ -262,7 +262,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
           <button
             type="submit"
             data-sq="ctl"
-            className="h-[38px] px-[16px] bg-[var(--brand-fill)] text-white t-btn cursor-pointer"
+            className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
           >
             {t('phase2_sec_save_policy', language)}
           </button>
@@ -272,20 +272,20 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
       {/* Owner 2FA TOTP Card */}
       <div
         data-sq="panel"
-        className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
+        className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
       >
         <div className="flex items-center justify-between gap-[var(--s2,8px)]">
           <div className="flex items-center gap-[var(--s2,8px)]">
             <KeyRound size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_2fa_title', language)}
             </h3>
           </div>
           <span
             className={`px-2.5 py-1 rounded-full t-cap font-semibold ${
               policy.owner2faEnabled
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-neutral-200 text-neutral-700 dark:bg-[#2B2825] dark:text-neutral-300'
+                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                : 'bg-[var(--chip)] text-[var(--muted)]'
             }`}
           >
             {policy.owner2faEnabled
@@ -294,7 +294,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
           </span>
         </div>
 
-        <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
+        <p className="t-cap text-[var(--muted)]">
           {t('phase2_sec_2fa_desc', language)}
         </p>
 
@@ -305,7 +305,7 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
                 type="button"
                 data-sq="ctl"
                 onClick={handleBegin2fa}
-                className="h-[38px] px-[16px] bg-[var(--brand-fill)] text-white t-btn inline-flex items-center gap-2 cursor-pointer"
+                className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn inline-flex items-center gap-2 cursor-pointer"
               >
                 <KeyRound size={15} />
                 <span>{t('phase2_sec_2fa_begin_btn', language)}</span>
@@ -313,11 +313,11 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
             </div>
           ) : (
             <form onSubmit={handleConfirm2fa} className="flex flex-col gap-[var(--s3,12px)]">
-              <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#FAF7F4] dark:bg-[#191716] flex flex-col gap-2">
+              <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="t-cap font-semibold text-[var(--text-2)]">
+                  <span className="t-cap font-semibold text-[var(--muted)]">
                     {t('phase2_sec_2fa_secret_label', language)}:{' '}
-                    <code className="tabular-nums text-[var(--text-1)] dark:text-white">
+                    <code className="tabular-nums text-[var(--ink)]">
                       {enrollment.maskedSecret}
                     </code>
                   </span>
@@ -330,18 +330,18 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
                     <span>URI</span>
                   </button>
                 </div>
-                <div className="t-cap text-[var(--text-2)] break-all bg-white dark:bg-[#22201E] p-2 rounded-[8px] border border-[var(--atr-divider)] font-mono">
+                <div className="t-cap text-[var(--muted)] break-all bg-[var(--card)] p-2 rounded-[8px] border border-[var(--line)] font-mono">
                   {enrollment.otpAuthUri}
                 </div>
 
-                <div className="t-cap font-semibold text-[var(--text-1)] dark:text-white mt-1">
+                <div className="t-cap font-semibold text-[var(--ink)] mt-1">
                   {t('phase2_sec_2fa_recovery_codes', language)}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {enrollment.recoveryCodes.map((code) => (
                     <code
                       key={code}
-                      className="px-2 py-1 rounded bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] text-center t-cap tabular-nums text-[var(--text-1)] dark:text-white"
+                      className="px-2 py-1 rounded bg-[var(--card)] border border-[var(--line)] text-center t-cap tabular-nums text-[var(--ink)]"
                     >
                       {code}
                     </code>
@@ -358,34 +358,34 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
                     setTwoFaFeedback(null);
                   }}
                   placeholder="6-digit TOTP (e.g. 123456)"
-                  className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+                  className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
                 />
                 <button
                   type="submit"
                   data-sq="ctl"
-                  className="h-[38px] px-[16px] bg-[var(--brand-fill)] text-white t-btn cursor-pointer"
+                  className="h-[38px] px-[16px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
                 >
                   {t('phase2_sec_2fa_confirm_btn', language)}
                 </button>
               </div>
 
               {twoFaFeedback && (
-                <div className="t-cap text-rose-600 dark:text-rose-400">{twoFaFeedback}</div>
+                <div className="t-cap text-[var(--atr-danger)]">{twoFaFeedback}</div>
               )}
             </form>
           )
         ) : (
           <form onSubmit={handleDisable2fa} className="flex flex-col gap-[var(--s3,12px)]">
-            <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[#FAF7F4] dark:bg-[#191716] flex flex-col gap-1 t-cap text-[var(--text-2)]">
+            <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] flex flex-col gap-1 t-cap text-[var(--muted)]">
               <span>
                 {t('phase2_sec_2fa_secret_label', language)}:{' '}
-                <strong className="text-[var(--text-1)] dark:text-white">
+                <strong className="text-[var(--ink)]">
                   {policy.owner2faSecretMasked || '••••••••'}
                 </strong>
               </span>
               <span>
                 {t('phase2_sec_2fa_recovery_remaining', language)}:{' '}
-                <strong className="tabular-nums text-[var(--text-1)] dark:text-white">
+                <strong className="tabular-nums text-[var(--ink)]">
                   {policy.owner2faRecoveryHashes?.length ?? 0}
                 </strong>
               </span>
@@ -400,19 +400,19 @@ const SecurityAuthPolicyTab: React.FC<{ language: Language }> = ({ language }) =
                   setTwoFaFeedback(null);
                 }}
                 placeholder={t('phase2_sec_2fa_enter_code', language)}
-                className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+                className="flex-1 h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
               />
               <button
                 type="submit"
                 data-sq="ctl"
-                className="h-[38px] px-[16px] bg-rose-600 text-white t-btn cursor-pointer"
+                className="h-[38px] px-[16px] bg-rose-700 text-white t-btn cursor-pointer"
               >
                 {t('phase2_sec_2fa_disable_btn', language)}
               </button>
             </div>
 
             {twoFaFeedback && (
-              <div className="t-cap text-rose-600 dark:text-rose-400">{twoFaFeedback}</div>
+              <div className="t-cap text-[var(--atr-danger)]">{twoFaFeedback}</div>
             )}
           </form>
         )}
@@ -607,7 +607,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
         data-sq="card"
         data-testid="law1807-disclaimer-banner"
         style={{ '--sq-stroke': 'rgba(245,158,11,0.45)' } as React.CSSProperties}
-        className="p-[var(--s4,16px)] rounded-[var(--r-card,14px)] bg-amber-50 dark:bg-amber-950/35 text-amber-950 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
+        className="p-[var(--s4,16px)] rounded-[var(--r-card,14px)] bg-amber-500/12 text-amber-950 dark:text-amber-200 flex items-start gap-[var(--s3,12px)]"
       >
         <AlertTriangle size={20} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="flex flex-col gap-1">
@@ -622,16 +622,16 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
       <form
         onSubmit={handleSaveLaw1807Notes}
         data-sq="panel"
-        className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
+        className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Scale size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_counsel_card_title', language)}
             </h3>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300 t-cap font-semibold">
+          <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-300 t-cap font-semibold">
             {counselStatus === 'counsel_reviewed'
               ? t('phase2_sec_counsel_reviewed', language)
               : t('phase2_sec_counsel_pending', language)}
@@ -640,7 +640,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)]">
           <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--text-2)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_counsel_status_label', language)}
             </span>
             <select
@@ -650,7 +650,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                   e.target.value as 'pending_counsel_review' | 'counsel_reviewed'
                 )
               }
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small"
             >
               <option value="pending_counsel_review">
                 {t('phase2_sec_counsel_pending', language)}
@@ -662,7 +662,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--text-2)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_retention_days', language)}
             </span>
             <input
@@ -671,12 +671,12 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               max={36500}
               value={retentionDays}
               onChange={(e) => setRetentionDays(Number(e.target.value) || 1825)}
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small tabular-nums"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small tabular-nums"
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="t-cap text-[var(--text-2)]">
+            <span className="t-cap text-[var(--muted)]">
               {t('phase2_sec_counsel_notes_label', language)}
             </span>
             <input
@@ -684,7 +684,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={counselNotes}
               onChange={(e) => setCounselNotes(e.target.value)}
               placeholder="Ref. ANPDP / internal DPO review..."
-              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] text-[var(--text-1)] dark:text-white t-small"
+              className="h-[38px] px-3 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] text-[var(--ink)] t-small"
             />
           </label>
         </div>
@@ -693,7 +693,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
           <button
             type="submit"
             data-sq="ctl"
-            className="h-[36px] px-[14px] bg-[var(--brand-fill)] text-white t-btn cursor-pointer"
+            className="h-[36px] px-[14px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
           >
             {t('phase2_sec_save_policy', language)}
           </button>
@@ -705,11 +705,11 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
         {/* Consents Registry */}
         <div
           data-sq="panel"
-          className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
+          className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-2">
             <UserCheck size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_consents_title', language)}
             </h3>
           </div>
@@ -718,7 +718,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <select
               value={consentSubjectType}
               onChange={(e) => setConsentSubjectType(e.target.value as DataConsentSubjectType)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="customer">Customer</option>
               <option value="member">Member</option>
@@ -733,7 +733,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={consentSubjectId}
               onChange={(e) => setConsentSubjectId(e.target.value)}
               placeholder="ID (optional)"
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <input
               type="text"
@@ -741,7 +741,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={consentSubjectName}
               onChange={(e) => setConsentSubjectName(e.target.value)}
               placeholder={t('phase2_sec_subject_name_ph', language)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <input
               type="text"
@@ -749,12 +749,12 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={consentPurpose}
               onChange={(e) => setConsentPurpose(e.target.value)}
               placeholder={t('phase2_sec_consent_purpose_ph', language)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <select
               value={consentBasis}
               onChange={(e) => setConsentBasis(e.target.value as any)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="consent">consent</option>
               <option value="contract">contract</option>
@@ -763,7 +763,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <select
               value={consentMethod}
               onChange={(e) => setConsentMethod(e.target.value as any)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="digital_pin">digital_pin</option>
               <option value="signed_paper">signed_paper</option>
@@ -772,7 +772,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <button
               type="submit"
               data-sq="ctl"
-              className="sm:col-span-2 h-[36px] bg-[var(--brand-fill)] text-white t-btn cursor-pointer"
+              className="sm:col-span-2 h-[36px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
             >
               {t('phase2_sec_capture_consent_btn', language)}
             </button>
@@ -780,20 +780,20 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 
           <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
             {consents.length === 0 ? (
-              <p className="t-cap text-[var(--text-2)] py-2">
+              <p className="t-cap text-[var(--muted)] py-2">
                 {t('phase2_sec_no_consents', language)}
               </p>
             ) : (
               consents.map((c) => (
                 <div
                   key={c.id}
-                  className="atr-cv-auto p-2.5 rounded-[10px] bg-[#FAF7F4] dark:bg-[#191716] flex items-center justify-between gap-2"
+                  className="atr-cv-auto p-2.5 rounded-[10px] bg-[var(--panel)] flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate">
+                    <div className="t-small font-semibold text-[var(--ink)] truncate">
                       {c.subjectName} ({c.subjectType})
                     </div>
-                    <div className="t-cap text-[var(--text-2)] truncate">
+                    <div className="t-cap text-[var(--muted)] truncate">
                       {c.purpose} • {c.legalBasis}
                     </div>
                   </div>
@@ -801,8 +801,8 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                     <span
                       className={`px-2 py-0.5 rounded-full t-cap font-semibold ${
                         c.status === 'granted'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : 'bg-rose-500/12 text-[var(--atr-danger)]'
                       }`}
                     >
                       {c.status}
@@ -811,7 +811,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                       <button
                         type="button"
                         onClick={() => withdrawDataConsent(c.id)}
-                        className="t-cap font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                        className="t-cap font-semibold text-[var(--atr-danger)] hover:underline cursor-pointer"
                       >
                         {t('phase2_sec_withdraw_btn', language)}
                       </button>
@@ -826,11 +826,11 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
         {/* Data Subject Requests (DSR Export / Erase) */}
         <div
           data-sq="panel"
-          className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
+          className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="flex items-center gap-2">
             <FileText size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_dsr_title', language)}
             </h3>
           </div>
@@ -839,7 +839,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <select
               value={dsrSubjectType}
               onChange={(e) => setDsrSubjectType(e.target.value as DataConsentSubjectType)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="customer">Customer</option>
               <option value="member">Member</option>
@@ -852,7 +852,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
             <select
               value={dsrType}
               onChange={(e) => setDsrType(e.target.value as DataSubjectRequestType)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             >
               <option value="export">export</option>
               <option value="erase">erase</option>
@@ -863,7 +863,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={dsrSubjectId}
               onChange={(e) => setDsrSubjectId(e.target.value)}
               placeholder="Subject ID (optional)"
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <input
               type="text"
@@ -871,19 +871,19 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
               value={dsrSubjectName}
               onChange={(e) => setDsrSubjectName(e.target.value)}
               placeholder={t('phase2_sec_subject_name_ph', language)}
-              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <input
               type="text"
               value={dsrReason}
               onChange={(e) => setDsrReason(e.target.value)}
               placeholder={t('phase2_sec_dsr_reason_ph', language)}
-              className="sm:col-span-2 h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[#F3EDE7] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-[var(--text-1)] dark:text-white"
+              className="sm:col-span-2 h-[36px] px-2.5 rounded-[var(--r-ctl,10px)] bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)]"
             />
             <button
               type="submit"
               data-sq="ctl"
-              className="sm:col-span-2 h-[36px] bg-[var(--brand-fill)] text-white t-btn cursor-pointer"
+              className="sm:col-span-2 h-[36px] bg-[var(--pri)] text-[var(--on-pri)] t-btn cursor-pointer"
             >
               {t('phase2_sec_create_dsr_btn', language)}
             </button>
@@ -891,20 +891,20 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
 
           <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
             {dsrList.length === 0 ? (
-              <p className="t-cap text-[var(--text-2)] py-2">
+              <p className="t-cap text-[var(--muted)] py-2">
                 {t('phase2_sec_no_dsr', language)}
               </p>
             ) : (
               dsrList.map((r) => (
                 <div
                   key={r.id}
-                  className="atr-cv-auto p-2.5 rounded-[10px] bg-[#FAF7F4] dark:bg-[#191716] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  className="atr-cv-auto p-2.5 rounded-[10px] bg-[var(--panel)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="t-small font-semibold text-[var(--text-1)] dark:text-white truncate">
+                    <div className="t-small font-semibold text-[var(--ink)] truncate">
                       {r.subjectName} • {r.requestType.toUpperCase()}
                     </div>
-                    <div className="t-cap text-[var(--text-2)]">
+                    <div className="t-cap text-[var(--muted)]">
                       {r.status} {r.reason ? `• ${r.reason}` : ''}
                     </div>
                   </div>
@@ -912,7 +912,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                     <button
                       type="button"
                       onClick={() => handleProcessDsr(r.id, 'export')}
-                      className="h-[28px] px-2 rounded-[8px] bg-[#EFE9E2] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      className="h-[28px] px-2 rounded-[8px] bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <FileDown size={12} />
                       <span>JSON</span>
@@ -922,7 +922,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                         <button
                           type="button"
                           onClick={() => handleProcessDsr(r.id, 'erase')}
-                          className="h-[28px] px-2 rounded-[8px] bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="h-[28px] px-2 rounded-[8px] bg-rose-500/12 text-[var(--atr-danger)] t-cap font-semibold inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Trash2 size={12} />
                           <span>{t('phase2_sec_erase_btn', language)}</span>
@@ -930,7 +930,7 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
                         <button
                           type="button"
                           onClick={() => handleProcessDsr(r.id, 'reject')}
-                          className="h-[28px] px-2 rounded-[8px] bg-neutral-200 dark:bg-[#2B2825] text-neutral-700 dark:text-neutral-300 t-cap font-semibold cursor-pointer"
+                          className="h-[28px] px-2 rounded-[8px] bg-[var(--chip)] text-[var(--muted)] t-cap font-semibold cursor-pointer"
                         >
                           {t('phase2_sec_reject_btn', language)}
                         </button>
@@ -947,59 +947,59 @@ const SecurityLaw1807Tab: React.FC<{ language: Language }> = ({ language }) => {
       {/* Sensitive Vertical Read Audit Log */}
       <div
         data-sq="panel"
-        className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
+        className="bg-[var(--card)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s3,12px)]"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Eye size={18} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-            <h3 className="t-pod text-[var(--text-1)] dark:text-white">
+            <h3 className="t-pod text-[var(--ink)]">
               {t('phase2_sec_sensitive_reads_title', language)}
             </h3>
           </div>
-          <span className="t-cap text-[var(--text-2)] tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             {sensitiveReads.length}
           </span>
         </div>
 
         {!auditHydrated ? null : sensitiveReads.length === 0 ? (
-          <p className="t-cap text-[var(--text-2)]">
+          <p className="t-cap text-[var(--muted)]">
             {t('phase2_sec_no_sensitive_reads', language)}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <thead>
-                <tr className="border-b border-[var(--atr-divider)]">
-                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--text-2)]">
+                <tr className="border-b border-[var(--line)]">
+                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--muted)]">
                     Time
                   </th>
-                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--text-2)]">
+                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--muted)]">
                     Vertical
                   </th>
-                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--text-2)]">
+                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--muted)]">
                     Table
                   </th>
-                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--text-2)]">
+                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--muted)]">
                     Scope
                   </th>
-                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--text-2)]">
+                  <th className="py-2 px-2 text-start t-cap font-semibold text-[var(--muted)]">
                     Role
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--atr-divider)]">
+              <tbody className="divide-y divide-[var(--line)]">
                 {sensitiveReads.slice(0, 25).map((ev) => (
                   <tr key={ev.id} className="atr-cv-auto">
-                    <td className="py-2 px-2 t-cap tabular-nums text-[var(--text-2)]">
+                    <td className="py-2 px-2 t-cap tabular-nums text-[var(--muted)]">
                       {ev.occurredAt.replace('T', ' ').slice(0, 19)}
                     </td>
-                    <td className="py-2 px-2 t-cap text-[var(--text-1)] dark:text-white">
+                    <td className="py-2 px-2 t-cap text-[var(--ink)]">
                       {ev.vertical}
                     </td>
-                    <td className="py-2 px-2 t-cap font-mono text-[var(--text-1)] dark:text-white">
+                    <td className="py-2 px-2 t-cap font-mono text-[var(--ink)]">
                       {ev.targetTable}
                     </td>
-                    <td className="py-2 px-2 t-cap text-[var(--text-2)]">{ev.recordLabel}</td>
+                    <td className="py-2 px-2 t-cap text-[var(--muted)]">{ev.recordLabel}</td>
                     <td className="py-2 px-2 t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
                       {ev.role}
                     </td>

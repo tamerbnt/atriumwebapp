@@ -119,7 +119,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
             key={`cal_skel_${i}`}
             data-sq="card"
             data-sq-border="solid"
-            className="p-3 bg-white dark:bg-[#22201E] min-h-[210px] flex flex-col gap-2.5"
+            className="p-3 bg-[var(--card)] min-h-[210px] flex flex-col gap-2.5"
           >
             <SkeletonText size="sm" width="55%" />
             <SkeletonBox height={52} sq="ctl-sm" />
@@ -165,7 +165,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
               <ChevronRight size={16} className="rtl:rotate-180" />
             </Button>
           </div>
-          <span className="t-label font-semibold text-[var(--text-1)] dark:text-white capitalize">
+          <span className="t-label font-semibold text-[var(--ink)] capitalize">
             {periodHeading}
           </span>
         </div>
@@ -193,7 +193,7 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#22201E] min-h-[320px] flex items-center justify-center p-4"
+          className="bg-[var(--card)] min-h-[320px] flex items-center justify-center p-4"
         >
           <KineticEmptyStateMotion motionKey={`cal_empty_${periodHeading}_${hasActiveFilters}`}>
             <EmptyState
@@ -253,10 +253,10 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
                   calScope === 'week' ? 'min-h-[240px]' : 'min-h-[140px]'
                 } ${
                   isToday
-                    ? 'bg-white dark:bg-[#262320] [--sq-stroke:var(--brand-fill)]'
+                    ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
                     : isOtherMonth
-                    ? 'bg-[#FBF8F5]/65 dark:bg-[#1D1B1A]/70 opacity-65'
-                    : 'bg-white dark:bg-[#22201E]'
+                    ? 'bg-[var(--chip)]/65 opacity-65'
+                    : 'bg-[var(--card)]'
                 }`}
               >
                 {/* Day Header */}
@@ -265,20 +265,20 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
                     <span
                       className={`w-6 h-6 rounded-full text-xs font-bold grid place-items-center tabular-nums shrink-0 ${
                         isToday
-                          ? 'bg-[var(--brand-fill)] text-white'
-                          : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white'
+                          ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                          : 'bg-[var(--chip)] text-[var(--ink)]'
                       }`}
                     >
                       {dayDate.getDate()}
                     </span>
-                    <span className="t-cap font-medium text-[var(--text-2)] truncate capitalize">
+                    <span className="t-cap font-medium text-[var(--muted)] truncate capitalize">
                       {dayDate.toLocaleDateString(localeStr, { weekday: 'short' })}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onCreateForDate(dateStr)}
-                    className="w-6 h-6 rounded-full grid place-items-center text-[var(--text-2)] hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] hover:text-[var(--brand-text)] cursor-pointer transition-colors shrink-0"
+                    className="w-6 h-6 rounded-full grid place-items-center text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--brand-text)] cursor-pointer transition-colors shrink-0"
                     title={L('Schedule task on this date', 'Ajouter pour cette date', 'إضافة مهمة لهذا اليوم')}
                     aria-label={L('Schedule task on this date', 'Ajouter pour cette date', 'إضافة مهمة لهذا اليوم')}
                   >
@@ -305,12 +305,12 @@ export const TaskCalendarPod: React.FC<TaskCalendarPodProps> = React.memo(({
                         onClick={(e) => onOpenTask(task, e.currentTarget)}
                         className={`p-2 text-left rtl:text-right flex flex-col gap-1 cursor-pointer transition-transform duration-150 hover:-translate-y-0.5 ${
                           isDone
-                            ? 'bg-[#DDF5E8]/70 dark:bg-[#143324]/70 text-[#096b40] dark:text-[#5BE3A3]'
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                             : isBlocked
-                            ? 'bg-[#FDE4DF]/80 dark:bg-[#3D1E1A]/80 text-[#B8321C] dark:text-[#FF8D7A]'
+                            ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
                             : isUrgent
-                            ? 'bg-[#FFF3EC] dark:bg-[#2F211B] [--sq-stroke:rgba(212,82,47,0.35)] text-[var(--text-1)] dark:text-white'
-                            : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-[var(--text-1)] dark:text-white'
+                            ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
+                            : 'bg-[var(--chip)] text-[var(--ink)]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-1">

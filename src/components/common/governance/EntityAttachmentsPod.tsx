@@ -184,15 +184,15 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
   return (
     <div
       data-sq="card"
-      className={`${compact ? 'p-3' : 'p-4'} bg-[#FAF7F3] dark:bg-[#2A2724] border border-[var(--atr-divider)] rounded-[14px] flex flex-col gap-3`}
+      className={`${compact ? 'p-3' : 'p-4'} bg-[var(--panel)] border border-[var(--line)] rounded-[14px] flex flex-col gap-3`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
-          <Paperclip size={15} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
-          <span className="t-small font-semibold text-[var(--text-1)] truncate">
+          <Paperclip size={15} className="text-[var(--brand-text)] shrink-0" />
+          <span className="t-small font-semibold text-[var(--ink)] truncate">
             {title || L('Attachments', 'Pièces jointes', 'المرفقات')}
           </span>
-          <span className="t-cap text-[var(--text-3)] tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             · {attachments.length}
           </span>
         </div>
@@ -219,7 +219,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
       </div>
 
       {attachments.length === 0 ? (
-        <p className="t-cap text-[var(--text-3)]">
+        <p className="t-cap text-[var(--muted)]">
           {L(
             'PDF, images, spreadsheets or signed receipts attached to this record.',
             'PDF, images, justificatifs ou devis signés liés à ce dossier.',
@@ -237,17 +237,17 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
             return (
               <div
                 key={att.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-white dark:bg-[#22201E] border border-[var(--atr-divider)]"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--line)]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {isImg ? (
                     <ImageIcon size={15} className="text-[var(--brand-text)] shrink-0" />
                   ) : (
-                    <FileText size={15} className="text-[var(--text-2)] shrink-0" />
+                    <FileText size={15} className="text-[var(--muted)] shrink-0" />
                   )}
                   <div className="min-w-0">
-                    <p className="t-small font-medium text-[var(--text-1)] truncate">{att.fileName}</p>
-                    <p className="t-cap text-[var(--text-3)] tabular-nums truncate">
+                    <p className="t-small font-medium text-[var(--ink)] truncate">{att.fileName}</p>
+                    <p className="t-cap text-[var(--muted)] tabular-nums truncate">
                       {formatBytes(att.sizeBytes)} · SHA {att.sha256.slice(0, 8)}
                       {att.legalHold
                         ? ` · ${L('Legal hold', 'Gel légal', 'حفظ قانوني')}`
@@ -260,7 +260,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                     type="button"
                     title={L('Signed Link', 'Lien signé', 'رابط آمن')}
                     onClick={() => handleOpenAttachment(att.id, previewUrl)}
-                    className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                    className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
                   >
                     <ExternalLink size={14} />
                   </button>
@@ -274,8 +274,8 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                     onClick={() => toggleAttachmentLegalHold(att.id)}
                     className={`p-1.5 rounded-[8px] transition-colors ${
                       att.legalHold
-                        ? 'text-amber-600 dark:text-amber-400 bg-amber-500/10'
-                        : 'text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-black/5 dark:hover:bg-white/10'
+                        ? 'text-amber-600 dark:text-amber-400 bg-amber-500/12'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)]'
                     }`}
                   >
                     {att.legalHold ? <Lock size={14} /> : <Unlock size={14} />}
@@ -285,7 +285,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
                     disabled={removingId === att.id}
                     title={L('Remove Attachment', 'Supprimer', 'حذف')}
                     onClick={() => handleDeleteAttachment(att.id)}
-                    className="p-1.5 rounded-[8px] text-[var(--text-2)] hover:text-rose-600 hover:bg-rose-500/10 transition-colors disabled:opacity-50"
+                    className="p-1.5 rounded-[8px] text-[var(--muted)] hover:text-[var(--atr-danger)] hover:bg-rose-500/12 transition-colors disabled:opacity-50"
                   >
                     <Trash2 size={14} />
                   </button>
