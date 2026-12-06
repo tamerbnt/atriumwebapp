@@ -13,6 +13,33 @@ html[data-atr-motion='off'] *:not(.animate-spin):not([data-atr-loader='true'])::
   scroll-behavior: auto !important;
 }
 
+/* GPU-Composited Circular Reveal for Theme & Palette Changes */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html[data-atr-theme-transitioning='true'] *,
+html[data-atr-theme-transitioning='true'] *::before,
+html[data-atr-theme-transitioning='true'] *::after {
+  transition: none !important;
+}
+
+html[data-atr-motion='off']::view-transition-group(*),
+html[data-atr-motion='off']::view-transition-old(*),
+html[data-atr-motion='off']::view-transition-new(*) {
+  animation: none !important;
+}
+
 @theme {
   --color-pod: var(--pod, var(--app));
   --color-pod-border: var(--line);

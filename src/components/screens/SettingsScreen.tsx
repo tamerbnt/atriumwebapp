@@ -50,6 +50,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
+import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -419,6 +420,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setSoundMuted,
     setSoundVolume,
   } = useAtriumActions();
+
+  const darkToggleRef = useRef<HTMLButtonElement | null>(null);
+  const darkToggleOriginRef = useRef<{ x: number; y: number; at: number } | null>(null);
 
   const workspaceMotionDefault =
     currentBusinessConfig.defaultMotionTier ??
@@ -1118,13 +1122,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </div>
                 </div>
               </div>
-              <Toggle
-                aria-label="Toggle dark mode"
-                checked={theme === 'dark'}
-                onCheckedChange={(checked) => {
-                  setTheme(checked ? 'dark' : 'light');
+              <span
+                className="inline-flex"
+                onPointerDownCapture={(e) => {
+                  darkToggleOriginRef.current = { x: e.clientX, y: e.clientY, at: Date.now() };
                 }}
-              />
+                onPointerUpCapture={(e) => {
+                  darkToggleOriginRef.current = { x: e.clientX, y: e.clientY, at: Date.now() };
+                }}
+              >
+                <Toggle
+                  ref={darkToggleRef}
+                  aria-label="Toggle dark mode"
+                  checked={theme === 'dark'}
+                  onCheckedChange={(checked) => {
+                    const last = darkToggleOriginRef.current;
+                    darkToggleOriginRef.current = null;
+                    const origin =
+                      last && Date.now() - last.at < 1500
+                        ? { x: last.x, y: last.y }
+                        : resolveTransitionOrigin(darkToggleRef.current);
+                    setTheme(checked ? 'dark' : 'light', {
+                      origin,
+                      sourceElement: darkToggleRef.current,
+                    });
+                  }}
+                />
+              </span>
             </div>
           </div>
 
@@ -1194,7 +1218,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     style={{
                       '--sq-stroke': isSelected ? 'var(--pri)' : 'var(--sq-stroke-card)',
                     } as React.CSSProperties}
-                    onClick={() => setThemeMode(opt.mode)}
+                    onClick={(e) =>
+                      setThemeMode(opt.mode, {
+                        origin: resolveTransitionOrigin(e),
+                        sourceElement: e.currentTarget,
+                      })
+                    }
                     className={`w-full h-full p-[var(--card-pad,20px)] text-start transition-all cursor-pointer relative flex flex-col gap-[var(--s2,8px)] card-opt ${
                       isSelected
                         ? 'bg-[var(--card)]'
@@ -1299,7 +1328,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       style={{
                         '--sq-stroke': isSelected ? 'var(--pri)' : 'var(--sq-stroke-card)',
                       } as React.CSSProperties}
-                      onClick={() => setPalette(pal.id)}
+                      onClick={(e) =>
+                        setPalette(pal.id, {
+                          origin: resolveTransitionOrigin(e),
+                          sourceElement: e.currentTarget,
+                        })
+                      }
                       className={`w-full h-full p-[var(--s4,16px)] text-start transition-all cursor-pointer relative flex flex-col gap-[var(--s3,12px)] card-opt ${
                         isSelected
                           ? 'bg-[var(--card)]'

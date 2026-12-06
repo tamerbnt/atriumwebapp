@@ -159,7 +159,12 @@ export const mapAccountFromDb = (row: any): Account => ({
 });
 
 export const mapBusinessFromDb = (
-  row: Omit<DbBusiness, 'updated_at'> & { updated_at?: string; version?: number }
+  row: Omit<DbBusiness, 'updated_at'> & {
+    updated_at?: string;
+    version?: number;
+    archived_at?: string | null;
+    archived_by?: string | null;
+  }
 ): Business => ({
   id: row.id,
   accountId: row.account_id,
@@ -171,12 +176,23 @@ export const mapBusinessFromDb = (
   email: (row as { email?: string | null }).email || undefined,
   logoUrl: row.logo_url || undefined,
   isActive: row.is_active,
+  archivedAt: row.archived_at || undefined,
+  archivedBy: row.archived_by || undefined,
   version: row.version != null ? Number(row.version) : undefined,
   createdAt: row.created_at,
 });
 
 export const mapBranchFromDb = (
-  row: Omit<DbBranch, 'updated_at'> & { updated_at?: string; version?: number }
+  row: Omit<DbBranch, 'updated_at'> & {
+    updated_at?: string;
+    version?: number;
+    operational_status?: string | null;
+    ramp_up_until?: string | null;
+    capacity_unit?: string | null;
+    capacity_count?: number | null;
+    archived_at?: string | null;
+    archived_by?: string | null;
+  }
 ): Branch => ({
   id: row.id,
   accountId: row.account_id,
@@ -187,6 +203,14 @@ export const mapBranchFromDb = (
   phone: row.phone || undefined,
   isMainBranch: row.is_main_branch,
   isActive: row.is_active,
+  operationalStatus:
+    (row.operational_status as Branch['operationalStatus']) ||
+    (row.is_active ? 'active' : 'archived'),
+  rampUpUntil: row.ramp_up_until || undefined,
+  capacityUnit: row.capacity_unit || undefined,
+  capacityCount: row.capacity_count != null ? Number(row.capacity_count) : undefined,
+  archivedAt: row.archived_at || undefined,
+  archivedBy: row.archived_by || undefined,
   version: row.version != null ? Number(row.version) : undefined,
   createdAt: row.created_at,
 });

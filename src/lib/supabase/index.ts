@@ -41,3 +41,4 @@ export * from './services/importService';
 export * from './services/securityService';
 export * from './services/platformGovernanceService';
 export * from './services/biService';
+export * from './services/workspaceService';

@@ -63,9 +63,13 @@ export interface Business {
   email?: string;
   logoUrl?: string;
   isActive: boolean;
+  archivedAt?: string;
+  archivedBy?: string;
   version?: number;
   createdAt: string;
 }
+
+export type BranchOperationalStatus = 'active' | 'ramping' | 'paused' | 'archived';
 
 export interface Branch {
   id: string;
@@ -77,6 +81,12 @@ export interface Branch {
   phone?: string;
   isMainBranch: boolean;
   isActive: boolean;
+  operationalStatus?: BranchOperationalStatus;
+  rampUpUntil?: string;
+  capacityUnit?: string;
+  capacityCount?: number;
+  archivedAt?: string;
+  archivedBy?: string;
   version?: number;
   createdAt: string;
 }
@@ -7735,6 +7745,8 @@ export interface WmsStockTransfer {
   accountId: string;
   businessId: string;
   branchId: string;
+  toBranchId?: string;
+  transferScope?: 'intra_branch' | 'inter_branch';
   transferNumber: string;
   fromWarehouseId?: string;
   fromWarehouseName?: string;
@@ -9214,3 +9226,143 @@ export interface SiteSubmissionRecord {
   createdAt: string;
   updatedAt: string;
 }
+
+export type WorkspaceMode = 'S' | 'B' | 'M' | 'G';
+
+export type WorkspaceTabId =
+  | 'overview'
+  | 'branches'
+  | 'customers'
+  | 'sales'
+  | 'finance'
+  | 'stock'
+  | 'staff'
+  | 'tasks'
+  | 'marketing'
+  | 'goals'
+  | 'alerts'
+  | 'reports'
+  | 'control';
+
+export type WorkspaceAccountingBasis = 'accrual' | 'cash';
+
+export interface RegionalBranchAssignment {
+  id: string;
+  accountId: string;
+  staffId: string;
+  businessId: string;
+  branchId: string;
+  scopeLabel?: string;
+  grantedByStaffId?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface TenantDeletionImpact {
+  entityType: 'business' | 'branch';
+  entityId: string;
+  isOnlyActiveBusiness: boolean;
+  isOnlyActiveBranch: boolean;
+  isMainBranchWithSiblings: boolean;
+  hasRecords: boolean;
+  canHardDelete: boolean;
+  canArchive: boolean;
+  counts: {
+    documents: number;
+    payments: number;
+    stockLots: number;
+    staff: number;
+    tasks: number;
+    pendingApprovals: number;
+    customers: number;
+  };
+}
+
+export interface WorkspaceGoal {
+  id: string;
+  accountId: string;
+  businessId?: string;
+  branchId?: string;
+  title: string;
+  kpiCode?: string;
+  targetValue: number;
+  currentValue: number;
+  unitType: BiKpiUnitType;
+  periodLabel: string;
+  ownerStaffId?: string;
+  status: 'on_track' | 'at_risk' | 'behind' | 'completed';
+  lastCheckinNote?: string;
+  lastCheckinAt?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface WorkspaceAlert {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  ruleCode: string;
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  metricValue?: string;
+  status: 'open' | 'snoozed' | 'resolved';
+  ownerStaffId?: string;
+  snoozedUntil?: string;
+  resolutionNote?: string;
+  linkedTaskId?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface WorkspaceBranchVisit {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId: string;
+  visitorStaffId?: string;
+  visitorName: string;
+  visitDate: string;
+  auditScore?: number;
+  summary: string;
+  followUpAction?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface WorkspaceSopItem {
+  id: string;
+  accountId: string;
+  businessId?: string;
+  category?: BusinessCategory;
+  title: string;
+  versionTag: string;
+  checklistCount: number;
+  rolledOutBranchIds: string[];
+  updatedAt: string;
+}
+
+export interface WorkspaceBranchSnapshot {
+  branchId: string;
+  businessId: string;
+  category: BusinessCategory;
+  dayDate: string;
+  currency: string;
+  revenueCentimes: number;
+  collectionsCentimes: number;
+  receivablesCentimes: number;
+  expensesCentimes: number;
+  marginPct: number;
+  activeCustomersCount: number;
+  openTasksCount: number;
+  lastSyncedAt: string;
+}
+

@@ -1,0 +1,989 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArchiveRestore,
+  ArrowRightLeft,
+  Building2,
+  CheckCircle2,
+  GitBranch,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { Modal } from '../ui/Modal';
+import { AtriumButton } from '../ui/AtriumButton';
+import { LabelInput } from '../ui/LabelInput';
+import { LabelSelect } from '../ui/LabelSelect';
+import { LiveSwitch } from '../ui/live/LiveSwitch';
+import {
+  selectCurrentBusinessFromState,
+  shallowEqualObjects,
+  useAtriumActions,
+  useAtriumSelector,
+} from '../../services/store';
+import type {
+  BranchOperationalStatus,
+  BusinessCategory,
+  SupportedLanguage,
+  TenantDeletionImpact,
+} from '../../types/index';
+import {
+  evaluateDynamicTenantEntitlement,
+  getActiveBranches,
+  getActiveBusinesses,
+  getArchivedBranches,
+  getArchivedBusinesses,
+  getCategoryCapacityMeta,
+} from '../../utils/workspaceEngine';
+import { TERMINOLOGY_STORE } from '../../utils/rules';
+import { getCategoryFiscalDefaults } from '../../utils/businessConfig';
+
+const CATEGORY_ORDER: BusinessCategory[] = [
+  'membership_session',
+  'appointment_service',
+  'pos_inventory',
+  'project_milestone',
+  'rental_booking',
+  'education_cohort',
+  'freelance_solo',
+  'trading_commercial',
+  'medical_clinic',
+  'auto_garage',
+  'real_estate',
+  'manufacturing_production',
+  'legal_accounting',
+  'logistics_delivery',
+  'construction_contractor',
+  'agriculture_farming',
+];
+
+const CATEGORY_LABELS: Record<BusinessCategory, { en: string; fr: string; ar: string }> = {
+  membership_session: { en: 'Fitness, Gym & Studios', fr: 'Fitness, Sport & Clubs', ar: 'اللياقة والنوادي الرياضية' },
+  appointment_service: { en: 'Salon, Spa & Appointments', fr: 'Salon, Beauté & Rendez-vous', ar: 'الصالونات والمواعيد' },
+  pos_inventory: { en: 'Retail, Café & POS', fr: 'Commerce de détail & Caisse POS', ar: 'التجزئة ونقاط البيع' },
+  project_milestone: { en: 'Agency & Project Production', fr: 'Agence & Projets par jalons', ar: 'الوكالات وإدارة المشاريع' },
+  rental_booking: { en: 'Venues & Asset Rentals', fr: 'Location de salles & matériels', ar: 'تأجير القاعات والمعدات' },
+  education_cohort: { en: 'Academy, School & Cohorts', fr: 'École, Formation & Cohortes', ar: 'التعليم والتدريب' },
+  freelance_solo: { en: 'Freelancer & Solo Practice', fr: 'Freelance & Indépendant', ar: 'العمل الحر والمستقلون' },
+  trading_commercial: { en: 'B2B Wholesale & Distribution', fr: 'Négoce B2B & Distribution', ar: 'التجارة بالجملة والتوزيع' },
+  medical_clinic: { en: 'Medical Clinic & Cabinet', fr: 'Clinique & Cabinet médical', ar: 'العيادات الطبية' },
+  auto_garage: { en: 'Automotive Garage & Fleet', fr: 'Garage Auto & Flotte', ar: 'ميكانيك السيارات والأسطول' },
+  real_estate: { en: 'Real Estate Brokerage', fr: 'Agence Immobilière', ar: 'الوكالات العقارية' },
+  manufacturing_production: { en: 'Manufacturing & Workshop', fr: 'Fabrication & Atelier', ar: 'التصنيع والورشات' },
+  legal_accounting: { en: 'Legal, Notary & Accounting', fr: 'Cabinet Juridique, Notaire & Compta', ar: 'المحاماة والتوثيق والمحاسبة' },
+  logistics_delivery: { en: 'Logistics, Hubs & Couriers', fr: 'Logistique, Colis & Livraison', ar: 'اللوجستيك والتوصيل' },
+  construction_contractor: { en: 'Construction & BTP Sites', fr: 'BTP & Chantiers', ar: 'البناء والأشغال' },
+  agriculture_farming: { en: 'Agriculture & Cold Storage', fr: 'Agriculture & Élevage', ar: 'الفلاحة والتخزين' },
+};
+
+function txt(lang: SupportedLanguage, en: string, fr: string, ar: string): string {
+  return lang === 'ar' ? ar : lang === 'en' ? en : fr;
+}
+
+export const TenantLifecycleModal: React.FC = () => {
+  const {
+    modalState,
+    businesses,
+    branches,
+    subscription,
+    language,
+    currentBusiness,
+    currentBusinessId,
+    currentBranchId,
+  } = useAtriumSelector(
+    (s) => ({
+      modalState: s.tenantLifecycleModal,
+      businesses: s.businesses || [],
+      branches: s.branches || [],
+      subscription: s.subscription,
+      language: s.language || 'fr',
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessId: s.currentBusinessId,
+      currentBranchId: s.currentBranchId,
+    }),
+    shallowEqualObjects
+  );
+
+  const {
+    closeTenantLifecycleModal,
+    createBusinessInApp,
+    createBranchInApp,
+    updateBusinessDetails,
+    updateBranchDetails,
+    inspectTenantDeletionImpact,
+    archiveOrDeleteBusiness,
+    archiveOrDeleteBranch,
+    restoreTenantEntity,
+    switchFacility,
+    openDesktopUpgradeModal,
+  } = useAtriumActions();
+
+  const isOpen = Boolean(modalState?.isOpen);
+  const mode = modalState?.mode || 'create_business';
+
+  const activeBusinesses = useMemo(() => getActiveBusinesses(businesses), [businesses]);
+  const activeBranches = useMemo(() => getActiveBranches(branches), [branches]);
+  const archivedBusinesses = useMemo(() => getArchivedBusinesses(businesses), [businesses]);
+  const archivedBranches = useMemo(() => getArchivedBranches(branches), [branches]);
+
+  const bizEntitlement = useMemo(
+    () => evaluateDynamicTenantEntitlement(subscription, 'businesses', activeBusinesses.length),
+    [subscription, activeBusinesses.length]
+  );
+  const brEntitlement = useMemo(
+    () => evaluateDynamicTenantEntitlement(subscription, 'branches', activeBranches.length),
+    [subscription, activeBranches.length]
+  );
+
+  // Create / Edit Business fields
+  const [bizName, setBizName] = useState('');
+  const [bizDisplayName, setBizDisplayName] = useState('');
+  const [bizCategory, setBizCategory] = useState<BusinessCategory>('pos_inventory');
+  const [bizAddress, setBizAddress] = useState('');
+  const [bizPhone, setBizPhone] = useState('');
+  const [mainBranchName, setMainBranchName] = useState('');
+  const [mainBranchCode, setMainBranchCode] = useState('');
+
+  // Create / Edit Branch fields
+  const [targetBizId, setTargetBizId] = useState(currentBusinessId);
+  const [branchName, setBranchName] = useState('');
+  const [branchCode, setBranchCode] = useState('');
+  const [branchAddress, setBranchAddress] = useState('');
+  const [branchPhone, setBranchPhone] = useState('');
+  const [operationalStatus, setOperationalStatus] = useState<BranchOperationalStatus>('active');
+  const [capacityCount, setCapacityCount] = useState<string>('');
+  const [cloneFromBranchId, setCloneFromBranchId] = useState<string>('');
+  const [setMainBranch, setSetMainBranch] = useState(false);
+
+  // Post-create Switch-or-Stay prompt state
+  const [createdPrompt, setCreatedPrompt] = useState<{
+    entityType: 'business' | 'branch';
+    businessId: string;
+    branchId: string;
+    label: string;
+    sublabel: string;
+  } | null>(null);
+
+  // Delete / Archive pre-flight impact
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impact, setImpact] = useState<TenantDeletionImpact | null>(null);
+  const [confirmNameText, setConfirmNameText] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const editBusiness = useMemo(
+    () => businesses.find((b) => b.id === (modalState?.businessId || currentBusinessId)),
+    [businesses, modalState?.businessId, currentBusinessId]
+  );
+  const editBranch = useMemo(
+    () => branches.find((br) => br.id === (modalState?.branchId || currentBranchId)),
+    [branches, modalState?.branchId, currentBranchId]
+  );
+
+  // Hydrate modal inputs when opened or switched mode
+  useEffect(() => {
+    if (!isOpen) {
+      setCreatedPrompt(null);
+      setFormError(null);
+      setConfirmNameText('');
+      setImpact(null);
+      return;
+    }
+
+    setCreatedPrompt(null);
+    setFormError(null);
+    setConfirmNameText('');
+
+    if (mode === 'create_business') {
+      setBizName('');
+      setBizDisplayName('');
+      setBizCategory('pos_inventory');
+      setBizAddress('');
+      setBizPhone('');
+      setMainBranchName('');
+      setMainBranchCode('');
+    } else if (mode === 'edit_business' && editBusiness) {
+      setBizName(editBusiness.name);
+      setBizDisplayName(editBusiness.displayName || editBusiness.name);
+      setBizCategory(editBusiness.category);
+      setBizAddress(editBusiness.address || '');
+      setBizPhone(editBusiness.phone || '');
+    } else if (mode === 'create_branch') {
+      const bizId = modalState?.businessId || currentBusinessId || activeBusinesses[0]?.id || '';
+      setTargetBizId(bizId);
+      const siblingsCount = branches.filter((br) => br.businessId === bizId).length;
+      setBranchName('');
+      setBranchCode(`BR-${String(siblingsCount + 1).padStart(2, '0')}`);
+      setBranchAddress('');
+      setBranchPhone('');
+      setOperationalStatus('active');
+      setCapacityCount('');
+      const mainSib = getActiveBranches(branches, bizId).find((br) => br.isMainBranch);
+      setCloneFromBranchId(mainSib?.id || '');
+      setSetMainBranch(false);
+    } else if (mode === 'edit_branch' && editBranch) {
+      setTargetBizId(editBranch.businessId);
+      setBranchName(editBranch.name);
+      setBranchCode(editBranch.code || '');
+      setBranchAddress(editBranch.address || '');
+      setBranchPhone(editBranch.phone || '');
+      setOperationalStatus(editBranch.operationalStatus || 'active');
+      setCapacityCount(editBranch.capacityCount != null ? String(editBranch.capacityCount) : '');
+      setSetMainBranch(Boolean(editBranch.isMainBranch));
+    } else if (mode === 'delete_or_archive') {
+      const entityType = modalState?.entityType || (modalState?.branchId ? 'branch' : 'business');
+      const entityId =
+        entityType === 'branch'
+          ? modalState?.branchId || currentBranchId
+          : modalState?.businessId || currentBusinessId;
+      if (entityId) {
+        setImpactLoading(true);
+        void inspectTenantDeletionImpact(entityType, entityId)
+          .then((res) => setImpact(res))
+          .finally(() => setImpactLoading(false));
+      }
+    }
+  }, [
+    isOpen,
+    mode,
+    modalState?.businessId,
+    modalState?.branchId,
+    modalState?.entityType,
+    editBusiness,
+    editBranch,
+    currentBusinessId,
+    currentBranchId,
+    activeBusinesses,
+    branches,
+    inspectTenantDeletionImpact,
+  ]);
+
+  const targetBusinessForBranch = useMemo(
+    () =>
+      businesses.find((b) => b.id === targetBizId) ||
+      currentBusiness,
+    [businesses, targetBizId, currentBusiness]
+  );
+
+  const selectedCapacityMeta = useMemo(
+    () =>
+      getCategoryCapacityMeta(
+        mode === 'create_business' ? bizCategory : targetBusinessForBranch?.category || 'pos_inventory',
+        language
+      ),
+    [mode, bizCategory, targetBusinessForBranch?.category, language]
+  );
+
+  const selectedFiscalDefaults = useMemo(
+    () => getCategoryFiscalDefaults(bizCategory),
+    [bizCategory]
+  );
+
+  const modalTitle = useMemo(() => {
+    if (createdPrompt) {
+      return txt(
+        language,
+        'Switch or stay?',
+        'Basculer ou rester ici ?',
+        'التبديل أم البقاء هنا؟'
+      );
+    }
+    switch (mode) {
+      case 'create_business':
+        return txt(language, 'Add Business', 'Nouvel établissement', 'إضافة منشأة جديدة');
+      case 'edit_business':
+        return txt(language, 'Edit Business', 'Modifier l’établissement', 'تعديل المنشأة');
+      case 'create_branch':
+        return txt(language, 'Add Branch', 'Nouvelle succursale', 'إضافة فرع جديد');
+      case 'edit_branch':
+        return txt(language, 'Edit Branch', 'Modifier la succursale', 'تعديل الفرع');
+      case 'delete_or_archive':
+        return txt(language, 'Archive or Delete', 'Archiver ou supprimer', 'أرشفة أو حذف');
+      case 'restore_archived':
+        return txt(language, 'Restore Archived Entities', 'Restaurer les éléments archivés', 'استعادة العناصر المؤرشفة');
+    }
+  }, [mode, createdPrompt, language]);
+
+  const handleSubmitCreateBusiness = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!bizName.trim()) {
+      setFormError(txt(language, 'Business name is required.', 'Le nom de l’établissement est requis.', 'اسم المنشأة مطلوب.'));
+      return;
+    }
+    try {
+      const created = createBusinessInApp({
+        name: bizName,
+        category: bizCategory,
+        address: bizAddress,
+        phone: bizPhone,
+        mainBranchName: mainBranchName || undefined,
+        mainBranchCode: mainBranchCode || undefined,
+        switchToNew: false,
+      });
+      setCreatedPrompt({
+        entityType: 'business',
+        businessId: created.business.id,
+        branchId: created.branch.id,
+        label: created.business.displayName || created.business.name,
+        sublabel: `${created.branch.name} (${created.branch.code})`,
+      });
+    } catch (err: any) {
+      setFormError(err?.message || txt(language, 'Unable to create business.', 'Création impossible.', 'تعذر إنشاء المنشأة.'));
+    }
+  };
+
+  const handleSubmitEditBusiness = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!editBusiness) return;
+    if (!bizName.trim()) {
+      setFormError(txt(language, 'Business name is required.', 'Le nom est requis.', 'الاسم مطلوب.'));
+      return;
+    }
+    updateBusinessDetails({
+      businessId: editBusiness.id,
+      name: bizName,
+      displayName: bizDisplayName || bizName,
+      address: bizAddress,
+      phone: bizPhone,
+    });
+    closeTenantLifecycleModal();
+  };
+
+  const handleSubmitCreateBranch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!branchName.trim()) {
+      setFormError(txt(language, 'Branch name is required.', 'Le nom de la succursale est requis.', 'اسم الفرع مطلوب.'));
+      return;
+    }
+    try {
+      const parsedCap = Number(capacityCount);
+      const created = createBranchInApp({
+        businessId: targetBizId,
+        name: branchName,
+        code: branchCode,
+        address: branchAddress,
+        phone: branchPhone,
+        operationalStatus,
+        capacityUnit: selectedCapacityMeta.unit,
+        capacityCount: Number.isFinite(parsedCap) && parsedCap > 0 ? parsedCap : undefined,
+        cloneFromBranchId: cloneFromBranchId || undefined,
+        switchToNew: false,
+      });
+      setCreatedPrompt({
+        entityType: 'branch',
+        businessId: created.businessId,
+        branchId: created.id,
+        label: created.name,
+        sublabel: `${targetBusinessForBranch?.displayName || targetBusinessForBranch?.name || ''} · ${created.code}`,
+      });
+    } catch (err: any) {
+      setFormError(err?.message || txt(language, 'Unable to add branch.', 'Ajout impossible.', 'تعذر إضافة الفرع.'));
+    }
+  };
+
+  const handleSubmitEditBranch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!editBranch) return;
+    if (!branchName.trim() || !branchCode.trim()) {
+      setFormError(txt(language, 'Name and branch code are required.', 'Le nom et le code sont requis.', 'الاسم والرمز مطلوبان.'));
+      return;
+    }
+    try {
+      const parsedCap = Number(capacityCount);
+      updateBranchDetails({
+        branchId: editBranch.id,
+        name: branchName,
+        code: branchCode,
+        address: branchAddress,
+        phone: branchPhone,
+        operationalStatus,
+        capacityUnit: selectedCapacityMeta.unit,
+        capacityCount: Number.isFinite(parsedCap) && parsedCap > 0 ? parsedCap : null,
+        setMain: setMainBranch,
+      });
+      closeTenantLifecycleModal();
+    } catch (err: any) {
+      setFormError(err?.message || txt(language, 'Unable to update branch.', 'Mise à jour impossible.', 'تعذر تحديث الفرع.'));
+    }
+  };
+
+  const deletionEntityType =
+    modalState?.entityType || (modalState?.branchId ? 'branch' : 'business');
+  const deletionTargetBusiness =
+    deletionEntityType === 'business'
+      ? businesses.find((b) => b.id === (modalState?.businessId || currentBusinessId))
+      : undefined;
+  const deletionTargetBranch =
+    deletionEntityType === 'branch'
+      ? branches.find((b) => b.id === (modalState?.branchId || currentBranchId))
+      : undefined;
+  const deletionTargetName =
+    deletionTargetBranch?.name ||
+    deletionTargetBusiness?.displayName ||
+    deletionTargetBusiness?.name ||
+    '';
+
+  const handleArchiveOrDelete = (actionMode: 'archive' | 'delete') => {
+    setFormError(null);
+    const id = deletionTargetBranch?.id || deletionTargetBusiness?.id;
+    if (!id) return;
+    if (actionMode === 'delete' && confirmNameText.trim() !== deletionTargetName.trim()) {
+      setFormError(
+        txt(
+          language,
+          `Type "${deletionTargetName}" exactly to confirm permanent deletion.`,
+          `Saisissez « ${deletionTargetName} » exactement pour confirmer la suppression.`,
+          `اكتب "${deletionTargetName}" بالضبط لتأكيد الحذف النهائي.`
+        )
+      );
+      return;
+    }
+    const res =
+      deletionEntityType === 'branch'
+        ? archiveOrDeleteBranch(id, actionMode)
+        : archiveOrDeleteBusiness(id, actionMode);
+    if (!res.success) {
+      setFormError(res.error || txt(language, 'Action blocked.', 'Action bloquée.', 'تعذر تنفيذ الإجراء.'));
+      return;
+    }
+    closeTenantLifecycleModal();
+  };
+
+  const renderPlanQuotaBanner = (ent: typeof bizEntitlement, kind: 'businesses' | 'branches') => {
+    const planLabel = ent.planName || subscription?.plan?.name || 'Plan';
+    const quotaText =
+      ent.limit == null
+        ? txt(language, `${ent.used} active · Unlimited (${planLabel})`, `${ent.used} actif(s) · Illimité (${planLabel})`, `${ent.used} نشط · غير محدود (${planLabel})`)
+        : txt(language, `${ent.used} / ${ent.limit} active (${planLabel})`, `${ent.used} / ${ent.limit} actif(s) (${planLabel})`, `${ent.used} / ${ent.limit} نشط (${planLabel})`);
+
+    return (
+      <div
+        data-sq="tile"
+        className="flex items-center justify-between gap-3 px-3.5 py-2.5 bg-[var(--tile)] border border-[var(--line)]"
+      >
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+            {kind === 'businesses'
+              ? txt(language, 'Active Businesses Allowance', 'Quota d’établissements actifs', 'حصة المنشآت النشطة')
+              : txt(language, 'Active Branches Allowance', 'Quota de succursales actives', 'حصة الفروع النشطة')}
+          </p>
+          <p className="text-xs font-semibold text-[var(--ink)] tabular-nums mt-0.5">{quotaText}</p>
+        </div>
+        {!ent.allowed && (
+          <AtriumButton
+            variant="primary"
+            size="sm"
+            icon={<Sparkles size={13} />}
+            onClick={() => {
+              closeTenantLifecycleModal();
+              openDesktopUpgradeModal(kind === 'businesses' ? 'business_limit' : 'branch_limit');
+            }}
+          >
+            {txt(language, 'Upgrade', 'Améliorer', 'ترقية')}
+          </AtriumButton>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={closeTenantLifecycleModal} title={modalTitle} maxWidth="lg">
+      {createdPrompt ? (
+        <div className="space-y-5">
+          <div
+            data-sq="card"
+            className="p-4 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3"
+          >
+            <CheckCircle2 size={22} className="text-[var(--ok)] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--ink)]">{createdPrompt.label}</p>
+              <p className="text-xs text-[var(--muted)] mt-0.5">{createdPrompt.sublabel}</p>
+              <p className="text-xs text-[var(--ink-2)] mt-2">
+                {txt(
+                  language,
+                  'Your new space is active and ready. Do you want to switch into it now, or stay in your current workspace?',
+                  'Votre nouvel espace est prêt. Voulez-vous y basculer maintenant ou rester sur votre espace actuel ?',
+                  'مساحتك الجديدة جاهزة ونشطة. هل تريد الانتقال إليها الآن أم البقاء في مساحتك الحالية؟'
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+            <AtriumButton
+              variant="outline"
+              onClick={closeTenantLifecycleModal}
+            >
+              {txt(language, 'Stay in current workspace', 'Rester sur l’espace actuel', 'البقاء في المساحة الحالية')}
+            </AtriumButton>
+            <AtriumButton
+              variant="primary"
+              icon={<ArrowRightLeft size={14} />}
+              onClick={() => {
+                switchFacility(createdPrompt.businessId, createdPrompt.branchId);
+                closeTenantLifecycleModal();
+              }}
+            >
+              {createdPrompt.entityType === 'business'
+                ? txt(language, 'Switch to new business', 'Basculer vers ce nouvel établissement', 'الانتقال إلى المنشأة الجديدة')
+                : txt(language, 'Switch to new branch', 'Basculer vers cette succursale', 'الانتقال إلى الفرع الجديد')}
+            </AtriumButton>
+          </div>
+        </div>
+      ) : mode === 'create_business' ? (
+        <form onSubmit={handleSubmitCreateBusiness} className="space-y-4">
+          {renderPlanQuotaBanner(bizEntitlement, 'businesses')}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Business Name *', 'Nom de l’établissement *', 'اسم المنشأة *')}
+              value={bizName}
+              onChange={setBizName}
+              required
+              autoFocus
+            />
+            <LabelSelect
+              label={txt(language, 'Activity Category *', 'Catégorie d’activité *', 'نشاط المنشأة *')}
+              value={bizCategory}
+              onChange={(val) => setBizCategory(val as BusinessCategory)}
+              searchable
+              options={CATEGORY_ORDER.map((cat) => ({
+                value: cat,
+                label: CATEGORY_LABELS[cat][language] || TERMINOLOGY_STORE[cat]?.facilityLabel || cat,
+              }))}
+            />
+          </div>
+
+          <div
+            data-sq="tile"
+            className="p-3 bg-[var(--tile)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]"
+          >
+            <span>
+              {txt(language, 'Default Currency:', 'Devise par défaut :', 'العملة الافتراضية:')}{' '}
+              <strong className="text-[var(--ink)]">{selectedFiscalDefaults.currency}</strong> · TVA{' '}
+              <strong className="text-[var(--ink)]">{selectedFiscalDefaults.defaultTvaRate}%</strong>
+            </span>
+            <span>
+              {txt(language, 'Capacity unit:', 'Unité de capacité :', 'وحدة السعة:')}{' '}
+              <strong className="text-[var(--ink)]">{selectedCapacityMeta.label}</strong>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Main Branch Name', 'Nom de la succursale principale', 'اسم الفرع الرئيسي')}
+              value={mainBranchName}
+              onChange={setMainBranchName}
+              placeholder={bizName ? `${bizName} — Main` : ''}
+            />
+            <LabelInput
+              label={txt(language, 'Main Branch Code', 'Code succursale principale', 'رمز الفرع الرئيسي')}
+              value={mainBranchCode}
+              onChange={setMainBranchCode}
+              placeholder="HQ-01"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'City / Address', 'Adresse / Ville', 'العنوان / المدينة')}
+              value={bizAddress}
+              onChange={setBizAddress}
+            />
+            <LabelInput
+              label={txt(language, 'Phone', 'Téléphone', 'رقم الهاتف')}
+              value={bizPhone}
+              onChange={setBizPhone}
+            />
+          </div>
+
+          {formError && (
+            <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
+              <AlertTriangle size={14} /> {formError}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+              {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton
+              type="submit"
+              variant="primary"
+              disabled={!bizEntitlement.allowed || !brEntitlement.allowed}
+              icon={<Building2 size={14} />}
+            >
+              {txt(language, 'Create Business', 'Créer l’établissement', 'إنشاء المنشأة')}
+            </AtriumButton>
+          </div>
+        </form>
+      ) : mode === 'edit_business' && editBusiness ? (
+        <form onSubmit={handleSubmitEditBusiness} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Legal / Business Name *', 'Nom légal *', 'الاسم الرسمي *')}
+              value={bizName}
+              onChange={setBizName}
+              required
+            />
+            <LabelInput
+              label={txt(language, 'Display Name', 'Nom d’affichage', 'اسم العرض')}
+              value={bizDisplayName}
+              onChange={setBizDisplayName}
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Address', 'Adresse', 'العنوان')}
+              value={bizAddress}
+              onChange={setBizAddress}
+            />
+            <LabelInput
+              label={txt(language, 'Phone', 'Téléphone', 'الهاتف')}
+              value={bizPhone}
+              onChange={setBizPhone}
+            />
+          </div>
+          {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <div className="flex items-center gap-2 ms-auto">
+              <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+                {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
+              </AtriumButton>
+              <AtriumButton type="submit" variant="primary">
+                {txt(language, 'Save Changes', 'Enregistrer', 'حفظ التغييرات')}
+              </AtriumButton>
+            </div>
+          </div>
+        </form>
+      ) : mode === 'create_branch' ? (
+        <form onSubmit={handleSubmitCreateBranch} className="space-y-4">
+          {renderPlanQuotaBanner(brEntitlement, 'branches')}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelSelect
+              label={txt(language, 'Parent Business *', 'Établissement parent *', 'المنشأة الأم *')}
+              value={targetBizId}
+              onChange={setTargetBizId}
+              options={activeBusinesses.map((b) => ({
+                value: b.id,
+                label: b.displayName || b.name,
+              }))}
+            />
+            <LabelInput
+              label={txt(language, 'Branch Name *', 'Nom de la succursale *', 'اسم الفرع *')}
+              value={branchName}
+              onChange={setBranchName}
+              required
+              autoFocus
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Branch Code *', 'Code unique *', 'رمز الفرع *')}
+              value={branchCode}
+              onChange={setBranchCode}
+              required
+            />
+            <LabelSelect
+              label={txt(language, 'Operational Status', 'Statut', 'الحالة التشغيلية')}
+              value={operationalStatus}
+              onChange={(v) => setOperationalStatus(v as BranchOperationalStatus)}
+              options={[
+                { value: 'active', label: txt(language, 'Active', 'Actif', 'نشط') },
+                { value: 'ramping', label: txt(language, 'Ramping up', 'Montée en charge', 'افتتاح جديد') },
+                { value: 'paused', label: txt(language, 'Paused', 'En pause', 'متوقف مؤقتاً') },
+              ]}
+            />
+            <LabelInput
+              label={`${selectedCapacityMeta.label}`}
+              type="number"
+              min={0}
+              value={capacityCount}
+              onChange={setCapacityCount}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Address', 'Adresse', 'العنوان')}
+              value={branchAddress}
+              onChange={setBranchAddress}
+            />
+            <LabelInput
+              label={txt(language, 'Phone', 'Téléphone', 'الهاتف')}
+              value={branchPhone}
+              onChange={setBranchPhone}
+            />
+          </div>
+
+          {getActiveBranches(branches, targetBizId).length > 0 && (
+            <LabelSelect
+              label={txt(language, 'Clone Plans / Settings From', 'Cloner la configuration depuis', 'نسخ الإعدادات من')}
+              value={cloneFromBranchId}
+              onChange={setCloneFromBranchId}
+              options={[
+                { value: '', label: txt(language, 'Start clean', 'Démarrer à vide', 'بدء جديد') },
+                ...getActiveBranches(branches, targetBizId).map((br) => ({
+                  value: br.id,
+                  label: `${br.name} (${br.code || '—'})`,
+                })),
+              ]}
+            />
+          )}
+
+          {formError && (
+            <p className="text-xs font-medium text-[var(--atr-danger)] flex items-center gap-1.5">
+              <AlertTriangle size={14} /> {formError}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+              {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton
+              type="submit"
+              variant="primary"
+              disabled={!brEntitlement.allowed}
+              icon={<GitBranch size={14} />}
+            >
+              {txt(language, 'Add Branch', 'Ajouter la succursale', 'إضافة الفرع')}
+            </AtriumButton>
+          </div>
+        </form>
+      ) : mode === 'edit_branch' && editBranch ? (
+        <form onSubmit={handleSubmitEditBranch} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <LabelInput
+              label={txt(language, 'Branch Name *', 'Nom de la succursale *', 'اسم الفرع *')}
+              value={branchName}
+              onChange={setBranchName}
+              required
+            />
+            <LabelInput
+              label={txt(language, 'Branch Code *', 'Code succursale *', 'رمز الفرع *')}
+              value={branchCode}
+              onChange={setBranchCode}
+              required
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <LabelSelect
+              label={txt(language, 'Operational Status', 'Statut', 'الحالة التشغيلية')}
+              value={operationalStatus}
+              onChange={(v) => setOperationalStatus(v as BranchOperationalStatus)}
+              options={[
+                { value: 'active', label: txt(language, 'Active', 'Actif', 'نشط') },
+                { value: 'ramping', label: txt(language, 'Ramping up', 'Montée en charge', 'افتتاح جديد') },
+                { value: 'paused', label: txt(language, 'Paused', 'En pause', 'متوقف مؤقتاً') },
+              ]}
+            />
+            <LabelInput
+              label={selectedCapacityMeta.label}
+              type="number"
+              min={0}
+              value={capacityCount}
+              onChange={setCapacityCount}
+            />
+            <LabelInput
+              label={txt(language, 'Phone', 'Téléphone', 'الهاتف')}
+              value={branchPhone}
+              onChange={setBranchPhone}
+            />
+          </div>
+          <LabelInput
+            label={txt(language, 'Address', 'Adresse', 'العنوان')}
+            value={branchAddress}
+            onChange={setBranchAddress}
+          />
+          {!editBranch.isMainBranch && (
+            <div className="flex items-center justify-between px-3 py-2.5 bg-[var(--tile)] border border-[var(--line)]" data-sq="tile">
+              <span className="text-xs font-medium text-[var(--ink)]">
+                {txt(language, 'Promote as Main Branch', 'Définir comme succursale principale', 'تعيين كفرع رئيسي')}
+              </span>
+              <LiveSwitch checked={setMainBranch} onCheckedChange={setSetMainBranch} />
+            </div>
+          )}
+          {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+              {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton type="submit" variant="primary">
+              {txt(language, 'Save Branch', 'Enregistrer', 'حفظ الفرع')}
+            </AtriumButton>
+          </div>
+        </form>
+      ) : mode === 'delete_or_archive' ? (
+        <div className="space-y-4">
+          <div data-sq="tile" className="p-3.5 bg-[var(--tile)] border border-[var(--line)] flex items-start gap-3">
+            <ShieldAlert size={20} className="text-[var(--warn)] shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--ink)]">{deletionTargetName}</p>
+              <p className="text-xs text-[var(--muted)] mt-0.5">
+                {deletionEntityType === 'branch'
+                  ? txt(language, 'Pre-flight branch safety inspection', 'Inspection de sécurité avant archivage/suppression', 'فحص أمان الفرع قبل الأرشفة أو الحذف')
+                  : txt(language, 'Pre-flight business safety inspection', 'Inspection de sécurité de l’établissement', 'فحص أمان المنشأة قبل الأرشفة أو الحذف')}
+              </p>
+            </div>
+          </div>
+
+          {impactLoading || !impact ? (
+            <p className="text-xs text-[var(--muted)] py-4 text-center">
+              {txt(language, 'Checking operational records...', 'Vérification des enregistrements...', 'جاري فحص السجلات...')}
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                <div data-sq="tile" className="p-2.5 bg-[var(--tile)] border border-[var(--line)]">
+                  <div className="text-base font-bold text-[var(--ink)] tabular-nums">{impact.counts.documents}</div>
+                  <div className="text-[11px] text-[var(--muted)]">{txt(language, 'Invoices / Sales', 'Factures / Ventes', 'الفواتير والمبيعات')}</div>
+                </div>
+                <div data-sq="tile" className="p-2.5 bg-[var(--tile)] border border-[var(--line)]">
+                  <div className="text-base font-bold text-[var(--ink)] tabular-nums">{impact.counts.customers}</div>
+                  <div className="text-[11px] text-[var(--muted)]">{txt(language, 'Customers', 'Clients', 'العملاء')}</div>
+                </div>
+                <div data-sq="tile" className="p-2.5 bg-[var(--tile)] border border-[var(--line)]">
+                  <div className="text-base font-bold text-[var(--ink)] tabular-nums">{impact.counts.staff}</div>
+                  <div className="text-[11px] text-[var(--muted)]">{txt(language, 'Staff', 'Équipe', 'الفريق')}</div>
+                </div>
+                <div data-sq="tile" className="p-2.5 bg-[var(--tile)] border border-[var(--line)]">
+                  <div className="text-base font-bold text-[var(--ink)] tabular-nums">{impact.counts.stockLots}</div>
+                  <div className="text-[11px] text-[var(--muted)]">{txt(language, 'Stock Lots', 'Lots stock', 'دفعات المخزون')}</div>
+                </div>
+              </div>
+
+              {(impact.isOnlyActiveBusiness || impact.isOnlyActiveBranch || impact.isMainBranchWithSiblings) && (
+                <div data-sq="tile" className="p-3 bg-[var(--tile)] border border-[var(--atr-danger)] text-xs text-[var(--atr-danger)] font-medium">
+                  {impact.isOnlyActiveBusiness &&
+                    txt(language, 'Blocked: You cannot archive or delete your only active business.', 'Bloqué : impossible de supprimer ou archiver votre unique établissement actif.', 'محظور: لا يمكنك أرشفة أو حذف منشأتك النشطة الوحيدة.')}
+                  {impact.isOnlyActiveBranch &&
+                    txt(language, 'Blocked: You cannot archive or delete your only active branch.', 'Bloqué : impossible de supprimer ou archiver votre unique succursale active.', 'محظور: لا يمكنك أرشفة أو حذف فرعك النشط الوحيد.')}
+                  {impact.isMainBranchWithSiblings &&
+                    txt(language, 'Blocked: Promote another sibling branch to Main Branch before archiving this one.', 'Bloqué : définissez une autre succursale comme principale avant d’archiver celle-ci.', 'محظور: يرجى تعيين فرع شقيق كفرع رئيسي قبل أرشفة هذا الفرع.')}
+                </div>
+              )}
+
+              {impact.hasRecords && impact.canArchive && (
+                <div data-sq="tile" className="p-3 bg-[var(--tile)] border border-[var(--line)] text-xs text-[var(--ink-2)]">
+                  {txt(
+                    language,
+                    'Permanent delete is locked because historical records exist. Soft-archiving hides this entity, preserves all fiscal/audit data, frees its plan slot, and can be restored anytime.',
+                    'La suppression définitive est verrouillée car des données existent. L’archivage masque l’élément, préserve les journaux fiscaux, libère votre quota et reste réversible.',
+                    'الحذف النهائي مقفل لوجود سجلات تاريخية. الأرشفة تخفي العنصر وتُحفظ جميع البيانات المالية وتُحرر حصة الباقة مع إمكانية الاستعادة.'
+                  )}
+                </div>
+              )}
+
+              {impact.canHardDelete && (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs text-[var(--muted)]">
+                    {txt(
+                      language,
+                      `To permanently delete this empty entity, type "${deletionTargetName}":`,
+                      `Pour supprimer définitivement cet élément vide, tapez « ${deletionTargetName} » :`,
+                      `لحذف هذا العنصر الفارغ نهائياً، اكتب "${deletionTargetName}":`
+                    )}
+                  </p>
+                  <LabelInput
+                    label={txt(language, 'Confirmation name', 'Nom de confirmation', 'تأكيد الاسم')}
+                    value={confirmNameText}
+                    onChange={setConfirmNameText}
+                  />
+                </div>
+              )}
+
+              {formError && <p className="text-xs text-[var(--atr-danger)]">{formError}</p>}
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                <AtriumButton variant="outline" onClick={closeTenantLifecycleModal}>
+                  {txt(language, 'Cancel', 'Annuler', 'إلغاء')}
+                </AtriumButton>
+                {impact.canArchive && (
+                  <AtriumButton
+                    variant="secondary"
+                    icon={<Archive size={14} />}
+                    onClick={() => handleArchiveOrDelete('archive')}
+                  >
+                    {txt(language, 'Soft-Archive', 'Archiver (réversible)', 'أرشفة آمنة')}
+                  </AtriumButton>
+                )}
+                {impact.canHardDelete && (
+                  <AtriumButton
+                    variant="danger"
+                    icon={<Trash2 size={14} />}
+                    disabled={confirmNameText.trim() !== deletionTargetName.trim()}
+                    onClick={() => handleArchiveOrDelete('delete')}
+                  >
+                    {txt(language, 'Delete Permanently', 'Supprimer définitivement', 'حذف نهائي')}
+                  </AtriumButton>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {archivedBusinesses.length === 0 && archivedBranches.length === 0 ? (
+            <p className="text-sm text-[var(--muted)] py-6 text-center">
+              {txt(language, 'No archived businesses or branches.', 'Aucun établissement ou succursale archivé.', 'لا توجد منشآت أو فروع مؤرشفة.')}
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {archivedBusinesses.map((biz) => (
+                <div
+                  key={biz.id}
+                  data-sq="tile"
+                  className="p-3 bg-[var(--tile)] border border-[var(--line)] flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[var(--ink)]">{biz.displayName || biz.name}</div>
+                    <div className="text-[11px] text-[var(--muted)]">{CATEGORY_LABELS[biz.category]?.[language] || biz.category}</div>
+                  </div>
+                  <AtriumButton
+                    size="sm"
+                    variant="outline"
+                    icon={<ArchiveRestore size={13} />}
+                    onClick={() => restoreTenantEntity('business', biz.id)}
+                  >
+                    {txt(language, 'Restore', 'Restaurer', 'استعادة')}
+                  </AtriumButton>
+                </div>
+              ))}
+              {archivedBranches.map((br) => {
+                const parent = businesses.find((b) => b.id === br.businessId);
+                return (
+                  <div
+                    key={br.id}
+                    data-sq="tile"
+                    className="p-3 bg-[var(--tile)] border border-[var(--line)] flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[var(--ink)]">{br.name}</div>
+                      <div className="text-[11px] text-[var(--muted)]">
+                        {parent?.displayName || parent?.name} · {br.code || '—'}
+                      </div>
+                    </div>
+                    <AtriumButton
+                      size="sm"
+                      variant="outline"
+                      icon={<ArchiveRestore size={13} />}
+                      onClick={() => restoreTenantEntity('branch', br.id)}
+                    >
+                      {txt(language, 'Restore', 'Restaurer', 'استعادة')}
+                    </AtriumButton>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+};

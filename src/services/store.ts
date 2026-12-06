@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { invokeSearchCacheReset } from '../utils/search/searchCacheRegistry';
 import { emitGuideAction } from '../guide/guideStore';
 import {
+  runAppearanceTransition,
+  type AppearanceTransitionOptions,
+} from '../utils/themeTransition';
+import {
   Account,
   AccountSubscription,
   Appointment,
@@ -294,6 +298,14 @@ import {
   MfgPieceRateEntry,
   ActingStaffSession,
   TaskLinkType,
+  BranchOperationalStatus,
+  RegionalBranchAssignment,
+  TenantDeletionImpact,
+  WorkspaceAlert,
+  WorkspaceBranchSnapshot,
+  WorkspaceBranchVisit,
+  WorkspaceGoal,
+  WorkspaceMode,
 } from '../types/index';
 import type { VehicleAsset } from '../components/screens/garage/garageData';
 import {
@@ -595,10 +607,22 @@ import {
   securityService,
   platformGovernanceService,
   biService,
+  workspaceService,
+  readCachedWorkspaceSnapshots,
+  writeCachedWorkspaceSnapshot,
+  removeCachedWorkspaceSnapshot,
   publishTabSyncEvent,
   subscribeTabSyncEvents,
   type StatutoryRateSet,
 } from '../lib/supabase/index';
+import {
+  computeWorkspaceMode,
+  convertCentimesCurrency,
+  evaluateDynamicTenantEntitlement,
+  getActiveBranches,
+  getActiveBusinesses,
+  getCategoryCapacityMeta,
+} from '../utils/workspaceEngine';
 import type { ConcurrencyConflictEvent } from '../lib/supabase/index';
 import {
   evaluateClassEnrollment,
@@ -935,8 +959,9 @@ export type ActiveScreen =
   | 'trading_finance'
   // Category 11: Real Estate & Property Management (Algeria)
   | 'realestate_mandates'
-  // Phase 2 Section 6.10 Unified BI & Cross-Vertical Reports
+  // Phase 2 Section 6.10 Unified BI & Executive Multi-Branch Workspace
   | 'bi_reports'
+  | 'workspace'
   // Atrium Tasks & Team Work + Category-Native Business Websites
   | 'tasks'
   | 'website'
@@ -1175,6 +1200,25 @@ export interface AppState {
   biKpiDefinitions: BiKpiDefinition[];
   biSavedReports: BiSavedReport[];
   biReportSnapshots: BiReportSnapshot[];
+  // Group Layer / Executive Workspace
+  workspacePinnedMode: WorkspaceMode | null;
+  workspaceGoals: WorkspaceGoal[];
+  workspaceAlerts: WorkspaceAlert[];
+  workspaceBranchVisits: WorkspaceBranchVisit[];
+  regionalBranchAssignments: RegionalBranchAssignment[];
+  tenantLifecycleModal: {
+    isOpen: boolean;
+    mode:
+      | 'create_business'
+      | 'edit_business'
+      | 'create_branch'
+      | 'edit_branch'
+      | 'delete_or_archive'
+      | 'restore_archived';
+    businessId?: string;
+    branchId?: string;
+    entityType?: 'business' | 'branch';
+  };
   // Business Configuration & Formules Engine
   businessConfigs: Record<string, BusinessCategoryConfig>;
   categoryFormules: CategoryFormule[];
@@ -1526,6 +1570,12 @@ const DEFAULT_STATE: AppState = {
   biKpiDefinitions: [],
   biSavedReports: [],
   biReportSnapshots: [],
+  workspacePinnedMode: null,
+  workspaceGoals: [],
+  workspaceAlerts: [],
+  workspaceBranchVisits: [],
+  regionalBranchAssignments: [],
+  tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
   businessConfigs: INITIAL_BUSINESS_CONFIGS,
   categoryFormules: INITIAL_CATEGORY_FORMULES,
   settingsTab: 'preferences',
@@ -1662,13 +1712,18 @@ let globalState: AppState = backfillTraceability((() => {
           return br;
         });
         
-        // Ensure valid current business and branch IDs
-        const hasValidBusiness = businesses.some((b: any) => b.id === parsed.currentBusinessId);
-        const currentBusinessId = hasValidBusiness ? parsed.currentBusinessId : businesses[0].id;
-        
-        const validBranchesForBiz = branches.filter((br: any) => br.businessId === currentBusinessId);
-        const hasValidBranch = branches.some((br: any) => br.id === parsed.currentBranchId);
-        const currentBranchId = hasValidBranch ? parsed.currentBranchId : (validBranchesForBiz[0]?.id || branches[0].id);
+        // Ensure valid ACTIVE current business and branch IDs
+        const activeBusinessesList = getActiveBusinesses(businesses);
+        const fallbackBiz = activeBusinessesList[0] || businesses[0];
+        const hasValidBusiness = activeBusinessesList.some((b: any) => b.id === parsed.currentBusinessId);
+        const currentBusinessId = hasValidBusiness ? parsed.currentBusinessId : fallbackBiz.id;
+
+        const validBranchesForBiz = getActiveBranches(branches, currentBusinessId);
+        const allActiveBranches = getActiveBranches(branches);
+        const hasValidBranch = validBranchesForBiz.some((br: any) => br.id === parsed.currentBranchId);
+        const currentBranchId = hasValidBranch
+          ? parsed.currentBranchId
+          : validBranchesForBiz[0]?.id || allActiveBranches[0]?.id || branches[0].id;
 
         const isVersion2 = parsed.storageVersion === ATRIUM_STORAGE_VERSION;
 
@@ -1775,7 +1830,11 @@ let globalState: AppState = backfillTraceability((() => {
           ...DEFAULT_STATE,
           ...parsed,
           activeScreen:
-            (parsed.activeScreen as string) === 'sound_demo' ? 'home' : parsed.activeScreen,
+            (parsed.activeScreen as string) === 'sound_demo'
+              ? 'home'
+              : (parsed.activeScreen as string) === 'bi_reports'
+              ? 'workspace'
+              : parsed.activeScreen,
           storageVersion: ATRIUM_STORAGE_VERSION,
           palette: effectivePalette,
           themeMode: effectiveThemeMode,
@@ -1985,6 +2044,16 @@ let globalState: AppState = backfillTraceability((() => {
           biKpiDefinitions: Array.isArray(parsed.biKpiDefinitions) ? parsed.biKpiDefinitions : [],
           biSavedReports: Array.isArray(parsed.biSavedReports) ? parsed.biSavedReports : [],
           biReportSnapshots: Array.isArray(parsed.biReportSnapshots) ? parsed.biReportSnapshots : [],
+          workspacePinnedMode: parsed.workspacePinnedMode ?? null,
+          workspaceGoals: Array.isArray(parsed.workspaceGoals) ? parsed.workspaceGoals : [],
+          workspaceAlerts: Array.isArray(parsed.workspaceAlerts) ? parsed.workspaceAlerts : [],
+          workspaceBranchVisits: Array.isArray(parsed.workspaceBranchVisits)
+            ? parsed.workspaceBranchVisits
+            : [],
+          regionalBranchAssignments: Array.isArray(parsed.regionalBranchAssignments)
+            ? parsed.regionalBranchAssignments
+            : [],
+          tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
           currentUser:
             parsed.currentUser === undefined
               ? DEFAULT_USER
@@ -2149,6 +2218,7 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'desktopUpgradeReason',
   'actingStaffSession',
   'quickTaskModal',
+  'tenantLifecycleModal',
 ]);
 
 function buildPersistableState(state: AppState): Partial<AppState> {
@@ -2165,6 +2235,7 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     desktopUpgradeReason: _desktopUpgradeReason,
     actingStaffSession: _actingStaffSession,
     quickTaskModal: _quickTaskModal,
+    tenantLifecycleModal: _tenantLifecycleModal,
     ...persistable
   } = state;
   return persistable;
@@ -3631,38 +3702,69 @@ function applyAppearanceToDom(
   }
 }
 
-export function setThemeAction(theme: AppTheme) {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('atrium_theme_mode', theme);
-      localStorage.setItem('atrium_theme', theme);
-    }
-  } catch (err) {
-    console.warn('[store] Failed to persist theme preference:', err);
+export function setThemeAction(
+  theme: AppTheme,
+  transitionOptions?: AppearanceTransitionOptions
+) {
+  if (theme === globalState.theme && globalState.themeMode === theme) {
+    return;
   }
-  const palette = normalizeAppPalette(globalState.palette);
-  globalState = { ...globalState, theme, themeMode: theme, palette };
-  const biz = selectCurrentBusinessFromState(globalState);
-  applyAppearanceToDom(palette, theme, biz?.category);
-  notify();
+  const apply = () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('atrium_theme_mode', theme);
+        localStorage.setItem('atrium_theme', theme);
+      }
+    } catch (err) {
+      console.warn('[store] Failed to persist theme preference:', err);
+    }
+    const palette = normalizeAppPalette(globalState.palette);
+    globalState = { ...globalState, theme, themeMode: theme, palette };
+    const biz = selectCurrentBusinessFromState(globalState);
+    applyAppearanceToDom(palette, theme, biz?.category);
+    notify();
+  };
+
+  if (theme === globalState.theme) {
+    apply();
+    return;
+  }
+  runAppearanceTransition(apply, transitionOptions);
 }
 
-export function setThemeModeAction(mode: AppThemeMode) {
+export function setThemeModeAction(
+  mode: AppThemeMode,
+  transitionOptions?: AppearanceTransitionOptions
+) {
   const normalizedMode = normalizeAppThemeMode(mode);
   const effectiveTheme = resolveEffectiveTheme(normalizedMode);
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('atrium_theme_mode', normalizedMode);
-      localStorage.setItem('atrium_theme', effectiveTheme);
-    }
-  } catch (err) {
-    console.warn('[store] Failed to persist theme mode preference:', err);
+  if (
+    normalizedMode === globalState.themeMode &&
+    effectiveTheme === globalState.theme
+  ) {
+    return;
   }
-  const palette = normalizeAppPalette(globalState.palette);
-  globalState = { ...globalState, themeMode: normalizedMode, theme: effectiveTheme, palette };
-  const biz = selectCurrentBusinessFromState(globalState);
-  applyAppearanceToDom(palette, effectiveTheme, biz?.category);
-  notify();
+  const apply = () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('atrium_theme_mode', normalizedMode);
+        localStorage.setItem('atrium_theme', effectiveTheme);
+      }
+    } catch (err) {
+      console.warn('[store] Failed to persist theme mode preference:', err);
+    }
+    const palette = normalizeAppPalette(globalState.palette);
+    globalState = { ...globalState, themeMode: normalizedMode, theme: effectiveTheme, palette };
+    const biz = selectCurrentBusinessFromState(globalState);
+    applyAppearanceToDom(palette, effectiveTheme, biz?.category);
+    notify();
+  };
+
+  if (effectiveTheme === globalState.theme) {
+    apply();
+    return;
+  }
+  runAppearanceTransition(apply, transitionOptions);
 }
 
 export function syncSystemThemeAction() {
@@ -3683,19 +3785,28 @@ export function syncSystemThemeAction() {
   notify();
 }
 
-export function setPaletteAction(palette: AppPalette) {
+export function setPaletteAction(
+  palette: AppPalette,
+  transitionOptions?: AppearanceTransitionOptions
+) {
   const normalizedPalette = normalizeAppPalette(palette);
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('atrium_palette', normalizedPalette);
-    }
-  } catch (err) {
-    console.warn('[store] Failed to persist palette preference:', err);
+  if (normalizedPalette === globalState.palette) {
+    return;
   }
-  globalState = { ...globalState, palette: normalizedPalette };
-  const biz = selectCurrentBusinessFromState(globalState);
-  applyAppearanceToDom(normalizedPalette, globalState.theme, biz?.category);
-  notify();
+  const apply = () => {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('atrium_palette', normalizedPalette);
+      }
+    } catch (err) {
+      console.warn('[store] Failed to persist palette preference:', err);
+    }
+    globalState = { ...globalState, palette: normalizedPalette };
+    const biz = selectCurrentBusinessFromState(globalState);
+    applyAppearanceToDom(normalizedPalette, globalState.theme, biz?.category);
+    notify();
+  };
+  runAppearanceTransition(apply, transitionOptions);
 }
 
 export function setDensityAction(density: AppDensity) {
@@ -4051,6 +4162,36 @@ export function openDesktopUpgradeModalAction(reason: DesktopUpgradeReason = 'ge
 
 export function closeDesktopUpgradeModalAction() {
   globalState = { ...globalState, isDesktopUpgradeModalOpen: false };
+  notify();
+}
+
+export function openTenantLifecycleModalAction(params: {
+  mode: AppState['tenantLifecycleModal']['mode'];
+  businessId?: string;
+  branchId?: string;
+  entityType?: 'business' | 'branch';
+}) {
+  globalState = {
+    ...globalState,
+    tenantLifecycleModal: {
+      isOpen: true,
+      mode: params.mode,
+      businessId: params.businessId,
+      branchId: params.branchId,
+      entityType: params.entityType,
+    },
+  };
+  notify();
+}
+
+export function closeTenantLifecycleModalAction() {
+  globalState = {
+    ...globalState,
+    tenantLifecycleModal: {
+      isOpen: false,
+      mode: 'create_business',
+    },
+  };
   notify();
 }
 
@@ -4475,19 +4616,83 @@ function getTraceContextFromGlobal() {
   };
 }
 
-export function switchFacilityAction(businessId: string, branchId?: string) {
-  const targetBranches = globalState.branches.filter((b) => b.businessId === businessId);
-  const targetBranchId = branchId || (targetBranches[0]?.id ?? globalState.branches[0].id);
-  const targetBusiness = globalState.businesses.find((b) => b.id === businessId);
+export function captureWorkspaceSnapshotForBranch(branchId: string): WorkspaceBranchSnapshot | null {
+  const br = (globalState.branches || []).find((b) => b.id === branchId);
+  if (!br) return null;
+  const biz = (globalState.businesses || []).find((b) => b.id === br.businessId);
+  const cfg = globalState.businessConfigs?.[br.businessId];
+  const currency = cfg?.currency || 'DZD';
+  const branchDocs = (globalState.unifiedDocuments || []).filter(
+    (d) =>
+      !d.deletedAt &&
+      d.branchId === branchId &&
+      ['invoice', 'receipt', 'sale'].includes(d.docType) &&
+      d.status !== 'void' &&
+      d.status !== 'cancelled'
+  );
+  const branchSales = (globalState.sales || []).filter(
+    (s) => s.facilityId === branchId && s.status !== 'Refunded'
+  );
+  const revenueCentimes =
+    branchDocs.reduce((sum, d) => sum + convertCentimesCurrency(d.totalTtcCentimes || 0, d.currency || currency, currency, d.fxRate), 0) +
+    branchSales.reduce((sum, s) => sum + dzdToCentimes(Number(s.total || 0)), 0);
+  const collectionsCentimes =
+    (globalState.unifiedPayments || [])
+      .filter((p) => !p.deletedAt && p.branchId === branchId && p.direction === 'inbound' && p.status !== 'bounced' && p.status !== 'void')
+      .reduce((sum, p) => sum + convertCentimesCurrency(p.amountCentimes || 0, p.currency || currency, currency, p.fxRate), 0) +
+    branchSales.reduce((sum, s) => sum + dzdToCentimes(Number(s.total || 0)), 0);
+  const receivablesCentimes = branchDocs.reduce(
+    (sum, d) => sum + Math.max(0, convertCentimesCurrency(d.balanceDueCentimes || 0, d.currency || currency, currency, d.fxRate)),
+    0
+  );
+  const stockValuationCentimes = (globalState.wmsStockLots || [])
+    .filter((l) => !l.deletedAt && l.branchId === branchId && l.qtyOnHand > 0)
+    .reduce((sum, l) => sum + Math.round(l.qtyOnHand * (l.unitCostCentimes || 0)), 0);
+  const snapshot: WorkspaceBranchSnapshot = {
+    branchId,
+    businessId: br.businessId,
+    category: biz?.category || 'membership_session',
+    revenueCentimes,
+    collectionsCentimes,
+    receivablesCentimes,
+    expensesCentimes: 0,
+    stockValuationCentimes,
+    activeCustomersCount:
+      (globalState.crmParties || []).filter((p) => !p.deletedAt && p.businessId === br.businessId && p.branchId === branchId).length ||
+      (globalState.members || []).filter((m) => m.facilityId === branchId).length,
+    staffCount: (globalState.staff || []).filter((s) => s.facilityId === branchId && s.status !== 'terminated').length,
+    openTasksCount: (globalState.crmFollowUpTasks || []).filter(
+      (t) => !t.deletedAt && t.branchId === branchId && t.status !== 'done'
+    ).length,
+    syncedAt: new Date().toISOString(),
+  };
+  writeCachedWorkspaceSnapshot(snapshot);
+  return snapshot;
+}
 
-  const prevBusiness = globalState.businesses.find((b) => b.id === globalState.currentBusinessId);
-  let nextScreen: ActiveScreen =
+export function switchFacilityAction(businessId: string, branchId?: string) {
+  const prevBusinessId = globalState.currentBusinessId;
+  const prevBranchId = globalState.currentBranchId;
+  if (prevBranchId) {
+    captureWorkspaceSnapshotForBranch(prevBranchId);
+  }
+
+  const activeBizBranches = getActiveBranches(globalState.branches, businessId);
+  const fallbackBranches = (globalState.branches || []).filter((b) => b.businessId === businessId);
+  const targetBranches = activeBizBranches.length > 0 ? activeBizBranches : fallbackBranches;
+  const targetBranchId =
+    branchId ||
+    targetBranches.find((b) => b.isMainBranch)?.id ||
+    targetBranches[0]?.id ||
+    getActiveBranches(globalState.branches)[0]?.id ||
+    globalState.branches[0]?.id;
+  const targetBusiness = (globalState.businesses || []).find((b) => b.id === businessId);
+
+  const prevBusiness = (globalState.businesses || []).find((b) => b.id === prevBusinessId);
+  const nextScreen: ActiveScreen =
     prevBusiness?.id !== targetBusiness?.id || prevBusiness?.category !== targetBusiness?.category
       ? 'home'
       : globalState.activeScreen;
-
-  const prevBusinessId = globalState.currentBusinessId;
-  const prevBranchId = globalState.currentBranchId;
 
   globalState = {
     ...globalState,
@@ -4506,10 +4711,18 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
   ensureBranchSubscription(targetBranchId);
   notify();
 
+  if (isSupabaseConfigured() && globalState.networkMode !== 'offline' && prevBranchId !== targetBranchId) {
+    void syncWithSupabaseAction().catch(() => {});
+  }
+
   showToast({
     type: 'info',
-    title: 'Facility Switched',
-    message: `Active workspace changed to ${targetBusiness?.name || 'facility'}.`,
+    title: ul('Facility Switched', 'Établissement changé', 'تم تبديل المنشأة'),
+    message: ul(
+      `Active workspace changed to ${targetBusiness?.displayName || targetBusiness?.name || 'facility'}.`,
+      `Espace actif changé vers ${targetBusiness?.displayName || targetBusiness?.name || 'établissement'}.`,
+      `تم تغيير المساحة النشطة إلى ${targetBusiness?.displayName || targetBusiness?.name || 'المنشأة'}.`
+    ),
     category: targetBusiness?.category,
     hasUndo: true,
     undoLabel: getUndoButtonLabel(globalState.language),
@@ -5880,13 +6093,13 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
 
     if (shouldSyncTable('businesses')) {
       tasks.push(async () => {
-        const businesses = await tenantService.fetchBusinesses(accountId);
+        const businesses = await tenantService.fetchBusinesses(accountId, { includeArchived: true });
         if (businesses.length > 0) updates.businesses = businesses;
       });
     }
     if (shouldSyncTable('branches')) {
       tasks.push(async () => {
-        const branches = await tenantService.fetchBranches(accountId);
+        const branches = await tenantService.fetchBranches(accountId, undefined, { includeArchived: true });
         if (branches.length > 0) updates.branches = branches;
       });
     }
@@ -6425,6 +6638,23 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         if (bi.snapshots.length > 0) {
           const others = (globalState.biReportSnapshots || []).filter((s) => s.businessId !== businessId);
           updates.biReportSnapshots = [...bi.snapshots, ...others];
+        }
+      });
+    }
+
+    if (
+      shouldSyncTable('workspace_goals') ||
+      shouldSyncTable('workspace_alerts') ||
+      shouldSyncTable('workspace_branch_visits') ||
+      shouldSyncTable('regional_branch_assignments')
+    ) {
+      tasks.push(async () => {
+        const wsBundle = await workspaceService.fetchAccountWorkspaceBundle(accountId);
+        if (wsBundle.goals.length > 0) updates.workspaceGoals = wsBundle.goals;
+        if (wsBundle.alerts.length > 0) updates.workspaceAlerts = wsBundle.alerts;
+        if (wsBundle.visits.length > 0) updates.workspaceBranchVisits = wsBundle.visits;
+        if (wsBundle.regionalAssignments.length > 0) {
+          updates.regionalBranchAssignments = wsBundle.regionalAssignments;
         }
       });
     }
@@ -14572,128 +14802,901 @@ function createAtriumActions() {
     return newStaff;
   };
 
-  const addBusiness = (name: string, category: BusinessCategory, address?: string, phone?: string) => {
-    const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
-    const businessQuota = checkQuota((globalState.businesses || []).length, plan?.maxBusinesses || 1);
-    if (!businessQuota.isAllowed) {
-      openDesktopUpgradeModal("business_limit");
-      throw new Error(`Business limit reached for ${plan.name} (${plan.maxBusinesses}). Upgrade to Atrium Desktop to unlock multi-business management.`);
+  const createBusinessInApp = (params: {
+    name: string;
+    category: BusinessCategory;
+    address?: string;
+    phone?: string;
+    mainBranchName?: string;
+    mainBranchCode?: string;
+    switchToNew?: boolean;
+  }): { business: Business; branch: Branch } => {
+    const activeBizCount = getActiveBusinesses(globalState.businesses || []).length;
+    const bizEntitlement = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'businesses',
+      activeBizCount
+    );
+    if (!bizEntitlement.allowed) {
+      openDesktopUpgradeModal('business_limit');
+      throw new Error(
+        ul(
+          `Active business limit reached (${bizEntitlement.used}/${bizEntitlement.limit}).`,
+          `Limite d'établissements actifs atteinte (${bizEntitlement.used}/${bizEntitlement.limit}).`,
+          `تم بلوغ حد المنشآت النشطة (${bizEntitlement.used}/${bizEntitlement.limit}).`
+        )
+      );
     }
 
-    const before = captureStoreSlices(['businesses', 'branches', 'currentBusinessId', 'currentBranchId']);
+    const activeBranchCount = getActiveBranches(globalState.branches || []).length;
+    const brEntitlement = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'branches',
+      activeBranchCount
+    );
+    if (!brEntitlement.allowed) {
+      openDesktopUpgradeModal('branch_limit');
+      throw new Error(
+        ul(
+          `Active branch limit reached (${brEntitlement.used}/${brEntitlement.limit}).`,
+          `Limite de succursales actives atteinte (${brEntitlement.used}/${brEntitlement.limit}).`,
+          `تم بلوغ حد الفروع النشطة (${brEntitlement.used}/${brEntitlement.limit}).`
+        )
+      );
+    }
+
+    const cleanName = params.name.trim();
+    if (!cleanName) {
+      throw new Error(ul('Business name is required.', 'Le nom de l’établissement est requis.', 'اسم المنشأة مطلوب.'));
+    }
+
+    const before = captureStoreSlices([
+      'businesses',
+      'branches',
+      'currentBusinessId',
+      'currentBranchId',
+      'businessConfigs',
+      'categoryFormules',
+    ]);
+    const nowIso = new Date().toISOString();
+    const newBizId = generateClientUuid();
+    const newBranchId = generateClientUuid();
+    const capMeta = getCategoryCapacityMeta(params.category, globalState.language || 'fr');
+
     const newBiz: Business = {
-      id: `biz_${Date.now()}`,
+      id: newBizId,
       accountId: globalState.account.id,
-      name,
-      displayName: name,
-      category,
-      address,
-      phone,
+      name: cleanName,
+      displayName: cleanName,
+      category: params.category,
+      address: params.address?.trim() || undefined,
+      phone: params.phone?.trim() || undefined,
       isActive: true,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
     };
+
+    const branchCode =
+      (params.mainBranchCode || cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'M01').toUpperCase() +
+      '-01';
 
     const newBranch: Branch = {
-      id: `branch_${Date.now()}`,
+      id: newBranchId,
       accountId: globalState.account.id,
       businessId: newBiz.id,
-      name: `${name} Main`,
-      code: name.substring(0, 3).toUpperCase() || 'M01',
-      address,
-      phone,
+      name: params.mainBranchName?.trim() || `${cleanName} — Main`,
+      code: params.mainBranchCode?.trim().toUpperCase() || branchCode,
+      address: params.address?.trim() || undefined,
+      phone: params.phone?.trim() || undefined,
       isMainBranch: true,
       isActive: true,
-      createdAt: new Date().toISOString(),
+      operationalStatus: 'active',
+      capacityUnit: capMeta.unit,
+      createdAt: nowIso,
     };
 
+    const newCfg = createDefaultBusinessConfig(newBiz, undefined, newBranch.id);
+    const starterFormules = createStarterFormulesForCategory(
+      newBiz.category,
+      newBiz.id,
+      newBiz.accountId,
+      newBranch.id,
+      newCfg.currency || 'DZD',
+      newCfg.defaultTvaRate ?? 19
+    );
+
+    const shouldSwitch = params.switchToNew === true;
     globalState = {
       ...globalState,
       businesses: [...globalState.businesses, newBiz],
       branches: [...globalState.branches, newBranch],
-      currentBusinessId: newBiz.id,
-      currentBranchId: newBranch.id,
+      businessConfigs: {
+        ...(globalState.businessConfigs || {}),
+        [newBiz.id]: newCfg,
+      },
+      categoryFormules: [...(globalState.categoryFormules || []), ...starterFormules],
+      currentBusinessId: shouldSwitch ? newBiz.id : globalState.currentBusinessId,
+      currentBranchId: shouldSwitch ? newBranch.id : globalState.currentBranchId,
     };
+    if (shouldSwitch) {
+      applyFacilityAccentCssVars(
+        newBiz.category,
+        globalState.theme,
+        normalizeAppPalette(globalState.palette)
+      );
+      syncResolvedMotionTierFromGlobalState();
+    }
     notify();
 
     if (isSupabaseConfigured()) {
       tenantService
-        .createBusiness(globalState.account.id, name, category, address, phone)
+        .createBusinessAtomic({
+          accountId: globalState.account.id,
+          name: cleanName,
+          category: params.category,
+          address: params.address,
+          phone: params.phone,
+          mainBranchName: newBranch.name,
+          mainBranchCode: newBranch.code,
+          businessId: newBiz.id,
+          branchId: newBranch.id,
+        })
         .catch((err) => {
           console.warn('[store] Failed to create business on Supabase:', err);
         });
     }
 
-    const after = captureStoreSlices(['businesses', 'branches', 'currentBusinessId', 'currentBranchId']);
+    const after = captureStoreSlices([
+      'businesses',
+      'branches',
+      'currentBusinessId',
+      'currentBranchId',
+      'businessConfigs',
+      'categoryFormules',
+    ]);
     registerUndoEntry({
-      vertical: category,
+      vertical: params.category,
       operationType: 'create',
       summary: ul(
-        `Created business: ${name}`,
-        `Établissement créé : ${name}`,
-        `إنشاء منشأة: ${name}`
+        `Created business: ${cleanName}`,
+        `Établissement créé : ${cleanName}`,
+        `تم إنشاء المنشأة: ${cleanName}`
       ),
-      entityLabel: name,
+      entityLabel: cleanName,
       toastType: 'success',
       undo: () => restoreStoreSlices(before),
       redo: () => restoreStoreSlices(after),
     });
 
-    return newBiz;
+    return { business: newBiz, branch: newBranch };
   };
 
-  const addBranch = (name: string, code: string, address?: string, phone?: string) => {
-    const plan = globalState.subscription?.plan || INITIAL_PLANS[0];
-    const branchQuota = checkQuota((globalState.branches || []).length, plan?.maxBranches || 1);
-    if (!branchQuota.isAllowed) {
-      openDesktopUpgradeModal("branch_limit");
-      throw new Error(`Branch limit reached for ${plan.name}. Upgrade to Atrium Desktop to unlock multi-branch management.`);
+  const addBusiness = (name: string, category: BusinessCategory, address?: string, phone?: string) => {
+    const res = createBusinessInApp({ name, category, address, phone, switchToNew: true });
+    return res.business;
+  };
+
+  const createBranchInApp = (params: {
+    businessId?: string;
+    name: string;
+    code?: string;
+    address?: string;
+    phone?: string;
+    operationalStatus?: BranchOperationalStatus;
+    capacityUnit?: string;
+    capacityCount?: number;
+    cloneFromBranchId?: string;
+    switchToNew?: boolean;
+  }): Branch => {
+    const targetBizId = params.businessId || globalState.currentBusinessId;
+    const targetBiz = (globalState.businesses || []).find((b) => b.id === targetBizId);
+    if (!targetBiz || targetBiz.isActive === false || targetBiz.archivedAt) {
+      throw new Error(ul('Active business not found.', 'Établissement actif introuvable.', 'المنشأة النشطة غير موجودة.'));
     }
 
-    const before = captureStoreSlices(['branches', 'currentBranchId']);
+    const activeBranchCount = getActiveBranches(globalState.branches || []).length;
+    const branchEntitlement = evaluateDynamicTenantEntitlement(
+      globalState.subscription,
+      'branches',
+      activeBranchCount
+    );
+    if (!branchEntitlement.allowed) {
+      openDesktopUpgradeModal('branch_limit');
+      throw new Error(
+        ul(
+          `Active branch limit reached (${branchEntitlement.used}/${branchEntitlement.limit}).`,
+          `Limite de succursales actives atteinte (${branchEntitlement.used}/${branchEntitlement.limit}).`,
+          `تم بلوغ حد الفروع النشطة (${branchEntitlement.used}/${branchEntitlement.limit}).`
+        )
+      );
+    }
+
+    const cleanName = params.name.trim();
+    if (!cleanName) {
+      throw new Error(ul('Branch name is required.', 'Le nom de la succursale est requis.', 'اسم الفرع مطلوب.'));
+    }
+
+    const siblingBranches = (globalState.branches || []).filter((br) => br.businessId === targetBizId);
+    const derivedCode = (
+      params.code?.trim() ||
+      `BR-${String(siblingBranches.length + 1).padStart(2, '0')}`
+    ).toUpperCase();
+
+    const duplicateCode = siblingBranches.some(
+      (br) => (br.code || '').trim().toUpperCase() === derivedCode
+    );
+    if (duplicateCode) {
+      throw new Error(
+        ul(
+          `Branch code "${derivedCode}" is already used in this business.`,
+          `Le code succursale "${derivedCode}" existe déjà dans cet établissement.`,
+          `رمز الفرع "${derivedCode}" مستخدم بالفعل في هذه المنشأة.`
+        )
+      );
+    }
+
+    const before = captureStoreSlices(['branches', 'currentBusinessId', 'currentBranchId', 'plansByBranch']);
+    const nowIso = new Date().toISOString();
+    const capMeta = getCategoryCapacityMeta(targetBiz.category, globalState.language || 'fr');
+    const newBranchId = generateClientUuid();
+
     const newBranch: Branch = {
-      id: `branch_${Date.now()}`,
+      id: newBranchId,
       accountId: globalState.account.id,
-      businessId: globalState.currentBusinessId,
-      name,
-      code,
-      address,
-      phone,
+      businessId: targetBizId,
+      name: cleanName,
+      code: derivedCode,
+      address: params.address?.trim() || undefined,
+      phone: params.phone?.trim() || undefined,
       isMainBranch: false,
       isActive: true,
-      createdAt: new Date().toISOString(),
+      operationalStatus: params.operationalStatus || 'active',
+      capacityUnit: params.capacityUnit || capMeta.unit,
+      capacityCount: params.capacityCount,
+      createdAt: nowIso,
     };
 
+    const nextPlansByBranch = { ...(globalState.plansByBranch || {}) };
+    if (params.cloneFromBranchId && nextPlansByBranch[params.cloneFromBranchId]) {
+      nextPlansByBranch[newBranch.id] = nextPlansByBranch[params.cloneFromBranchId].map((p) => ({
+        ...p,
+        id: generateClientUuid(),
+        branchId: newBranch.id,
+        facilityId: newBranch.id,
+      }));
+    }
+
+    const shouldSwitch = params.switchToNew === true;
     globalState = {
       ...globalState,
       branches: [...globalState.branches, newBranch],
-      currentBranchId: newBranch.id,
+      plansByBranch: nextPlansByBranch,
+      currentBusinessId: shouldSwitch ? targetBizId : globalState.currentBusinessId,
+      currentBranchId: shouldSwitch ? newBranch.id : globalState.currentBranchId,
     };
+    if (shouldSwitch) {
+      applyFacilityAccentCssVars(
+        targetBiz.category,
+        globalState.theme,
+        normalizeAppPalette(globalState.palette)
+      );
+    }
     notify();
 
     if (isSupabaseConfigured()) {
       tenantService
-        .createBranch(globalState.account.id, globalState.currentBusinessId, name, address, phone)
+        .createBranchAtomic({
+          accountId: globalState.account.id,
+          businessId: targetBizId,
+          name: cleanName,
+          code: derivedCode,
+          address: params.address,
+          phone: params.phone,
+          operationalStatus: newBranch.operationalStatus,
+          capacityUnit: newBranch.capacityUnit,
+          capacityCount: newBranch.capacityCount,
+          branchId: newBranch.id,
+        })
         .catch((err) => {
           console.warn('[store] Failed to create branch on Supabase:', err);
         });
     }
 
-    const after = captureStoreSlices(['branches', 'currentBranchId']);
+    const after = captureStoreSlices(['branches', 'currentBusinessId', 'currentBranchId', 'plansByBranch']);
     registerUndoEntry({
-      vertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      vertical: targetBiz.category,
       operationType: 'create',
       summary: ul(
-        `Added branch: ${name}`,
-        `Succursale ajoutée : ${name}`,
-        `إضافة فرع: ${name}`
+        `Added branch: ${cleanName}`,
+        `Succursale ajoutée : ${cleanName}`,
+        `تمت إضافة الفرع: ${cleanName}`
       ),
-      entityLabel: name,
+      entityLabel: cleanName,
       toastType: 'success',
       undo: () => restoreStoreSlices(before),
       redo: () => restoreStoreSlices(after),
     });
 
     return newBranch;
+  };
+
+  const addBranch = (name: string, code: string, address?: string, phone?: string) => {
+    return createBranchInApp({ name, code, address, phone, switchToNew: true });
+  };
+
+  const updateBusinessDetailsAction = (params: {
+    businessId: string;
+    name: string;
+    displayName?: string;
+    address?: string;
+    phone?: string;
+  }): Business | null => {
+    const existing = (globalState.businesses || []).find((b) => b.id === params.businessId);
+    if (!existing) return null;
+    const cleanName = params.name.trim();
+    if (!cleanName) return null;
+    const before = captureStoreSlices(['businesses']);
+    const updated: Business = {
+      ...existing,
+      name: cleanName,
+      displayName: params.displayName?.trim() || cleanName,
+      address: params.address?.trim() || undefined,
+      phone: params.phone?.trim() || undefined,
+    };
+    globalState = {
+      ...globalState,
+      businesses: (globalState.businesses || []).map((b) => (b.id === updated.id ? updated : b)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      tenantService
+        .updateBusinessDetails({
+          accountId: globalState.account.id,
+          businessId: updated.id,
+          name: updated.name,
+          displayName: updated.displayName,
+          address: updated.address,
+          phone: updated.phone,
+        })
+        .catch(() => {});
+    }
+    const after = captureStoreSlices(['businesses']);
+    registerUndoEntry({
+      vertical: existing.category,
+      operationType: 'update',
+      summary: ul(
+        `Updated business: ${updated.name}`,
+        `Établissement mis à jour : ${updated.name}`,
+        `تم تحديث المنشأة: ${updated.name}`
+      ),
+      entityLabel: updated.name,
+      toastType: 'info',
+      undo: () => restoreStoreSlices(before),
+      redo: () => restoreStoreSlices(after),
+    });
+    return updated;
+  };
+
+  const updateBranchDetailsAction = (params: {
+    branchId: string;
+    name: string;
+    code: string;
+    address?: string;
+    phone?: string;
+    operationalStatus?: BranchOperationalStatus;
+    capacityUnit?: string;
+    capacityCount?: number | null;
+    setMain?: boolean;
+  }): Branch | null => {
+    const existing = (globalState.branches || []).find((b) => b.id === params.branchId);
+    if (!existing) return null;
+    const cleanName = params.name.trim();
+    const cleanCode = params.code.trim().toUpperCase();
+    if (!cleanName || !cleanCode) return null;
+    const dupCode = (globalState.branches || []).some(
+      (b) =>
+        b.businessId === existing.businessId &&
+        b.id !== existing.id &&
+        (b.code || '').trim().toUpperCase() === cleanCode
+    );
+    if (dupCode) {
+      throw new Error(
+        ul(
+          `Branch code "${cleanCode}" already exists.`,
+          `Le code succursale "${cleanCode}" existe déjà.`,
+          `رمز الفرع "${cleanCode}" موجود بالفعل.`
+        )
+      );
+    }
+
+    const before = captureStoreSlices(['branches']);
+    const updated: Branch = {
+      ...existing,
+      name: cleanName,
+      code: cleanCode,
+      address: params.address?.trim() || undefined,
+      phone: params.phone?.trim() || undefined,
+      operationalStatus: params.operationalStatus || existing.operationalStatus || 'active',
+      capacityUnit: params.capacityUnit ?? existing.capacityUnit,
+      capacityCount: params.capacityCount ?? existing.capacityCount,
+      isMainBranch: params.setMain ? true : existing.isMainBranch,
+    };
+
+    globalState = {
+      ...globalState,
+      branches: (globalState.branches || []).map((b) => {
+        if (b.id === updated.id) return updated;
+        if (params.setMain && b.businessId === existing.businessId) {
+          return { ...b, isMainBranch: false };
+        }
+        return b;
+      }),
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      tenantService
+        .updateBranchDetails({
+          accountId: globalState.account.id,
+          branchId: updated.id,
+          name: updated.name,
+          code: updated.code || cleanCode,
+          address: updated.address,
+          phone: updated.phone,
+          operationalStatus: updated.operationalStatus,
+          capacityUnit: updated.capacityUnit,
+          capacityCount: updated.capacityCount ?? null,
+          setMain: params.setMain,
+        })
+        .catch(() => {});
+    }
+
+    const after = captureStoreSlices(['branches']);
+    registerUndoEntry({
+      vertical: getActiveCategoryForBranch(updated.id),
+      operationType: 'update',
+      summary: ul(
+        `Updated branch: ${updated.name}`,
+        `Succursale mise à jour : ${updated.name}`,
+        `تم تحديث الفرع: ${updated.name}`
+      ),
+      entityLabel: updated.name,
+      toastType: 'info',
+      undo: () => restoreStoreSlices(before),
+      redo: () => restoreStoreSlices(after),
+    });
+    return updated;
+  };
+
+  const computeLocalTenantDeletionImpact = (
+    entityType: 'business' | 'branch',
+    entityId: string
+  ): TenantDeletionImpact => {
+    const activeBusinesses = getActiveBusinesses(globalState.businesses || []);
+    const targetBranch = (globalState.branches || []).find((br) => br.id === entityId);
+    const bizId = entityType === 'business' ? entityId : targetBranch?.businessId || '';
+    const branchMatch = (r: { businessId?: string; branchId?: string; facilityId?: string }) =>
+      entityType === 'business'
+        ? r.businessId === entityId
+        : (r.branchId || r.facilityId) === entityId;
+
+    const docsCount = (globalState.unifiedDocuments || []).filter((d) => !d.deletedAt && branchMatch(d)).length +
+      (globalState.sales || []).filter((s) => branchMatch(s)).length;
+    const payCount = (globalState.unifiedPayments || []).filter((p) => !p.deletedAt && branchMatch(p)).length;
+    const lotsCount = (globalState.wmsStockLots || []).filter((l) => !l.deletedAt && branchMatch(l)).length;
+    const staffCount = (globalState.staff || []).filter((s) => branchMatch(s)).length;
+    const tasksCount = (globalState.crmFollowUpTasks || []).filter((t) => !t.deletedAt && branchMatch(t)).length;
+    const approvalsCount = (globalState.platformApprovalRequests || []).filter(
+      (a) => !a.deletedAt && branchMatch(a) && a.status === 'pending'
+    ).length;
+    const customersCount =
+      (globalState.crmParties || []).filter((c) => !c.deletedAt && branchMatch(c)).length +
+      (globalState.members || []).filter((m) => branchMatch(m)).length;
+
+    const hasRecords =
+      docsCount + payCount + lotsCount + staffCount + tasksCount + approvalsCount + customersCount > 0;
+
+    if (entityType === 'business') {
+      const isOnlyActiveBusiness = activeBusinesses.length <= 1 && activeBusinesses.some((b) => b.id === entityId);
+      return {
+        entityType,
+        entityId,
+        isOnlyActiveBusiness,
+        isOnlyActiveBranch: false,
+        isMainBranchWithSiblings: false,
+        hasRecords,
+        canArchive: !isOnlyActiveBusiness,
+        canHardDelete: !isOnlyActiveBusiness && !hasRecords,
+        counts: {
+          documents: docsCount,
+          payments: payCount,
+          stockLots: lotsCount,
+          staff: staffCount,
+          tasks: tasksCount,
+          pendingApprovals: approvalsCount,
+          customers: customersCount,
+        },
+      };
+    }
+
+    const activeBizBranches = getActiveBranches(globalState.branches || [], bizId);
+    const activeTotalBranches = getActiveBranches(globalState.branches || []);
+    const isOnlyActiveBranch =
+      activeTotalBranches.length <= 1 && activeTotalBranches.some((br) => br.id === entityId);
+    const isMainBranchWithSiblings = Boolean(
+      targetBranch?.isMainBranch && activeBizBranches.filter((br) => br.id !== entityId).length > 0
+    );
+
+    return {
+      entityType,
+      entityId,
+      isOnlyActiveBusiness: false,
+      isOnlyActiveBranch,
+      isMainBranchWithSiblings,
+      hasRecords,
+      canArchive: !isOnlyActiveBranch && !isMainBranchWithSiblings,
+      canHardDelete: !isOnlyActiveBranch && !isMainBranchWithSiblings && !hasRecords,
+      counts: {
+        documents: docsCount,
+        payments: payCount,
+        stockLots: lotsCount,
+        staff: staffCount,
+        tasks: tasksCount,
+        pendingApprovals: approvalsCount,
+        customers: customersCount,
+      },
+    };
+  };
+
+  const inspectTenantDeletionImpactAction = async (
+    entityType: 'business' | 'branch',
+    entityId: string
+  ): Promise<TenantDeletionImpact> => {
+    const localImpact = computeLocalTenantDeletionImpact(entityType, entityId);
+    if (!isSupabaseConfigured() || globalState.networkMode === 'offline') {
+      return localImpact;
+    }
+    try {
+      const remote = await tenantService.inspectDeletionImpact(
+        globalState.account.id,
+        entityType,
+        entityId
+      );
+      if (!remote) return localImpact;
+      const mergedCounts = {
+        documents: Math.max(localImpact.counts.documents, remote.counts.documents),
+        payments: Math.max(localImpact.counts.payments, remote.counts.payments),
+        stockLots: Math.max(localImpact.counts.stockLots, remote.counts.stockLots),
+        staff: Math.max(localImpact.counts.staff, remote.counts.staff),
+        tasks: Math.max(localImpact.counts.tasks, remote.counts.tasks),
+        pendingApprovals: Math.max(localImpact.counts.pendingApprovals, remote.counts.pendingApprovals),
+        customers: Math.max(localImpact.counts.customers, remote.counts.customers),
+      };
+      const hasRecords = Object.values(mergedCounts).some((n) => n > 0);
+      const isOnlyActiveBusiness = localImpact.isOnlyActiveBusiness || remote.isOnlyActiveBusiness;
+      const isOnlyActiveBranch = localImpact.isOnlyActiveBranch || remote.isOnlyActiveBranch;
+      const isMainBranchWithSiblings =
+        localImpact.isMainBranchWithSiblings || remote.isMainBranchWithSiblings;
+      return {
+        entityType,
+        entityId,
+        isOnlyActiveBusiness,
+        isOnlyActiveBranch,
+        isMainBranchWithSiblings,
+        hasRecords,
+        canArchive: !isOnlyActiveBusiness && !isOnlyActiveBranch && !isMainBranchWithSiblings,
+        canHardDelete:
+          !isOnlyActiveBusiness && !isOnlyActiveBranch && !isMainBranchWithSiblings && !hasRecords,
+        counts: mergedCounts,
+      };
+    } catch {
+      return localImpact;
+    }
+  };
+
+  const archiveOrDeleteBusinessAction = (
+    businessId: string,
+    mode: 'archive' | 'delete'
+  ): { success: boolean; error?: string } => {
+    const impact = computeLocalTenantDeletionImpact('business', businessId);
+    if (impact.isOnlyActiveBusiness) {
+      return {
+        success: false,
+        error: ul(
+          'Cannot remove your only active business.',
+          'Impossible de supprimer votre seul établissement actif.',
+          'لا يمكن حذف المنشأة النشطة الوحيدة.'
+        ),
+      };
+    }
+    if (mode === 'delete' && impact.hasRecords) {
+      return {
+        success: false,
+        error: ul(
+          'This business contains historical records and can only be archived.',
+          'Cet établissement contient des données et ne peut être qu’archivé.',
+          'تحتوي هذه المنشأة على سجلات ولا يمكن حذفها نهائياً، يمكن أرشفتها فقط.'
+        ),
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const actorId = globalState.currentUser?.id;
+    const remainingActiveBiz = getActiveBusinesses(globalState.businesses || []).filter(
+      (b) => b.id !== businessId
+    );
+    const fallbackBiz = remainingActiveBiz[0];
+    const fallbackBranches = fallbackBiz
+      ? getActiveBranches(globalState.branches || [], fallbackBiz.id)
+      : [];
+    const fallbackBranch =
+      fallbackBranches.find((br) => br.isMainBranch) || fallbackBranches[0];
+
+    const removedBranchIds = (globalState.branches || [])
+      .filter((br) => br.businessId === businessId)
+      .map((br) => br.id);
+    removedBranchIds.forEach((bId) => removeCachedWorkspaceSnapshot(bId));
+
+    const nextBusinesses =
+      mode === 'delete'
+        ? (globalState.businesses || []).filter((b) => b.id !== businessId)
+        : (globalState.businesses || []).map((b) =>
+            b.id === businessId
+              ? { ...b, isActive: false, archivedAt: nowIso, archivedBy: actorId }
+              : b
+          );
+
+    const nextBranches =
+      mode === 'delete'
+        ? (globalState.branches || []).filter((br) => br.businessId !== businessId)
+        : (globalState.branches || []).map((br) =>
+            br.businessId === businessId
+              ? {
+                  ...br,
+                  isActive: false,
+                  operationalStatus: 'archived' as BranchOperationalStatus,
+                  archivedAt: nowIso,
+                  archivedBy: actorId,
+                }
+              : br
+          );
+
+    const switchingNeeded = globalState.currentBusinessId === businessId && Boolean(fallbackBiz);
+    globalState = {
+      ...globalState,
+      businesses: nextBusinesses,
+      branches: nextBranches,
+      currentBusinessId: switchingNeeded ? fallbackBiz.id : globalState.currentBusinessId,
+      currentBranchId:
+        switchingNeeded && fallbackBranch ? fallbackBranch.id : globalState.currentBranchId,
+    };
+    if (switchingNeeded && fallbackBiz) {
+      applyFacilityAccentCssVars(
+        fallbackBiz.category,
+        globalState.theme,
+        normalizeAppPalette(globalState.palette)
+      );
+    }
+    notify();
+
+    if (isSupabaseConfigured()) {
+      tenantService
+        .archiveOrDeleteEntity({
+          accountId: globalState.account.id,
+          entityType: 'business',
+          entityId: businessId,
+          mode,
+        })
+        .catch(() => {});
+    }
+
+    showToast({
+      type: mode === 'archive' ? 'info' : 'warning',
+      title: mode === 'archive'
+        ? ul('Business Archived', 'Établissement archivé', 'تمت أرشفة المنشأة')
+        : ul('Business Deleted', 'Établissement supprimé', 'تم حذف المنشأة'),
+      message: ul(
+        'Tenant structure updated safely.',
+        'Structure de compte mise à jour en toute sécurité.',
+        'تم تحديث هيكل الحساب بأمان.'
+      ),
+    });
+    return { success: true };
+  };
+
+  const archiveOrDeleteBranchAction = (
+    branchId: string,
+    mode: 'archive' | 'delete'
+  ): { success: boolean; error?: string } => {
+    const impact = computeLocalTenantDeletionImpact('branch', branchId);
+    if (impact.isOnlyActiveBranch) {
+      return {
+        success: false,
+        error: ul(
+          'Cannot remove your only active branch.',
+          'Impossible de supprimer votre seule succursale active.',
+          'لا يمكن حذف الفرع النشط الوحيد.'
+        ),
+      };
+    }
+    if (impact.isMainBranchWithSiblings) {
+      return {
+        success: false,
+        error: ul(
+          'Promote another branch to Main Branch before archiving or deleting this one.',
+          'Définissez une autre succursale comme principale avant d’archiver ou supprimer celle-ci.',
+          'يرجى تعيين فرع آخر كفرع رئيسي قبل أرشفة هذا الفرع أو حذفه.'
+        ),
+      };
+    }
+    if (mode === 'delete' && impact.hasRecords) {
+      return {
+        success: false,
+        error: ul(
+          'This branch has operational records and can only be archived.',
+          'Cette succursale contient des données et ne peut être qu’archivée.',
+          'يحتوي هذا الفرع على سجلات ولا يمكن حذفه نهائياً، يمكن أرشفته فقط.'
+        ),
+      };
+    }
+
+    const targetBranch = (globalState.branches || []).find((b) => b.id === branchId);
+    const nowIso = new Date().toISOString();
+    const actorId = globalState.currentUser?.id;
+    removeCachedWorkspaceSnapshot(branchId);
+
+    const siblingActive = targetBranch
+      ? getActiveBranches(globalState.branches || [], targetBranch.businessId).filter(
+          (b) => b.id !== branchId
+        )
+      : [];
+    const fallbackBranch =
+      siblingActive.find((b) => b.isMainBranch) ||
+      siblingActive[0] ||
+      getActiveBranches(globalState.branches || []).find((b) => b.id !== branchId);
+
+    const nextBranches =
+      mode === 'delete'
+        ? (globalState.branches || []).filter((br) => br.id !== branchId)
+        : (globalState.branches || []).map((br) =>
+            br.id === branchId
+              ? {
+                  ...br,
+                  isActive: false,
+                  operationalStatus: 'archived' as BranchOperationalStatus,
+                  archivedAt: nowIso,
+                  archivedBy: actorId,
+                }
+              : br
+          );
+
+    const switchingNeeded = globalState.currentBranchId === branchId && Boolean(fallbackBranch);
+    globalState = {
+      ...globalState,
+      branches: nextBranches,
+      currentBusinessId:
+        switchingNeeded && fallbackBranch
+          ? fallbackBranch.businessId
+          : globalState.currentBusinessId,
+      currentBranchId:
+        switchingNeeded && fallbackBranch ? fallbackBranch.id : globalState.currentBranchId,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      tenantService
+        .archiveOrDeleteEntity({
+          accountId: globalState.account.id,
+          entityType: 'branch',
+          entityId: branchId,
+          mode,
+        })
+        .catch(() => {});
+    }
+
+    showToast({
+      type: mode === 'archive' ? 'info' : 'warning',
+      title: mode === 'archive'
+        ? ul('Branch Archived', 'Succursale archivée', 'تمت أرشفة الفرع')
+        : ul('Branch Deleted', 'Succursale supprimée', 'تم حذف الفرع'),
+      message: ul(
+        'Branch status updated safely.',
+        'Statut de la succursale mis à jour.',
+        'تم تحديث حالة الفرع بأمان.'
+      ),
+    });
+    return { success: true };
+  };
+
+  const restoreTenantEntityAction = (
+    entityType: 'business' | 'branch',
+    entityId: string
+  ): { success: boolean; error?: string } => {
+    if (entityType === 'business') {
+      const ent = evaluateDynamicTenantEntitlement(
+        globalState.subscription,
+        'businesses',
+        getActiveBusinesses(globalState.businesses || []).length
+      );
+      if (!ent.allowed) {
+        openDesktopUpgradeModal('business_limit');
+        return {
+          success: false,
+          error: ul(
+            'Active business limit reached in your current plan.',
+            'Limite d’établissements actifs atteinte pour votre offre.',
+            'تم بلوغ حد المنشآت النشطة في باقتك الحالية.'
+          ),
+        };
+      }
+      globalState = {
+        ...globalState,
+        businesses: (globalState.businesses || []).map((b) =>
+          b.id === entityId ? { ...b, isActive: true, archivedAt: undefined, archivedBy: undefined } : b
+        ),
+        branches: (globalState.branches || []).map((br) =>
+          br.businessId === entityId
+            ? {
+                ...br,
+                isActive: true,
+                operationalStatus: 'active' as BranchOperationalStatus,
+                archivedAt: undefined,
+                archivedBy: undefined,
+              }
+            : br
+        ),
+      };
+    } else {
+      const ent = evaluateDynamicTenantEntitlement(
+        globalState.subscription,
+        'branches',
+        getActiveBranches(globalState.branches || []).length
+      );
+      if (!ent.allowed) {
+        openDesktopUpgradeModal('branch_limit');
+        return {
+          success: false,
+          error: ul(
+            'Active branch limit reached in your current plan.',
+            'Limite de succursales actives atteinte pour votre offre.',
+            'تم بلوغ حد الفروع النشطة في باقتك الحالية.'
+          ),
+        };
+      }
+      globalState = {
+        ...globalState,
+        branches: (globalState.branches || []).map((br) =>
+          br.id === entityId
+            ? {
+                ...br,
+                isActive: true,
+                operationalStatus: 'active' as BranchOperationalStatus,
+                archivedAt: undefined,
+                archivedBy: undefined,
+              }
+            : br
+        ),
+      };
+    }
+    notify();
+    if (isSupabaseConfigured()) {
+      tenantService
+        .restoreEntity({
+          accountId: globalState.account.id,
+          entityType,
+          entityId,
+        })
+        .catch(() => {});
+    }
+    showToast({
+      type: 'success',
+      title: ul('Restored', 'Restauré', 'تمت الاستعادة'),
+      message: ul(
+        'Archived entity restored and active.',
+        'Élément restauré et actif.',
+        'تمت استعادة العنصر المؤرشف وتفعيله.'
+      ),
+    });
+    return { success: true };
   };
 
   const registerDevice = (label: string, hardwareId: string) => {
@@ -26977,6 +27980,15 @@ function createAtriumActions() {
       biKpiDefinitions: Array.isArray(parsed.biKpiDefinitions) ? parsed.biKpiDefinitions : [],
       biSavedReports: Array.isArray(parsed.biSavedReports) ? parsed.biSavedReports : [],
       biReportSnapshots: Array.isArray(parsed.biReportSnapshots) ? parsed.biReportSnapshots : [],
+      workspacePinnedMode: parsed.workspacePinnedMode ?? null,
+      workspaceGoals: Array.isArray(parsed.workspaceGoals) ? parsed.workspaceGoals : [],
+      workspaceAlerts: Array.isArray(parsed.workspaceAlerts) ? parsed.workspaceAlerts : [],
+      workspaceBranchVisits: Array.isArray(parsed.workspaceBranchVisits)
+        ? parsed.workspaceBranchVisits
+        : [],
+      regionalBranchAssignments: Array.isArray(parsed.regionalBranchAssignments)
+        ? parsed.regionalBranchAssignments
+        : [],
       memberFreezeLogs: Array.isArray(parsed.memberFreezeLogs) ? parsed.memberFreezeLogs : [],
       trainerCommissions: Array.isArray(parsed.trainerCommissions) ? parsed.trainerCommissions : [],
       stylistSchedules: Array.isArray(parsed.stylistSchedules) ? parsed.stylistSchedules : [],
@@ -35587,6 +36599,308 @@ function createAtriumActions() {
     return snapshot;
   };
 
+  const setWorkspacePinnedModeAction = (mode: WorkspaceMode | null) => {
+    globalState = { ...globalState, workspacePinnedMode: mode };
+    notify();
+  };
+
+  const upsertWorkspaceGoalAction = (input: {
+    id?: string;
+    businessId?: string;
+    branchId?: string;
+    title: string;
+    kpiCode?: string;
+    targetValue: number;
+    currentValue: number;
+    unitType?: WorkspaceGoal['unitType'];
+    periodLabel: string;
+    status?: WorkspaceGoal['status'];
+    lastCheckinNote?: string;
+  }): WorkspaceGoal => {
+    const accountId = requireTenantAccountId(globalState.account?.id, 'upsertWorkspaceGoalAction');
+    const nowIso = new Date().toISOString();
+    const existing = input.id
+      ? (globalState.workspaceGoals || []).find((g) => g.id === input.id && !g.deletedAt)
+      : undefined;
+    const goal: WorkspaceGoal = {
+      id: existing?.id || generateClientUuid(),
+      accountId,
+      businessId: input.businessId ?? existing?.businessId ?? globalState.currentBusinessId,
+      branchId: input.branchId ?? existing?.branchId,
+      title: input.title.trim(),
+      kpiCode: input.kpiCode ?? existing?.kpiCode,
+      targetValue: Number(input.targetValue) || 0,
+      currentValue: Number(input.currentValue) || 0,
+      unitType: input.unitType || existing?.unitType || 'centimes',
+      periodLabel: input.periodLabel.trim() || `${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`,
+      ownerStaffId: existing?.ownerStaffId || globalState.currentUser?.id,
+      status: input.status || existing?.status || 'on_track',
+      lastCheckinNote: input.lastCheckinNote?.trim() || existing?.lastCheckinNote,
+      lastCheckinAt: input.lastCheckinNote ? nowIso : existing?.lastCheckinAt,
+      version: existing ? (existing.version ?? 1) + 1 : 1,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      workspaceGoals: existing
+        ? (globalState.workspaceGoals || []).map((g) => (g.id === goal.id ? goal : g))
+        : [goal, ...(globalState.workspaceGoals || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertGoal(goal).catch(() => {});
+    }
+    return goal;
+  };
+
+  const deleteWorkspaceGoalAction = (goalId: string): boolean => {
+    const existing = (globalState.workspaceGoals || []).find((g) => g.id === goalId && !g.deletedAt);
+    if (!existing) return false;
+    const nowIso = new Date().toISOString();
+    const tombstoned: WorkspaceGoal = {
+      ...existing,
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+      version: (existing.version ?? 1) + 1,
+    };
+    globalState = {
+      ...globalState,
+      workspaceGoals: (globalState.workspaceGoals || []).map((g) =>
+        g.id === goalId ? tombstoned : g
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertGoal(tombstoned).catch(() => {});
+    }
+    return true;
+  };
+
+  const upsertWorkspaceAlertAction = (input: {
+    id?: string;
+    businessId: string;
+    branchId: string;
+    ruleCode: string;
+    severity: WorkspaceAlert['severity'];
+    title: string;
+    metricValue?: string;
+  }): WorkspaceAlert => {
+    const accountId = requireTenantAccountId(globalState.account?.id, 'upsertWorkspaceAlertAction');
+    const nowIso = new Date().toISOString();
+    const existing = input.id
+      ? (globalState.workspaceAlerts || []).find((a) => a.id === input.id && !a.deletedAt)
+      : undefined;
+    const alert: WorkspaceAlert = {
+      id: existing?.id || generateClientUuid(),
+      accountId,
+      businessId: input.businessId,
+      branchId: input.branchId,
+      ruleCode: input.ruleCode,
+      severity: input.severity,
+      title: input.title.trim(),
+      metricValue: input.metricValue ?? existing?.metricValue,
+      status: existing?.status || 'open',
+      ownerStaffId: existing?.ownerStaffId || globalState.currentUser?.id,
+      version: existing ? (existing.version ?? 1) + 1 : 1,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      workspaceAlerts: existing
+        ? (globalState.workspaceAlerts || []).map((a) => (a.id === alert.id ? alert : a))
+        : [alert, ...(globalState.workspaceAlerts || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertAlert(alert).catch(() => {});
+    }
+    return alert;
+  };
+
+  const updateWorkspaceAlertStatusAction = (
+    alertId: string,
+    status: WorkspaceAlert['status'],
+    resolutionNote?: string,
+    linkedTaskId?: string,
+    snoozedUntil?: string
+  ): WorkspaceAlert | null => {
+    const existing = (globalState.workspaceAlerts || []).find((a) => a.id === alertId && !a.deletedAt);
+    if (!existing) return null;
+    const nowIso = new Date().toISOString();
+    const next: WorkspaceAlert = {
+      ...existing,
+      status,
+      resolutionNote: resolutionNote ?? existing.resolutionNote,
+      linkedTaskId: linkedTaskId ?? existing.linkedTaskId,
+      snoozedUntil: snoozedUntil ?? existing.snoozedUntil,
+      updatedAt: nowIso,
+      version: (existing.version ?? 1) + 1,
+    };
+    globalState = {
+      ...globalState,
+      workspaceAlerts: (globalState.workspaceAlerts || []).map((a) =>
+        a.id === alertId ? next : a
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertAlert(next).catch(() => {});
+    }
+    return next;
+  };
+
+  const addWorkspaceBranchVisitAction = (input: {
+    businessId: string;
+    branchId: string;
+    visitorName?: string;
+    visitDate: string;
+    auditScore?: number;
+    summary: string;
+    followUpAction?: string;
+  }): WorkspaceBranchVisit => {
+    const accountId = requireTenantAccountId(globalState.account?.id, 'addWorkspaceBranchVisitAction');
+    const nowIso = new Date().toISOString();
+    const visit: WorkspaceBranchVisit = {
+      id: generateClientUuid(),
+      accountId,
+      businessId: input.businessId,
+      branchId: input.branchId,
+      visitorStaffId: globalState.currentUser?.id,
+      visitorName: input.visitorName?.trim() || globalState.currentUser?.fullName || 'Owner',
+      visitDate: input.visitDate,
+      auditScore: input.auditScore,
+      summary: input.summary.trim(),
+      followUpAction: input.followUpAction?.trim() || undefined,
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      workspaceBranchVisits: [visit, ...(globalState.workspaceBranchVisits || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertBranchVisit(visit).catch(() => {});
+    }
+    return visit;
+  };
+
+  const upsertRegionalBranchAssignmentAction = (input: {
+    staffId: string;
+    businessId: string;
+    branchId: string;
+    scopeLabel?: string;
+  }): RegionalBranchAssignment => {
+    const accountId = requireTenantAccountId(
+      globalState.account?.id,
+      'upsertRegionalBranchAssignmentAction'
+    );
+    const nowIso = new Date().toISOString();
+    const existing = (globalState.regionalBranchAssignments || []).find(
+      (a) => !a.deletedAt && a.staffId === input.staffId && a.branchId === input.branchId
+    );
+    const record: RegionalBranchAssignment = {
+      id: existing?.id || generateClientUuid(),
+      accountId,
+      staffId: input.staffId,
+      businessId: input.businessId,
+      branchId: input.branchId,
+      scopeLabel: input.scopeLabel?.trim() || existing?.scopeLabel,
+      grantedByStaffId: globalState.currentUser?.id,
+      version: existing ? (existing.version ?? 1) + 1 : 1,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      regionalBranchAssignments: existing
+        ? (globalState.regionalBranchAssignments || []).map((a) =>
+            a.id === record.id ? record : a
+          )
+        : [record, ...(globalState.regionalBranchAssignments || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertRegionalAssignment(record).catch(() => {});
+    }
+    return record;
+  };
+
+  const removeRegionalBranchAssignmentAction = (assignmentId: string): boolean => {
+    const existing = (globalState.regionalBranchAssignments || []).find(
+      (a) => a.id === assignmentId && !a.deletedAt
+    );
+    if (!existing) return false;
+    const nowIso = new Date().toISOString();
+    const tombstoned: RegionalBranchAssignment = {
+      ...existing,
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+      version: (existing.version ?? 1) + 1,
+    };
+    globalState = {
+      ...globalState,
+      regionalBranchAssignments: (globalState.regionalBranchAssignments || []).map((a) =>
+        a.id === assignmentId ? tombstoned : a
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertRegionalAssignment(tombstoned).catch(() => {});
+    }
+    return true;
+  };
+
+  const createInterBranchStockTransfer = (params: {
+    businessId: string;
+    fromBranchId: string;
+    toBranchId: string;
+    fromWarehouseId?: string;
+    toWarehouseId?: string;
+    carrierName?: string;
+    items: WmsStockTransferItem[];
+    notes?: string;
+  }): WmsStockTransfer => {
+    const nowIso = new Date().toISOString();
+    const fromBranch = (globalState.branches || []).find((b) => b.id === params.fromBranchId);
+    const toBranch = (globalState.branches || []).find((b) => b.id === params.toBranchId);
+    const existingCount = (globalState.wmsStockTransfers || []).filter(
+      (t) => t.businessId === params.businessId
+    ).length;
+    const transferNumber = `IBT-${new Date().getFullYear()}-${String(existingCount + 1).padStart(4, '0')}`;
+    const transfer: WmsStockTransfer = {
+      id: generateClientUuid(),
+      accountId: globalState.account?.id || '',
+      businessId: params.businessId,
+      branchId: params.fromBranchId,
+      toBranchId: params.toBranchId,
+      transferScope: 'inter_branch',
+      transferNumber,
+      fromWarehouseId: params.fromWarehouseId || params.fromBranchId,
+      fromWarehouseName: fromBranch?.name || 'Source branch',
+      toWarehouseId: params.toWarehouseId || params.toBranchId,
+      toWarehouseName: toBranch?.name || 'Destination branch',
+      status: 'draft',
+      carrierName: params.carrierName?.trim() || undefined,
+      items: params.items,
+      notes: params.notes?.trim() || undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      wmsStockTransfers: [transfer, ...(globalState.wmsStockTransfers || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      workspaceService.upsertInterBranchTransfer(transfer).catch(() => {});
+    }
+    return transfer;
+  };
+
   const withGuideEmit = <TArgs extends unknown[], TRet>(
     fn: (...args: TArgs) => TRet,
     actionName: string
@@ -35692,7 +37006,17 @@ function createAtriumActions() {
     updateHammamSessionStatus,
     addStaff: withGuideEmit(addStaff, 'add_staff'),
     addBusiness,
+    createBusinessInApp,
     addBranch,
+    createBranchInApp,
+    updateBusinessDetails: updateBusinessDetailsAction,
+    updateBranchDetails: updateBranchDetailsAction,
+    inspectTenantDeletionImpact: inspectTenantDeletionImpactAction,
+    archiveOrDeleteBusiness: archiveOrDeleteBusinessAction,
+    archiveOrDeleteBranch: archiveOrDeleteBranchAction,
+    restoreTenantEntity: restoreTenantEntityAction,
+    openTenantLifecycleModal: openTenantLifecycleModalAction,
+    closeTenantLifecycleModal: closeTenantLifecycleModalAction,
     registerDevice,
     revokeDevice,
     redeemVoucher,
@@ -36090,6 +37414,15 @@ function createAtriumActions() {
     saveBiReportConfig,
     deleteBiSavedReport,
     generateBiReportSnapshot,
+    setWorkspacePinnedMode: setWorkspacePinnedModeAction,
+    upsertWorkspaceGoal: upsertWorkspaceGoalAction,
+    deleteWorkspaceGoal: deleteWorkspaceGoalAction,
+    upsertWorkspaceAlert: upsertWorkspaceAlertAction,
+    updateWorkspaceAlertStatus: updateWorkspaceAlertStatusAction,
+    addWorkspaceBranchVisit: addWorkspaceBranchVisitAction,
+    upsertRegionalBranchAssignment: upsertRegionalBranchAssignmentAction,
+    removeRegionalBranchAssignment: removeRegionalBranchAssignmentAction,
+    createInterBranchStockTransfer,
     recordGarageTechCommission,
     postGarageCommissionsToPayroll,
     recordRealEstateAgentCommission,
@@ -36194,10 +37527,20 @@ export function useAtriumStore() {
   const currentBranch = selectCurrentBranchFromState(state);
   const terminology = selectTerminologyFromState(state);
 
-  // Quotas
+  // Quotas (dynamically evaluated against live subscription plan & ACTIVE businesses/branches)
   const plan = state.subscription?.plan || INITIAL_PLANS[0];
-  const businessQuota = checkQuota((state.businesses || []).length, plan?.maxBusinesses || 1);
-  const branchQuota = checkQuota((state.branches || []).length, plan?.maxBranches || 1);
+  const businessEntitlement = evaluateDynamicTenantEntitlement(
+    state.subscription,
+    'businesses',
+    getActiveBusinesses(state.businesses || []).length
+  );
+  const branchEntitlement = evaluateDynamicTenantEntitlement(
+    state.subscription,
+    'branches',
+    getActiveBranches(state.branches || []).length
+  );
+  const businessQuota = checkQuota(businessEntitlement.used, businessEntitlement.limit ?? 999999);
+  const branchQuota = checkQuota(branchEntitlement.used, branchEntitlement.limit ?? 999999);
   const deviceQuota = checkQuota((state.devices || []).length, plan?.maxDevices || 1);
   const staffQuota = checkQuota((state.staff || []).length, plan?.maxStaff || 1);
 
@@ -36544,5 +37887,18 @@ export function useAtriumStore() {
     biKpiDefinitions: selectCurrentBiKpiDefinitionsFromState(state),
     biSavedReports: selectCurrentBiSavedReportsFromState(state),
     biReportSnapshots: selectCurrentBiReportSnapshotsFromState(state),
+    // Group Layer / Executive Workspace
+    workspacePinnedMode: state.workspacePinnedMode ?? null,
+    workspaceGoals: state.workspaceGoals || [],
+    workspaceAlerts: state.workspaceAlerts || [],
+    workspaceBranchVisits: state.workspaceBranchVisits || [],
+    regionalBranchAssignments: state.regionalBranchAssignments || [],
+    workspaceModeInfo: computeWorkspaceMode({
+      businesses: state.businesses || [],
+      branches: state.branches || [],
+      pinnedMode: state.workspacePinnedMode,
+    }),
+    businessEntitlement,
+    branchEntitlement,
   };
 }

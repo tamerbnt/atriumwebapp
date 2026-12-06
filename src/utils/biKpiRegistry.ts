@@ -449,7 +449,16 @@ function computeWindowCoreMetrics(
       if (fe.businessId && fe.businessId !== input.businessId) continue;
       if (!isBranchMatch(fe.branchId, branchFilter)) continue;
       if (isInWindow(fe.date || fe.createdAt, minMs, maxMs)) {
-        operatingExpensesCentimes += dzdToCentimes(fe.amount || 0);
+        const fx =
+          typeof (fe as { fxRate?: number }).fxRate === 'number' &&
+          Number((fe as { fxRate?: number }).fxRate) > 0
+            ? Number((fe as { fxRate?: number }).fxRate)
+            : String((fe as { currency?: string }).currency || 'DZD').toUpperCase() === 'EUR'
+            ? 145
+            : String((fe as { currency?: string }).currency || 'DZD').toUpperCase() === 'USD'
+            ? 135
+            : 1;
+        operatingExpensesCentimes += dzdToCentimes((fe.amount || 0) * fx);
       }
     }
   }
