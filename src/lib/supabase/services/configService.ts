@@ -52,7 +52,13 @@ export const configService = {
       apply_timbre_fiscal: Boolean(config.applyTimbreFiscal),
       fiscal_ids: config.fiscalProfile || {},
       onboarding_context: config.onboardingContext || {},
-      category_settings: config.categorySettings || {},
+      category_settings: {
+        ...(config.categorySettings || {}),
+        ...(config.fiscalCalendar ? { __fiscalCalendar: config.fiscalCalendar } : {}),
+        ...(config.numberingSeries ? { __numberingSeries: config.numberingSeries } : {}),
+        ...(config.defaultTemplateIds ? { __defaultTemplateIds: config.defaultTemplateIds } : {}),
+        ...(config.currencyLocked !== undefined ? { __currencyLocked: config.currencyLocked } : {}),
+      },
       setup_state: config.setupState || { dismissed: false },
       neg_variance_pin_threshold_centimes: Math.max(
         0,
@@ -119,6 +125,7 @@ export const configService = {
     displayName?: string;
     address?: string;
     phone?: string;
+    email?: string;
     logoUrl?: string;
     expectedVersion?: number;
   }) {
@@ -140,16 +147,19 @@ export const configService = {
         localData: params,
       }
     );
-    if (params.logoUrl !== undefined && isUuid(params.businessId)) {
+    if ((params.logoUrl !== undefined || params.email !== undefined) && isUuid(params.businessId)) {
       const client = getSupabaseClient();
       if (client) {
         try {
-          await (client as any)
+          const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+          if (params.logoUrl !== undefined) patch.logo_url = params.logoUrl || null;
+          if (params.email !== undefined) patch.email = params.email || null;
+          await (client as unknown as { from: (t: string) => { update: (p: Record<string, unknown>) => { eq: (k: string, v: string) => Promise<unknown> } } })
             .from('businesses')
-            .update({ logo_url: params.logoUrl || null, updated_at: new Date().toISOString() })
+            .update(patch)
             .eq('id', params.businessId);
         } catch (err) {
-          console.warn('[configService] logo_url sync skipped:', err);
+          console.warn('[configService] logo_url/email sync skipped:', err);
         }
       }
     }

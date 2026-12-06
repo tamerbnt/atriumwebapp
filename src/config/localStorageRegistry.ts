@@ -315,6 +315,8 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_websites_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached business website studio draft, published snapshot, and catalog items' },
   { key: 'atrium_site_submissions_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached Fatora-grade website orders, bookings, and inquiries inbox' },
   { key: 'atrium_pwa_install_dismissed_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Dismissal timestamp for PWA install banner' },
+  { key: 'atrium_doc_numbering_counters_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Local atomic sequence counters per business and document numbering series' },
+  { key: 'atrium_business_subtab_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Active Mon Entreprise governance sub-tab selection in Settings' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));

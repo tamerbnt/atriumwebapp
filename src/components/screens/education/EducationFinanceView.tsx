@@ -29,6 +29,7 @@ import { formatMoney } from '../../../utils/rules';
 import { EduDiscountType, EduEnrollment } from '../../../types';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import {
   buildVerificationUrl,
@@ -1186,6 +1187,7 @@ export const EducationFinanceView: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleConfirmPayment} className="space-y-4 t-cap">
+              <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
               <div
                 data-sq="card"
                 data-sq-border="solid"
@@ -1703,6 +1705,7 @@ export const EducationFinanceView: React.FC = () => {
         onClose={() => setContractPrintPages(null)}
         language={language}
         format="a4"
+        docTypeKey="edu_tuition"
         title={t('edu_btn_enrollment_contract')}
         pages={contractPrintPages || []}
       />

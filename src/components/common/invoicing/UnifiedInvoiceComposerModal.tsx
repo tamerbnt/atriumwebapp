@@ -20,6 +20,12 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import {
+  useBusinessNumberingSeries,
+  useTaxRegimeContext,
+} from '../../../hooks/useOrganizationGovernance';
+import { FiscalDateWarningBanner } from '../governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../governance/EntityAttachmentsPod';
 
 export interface UnifiedInvoiceComposerPrefill {
   docType?: UnifiedDocType;
@@ -66,6 +72,10 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     shallowEqualObjects
   );
 
+  const taxContext = useTaxRegimeContext();
+  const { previewFor } = useBusinessNumberingSeries();
+  const defaultLineTva = taxContext.isZeroTva ? 0 : taxContext.defaultTvaRate;
+
   const [docType, setDocType] = useState<UnifiedDocType>('facture');
   const [partyName, setPartyName] = useState('');
   const [partyNif, setPartyNif] = useState('');
@@ -82,7 +92,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
   const [includeStampSignature, setIncludeStampSignature] = useState(true);
   const [notesTop, setNotesTop] = useState('');
   const [items, setItems] = useState<UnifiedLineInput[]>([
-    { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: 19, discountPercent: 0 },
+    { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
   ]);
 
   useEffect(() => {
@@ -136,15 +146,41 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
     setNotesTop(prefill?.notesTop || '');
     setItems(
       prefill?.items && prefill.items.length > 0
-        ? prefill.items
-        : [{ description: '', quantity: 1, unit: 'u', unitPriceHt: 1000, tvaPercent: 19, discountPercent: 0 }]
+        ? prefill.items.map((it) => ({
+            ...it,
+            tvaPercent: taxContext.isZeroTva ? 0 : it.tvaPercent ?? defaultLineTva,
+          }))
+        : [{ description: '', quantity: 1, unit: 'u', unitPriceHt: 1000, tvaPercent: defaultLineTva, discountPercent: 0 }]
     );
-  }, [isOpen, editingDraft, prefill]);
+  }, [isOpen, editingDraft, prefill, taxContext.isZeroTva, defaultLineTva]);
+
+  const effectiveItems = useMemo(
+    () =>
+      taxContext.isZeroTva
+        ? items.map((it) => ({ ...it, tvaPercent: 0 }))
+        : items,
+    [items, taxContext.isZeroTva]
+  );
+
+  const previewDocNumber = useMemo(() => {
+    if (editingDraft?.docNumber) return editingDraft.docNumber;
+    const keyMap: Record<UnifiedDocType, string> = {
+      facture: 'facture',
+      devis: 'devis',
+      proforma: 'trading_proforma',
+      commande: 'bon_commande',
+      bl: 'bl',
+      avoir: 'avoir',
+      retour: 'retour',
+      receipt: 'receipt',
+    };
+    return previewFor(keyMap[docType] || docType, docDate);
+  }, [editingDraft?.docNumber, docType, docDate, previewFor]);
 
   const totals = useMemo(
     () =>
       calculateUnifiedDocumentTotals({
-        items,
+        items: effectiveItems,
         generalDiscountPercent,
         guaranteeRetentionPercent,
         paymentMethod,
@@ -155,7 +191,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         statutoryRate,
       }),
     [
-      items,
+      effectiveItems,
       generalDiscountPercent,
       guaranteeRetentionPercent,
       paymentMethod,
@@ -168,7 +204,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
 
   const handleSave = (issueImmediately: boolean) => {
     if (!partyName.trim() || items.every((i) => !i.description.trim())) return;
-    const cleanItems = items.filter((i) => i.description.trim().length > 0);
+    const cleanItems = effectiveItems.filter((i) => i.description.trim().length > 0);
     if (editingDraft) {
       const updated = updateUnifiedDraft(editingDraft.id, {
         partyName: partyName.trim(),
@@ -256,6 +292,11 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                     ? 'New Unified Commercial Document'
                     : 'Nouvelle Pièce Commerciale Unifiée'}
             </h2>
+            {!editingDraft && previewDocNumber && (
+              <span className="px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-xs tabular-nums text-black/75 dark:text-white/80">
+                {previewDocNumber}
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -267,6 +308,12 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
         </div>
 
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
+          <FiscalDateWarningBanner dateIso={docDate} />
+          {taxContext.isZeroTva && taxContext.regimeBannerText && (
+            <div className="rounded-[12px] border border-sky-300/60 dark:border-sky-700/50 bg-sky-50/80 dark:bg-sky-950/30 px-3.5 py-2.5 t-cap text-sky-900 dark:text-sky-200">
+              {taxContext.regimeBannerText}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <LabelSelect
               label={isAr ? 'نوع المستند' : isEn ? 'Document Type' : 'Type de pièce'}
@@ -370,7 +417,7 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
                 onClick={() =>
                   setItems((prev) => [
                     ...prev,
-                    { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: 19, discountPercent: 0 },
+                    { description: '', quantity: 1, unit: 'u', unitPriceHt: 0, tvaPercent: defaultLineTva, discountPercent: 0 },
                   ])
                 }
               >
@@ -536,6 +583,13 @@ export const UnifiedInvoiceComposerModal: React.FC<UnifiedInvoiceComposerModalPr
               </div>
             </div>
           </div>
+
+          <EntityAttachmentsPod
+            entityType="unified_document"
+            entityId={editingDraft?.id || prefill?.sourceEntityId}
+            entityLabel={editingDraft?.docNumber || editingDraft?.draftNumber || previewDocNumber}
+            compact
+          />
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-[var(--atr-divider)] shrink-0">

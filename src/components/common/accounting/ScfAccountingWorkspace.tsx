@@ -37,6 +37,7 @@ import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransit
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { ScfAccountingTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { ScfManualEntryModal } from './ScfManualEntryModal';
+import { EntityAttachmentsPod } from '../governance/EntityAttachmentsPod';
 
 const loadScfSecondaryTabs = () => import('./ScfSecondaryTabs');
 const ScfSecondaryTabs = React.lazy(() =>
@@ -98,7 +99,8 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
     shallowEqualObjects
   );
 
-  const { reverseJournalEntry } = useAtriumActions();
+  const { reverseJournalEntry, openSettingsTab } = useAtriumActions();
+  const fiscalCalendar = businessConfig?.fiscalCalendar;
 
   const [activeTab, setActiveTab] = useState<ScfSubTab>('journal');
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
@@ -325,6 +327,16 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {fiscalCalendar && (
+              <button
+                type="button"
+                onClick={() => openSettingsTab('business_fiscal', 'fiscal_closure', 'fiscal_closure')}
+                className="px-2.5 py-1 rounded-lg border border-[var(--atr-divider)] t-cap text-black/70 dark:text-white/75 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer tabular-nums"
+              >
+                {isAr ? 'السنة المالية:' : isEn ? 'Fiscal Year:' : 'Exercice :'} {String(fiscalCalendar.openingDay || 1).padStart(2, '0')}/{String(fiscalCalendar.openingMonth || 1).padStart(2, '0')}
+                {fiscalCalendar.hardClosedThroughDate ? ` · 🔒 ${fiscalCalendar.hardClosedThroughDate}` : fiscalCalendar.softClosedThroughDate ? ` · ⚠ ${fiscalCalendar.softClosedThroughDate}` : ''}
+              </button>
+            )}
             {sourceVerticalFilter && (
               <button
                 type="button"
@@ -568,6 +580,16 @@ export const ScfAccountingWorkspace: React.FC<ScfAccountingWorkspaceProps> = ({
                             </span>
                           </div>
                         ))}
+                        {isExpanded && (
+                          <div className="pt-2.5 mt-2 border-t border-[var(--atr-divider)]">
+                            <EntityAttachmentsPod
+                              entityType="scf_entry"
+                              entityId={entry.id}
+                              entityLabel={entry.entryNumber}
+                              compact
+                            />
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

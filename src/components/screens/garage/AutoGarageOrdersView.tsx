@@ -34,6 +34,7 @@ import { UniversalCameraScannerModal } from '../../common/autoid/UniversalCamera
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import {
   buildVerificationUrl,
   downloadBlobFile,
@@ -1615,6 +1616,15 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                   </div>
                 </InspectorCard>
               </InspectorSection>
+
+              <InspectorSection index={5} title={isAr ? 'مرفقات أمر الإصلاح' : isEn ? 'Attachments & Photos' : 'Pièces jointes & Photos OR'}>
+                <EntityAttachmentsPod
+                  entityType="garage_order"
+                  entityId={order.id}
+                  entityLabel={`${order.orderNumber} · ${order.vehiclePlate}`}
+                  compact
+                />
+              </InspectorSection>
             </>
           );
         }}
@@ -1752,6 +1762,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         onClose={() => setPrintJobCardPage(null)}
         language={language}
         format="a4"
+        docTypeKey="gar_or"
         title={printJobCardPage?.title || 'Ordre de Réparation'}
         subtitle={printJobCardPage?.subtitle}
         pages={printJobCardPage ? [printJobCardPage] : []}

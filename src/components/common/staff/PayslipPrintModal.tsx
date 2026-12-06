@@ -20,6 +20,8 @@ import {
   renderCardOrLabelPngBlob,
   signAutoIdWithServer,
 } from '../../../utils/autoIdEngine';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 
 interface PayslipPrintModalProps {
   isOpen: boolean;
@@ -41,13 +43,14 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
   language,
 }) => {
   const slip = useRetainedModalValue(isOpen ? rawSlip : null);
-  const { storeBusinessId, storeBusinessName, storeAddress, storeFiscalProfile } = useAtriumSelector(
+  const { storeBusinessId, storeBusinessCategory, storeBusinessName, storeAddress, storeFiscalProfile } = useAtriumSelector(
     (s) => {
       const biz = selectCurrentBusinessFromState(s);
       const branch = selectCurrentBranchFromState(s);
       const cfg = selectCurrentBusinessConfigFromState(s);
       return {
         storeBusinessId: biz?.id || 'default',
+        storeBusinessCategory: biz?.category || 'membership_session',
         storeBusinessName: biz?.name || '',
         storeAddress: branch?.address || biz?.address || '',
         storeFiscalProfile: cfg?.fiscalProfile,
@@ -61,6 +64,16 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
   const resolvedAddress = businessAddress || storeAddress || '—';
   const nifValue = resolvedProfile?.nif || '—';
   const rcValue = resolvedProfile?.rc || '—';
+  const resolvedTemplate = useResolvedPrintTemplate('payslip', 'payslip');
+  const accentColor = resolvedTemplate.accentColor || '#1B1917';
+  const legalIdLine = formatLegalIdsSummaryLines(
+    resolvedProfile,
+    resolvedTemplate.visibleLegalIds,
+    storeBusinessCategory,
+    (language === 'ar' || language === 'en' || language === 'fr' ? language : 'fr')
+  )
+    .map((l) => `${l.label} : ${l.value}`)
+    .join(' · ');
 
   const isAr = language === 'ar';
   const isEn = language === 'en';
@@ -238,10 +251,17 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
           {/* Printable Official Algerian Payslip */}
           <div
             id="payslip-document"
-            className="printable-document bg-white text-[#1B1917] p-[var(--s6,24px)] rounded-[var(--r-card,16px)] border border-black/[0.12] flex flex-col gap-[var(--s4,16px)] t-body print:bg-white print:text-black"
+            className="relative printable-document bg-white text-[#1B1917] p-[var(--s6,24px)] rounded-[var(--r-card,16px)] border border-black/[0.12] flex flex-col gap-[var(--s4,16px)] t-body print:bg-white print:text-black"
           >
+            {resolvedTemplate.watermarkText && (
+              <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.08]">
+                <span className="text-5xl font-black uppercase tracking-[0.2em] -rotate-12 border-4 px-6 py-2 rounded-xl" style={{ color: accentColor, borderColor: accentColor }}>
+                  {resolvedTemplate.watermarkText}
+                </span>
+              </div>
+            )}
             {/* Header Block */}
-            <div className="text-center pb-[var(--s4,16px)] border-b-2 border-black/80 flex flex-col items-center gap-[var(--s1,4px)]">
+            <div className="text-center pb-[var(--s4,16px)] border-b-2 flex flex-col items-center gap-[var(--s1,4px)]" style={{ borderColor: accentColor }}>
               <p className="t-small text-[#5E5852]">
                 {L(
                   "People's Democratic Republic of Algeria",
@@ -253,9 +273,16 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 {resolvedBusinessName}
               </h2>
               <p className="t-cap text-[#5E5852]">
-                <bdi>{resolvedAddress}</bdi> · {L('NIF', 'NIF', 'الرقم الجبائي')} : <bdi>{nifValue}</bdi> · {L('RC', 'RC', 'السجل التجاري')} : <bdi>{rcValue}</bdi>
+                {resolvedTemplate.showCompanyAddress !== false && <><bdi>{resolvedAddress}</bdi> · </>}
+                {legalIdLine ? (
+                  <bdi>{legalIdLine}</bdi>
+                ) : (
+                  <>
+                    {L('NIF', 'NIF', 'الرقم الجبائي')} : <bdi>{nifValue}</bdi> · {L('RC', 'RC', 'السجل التجاري')} : <bdi>{rcValue}</bdi>
+                  </>
+                )}
               </p>
-              <div className="inline-block px-[var(--s4,16px)] py-[var(--s1,4px)] bg-black text-white t-btn rounded-[var(--r-check,6px)]">
+              <div className="inline-block px-[var(--s4,16px)] py-[var(--s1,4px)] text-white t-btn rounded-[var(--r-check,6px)]" style={{ backgroundColor: accentColor }}>
                 {L('Payslip', 'Bulletin de Paie', 'كشف الراتب')} · {slip.periodLabel}
               </div>
               {(isUnverifiedRate || isLegacyBasis || isRoundingUnverified) && (
@@ -481,14 +508,19 @@ export const PayslipPrintModal: React.FC<PayslipPrintModalProps> = ({
                 <span className="font-semibold text-[#1B1917]">{L('Employee Signature:', 'Signature du Salarié :', 'توقيع الأجير:')}</span>
                 <span className="italic text-[#5E5852]">{L('For receipt and acceptance', 'Pour acquit et acceptation', 'للاستلام والموافقة')}</span>
               </div>
-              <div className="flex flex-col items-center gap-1 p-1.5 border border-black/15 rounded-lg bg-white shrink-0">
-                <IsoQrSvg value={slipVerifyUrl} className="w-16 h-16" />
-                <span className="text-[9px] font-mono text-[#5E5852]">{slip.receiptNumber}</span>
-              </div>
+              {resolvedTemplate.showQr !== false && (
+                <div className="flex flex-col items-center gap-1 p-1.5 border border-black/15 rounded-lg bg-white shrink-0">
+                  <IsoQrSvg value={slipVerifyUrl} className="w-16 h-16" />
+                  <span className="text-[9px] font-mono text-[#5E5852]">{slip.receiptNumber}</span>
+                </div>
+              )}
             </div>
             <div className="pt-2 border-t border-black/[0.08]">
               <StandardBarcodeSvg value={slip.receiptNumber || slip.id} format="code128" height={28} />
             </div>
+            {resolvedTemplate.footerNote && (
+              <p className="text-center text-xs text-[#5E5852] pt-1">{resolvedTemplate.footerNote}</p>
+            )}
           </div>
         </div>
       )}

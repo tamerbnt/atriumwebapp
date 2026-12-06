@@ -335,11 +335,8 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
           updatedAt: new Date().toISOString(),
         });
       } catch (err: any) {
-        if (err?.message === 'PERIOD_CLOSED_LOCKED') {
-          showToast(
-            L('Accounting period is locked; sale saved without journal posting.', 'Période comptable clôturée : vente enregistrée sans écriture.', 'الفترة المحاسبية مغلقة.'),
-            'warning'
-          );
+        if (err?.message) {
+          showToast(err.message, 'warning');
         }
       }
 

@@ -57,10 +57,25 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
+import { BeadTabs } from '../../ui/live';
 import { motion } from '../../../atrium/motion/env';
+import { getCategoryGovernanceBlueprint } from '../../../utils/organizationGovernanceEngine';
+import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
 
 const CardBrandingDefaultsPod = React.lazy(() =>
   import('./CardBrandingDefaultsPod').then((m) => ({ default: m.CardBrandingDefaultsPod }))
+);
+const FiscalCalendarClosurePod = React.lazy(() =>
+  import('./FiscalCalendarClosurePod').then((m) => ({ default: m.FiscalCalendarClosurePod }))
+);
+const DocumentNumberingPod = React.lazy(() =>
+  import('./DocumentNumberingPod').then((m) => ({ default: m.DocumentNumberingPod }))
+);
+const DocumentTemplatesStudioPod = React.lazy(() =>
+  import('./DocumentTemplatesStudioPod').then((m) => ({ default: m.DocumentTemplatesStudioPod }))
+);
+const OrganizationAttachmentsPod = React.lazy(() =>
+  import('./OrganizationAttachmentsPod').then((m) => ({ default: m.OrganizationAttachmentsPod }))
 );
 
 const DOCUMENT_ACCENT_SWATCHES = [
@@ -89,6 +104,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     currentUser,
     language,
     receiptConfig,
+    settingsBusinessSubTab,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -98,6 +114,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       currentUser: s.currentUser,
       language: s.language,
       receiptConfig: s.receiptConfig,
+      settingsBusinessSubTab: s.settingsBusinessSubTab || 'profile_ids',
     }),
     shallowEqualObjects
   );
@@ -107,6 +124,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     updateBusinessSize,
     updateReceiptConfig,
     updateBusinessCardBranding,
+    setSettingsBusinessSubTab,
   } = useAtriumActions();
 
   const isAr = language === 'ar';
@@ -115,6 +133,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
   const canEdit = isExecutiveRole(currentUser?.role, currentUser?.roleRank);
   const category = currentBusiness.category;
+  const blueprint = getCategoryGovernanceBlueprint(category);
   const langKey = (isAr ? 'ar' : isFr ? 'fr' : 'en') as 'en' | 'fr' | 'ar';
   const currentBusinessSize = resolveBusinessSize(currentBusinessConfig, category);
   const businessSizeMeta = getBusinessSizeMeta(currentBusinessSize);
@@ -125,6 +144,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const [bizDisplayName, setBizDisplayName] = useState(currentBusiness.displayName || currentBusiness.name || '');
   const [bizAddress, setBizAddress] = useState(currentBusiness.address || '');
   const [bizPhone, setBizPhone] = useState(currentBusiness.phone || '');
+  const [bizEmail, setBizEmail] = useState(
+    currentBusiness.email || currentBusinessConfig.fiscalProfile?.email || ''
+  );
   const [bizLogoUrl, setBizLogoUrl] = useState(cardBranding.logoUrl || currentBusiness.logoUrl || '');
   const [logoHasTransparency, setLogoHasTransparency] = useState<boolean>(
     Boolean(cardBranding.logoHasTransparency)
@@ -171,6 +193,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setBizDisplayName(currentBusiness.displayName || currentBusiness.name || '');
     setBizAddress(currentBusiness.address || '');
     setBizPhone(currentBusiness.phone || '');
+    setBizEmail(currentBusiness.email || currentBusinessConfig.fiscalProfile?.email || '');
     setBizLogoUrl(cardBranding.logoUrl || currentBusiness.logoUrl || '');
     setLogoHasTransparency(Boolean(cardBranding.logoHasTransparency));
     const normalizedBrand = normalizeHex(cardBranding.brandHex, DEFAULT_ATRIUM_BRAND_HEX);
@@ -180,7 +203,11 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setCurrency(currentBusinessConfig.currency || 'DZD');
     setDefaultTvaRate(currentBusinessConfig.defaultTvaRate ?? 19);
     setApplyTimbreFiscal(currentBusinessConfig.applyTimbreFiscal ?? true);
-    setFiscal({ ...currentBusinessConfig.fiscalProfile });
+    setFiscal({
+      profileType: blueprint.defaultProfileType,
+      taxRegime: blueprint.defaultTaxRegime,
+      ...currentBusinessConfig.fiscalProfile,
+    });
     setInvoiceFooter(currentBusinessConfig.invoiceFooter || '');
     setCatSettings({ ...currentBusinessConfig.categorySettings });
     setNegVariancePinThresholdDzd(
@@ -195,6 +222,18 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
   useEffect(() => {
     if (!focusSection) return;
+    if (
+      focusSection === 'fiscal_closure' ||
+      focusSection === 'numbering' ||
+      focusSection === 'templates' ||
+      focusSection === 'template_defaults' ||
+      focusSection === 'attachments' ||
+      focusSection === 'category_rules'
+    ) {
+      setSettingsBusinessSubTab(focusSection);
+    } else if (focusSection === 'business_identity' || focusSection === 'fiscal_profile') {
+      setSettingsBusinessSubTab('profile_ids');
+    }
     const targetRef =
       focusSection === 'business_identity'
         ? identityRef
@@ -238,12 +277,20 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       return next;
     });
     const nextDisplay = bizDisplayName.trim() || bizName.trim();
+    const cleanEmail = bizEmail.trim();
     updateBusinessIdentity({
       name: bizName.trim(),
       displayName: nextDisplay,
       address: bizAddress.trim(),
       phone: bizPhone.trim(),
+      email: cleanEmail || undefined,
       logoUrl: bizLogoUrl || undefined,
+    });
+    updateBusinessConfig({
+      fiscalProfile: {
+        ...fiscal,
+        email: cleanEmail || undefined,
+      },
     });
     updateBusinessCardBranding({
       brandHex: accentHex,
@@ -386,8 +433,67 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const isAccentReadableOnPaper = paperContrast >= 3.0;
   const tileForeground = pickTextOnBrand(accentHex);
 
+  const activeSubTab = (
+    [
+      'profile_ids',
+      'fiscal_closure',
+      'numbering',
+      'templates',
+      'template_defaults',
+      'attachments',
+      'category_rules',
+    ].includes(settingsBusinessSubTab)
+      ? settingsBusinessSubTab
+      : 'profile_ids'
+  ) as
+    | 'profile_ids'
+    | 'fiscal_closure'
+    | 'numbering'
+    | 'templates'
+    | 'template_defaults'
+    | 'attachments'
+    | 'category_rules';
+
+  const isCurrencyLocked = Boolean(currentBusinessConfig.currencyLocked);
+  const activeTaxRegime = fiscal.taxRegime || 'reel';
+
   return (
     <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+      {/* Mon Entreprise Organization Governance Sub-navigation (Always visible for all 16 categories) */}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div>
+            <h2 className="t-pod text-[var(--text-1)]">
+              {L('My Organization', 'Mon entreprise', 'مؤسستي')} · {previewBrandName}
+            </h2>
+            <p className="t-cap text-[var(--text-3)]">
+              {L(
+                'Manage your organization profile, legal identifiers, document numbering, templates, attachments, and fiscal year.',
+                'Gérez le profil de votre entreprise, les identifiants légaux, la numérotation, les modèles, les pièces jointes et l’exercice.',
+                'إدارة ملف المؤسسة، المعرفات القانونية، ترقيم المستندات، النماذج، المرفقات والسنة المالية.'
+              )}
+            </p>
+          </div>
+          <span className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+            {isAr ? blueprint.labelAr : isFr ? blueprint.labelFr : blueprint.labelEn}
+          </span>
+        </div>
+        <BeadTabs
+          value={activeSubTab}
+          onValueChange={(val) => setSettingsBusinessSubTab(val)}
+          aria-label={L('Organization governance sections', "Sections Mon entreprise", 'أقسام المؤسسة')}
+          options={[
+            { value: 'profile_ids', label: L('Profile & Legal IDs', 'Profil & Identifiants', 'الملف والمعرفات') },
+            { value: 'fiscal_closure', label: L('Fiscal Year & Closure', 'Exercice comptable', 'السنة المالية') },
+            { value: 'numbering', label: L('Numbering', 'Numérotation', 'الترقيم') },
+            { value: 'templates', label: L('Templates', 'Modèles de documents', 'نماذج المستندات') },
+            { value: 'template_defaults', label: L('Defaults', 'Modèles par défaut', 'النماذج الافتراضية') },
+            { value: 'attachments', label: L('Attachments', 'Pièces jointes', 'المرفقات') },
+            { value: 'category_rules', label: L('Sector Rules', 'Paramètres métier', 'قواعد النشاط') },
+          ]}
+        />
+      </div>
+
       {!canEdit && (
         <div
           data-sq="card"
@@ -405,6 +511,34 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </div>
       )}
 
+      {activeSubTab === 'fiscal_closure' && (
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+          <FiscalCalendarClosurePod highlighted={highlighted === 'fiscal_closure'} />
+        </React.Suspense>
+      )}
+      {activeSubTab === 'numbering' && (
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+          <DocumentNumberingPod />
+        </React.Suspense>
+      )}
+      {activeSubTab === 'templates' && (
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+          <DocumentTemplatesStudioPod key="studio_templates" initialView="templates" />
+        </React.Suspense>
+      )}
+      {activeSubTab === 'template_defaults' && (
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+          <DocumentTemplatesStudioPod key="studio_defaults" initialView="defaults" />
+        </React.Suspense>
+      )}
+      {activeSubTab === 'attachments' && (
+        <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[#F3EDE7] dark:bg-[#191716] t-small text-[var(--text-2)]">Chargement…</div>}>
+          <OrganizationAttachmentsPod />
+        </React.Suspense>
+      )}
+
+      {activeSubTab === 'profile_ids' && (
+      <>
       {/* Card 1: Business Identity, Logo & Document Accent */}
       <form
         ref={identityRef}
@@ -598,11 +732,20 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
                 <LabelInput
                   type="tel"
-                  label={L('Business Phone', 'Téléphone', 'هاتف التواصل')}
+                  label={L('Business Phone', 'Numéro de téléphone', 'هاتف التواصل')}
                   value={bizPhone}
                   disabled={!canEdit}
                   onChange={setBizPhone}
                   placeholder="+213 550 00 00 00"
+                />
+
+                <LabelInput
+                  type="email"
+                  label={L('Business Email', 'Adresse e-mail', 'البريد الإلكتروني')}
+                  value={bizEmail}
+                  disabled={!canEdit}
+                  onChange={setBizEmail}
+                  placeholder="contact@entreprise.dz"
                 />
               </div>
 
@@ -867,8 +1010,12 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       </React.Suspense>
 
       {/* Card 2 & 3 Combined Save Form: Fiscal IDs + Category Operational Parameters */}
+      </>
+      )}
+
+      {(activeSubTab === 'profile_ids' || activeSubTab === 'category_rules') && (
       <form onSubmit={handleSaveFiscalAndRules} className="flex flex-col gap-[var(--pod-gap,16px)]">
-        {/* Card 2: Fiscal, TVA & Algerian DGI Identifiers */}
+        {activeSubTab === 'profile_ids' && (
         <div ref={fiscalRef} className="sq-elev-card">
           <div
             data-sq="panel"
@@ -888,20 +1035,20 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 </div>
                 <div className="flex flex-col gap-[var(--s1,4px)]">
                   <h3 className="t-pod text-[var(--text-1)]">
-                    {L('Fiscal Regime, TVA & Legal IDs', 'Régime Fiscal, TVA & Identifiants Légaux', 'النظام الضريبي وTVA والمعرفات القانونية')}
+                    {L('Profile Type, Tax Regime & Legal Identifiers', 'Régime Fiscal & Identifiants Légaux', 'النظام الضريبي والمعرفات القانونية')}
                   </h3>
                   <p className="t-cap text-[var(--text-2)]">
                     {L(
-                      'Applied automatically across billing, quotes, POS tickets, and DGI compliance.',
-                      'Appliqués automatiquement aux devis, factures, caisses POS et quittances.',
-                      'تُطبق تلقائياً في الفواتير والعروض ونقاط البيع والوصولات.'
+                      'Applied automatically across billing, quotes, POS tickets, and printed headers.',
+                      'Appliqués automatiquement aux devis, factures, caisses POS et entêtes de documents.',
+                      'تُطبق تلقائياً في الفواتير والعروض ونقاط البيع وترويسة المستندات.'
                     )}
                   </p>
                 </div>
               </div>
               {canEdit && (
                 <AtriumButton type="submit" size="sm" icon={<Save size={15} strokeWidth={1.5} />}>
-                  {L('Save Fiscal & Rules', 'Enregistrer tout', 'حفظ الإعدادات')}
+                  {L('Save Changes', 'Enregistrer les modifications', 'حفظ التعديلات')}
                 </AtriumButton>
               )}
             </div>
@@ -910,24 +1057,94 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
               data-sq="card"
               className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
             >
+              {/* Type de profil & Régime fiscal */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]">
+                <div className="flex flex-col gap-1">
+                  <LabelSelect
+                    label={L('Profile Type', 'Type de profil', 'نوع الملف')}
+                    value={fiscal.profileType || blueprint.defaultProfileType}
+                    disabled={!canEdit}
+                    onChange={(val) =>
+                      setFiscal((p) => ({ ...p, profileType: val as BusinessProfileType }))
+                    }
+                    options={[
+                      { value: 'entreprise', label: L('Company (Entreprise)', 'Entreprise', 'مؤسسة / شركة') },
+                      { value: 'auto_entrepreneur', label: L('Auto-Entrepreneur', 'Auto-Entrepreneur', 'مقاول ذاتي') },
+                      { value: 'profession_liberale', label: L('Liberal Profession', 'Profession Libérale', 'مهنة حرة') },
+                      { value: 'exploitation_agricole', label: L('Agricultural Estate', 'Exploitation Agricole', 'مستثمرة فلاحية') },
+                    ]}
+                  />
+                  <span className="t-cap text-[var(--text-3)]">
+                    {L(
+                      'Determines which legal identifiers are requested and printed on documents.',
+                      'Détermine les identifiants légaux à renseigner et ceux imprimés sur vos documents.',
+                      'يحدد المعرفات القانونية المطلوبة والمطبوعة على المستندات.'
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <LabelSelect
+                    label={L('Tax Regime', 'Régime fiscal', 'النظام الجبائي')}
+                    value={activeTaxRegime}
+                    disabled={!canEdit}
+                    onChange={(val) => {
+                      const nextRegime = val as BusinessTaxRegime;
+                      setFiscal((p) => ({ ...p, taxRegime: nextRegime }));
+                      if (nextRegime === 'ifu' || nextRegime === 'exonere') {
+                        setDefaultTvaRate(0);
+                      } else if (defaultTvaRate === 0) {
+                        setDefaultTvaRate(19);
+                      }
+                    }}
+                    options={[
+                      { value: 'reel', label: L('Real Regime (TVA applicable)', 'Régime réel', 'النظام الحقيقي') },
+                      { value: 'ifu', label: L('Flat-rate Regime (IFU · 0% TVA)', 'Régime forfaitaire (IFU)', 'النظام الجزافي الوحيد (IFU)') },
+                      { value: 'exonere', label: L('TVA Exempt Regime', 'Exonéré de TVA', 'نظام معفى من TVA') },
+                    ]}
+                  />
+                  <span className="t-cap text-[var(--text-3)]">
+                    {activeTaxRegime === 'ifu'
+                      ? L(
+                          'Under IFU, invoices, quotes and delivery notes carry no TVA. Cash fiscal stamp duty remains due.',
+                          'Au régime forfaitaire (IFU), vos factures, devis et bons de livraison ne portent pas de TVA. Le droit de timbre sur les paiements en espèces reste dû.',
+                          'في النظام الجزافي (IFU)، لا تحمل الفواتير وعروض الأسعار ووصلات التسليم رسم TVA، مع بقاء حق الطابع على الدفع النقدي.'
+                        )
+                      : L(
+                          'Standard TVA rules apply across commercial and billing documents.',
+                          'La TVA est calculée selon les taux configurés sur vos produits et prestations.',
+                          'تطبق نسب TVA المعتادة على الفواتير والخدمات.'
+                        )}
+                  </span>
+                </div>
+              </div>
+
               {/* Currency + TVA + Timbre Fiscal row */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)] items-end">
                 <div className="flex flex-col gap-[var(--s1,4px)]">
-                  <span className="t-cap text-[var(--text-2)] font-medium">
-                    {L('Primary Currency', 'Devise principale', 'العملة الأساسية')}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="t-cap text-[var(--text-2)] font-medium">
+                      {L('Company Currency', "Devise de l'entreprise", 'عملة المؤسسة')}
+                    </span>
+                    {isCurrencyLocked && (
+                      <span className="t-cap text-[var(--text-3)] inline-flex items-center gap-1">
+                        <Lock size={11} />
+                        {L('Locked', 'Fixée', 'مثبتة')}
+                      </span>
+                    )}
+                  </div>
                   <LiveSegmentedControl
                     aria-label={L('Primary Currency', 'Devise principale', 'العملة الأساسية')}
                     size="md"
                     fullWidth
                     value={currency}
                     onValueChange={(val) => {
-                      if (canEdit) setCurrency(val as CurrencyCode);
+                      if (canEdit && !isCurrencyLocked) setCurrency(val as CurrencyCode);
                     }}
                     options={[
-                      { value: 'DZD', label: 'DZD', disabled: !canEdit },
-                      { value: 'EUR', label: 'EUR (€)', disabled: !canEdit },
-                      { value: 'USD', label: 'USD ($)', disabled: !canEdit },
+                      { value: 'DZD', label: 'DZD', disabled: !canEdit || isCurrencyLocked },
+                      { value: 'EUR', label: 'EUR (€)', disabled: !canEdit || isCurrencyLocked },
+                      { value: 'USD', label: 'USD ($)', disabled: !canEdit || isCurrencyLocked },
                     ]}
                   />
                 </div>
@@ -937,8 +1154,14 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     <div className="flex-1 min-w-0">
                       <LabelSelect
                         label={L('Default TVA Rate (%)', 'Taux TVA par défaut (%)', 'نسبة الضريبة TVA (%)')}
-                        value={[0, 9, 19].includes(defaultTvaRate) ? String(defaultTvaRate) : 'custom'}
-                        disabled={!canEdit}
+                        value={
+                          activeTaxRegime === 'ifu' || activeTaxRegime === 'exonere'
+                            ? '0'
+                            : [0, 9, 19].includes(defaultTvaRate)
+                            ? String(defaultTvaRate)
+                            : 'custom'
+                        }
+                        disabled={!canEdit || activeTaxRegime === 'ifu' || activeTaxRegime === 'exonere'}
                         onChange={(val) => {
                           if (val !== 'custom') {
                             setDefaultTvaRate(Number(val));
@@ -947,7 +1170,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                         options={[
                           { value: '19', label: `19% · ${L('Standard Rate', 'Taux Normal', 'المعدل العادي')}` },
                           { value: '9', label: `9% · ${L('Reduced Rate', 'Taux Réduit', 'المعدل المخفض')}` },
-                          { value: '0', label: `0% · ${L('TVA Exempt', 'Exonéré TVA', 'معفى من الضريبة')}` },
+                          { value: '0', label: `0% · ${L('TVA Exempt / IFU', 'Exonéré / IFU', 'معفى / IFU')}` },
                           ...([0, 9, 19].includes(defaultTvaRate) ? [] : [{ value: 'custom', label: `${defaultTvaRate}%` }]),
                         ]}
                       />
@@ -959,8 +1182,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                         min={0}
                         max={100}
                         step={0.5}
-                        value={defaultTvaRate}
-                        disabled={!canEdit}
+                        value={activeTaxRegime === 'ifu' || activeTaxRegime === 'exonere' ? 0 : defaultTvaRate}
+                        disabled={!canEdit || activeTaxRegime === 'ifu' || activeTaxRegime === 'exonere'}
                         onChange={(val) => setDefaultTvaRate(Number(val) || 0)}
                         error={errors.defaultTvaRate}
                       />
@@ -975,9 +1198,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     </span>
                     <span className="t-cap text-amber-800 dark:text-amber-300">
                       {L(
-                        'Cash stamp schedule (unverified · pending accountant sign-off)',
-                        'Barème timbre espèces (non vérifié · en attente validation comptable)',
-                        'جدول الطابع النقدي (غير موثق · بانتظار مراجعة المحاسب)'
+                        'Applies to cash receipts (even under IFU)',
+                        'Droit de timbre sur encaissements espèces (y compris IFU)',
+                        'يطبق على التحصيل النقدي (بما في ذلك نظام IFU)'
                       )}
                     </span>
                   </div>
@@ -991,7 +1214,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 </div>
               </div>
 
-              {/* Legal Form + Wilaya + DGI Fiscal IDs */}
+              {/* Complete Algerian & Organization Legal Identifiers */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--s3,12px)]">
                 <LabelSelect
                   label={L('Legal Entity Form', 'Forme Juridique', 'الشكل القانوني')}
@@ -1035,15 +1258,43 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 />
 
                 <LabelInput
-                  label={
-                    category === 'freelance_solo' || category === 'agriculture_farming'
-                      ? 'IFU / Article Imposition (AI)'
-                      : "Article d'Imposition (AI)"
-                  }
+                  label="AI (Article d'Imposition)"
                   disabled={!canEdit}
-                  value={fiscal.ai || fiscal.ifu || ''}
-                  onChange={(val) => setFiscal((p) => ({ ...p, ai: val, ifu: val }))}
+                  value={fiscal.ai || ''}
+                  onChange={(val) => setFiscal((p) => ({ ...p, ai: val }))}
                   placeholder="16290045120"
+                />
+
+                <LabelInput
+                  label={L('Capital Social', 'Capital', 'رأس المال')}
+                  disabled={!canEdit}
+                  value={fiscal.capitalSocial || ''}
+                  onChange={(val) => setFiscal((p) => ({ ...p, capitalSocial: val }))}
+                  placeholder="1 000 000 DZD"
+                />
+
+                <LabelInput
+                  label={L('Registration N°', "N° d'immatriculation", 'رقم التسجيل')}
+                  disabled={!canEdit}
+                  value={fiscal.immatriculationNumber || ''}
+                  onChange={(val) => setFiscal((p) => ({ ...p, immatriculationNumber: val }))}
+                  placeholder="IM-2026-00412"
+                />
+
+                <LabelInput
+                  label="NIN"
+                  disabled={!canEdit}
+                  value={fiscal.nin || ''}
+                  onChange={(val) => setFiscal((p) => ({ ...p, nin: val }))}
+                  placeholder="109876543210987654"
+                />
+
+                <LabelInput
+                  label="IFU (Identifiant Forfaitaire)"
+                  disabled={!canEdit}
+                  value={fiscal.ifu || ''}
+                  onChange={(val) => setFiscal((p) => ({ ...p, ifu: val }))}
+                  placeholder="IFU-16-2026-001"
                 />
 
                 <LabelInput
@@ -1062,15 +1313,13 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                   placeholder="0021459812 Clé 44"
                 />
 
-                <div className="sm:col-span-2">
-                  <LabelInput
-                    label="RIB Bancaire (20 chiffres)"
-                    disabled={!canEdit}
-                    value={fiscal.rib || ''}
-                    onChange={(val) => setFiscal((p) => ({ ...p, rib: val }))}
-                    placeholder="004 00123 4100987654 22"
-                  />
-                </div>
+                <LabelInput
+                  label="RIB Bancaire (20 chiffres)"
+                  disabled={!canEdit}
+                  value={fiscal.rib || ''}
+                  onChange={(val) => setFiscal((p) => ({ ...p, rib: val }))}
+                  placeholder="004 00123 4100987654 22"
+                />
 
                 <div className="sm:col-span-2 lg:col-span-3">
                   <LabelInput
@@ -1089,8 +1338,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             </div>
           </div>
         </div>
+        )}
 
-        {/* Card 3: Category-Calibrated Operational Knobs */}
+        {activeSubTab === 'category_rules' && (
         <div ref={rulesRef} className="sq-elev-card">
           <div
             data-sq="panel"
@@ -1723,7 +1973,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
             )}
           </div>
         </div>
+        )}
       </form>
+      )}
     </div>
   );
 };

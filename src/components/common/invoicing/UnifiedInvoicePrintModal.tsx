@@ -16,6 +16,9 @@ import {
   renderCardOrLabelPngBlob,
   signAutoIdWithServer,
 } from '../../../utils/autoIdEngine';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
+import { selectCurrentBusinessFromState, useAtriumSelector } from '../../../services/store';
 
 interface UnifiedInvoicePrintModalProps {
   isOpen: boolean;
@@ -47,12 +50,40 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
   const [signedToken, setSignedToken] = useState<string>('');
   const [shareOpen, setShareOpen] = useState(false);
   const doc = useRetainedModalValue(isOpen ? rawDoc : null);
+  const currentBusiness = useAtriumSelector(selectCurrentBusinessFromState);
+  const resolvedTemplate = useResolvedPrintTemplate(doc?.docType || 'facture');
   const isAr = language === 'ar';
   const isEn = language === 'en';
 
   const titleMeta = doc ? DOC_LABELS[doc.docType] || DOC_LABELS.facture : DOC_LABELS.facture;
   const hdr = doc?.fiscalHeaderSnapshot;
   const displayNumber = doc?.docNumber || doc?.draftNumber || '—';
+  const accentColor = resolvedTemplate.accentColor || '#1c1917';
+  const showCol = (col: 'index' | 'description' | 'unit' | 'quantity' | 'unit_price' | 'tva' | 'discount' | 'total_ht' | 'total_ttc') =>
+    !resolvedTemplate.visibleColumns || resolvedTemplate.visibleColumns.length === 0 || resolvedTemplate.visibleColumns.includes(col);
+  const legalIdLines = formatLegalIdsSummaryLines(
+    hdr
+      ? {
+          companyLegalName: hdr.companyName,
+          rc: hdr.rc,
+          nif: hdr.nif,
+          nis: hdr.nis,
+          ai: hdr.ai,
+          ribCcp: hdr.ribCcp,
+          ifu: hdr.ifu,
+          capitalSocial: hdr.capitalSocial,
+          immatriculationNumber: hdr.immatriculationNumber,
+          nin: hdr.nin,
+          licenseNumber: hdr.licenseNumber,
+          taxRegime: hdr.taxRegime,
+          profileType: hdr.profileType,
+        }
+      : undefined,
+    resolvedTemplate.visibleLegalIds,
+    currentBusiness?.category || 'trading_commercial',
+    language as 'fr' | 'en' | 'ar'
+  );
+  const isIfuDoc = hdr?.taxRegime === 'ifu' && resolvedTemplate.respectIfuZeroTva !== false;
 
   useEffect(() => {
     let cancelled = false;
@@ -270,14 +301,26 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                 </div>
               </div>
             ) : (
-              <div className="space-y-6 t-cap">
-                <div className="flex justify-between items-start gap-4 border-b-2 border-black/80 pb-4">
+              <div className="relative space-y-6 t-cap">
+                {(resolvedTemplate.watermarkText || doc.status === 'Draft') && (
+                  <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.08]">
+                    <span
+                      className="text-5xl font-black uppercase tracking-[0.2em] -rotate-12 border-4 px-6 py-2 rounded-xl"
+                      style={{ color: accentColor, borderColor: accentColor }}
+                    >
+                      {resolvedTemplate.watermarkText || (doc.status === 'Draft' ? 'BROUILLON' : '')}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between items-start gap-4 border-b-2 pb-4" style={{ borderColor: accentColor }}>
                   <div className="space-y-1">
-                    {hdr?.logoUrl && (
+                    {resolvedTemplate.showLogo !== false && hdr?.logoUrl && (
                       <img src={hdr.logoUrl} alt={hdr.companyName} className="h-10 w-auto object-contain mb-1" />
                     )}
                     <div className="t-dialog font-semibold">{hdr?.companyName || '—'}</div>
-                    {hdr?.address && <div className="text-black/70">{hdr.address}</div>}
+                    {resolvedTemplate.showCompanyAddress !== false && hdr?.address && (
+                      <div className="text-black/70">{hdr.address}</div>
+                    )}
                     {(hdr?.phone || hdr?.email) && (
                       <div className="text-black/70">
                         {hdr.phone ? `Tél: ${hdr.phone}` : ''}
@@ -285,14 +328,17 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                         {hdr.email ? hdr.email : ''}
                       </div>
                     )}
+                    {resolvedTemplate.headerNote && (
+                      <div className="text-black/70 italic">{resolvedTemplate.headerNote}</div>
+                    )}
                   </div>
-                  {(hdr?.rc || hdr?.nif || hdr?.nis || hdr?.ai || hdr?.ribCcp) && (
+                  {legalIdLines.length > 0 && (
                     <div className="text-right tabular-nums space-y-0.5 border border-black/15 rounded-lg p-3 bg-stone-50">
-                      {hdr.rc && <div><strong>R.C. :</strong> {hdr.rc}</div>}
-                      {hdr.nif && <div><strong>N.I.F. :</strong> {hdr.nif}</div>}
-                      {hdr.nis && <div><strong>N.I.S. :</strong> {hdr.nis}</div>}
-                      {hdr.ai && <div><strong>A.I. :</strong> {hdr.ai}</div>}
-                      {hdr.ribCcp && <div><strong>RIB / CCP :</strong> {hdr.ribCcp}</div>}
+                      {legalIdLines.map((item) => (
+                        <div key={item.key}>
+                          <strong>{item.label} :</strong> {item.value}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -321,37 +367,49 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                     <div className="text-black/60 font-semibold">{isAr ? 'العميل' : isEn ? 'Bill To' : 'Client / Destinataire'}</div>
                     <div className="t-label font-semibold">{doc.partyName}</div>
                     {doc.partyAddress && <div className="text-black/75">{doc.partyAddress}</div>}
-                    {doc.partyNif && <div className="tabular-nums">NIF : {doc.partyNif}</div>}
-                    {doc.partyRc && <div className="tabular-nums">RC : {doc.partyRc}</div>}
+                    {resolvedTemplate.showClientFiscalIds !== false && (
+                      <>
+                        {doc.partyNif && <div className="tabular-nums">NIF : {doc.partyNif}</div>}
+                        {doc.partyRc && <div className="tabular-nums">RC : {doc.partyRc}</div>}
+                      </>
+                    )}
                     {doc.partyPhone && <div className="tabular-nums">Tél : {doc.partyPhone}</div>}
                   </div>
                 </div>
 
                 <div className="border border-black/30 rounded-xl overflow-hidden">
                   <table className="w-full text-left rtl:text-right">
-                    <thead className="bg-stone-900 text-white">
+                    <thead className="text-white" style={{ backgroundColor: accentColor }}>
                       <tr>
-                        <th className="py-2 px-3">#</th>
+                        {showCol('index') && <th className="py-2 px-3">#</th>}
                         <th className="py-2 px-3">{isAr ? 'البيان' : 'Désignation'}</th>
-                        <th className="py-2 px-3 text-right">{isAr ? 'الكمية' : 'Qté'}</th>
-                        <th className="py-2 px-3 text-right">{isAr ? 'السعر HT' : 'P.U. HT'}</th>
-                        <th className="py-2 px-3 text-right">TVA</th>
-                        <th className="py-2 px-3 text-right">{isAr ? 'المبلغ HT' : 'Montant HT'}</th>
+                        {showCol('quantity') && <th className="py-2 px-3 text-right">{isAr ? 'الكمية' : 'Qté'}</th>}
+                        {showCol('unit_price') && <th className="py-2 px-3 text-right">{isAr ? 'السعر HT' : 'P.U. HT'}</th>}
+                        {showCol('tva') && <th className="py-2 px-3 text-right">TVA</th>}
+                        {showCol('total_ht') && <th className="py-2 px-3 text-right">{isAr ? 'المبلغ HT' : 'Montant HT'}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-black/10 tabular-nums">
                       {doc.items.map((it, idx) => (
                         <tr key={it.id}>
-                          <td className="py-2 px-3 text-black/60">{idx + 1}</td>
+                          {showCol('index') && <td className="py-2 px-3 text-black/60">{idx + 1}</td>}
                           <td className="py-2 px-3 font-medium">{it.description}</td>
-                          <td className="py-2 px-3 text-right">{it.quantity} {it.unit}</td>
-                          <td className="py-2 px-3 text-right">
-                            {doc.currency === 'DZD'
-                              ? formatMoney(it.unitPriceHt)
-                              : `${Number(it.unitPriceHt).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${doc.currency}`}
-                          </td>
-                          <td className="py-2 px-3 text-right">{it.tvaPercent}%</td>
-                          <td className="py-2 px-3 text-right font-semibold">{formatDocAmount(it.totalHtCentimes)}</td>
+                          {showCol('quantity') && (
+                            <td className="py-2 px-3 text-right">
+                              {it.quantity} {showCol('unit') ? it.unit : ''}
+                            </td>
+                          )}
+                          {showCol('unit_price') && (
+                            <td className="py-2 px-3 text-right">
+                              {doc.currency === 'DZD'
+                                ? formatMoney(it.unitPriceHt)
+                                : `${Number(it.unitPriceHt).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${doc.currency}`}
+                            </td>
+                          )}
+                          {showCol('tva') && <td className="py-2 px-3 text-right">{it.tvaPercent}%</td>}
+                          {showCol('total_ht') && (
+                            <td className="py-2 px-3 text-right font-semibold">{formatDocAmount(it.totalHtCentimes)}</td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -367,15 +425,28 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
 
                 <div className="flex flex-wrap justify-between items-start gap-4">
                   <div className="flex-1 min-w-[240px] space-y-2 border border-black/15 rounded-xl p-4 bg-stone-50/70">
-                    <div>
-                      <strong>Arrêtée à la somme de :</strong>{' '}
-                      <span className="capitalize font-semibold">{doc.totalsInWordsFr}</span>
-                    </div>
-                    <div dir="rtl" className="text-right">
-                      <strong>أوقفت الفاتورة عند مبلغ :</strong>{' '}
-                      <span className="font-semibold">{doc.totalsInWordsAr}</span>
-                    </div>
-                    {doc.tvaBreakdown.length > 0 && (
+                    {resolvedTemplate.showAmountInWords !== false && (
+                      <>
+                        <div>
+                          <strong>Arrêtée à la somme de :</strong>{' '}
+                          <span className="capitalize font-semibold">{doc.totalsInWordsFr}</span>
+                        </div>
+                        <div dir="rtl" className="text-right">
+                          <strong>أوقفت الفاتورة عند مبلغ :</strong>{' '}
+                          <span className="font-semibold">{doc.totalsInWordsAr}</span>
+                        </div>
+                      </>
+                    )}
+                    {isIfuDoc && (
+                      <div className="pt-1 text-black/80 font-medium">
+                        {isAr
+                          ? 'مؤسسة خاضعة للنظام الجزافي (IFU) — الفاتورة بدون TVA.'
+                          : isEn
+                            ? 'Flat-rate IFU tax regime — TVA not applicable (0%).'
+                            : 'Régime forfaitaire (IFU) — TVA non applicable (0 %).'}
+                      </div>
+                    )}
+                    {doc.tvaBreakdown.length > 0 && !isIfuDoc && (
                       <div className="pt-2 border-t border-black/10 tabular-nums space-y-0.5">
                         {doc.tvaBreakdown.map((b) => (
                           <div key={b.ratePercent} className="flex justify-between text-black/75">
@@ -392,23 +463,25 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                       <span>Total Net HT</span>
                       <span className="font-semibold">{formatDocAmount(doc.totalHtFinalCentimes)}</span>
                     </div>
-                    <div className="flex justify-between px-3 py-2 border-b border-black/10">
-                      <span>Total TVA</span>
-                      <span className="font-semibold">{formatDocAmount(doc.totalTvaCentimes)}</span>
-                    </div>
-                    {doc.timbreFiscalCentimes > 0 && (
+                    {!isIfuDoc && (
+                      <div className="flex justify-between px-3 py-2 border-b border-black/10">
+                        <span>Total TVA</span>
+                        <span className="font-semibold">{formatDocAmount(doc.totalTvaCentimes)}</span>
+                      </div>
+                    )}
+                    {resolvedTemplate.showTimbreFiscal !== false && doc.timbreFiscalCentimes > 0 && (
                       <div className="flex justify-between px-3 py-2 border-b border-black/10">
                         <span>Timbre fiscal</span>
                         <span className="font-semibold">{formatDocAmount(doc.timbreFiscalCentimes)}</span>
                       </div>
                     )}
-                    {doc.guaranteeRetentionCentimes > 0 && (
+                    {resolvedTemplate.showRetenueGarantie !== false && doc.guaranteeRetentionCentimes > 0 && (
                       <div className="flex justify-between px-3 py-2 border-b border-black/10">
                         <span>Retenue ({doc.guaranteeRetentionPercent}%)</span>
                         <span className="font-semibold">-{formatDocAmount(doc.guaranteeRetentionCentimes)}</span>
                       </div>
                     )}
-                    <div className="flex justify-between px-3 py-2.5 bg-stone-900 text-white font-semibold t-label">
+                    <div className="flex justify-between px-3 py-2.5 text-white font-semibold t-label" style={{ backgroundColor: accentColor }}>
                       <span>Net à Payer</span>
                       <span>{formatDocAmount(doc.netToPayCentimes)}</span>
                     </div>
@@ -421,36 +494,46 @@ export const UnifiedInvoicePrintModal: React.FC<UnifiedInvoicePrintModalProps> =
                   </div>
                 </div>
 
-                {doc.includeStampSignature && (
-                  <div className="flex justify-end pt-2">
-                    <div className="w-60 h-24 border border-dashed border-black/30 rounded-xl p-3 flex flex-col justify-between text-center text-black/65">
+                {doc.includeStampSignature && (resolvedTemplate.showStamp !== false || resolvedTemplate.showSignature !== false) && (
+                  <div className="grid grid-cols-2 gap-4 pt-2">
+                    <div className="h-24 border border-dashed border-black/25 rounded-xl p-3 flex flex-col justify-between text-black/65">
                       <span className="font-semibold text-black/80">
-                        {isAr ? 'الختم والتوقيع' : isEn ? 'Stamp & Signature' : 'Cachet & Signature'}
+                        {resolvedTemplate.signatureLeftLabel || (isAr ? 'العميل / المستلم' : isEn ? 'Client Visa' : 'Visa Client')}
+                      </span>
+                      <span className="text-[11px]">{doc.partyName}</span>
+                    </div>
+                    <div className="h-24 border border-dashed border-black/30 rounded-xl p-3 flex flex-col justify-between text-end text-black/65">
+                      <span className="font-semibold text-black/80">
+                        {resolvedTemplate.signatureRightLabel || (isAr ? 'الختم والتوقيع' : isEn ? 'Stamp & Signature' : 'Cachet & Signature')}
                       </span>
                       <span className="text-[11px]">{hdr?.companyName || '—'}</span>
                     </div>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-black/15 bg-white">
-                  <div className="w-56">
-                    {displayNumber !== '—' && (
-                      <StandardBarcodeSvg value={displayNumber} format="code128" height={26} className="w-full h-6" />
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <div className="text-end text-[11px] text-black/65">
-                      <div className="font-semibold text-black">{isAr ? 'رمز التحقق الرسمي' : isEn ? 'Verification QR' : 'QR de Vérification'}</div>
-                      <div className="font-mono">{displayNumber}</div>
+                {resolvedTemplate.showQr !== false && (
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-black/15 bg-white">
+                    <div className="w-56">
+                      {displayNumber !== '—' && (
+                        <StandardBarcodeSvg value={displayNumber} format="code128" height={26} className="w-full h-6" />
+                      )}
                     </div>
-                    <div className="p-1 rounded-lg border border-black/15 bg-white">
-                      <IsoQrSvg value={verifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+                    <div className="flex items-center gap-2.5">
+                      <div className="text-end text-[11px] text-black/65">
+                        <div className="font-semibold text-black">{isAr ? 'رمز التحقق الرسمي' : isEn ? 'Verification QR' : 'QR de Vérification'}</div>
+                        <div className="font-mono">{displayNumber}</div>
+                      </div>
+                      <div className="p-1 rounded-lg border border-black/15 bg-white">
+                        <IsoQrSvg value={verifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
 
-                {hdr?.footerNote && (
-                  <p className="text-center text-black/60 pt-2 border-t border-black/10">{hdr.footerNote}</p>
+                {(resolvedTemplate.footerNote || hdr?.footerNote) && (
+                  <p className="text-center text-black/60 pt-2 border-t border-black/10">
+                    {resolvedTemplate.footerNote || hdr?.footerNote}
+                  </p>
                 )}
               </div>
             )}

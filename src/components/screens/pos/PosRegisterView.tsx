@@ -41,6 +41,11 @@ import type {
   Sale,
 } from '../../../types/index';
 import {
+  useResolvedPrintTemplate,
+  useTaxRegimeContext,
+} from '../../../hooks/useOrganizationGovernance';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import {
   buildPosLineKey,
   canPerformPosActionBySubRole,
   snapshotPosOrderLine,
@@ -174,7 +179,9 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     [currentUser, account?.id, currentBranch?.id, activePosRole, activePosSubRole, rbacMatrix]
   );
 
-  const configuredDefaultTva = currentBusinessConfig.defaultTvaRate ?? 19;
+  const taxContext = useTaxRegimeContext();
+  const posTicketTemplate = useResolvedPrintTemplate('pos_ticket', 'receipt');
+  const configuredDefaultTva = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
   const openCashSession = useMemo(
     () => posCashSessions.find((cs) => cs.status === 'open') || null,
     [posCashSessions]
@@ -244,7 +251,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
         stockQuantity: Number(p.stockQuantity || 0),
         reorderLevel: Number(p.reorderLevel ?? 5),
         unit: p.unit || 'pcs',
-        taxRate: p.taxRate ?? configuredDefaultTva,
+        taxRate: taxContext.isZeroTva ? 0 : (p.taxRate ?? configuredDefaultTva),
         isActive: p.isActive !== false,
         isWeighted: Boolean(p.isWeighted),
         pluCode: p.pluCode,
@@ -419,7 +426,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
               stockQuantity: prod.stockQuantity,
               reorderLevel: prod.reorderLevel || 5,
               unit: prod.unit || 'pcs',
-              taxRate: prod.taxRate ?? configuredDefaultTva,
+              taxRate: taxContext.isZeroTva ? 0 : (prod.taxRate ?? configuredDefaultTva),
               isActive: prod.isActive !== false,
               isWeighted: prod.isWeighted,
               pluCode: prod.pluCode,
@@ -1101,43 +1108,48 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
     </div>
   );
 
-  const extraRegisterHeaderSlot = perms.canViewTablesKds ? (
-    <div className="flex items-center justify-between gap-2 flex-wrap px-0.5">
-      <div className="flex items-center gap-2 flex-wrap">
-        <LiveSegmentedControl
-          size="sm"
-          value={orderChannel}
-          onChange={(v) => setOrderChannel(v as PosOrderChannel)}
-          options={[
-            { value: 'counter', label: L('Counter', 'Comptoir', 'كاونتر'), icon: <Store size={12} /> },
-            { value: 'dine_in', label: L('Dine-In', 'Sur place', 'صالة'), icon: <UtensilsCrossed size={12} /> },
-            { value: 'takeaway', label: L('Takeaway', 'À emporter', 'سفري'), icon: <Package size={12} /> },
-            { value: 'delivery', label: L('Delivery', 'Livraison', 'توصيل'), icon: <Truck size={12} /> },
-          ]}
-        />
-        {selectedTable && (
-          <span
-            data-sq="ctl-sm"
-            data-sq-border="solid"
-            className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--brand-tint)] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]"
-          >
-            <UtensilsCrossed size={12} />
-            <span>{selectedTable.label}</span>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedTableId('');
-                setActiveKitchenOrderId(null);
-              }}
-              className="opacity-70 hover:opacity-100 cursor-pointer"
-            >
-              ×
-            </button>
-          </span>
-        )}
-      </div>
+  const extraRegisterHeaderSlot = (
+    <div className="space-y-2">
+      <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
+      {perms.canViewTablesKds && (
+        <div className="flex items-center justify-between gap-2 flex-wrap px-0.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <LiveSegmentedControl
+              size="sm"
+              value={orderChannel}
+              onChange={(v) => setOrderChannel(v as PosOrderChannel)}
+              options={[
+                { value: 'counter', label: L('Counter', 'Comptoir', 'كاونتر'), icon: <Store size={12} /> },
+                { value: 'dine_in', label: L('Dine-In', 'Sur place', 'صالة'), icon: <UtensilsCrossed size={12} /> },
+                { value: 'takeaway', label: L('Takeaway', 'À emporter', 'سفري'), icon: <Package size={12} /> },
+                { value: 'delivery', label: L('Delivery', 'Livraison', 'توصيل'), icon: <Truck size={12} /> },
+              ]}
+            />
+            {selectedTable && (
+              <span
+                data-sq="ctl-sm"
+                data-sq-border="solid"
+                className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold bg-[var(--brand-tint)] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]"
+              >
+                <UtensilsCrossed size={12} />
+                <span>{selectedTable.label}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTableId('');
+                    setActiveKitchenOrderId(null);
+                  }}
+                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  ×
+                </button>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
-  ) : undefined;
+  );
 
   const canSendKitchen = canPerformPosActionBySubRole(activePosSubRole, 'send_to_kitchen').allowed;
 
@@ -1397,7 +1409,12 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                       </div>
                     </div>
                     <div className="pt-2 text-center space-y-2">
-                      {receiptConfig.showBarcode && (
+                      {taxContext.isIfu && (
+                        <div className="text-[10px] font-semibold text-black/75">
+                          Régime IFU — TVA non applicable (0 %)
+                        </div>
+                      )}
+                      {receiptConfig.showBarcode && posTicketTemplate.showQr !== false && (
                         <div className="flex flex-col items-center gap-1.5">
                           <StandardBarcodeSvg
                             value={receiptCode}
@@ -1409,7 +1426,7 @@ export const PosRegisterView: React.FC<PosRegisterViewProps> = ({
                         </div>
                       )}
                       <div className="t-small font-semibold">
-                        {receiptConfig.footerMessage || t('shop_receipt_default_footer')}
+                        {posTicketTemplate.footerNote || receiptConfig.footerMessage || t('shop_receipt_default_footer')}
                       </div>
                     </div>
                   </div>

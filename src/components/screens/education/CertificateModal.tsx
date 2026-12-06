@@ -25,6 +25,10 @@ import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
 import { IsoQrSvg, StandardBarcodeSvg } from '../../common/autoid/AutoIdSvg';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
+import { selectCurrentBusinessConfigFromState } from '../../../services/store';
 import {
   buildVerificationUrl,
   downloadBlobFile,
@@ -49,16 +53,19 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
-  const { eduStudents, eduCohorts, currentBusiness, accountFullName } = useAtriumSelector(
+  const { eduStudents, eduCohorts, currentBusiness, businessConfig, accountFullName } = useAtriumSelector(
     (s) => ({
       eduStudents: selectCurrentEduStudentsFromState(s),
       eduCohorts: selectCurrentEduCohortsFromState(s),
       currentBusiness: selectCurrentBusinessFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       accountFullName: s.account?.fullName,
     }),
     shallowEqualObjects
   );
   const { issueEduCertificate, reissueEduCertificate, revokeEduCertificate } = useAtriumActions();
+  const certTemplate = useResolvedPrintTemplate('edu_cert', 'service_attestation');
+  const legalIdLines = formatLegalIdsSummaryLines(businessConfig);
 
   const defaultOrgName = currentBusiness?.displayName || L('Academic Institute', 'Établissement de Formation', 'المؤسسة التكوينية');
   const defaultSignatory = accountFullName || L('Academic Director', 'Directeur Pédagogique', 'المدير البيداغوجي');
@@ -419,7 +426,15 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               </div>
             </form>
           ) : (
-            <div className="printable-document print-format-a4 preserve-border max-w-2xl mx-auto p-8 rounded-[var(--r-card,16px)] border-4 border-double border-[#d4522f]/40 bg-gradient-to-br from-[#FDF4F0]/40 via-white to-[#FDF4F0]/20 shadow-xl relative overflow-hidden">
+            <div
+              className="printable-document print-format-a4 preserve-border max-w-2xl mx-auto p-8 rounded-[var(--r-card,16px)] border-4 border-double bg-gradient-to-br from-[#FDF4F0]/40 via-white to-[#FDF4F0]/20 shadow-xl relative overflow-hidden"
+              style={{ borderColor: certTemplate.accentColor }}
+            >
+              {certTemplate.watermarkText && !isRevoked && (
+                <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.05] text-5xl font-bold uppercase tracking-widest -rotate-12">
+                  {certTemplate.watermarkText}
+                </div>
+              )}
               {isRevoked && (
                 <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-20 opacity-20">
                   <span className="text-5xl font-black uppercase tracking-[0.25em] -rotate-12 text-rose-700 border-4 border-rose-700 px-6 py-2 rounded-xl">
@@ -488,20 +503,22 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-center gap-1.5">
-                    <div className="p-1.5 rounded-lg bg-white border border-black/15">
-                      <IsoQrSvg value={certVerifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+                  {certTemplate.showQr !== false && (
+                    <div className="flex flex-col items-center gap-1.5">
+                      <div className="p-1.5 rounded-lg bg-white border border-black/15">
+                        <IsoQrSvg value={certVerifyUrl} sizePx={68} className="w-[68px] h-[68px]" />
+                      </div>
+                      <div className="w-28">
+                        <StandardBarcodeSvg value={activeCert.certificateNumber} format="code128" height={20} className="w-full h-5" />
+                      </div>
                     </div>
-                    <div className="w-28">
-                      <StandardBarcodeSvg value={activeCert.certificateNumber} format="code128" height={20} className="w-full h-5" />
-                    </div>
-                  </div>
+                  )}
 
                   <div className="sm:text-end">
                     <div className="t-cap tabular-nums text-black/55 rtl:normal-case rtl:tracking-normal">
                       {t('edu_cert_verif_hash')}
                     </div>
-                    <div className="t-small tabular-nums font-medium text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" data-testid="cert-verif-hash">
+                    <div className="t-small tabular-nums font-medium" style={{ color: certTemplate.accentColor }} data-testid="cert-verif-hash">
                       {activeCert.verificationHash}
                     </div>
                     <div className="t-cap text-black/55 mt-1" data-testid="cert-number">
@@ -509,7 +526,23 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                     </div>
                   </div>
                 </div>
+                {(legalIdLines.length > 0 || certTemplate.footerNote) && (
+                  <div className="pt-4 mt-4 border-t border-black/10 text-[11px] text-black/60 space-y-0.5">
+                    {legalIdLines.length > 0 && <div>{legalIdLines.join(' · ')}</div>}
+                    {certTemplate.footerNote && <div>{certTemplate.footerNote}</div>}
+                  </div>
+                )}
               </div>
+            </div>
+          )}
+          {activeCert && (
+            <div className="max-w-2xl mx-auto print:hidden">
+              <EntityAttachmentsPod
+                entityType="edu_student"
+                entityId={activeCert.studentId}
+                entityLabel={activeCert.studentName}
+                compact
+              />
             </div>
           )}
         </div>

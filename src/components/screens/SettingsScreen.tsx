@@ -447,8 +447,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       },
       {
         value: 'business_fiscal',
-        label: language === 'ar' ? 'المنشأة والضرائب' : language === 'fr' ? 'Entreprise & Fiscalité' : 'Business & Fiscal',
-        icon: <Receipt size={15} strokeWidth={1.5} />,
+        label: language === 'ar' ? 'منشأتي والضرائب' : language === 'fr' ? 'Mon Entreprise' : 'My Organization',
+        icon: <Building2 size={15} strokeWidth={1.5} />,
       },
       {
         value: 'formules',

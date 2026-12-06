@@ -58,6 +58,7 @@ export interface Business {
   displayName: string;
   address?: string;
   phone?: string;
+  email?: string;
   logoUrl?: string;
   isActive: boolean;
   version?: number;
@@ -6471,17 +6472,75 @@ export type SettingsTabId =
   | 'cloud_backup'
   | 'guide';
 
+export type BusinessProfileType =
+  | 'entreprise'
+  | 'auto_entrepreneur'
+  | 'profession_liberale'
+  | 'exploitation_agricole';
+
+export type BusinessTaxRegime = 'reel' | 'ifu' | 'exonere';
+
+export type FiscalYearNaming = 'opening_year' | 'closing_year';
+
+export interface FiscalCalendarConfig {
+  fiscalStartMonth: number; // 1-12
+  fiscalStartDay: number; // 1-31
+  fiscalYearNaming: FiscalYearNaming;
+  softClosedUntil?: string; // YYYY-MM-DD
+  hardClosedUntil?: string; // YYYY-MM-DD
+  hardClosedAt?: string;
+  hardClosedByStaffId?: string;
+  hardClosedByStaffName?: string;
+  maxFutureDays?: number | null; // e.g., 365; null = unlimited
+}
+
+export type DocumentNumberingDomain =
+  | 'sales'
+  | 'purchases'
+  | 'treasury'
+  | 'stock'
+  | 'expenses'
+  | 'vertical';
+
+export type DocumentResetCadence = 'annual' | 'fiscal_year' | 'monthly' | 'never';
+
+export interface DocumentNumberingSeries {
+  id: string;
+  businessId: string;
+  branchId?: string;
+  docTypeKey: string;
+  domain: DocumentNumberingDomain;
+  categoryScope: BusinessCategory | 'all';
+  labelEn: string;
+  labelFr: string;
+  labelAr: string;
+  pattern: string; // e.g. "{prefix}-{year}-{number:5}"
+  prefix: string;
+  digits: number;
+  nextNumber: number;
+  resetCadence: DocumentResetCadence;
+  lastPeriodKey?: string;
+  usedCount: number;
+  lastIssuedAt?: string;
+  updatedAt: string;
+}
+
 export interface FiscalProfile {
   companyLegalName?: string;
   address?: string;
   phone?: string;
   email?: string;
   ribCcp?: string;
+  profileType?: BusinessProfileType;
+  taxRegime?: BusinessTaxRegime;
   nif?: string; // Numéro d'Identification Fiscale (15 digits)
   nis?: string; // Numéro d'Identification Statistique
   rc?: string; // Registre du Commerce
   ai?: string; // Article d'Imposition
   ifu?: string; // Impôt Forfaitaire Unique (Auto-entrepreneur / solo / TPE)
+  capitalSocial?: string; // Capital Social (DZD)
+  immatriculationNumber?: string; // N° d'immatriculation
+  nin?: string; // Numéro d'Identification Nationale
   licenseNumber?: string; // CNOM / N° Ordre / Barreau / Carte Pro / CACOBATPH / ANRH
   licenseLabel?: string;
   legalForm?: 'SARL' | 'EURL' | 'SPA' | 'SNC' | 'AutoEntrepreneur' | 'Liberal' | 'PersonnePhysique';
@@ -6680,6 +6739,10 @@ export interface BusinessCategoryConfig {
   categorySettings: CategorySpecificSettings;
   setupState: HomeSetupState;
   accountingPeriodClosedMonths?: string[];
+  fiscalCalendar?: FiscalCalendarConfig;
+  numberingSeries?: DocumentNumberingSeries[];
+  defaultTemplateIds?: Record<string, string>;
+  currencyLocked?: boolean;
   invoiceFooter?: string;
   systemLanguage?: SupportedLanguage;
   defaultMotionTier?: AppMotionTier | null;
@@ -6825,6 +6888,13 @@ export interface UnifiedFiscalHeaderSnapshot {
   nis?: string;
   rc?: string;
   ai?: string;
+  ifu?: string;
+  capitalSocial?: string;
+  immatriculationNumber?: string;
+  nin?: string;
+  licenseNumber?: string;
+  taxRegime?: BusinessTaxRegime;
+  profileType?: BusinessProfileType;
   ribCcp?: string;
   logoUrl?: string;
   footerNote?: string;
@@ -8094,13 +8164,53 @@ export type PrintTemplateDocType =
   | 'receipt'
   | 'payslip'
   | 'credit_note'
-  | 'report';
+  | 'report'
+  | 'delivery_note'
+  | 'return_note'
+  | 'service_attestation'
+  | 'purchase_order'
+  | 'supplier_invoice'
+  | 'supplier_return'
+  | 'supplier_credit'
+  | 'receipt_voucher'
+  | 'expense'
+  | 'vertical_doc';
+
+export type PrintTemplatePaperFormat = 'a4' | '80mm' | 'label' | 'cr80';
+
+export type PrintTemplateLegalIdKey =
+  | 'rc'
+  | 'nif'
+  | 'nis'
+  | 'ai'
+  | 'ifu'
+  | 'capital'
+  | 'immatriculation'
+  | 'nin'
+  | 'license'
+  | 'ccp'
+  | 'rib';
+
+export type PrintTemplateColumnKey =
+  | 'code'
+  | 'unit'
+  | 'quantity'
+  | 'unitPriceHt'
+  | 'discount'
+  | 'tva'
+  | 'lineTotal';
 
 export interface PlatformPrintTemplate {
   id: string;
   accountId: string;
   businessId: string;
   docType: PrintTemplateDocType;
+  docTypeKey?: string;
+  name?: string;
+  categoryScope?: BusinessCategory | 'all';
+  paperFormat?: PrintTemplatePaperFormat;
+  isPlatformDefault?: boolean;
+  isDefault?: boolean;
   headerNote?: string;
   footerNote?: string;
   accentColor: string;
@@ -8108,6 +8218,18 @@ export interface PlatformPrintTemplate {
   showStamp: boolean;
   showSignature: boolean;
   rtlMirrorLayout: boolean;
+  showLogo?: boolean;
+  showCompanyAddress?: boolean;
+  showClientFiscalIds?: boolean;
+  showTimbreFiscal?: boolean;
+  showRetenueGarantie?: boolean;
+  showAmountInWords?: boolean;
+  respectIfuZeroTva?: boolean;
+  visibleLegalIds?: PrintTemplateLegalIdKey[];
+  visibleColumns?: PrintTemplateColumnKey[];
+  watermarkText?: string;
+  signatureLeftLabel?: string;
+  signatureRightLabel?: string;
   version?: number;
   createdAt: string;
   updatedAt: string;

@@ -60,6 +60,8 @@ import {
   resolveRecordBranch,
   downloadCsvSafe,
 } from '../../ui/kinetic';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 
 export const RealEstateFinanceView: React.FC<any> = () => {
   const { language, currentBranch, branches, isSyncing, networkMode, businessConfig } = useAtriumSelector(
@@ -363,12 +365,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
           }
         }
       } catch (err: any) {
-        if (err?.message === 'PERIOD_CLOSED_LOCKED') {
-          showToast(
-            isAr ? 'الفترة المحاسبية مغلقة' : 'Période comptable clôturée : reversement bloqué.',
-            'error'
-          );
-          return;
+        if (err?.message) {
+          showToast(err.message, 'warning');
         }
       }
 
@@ -947,6 +945,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                     </InspectorCard>
                   </InspectorSection>
                   <InspectorSection index={2}>
+                    <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact className="mb-3" />
                     <InspectorWideButton
                       label={isSettled ? 'Virement Exécuté ✓' : 'Reverser le Net Bailleur'}
                       icon={<Send size={15} />}
@@ -957,6 +956,15 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                   </InspectorSection>
                 </>
               )}
+
+              <InspectorSection index={3}>
+                <EntityAttachmentsPod
+                  entityType="re_lease"
+                  entityId={lease.id}
+                  entityLabel={`${lease.propertyTitle} · ${lease.tenantName}`}
+                  compact
+                />
+              </InspectorSection>
             </div>
           );
         }}

@@ -38,6 +38,7 @@ import { dzdToCentimes, centimesToDzd } from '../../../utils/money';
 import { computeElapsedMinutesFromIso } from '../../../utils/step6Persistence';
 import { calculateArt317Timbre, formatMoney } from '../../../utils/rules';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { EmptyState } from '../../../atrium/components/EmptyState';
@@ -117,6 +118,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   );
 
   const { updateSalonChairStation, recordCrmWalletEntry, retryCloudSync } = useAtriumActions();
+  const taxContext = useTaxRegimeContext();
   const isRtl = language === 'ar';
 
   const boutiquePerms = useMemo(
@@ -160,12 +162,12 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
       stockQuantity: Number(p.stockQuantity || 0),
       reorderLevel: Number(p.reorderLevel ?? 5),
       unit: p.unit || 'pcs',
-      taxRate: p.taxRate,
+      taxRate: taxContext.isZeroTva ? 0 : p.taxRate,
       isActive: p.isActive !== false,
       rawProduct: p,
     }));
     return [...svc, ...prd];
-  }, [servicesCatalog, products]);
+  }, [servicesCatalog, products, taxContext.isZeroTva]);
 
   const kioskTabs: BeadTabOption[] = useMemo(() => {
     const list: BeadTabOption[] = [

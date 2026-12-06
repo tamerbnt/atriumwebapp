@@ -38,7 +38,10 @@ import {
   selectCurrentSalesFromState,
   selectCurrentPlansFromState,
   selectCurrentUnifiedDocumentsFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
+import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { t } from '../../../utils/i18n';
 import {
   EmptyState,
@@ -135,9 +138,11 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       sales: selectCurrentSalesFromState(s),
       plans: selectCurrentPlansFromState(s),
       unifiedDocuments: selectCurrentUnifiedDocumentsFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
     }),
     shallowEqualObjects
   );
+  const taxContext = useTaxRegimeContext();
   const esLocale =
     branchState.language === 'ar' ? 'ar' : branchState.language === 'en' ? 'en' : 'fr';
   const L = useCallback(
@@ -1411,6 +1416,15 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                       </KineticEmptyStateMotion>
                     ) : null}
                   </section>
+
+                  <section style={{ '--k': 2 } as React.CSSProperties}>
+                    <EntityAttachmentsPod
+                      entityType="gym_member"
+                      entityId={activeMember.id}
+                      entityLabel={activeMember.fullName}
+                      compact
+                    />
+                  </section>
                 </>
               )}
 
@@ -1471,7 +1485,7 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
                           activeMember.balance ??
                           0
                       ),
-                      tvaPercent: 19,
+                      tvaPercent: taxContext.isZeroTva ? 0 : (branchState.businessConfig?.defaultTvaRate ?? 19),
                       discountPercent: 0,
                     },
                   ],

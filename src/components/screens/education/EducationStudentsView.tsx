@@ -37,6 +37,7 @@ import { EduStudent, StudentStatus } from '../../../types';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { CertificateModal } from './CertificateModal';
 import { PrintSheetModal, PrintSheetPage } from '../../modals/PrintSheetModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
@@ -1540,6 +1541,15 @@ export const EducationStudentsView: React.FC = () => {
                   </InspectorCard>
                 )}
               </InspectorSection>
+
+              <InspectorSection index={5} title={isAr ? 'وثائق الطالب' : isEn ? 'Student Documents' : 'Dossier & Pièces jointes'}>
+                <EntityAttachmentsPod
+                  entityType="edu_student"
+                  entityId={st.id}
+                  entityLabel={st.fullName}
+                  compact
+                />
+              </InspectorSection>
             </>
           );
         }}
@@ -1967,6 +1977,7 @@ export const EducationStudentsView: React.FC = () => {
         onClose={() => setReportCardPages(null)}
         language={language}
         format="a4"
+        docTypeKey="edu_enroll"
         title={t('edu_btn_report_card')}
         pages={reportCardPages || []}
       />

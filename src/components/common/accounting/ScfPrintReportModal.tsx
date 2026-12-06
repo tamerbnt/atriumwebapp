@@ -20,6 +20,8 @@ import {
   exportCompositeCardSvgMarkup,
   renderCardOrLabelPngBlob,
 } from '../../../utils/autoIdEngine';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 
 export type ScfPrintReportKind = 'trial_balance' | 'general_ledger' | 'g50_aid';
 
@@ -55,6 +57,14 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const fp = config?.fiscalProfile;
+  const resolvedTemplate = useResolvedPrintTemplate('scf_report', 'vertical_doc');
+  const accentColor = resolvedTemplate.accentColor || '#1c1917';
+  const legalIdLines = formatLegalIdsSummaryLines(
+    fp,
+    resolvedTemplate.visibleLegalIds,
+    business?.category || 'legal_accounting',
+    language as 'fr' | 'en' | 'ar'
+  );
   const disclaimer = g50Report?.disclaimer || getG50PreparationDisclaimer(language);
 
   const [shareOpen, setShareOpen] = useState(false);
@@ -157,17 +167,26 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
           </div>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-6 sm:p-8 print:p-0 print:overflow-visible bg-white text-black space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-stone-300 pb-4">
+        <div className="relative overflow-y-auto flex-1 p-6 sm:p-8 print:p-0 print:overflow-visible bg-white text-black space-y-5">
+          {resolvedTemplate.watermarkText && (
+            <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.08]">
+              <span className="text-5xl font-black uppercase tracking-[0.2em] -rotate-12 border-4 px-6 py-2 rounded-xl" style={{ color: accentColor, borderColor: accentColor }}>
+                {resolvedTemplate.watermarkText}
+              </span>
+            </div>
+          )}
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 pb-4" style={{ borderColor: accentColor }}>
             <div>
               <h1 className="text-lg font-bold text-stone-900">
                 {fp?.companyLegalName || business?.displayName || business?.name || 'Atrium'}
               </h1>
-              <div className="text-xs text-stone-600 space-x-3 mt-1 font-mono">
-                {fp?.nif && <span>NIF: {fp.nif}</span>}
-                {fp?.nis && <span>NIS: {fp.nis}</span>}
-                {fp?.rc && <span>RC: {fp.rc}</span>}
-                {fp?.ai && <span>AI: {fp.ai}</span>}
+              {resolvedTemplate.showCompanyAddress !== false && (business?.address || config?.fiscalProfile?.companyLegalName) && business?.address && (
+                <div className="text-xs text-stone-600 mt-0.5">{business.address}</div>
+              )}
+              <div className="text-xs text-stone-600 flex flex-wrap gap-x-3 gap-y-0.5 mt-1 font-mono">
+                {legalIdLines.map((item) => (
+                  <span key={item.key}>{item.label}: {item.value}</span>
+                ))}
               </div>
               <div className="w-48 mt-2 bg-white">
                 <StandardBarcodeSvg value={reportCode} format="code128" height={22} className="w-full h-5" />
@@ -181,9 +200,11 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
                   {new Date().toISOString().slice(0, 10)}
                 </div>
               </div>
-              <div className="p-1 rounded border border-stone-300 bg-white shrink-0">
-                <IsoQrSvg value={verifyUrl} sizePx={58} className="w-[58px] h-[58px]" />
-              </div>
+              {resolvedTemplate.showQr !== false && (
+                <div className="p-1 rounded border border-stone-300 bg-white shrink-0">
+                  <IsoQrSvg value={verifyUrl} sizePx={58} className="w-[58px] h-[58px]" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -313,6 +334,11 @@ export const ScfPrintReportModal: React.FC<ScfPrintReportModalProps> = ({
                 </tr>
               </tbody>
             </table>
+          )}
+          {resolvedTemplate.footerNote && (
+            <p className="text-center text-xs text-stone-500 pt-2 border-t border-stone-200">
+              {resolvedTemplate.footerNote}
+            </p>
           )}
         </div>
       </div>

@@ -252,6 +252,11 @@ import {
   PlatformCustomFieldType,
   PlatformPrintTemplate,
   PrintTemplateDocType,
+  PrintTemplatePaperFormat,
+  PrintTemplateLegalIdKey,
+  PrintTemplateColumnKey,
+  DocumentNumberingSeries,
+  FiscalCalendarConfig,
   PlatformApiKey,
   PlatformApiScope,
   PlatformWebhook,
@@ -795,6 +800,21 @@ import {
   validateCustomFieldKey,
 } from '../utils/platformGovernanceEngine';
 import {
+  getLocalStorageItem,
+  setLocalStorageItem,
+} from '../config/localStorageRegistry';
+import {
+  allocateSeriesNumber,
+  buildDefaultNumberingSeriesForBusiness,
+  buildPlatformDefaultTemplates,
+  computeFiscalYearForDate,
+  createDefaultFiscalCalendar,
+  evaluateFiscalDatePolicy,
+  isTaxRegimeExonere,
+  isTaxRegimeIfu,
+  resolveEffectiveTaxRate,
+} from '../utils/organizationGovernanceEngine';
+import {
   isPhase2_5Enabled,
   isPhase2_5TableQuarantined,
 } from '../config/featureFlags';
@@ -1155,6 +1175,7 @@ export interface AppState {
   categoryFormules: CategoryFormule[];
   settingsTab: SettingsTabId;
   settingsFocusSection: string | null;
+  settingsBusinessSubTab: string | null;
   websitePreferredTab?: 'overview' | 'design' | 'catalog' | 'inbox' | 'analytics' | null;
   websitePreferredInboxType?: string | null;
   // Toast & Notifications Center
@@ -1448,6 +1469,7 @@ const DEFAULT_STATE: AppState = {
   categoryFormules: INITIAL_CATEGORY_FORMULES,
   settingsTab: 'preferences',
   settingsFocusSection: null,
+  settingsBusinessSubTab: getLocalStorageItem('atrium_business_subtab_v1') || 'profile_ids',
   websitePreferredTab: null,
   websitePreferredInboxType: null,
   toasts: [],
@@ -3318,12 +3340,29 @@ export function selectCurrentBusinessConfigFromState(state: AppState): BusinessC
     { businessSize: stored?.businessSize, onboardingContext: mergedOnboarding, category: biz.category },
     biz.category
   );
+  const hydratedSeries = buildDefaultNumberingSeriesForBusiness({
+    businessId: biz.id,
+    category: biz.category,
+    existing: stored?.numberingSeries,
+  });
+  const hydratedFiscalCal: FiscalCalendarConfig = {
+    ...createDefaultFiscalCalendar(),
+    ...(stored?.fiscalCalendar || {}),
+  };
   const result: BusinessCategoryConfig = !stored
-    ? base
+    ? {
+        ...base,
+        fiscalCalendar: hydratedFiscalCal,
+        numberingSeries: hydratedSeries,
+        defaultTemplateIds: {},
+      }
     : {
         ...base,
         ...stored,
         businessSize: resolvedSize,
+        fiscalCalendar: hydratedFiscalCal,
+        numberingSeries: hydratedSeries,
+        defaultTemplateIds: stored.defaultTemplateIds || {},
         fiscalProfile: {
           ...base.fiscalProfile,
           ...(stored.fiscalProfile || {}),
@@ -3990,12 +4029,20 @@ export function setListPodExpandedAction(expanded: boolean) {
   notify();
 }
 
-export function openSettingsTabAction(tab: SettingsTabId, focusSection?: string | null) {
+export function openSettingsTabAction(
+  tab: SettingsTabId,
+  focusSection?: string | null,
+  subTab?: string | null
+) {
+  if (subTab) {
+    setLocalStorageItem('atrium_business_subtab_v1', subTab);
+  }
   globalState = {
     ...globalState,
     activeScreen: 'settings',
     settingsTab: tab,
     settingsFocusSection: focusSection ?? null,
+    settingsBusinessSubTab: subTab ?? globalState.settingsBusinessSubTab ?? 'profile_ids',
   };
   notify();
 }
@@ -4005,6 +4052,15 @@ export function setSettingsTabAction(tab: SettingsTabId) {
     ...globalState,
     settingsTab: tab,
     settingsFocusSection: null,
+  };
+  notify(false, true);
+}
+
+export function setSettingsBusinessSubTabAction(subTab: string) {
+  setLocalStorageItem('atrium_business_subtab_v1', subTab);
+  globalState = {
+    ...globalState,
+    settingsBusinessSubTab: subTab,
   };
   notify(false, true);
 }
@@ -25280,9 +25336,8 @@ function createAtriumActions() {
     const prevTouchedProducts = (globalState.products || []).filter((prod) =>
       po.items.some((it) => it.productId === prod.id || it.description === prod.name)
     );
-    const currentYear = new Date().getFullYear();
-    const count = (globalState.purchaseDocs || []).filter((p) => p.type === 'br').length + 1;
-    const brNumber = `BR-${currentYear}-${count.toString().padStart(4, '0')}`;
+    const todayIso = new Date().toISOString().split('T')[0];
+    const brNumber = allocateDocumentNumberAction('reception', todayIso, 'REC').formattedNumber;
 
     const receivedItems = po.items.map((it) => ({
       ...it,
@@ -25295,7 +25350,7 @@ function createAtriumActions() {
       type: 'br',
       docNumber: brNumber,
       status: 'Received',
-      actualDeliveryDate: new Date().toISOString().split('T')[0],
+      actualDeliveryDate: todayIso,
       items: receivedItems,
       linkedPoId: po.id,
       linkedPoNumber: po.docNumber,
@@ -25303,8 +25358,7 @@ function createAtriumActions() {
       updatedAt: new Date().toISOString(),
     };
 
-    const voucherCount = (globalState.stockVouchers || []).length + 1;
-    const voucherNumber = `BE-${currentYear}-${voucherCount.toString().padStart(4, '0')}`;
+    const voucherNumber = allocateDocumentNumberAction('mouvement_stock', todayIso, 'SM').formattedNumber;
     const newVoucher: StockMovementVoucher = {
       id: `svouch_${Date.now()}`,
       voucherNumber,
@@ -28916,14 +28970,8 @@ function createAtriumActions() {
     if (!doc) return null;
     if (doc.status !== 'Draft') return doc;
 
-    const existingSeq = (globalState.unifiedDocuments || []).filter(
-      (d) =>
-        d.businessId === doc.businessId &&
-        d.docType === doc.docType &&
-        d.fiscalYear === doc.fiscalYear &&
-        d.docNumber
-    ).length;
-    const provisionalNumber = formatServerFiscalNumber(doc.docType, doc.fiscalYear, existingSeq + 1);
+    const allocated = allocateDocumentNumberAction(doc.docType, doc.docDate);
+    const provisionalNumber = allocated.formattedNumber;
     const nextStatus: UnifiedDocStatus = doc.docType === 'bl' ? 'Delivered' : 'Issued';
     const nowIso = new Date().toISOString();
 
@@ -28964,7 +29012,7 @@ function createAtriumActions() {
 
     if (isSupabaseConfigured()) {
       invoicingService
-        .upsertUnifiedDocument(doc, globalState.currentUser?.id)
+        .upsertUnifiedDocument(issuedDoc, globalState.currentUser?.id)
         .then(() => invoicingService.issueUnifiedDocument(doc.id, doc.fiscalYear))
         .then((res) => {
           if (res.docNumber) {
@@ -28974,7 +29022,7 @@ function createAtriumActions() {
                 d.id === id
                   ? {
                       ...d,
-                      docNumber: res.docNumber || d.docNumber,
+                      docNumber: d.docNumber || res.docNumber,
                       status: res.status || d.status,
                     }
                   : d
@@ -29108,19 +29156,16 @@ function createAtriumActions() {
 
     const ctx = resolveUnifiedContext(input.sourceVertical);
     const paymentDate = input.paymentDate || new Date().toISOString().slice(0, 10);
-    const closedPeriods =
-      globalState.businessConfigs?.[ctx.businessId]?.accountingPeriodClosedMonths || [];
-    if (isDateInClosedPeriod(paymentDate, closedPeriods)) {
-      throw new Error('PERIOD_CLOSED_LOCKED');
+    const cfg = globalState.businessConfigs?.[ctx.businessId];
+    const payDateEval = evaluateFiscalDatePolicy(paymentDate, cfg, globalState.language);
+    if (payDateEval.severity !== 'ok') {
+      console.info('[store] Non-blocking fiscal date audit notice on payment:', payDateEval.code, paymentDate);
     }
 
     const method = normalizeUnifiedPaymentMethod(input.method);
     const isInstrument = method === 'cheque' || method === 'traite';
-    const existingCount = (globalState.unifiedPayments || []).filter(
-      (p) => p.businessId === ctx.businessId
-    ).length;
-    const year = Number(paymentDate.slice(0, 4)) || new Date().getFullYear();
-    const paymentNumber = `REG-${year}-${String(existingCount + 1).padStart(5, '0')}`;
+    const paymentSeriesKey = input.direction === 'outflow' ? 'reglement_fournisseur' : 'reglement_client';
+    const paymentNumber = allocateDocumentNumberAction(paymentSeriesKey, paymentDate, 'REG').formattedNumber;
     const paymentId = generateClientUuid();
     const idempotencyKey = input.idempotencyKey || `${paymentId}_${Date.now()}`;
     const nowIso = new Date().toISOString();
@@ -34580,7 +34625,14 @@ function createAtriumActions() {
   };
 
   const upsertPlatformPrintTemplate = (input: {
+    id?: string;
+    createNew?: boolean;
     docType: PrintTemplateDocType;
+    docTypeKey?: string;
+    name?: string;
+    categoryScope?: BusinessCategory | 'all';
+    paperFormat?: PrintTemplatePaperFormat;
+    isDefault?: boolean;
     headerNote?: string;
     footerNote?: string;
     accentColor?: string;
@@ -34588,39 +34640,175 @@ function createAtriumActions() {
     showStamp?: boolean;
     showSignature?: boolean;
     rtlMirrorLayout?: boolean;
+    showLogo?: boolean;
+    showCompanyAddress?: boolean;
+    showClientFiscalIds?: boolean;
+    showTimbreFiscal?: boolean;
+    showRetenueGarantie?: boolean;
+    showAmountInWords?: boolean;
+    respectIfuZeroTva?: boolean;
+    visibleLegalIds?: PrintTemplateLegalIdKey[];
+    visibleColumns?: PrintTemplateColumnKey[];
+    watermarkText?: string;
+    signatureLeftLabel?: string;
+    signatureRightLabel?: string;
   }): PlatformPrintTemplate => {
     const accountId = requireTenantAccountId(globalState.account?.id);
     const businessId = globalState.currentBusinessId || '';
     if (!businessId) throw new TenantContextMissingError('TENANT_CONTEXT_MISSING: businessId required for upsertPlatformPrintTemplate');
 
-    const existing =
-      (globalState.platformPrintTemplates || []).find(
-        (t) => t.businessId === businessId && t.docType === input.docType && !t.deletedAt
+    const biz = selectCurrentBusinessFromState(globalState);
+    const cfg = selectCurrentBusinessConfigFromState(globalState);
+    const activeTemplates = (globalState.platformPrintTemplates || []).filter(
+      (t) => t.businessId === businessId && !t.deletedAt
+    );
+    const existing = input.createNew
+      ? undefined
+      : (input.id ? activeTemplates.find((t) => t.id === input.id) : undefined) ||
+        activeTemplates.find(
+          (t) =>
+            (input.docTypeKey ? t.docTypeKey === input.docTypeKey : t.docType === input.docType) &&
+            !t.isPlatformDefault
+        ) ||
+        activeTemplates.find((t) => t.docType === input.docType);
+    const platformSeeds = buildPlatformDefaultTemplates({
+      accountId,
+      businessId,
+      category: biz.category,
+      fiscalProfile: cfg.fiscalProfile,
+      accentColor: input.accentColor,
+      language: globalState.language,
+    });
+    const seedMatch =
+      platformSeeds.find((s) =>
+        input.docTypeKey ? s.docTypeKey === input.docTypeKey : s.docType === input.docType
       ) || buildDefaultPrintTemplate({ accountId, businessId, docType: input.docType });
+    const baseTpl = existing || seedMatch;
 
     const nowIso = new Date().toISOString();
+    const nextId = input.createNew
+      ? `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      : existing?.id && !existing.isPlatformDefault
+      ? existing.id
+      : input.id && !input.id.startsWith('tpl_platform_')
+      ? input.id
+      : `tpl_${businessId}_${input.docTypeKey || input.docType}_${Date.now().toString(36)}`;
+    const resolvedDocTypeKey = input.docTypeKey ?? baseTpl.docTypeKey ?? input.docType;
+
     const tpl: PlatformPrintTemplate = {
-      ...existing,
-      headerNote: input.headerNote ?? existing.headerNote ?? '',
-      footerNote: input.footerNote ?? existing.footerNote ?? '',
-      accentColor: input.accentColor ?? existing.accentColor ?? '#D4522F',
-      showQr: input.showQr ?? existing.showQr,
-      showStamp: input.showStamp ?? existing.showStamp,
-      showSignature: input.showSignature ?? existing.showSignature,
-      rtlMirrorLayout: input.rtlMirrorLayout ?? existing.rtlMirrorLayout,
-      version: (existing.version ?? 0) + 1,
+      ...baseTpl,
+      id: nextId,
+      docType: input.docType,
+      docTypeKey: resolvedDocTypeKey,
+      name: input.name !== undefined ? input.name : baseTpl.name,
+      categoryScope: input.categoryScope ?? baseTpl.categoryScope ?? 'all',
+      paperFormat: input.paperFormat ?? baseTpl.paperFormat ?? 'a4',
+      isPlatformDefault: false,
+      isDefault: input.isDefault ?? baseTpl.isDefault ?? true,
+      headerNote: input.headerNote ?? baseTpl.headerNote ?? '',
+      footerNote: input.footerNote ?? baseTpl.footerNote ?? '',
+      accentColor: input.accentColor ?? baseTpl.accentColor ?? '#E8643F',
+      showQr: input.showQr ?? baseTpl.showQr,
+      showStamp: input.showStamp ?? baseTpl.showStamp,
+      showSignature: input.showSignature ?? baseTpl.showSignature,
+      rtlMirrorLayout: input.rtlMirrorLayout ?? baseTpl.rtlMirrorLayout,
+      showLogo: input.showLogo ?? baseTpl.showLogo ?? true,
+      showCompanyAddress: input.showCompanyAddress ?? baseTpl.showCompanyAddress ?? true,
+      showClientFiscalIds: input.showClientFiscalIds ?? baseTpl.showClientFiscalIds ?? true,
+      showTimbreFiscal: input.showTimbreFiscal ?? baseTpl.showTimbreFiscal ?? true,
+      showRetenueGarantie: input.showRetenueGarantie ?? baseTpl.showRetenueGarantie ?? false,
+      showAmountInWords: input.showAmountInWords ?? baseTpl.showAmountInWords ?? true,
+      respectIfuZeroTva: input.respectIfuZeroTva ?? baseTpl.respectIfuZeroTva ?? true,
+      visibleLegalIds: input.visibleLegalIds ?? baseTpl.visibleLegalIds,
+      visibleColumns: input.visibleColumns ?? baseTpl.visibleColumns,
+      watermarkText: input.watermarkText ?? baseTpl.watermarkText ?? '',
+      signatureLeftLabel: input.signatureLeftLabel ?? baseTpl.signatureLeftLabel,
+      signatureRightLabel: input.signatureRightLabel ?? baseTpl.signatureRightLabel,
+      version: existing ? (existing.version ?? 1) + 1 : 1,
+      createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
     };
-    const others = (globalState.platformPrintTemplates || []).filter((t) => t.id !== tpl.id);
+    const others = (globalState.platformPrintTemplates || [])
+      .filter((t) => t.id !== tpl.id)
+      .map((t) =>
+        tpl.isDefault &&
+        t.businessId === businessId &&
+        (t.docTypeKey || t.docType) === resolvedDocTypeKey
+          ? { ...t, isDefault: false }
+          : t
+      );
     globalState = {
       ...globalState,
       platformPrintTemplates: [tpl, ...others],
     };
+    if (tpl.isDefault && resolvedDocTypeKey) {
+      const nextDefaults = {
+        ...(cfg.defaultTemplateIds || {}),
+        [resolvedDocTypeKey]: tpl.id,
+      };
+      const updatedCfg: BusinessCategoryConfig = {
+        ...cfg,
+        defaultTemplateIds: nextDefaults,
+        updatedAt: nowIso,
+      };
+      globalState = {
+        ...globalState,
+        businessConfigs: {
+          ...(globalState.businessConfigs || {}),
+          [businessId]: updatedCfg,
+        },
+      };
+      if (isSupabaseConfigured()) {
+        configService.upsertBusinessConfig(updatedCfg).catch(() => {});
+      }
+    }
     notify();
     if (isSupabaseConfigured()) {
       platformGovernanceService.upsertPrintTemplate(tpl).catch(() => {});
     }
     return tpl;
+  };
+
+  const setDefaultPrintTemplateAction = (docTypeKey: string, templateId: string) => {
+    if (!ensureExecutiveGuard()) return null;
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const nowIso = new Date().toISOString();
+    const updatedTemplates = (globalState.platformPrintTemplates || []).map((t) => {
+      if (t.businessId !== biz.id || t.deletedAt) return t;
+      if ((t.docTypeKey || t.docType) !== docTypeKey) return t;
+      return { ...t, isDefault: t.id === templateId, updatedAt: nowIso };
+    });
+    const nextDefaults = {
+      ...(current.defaultTemplateIds || {}),
+      [docTypeKey]: templateId,
+    };
+    globalState = {
+      ...globalState,
+      platformPrintTemplates: updatedTemplates,
+    };
+    return updateBusinessConfigAction({ defaultTemplateIds: nextDefaults });
+  };
+
+  const deletePlatformPrintTemplateAction = (templateId: string) => {
+    if (!ensureExecutiveGuard()) return false;
+    const current = selectCurrentBusinessConfigFromState(globalState);
+    const nowIso = new Date().toISOString();
+    globalState = {
+      ...globalState,
+      platformPrintTemplates: (globalState.platformPrintTemplates || []).map((t) =>
+        t.id === templateId ? { ...t, deletedAt: nowIso, isDefault: false, updatedAt: nowIso } : t
+      ),
+    };
+    const nextDefaults = { ...(current.defaultTemplateIds || {}) };
+    for (const [k, v] of Object.entries(nextDefaults)) {
+      if (v === templateId) {
+        delete nextDefaults[k];
+      }
+    }
+    updateBusinessConfigAction({ defaultTemplateIds: nextDefaults });
+    notify();
+    return true;
   };
 
   const createPlatformApiKey = (input: {
@@ -35444,9 +35632,13 @@ function createAtriumActions() {
     setListPodExpanded,
     openSettingsTab: openSettingsTabAction,
     setSettingsTab: setSettingsTabAction,
+    setSettingsBusinessSubTab: setSettingsBusinessSubTabAction,
     clearSettingsFocusSection: clearSettingsFocusSectionAction,
     updateBusinessIdentity: updateBusinessIdentityAction,
     updateBusinessConfig: updateBusinessConfigAction,
+    updateDocumentNumberingSeries: updateDocumentNumberingSeriesAction,
+    allocateDocumentNumber: allocateDocumentNumberAction,
+    executeDefinitiveFiscalClosure: executeDefinitiveFiscalClosureAction,
     setWorkspaceDefaultMotionTier: (tier: AppMotionTier | null) => {
       const updated = updateBusinessConfigAction({ defaultMotionTier: tier });
       if (updated) {
@@ -35569,6 +35761,8 @@ function createAtriumActions() {
     purgePlatformAttachment,
     upsertPlatformCustomField,
     upsertPlatformPrintTemplate,
+    setDefaultPrintTemplate: setDefaultPrintTemplateAction,
+    deletePlatformPrintTemplate: deletePlatformPrintTemplateAction,
     createPlatformApiKey,
     revokePlatformApiKey,
     createPlatformWebhook,
@@ -35812,6 +36006,7 @@ export function useAtriumStore() {
     homeSetupProgress,
     settingsTab: state.settingsTab || 'preferences',
     settingsFocusSection: state.settingsFocusSection || null,
+    settingsBusinessSubTab: state.settingsBusinessSubTab || 'profile_ids',
     activeScreen: state.activeScreen,
     theme: state.theme,
     density: state.density || 'default',

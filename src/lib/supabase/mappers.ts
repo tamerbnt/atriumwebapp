@@ -168,6 +168,7 @@ export const mapBusinessFromDb = (
   displayName: row.display_name || row.name,
   address: row.address || undefined,
   phone: row.phone || undefined,
+  email: (row as { email?: string | null }).email || undefined,
   logoUrl: row.logo_url || undefined,
   isActive: row.is_active,
   version: row.version != null ? Number(row.version) : undefined,
@@ -560,7 +561,19 @@ export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => {
     },
     categorySettings,
     defaultMotionTier,
-    setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as any,
+    fiscalCalendar: row.fiscal_calendar && typeof row.fiscal_calendar === 'object' && Object.keys(row.fiscal_calendar).length > 0
+      ? row.fiscal_calendar
+      : categorySettings.__fiscalCalendar,
+    numberingSeries: Array.isArray(row.numbering_series) && row.numbering_series.length > 0
+      ? row.numbering_series
+      : Array.isArray(categorySettings.__numberingSeries)
+      ? categorySettings.__numberingSeries
+      : undefined,
+    defaultTemplateIds: row.default_template_ids && typeof row.default_template_ids === 'object' && Object.keys(row.default_template_ids).length > 0
+      ? row.default_template_ids
+      : categorySettings.__defaultTemplateIds,
+    currencyLocked: Boolean(row.currency_locked ?? categorySettings.__currencyLocked ?? false),
+    setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as BusinessCategoryConfig['setupState'],
     negativeVariancePinThresholdCentimes:
       row.neg_variance_pin_threshold_centimes != null
         ? Number(row.neg_variance_pin_threshold_centimes)

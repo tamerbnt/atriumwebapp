@@ -38,6 +38,9 @@ import {
 import { PinVerificationModal } from '../../modals/PinVerificationModal';
 import { formatMoney } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
+import { useResolvedPrintTemplate } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { Modal } from '../../ui/Modal';
 import { LabelInput } from '../../ui/LabelInput';
@@ -132,6 +135,7 @@ export const PosFinanceView: React.FC = () => {
     }),
     shallowEqualObjects
   );
+  const zTemplate = useResolvedPrintTemplate('pos_z_report', 'receipt');
   const negVariancePinThresholdCentimes = Math.max(
     0,
     Math.round(
@@ -1308,7 +1312,9 @@ export const PosFinanceView: React.FC = () => {
         title={isAr ? 'تقرير Z اليومي - إغلاق الصندوق' : isEn ? 'Z-Report · Daily Cash Closure' : 'Rapport Z · Clôture Journalière'}
       >
         <div className="space-y-4 tabular-nums t-cap leading-relaxed" dir="ltr">
+          <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {(() => {
+            const legalLines = formatLegalIdsSummaryLines(currentBusinessConfig);
             const rep = activeZReport;
             const isProvisional = rep ? rep.status === 'provisional_pending_sync' || !rep.zNumber : false;
             const repOpeningDzd = rep ? centimesToDzd(rep.openingFloatCentimes) : openingFloat;
@@ -1341,7 +1347,8 @@ export const PosFinanceView: React.FC = () => {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="printable-document print-format-80mm p-4 bg-white text-black [--sq-stroke:rgba(23,19,15,0.12)] space-y-2"
+                  className="printable-document print-format-80mm p-4 bg-white text-black [--sq-stroke:rgba(23,19,15,0.12)] space-y-2 border-t-4"
+                  style={{ borderTopColor: zTemplate.accentColor }}
                 >
                   <div className="text-center font-semibold pb-2 border-b border-dashed border-black/[0.22]">
                     <div className="t-label font-semibold">
@@ -1351,6 +1358,9 @@ export const PosFinanceView: React.FC = () => {
                       {rep?.zNumber || rep?.localCloseRef || 'APERÇU'}
                     </div>
                     <div className="t-cap text-black/75">{currentBranch.name}</div>
+                    {legalLines.length > 0 && (
+                      <div className="text-[10px] font-normal text-black/60">{legalLines.join(' · ')}</div>
+                    )}
                     <div className="t-cap text-black/55">
                       {rep ? new Date(rep.closedAt).toLocaleString() : new Date().toLocaleString()}
                     </div>
@@ -1409,10 +1419,15 @@ export const PosFinanceView: React.FC = () => {
                       </div>
                     )}
                   </div>
-                  <div className="pt-2 t-cap text-center text-black/75">
-                    {isProvisional
-                      ? 'PROVISIONAL — NOT FINAL Z (PENDING SERVER FINALIZATION)'
-                      : 'SIGNATURE ET VISA DU RESPONSABLE DU POINT DE VENTE'}
+                  <div className="pt-2 t-cap text-center text-black/75 space-y-1">
+                    <div>
+                      {isProvisional
+                        ? 'PROVISIONAL — NOT FINAL Z (PENDING SERVER FINALIZATION)'
+                        : zTemplate.signatureRightLabel || 'SIGNATURE ET VISA DU RESPONSABLE DU POINT DE VENTE'}
+                    </div>
+                    {zTemplate.footerNote && (
+                      <div className="text-[10px] text-black/55">{zTemplate.footerNote}</div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--atr-divider)] print:hidden">

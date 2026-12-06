@@ -24,7 +24,7 @@ import {
 import { t } from '../../../utils/i18n';
 import { pickLocalizedText, runUndoBatch } from '../../../services/undoEngine';
 import { formatMoney } from '../../../utils/rules';
-import { isDateInClosedPeriod } from '../../../utils/invoicingEngine';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import {
   formatGarageSequentialCode,
   computeGarageInvoiceTotalsCentimes,
@@ -53,6 +53,9 @@ import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
@@ -115,7 +118,9 @@ export const AutoGarageBillingView: React.FC<any> = () => {
     createCreditNoteForDocument,
     postManualJournalEntry,
   } = useAtriumActions();
-  const configuredTvaRate = currentBusinessConfig.defaultTvaRate ?? 19;
+  const taxContext = useTaxRegimeContext();
+  const garagePrintTemplate = useResolvedPrintTemplate('facture', 'invoice');
+  const configuredTvaRate = taxContext.isZeroTva ? 0 : (currentBusinessConfig.defaultTvaRate ?? 19);
   const applyTimbre = currentBusinessConfig.applyTimbreFiscal !== false;
   const workshopHourlyRate = currentBusinessConfig.categorySettings?.workshopHourlyRateDzd ?? 2500;
   const defaultLaborFallback = Math.round(workshopHourlyRate * 1.5);
@@ -393,19 +398,6 @@ export const AutoGarageBillingView: React.FC<any> = () => {
       return;
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const closedPeriods = currentBusinessConfig.accountingPeriodClosedMonths || [];
-    if (isDateInClosedPeriod(todayIso, closedPeriods)) {
-      showToast({
-        type: 'error',
-        title: isAr ? 'فترة محاسبية مغلقة' : 'Période Comptable Clôturée',
-        message: isAr
-          ? `الفترة المحاسبية للتاريخ ${todayIso} مقفلة ولا يمكن إصدار فاتورة فيها.`
-          : `La période comptable du ${todayIso} est clôturée (verrouillage SCF).`,
-      });
-      return;
-    }
-
     const { labor, partsCost } = resolveOrderAmounts(orderToSettle);
     const parsedDiscPct = Math.max(0, Math.min(100, parseFloat(partsDiscountPercent) || 0));
     const totalsRaw = computeGarageInvoiceTotalsCentimes({
@@ -518,13 +510,12 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         });
       }
     } catch (err: any) {
-      if (err?.message === 'PERIOD_CLOSED_LOCKED') {
+      if (err?.message) {
         showToast({
-          type: 'error',
-          title: isAr ? 'فترة محاسبية مغلقة' : 'Période Comptable Clôturée',
-          message: isAr ? 'لا يمكن ترحيل التسوية في شهر مقفل.' : 'Impossible de facturer sur une période comptable clôturée.',
+          type: 'warning',
+          title: isAr ? 'ملاحظة مالية' : 'Note comptable',
+          message: err.message,
         });
-        return;
       }
     }
 
@@ -1738,6 +1729,14 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   )}
                 </div>
               </InspectorSection>
+              <InspectorSection index={4}>
+                <EntityAttachmentsPod
+                  entityType="garage_order"
+                  entityId={o.id}
+                  entityLabel={o.orderNumber}
+                  compact
+                />
+              </InspectorSection>
             </>
           );
         }}
@@ -1785,6 +1784,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               </button>
             </div>
             <form onSubmit={handleExecutePayment} className="space-y-4">
+              <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
               <div
                 data-sq="ctl"
                 data-sq-border="none"
@@ -1953,27 +1953,51 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         scrimClassName="bg-black/70"
         ariaLabel={retainedPrintInvoice?.invoiceNumber || 'Invoice Preview'}
       >
-        {retainedPrintInvoice && (
-          <div className="printable-document print-format-a4 bg-white rounded-[var(--r-panel,28px)] w-full p-8 shadow-2xl border border-black/[0.14] text-black space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between border-b pb-4 border-black/[0.14]">
+        {retainedPrintInvoice && (() => {
+          const legalLines = formatLegalIdsSummaryLines(currentBusinessConfig);
+          return (
+          <div className="printable-document print-format-a4 relative bg-white rounded-[var(--r-panel,28px)] w-full p-8 shadow-2xl border border-black/[0.14] text-black space-y-6 max-h-[90vh] overflow-y-auto">
+            {garagePrintTemplate.watermarkText && (
+              <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.06] text-6xl font-bold uppercase tracking-widest -rotate-12">
+                {garagePrintTemplate.watermarkText}
+              </div>
+            )}
+            <div
+              className="flex items-start justify-between border-b-2 pb-4"
+              style={{ borderColor: garagePrintTemplate.accentColor }}
+            >
               <div>
                 <h2 className="t-dialog font-semibold text-black">{liveBusinessName}</h2>
                 <p className="t-cap text-black/55 mt-0.5">
                   {currentBranch?.name || (isAr ? 'ورشة الصيانة والميكانيك' : 'Atelier Mécanique, Carrosserie & Flottes B2B')}
                 </p>
                 <div className="t-cap text-black/55 tabular-nums mt-1 space-x-2">
-                  <span>RC: {liveFiscalRc}</span>
-                  <span>·</span>
-                  <span>NIF: {liveFiscalNif}</span>
-                  <span>·</span>
-                  <span>NIS: {liveFiscalNis}</span>
-                  <span>·</span>
-                  <span>AI: {liveFiscalAi}</span>
+                  {legalLines.length > 0 ? (
+                    legalLines.map((line, idx) => (
+                      <React.Fragment key={line}>
+                        {idx > 0 && <span>·</span>}
+                        <span>{line}</span>
+                      </React.Fragment>
+                    ))
+                  ) : (
+                    <>
+                      <span>RC: {liveFiscalRc}</span>
+                      <span>·</span>
+                      <span>NIF: {liveFiscalNif}</span>
+                      <span>·</span>
+                      <span>NIS: {liveFiscalNis}</span>
+                      <span>·</span>
+                      <span>AI: {liveFiscalAi}</span>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="flex items-start gap-3 text-right">
                 <div>
-                  <span className="tabular-nums t-card font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                  <span
+                    className="tabular-nums t-card font-semibold block"
+                    style={{ color: garagePrintTemplate.accentColor }}
+                  >
                     {retainedPrintInvoice.invoiceNumber}
                   </span>
                   <span className="t-cap text-black/55 block tabular-nums">
@@ -1983,13 +2007,15 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     <StandardBarcodeSvg value={retainedPrintInvoice.invoiceNumber} format="code128" height={24} className="w-full h-6" />
                   </div>
                 </div>
-                <div className="p-1 rounded border border-black/15 bg-white shrink-0">
-                  <IsoQrSvg
-                    value={buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`)}
-                    sizePx={64}
-                    className="w-16 h-16"
-                  />
-                </div>
+                {garagePrintTemplate.showQr !== false && (
+                  <div className="p-1 rounded border border-black/15 bg-white shrink-0">
+                    <IsoQrSvg
+                      value={buildVerificationUrl(`ATRIUM:INV:${retainedPrintInvoice.invoiceNumber}`)}
+                      sizePx={64}
+                      className="w-16 h-16"
+                    />
+                  </div>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4 p-4 rounded-[var(--r-card,16px)] bg-neutral-50 t-cap tabular-nums">
@@ -1997,7 +2023,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 <span className="text-black/55 block">Client / Bénéficiaire :</span>
                 <span className="font-semibold text-black block t-label">{retainedPrintInvoice.clientName}</span>
                 <span className="text-black/55">{retainedPrintInvoice.clientPhone}</span>
-                {retainedPrintInvoice.clientNif && (
+                {garagePrintTemplate.showClientFiscalIds !== false && retainedPrintInvoice.clientNif && (
                   <span className="text-black/55 block">NIF Client: {retainedPrintInvoice.clientNif}</span>
                 )}
               </div>
@@ -2044,6 +2070,11 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     <span>{retainedPrintInvoice.tvaAmount.toLocaleString()} DA</span>
                   </div>
                 )}
+                {retainedPrintInvoice.tvaAmount === 0 && taxContext.isZeroTva && (
+                  <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                    {taxContext.legalNotice}
+                  </div>
+                )}
                 {retainedPrintInvoice.timbreFiscal > 0 && (
                   <div className="flex justify-between text-amber-700 font-semibold">
                     <span>Timbre Fiscal (Espèces) :</span>
@@ -2052,16 +2083,19 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 )}
                 <div className="flex justify-between pt-2 border-t border-black/[0.16] t-label font-semibold text-black">
                   <span>Net à Payer :</span>
-                  <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedPrintInvoice.netToPayDzd.toLocaleString()} DA</span>
+                  <span style={{ color: garagePrintTemplate.accentColor }}>{retainedPrintInvoice.netToPayDzd.toLocaleString()} DA</span>
                 </div>
               </div>
             </div>
             <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] t-cap text-black/75 italic border border-black/[0.09]">
               Arrêté la présente facture à la somme de : {retainedPrintInvoice.netToPayDzd.toLocaleString()} Dinars Algériens.
+              {garagePrintTemplate.footerNote && (
+                <div className="not-italic text-[11px] text-black/60 mt-1">{garagePrintTemplate.footerNote}</div>
+              )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-black/[0.14]">
-              <div className="text-center w-40 border border-black/[0.16] rounded-[var(--r-ctl,12px)] p-2 h-20 t-cap text-black/55">
-                Cachet de l'Atelier
+              <div className="text-center w-44 border border-black/[0.16] rounded-[var(--r-ctl,12px)] p-2 h-20 t-cap text-black/55">
+                {garagePrintTemplate.signatureRightLabel || "Cachet de l'Atelier"}
               </div>
               <div className="flex flex-wrap items-center gap-2 print:hidden">
                 <AtriumButton
@@ -2108,7 +2142,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </KineticModalShell>
 
       <KineticModalShell

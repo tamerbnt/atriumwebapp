@@ -48,6 +48,12 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { formatMoney, calculateCommercialTotals } from '../../../utils/rules';
 import { useTranslation } from '../../../utils/useTranslation';
 import { KineticModalShell, useRetainedModalValue } from '../../ui/kinetic';
+import {
+  useBusinessNumberingSeries,
+  useTaxRegimeContext,
+} from '../../../hooks/useOrganizationGovernance';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 
 interface CommercialDocComposerModalProps {
   isOpen: boolean;
@@ -77,7 +83,10 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 	  }),
 	  shallowEqualObjects
 	);
-	const { createCommercialDoc, updateCommercialDoc } = useAtriumActions();
+	const { createCommercialDoc, updateCommercialDoc, allocateDocumentNumber } = useAtriumActions();
+	const taxContext = useTaxRegimeContext();
+	const { previewFor } = useBusinessNumberingSeries();
+	const defaultLineTva = taxContext.isZeroTva ? 0 : taxContext.defaultTvaRate;
 	const isEdit = !!editingDoc;
 	const [docType, setDocType] = React.useState(editingDoc?.type || initialType);
 	const [clientId, setClientId] = React.useState(editingDoc?.clientId || prefillLinkedDoc?.clientId || b2bClients[0]?.id || "");
@@ -153,28 +162,37 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 				quantity: 1,
 				unit: "u",
 				unitPriceHt: products[0]?.price?.amount || 1e3,
-				tvaPercent: 19,
+				tvaPercent: defaultLineTva,
 				discountPercent: 0,
 				totalHt: products[0]?.price?.amount || 1e3,
-				totalTtc: Math.round((products[0]?.price?.amount || 1e3) * 1.19)
+				totalTtc: Math.round((products[0]?.price?.amount || 1e3) * (1 + defaultLineTva / 100))
 			}]);
 		}
-	}, [isOpen, editingDoc, prefillLinkedDoc, initialType]);
+	}, [isOpen, editingDoc, prefillLinkedDoc, initialType, defaultLineTva]);
 	const selectedClient = React.useMemo(() => {
 		return b2bClients.find((c) => c.id === clientId) || b2bClients[0];
 	}, [b2bClients, clientId]);
 	const selectedDepot = React.useMemo(() => {
 		return warehouses.find((w) => w.id === depotId) || warehouses[0];
 	}, [warehouses, depotId]);
+	const seriesDocKey = React.useMemo(() => {
+		const map: Record<CommercialDocType, string> = {
+			devis: "devis",
+			commande: "bon_commande",
+			bl: "bl",
+			facture: "facture",
+			avoir: "avoir",
+		};
+		return map[docType] || "facture";
+	}, [docType]);
 	const generatedDocNumber = React.useMemo(() => {
 		if (editingDoc) return editingDoc.docNumber;
-		const year = (/* @__PURE__ */ new Date()).getFullYear();
-		const count = allCommercialDocs.filter((d) => d.type === docType).length + 1;
-		return `${docType === "devis" ? "DEV" : docType === "bl" ? "BL" : docType === "facture" ? "FAC" : docType === "commande" ? "BC" : docType === "avoir" ? "AV" : "RET"}-${year}-${count.toString().padStart(4, "0")}`;
+		return previewFor(seriesDocKey, date);
 	}, [
-		docType,
 		editingDoc,
-		allCommercialDocs
+		previewFor,
+		seriesDocKey,
+		date
 	]);
 	const clientInvoices = React.useMemo(() => {
 		return allCommercialDocs.filter((d) => d.type === "facture" && d.status !== "Canceled" && (!clientId || d.clientId === clientId));
@@ -246,7 +264,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			const next = [...prev];
 			const unitPrice = resolved.unitPriceHt;
 			const disc = resolved.discountPercent;
-			const tva = prod.taxRate ?? 19;
+			const tva = taxContext.isZeroTva ? 0 : prod.taxRate ?? defaultLineTva;
 			const isSrv = prod.category?.toLowerCase().includes("service") || false;
 			const netHt = rowQty * unitPrice * (1 - disc / 100);
 			next[index] = {
@@ -308,7 +326,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			quantity: 1,
 			unit: "u",
 			unitPriceHt: 0,
-			tvaPercent: 19,
+			tvaPercent: defaultLineTva,
 			discountPercent: 0,
 			totalHt: 0,
 			totalTtc: 0
@@ -318,16 +336,24 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 		if (items.length <= 1) return;
 		setItems((prev: any) => prev.filter((_: any, i: any) => i !== index));
 	};
+	const effectiveItems = React.useMemo(() => {
+		if (!taxContext.isZeroTva) return items;
+		return items.map((it: any) => ({
+			...it,
+			tvaPercent: 0,
+			totalTtc: it.totalHt,
+		}));
+	}, [items, taxContext.isZeroTva]);
 	const calculations = React.useMemo(() => {
 		return calculateCommercialTotals({
-			items,
+			items: effectiveItems,
 			generalDiscountPercent,
 			guaranteeRetentionPercent,
 			paymentMethod,
 			isCashFiscalStampEnabled
 		});
 	}, [
-		items,
+		effectiveItems,
 		generalDiscountPercent,
 		guaranteeRetentionPercent,
 		paymentMethod,
@@ -385,11 +411,14 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			return;
 		}
 		const repMember = staffList.find((s) => s.id === repStaffId);
+		const allocatedDocNumber = isEdit
+			? generatedDocNumber
+			: allocateDocumentNumber(seriesDocKey, date, docType.toUpperCase());
 		const docPayload = {
 			tenantId: activeAccountId,
 			facilityId: activeBranchId,
 			type: docType,
-			docNumber: generatedDocNumber,
+			docNumber: allocatedDocNumber,
 			clientId,
 			clientName: selectedClient?.companyName || "Client Inconnu",
 			clientNif: selectedClient?.nif,
@@ -403,7 +432,7 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			paymentMethod,
 			paymentTerms,
 			status: targetStatus,
-			items: items.filter((it: any) => it.description.trim() !== ""),
+			items: effectiveItems.filter((it: any) => it.description.trim() !== ""),
 			totalHtRaw: calculations.totalHtRaw,
 			generalDiscountPercent,
 			totalHtFinal: calculations.totalHtFinal,
@@ -462,6 +491,12 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 <button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors"><X size={20} /></button>
 </div>
 <div className="p-6 overflow-y-auto space-y-6 flex-1 t-body">
+<FiscalDateWarningBanner dateIso={date} />
+{taxContext.isZeroTva && taxContext.regimeBannerText && (
+<div className="rounded-[12px] border border-sky-300/60 dark:border-sky-700/50 bg-sky-50/80 dark:bg-sky-950/30 px-3.5 py-2.5 t-cap text-sky-900 dark:text-sky-200">
+{taxContext.regimeBannerText}
+</div>
+)}
 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 <LabelSelect
 label={t("trading_composer_doc_type")}
@@ -511,6 +546,12 @@ options={[
 	: `${t("trading_composer_avoir_exceeds", "L'avoir dépasse le solde facturé restant")} (${formatMoney(avoirCheck.remainingCreditableDzd)})`}
 </div>
 )}
+<EntityAttachmentsPod
+	entityType="trading_doc"
+	entityId={editingDoc?.id}
+	entityLabel={generatedDocNumber}
+	compact
+/>
 </div>
 )}
 <div data-sq="card" data-sq-border="none" className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-[#F5F1EC]/70 dark:bg-[#22201E]">

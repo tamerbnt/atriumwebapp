@@ -48,6 +48,7 @@ import { buildWhatsappBookingUrl, normalizeSalonMemberRecord } from '../../../ut
 import { AppointmentModal } from '../../modals/AppointmentModal';
 import { Customer360Panel } from '../../common/crm/Customer360Panel';
 import { ClientSmartPassModal, type ClientSmartPassSubject } from '../../common/autoid/ClientSmartPassModal';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 import { buildClientQrPassPayload, generateAlgerianEan13 } from '../../../utils/autoIdEngine';
 import { isPhase2_5Enabled } from '../../../config/featureFlags';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
@@ -1304,6 +1305,15 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       isLast
                     />
                   </InspectorCard>
+                </InspectorSection>
+
+                <InspectorSection index={4} title={isEn ? 'Attachments & Before/After' : 'Pièces jointes & Fiches'}>
+                  <EntityAttachmentsPod
+                    entityType="salon_client"
+                    entityId={client.id}
+                    entityLabel={client.fullName}
+                    compact
+                  />
                 </InspectorSection>
               </>
             );

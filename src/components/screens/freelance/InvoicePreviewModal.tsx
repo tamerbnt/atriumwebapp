@@ -16,7 +16,10 @@ import {
   useAtriumSelector,
   shallowEqualObjects,
   selectCurrentBusinessFromState,
+  selectCurrentBusinessConfigFromState,
 } from '../../../services/store';
+import { useResolvedPrintTemplate, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../../utils/organizationGovernanceEngine';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { Button } from '@/atrium/core';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -45,14 +48,18 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
   onMarkPaid,
 }) => {
   const { t, language, isRtl } = useTranslation();
-  const { currentBusiness, currentUser, account } = useAtriumSelector(
+  const { currentBusiness, businessConfig, currentUser, account } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
+      businessConfig: selectCurrentBusinessConfigFromState(s),
       currentUser: s.currentUser,
       account: s.account,
     }),
     shallowEqualObjects
   );
+  const taxContext = useTaxRegimeContext();
+  const invoiceTemplate = useResolvedPrintTemplate('free_fee_note', 'invoice');
+  const legalIdLines = formatLegalIdsSummaryLines(businessConfig);
   const [copied, setCopied] = useState(false);
   const [signedToken, setSignedToken] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
@@ -207,12 +214,23 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
         </div>
 
         {/* Printable Invoice Paper Container */}
-        <div className="flex-1 overflow-y-auto p-8 space-y-8 bg-white text-black print:p-0">
+        <div className="relative flex-1 overflow-y-auto p-8 space-y-8 bg-white text-black print:p-0">
+          {invoiceTemplate.watermarkText && (
+            <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.06] text-6xl font-bold uppercase tracking-widest -rotate-12">
+              {invoiceTemplate.watermarkText}
+            </div>
+          )}
           {/* Header Brand & Dates */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-black/[0.08]">
+          <div
+            className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2"
+            style={{ borderColor: invoiceTemplate.accentColor }}
+          >
             <div>
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-[var(--r-ctl-sm,10px)] bg-[var(--brand-fill,#C9461F)] text-white flex items-center justify-center font-semibold t-label shadow-xs">
+                <div
+                  className="w-8 h-8 rounded-[var(--r-ctl-sm,10px)] text-white flex items-center justify-center font-semibold t-label shadow-xs"
+                  style={{ backgroundColor: invoiceTemplate.accentColor }}
+                >
                   {businessName.charAt(0).toUpperCase()}
                 </div>
                 <span className="t-dialog font-semibold text-black">
@@ -225,13 +243,21 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
               <p className="t-cap text-black/55 mt-0.5">
                 {businessEmail} · {businessAddress}
               </p>
+              {legalIdLines.length > 0 && (
+                <p className="text-[11px] text-black/60 mt-1 tabular-nums">
+                  {legalIdLines.join(' · ')}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1 sm:text-end text-start">
               <span className="t-small font-semibold text-black/55 block">
                 {t('free_invoice_total', language)}
               </span>
-              <span className="t-kpi-m uppercase text-black tabular-nums block text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span
+                className="t-kpi-m uppercase tabular-nums block"
+                style={{ color: invoiceTemplate.accentColor }}
+              >
                 {formatCurrencyAmount(invoice.totalAmount, invoice.currency)}
               </span>
               {invoice.currency !== 'DZD' && (
@@ -349,9 +375,14 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
                     </span>
                   </div>
                 )}
+                {invoice.taxPercent === 0 && taxContext.isZeroTva && (
+                  <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                    {taxContext.legalNotice}
+                  </div>
+                )}
                 <div className="flex justify-between pt-2 border-t border-black/[0.08] t-label font-semibold text-black">
                   <span>{t('free_inv_doc_grand_total', language)}</span>
-                  <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                  <span className="tabular-nums" style={{ color: invoiceTemplate.accentColor }}>
                     {formatCurrencyAmount(invoice.totalAmount, invoice.currency)}
                   </span>
                 </div>
@@ -406,20 +437,22 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             <div className="w-48">
               <StandardBarcodeSvg value={invoice.invoiceNumber} format="code128" height={24} className="w-full h-6" />
             </div>
-            <div className="flex items-center gap-2.5">
-              <div className="text-end text-[11px] text-black/60">
-                <div className="font-semibold text-black">QR Verify</div>
-                <div className="font-mono">{invoice.invoiceNumber}</div>
+            {invoiceTemplate.showQr !== false && (
+              <div className="flex items-center gap-2.5">
+                <div className="text-end text-[11px] text-black/60">
+                  <div className="font-semibold text-black">QR Verify</div>
+                  <div className="font-mono">{invoice.invoiceNumber}</div>
+                </div>
+                <div className="p-1 rounded-lg border border-black/15 bg-white">
+                  <IsoQrSvg value={verifyUrl} sizePx={60} className="w-[60px] h-[60px]" />
+                </div>
               </div>
-              <div className="p-1 rounded-lg border border-black/15 bg-white">
-                <IsoQrSvg value={verifyUrl} sizePx={60} className="w-[60px] h-[60px]" />
-              </div>
-            </div>
+            )}
           </div>
 
-          <div className="text-center pt-4 border-t border-dashed border-black/[0.14]">
+          <div className="text-center pt-4 border-t border-dashed border-black/[0.14] space-y-1">
             <p className="t-small font-semibold text-black/55">
-              {t('free_inv_doc_thank_you', language)}
+              {invoiceTemplate.footerNote || t('free_inv_doc_thank_you', language)}
             </p>
           </div>
         </div>

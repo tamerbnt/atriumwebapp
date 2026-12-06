@@ -10,6 +10,14 @@ import {
   type AutoBarcodeFormat,
 } from '../../utils/autoIdEngine';
 import { ShareArtifactModal } from './ShareArtifactModal';
+import { useResolvedPrintTemplate } from '../../hooks/useOrganizationGovernance';
+import { formatLegalIdsSummaryLines } from '../../utils/organizationGovernanceEngine';
+import {
+  selectCurrentBusinessConfigFromState,
+  selectCurrentBusinessFromState,
+  shallowEqualObjects,
+  useAtriumSelector,
+} from '../../services/store';
 
 export interface PrintSheetSection {
   heading?: string;
@@ -39,6 +47,7 @@ export interface PrintSheetModalProps {
   onClose: () => void;
   language?: 'fr' | 'en' | 'ar';
   format?: 'a4' | '80mm' | 'label' | '40x25' | '50x30' | '100x150' | 'cr80';
+  docTypeKey?: string;
   title: string;
   subtitle?: string;
   pages: PrintSheetPage[];
@@ -52,6 +61,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
   onClose,
   language = 'fr',
   format = 'a4',
+  docTypeKey,
   title,
   subtitle,
   pages,
@@ -62,6 +72,23 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
   const [printFallbackHint, setPrintFallbackHint] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const { currentBusiness, currentBusinessConfig } = useAtriumSelector(
+    (s) => ({
+      currentBusiness: selectCurrentBusinessFromState(s),
+      currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
+    }),
+    shallowEqualObjects
+  );
+  const resolvedTemplate = useResolvedPrintTemplate(docTypeKey || 'service_attestation', 'service_attestation');
+  const accentColor = resolvedTemplate.accentColor || '#1B1917';
+  const legalIdSummary = formatLegalIdsSummaryLines(
+    currentBusinessConfig?.fiscalProfile,
+    resolvedTemplate.visibleLegalIds,
+    currentBusiness?.category || 'membership_session',
+    language
+  )
+    .map((l) => `${l.label}: ${l.value}`)
+    .join(' · ');
 
   if (!isOpen) return null;
 
@@ -241,19 +268,26 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                     }`}
                     dir={isRtl ? 'rtl' : 'ltr'}
                   >
-                    {page.watermarkText && (
+                    {(page.watermarkText || resolvedTemplate.watermarkText) && (
                       <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.11]">
-                        <span className="text-4xl font-black tracking-[0.22em] uppercase -rotate-12 text-[#c0283d] border-4 border-[#c0283d] px-4 py-1.5 rounded-lg">
-                          {page.watermarkText}
+                        <span
+                          className="text-4xl font-black tracking-[0.22em] uppercase -rotate-12 border-4 px-4 py-1.5 rounded-lg"
+                          style={{ color: accentColor, borderColor: accentColor }}
+                        >
+                          {page.watermarkText || resolvedTemplate.watermarkText}
                         </span>
                       </div>
                     )}
 
-                    <div className="flex items-start justify-between gap-3 border-b border-black/10 pb-3">
+                    <div className="flex items-start justify-between gap-3 border-b-2 pb-3" style={{ borderColor: accentColor }}>
                       <div className="min-w-0">
                         <h3 className="text-base font-bold text-[#1B1917]">{page.title}</h3>
-                        {page.subtitle && (
-                          <p className="text-xs text-[#5E5852] mt-0.5">{page.subtitle}</p>
+                        {(page.subtitle || legalIdSummary) && (
+                          <p className="text-xs text-[#5E5852] mt-0.5">
+                            {page.subtitle}
+                            {page.subtitle && legalIdSummary ? ' · ' : ''}
+                            {legalIdSummary}
+                          </p>
                         )}
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
@@ -262,7 +296,7 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                             {page.badgeText}
                           </span>
                         )}
-                        {pageQr && (
+                        {pageQr && resolvedTemplate.showQr !== false && (
                           <div className="p-1 rounded-lg border border-black/15 bg-white">
                             <IsoQrSvg value={pageQr} className="w-16 h-16" />
                           </div>
@@ -330,20 +364,21 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                       </div>
                     )}
 
-                    {(page.signatureLeft || page.signatureRight) && (
+                    {((page.signatureLeft || page.signatureRight) || (resolvedTemplate.signatureLeftLabel || resolvedTemplate.signatureRightLabel)) &&
+                      resolvedTemplate.showSignature !== false && (
                       <div className="grid grid-cols-2 gap-6 pt-4 text-xs text-[#5E5852]">
                         <div className="border-t border-dashed border-black/25 pt-2">
-                          {page.signatureLeft || ''}
+                          {page.signatureLeft || resolvedTemplate.signatureLeftLabel || ''}
                         </div>
                         <div className="border-t border-dashed border-black/25 pt-2 text-end">
-                          {page.signatureRight || ''}
+                          {page.signatureRight || resolvedTemplate.signatureRightLabel || ''}
                         </div>
                       </div>
                     )}
 
-                    {page.footerNote && (
+                    {(page.footerNote || resolvedTemplate.footerNote) && (
                       <p className="text-[11px] text-[#6F6861] pt-2 border-t border-black/10">
-                        {page.footerNote}
+                        {page.footerNote || resolvedTemplate.footerNote}
                       </p>
                     )}
                   </article>

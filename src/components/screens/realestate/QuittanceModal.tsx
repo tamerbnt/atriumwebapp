@@ -24,6 +24,14 @@ import {
   renderCardOrLabelPngBlob,
   signAutoIdWithServer,
 } from '../../../utils/autoIdEngine';
+import {
+  useBusinessNumberingSeries,
+  useResolvedPrintTemplate,
+  useTaxRegimeContext,
+} from '../../../hooks/useOrganizationGovernance';
+import { useAtriumActions } from '../../../services/store';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
 
 interface QuittanceModalProps {
   isOpen: boolean;
@@ -79,12 +87,18 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const cashierStaffName = currentUser?.fullName || 'Agent Gestion';
+  const { allocateDocumentNumber } = useAtriumActions();
+  const { previewFor } = useBusinessNumberingSeries();
+  const taxContext = useTaxRegimeContext();
+  const resolvedTemplate = useResolvedPrintTemplate('re_quittance', 'receipt');
 
-  const previewQuittanceCode = formatRealEstateSequentialCode(
-    'QTC',
-    existingQuittances.map((q) => q.quittanceNumber),
-    Number(periodYear) || new Date().getFullYear()
-  );
+  const previewQuittanceCode =
+    previewFor('re_quittance', `${periodYear}-${String(periodMonth).padStart(2, '0')}-01`) ||
+    formatRealEstateSequentialCode(
+      'QTC',
+      existingQuittances.map((q) => q.quittanceNumber),
+      Number(periodYear) || new Date().getFullYear()
+    );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -132,7 +146,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
   };
 
   const configuredMgmtFee = businessConfig.categorySettings?.defaultAgencyManagementFeePercent ?? 7.0;
-  const configuredTvaRate = businessConfig.defaultTvaRate ?? 19;
+  const configuredTvaRate = taxContext.isZeroTva ? 0 : (businessConfig.defaultTvaRate ?? 19);
   const applyTimbre = businessConfig.applyTimbreFiscal !== false;
 
   const amountDueDzd = Math.max(0, Number(rentAmountDzd) + Number(chargesDzd));
@@ -175,7 +189,11 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       return;
     }
 
-    const quittanceNumber = formatRealEstateSequentialCode(
+    const quittanceNumber = allocateDocumentNumber(
+      're_quittance',
+      `${periodYear}-${String(periodMonth).padStart(2, '0')}-01`,
+      'QTC'
+    ) || formatRealEstateSequentialCode(
       'QTC',
       existingQuittances.map((q) => q.quittanceNumber),
       Number(periodYear) || new Date().getFullYear()
@@ -318,6 +336,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           <LabelSelect
             label="Bail Locatif Concerné"
             value={leaseId}
@@ -385,10 +404,15 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
             />
           </div>
 
-          <div data-sq="card" data-sq-border="none" className="printable-document p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
+          <div
+            data-sq="card"
+            data-sq-border="none"
+            className="printable-document p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3 border-t-4"
+            style={{ borderTopColor: resolvedTemplate.accentColor }}
+          >
             <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75">
               <span>Décompte Légal de la Quittance · {previewQuittanceCode}</span>
-              <span className="flex items-center gap-1 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="flex items-center gap-1" style={{ color: resolvedTemplate.accentColor }}>
                 <Stamp className="w-3.5 h-3.5" />
                 <span>Code du Timbre Art. 317</span>
               </span>
@@ -436,17 +460,30 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
                   className="w-full h-7"
                 />
               </div>
-              <div className="p-1 rounded-lg bg-white border border-black/10 shrink-0">
-                <IsoQrSvg
-                  value={quittanceVerifyUrl}
-                  sizePx={56}
-                  className="w-14 h-14"
-                />
-              </div>
+              {resolvedTemplate.showQr !== false && (
+                <div className="p-1 rounded-lg bg-white border border-black/10 shrink-0">
+                  <IsoQrSvg
+                    value={quittanceVerifyUrl}
+                    sizePx={56}
+                    className="w-14 h-14"
+                  />
+                </div>
+              )}
             </div>
+            {resolvedTemplate.footerNote && (
+              <p className="text-[11px] text-black/60 dark:text-white/60 pt-1 text-center">
+                {resolvedTemplate.footerNote}
+              </p>
+            )}
           </div>
 
           <div className="print:hidden space-y-4">
+            <EntityAttachmentsPod
+              entityType="re_lease"
+              entityId={activeLease?.id}
+              entityLabel={activeLease?.propertyTitle || previewQuittanceCode}
+              compact
+            />
             <LabelInput
               label="Notes de Paiement & Référence Reçu"
               value={notes}

@@ -14,11 +14,16 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/apple-touch-icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'sw-push.js'],
+      injectRegister: 'auto',
+      workbox: {
+        importScripts: ['/sw-push.js'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+      },
       manifest: {
         name: 'Atrium ERP & CRM',
         short_name: 'Atrium',
-        description: 'Multi-tenant, multi-category business management platform with lifetime licensing and multi-facility support.',
+        description:
+          'Multi-tenant, multi-category business management platform with lifetime licensing and multi-facility support.',
         theme_color: '#E86C3D',
         background_color: '#F3EDE7',
         display: 'standalone',
@@ -35,16 +40,11 @@ export default defineConfig({
           },
         ],
       },
-      workbox: {
-        importScripts: ['/sw-push.js'],
-        globIgnores: ['assets/aistudio/**'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-      },
     }),
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'),
+      '@': path.resolve(__dirname, './src'),
     },
   },
   server: {

@@ -19,6 +19,7 @@ import { KineticModalShell } from '../../ui/kinetic';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
+import { FiscalDateWarningBanner } from '../governance/FiscalDateWarningBanner';
 
 interface ScfManualEntryModalProps {
   isOpen: boolean;
@@ -200,6 +201,7 @@ export const ScfManualEntryModal: React.FC<ScfManualEntryModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <FiscalDateWarningBanner dateIso={entryDate} compact />
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <LabelSelect
               label={isAr ? 'دفتر اليومية' : isEn ? 'Journal' : 'Journal'}

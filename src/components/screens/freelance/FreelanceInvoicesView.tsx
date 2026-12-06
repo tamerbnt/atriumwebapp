@@ -42,6 +42,9 @@ import {
 } from '../../../utils/freelanceDepth';
 import { InvoicePreviewModal } from './InvoicePreviewModal';
 import { ShareArtifactModal } from '../../modals/ShareArtifactModal';
+import { FiscalDateWarningBanner } from '../../common/governance/FiscalDateWarningBanner';
+import { EntityAttachmentsPod } from '../../common/governance/EntityAttachmentsPod';
+import { useBusinessNumberingSeries, useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import {
   FreelanceInvoice,
@@ -126,7 +129,10 @@ export const FreelanceInvoicesView: React.FC = () => {
     sendFreelanceInvoiceReminder,
     createFreelanceUnifiedInvoice,
     recordFreelanceInvoicePayment,
+    allocateDocumentNumber,
   } = useAtriumActions();
+  const taxContext = useTaxRegimeContext();
+  const { previewFor } = useBusinessNumberingSeries();
 
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<Set<string>>(() => new Set<string>());
   const [pinnedInvoiceIds, setPinnedInvoiceIds] = useState<Set<string>>(() => new Set<string>());
@@ -395,20 +401,21 @@ export const FreelanceInvoicesView: React.FC = () => {
       unitRate: Number(item.unitRate),
       total: Number(item.quantity) * Number(item.unitRate),
     }));
+    const effectiveTaxPct = taxContext.isZeroTva ? 0 : Number(taxPercent || 0);
     const subtotal = formattedItems.reduce((acc, it) => acc + it.total, 0);
-    const taxAmt = (subtotal * Number(taxPercent)) / 100;
+    const taxAmt = (subtotal * effectiveTaxPct) / 100;
     const totalAmt = subtotal + taxAmt;
     const issueDate = new Date().toISOString().split('T')[0];
     const resolvedFx = resolveFreelanceFxRate(currency, fxRateToDzd);
+    const invoiceNumber =
+      allocateDocumentNumber('free_fee_note', issueDate, 'NH') ||
+      `INV-${new Date().getFullYear()}-${String(freelanceInvoices.length + 1).padStart(3, '0')}`;
     const created = createFreelanceInvoice({
       clientId: client.id,
       clientName: client.name,
       clientCompany: client.company,
       clientEmail: client.email,
-      invoiceNumber: `INV-${new Date().getFullYear()}-${String(freelanceInvoices.length + 1).padStart(
-        3,
-        '0'
-      )}`,
+      invoiceNumber,
       issueDate,
       dueDate,
       status: initialStatus,
@@ -419,7 +426,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       nextRecurrenceDate: isRecurring
         ? computeNextRecurrenceDate(issueDate, recurrenceInterval)
         : undefined,
-      taxPercent: Number(taxPercent),
+      taxPercent: effectiveTaxPct,
       taxAmount: taxAmt,
       subtotal,
       totalAmount: totalAmt,
@@ -1608,6 +1615,14 @@ export const FreelanceInvoicesView: React.FC = () => {
                   )}
                 </InspectorCard>
               </InspectorSection>
+              <InspectorSection index={3} title={isAr ? 'المرفقات' : isFr ? 'Pièces jointes & Contrats' : 'Attachments'}>
+                <EntityAttachmentsPod
+                  entityType="freelance_invoice"
+                  entityId={inv.id}
+                  entityLabel={inv.invoiceNumber}
+                  compact
+                />
+              </InspectorSection>
             </>
           );
         }}
@@ -1641,6 +1656,13 @@ export const FreelanceInvoicesView: React.FC = () => {
             </button>
           </div>
           <form onSubmit={handleCreateInvoiceSubmit} className="space-y-4 t-cap">
+            <FiscalDateWarningBanner dateIso={new Date().toISOString().split('T')[0]} compact />
+            <div className="flex items-center justify-between text-xs text-black/60 dark:text-white/60 bg-[#F5F1EC] dark:bg-[#22201E] px-3 py-1.5 rounded-lg">
+              <span>{isFr ? 'Prochain N° :' : isAr ? 'الرقم التالي:' : 'Next Ref:'} <strong className="font-mono">{previewFor('free_fee_note') || `INV-${new Date().getFullYear()}-...`}</strong></span>
+              {taxContext.isZeroTva && (
+                <span className="text-amber-700 dark:text-amber-300 font-medium">{taxContext.shortBadge}</span>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
                 <LabelSelect
