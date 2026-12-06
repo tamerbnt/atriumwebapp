@@ -139,13 +139,13 @@ export const RealEstateLeaseModal: React.FC<RealEstateLeaseModalProps> = ({
       scrimClassName="bg-black/50"
       ariaLabel={language === 'ar' ? 'تحرير عقد كراء جديد' : 'Nouveau Bail de Location'}
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5">
+      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5">
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
           <div className="flex items-center gap-2">
-            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><Key size={16} /></div>
-            <h3 className="font-semibold t-label text-black dark:text-white">{language === 'ar' ? 'تحرير عقد كراء جديد' : 'Nouveau Bail de Location'}</h3>
+            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Key size={16} /></div>
+            <h3 className="font-semibold t-label text-[var(--ink)]">{language === 'ar' ? 'تحرير عقد كراء جديد' : 'Nouveau Bail de Location'}</h3>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={16} /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <LabelSelect label={language === 'ar' ? 'العقار المؤجر' : 'Bien loué'} value={propertyId} onChange={setPropertyId} options={propOptions} />

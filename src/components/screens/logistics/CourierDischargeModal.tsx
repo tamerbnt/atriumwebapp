@@ -178,7 +178,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="printable-document print-format-a4 bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] print:max-h-none flex flex-col"
+        className="printable-document print-format-a4 bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] print:max-h-none flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
@@ -191,10 +191,10 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
               <ShieldCheck size={22} />
             </div>
             <div>
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'تبرئة ذمة السائق ومطابقة الصندوق (Double-Lock)' : 'Clôture Tournée & Billet de Décharge'}
               </h3>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {manifest.manifestNumber} • Chauffeur: {manifest.driverName} ({manifest.vehiclePlate})
               </p>
             </div>
@@ -203,7 +203,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
             type="button"
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             onClick={onClose}
-            className="print:hidden w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="print:hidden w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -214,20 +214,20 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
           <FiscalDateWarningBanner dateIso={new Date().toISOString().slice(0, 10)} compact />
           {/* Summary Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]">
-              <span className="t-small font-medium text-black/55 dark:text-white/55 block">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)]">
+              <span className="t-small font-medium text-[var(--muted)] block">
                 {isAr ? 'المبلغ النظري المتوقع' : 'Montant Théorique Attendu'}
               </span>
-              <span className="t-pod font-semibold tabular-nums text-black dark:text-white">
+              <span className="t-pod font-semibold tabular-nums text-[var(--ink)]">
                 {formatMoney(expectedAmount, language)}
               </span>
             </div>
 
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]">
-              <span className="t-small font-medium text-black/55 dark:text-white/55 block">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)]">
+              <span className="t-small font-medium text-[var(--muted)] block">
                 {isAr ? 'الصافي الصالح للصندوق' : 'Net Utilisable Compté'}
               </span>
-              <span className="t-pod font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
                 {formatMoney(balance.usableCashDzd, language)}
               </span>
             </div>
@@ -264,25 +264,25 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
           )}
 
           {/* Banknote & Parcel Variance Inputs */}
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3">
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-semibold t-small text-black dark:text-white">
+              <h4 className="font-semibold t-small text-[var(--ink)]">
                 {isAr ? 'تعداد الأوراق النقدية، الأوراق التالفة، والطرود' : 'Comptage Billets, Anomalies & Colis'}
               </h4>
               <button
                 type="button"
                 onClick={handleQuickFillClean}
-                className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                className="t-small font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
               >
                 {isAr ? 'مطابقة آلية فورية' : 'Ajuster automatiquement au centime'}
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 t-cap">
-              <LabelInput label="Billets 2 000 DZD" type="number" min="0" value={n2000} onChange={(v) => setN2000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-black/55 dark:text-white/55 tabular-nums whitespace-nowrap">= {formatMoney(n2000 * 2000, language)}</span>} />
-              <LabelInput label="Billets 1 000 DZD" type="number" min="0" value={n1000} onChange={(v) => setN1000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-black/55 dark:text-white/55 tabular-nums whitespace-nowrap">= {formatMoney(n1000 * 1000, language)}</span>} />
-              <LabelInput label="Billets 500 DZD" type="number" min="0" value={n500} onChange={(v) => setN500(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-black/55 dark:text-white/55 tabular-nums whitespace-nowrap">= {formatMoney(n500 * 500, language)}</span>} />
-              <LabelInput label="Billets 200 DZD" type="number" min="0" value={n200} onChange={(v) => setN200(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-black/55 dark:text-white/55 tabular-nums whitespace-nowrap">= {formatMoney(n200 * 200, language)}</span>} />
+              <LabelInput label="Billets 2 000 DZD" type="number" min="0" value={n2000} onChange={(v) => setN2000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n2000 * 2000, language)}</span>} />
+              <LabelInput label="Billets 1 000 DZD" type="number" min="0" value={n1000} onChange={(v) => setN1000(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n1000 * 1000, language)}</span>} />
+              <LabelInput label="Billets 500 DZD" type="number" min="0" value={n500} onChange={(v) => setN500(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n500 * 500, language)}</span>} />
+              <LabelInput label="Billets 200 DZD" type="number" min="0" value={n200} onChange={(v) => setN200(parseInt(v, 10) || 0)} suffix={<span className="t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">= {formatMoney(n200 * 200, language)}</span>} />
               <LabelInput label="Pièces de monnaie (DZD)" type="number" min="0" value={coins} onChange={(v) => setCoins(parseFloat(v) || 0)} />
               <LabelInput label={isAr ? 'أوراق مزورة مرفوضة (DZD)' : 'Faux Billets (DZD)'} type="number" min="0" value={counterfeitDzd} onChange={(v) => setCounterfeitDzd(parseFloat(v) || 0)} />
               <LabelInput label={isAr ? 'أوراق تالفة (DZD)' : 'Billets Déchirés (DZD)'} type="number" min="0" value={damagedDzd} onChange={(v) => setDamagedDzd(parseFloat(v) || 0)} />
@@ -295,10 +295,10 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
+            className="p-4 bg-[var(--panel)] space-y-2"
           >
             <div className="flex items-center justify-between gap-3">
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr
                   ? 'أؤكد إمضاء وموافقة السائق على المبالغ المحصلة والمسلمة للصندوق'
                   : 'Je confirme la signature conjointe du chauffeur attestant de la remise effective des fonds'}
@@ -309,7 +309,7 @@ export const CourierDischargeModal: React.FC<CourierDischargeModalProps> = ({
                 aria-label={isAr ? 'موافقة السائق' : 'Signature conjointe du chauffeur'}
               />
             </div>
-            <p className="t-cap text-black/55 dark:text-white/55">
+            <p className="t-cap text-[var(--muted)]">
               {isAr
                 ? 'إصدار محضر تبرئة الذمة يلغي مسؤولية السائق ويحول المبالغ إلى رصيد خزينة المركز'
                 : 'L\'approbation génère le bon de décharge légal et transfère la responsabilité au coffre du Hub.'}

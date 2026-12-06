@@ -383,22 +383,22 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
         onClose={() => setIsServiceModalOpen(false)}
         maxWidthClass="max-w-lg"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] w-full p-6 border-0 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] w-full p-6 border-0 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {editingService ? 'Modifier la Prestation' : 'Nouvelle Prestation'}
             </h3>
             <button
               type="button"
               onClick={() => setIsServiceModalOpen(false)}
               aria-label={L('Close', 'Fermer', 'إغلاق')}
-              className="p-2 rounded-full text-black/62 dark:text-white/65 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -518,7 +518,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
               height={40}
               corner={12}
             />
-            <label className="flex items-center gap-2.5 t-small font-medium text-black dark:text-white cursor-pointer">
+            <label className="flex items-center gap-2.5 t-small font-medium text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={formRequiresConsent}
@@ -533,8 +533,8 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
             </label>
 
             {products.length > 0 && (
-              <div className="p-3 rounded-xl bg-[#FAF7F4] dark:bg-[#1E1C1A] border border-[var(--atr-divider)] space-y-2">
-                <p className="t-small font-semibold text-black dark:text-white">
+              <div className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)] space-y-2">
+                <p className="t-small font-semibold text-[var(--ink)]">
                   {L(
                     'Consumables Stock Mapping',
                     'Consommables déduits du stock',
@@ -574,7 +574,7 @@ export const AppointmentServicesView: React.FC = React.memo(() => {
                     {formConsumables.map((c) => (
                       <span
                         key={c.productId}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#2B2825] border border-[var(--atr-divider)] t-cap font-semibold"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] t-cap font-semibold"
                       >
                         {c.productName} × {c.quantity}
                         <button

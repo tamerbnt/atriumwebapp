@@ -23,15 +23,15 @@ export const AutoGarageStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.technicalSpecialty && (
                 <>
                   <span>·</span>
-                  <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-medium">{member.technicalSpecialty}</span>
+                  <span className="text-[var(--brand-text)] font-medium">{member.technicalSpecialty}</span>
                 </>
               )}
             </div>
@@ -64,7 +64,7 @@ export const AutoGarageStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -104,7 +104,7 @@ export const AutoGarageStaffView: React.FC = () => {
       header: isAr ? 'جسر الرفع / الباب' : isEn ? 'Assigned Lift Bay' : 'Pont Élévateur / Baie',
       accessorKey: 'assignedBayId',
       cell: (member) => (
-        <span className="t-cap tabular-nums text-black/70 dark:text-white/75">
+        <span className="t-cap tabular-nums text-[var(--atr-ink-2)]">
           {member.assignedBayId ? `Pont #${member.assignedBayId}` : isAr ? 'ورشة عامة' : 'Atelier Global'}
         </span>
       ),
@@ -114,7 +114,7 @@ export const AutoGarageStaffView: React.FC = () => {
       header: isAr ? 'التخصص التقني' : isEn ? 'Technical Specialty' : 'Spécialité Technique',
       accessorKey: 'technicalSpecialty',
       cell: (member) => (
-        <span className="t-small font-medium text-black/70 dark:text-white/75">
+        <span className="t-small font-medium text-[var(--atr-ink-2)]">
           {member.technicalSpecialty || (isAr ? 'ميكانيك عام' : 'Mécanique Générale')}
         </span>
       ),
@@ -124,7 +124,7 @@ export const AutoGarageStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

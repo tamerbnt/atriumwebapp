@@ -108,12 +108,12 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 <>
 <KineticModalShell isOpen={isOpen && Boolean(rawDgp)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
 {dgp && (
-<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[94vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[94vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
 <div className="flex items-center gap-2">
-<div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"><FileText size={18} /></div>
+<div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><FileText size={18} /></div>
 <div>
-<h3 className="font-semibold t-label text-black dark:text-white">
+<h3 className="font-semibold t-label text-[var(--ink)]">
 {isAr ? "الكشف المالي المؤقت الرسمي (Décret 15-247)" : "Bordereau Officiel de Décompte Provisoire"}
 </h3>
 </div>
@@ -123,7 +123,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 <Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={13} />}>SVG</Button>
 <Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={13} />}>{isAr ? "مشاركة" : "Partager"}</Button>
 <Button tone="accent" size={36} onClick={handlePrint} leading={<Printer size={15} />}>{isAr ? "طباعة الكشف" : "Imprimer le Décompte"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
 </div>
 </div>
 <div className="printable-document p-6 border border-black/[0.14] rounded-[var(--r-card,16px)] bg-white text-black t-cap space-y-6 shadow-xs">
@@ -162,7 +162,7 @@ export const ContractorDecomptePrintModal: React.FC<ContractorDecomptePrintModal
 </div>
 <div className="flex items-center gap-3 shrink-0">
 <div className="text-right">
-<span className="inline-flex items-center gap-1 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] px-2.5 py-1 rounded-full t-small font-semibold">
+<span className="inline-flex items-center gap-1 bg-[var(--pri)]/10 text-[var(--brand-text)] px-2.5 py-1 rounded-full t-small font-semibold">
 <ShieldCheck size={13} />
 Décret Présidentiel 15-247
 </span>

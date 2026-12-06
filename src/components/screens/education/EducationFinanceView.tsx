@@ -526,7 +526,7 @@ export const EducationFinanceView: React.FC = () => {
             {
               id: 'pay',
               label: t('edu_btn_log_payment'),
-              icon: <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+              icon: <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
               onClick: () => handleOpenPayment(enr, 0),
             },
           ]
@@ -562,13 +562,13 @@ export const EducationFinanceView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="solid"
-              className="w-8 h-8 bg-neutral-100 dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
             >
               {enr.studentName.charAt(0)}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate">{enr.studentName}</div>
-              <div className="t-cap text-black/55 dark:text-white/55">ID: {enr.studentId}</div>
+              <div className="font-semibold text-[var(--ink)] truncate">{enr.studentName}</div>
+              <div className="t-cap text-[var(--muted)]">ID: {enr.studentId}</div>
             </div>
           </div>
         ),
@@ -581,8 +581,8 @@ export const EducationFinanceView: React.FC = () => {
         renderCell: (enr) => {
           const b = resolveRecordBranch(enr, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -596,8 +596,8 @@ export const EducationFinanceView: React.FC = () => {
         sortable: true,
         renderCell: (enr) => (
           <div className="min-w-0">
-            <span className="font-medium text-black dark:text-white block truncate">{enr.cohortName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="font-medium text-[var(--ink)] block truncate">{enr.cohortName}</span>
+            <span className="t-cap text-[var(--muted)]">
               {enr.enrolledAt ? `Depuis ${enr.enrolledAt.split('T')[0]}` : 'Actif'}
             </span>
           </div>
@@ -610,7 +610,7 @@ export const EducationFinanceView: React.FC = () => {
         minWidth: '115px',
         sortable: true,
         renderCell: (enr) => (
-          <span className="font-semibold text-black dark:text-white tabular-nums">{formatMoney(enr.agreedTuition)}</span>
+          <span className="font-semibold text-[var(--ink)] tabular-nums">{formatMoney(enr.agreedTuition)}</span>
         ),
       },
       {
@@ -631,7 +631,7 @@ export const EducationFinanceView: React.FC = () => {
                   {formatMoney(enr.balanceDue)}
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-neutral-100 dark:bg-[#2B2825] overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div
                   className={`h-full rounded-full ${
                     percent >= 100 ? 'bg-emerald-500' : percent > 0 ? 'bg-amber-500' : 'bg-neutral-300'
@@ -683,7 +683,7 @@ export const EducationFinanceView: React.FC = () => {
                   e.stopPropagation();
                   handleOpenPayment(enr, 0);
                 }}
-                className="px-2.5 py-2 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-2 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
               >
                 {t('edu_btn_log_payment')}
               </button>
@@ -703,7 +703,7 @@ export const EducationFinanceView: React.FC = () => {
                     receiptNumber: `REC-${enr.id.slice(-6)}`,
                   });
                 }}
-                className="px-2.5 py-2 text-black/70 dark:text-white/75 t-small font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer flex items-center gap-1"
+                className="px-2.5 py-2 text-[var(--atr-ink-2)] t-small font-semibold hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer flex items-center gap-1"
               >
                 <Receipt size={12} />
                 <span>Reçu</span>
@@ -779,13 +779,13 @@ export const EducationFinanceView: React.FC = () => {
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-3 bg-[#FCEEE8] dark:bg-[#22201E] [--sq-stroke:rgba(212,82,47,0.24)] dark:[--sq-stroke:rgba(255,143,99,0.22)] flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-150"
+          className="p-3 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)] flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-150"
         >
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-[var(--brand-fill,#C9461F)] text-white flex items-center justify-center t-small font-semibold">
+            <span className="w-6 h-6 rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small font-semibold">
               {selectedEnrollmentIds.size}
             </span>
-            <span className="t-small font-semibold text-black dark:text-white">
+            <span className="t-small font-semibold text-[var(--ink)]">
               {selectedEnrollmentIds.size} {isAr ? 'عقود محددة' : 'dossiers sélectionnés'}
             </span>
           </div>
@@ -793,7 +793,7 @@ export const EducationFinanceView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedEnrollmentIds(new Set<string>())}
-              className="px-3 py-2 t-small text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white font-medium cursor-pointer"
+              className="px-3 py-2 t-small text-[var(--atr-ink-2)] hover:text-[var(--ink)] font-medium cursor-pointer"
             >
               {isAr ? 'إلغاء التحديد' : 'Désélectionner'}
             </button>
@@ -812,7 +812,7 @@ export const EducationFinanceView: React.FC = () => {
               data-sq="ctl-sm"
               data-sq-border="none"
               onClick={handleBatchSendReminder}
-              className="px-4 py-2 bg-[var(--brand-fill,#C9461F)] hover:opacity-90 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 bg-[var(--pri)] hover:opacity-90 text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
               <Bell size={13} />
               <span>{isAr ? 'إرسال تذكير بالسداد' : 'Envoyer Rappel SMS'}</span>
@@ -993,10 +993,10 @@ export const EducationFinanceView: React.FC = () => {
         }
         statusClassName={
           activeEnrollment?.paymentStatus === 'Paid'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeEnrollment?.paymentStatus === 'Overdue'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'summary', label: isAr ? 'الملخص' : isEn ? 'Summary' : 'Synthèse' },
@@ -1172,16 +1172,16 @@ export const EducationFinanceView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_payment_modal_title')}
               </h2>
               <button
                 type="button"
                 onClick={() => setSelectedEnrollmentForPayment(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -1191,19 +1191,19 @@ export const EducationFinanceView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-1"
+                className="p-4 bg-[var(--pod)] space-y-1"
               >
-                <div className="font-semibold text-black dark:text-white">{retainedPaymentEnrollment.studentName}</div>
-                <div className="text-black/55 dark:text-white/55">
+                <div className="font-semibold text-[var(--ink)]">{retainedPaymentEnrollment.studentName}</div>
+                <div className="text-[var(--muted)]">
                   {t('edu_label_cohort')}: {retainedPaymentEnrollment.cohortName}
                 </div>
-                <div className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">
+                <div className="text-[var(--brand-text)] font-semibold">
                   {t('edu_fin_receivables')}: {formatMoney(retainedPaymentEnrollment.balanceDue)}
                 </div>
               </div>
               {retainedPaymentEnrollment.installments && retainedPaymentEnrollment.installments.length > 0 && (
                 <div className="space-y-2">
-                  <label className="t-small font-semibold text-black/70 dark:text-white/75">
+                  <label className="t-small font-semibold text-[var(--atr-ink-2)]">
                     Sélectionner l'échéance à solder
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1219,13 +1219,13 @@ export const EducationFinanceView: React.FC = () => {
                         }}
                         className={`p-2 text-start transition-colors cursor-pointer ${
                           selectedInstallmentIndex === idx
-                            ? 'bg-[#FCEEE8] dark:bg-[#2B2825] [--sq-stroke:#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold'
-                            : 'bg-white dark:bg-[#22201E] text-black/70 dark:text-white/75'
+                            ? 'bg-[var(--atr-hl)] [--sq-stroke:#d4522f] text-[var(--brand-text)] font-semibold'
+                            : 'bg-[var(--card)] text-[var(--atr-ink-2)]'
                         }`}
                       >
-                        <div className="t-cap text-black/55 dark:text-white/55">Échéance #{idx + 1}</div>
+                        <div className="t-cap text-[var(--muted)]">Échéance #{idx + 1}</div>
                         <div className="font-semibold tabular-nums">{formatMoney(inst.amount)}</div>
-                        <div className="t-cap text-black/55 dark:text-white/55">
+                        <div className="t-cap text-[var(--muted)]">
                           {inst.isPaid ? '✓ Soldée' : `Due le ${inst.dueDate}`}
                         </div>
                       </button>
@@ -1294,16 +1294,16 @@ export const EducationFinanceView: React.FC = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 print:p-0 print:shadow-none"
+              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 print:p-0 print:shadow-none"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] print:hidden">
-                <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <div className="t-small font-semibold text-[var(--brand-text)]">
                   Official Tuition Receipt
                 </div>
                 <button
                   type="button"
                   onClick={() => setReceiptToPrint(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
                   <X size={16} />
                 </button>
@@ -1451,10 +1451,10 @@ export const EducationFinanceView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_btn_discount_refund')}
               </h2>
               <button
@@ -1466,7 +1466,7 @@ export const EducationFinanceView: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleSaveDiscountOrRefund} className="space-y-3 t-cap">
-              <div className="p-3 bg-[#F3EDE7] dark:bg-[#22201E] rounded-xl font-semibold text-black dark:text-white">
+              <div className="p-3 bg-[var(--pod)] rounded-xl font-semibold text-[var(--ink)]">
                 {discountModalEnrollment.studentName} · {discountModalEnrollment.cohortName}
               </div>
               <LabelSelect
@@ -1560,14 +1560,14 @@ export const EducationFinanceView: React.FC = () => {
                   refundedDzd: (discountModalEnrollment.refundedAmount || 0) + discountForm.refundDzd,
                 });
                 return (
-                  <div className="p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] space-y-1 t-small">
+                  <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1 t-small">
                     <div className="flex justify-between">
                       <span>{isAr ? 'المبلغ الصافي الجديد:' : isEn ? 'New Net Tuition:' : 'Net convenu :'}</span>
                       <b className="tabular-nums">{formatMoney(preview.agreedTuitionDzd)}</b>
                     </div>
                     <div className="flex justify-between">
                       <span>{isAr ? 'الرصيد المتبقي:' : isEn ? 'New Balance Due:' : 'Nouveau solde :'}</span>
-                      <b className="tabular-nums text-[var(--brand-text,#BF431F)]">{formatMoney(preview.balanceDueDzd)}</b>
+                      <b className="tabular-nums text-[var(--brand-text)]">{formatMoney(preview.balanceDueDzd)}</b>
                     </div>
                   </div>
                 );
@@ -1608,10 +1608,10 @@ export const EducationFinanceView: React.FC = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {t('edu_btn_enrollment_contract')}
                 </h2>
                 <button
@@ -1622,7 +1622,7 @@ export const EducationFinanceView: React.FC = () => {
                   <X size={16} />
                 </button>
               </div>
-              <pre className="p-4 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] text-xs whitespace-pre-wrap font-sans leading-relaxed text-black dark:text-white">
+              <pre className="p-4 rounded-xl bg-[var(--panel)] text-xs whitespace-pre-wrap font-sans leading-relaxed text-[var(--ink)]">
                 {contractText}
               </pre>
               <LabelInput

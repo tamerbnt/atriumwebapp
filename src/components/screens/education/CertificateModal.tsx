@@ -203,11 +203,11 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:shadow-none"
+        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden print:max-h-none print:shadow-none"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[#F3EDE7] dark:bg-[#22201E] print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)] print:hidden">
           <div className="flex items-center gap-2.5">
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {t(activeCert ? 'edu_cert_modal_title_view' : 'edu_cert_modal_title')}
             </h2>
             {activeCert && (
@@ -306,7 +306,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -448,16 +448,16 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 </div>
               )}
 
-              <div className="absolute end-4 bottom-4 opacity-5 pointer-events-none text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <div className="absolute end-4 bottom-4 opacity-5 pointer-events-none text-[var(--brand-text)]">
                 <GraduationCap size={240} />
               </div>
 
               <div className="text-center space-y-4 relative z-10">
-                <div className="inline-flex items-center justify-center p-3 rounded-full bg-[#FCEEE8] text-[var(--brand-text,#BF431F)] mb-1">
+                <div className="inline-flex items-center justify-center p-3 rounded-full bg-[#FCEEE8] text-[var(--brand-text)] mb-1">
                   <ShieldCheck size={36} />
                 </div>
 
-                <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] rtl:normal-case rtl:tracking-normal">
+                <div className="t-small font-semibold text-[var(--brand-text)] rtl:normal-case rtl:tracking-normal">
                   {defaultOrgName}
                 </div>
 
@@ -470,7 +470,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 </p>
 
                 <div className="py-2">
-                  <div className="t-kpi-m uppercase text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] border-b-2 border-[#d4522f]/30 inline-block px-8 pb-1 tabular-nums">
+                  <div className="t-kpi-m uppercase text-[var(--brand-text)] border-b-2 border-[var(--pri)]/30 inline-block px-8 pb-1 tabular-nums">
                     {activeCert.studentName}
                   </div>
                 </div>
@@ -484,7 +484,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 </div>
 
                 {activeCert.honors && (
-                  <div className="inline-block t-small font-semibold px-3 py-1 rounded-full bg-[#FCEEE8] text-[var(--brand-text,#BF431F)]">
+                  <div className="inline-block t-small font-semibold px-3 py-1 rounded-full bg-[#FCEEE8] text-[var(--brand-text)]">
                     {activeCert.honors} · {t('edu_cert_final_score')} {activeCert.averageGradeScore}%
                   </div>
                 )}
@@ -495,7 +495,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                   </div>
                 )}
 
-                <div className="pt-8 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end border-t border-[#d4522f]/20 mt-8 text-start">
+                <div className="pt-8 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end border-t border-[var(--pri)]/20 mt-8 text-start">
                   <div>
                     <div className="t-small font-semibold text-black">
                       {activeCert.signatoryName}

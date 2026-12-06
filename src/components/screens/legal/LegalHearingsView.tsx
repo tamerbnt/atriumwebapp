@@ -352,20 +352,20 @@ export const LegalHearingsView: React.FC<any> = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
             >
               <Calendar size={18} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="t-small font-semibold text-black dark:text-white truncate">
+                <span className="t-small font-semibold text-[var(--ink)] truncate">
                   {h.hearingDate} {h.hearingTime ? `à ${h.hearingTime}` : ''}
                 </span>
                 {pinnedIds.has(h.id) && (
                   <span className="t-small text-amber-500 font-semibold shrink-0">★ VIP</span>
                 )}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5 truncate">
+              <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5 truncate">
                 {h.courtRoom || "Salle d'Audience"} · {h.chamber || 'Chambre'}
               </div>
             </div>
@@ -379,8 +379,8 @@ export const LegalHearingsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (h) => (
           <div className="t-cap min-w-0">
-            <div className="font-semibold text-black dark:text-white truncate">{h.courtName}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5 truncate">
+            <div className="font-semibold text-[var(--ink)] truncate">{h.courtName}</div>
+            <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5 truncate">
               {h.benchJudge || 'Président de Chambre'}
             </div>
           </div>
@@ -392,8 +392,8 @@ export const LegalHearingsView: React.FC<any> = () => {
         width: '2.4*',
         renderCell: (h) => (
           <div className="t-cap min-w-0">
-            <div className="font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] truncate">{h.matterNumber}</div>
-            <div className="text-black/70 dark:text-white/75 truncate t-cap mt-0.5">
+            <div className="font-semibold tabular-nums text-[var(--brand-text)] truncate">{h.matterNumber}</div>
+            <div className="text-[var(--atr-ink-2)] truncate t-cap mt-0.5">
               {isAr && h.matterTitleAr ? h.matterTitleAr : h.matterTitle}
             </div>
           </div>
@@ -407,8 +407,8 @@ export const LegalHearingsView: React.FC<any> = () => {
         renderCell: (h) => {
           const br = resolveRecordBranch(h, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{br.name}</span>
             </span>
           );
@@ -432,7 +432,7 @@ export const LegalHearingsView: React.FC<any> = () => {
                 {isDone ? (isAr ? 'تمت' : 'Plaidée') : isAr ? 'مبرمجة' : 'Fixée'}
               </span>
               {h.postponementCode && (
-                <span className="t-small tabular-nums font-semibold text-black/55 dark:text-white/55 text-center">
+                <span className="t-small tabular-nums font-semibold text-[var(--muted)] text-center">
                   Code: {h.postponementCode}
                 </span>
               )}
@@ -537,7 +537,7 @@ export const LegalHearingsView: React.FC<any> = () => {
       {
         id: 'plead',
         label: isAr ? 'تمت المرافعة' : 'Déclarer Plaidée',
-        icon: <Gavel className="w-3.5 h-3.5 text-[#096b40]" />,
+        icon: <Gavel className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
         onClick: () => {
           updateHearing({
             ...h,
@@ -950,19 +950,19 @@ export const LegalHearingsView: React.FC<any> = () => {
                   key={date}
                   data-sq="card"
                   data-sq-border="none"
-                  className="bg-[#F3EDE7] dark:bg-[#191716] p-3 space-y-3"
+                  className="bg-[var(--pod)] p-3 space-y-3"
                 >
                   <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)] flex-wrap gap-2">
                     <div className="flex items-center gap-2">
-                      <Calendar size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                      <h3 className="t-label font-semibold text-black dark:text-white">
+                      <Calendar size={18} className="text-[var(--brand-text)]" />
+                      <h3 className="t-label font-semibold text-[var(--ink)]">
                         {isAr ? `جلسة يوم ${date}` : `Audience du ${date}`}
                       </h3>
-                      <span className="t-small bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold px-2 py-1 rounded-full">
+                      <span className="t-small bg-[var(--pri)]/15 text-[var(--brand-text)] font-semibold px-2 py-1 rounded-full">
                         {dateHearings.length} {isAr ? 'قضايا' : 'dossiers'}
                       </span>
                     </div>
-                    <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                    <span className="t-cap text-[var(--muted)] tabular-nums">
                       {dateHearings[0]?.courtName}
                     </span>
                   </div>
@@ -981,15 +981,15 @@ export const LegalHearingsView: React.FC<any> = () => {
                           }}
                           className={`w-full text-left rtl:text-right p-4 transition-colors cursor-pointer flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                             activeHearing?.id === h.id
-                              ? 'bg-[#FCEEE8] dark:bg-[#2B2825] ring-2 ring-[#d4522f]/60'
-                              : 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523]'
+                              ? 'bg-[var(--atr-hl)] ring-2 ring-[var(--pri)]/60'
+                              : 'bg-[var(--card)] hover:bg-[var(--hover)]'
                           }`}
                         >
                           <div className="flex items-start gap-3 min-w-0">
                             <div
                               data-sq="tile"
                               data-sq-border="none"
-                              className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold flex items-center justify-center shrink-0"
+                              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold flex items-center justify-center shrink-0"
                             >
                             <span className="t-small tabular-nums font-semibold">
                               {h.hearingTime || '09:00'}
@@ -997,29 +997,29 @@ export const LegalHearingsView: React.FC<any> = () => {
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums shrink-0">
+                              <span className="font-semibold t-small text-[var(--brand-text)] tabular-nums shrink-0">
                                 {h.matterNumber}
                               </span>
-                              <span className="text-black/55 dark:text-white/55">·</span>
-                              <span className="t-small font-semibold text-black dark:text-white truncate">
+                              <span className="text-[var(--muted)]">·</span>
+                              <span className="t-small font-semibold text-[var(--ink)] truncate">
                                 {isAr && h.matterTitleAr ? h.matterTitleAr : h.matterTitle}
                               </span>
                             </div>
-                            <div className="t-cap text-black/55 dark:text-white/55 mt-0.5 flex items-center gap-2 flex-wrap">
+                            <div className="t-cap text-[var(--muted)] mt-0.5 flex items-center gap-2 flex-wrap">
                               <span>{h.courtRoom}</span>
                               <span>·</span>
                               <span>{h.chamber}</span>
                               <span>·</span>
-                              <span className="font-medium text-black/70 dark:text-white/75">
+                              <span className="font-medium text-[var(--atr-ink-2)]">
                                 {h.benchJudge}
                               </span>
                               <span>·</span>
                               <span className="inline-flex items-center gap-1">
-                                <MapPin size={10} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                                <MapPin size={10} className="text-[var(--brand-text)]" />
                                 {resolveRecordBranch(h, branchesById, currentBranch, language).name}
                               </span>
                             </div>
-                            <div className="t-small text-black/70 dark:text-white/75 mt-1 font-medium">
+                            <div className="t-small text-[var(--atr-ink-2)] mt-1 font-medium">
                               {isAr ? 'الهدف: ' : 'Démarche : '}
                               {h.purpose}
                             </div>
@@ -1028,7 +1028,7 @@ export const LegalHearingsView: React.FC<any> = () => {
 
                           <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                             {h.postponementCode && (
-                              <span className="t-small tabular-nums font-semibold px-2 py-1 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
+                              <span className="t-small tabular-nums font-semibold px-2 py-1 rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)]">
                                 {h.postponementCode}
                               </span>
                             )}
@@ -1176,10 +1176,10 @@ export const LegalHearingsView: React.FC<any> = () => {
         }
         statusClassName={
           activeHearing?.isCompleted
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeHearing?.status === 'Postponed'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'audience', label: isAr ? 'الجلسة' : 'Audience' },
@@ -1459,12 +1459,12 @@ export const LegalHearingsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5"
+          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2">
-              <Gavel size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <Gavel size={20} className="text-[var(--brand-text)]" />
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr
                   ? 'برمجة جلسة جديدة برول المحكمة'
                   : 'Inscrire une Audience Judiciaire'}
@@ -1475,7 +1475,7 @@ export const LegalHearingsView: React.FC<any> = () => {
               data-no-liquid="true"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsNewHearingModalOpen(false)}
-              className="p-2 rounded-full hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-black/55 dark:text-white/55 cursor-pointer"
+              className="p-2 rounded-full hover:bg-[var(--hover)] text-[var(--muted)] cursor-pointer"
             >
               <X size={18} />
             </button>

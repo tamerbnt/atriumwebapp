@@ -124,18 +124,18 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 			ariaLabel="Dossier Biologique & Imagerie Médicale"
 		>
 			{patient && (
-				<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[88vh] overflow-hidden">
-<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[#F3EDE7] dark:bg-[#22201E]">
+				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[88vh] overflow-hidden">
+<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--pod)]">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Microscope size={20} /></div>
 <div className="flex items-center gap-2">
-<h2 className="t-card font-semibold text-black dark:text-white">Dossier Biologique & Imagerie Médicale</h2>
-<span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-200 dark:bg-neutral-700 text-black/70 dark:text-white/75">{patient.fullName}</span>
+<h2 className="t-card font-semibold text-[var(--ink)]">Dossier Biologique & Imagerie Médicale</h2>
+<span className="t-cap tabular-nums px-2 py-1 rounded-full bg-neutral-200 dark:bg-neutral-700 text-[var(--atr-ink-2)]">{patient.fullName}</span>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#F3EDE7] dark:hover:bg-[#2B2825] cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"><X size={18} /></button>
 </div>
-<div className="px-6 pt-2 bg-white dark:bg-[#262422]">
+<div className="px-6 pt-2 bg-[var(--atr-pop)]">
 <BeadTabs
   variant="compact"
   value={activeTab}
@@ -155,11 +155,11 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
   skeleton={<VerticalTabSkeleton preset={activeTab === "create" ? "form_cards" : "collection_table"} />}
 >
 {displayTab === "list" ? patientLabs.length > 0 ? /* @__PURE__ */ <div className="space-y-4">
-{patientLabs.map((lab: any) => /* @__PURE__ */ <div key={lab.id} data-sq="card" data-sq-border="solid" className="p-5 bg-[#F3EDE7] dark:bg-[#191716] space-y-3">
+{patientLabs.map((lab: any) => /* @__PURE__ */ <div key={lab.id} data-sq="card" data-sq-border="solid" className="p-5 bg-[var(--pod)] space-y-3">
 <div className="flex items-center justify-between">
 <div className="flex items-center gap-2">
-<span className="font-semibold t-small text-black dark:text-white">{lab.testCategory}</span>
-<span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+<span className="font-semibold t-small text-[var(--ink)]">{lab.testCategory}</span>
+<span className="t-cap text-[var(--muted)] tabular-nums">
 {"· "}
 {lab.date}
 </span>
@@ -170,10 +170,10 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 </div>
 <span className="t-small font-semibold tabular-nums px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">{lab.status}</span>
 </div>
-<div data-sq="table" data-sq-border="solid" className="bg-white dark:bg-[#22201E] overflow-hidden">
+<div data-sq="table" data-sq-border="solid" className="bg-[var(--card)] overflow-hidden">
 <table className="w-full t-cap text-left">
 <thead>
-<tr className="bg-neutral-50 dark:bg-neutral-750 t-cap tabular-nums text-black/55 dark:text-white/55 border-b border-[var(--atr-divider)]">
+<tr className="bg-neutral-50 dark:bg-neutral-750 t-cap tabular-nums text-[var(--muted)] border-b border-[var(--atr-divider)]">
 <th className="py-2 px-3">Paramètre</th>
 <th className="py-2 px-3">Valeur Mesurée</th>
 <th className="py-2 px-3">Intervalle Normal</th>
@@ -182,13 +182,13 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 </thead>
 <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
 {lab.parameters.map((param: any, i: number) => /* @__PURE__ */ <tr key={i} className="hover:bg-neutral-50/50">
-<td className="py-2 px-3 font-sans font-semibold text-black dark:text-white">{param.name}</td>
-<td className="py-2 px-3 font-semibold text-black dark:text-white">
+<td className="py-2 px-3 font-sans font-semibold text-[var(--ink)]">{param.name}</td>
+<td className="py-2 px-3 font-semibold text-[var(--ink)]">
 {param.value}
 {" "}
-<span className="t-cap text-black/55 dark:text-white/55 font-normal">{param.unit}</span>
+<span className="t-cap text-[var(--muted)] font-normal">{param.unit}</span>
 </td>
-<td className="py-2 px-3 text-black/55 dark:text-white/55 t-cap">
+<td className="py-2 px-3 text-[var(--muted)] t-cap">
 {param.min}
 {" – "}
 {param.max}
@@ -202,7 +202,7 @@ export const MedicalLabViewerModal: React.FC<MedicalLabViewerModalProps> = ({ is
 </tbody>
 </table>
 </div>
-<div className="t-cap text-black/70 dark:text-white/75 italic pt-1">
+<div className="t-cap text-[var(--atr-ink-2)] italic pt-1">
 <strong>{"Conclusion Médicale: "}</strong>
 {lab.clinicalConclusion}
 </div>
@@ -230,7 +230,7 @@ Rapport d'Imagerie (
   />
 </KineticEmptyStateMotion> : /* @__PURE__ */ <form onSubmit={handleCreateLab} className="space-y-4">
 <div>
-<label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">Type de Bilan</label>
+<label className="block t-cap font-medium text-[var(--muted)] mb-1.5">Type de Bilan</label>
 <LiveSegmentedControl size="sm" fullWidth value={testCategory} onChange={setTestCategory} options={[
 									{ value: "Biochimie Sanguine", label: "Biochimie" },
 									{ value: "Hématologie (NFS)", label: "Hématologie NFS" },
@@ -242,8 +242,8 @@ Rapport d'Imagerie (
 									value: p.id,
 									label: p.fullName
 								}))} />
-<div data-sq="card" data-sq-border="solid" className="p-4 bg-[#F3EDE7] dark:bg-[#191716] space-y-3">
-<span className="t-small font-semibold text-black/70 dark:text-white/75 block">Valeurs Biologiques Mesurées</span>
+<div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--pod)] space-y-3">
+<span className="t-small font-semibold text-[var(--atr-ink-2)] block">Valeurs Biologiques Mesurées</span>
 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 <LabelInput field="glycemieVal" width="100%" height={40} corner={12} label="Glycémie (0.7-1.1 g/L)" value={glycemieVal} onChange={setGlycemieVal} />
 <LabelInput field="creatinineVal" width="100%" height={40} corner={12} label="Créatinine (7-12 mg/L)" value={creatinineVal} onChange={setCreatinineVal} />

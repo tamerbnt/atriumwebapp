@@ -62,7 +62,7 @@ export const LegalClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'conflict_check',
         label: 'Contrôle Conflit',
-        icon: <ShieldCheck className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <ShieldCheck className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client, upsertClient) => {
           const cur = String(client.meta?.conflict_check_status || 'clear');
           const next = cur === 'clear' ? 'flagged' : 'clear';
@@ -159,7 +159,7 @@ export const LegalClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
                   <Gavel className="w-4 h-4" />
                   Aucune affaire contentieuse liée pour ce mandant.
                 </div>

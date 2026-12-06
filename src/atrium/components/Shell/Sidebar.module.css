@@ -170,7 +170,7 @@
   font-size: 26px;
   line-height: 1;
   letter-spacing: 0.14em;
-  color: #ffffff;
+  color: var(--atr-side-ink, var(--rail-ict));
   white-space: nowrap;
   user-select: none;
   opacity: clamp(0, (var(--open) - 0.34) * 2.5, 1);
@@ -461,8 +461,8 @@
   font-weight: 600;
   line-height: 15px;
   font-variant-numeric: tabular-nums;
-  background: #F5B83D;
-  color: #1A1715;
+  background: var(--sb-badge-bg, #F5B83D);
+  color: var(--sb-badge-fg, #1A1715);
   opacity: clamp(0, (var(--open) - 0.5) * 2.4, 1);
 }
 

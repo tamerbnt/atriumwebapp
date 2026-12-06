@@ -417,7 +417,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
       {
         id: 'delete',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => handleDelete(s),
       },
     ],
@@ -569,19 +569,19 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0"
+                className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
               >
                 <Package size={18} />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="t-small font-semibold text-black dark:text-white truncate">
+                  <span className="t-small font-semibold text-[var(--ink)] truncate">
                     {s.recipientName}
                   </span>
                   {isPinned && <span className="t-small text-amber-500 font-semibold">VIP</span>}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5 t-cap text-black/55 dark:text-white/55 tabular-nums">
-                  <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{s.trackingCode}</span>
+                <div className="flex items-center gap-2 mt-0.5 t-cap text-[var(--muted)] tabular-nums">
+                  <span className="font-semibold text-[var(--brand-text)]">{s.trackingCode}</span>
                   <span>·</span>
                   <span>{s.destinationWilaya.split('-')[0].trim()}</span>
                 </div>
@@ -596,10 +596,10 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (s) => (
           <div className="min-w-0">
-            <div className="t-small font-semibold text-black dark:text-white truncate">
+            <div className="t-small font-semibold text-[var(--ink)] truncate">
               {s.destinationAddress}
             </div>
-            <div className="t-cap tabular-nums text-black/55 dark:text-white/55 mt-0.5">
+            <div className="t-cap tabular-nums text-[var(--muted)] mt-0.5">
               {s.recipientPhone}
             </div>
           </div>
@@ -613,8 +613,8 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         renderCell: (s) => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-2 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -627,10 +627,10 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (s) => (
           <div>
-            <span className="t-small tabular-nums font-semibold text-black dark:text-white">
+            <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
               {formatMoney(s.codAmountDzd)}
             </span>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               + {formatMoney(s.shippingFeeDzd)} frais
             </div>
           </div>
@@ -650,7 +650,7 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
                   : isOut
                   ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
-                  : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75'
+                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
               }`}
             >
               <span
@@ -982,10 +982,10 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
         }
         statusClassName={
           activeShipment?.status === 'Delivered'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeShipment?.status === 'OutForDelivery'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'fiche', label: isAr ? 'بيانات الطرد' : 'Bordereau' },
@@ -1219,9 +1219,9 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+              className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
             >
-              <h3 className="font-semibold t-label text-black dark:text-white">
+              <h3 className="font-semibold t-label text-[var(--ink)]">
                 {isAr
                   ? `تحديث حالة ${batch.selectedItems.length} شحنات`
                   : `Mettre à jour ${batch.selectedItems.length} colis`}

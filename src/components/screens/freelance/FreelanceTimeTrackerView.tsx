@@ -576,7 +576,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
               onClick: () => setLogToDelete(entry),
             },
           ]
@@ -594,7 +594,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         minWidth: '110px',
         sortable: true,
         renderCell: (entry) => (
-          <span className="t-cap text-black/65 dark:text-white/65 tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             {entry.date}
           </span>
         ),
@@ -607,10 +607,10 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         sortable: true,
         renderCell: (entry) => (
           <div className="min-w-0">
-            <span className="font-semibold t-label text-black dark:text-white block truncate">
+            <span className="font-semibold t-label text-[var(--ink)] block truncate">
               {entry.clientName}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 truncate block">
+            <span className="t-cap text-[var(--muted)] truncate block">
               {entry.projectTitle}
             </span>
           </div>
@@ -625,8 +625,8 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         renderCell: (entry) => {
           const bInfo = resolveRecordBranch(entry, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -640,7 +640,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         renderCell: (entry) => (
           <div className="min-w-0 max-w-xs">
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="t-small font-medium text-black dark:text-white truncate">
+              <span className="t-small font-medium text-[var(--ink)] truncate">
                 {entry.taskDescription}
               </span>
               {entry.splitGroupId && (
@@ -650,7 +650,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
               )}
             </div>
             {entry.deliverableTitle && (
-              <span className="t-cap text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] truncate block mt-0.5">
+              <span className="t-cap text-[var(--brand-text)] truncate block mt-0.5">
                 {t('free_time_milestone_prefix', language)}: {entry.deliverableTitle}
               </span>
             )}
@@ -664,7 +664,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         minWidth: '100px',
         sortable: true,
         renderCell: (entry) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatDuration(entry.durationSeconds)}
           </span>
         ),
@@ -676,7 +676,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         minWidth: '105px',
         sortable: true,
         renderCell: (entry) => (
-          <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
+          <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
             {formatCurrencyAmount(entry.rateAtMoment, entry.currency)}/h
           </span>
         ),
@@ -705,7 +705,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             );
           }
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold bg-[#EFE9E2] dark:bg-[#2B2825] text-black/55 dark:text-white/55">
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--muted)]">
               {t('free_time_non_billable', language)}
             </span>
           );
@@ -877,9 +877,9 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-6 sm:p-8 bg-[#191716] dark:bg-[#131211] text-white [--sq-stroke:var(--sq-stroke-obsidian)] relative overflow-hidden"
+            className="p-6 sm:p-8 bg-[var(--hero)] text-[var(--hero-t)] [--sq-stroke:var(--sq-stroke-obsidian)] relative overflow-hidden"
           >
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#d4522f]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--pri)]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center lg:text-left">
             <div className="flex items-center justify-center lg:justify-start gap-2 t-small font-semibold text-white/75">
@@ -944,7 +944,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                 data-sq="ctl"
                 data-sq-border="none"
                 onClick={handleStartFocusTimer}
-                className="h-14 px-8 bg-[var(--brand-fill,#C9461F)] text-white t-label font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
+                className="h-14 px-8 bg-[var(--pri)] text-[var(--on-pri)] t-label font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
               >
                 <Play size={18} className="fill-current" />
                 <span>{t('free_time_timer_start', language)}</span>
@@ -1141,7 +1141,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
                 data-sq="ctl"
                 data-sq-border="none"
                 onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
-                className="h-10 px-4 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                className="h-10 px-4 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer shrink-0"
               >
                 <FileText size={13} />
                 <span>
@@ -1165,10 +1165,10 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="flex items-center justify-between p-3 px-4 bg-[#191716] text-white"
+              className="flex items-center justify-between p-3 px-4 bg-[var(--hero)] text-[var(--hero-t)]"
             >
               <div className="flex items-center gap-3 t-small font-semibold">
-                <span className="px-2 py-1 rounded-full bg-[var(--brand-fill,#C9461F)] text-white font-semibold t-small">
+                <span className="px-2 py-1 rounded-full bg-[var(--pri)] text-[var(--on-pri)] font-semibold t-small">
                   {selectedLogIds.size}
                 </span>
                 <span>
@@ -1325,10 +1325,10 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         }
         statusClassName={
           activeLog?.isInvoiced
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeLog?.isBillable
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'session', label: isAr ? 'الجلسة' : isFr ? 'Session' : 'Session' },
@@ -1498,16 +1498,16 @@ export const FreelanceTimeTrackerView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('free_time_modal_manual_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsManualModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -1613,9 +1613,9 @@ export const FreelanceTimeTrackerView: React.FC = () => {
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]"
+              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
             >
-              <span className="font-medium text-black/75 dark:text-white/80">
+              <span className="font-medium text-[var(--atr-ink-2)]">
                 {t('free_time_billable', language)}
               </span>
               <LiveSwitch
@@ -1651,16 +1651,16 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_time_edit_modal_title', language)}
               </h3>
               <button
                 type="button"
                 onClick={() => setLogToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />
@@ -1725,9 +1725,9 @@ export const FreelanceTimeTrackerView: React.FC = () => {
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="flex items-center justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]"
+                className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
               >
-                <span className="font-medium text-black/75 dark:text-white/80">
+                <span className="font-medium text-[var(--atr-ink-2)]">
                   {t('free_time_billable', language)}
                 </span>
                 <LiveSwitch
@@ -1765,7 +1765,7 @@ export const FreelanceTimeTrackerView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <div
@@ -1775,11 +1775,11 @@ export const FreelanceTimeTrackerView: React.FC = () => {
               >
                 <AlertTriangle size={20} />
               </div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_time_delete_modal_title', language)}
               </h3>
             </div>
-            <p className="t-cap text-black/70 dark:text-white/75 leading-relaxed">
+            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
               {t('free_time_delete_modal_confirm', language)} "{retainedLogToDelete.taskDescription}" (
               {retainedLogToDelete.projectTitle})?
             </p>

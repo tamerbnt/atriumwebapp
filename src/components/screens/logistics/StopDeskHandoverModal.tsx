@@ -136,21 +136,21 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 			ariaLabel={isAr ? 'تسليم الطرد للزبون بالمكتب (Stop-Desk)' : 'Remise Colis au Guichet Stop-Desk'}
 		>
 			{shipment && (
-				<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col">
+				<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col">
 					<div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
 						<div className="flex items-center gap-2">
 							<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-semibold"><KeyRound size={22} /></div>
 							<div>
-								<h3 className="font-semibold t-card text-black dark:text-white">
+								<h3 className="font-semibold t-card text-[var(--ink)]">
 									{isAr ? 'تسليم الطرد للزبون بالمكتب (Stop-Desk)' : 'Remise Colis au Guichet Stop-Desk'}
 								</h3>
-								<p className="t-cap text-black/55 dark:text-white/55">
+								<p className="t-cap text-[var(--muted)]">
 									{'AWB: '}
-									<span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{shipment.trackingCode}</span>
+									<span className="tabular-nums font-semibold text-[var(--brand-text)]">{shipment.trackingCode}</span>
 								</p>
 							</div>
 						</div>
-						<button type="button" aria-label={isAr ? 'إغلاق' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={18} /></button>
+						<button type="button" aria-label={isAr ? 'إغلاق' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
 					</div>
 					<div data-sq="card" data-sq-border="none" className="p-4 bg-amber-50 dark:bg-amber-950/30 flex items-center justify-between">
 						<div className="flex items-center gap-2">
@@ -161,17 +161,17 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 							</div>
 						</div>
 						<div className="text-right">
-							<span className="t-cap text-black/55 dark:text-white/55 block">{isAr ? 'الوزن الإجمالي' : 'Poids Colis'}</span>
-							<span className="t-label font-semibold tabular-nums text-black dark:text-white">
+							<span className="t-cap text-[var(--muted)] block">{isAr ? 'الوزن الإجمالي' : 'Poids Colis'}</span>
+							<span className="t-label font-semibold tabular-nums text-[var(--ink)]">
 								{shipment.weightKg}
 								{' kg'}
 							</span>
 						</div>
 					</div>
 					<form onSubmit={handleSubmit} className="overflow-y-auto flex-1 space-y-4 pr-1">
-						<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-1">
-							<div className="t-label font-semibold text-black dark:text-white">{shipment.recipientName}</div>
-							<div className="t-cap text-black/55 dark:text-white/55">
+						<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-1">
+							<div className="t-label font-semibold text-[var(--ink)]">{shipment.recipientName}</div>
+							<div className="t-cap text-[var(--muted)]">
 								{shipment.recipientPhone}
 								{' • '}
 								{shipment.destinationWilaya}
@@ -190,7 +190,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 								error={otpError || undefined}
 								required={!isLockedOut}
 							/>
-							<div className="flex items-center justify-between t-cap text-black/55 dark:text-white/55">
+							<div className="flex items-center justify-between t-cap text-[var(--muted)]">
 								<span>
 									{isAr
 										? `الحد الأقصى: ${STOP_DESK_MAX_OTP_ATTEMPTS} محاولات`
@@ -200,7 +200,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 									<button
 										type="button"
 										onClick={() => setShowManagerUnlock((v) => !v)}
-										className="text-[var(--brand-text,#BF431F)] hover:underline font-medium"
+										className="text-[var(--brand-text)] hover:underline font-medium"
 									>
 										{isAr ? 'تفويض المشرف' : 'Autorisation Superviseur'}
 									</button>
@@ -251,7 +251,7 @@ export const StopDeskHandoverModal: React.FC<StopDeskHandoverModalProps> = ({ is
 							</div>
 						)}
 
-						<div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[#191716] text-white space-y-2">
+						<div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[var(--hero)] text-[var(--hero-t)] space-y-2">
 							<div className="flex justify-between t-cap text-white/80">
 								<span>{isAr ? 'مبلغ السلعة COD' : 'Montant Colis (COD)'}</span>
 								<span className="tabular-nums">{formatMoney(shipment.codAmountDzd, language)}</span>

@@ -137,19 +137,19 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
       >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
               >
                 <HardHat size={20} />
               </div>
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {initialData
                     ? (isAr ? 'تعديل بيانات الورشة' : 'Modifier le Chantier')
                     : (isAr ? 'فتح ورشة عمل جديدة (Chantier)' : 'Nouveau Chantier & Marché BTP')}
@@ -160,7 +160,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
             >
               <X size={18} />
             </button>
@@ -281,7 +281,7 @@ export const ContractorProjectModal: React.FC<ContractorProjectModalProps> = ({
           </div>
 
           <div>
-            <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
+            <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
               {isAr ? 'الحالة' : 'Statut Chantier'}
             </label>
             <LiveSegmentedControl

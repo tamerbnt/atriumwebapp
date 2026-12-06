@@ -110,3 +110,71 @@ for (const [name, v] of themes) {
       expect(ratio(c('atr-danger'), c('atr-card'))).toBeGreaterThanOrEqual(3));
   });
 }
+
+const paletteBlocks: Array<[string, Record<string, string>]> = [
+  ['default / light', block("[data-pal='default'],")],
+  ['default / dark', { ...block("[data-pal='default'],"), ...block("[data-theme='dark'] [data-pal='default']:not([data-theme='light'])") }],
+  ['calm / light', block("[data-pal='calm'],")],
+  ['calm / dark', { ...block("[data-pal='calm'],"), ...block("[data-theme='dark'] [data-pal='calm']:not([data-theme='light'])") }],
+  ['color / light', block("[data-pal='color'],")],
+  ['color / dark', { ...block("[data-pal='color'],"), ...block("[data-theme='dark'] [data-pal='color']:not([data-theme='light'])") }],
+  ['pro / light', block("[data-pal='pro'],")],
+  ['pro / dark', { ...block("[data-pal='pro'],"), ...block("[data-theme='dark'] [data-pal='pro']:not([data-theme='light'])") }],
+];
+
+for (const [palName, v] of paletteBlocks) {
+  const c = (key: string) => parse(v[key], v);
+  const appBg = c('app');
+  const panelBg = over(c('panel'), appBg);
+  const cardBg = over(c('card'), panelBg);
+  const chipBg = over(c('chip'), cardBg);
+  const tileBg = over(c('tile'), cardBg);
+  const heroBg = c('hero');
+  const railBg = c('rail');
+
+  describe(`palette contrast (${palName})`, () => {
+    const pairs: Array<[string, RGBA, RGBA, number]> = [
+      ['ink on app', c('ink'), appBg, 7],
+      ['ink on panel', c('ink'), panelBg, 7],
+      ['ink on card', c('ink'), cardBg, 7],
+      ['ink on chip', c('ink'), chipBg, 7],
+      ['ink on tile', c('ink'), tileBg, 7],
+      ['muted on app', c('muted'), appBg, 4.5],
+      ['muted on panel', c('muted'), panelBg, 4.5],
+      ['muted on card', c('muted'), cardBg, 4.5],
+      ['muted on chip', c('muted'), chipBg, 4.5],
+      ['brand-text on app', c('brand-text'), appBg, 4.5],
+      ['brand-text on panel', c('brand-text'), panelBg, 4.5],
+      ['brand-text on card', c('brand-text'), cardBg, 4.5],
+      ['on-pri on pri', c('on-pri'), c('pri'), 4.5],
+      ['on-pri on pri-h', c('on-pri'), c('pri-h'), 4.5],
+      ['hero-t on hero', c('hero-t'), heroBg, 4.5],
+      ['hero-b on hero', c('hero-b'), heroBg, 4.5],
+      ['hero-m on hero', c('hero-m'), heroBg, 4.5],
+      ['logo on hero', c('logo'), heroBg, 4.5],
+      ['rail-ict on rail', c('rail-ict'), railBg, 4.5],
+      ['rail-ic on rail', c('rail-ic'), railBg, 4.5],
+      ['ok-fg on ok-bg', c('ok-fg'), over(c('ok-bg'), cardBg), 4.5],
+      ['warn-fg on warn-bg', c('warn-fg'), over(c('warn-bg'), cardBg), 4.5],
+      ['danger-fg on danger-bg', c('danger-fg'), over(c('danger-bg'), cardBg), 4.5],
+      ['info-fg on info-bg', c('info-fg'), over(c('info-bg'), cardBg), 4.5],
+      ['on-danger on danger-solid', c('on-danger'), c('danger-solid'), 4.5],
+      ['sb-badge-fg on sb-badge-bg', c('sb-badge-fg'), c('sb-badge-bg'), 4.5],
+      ['badge-fg on badge-bg', c('badge-fg'), c('badge-bg'), 4.5],
+      ['tip-fg on tip-bg', c('tip-fg'), c('tip-bg'), 4.5],
+      ['ink on av-r1', c('ink'), over(c('av-r1'), cardBg), 4.5],
+      ['ink on av-r2', c('ink'), over(c('av-r2'), cardBg), 4.5],
+      ['ink on m1', c('ink'), over(c('m1'), cardBg), 4.5],
+      ['ink on m2', c('ink'), over(c('m2'), cardBg), 4.5],
+      ['ink on m3', c('ink'), over(c('m3'), cardBg), 4.5],
+      ['ink on m4', c('ink'), over(c('m4'), cardBg), 4.5],
+      ['atr-warn on card', c('atr-warn'), cardBg, 4.5],
+      ['atr-danger on card', c('atr-danger'), cardBg, 4.5],
+      ['atr-ok on card', c('atr-ok'), cardBg, 4.5],
+    ];
+
+    it.each(pairs)('%s ≥ %f', (_label, fg, bg, min) => {
+      expect(ratio(fg, bg)).toBeGreaterThanOrEqual(min);
+    });
+  });
+}

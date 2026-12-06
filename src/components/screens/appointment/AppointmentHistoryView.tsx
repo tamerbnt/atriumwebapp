@@ -284,10 +284,10 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (apt) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">
               {apt.clientName}
             </span>
-            <span className="t-small tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold block">
+            <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold block">
               {apt.date} · {apt.startTime} ({apt.durationMinutes}m)
             </span>
           </div>
@@ -299,10 +299,10 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (apt) => (
           <div className="min-w-0">
-            <span className="t-small font-semibold text-black dark:text-white truncate block">
+            <span className="t-small font-semibold text-[var(--ink)] truncate block">
               {apt.serviceName}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">
+            <span className="t-cap text-[var(--muted)] truncate block">
               {apt.staffName}
               {apt.colorFormula ? ` · 🧪 ${apt.colorFormula}` : ''}
             </span>
@@ -342,10 +342,10 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (apt) => (
           <div className="tabular-nums">
-            <span className="tabular-nums t-label font-semibold text-black dark:text-white block">
+            <span className="tabular-nums t-label font-semibold text-[var(--ink)] block">
               {formatMoney(apt.price)}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65 block">
+            <span className="t-cap text-[var(--muted)] block">
               {apt.paymentMethod || 'Non payé'}
             </span>
           </div>
@@ -356,7 +356,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         sortable: true,
         renderCell: (apt) => (
-          <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+          <span className="t-small font-medium text-[var(--ink)] truncate block">
             {resolveRecordBranch(apt, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -440,7 +440,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
       {
         id: 'print',
         label: isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer',
-        icon: <Printer className="w-3.5 h-3.5 text-[#096b40]" />,
+        icon: <Printer className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
         onClick: () => window.print(),
       },
     ],
@@ -653,8 +653,8 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
         statusLabel={receiptAppointment ? localizeStatus(receiptAppointment.status, language) : undefined}
         statusClassName={
           receiptAppointment?.status === 'Completed'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'التفاصيل' : isEn ? 'Overview' : 'Prestation & Soin' },

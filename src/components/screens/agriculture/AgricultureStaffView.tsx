@@ -21,10 +21,10 @@ export const AgricultureStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/70 dark:text-white/75 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--atr-ink-2)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.assignedParcelId && (
                 <>
@@ -62,7 +62,7 @@ export const AgricultureStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -102,7 +102,7 @@ export const AgricultureStaffView: React.FC = () => {
       header: isAr ? 'القطعة / الامتياز' : isEn ? 'Parcel Concession' : 'Parcelle / Concession',
       accessorKey: 'assignedParcelId',
       cell: (member) => (
-        <span className="t-small font-medium text-black dark:text-white">
+        <span className="t-small font-medium text-[var(--ink)]">
           {member.assignedParcelId || (isAr ? 'عام' : 'Exploitation globale')}
         </span>
       ),
@@ -112,7 +112,7 @@ export const AgricultureStaffView: React.FC = () => {
       header: isAr ? 'محطة الحلب' : isEn ? 'Milking Station' : 'Poste Salle de Traite',
       accessorKey: 'milkingParlorStation',
       cell: (member) => (
-        <span className="t-cap tabular-nums text-black dark:text-white">
+        <span className="t-cap tabular-nums text-[var(--ink)]">
           {member.milkingParlorStation || '—'}
         </span>
       ),
@@ -122,7 +122,7 @@ export const AgricultureStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

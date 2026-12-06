@@ -189,16 +189,16 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
       <form
         onSubmit={handleCreateSession}
         data-sq="card"
-        className="p-4 bg-white dark:bg-[#22201E] space-y-3 h-fit"
+        className="p-4 bg-[var(--card)] space-y-3 h-fit"
       >
         <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[var(--brand-text,#BF431F)]" />
-            <h3 className="t-label font-semibold text-black dark:text-white">
+            <Sparkles size={16} className="text-[var(--brand-text)]" />
+            <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'حجز مقصورة الحمام والسبا' : isEn ? 'Book Hammam / Spa Cabin' : 'Réserver Cabine Hammam'}
             </h3>
           </div>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-[#F3EDE7] dark:bg-[#2E2A27] text-black/80 dark:text-white/80">
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)]">
             {isAr ? `السعة: ${cabinCapacity}` : isEn ? `Cap: ${cabinCapacity}` : `Cap: ${cabinCapacity} pl.`}
           </span>
         </div>
@@ -215,7 +215,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
         />
 
         <div className="space-y-1">
-          <label className="t-small font-medium text-black/75 dark:text-white/80">
+          <label className="t-small font-medium text-[var(--atr-ink-2)]">
             {isAr ? 'فترة الاستقبال' : isEn ? 'Gender Session Block' : 'Créneau Femmes / Hommes / Privé'}
           </label>
           <LiveSegmentedControl
@@ -346,7 +346,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
         )}
 
         <div className="space-y-1.5">
-          <span className="t-small font-medium text-black/75 dark:text-white/80 block">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] block">
             {isAr ? 'الإضافات والعلاجات' : isEn ? 'Ritual Add-ons' : 'Options Rituel Hammam'}
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -359,8 +359,8 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                   onClick={() => handleToggleAddon(addon.id)}
                   className={`px-2.5 py-1.5 rounded-lg t-cap font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#d4522f] text-white'
-                      : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-black/75 dark:text-white/80'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                      : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   }`}
                 >
                   {addon.label} (+{formatMoney(addon.priceDzd)})
@@ -396,8 +396,8 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
 
         <div className="pt-2 flex items-center justify-between border-t border-[var(--atr-divider)]">
           <div className="t-small tabular-nums">
-            <span className="text-black/60 dark:text-white/65">{isEn ? 'Total:' : 'Total :'} </span>
-            <span className="font-semibold text-[var(--brand-text,#BF431F)]">
+            <span className="text-[var(--muted)]">{isEn ? 'Total:' : 'Total :'} </span>
+            <span className="font-semibold text-[var(--brand-text)]">
               {formatMoney(Math.max(0, Number(basePriceDzd || 0)) + addonsTotalDzd)}
             </span>
           </div>
@@ -407,11 +407,11 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
         </div>
       </form>
 
-      <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] space-y-4">
+      <div data-sq="card" className="p-4 bg-[var(--card)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
-            <Users size={16} className="text-[var(--brand-text,#BF431F)]" />
-            <h3 className="t-label font-semibold text-black dark:text-white">
+            <Users size={16} className="text-[var(--brand-text)]" />
+            <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'جلسات الحمام والسبا' : isEn ? 'Hammam & Spa Cabin Sessions' : 'Planning Cabines Hammam & Spa'}
             </h3>
           </div>
@@ -451,12 +451,12 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
             {filteredSessions.map((sess) => (
               <div
                 key={sess.id}
-                className="p-3 rounded-xl bg-[#FBF8F5] dark:bg-[#1A1816] border border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-3"
+                className="p-3 rounded-xl bg-[var(--panel)] border border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="t-label font-semibold text-black dark:text-white">{sess.clientName}</span>
-                    <span className="px-2 py-0.5 rounded-full t-cap font-semibold bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)]">
+                    <span className="t-label font-semibold text-[var(--ink)]">{sess.clientName}</span>
+                    <span className="px-2 py-0.5 rounded-full t-cap font-semibold bg-[var(--pri)]/10 text-[var(--brand-text)]">
                       {sess.cabinName}
                     </span>
                     <span className="px-2 py-0.5 rounded-full t-cap font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
@@ -466,11 +466,11 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                         ? isAr ? 'رجال' : isEn ? 'Men' : 'Hommes'
                         : isAr ? 'خاصة' : isEn ? 'Private' : 'Privé'}
                     </span>
-                    <span className="t-cap tabular-nums text-black/65 dark:text-white/65">
+                    <span className="t-cap tabular-nums text-[var(--muted)]">
                       {sess.bookedCount}/{sess.capacity} {isEn ? 'seats' : 'places'}
                     </span>
                   </div>
-                  <p className="t-cap tabular-nums text-black/65 dark:text-white/65">
+                  <p className="t-cap tabular-nums text-[var(--muted)]">
                     {sess.date} · {sess.startTime}–{sess.endTime}
                     {sess.attendantName ? ` · ${sess.attendantName}` : ''}
                     {sess.addons.length > 0 ? ` · ${sess.addons.join(', ')}` : ''}
@@ -478,10 +478,10 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)]">
+                  <span className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
                     {formatMoney(centimesToDzd(sess.priceCentimes))}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full t-cap font-semibold bg-black/5 dark:bg-white/10 text-black dark:text-white">
+                  <span className="px-2 py-0.5 rounded-full t-cap font-semibold bg-black/5 dark:bg-white/10 text-[var(--ink)]">
                     {renderStatusLabel(sess.status)}
                   </span>
                   {sess.status === 'Booked' && (

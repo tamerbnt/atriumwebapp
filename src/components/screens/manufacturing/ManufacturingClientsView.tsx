@@ -69,7 +69,7 @@ export const ManufacturingClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'lots_status',
         label: 'Lots Prêts',
-        icon: <PackageCheck className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <PackageCheck className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client) => {
           const ready = safeFinishedGoods.filter((f) => f.releaseStatus === 'Released').length;
           showToast({
@@ -114,7 +114,7 @@ export const ManufacturingClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2">
+                <div className="t-small text-[var(--muted)] py-2">
                   Aucun OF directement affecté. Nomenclatures actives : {safeBoms.length}.
                 </div>
               )}

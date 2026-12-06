@@ -153,8 +153,8 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Award size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Award size={18} className="text-[var(--brand-text)]" />
               <span>
                 {L(
                   'Operator Piece-Rate Earnings & Payroll Bridge',
@@ -163,7 +163,7 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
                 )}
               </span>
             </h3>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Conforming units logged at workstations flow into monthly payroll slips (Primes Rendement Atelier).',
                 'Les pièces conformes validées en atelier alimentent directement les bulletins de paie mensuels.',
@@ -192,31 +192,31 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Accrued Piece Earnings', 'Primes Accomplies (En Attente)', 'مستحقات معلقة')}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Accrued Piece Earnings', 'Primes Accomplies (En Attente)', 'مستحقات معلقة')}</span>
             <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{formatMoney(accruedTotalDzd, language)}</span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5">{accruedEntries.length} {L('entries', 'lignes', 'بنود')}</span>
+            <span className="t-cap text-[var(--muted)] block mt-0.5">{accruedEntries.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}</span>
             <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(postedTotalDzd, language)}</span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5">{postedEntries.length} {L('entries', 'lignes', 'بنود')}</span>
+            <span className="t-cap text-[var(--muted)] block mt-0.5">{postedEntries.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Payroll Integration', 'Synchronisation Paie', 'ربط الرواتب')}</span>
-            <span className="t-card font-semibold text-black dark:text-white">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Payroll Integration', 'Synchronisation Paie', 'ربط الرواتب')}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">
               {activeDraftRun
                 ? `${activeDraftRun.periodYear}-${String(activeDraftRun.periodMonth).padStart(2, '0')}`
                 : L('Ready', 'Prêt', 'جاهز')}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5">
+            <span className="t-cap text-[var(--muted)] block mt-0.5">
               {activeDraftRun ? L('Draft run attached', 'Brouillon de paie actif', 'مرتبط بمسودة الرواتب') : L('Attaches on next payroll run', 'Inclus à la prochaine paie', 'يرتبط بالدورة القادمة')}
             </span>
           </div>
         </div>
 
         {(pieceRateEntries || []).length === 0 ? (
-          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-black/55 dark:text-white/60 t-cap bg-[#FAF7F4]/60 dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-[var(--muted)] t-cap bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             {L(
               'No piece-rate earnings recorded yet. Declare output on Workstation 03 or record a manual entry above.',
               'Aucune prime à la pièce enregistrée. Déclarez un cycle sur le Poste 03 ou saisissez une ligne ci-dessus.',
@@ -224,9 +224,9 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
             )}
           </div>
         ) : (
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
             <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+              <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                 <tr>
                   <th className="py-2 px-3">{L('Operator', 'Opérateur', 'المشغل')}</th>
                   <th className="py-2 px-3">{L('Order Ref', 'N° OF', 'أمر التصنيع')}</th>
@@ -239,13 +239,13 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
               </thead>
               <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                 {(pieceRateEntries || []).map((entry) => (
-                  <tr key={entry.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                    <td className="py-2 px-3 font-semibold text-black dark:text-white">{entry.operatorName}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{entry.orderNumber}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{entry.periodMonth}</td>
-                    <td className="py-2 px-3 text-right font-medium text-black dark:text-white">{entry.goodUnits} u</td>
+                  <tr key={entry.id} className="hover:bg-[var(--hover)]">
+                    <td className="py-2 px-3 font-semibold text-[var(--ink)]">{entry.operatorName}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{entry.orderNumber}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{entry.periodMonth}</td>
+                    <td className="py-2 px-3 text-right font-medium text-[var(--ink)]">{entry.goodUnits} u</td>
                     <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(entry.ratePerPieceCentimes), language)}</td>
-                    <td className="py-2 px-3 text-right font-semibold text-black dark:text-white">
+                    <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">
                       {formatMoney(centimesToDzd(entry.grossAmountCentimes), language)}
                     </td>
                     <td className="py-2 px-3">
@@ -273,10 +273,10 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
       </div>
 
       <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">{L('Record Operator Piece Earnings', 'Enregistrer Prime à la Pièce', 'تسجيل مكافأة قطعة')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <h2 className="t-card font-semibold text-[var(--ink)]">{L('Record Operator Piece Earnings', 'Enregistrer Prime à la Pièce', 'تسجيل مكافأة قطعة')}</h2>
+            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>
@@ -310,9 +310,9 @@ export const ManufacturingPieceRatePanel: React.FC<ManufacturingPieceRatePanelPr
               <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
               <LabelInput type="text" label={L('Notes', 'Observations', 'ملاحظات')} value={notes} onChange={setNotes} placeholder="Poste 03 CNC..." />
             </div>
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between items-center tabular-nums">
-              <span className="text-black/60 dark:text-white/65">{L('Calculated Gross Bonus', 'Prime Brute Calculée', 'المكافأة الإجمالية')}</span>
-              <span className="t-label font-semibold text-[#BF431F] dark:text-[#FF8F63]">
+            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
+              <span className="text-[var(--muted)]">{L('Calculated Gross Bonus', 'Prime Brute Calculée', 'المكافأة الإجمالية')}</span>
+              <span className="t-label font-semibold text-[var(--brand-text)]">
                 {formatMoney(centimesToDzd(previewGrossCentimes), language)}
               </span>
             </div>

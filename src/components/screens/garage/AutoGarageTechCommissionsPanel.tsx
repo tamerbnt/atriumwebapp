@@ -169,8 +169,8 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Award size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Award size={18} className="text-[var(--brand-text)]" />
               <span>
                 {L(
                   'Mechanic Time Logs & Payroll Commissions',
@@ -179,7 +179,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
                 )}
               </span>
             </h3>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Tracked bay time and flat-rate commissions post directly to monthly workforce payroll slips.',
                 'Les temps chronométrés et primes sur barème s’intègrent directement dans les fiches de paie mensuelles.',
@@ -213,36 +213,36 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">
               {L('Pending Commissions', 'Commissions en Attente', 'عمولات معلقة')}
             </span>
             <span className="t-card font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               {formatMoney(pendingTotalDzd, language)}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5 tabular-nums">
+            <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {pendingCommissions.length} {L('entries', 'lignes', 'بنود')}
             </span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">
               {L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}
             </span>
             <span className="t-card font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatMoney(postedTotalDzd, language)}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5 tabular-nums">
+            <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {postedCommissions.length} {L('entries', 'lignes', 'بنود')}
             </span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">
               {L('Tracked Bay Sessions', 'Pointages Chrono Atelier', 'جلسات التوقيت المسجلة')}
             </span>
-            <span className="t-card font-semibold tabular-nums text-black dark:text-white">
+            <span className="t-card font-semibold tabular-nums text-[var(--ink)]">
               {timeLogs.length}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5 tabular-nums">
+            <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {activeDraftRun
                 ? `${L('Payroll Run', 'Paie', 'دورة الرواتب')}: ${activeDraftRun.periodYear}-${String(activeDraftRun.periodMonth).padStart(2, '0')}`
                 : L('Linked on next payroll run', 'Lié à la prochaine paie', 'يرتبط بالدورة القادمة')}
@@ -251,7 +251,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
         </div>
 
         {(garageTechCommissions || []).length === 0 ? (
-          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-black/55 dark:text-white/60 t-cap bg-[#FAF7F4]/60 dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-[var(--muted)] t-cap bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             {L(
               'No mechanic commissions recorded yet. Start a timer on a Repair Order or record a bonus.',
               'Aucune commission mécanicien enregistrée. Démarrez un chrono sur un OR ou saisissez une prime.',
@@ -259,9 +259,9 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
             )}
           </div>
         ) : (
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
             <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+              <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                 <tr>
                   <th className="py-2 px-3">{L('Technician', 'Technicien', 'التقني')}</th>
                   <th className="py-2 px-3">{L('RO #', 'N° OR', 'رقم الأمر')}</th>
@@ -274,13 +274,13 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
               </thead>
               <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                 {(garageTechCommissions || []).map((comm) => (
-                  <tr key={comm.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                    <td className="py-2 px-3 font-semibold text-black dark:text-white">{comm.technicianName}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{comm.orderNumber || '—'}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{comm.periodMonth}</td>
+                  <tr key={comm.id} className="hover:bg-[var(--hover)]">
+                    <td className="py-2 px-3 font-semibold text-[var(--ink)]">{comm.technicianName}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.orderNumber || '—'}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.periodMonth}</td>
                     <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(comm.laborBaseCentimes), language)}</td>
                     <td className="py-2 px-3 text-right">{(comm.commissionRateBps / 100).toFixed(2)}%</td>
-                    <td className="py-2 px-3 text-right font-semibold text-black dark:text-white">
+                    <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">
                       {formatMoney(comm.commissionAmountDzd, language)}
                     </td>
                     <td className="py-2 px-3">
@@ -310,7 +310,7 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
 
         {timeLogs.length > 0 && (
           <div className="space-y-2 pt-2">
-            <h4 className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center gap-1.5">
+            <h4 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-1.5">
               <Clock size={14} />
               <span>{L('Recent Workshop Time Clock Logs', 'Derniers Pointages Chronométrés', 'آخر تسجيلات التوقيت بالورشة')}</span>
             </h4>
@@ -320,16 +320,16 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
                   key={log.id}
                   data-sq="ctl-sm"
                   data-sq-border="solid"
-                  className="p-3 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] flex items-center justify-between gap-2 tabular-nums"
+                  className="p-3 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] flex items-center justify-between gap-2 tabular-nums"
                 >
                   <div className="min-w-0">
-                    <span className="font-semibold text-black dark:text-white block truncate">
+                    <span className="font-semibold text-[var(--ink)] block truncate">
                       {log.orderNumber} · {log.technicianName}
                     </span>
-                    <span className="text-black/55 dark:text-white/55 block truncate">{log.taskLabel}</span>
+                    <span className="text-[var(--muted)] block truncate">{log.taskLabel}</span>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="font-semibold text-black dark:text-white block">
+                    <span className="font-semibold text-[var(--ink)] block">
                       {log.status === 'running' ? L('Running', 'En cours', 'جاري') : `${log.durationMinutes} min`}
                     </span>
                     <span className="text-emerald-600 dark:text-emerald-400">
@@ -353,16 +353,16 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {L('Record Mechanic Commission', 'Enregistrer Commission Mécanicien', 'تسجيل عمولة ميكانيكي')}
             </h2>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="p-1 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+              className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -419,9 +419,9 @@ export const AutoGarageTechCommissionsPanel: React.FC<AutoGarageTechCommissionsP
               onChange={setPeriodMonth}
               required
             />
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between items-center tabular-nums">
-              <span className="text-black/60 dark:text-white/65">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
-              <span className="t-label font-semibold text-[#BF431F] dark:text-[#FF8F63]">
+            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
+              <span className="text-[var(--muted)]">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
+              <span className="t-label font-semibold text-[var(--brand-text)]">
                 {formatMoney(previewCommissionDzd, language)}
               </span>
             </div>

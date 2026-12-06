@@ -59,11 +59,11 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type DrawerTab = 'session' | 'client' | 'finances';
 
@@ -460,8 +460,8 @@ export const VenueTimelineView: React.FC = () => {
         sortable: true,
         renderCell: (b) => (
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white truncate">{b.purpose}</div>
-            <div className="t-cap text-black/55 dark:text-white/75 truncate">
+            <div className="font-semibold text-[var(--ink)] truncate">{b.purpose}</div>
+            <div className="t-cap text-[var(--muted)] truncate">
               {b.renterName} {b.renterCompany ? `(${b.renterCompany})` : ''}
             </div>
           </div>
@@ -476,8 +476,8 @@ export const VenueTimelineView: React.FC = () => {
         renderCell: (b) => {
           const bInfo = resolveRecordBranch(b, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -490,7 +490,7 @@ export const VenueTimelineView: React.FC = () => {
         minWidth: '140px',
         sortable: true,
         renderCell: (b) => (
-          <span className="t-small font-semibold text-black dark:text-white truncate block">
+          <span className="t-small font-semibold text-[var(--ink)] truncate block">
             {b.unitName}
           </span>
         ),
@@ -502,7 +502,7 @@ export const VenueTimelineView: React.FC = () => {
         minWidth: '160px',
         sortable: true,
         renderCell: (b) => (
-          <div className="t-cap tabular-nums text-black dark:text-white">
+          <div className="t-cap tabular-nums text-[var(--ink)]">
             {b.startDateTime.replace('T', ' ').slice(0, 16)} ({b.durationHours}h)
           </div>
         ),
@@ -514,7 +514,7 @@ export const VenueTimelineView: React.FC = () => {
         minWidth: '120px',
         sortable: true,
         renderCell: (b) => (
-          <span className="font-semibold tabular-nums t-small text-black dark:text-white">
+          <span className="font-semibold tabular-nums t-small text-[var(--ink)]">
             {formatCurrencyAmount(b.totalAmount, b.currency)}
           </span>
         ),
@@ -530,7 +530,7 @@ export const VenueTimelineView: React.FC = () => {
           <div
             data-sq="ctl"
             data-sq-border="solid"
-            className="flex items-center bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] sq-elev-card p-1"
+            className="flex items-center bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] sq-elev-card p-1"
           >
             <button
               type="button"
@@ -538,7 +538,7 @@ export const VenueTimelineView: React.FC = () => {
               aria-label="Previous day"
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <ChevronLeft size={16} className="rtl:rotate-180" />
             </button>
@@ -547,7 +547,7 @@ export const VenueTimelineView: React.FC = () => {
               onClick={handleToday}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="px-3 py-1 t-small font-semibold text-black dark:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="px-3 py-1 t-small font-semibold text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               {t('venue_timeline_today')}
             </button>
@@ -556,7 +556,7 @@ export const VenueTimelineView: React.FC = () => {
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
               aria-label="Selected date"
-              className="bg-transparent t-small font-semibold text-black dark:text-white px-2 focus:outline-hidden"
+              className="bg-transparent t-small font-semibold text-[var(--ink)] px-2 focus:outline-hidden"
             />
             <button
               type="button"
@@ -564,12 +564,12 @@ export const VenueTimelineView: React.FC = () => {
               aria-label="Next day"
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <ChevronRight size={16} className="rtl:rotate-180" />
             </button>
           </div>
-          <span className="t-small font-semibold text-black/65 dark:text-white/65">
+          <span className="t-small font-semibold text-[var(--muted)]">
             {t('venue_space_asset_header', language, { count: filteredUnits.length })}
           </span>
         </div>
@@ -577,11 +577,11 @@ export const VenueTimelineView: React.FC = () => {
         <div
           data-sq="table"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] sq-elev-card overflow-x-auto"
+          className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] sq-elev-card overflow-x-auto"
         >
           <div className="min-w-[920px]">
-            <div className="flex border-b border-[var(--atr-divider)] bg-[#F5F1EC] dark:bg-[#191716] sticky top-0 z-10 t-cap tabular-nums text-black/55 dark:text-white/55">
-              <div className="w-56 sm:w-64 p-3 font-semibold text-black/70 dark:text-white/75 border-r border-[var(--atr-divider)] shrink-0">
+            <div className="flex border-b border-[var(--atr-divider)] bg-[var(--pod)] sticky top-0 z-10 t-cap tabular-nums text-[var(--muted)]">
+              <div className="w-56 sm:w-64 p-3 font-semibold text-[var(--atr-ink-2)] border-r border-[var(--atr-divider)] shrink-0">
                 {t('venue_space_asset_header', language, { count: filteredUnits.length })}
               </div>
               <div className="flex-1 grid grid-cols-16 divide-x divide-[var(--atr-divider)]">
@@ -595,7 +595,7 @@ export const VenueTimelineView: React.FC = () => {
 
             <div className="divide-y divide-[var(--atr-divider)]">
               {filteredUnits.length === 0 ? (
-                <div className="p-8 text-center t-body text-black/55 dark:text-white/55">
+                <div className="p-8 text-center t-body text-[var(--muted)]">
                   {t('venue_no_spaces_filter')}
                 </div>
               ) : (
@@ -609,7 +609,7 @@ export const VenueTimelineView: React.FC = () => {
                   return (
                     <div
                       key={unit.id}
-                      className="flex min-h-[76px] relative group hover:bg-[#F3EDE7]/60 dark:hover:bg-[#2B2825]/40 transition-colors"
+                      className="flex min-h-[76px] relative group hover:bg-[var(--hover)] transition-colors"
                     >
                       <div className="w-56 sm:w-64 p-3 border-r border-[var(--atr-divider)] shrink-0 flex flex-col justify-center">
                         <div className="flex items-center gap-2">
@@ -617,11 +617,11 @@ export const VenueTimelineView: React.FC = () => {
                             className="w-2.5 h-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: unit.colorHex || '#8B5CF6' }}
                           />
-                          <span className="font-semibold t-small text-black dark:text-white truncate">
+                          <span className="font-semibold t-small text-[var(--ink)] truncate">
                             {unit.name}
                           </span>
                         </div>
-                        <div className="t-cap text-black/55 dark:text-white/75 mt-1 flex items-center gap-2 flex-wrap">
+                        <div className="t-cap text-[var(--muted)] mt-1 flex items-center gap-2 flex-wrap">
                           <span>
                             {unit.type === 'Hall'
                               ? t('venue_type_hall')
@@ -640,7 +640,7 @@ export const VenueTimelineView: React.FC = () => {
                           <span>·</span>
                           <span>{t('venue_card_capacity', language, { count: unit.capacity })}</span>
                           <span>·</span>
-                          <span className="tabular-nums font-semibold text-black/70 dark:text-white/75">
+                          <span className="tabular-nums font-semibold text-[var(--atr-ink-2)]">
                             {formatCurrencyAmount(unit.hourlyRate, unit.currency)}
                             {t('venue_per_hour')}
                           </span>
@@ -653,7 +653,7 @@ export const VenueTimelineView: React.FC = () => {
                             key={hour}
                             type="button"
                             onClick={() => handleSlotClick(unit.id, hour)}
-                            className="h-full cursor-pointer hover:bg-[#FCEEE8]/50 dark:hover:bg-[#2B2825]/40 transition-colors text-left"
+                            className="h-full cursor-pointer hover:bg-[var(--hover)] transition-colors text-left"
                             aria-label={t('venue_slot_tooltip', language, {
                               name: unit.name,
                               time: `${hour}:00`,
@@ -687,7 +687,7 @@ export const VenueTimelineView: React.FC = () => {
                                 isCheckedIn
                                   ? 'bg-purple-600/95 hover:bg-purple-600 text-white [--sq-stroke:#a855f7]'
                                   : isConfirmed
-                                  ? 'bg-[#d4522f]/95 hover:bg-[#d4522f] text-white [--sq-stroke:#b03b1b]'
+                                  ? 'bg-[var(--pri)]/95 hover:bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri-h)]'
                                   : isTentative
                                   ? 'bg-amber-500/95 hover:bg-amber-500 text-white [--sq-stroke:#fbbf24]'
                                   : 'bg-[#2B2825] hover:bg-[#332F2B] text-white [--sq-stroke:rgba(255,255,255,0.20)]'
@@ -745,7 +745,7 @@ export const VenueTimelineView: React.FC = () => {
               onClick={handleExportIcs}
               data-sq="ctl"
               data-sq-border="none"
-              className="h-10 px-3 bg-[#F5F1EC] hover:bg-[#EFE9E2] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] t-small font-semibold text-black dark:text-white transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-3 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={14} />
               <span>{t('venue_depth_ical_export')}</span>
@@ -758,7 +758,7 @@ export const VenueTimelineView: React.FC = () => {
               }}
               data-sq="ctl"
               data-sq-border="none"
-              className="h-10 px-3 bg-[#F5F1EC] hover:bg-[#EFE9E2] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] t-small font-semibold text-black dark:text-white transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-3 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Upload size={14} />
               <span>{t('venue_depth_ical_import')}</span>
@@ -769,7 +769,7 @@ export const VenueTimelineView: React.FC = () => {
                 onClick={() => setIsCloudSyncModalOpen(true)}
                 data-sq="ctl"
                 data-sq-border="none"
-                className="h-10 px-4 bg-[#F5F1EC] hover:bg-[#EFE9E2] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] t-small font-semibold text-black dark:text-white transition-colors flex items-center gap-2 cursor-pointer"
+                className="h-10 px-4 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-2 cursor-pointer"
                 title="Inspect Supabase live tables and row writes"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -1268,16 +1268,16 @@ export const VenueTimelineView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="font-semibold t-card text-black dark:text-white">
+            <h3 className="font-semibold t-card text-[var(--ink)]">
               {t('venue_depth_ical_modal_title')}
             </h3>
             <button
               type="button"
               onClick={() => setIsIcsModalOpen(false)}
-              className="text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white p-1"
+              className="text-[var(--muted)] hover:text-[var(--ink)] p-1"
             >
               <X size={18} />
             </button>
@@ -1290,7 +1290,7 @@ export const VenueTimelineView: React.FC = () => {
               if (!file) return;
               file.text().then((txt) => setIcsInputText(txt));
             }}
-            className="block w-full t-cap text-black/70 dark:text-white/75"
+            className="block w-full t-cap text-[var(--atr-ink-2)]"
           />
           <LabelTextarea
             label={t('venue_depth_ical_paste_label')}
@@ -1303,7 +1303,7 @@ export const VenueTimelineView: React.FC = () => {
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap space-y-1 text-black dark:text-white"
+              className="p-3 bg-[var(--panel)] t-cap space-y-1 text-[var(--ink)]"
             >
               <div className="font-semibold">{t('venue_depth_ical_result')}</div>
               <div>

@@ -1001,8 +1001,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         width: '1.2*',
         sortable: true,
         renderCell: (log) => (
-          <div className="flex items-center gap-2 tabular-nums font-semibold t-small text-black dark:text-white">
-            <Calendar size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+          <div className="flex items-center gap-2 tabular-nums font-semibold t-small text-[var(--ink)]">
+            <Calendar size={13} className="text-[var(--brand-text)]" />
             <span>{log.date}</span>
           </div>
         ),
@@ -1035,7 +1035,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         header: isAr ? 'الأعمال المنجزة' : 'Travaux Accomplis',
         width: '2.4*',
         renderCell: (log) => (
-          <p className="t-cap text-black dark:text-white line-clamp-2 leading-relaxed">
+          <p className="t-cap text-[var(--ink)] line-clamp-2 leading-relaxed">
             {log.tasksAccomplished}
           </p>
         ),
@@ -1048,8 +1048,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         renderCell: (log) => {
           const b = resolveRecordBranch(log, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -1060,7 +1060,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         header: isAr ? 'المشرف' : 'Validation HSE',
         width: '1.4*',
         renderCell: (log) => (
-          <div className="flex items-center gap-2 t-cap text-black/70 dark:text-white/75">
+          <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)]">
             <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
             <span className="truncate font-medium">{log.supervisorSignature}</span>
           </div>
@@ -1359,10 +1359,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-3 space-y-4"
+          className="bg-[var(--pod)] p-3 space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="t-label font-semibold text-black dark:text-white">
+            <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr
                 ? 'سجل صبات الخرسانة ومطابقة المخابر المعتمدة CTC'
                 : 'Contrôle des Bétons & Écrasement d’Éprouvettes (CBA 93 / CTC)'}
@@ -1401,50 +1401,50 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   key={pour.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="bg-white dark:bg-[#22201E] p-4 flex flex-col justify-between space-y-3"
+                  className="bg-[var(--card)] p-4 flex flex-col justify-between space-y-3"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="tabular-nums t-small font-semibold text-black dark:text-white flex items-center gap-2">
-                        <Calendar size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                      <span className="tabular-nums t-small font-semibold text-[var(--ink)] flex items-center gap-2">
+                        <Calendar size={13} className="text-[var(--brand-text)]" />
                         {pour.pourDate}
                       </span>
-                      <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <span className="px-2 py-1 rounded-full t-small font-semibold bg-[var(--pri)]/15 text-[var(--brand-text)]">
                         {pour.concreteGrade} · {pour.signoffStatus || 'Pending'}
                       </span>
                     </div>
-                    <h3 className="font-semibold t-label text-black dark:text-white leading-tight">
+                    <h3 className="font-semibold t-label text-[var(--ink)] leading-tight">
                       {pour.elementPoured}
                     </h3>
-                    <p className="t-cap text-black/55 dark:text-white/55">
+                    <p className="t-cap text-[var(--muted)]">
                       {pour.supplierName} · BL:{' '}
                       <span className="tabular-nums font-semibold">{pour.deliverySlipNumber}</span>
                     </p>
                   </div>
                   <div className="grid grid-cols-3 gap-2 py-2 border-y border-[var(--atr-divider)] text-center">
                     <div>
-                      <span className="t-cap text-black/55 dark:text-white/55 block">Volume</span>
-                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">{pour.volumePouredM3} m³</span>
+                      <span className="t-cap text-[var(--muted)] block">Volume</span>
+                      <span className="t-small font-semibold tabular-nums text-[var(--ink)]">{pour.volumePouredM3} m³</span>
                     </div>
                     <div>
-                      <span className="t-cap text-black/55 dark:text-white/55 block">Slump</span>
-                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">{pour.slumpCm} cm</span>
+                      <span className="t-cap text-[var(--muted)] block">Slump</span>
+                      <span className="t-small font-semibold tabular-nums text-[var(--ink)]">{pour.slumpCm} cm</span>
                     </div>
                     <div>
-                      <span className="t-cap text-black/55 dark:text-white/55 block">Éprouvettes</span>
-                      <span className="t-small font-semibold tabular-nums text-black dark:text-white">{pour.testCylindersTaken} cyl.</span>
+                      <span className="t-cap text-[var(--muted)] block">Éprouvettes</span>
+                      <span className="t-small font-semibold tabular-nums text-[var(--ink)]">{pour.testCylindersTaken} cyl.</span>
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between t-cap">
-                      <span className="text-black/55 dark:text-white/55">Résistance 7j / 28j:</span>
-                      <span className="tabular-nums font-semibold text-black dark:text-white">
+                      <span className="text-[var(--muted)]">Résistance 7j / 28j:</span>
+                      <span className="tabular-nums font-semibold text-[var(--ink)]">
                         {pour.strength7DaysMpa ? `${pour.strength7DaysMpa}` : '—'} / {pour.strength28DaysMpa ? `${pour.strength28DaysMpa}` : '—'} MPa
                       </span>
                     </div>
                     <div className="flex items-center justify-between t-cap">
-                      <span className="text-black/55 dark:text-white/55">Cible f_c28 requise:</span>
-                      <span className="tabular-nums font-semibold text-black/70 dark:text-white/75">
+                      <span className="text-[var(--muted)]">Cible f_c28 requise:</span>
+                      <span className="tabular-nums font-semibold text-[var(--atr-ink-2)]">
                         {targetMpa} MPa
                       </span>
                     </div>
@@ -1455,7 +1455,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                         placeholder="MPa 28j"
                         value={draft28}
                         onChange={(e) => setStrength28Inputs((prev) => ({ ...prev, [pour.id]: e.target.value }))}
-                        className="w-24 px-2 py-1 text-xs rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-black dark:text-white tabular-nums"
+                        className="w-24 px-2 py-1 text-xs rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-[var(--ink)] tabular-nums"
                       />
                       <Button
                         size={28}
@@ -1536,7 +1536,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <ScreenPod>
           <div className="p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="t-label font-semibold text-black dark:text-white">
+              <h2 className="t-label font-semibold text-[var(--ink)]">
                 {isAr ? 'سجل حوادث السلامة والتفتيش HSE' : 'Registre Incidents & Audits Sécurité HSE'}
               </h2>
               <AtriumButton variant="primary" size="sm" onClick={() => setIsHseModalOpen(true)} icon={<Plus size={14} />}>
@@ -1545,12 +1545,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             </div>
             <div className="space-y-2">
               {projectSafetyIncidents.map((inc) => (
-                <div key={inc.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3">
+                <div key={inc.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="font-semibold t-small text-black dark:text-white">
+                    <div className="font-semibold t-small text-[var(--ink)]">
                       [{inc.severity}] {inc.siteZone || 'Chantier'} · {inc.incidentDate}
                     </div>
-                    <div className="t-cap text-black/65 dark:text-white/65">{inc.description}</div>
+                    <div className="t-cap text-[var(--muted)]">{inc.description}</div>
                     {inc.correctiveAction && <div className="t-cap text-emerald-700 dark:text-emerald-400">Action: {inc.correctiveAction}</div>}
                   </div>
                   <div className="flex items-center gap-2">
@@ -1573,7 +1573,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       {displaySection === 'materials' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
-            <h2 className="t-label font-semibold text-black dark:text-white">
+            <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'مخزون الورشة وطلبات التموين BSM' : 'Stock Matériaux Chantier & Bons de Réquisition'}
             </h2>
             <form onSubmit={handleCreateRequisition} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
@@ -1586,15 +1586,15 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             </form>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">{isAr ? 'المخزون المتاح بالورشة' : 'Stock Disponible sur Site'}</h3>
+                <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'المخزون المتاح بالورشة' : 'Stock Disponible sur Site'}</h3>
                 {projectSiteMaterials.map((mat) => {
                   const st = computeMaterialSiteStock({ openingQty: mat.stockQuantity, deliveredQty: 0, consumedQty: 0 });
                   return (
-                    <div key={mat.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] space-y-2">
+                    <div key={mat.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <div className="font-semibold t-small text-black dark:text-white">{mat.name}</div>
-                          <div className="t-cap text-black/60 dark:text-white/60">
+                          <div className="font-semibold t-small text-[var(--ink)]">{mat.name}</div>
+                          <div className="t-cap text-[var(--muted)]">
                             {st.currentStockQty} {mat.unit} {st.isLowStock ? '· Stock bas' : ''}
                           </div>
                         </div>
@@ -1610,12 +1610,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 })}
               </div>
               <div className="space-y-2">
-                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">{isAr ? 'طلبات المواد' : 'Réquisitions en Cours'}</h3>
+                <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'طلبات المواد' : 'Réquisitions en Cours'}</h3>
                 {projectRequisitions.map((req) => (
-                  <div key={req.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2">
+                  <div key={req.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-2">
                     <div>
-                      <div className="font-semibold t-small text-black dark:text-white">{req.reqNumber} · {req.materialName}</div>
-                      <div className="t-cap text-black/60 dark:text-white/60">{req.qtyRequested} {req.unit} · {req.status}</div>
+                      <div className="font-semibold t-small text-[var(--ink)]">{req.reqNumber} · {req.materialName}</div>
+                      <div className="t-cap text-[var(--muted)]">{req.qtyRequested} {req.unit} · {req.status}</div>
                     </div>
                     {req.status !== 'Delivered' && (
                       <Button size={32} tone="accent" onClick={() => deliverMaterialRequisition(req.id)}>
@@ -1633,7 +1633,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       {displaySection === 'payroll' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
-            <h2 className="t-label font-semibold text-black dark:text-white">
+            <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'نقاط الحضور وأجور العمال اليوميين' : 'Pointage & Paie des Ouvriers Journaliers (Chantier)'}
             </h2>
             <form onSubmit={handleCreateDailyPayroll} className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
@@ -1647,10 +1647,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             </form>
             <div className="space-y-2">
               {projectDailyPayrolls.map((pw) => (
-                <div key={pw.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                <div key={pw.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                   <div>
-                    <div className="font-semibold t-small text-black dark:text-white">{pw.workerName} · {pw.tradeRole}</div>
-                    <div className="t-cap text-black/60 dark:text-white/60">{pw.workDate} · {pw.daysWorked}j × {pw.dailyRateDzd} DZD</div>
+                    <div className="font-semibold t-small text-[var(--ink)]">{pw.workerName} · {pw.tradeRole}</div>
+                    <div className="t-cap text-[var(--muted)]">{pw.workDate} · {pw.daysWorked}j × {pw.dailyRateDzd} DZD</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="tabular-nums font-semibold t-small">{pw.totalGrossDzd.toLocaleString()} DZD</span>
@@ -1725,7 +1725,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 header: isAr ? 'التاريخ' : 'Date',
                 width: '1.1*',
                 renderCell: (log) => (
-                  <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+                  <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
                     {log.date}
                   </span>
                 ),
@@ -1736,10 +1736,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 width: '2.2*',
                 renderCell: (log) => (
                   <div className="min-w-0">
-                    <div className="font-semibold t-small text-black dark:text-white truncate">
+                    <div className="font-semibold t-small text-[var(--ink)] truncate">
                       {log.equipmentName}
                     </div>
-                    <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+                    <div className="t-cap text-[var(--muted)] tabular-nums truncate">
                       {log.matriculeNumber}
                     </div>
                   </div>
@@ -1750,7 +1750,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 header: isAr ? 'السائق' : 'Opérateur',
                 width: '1.3*',
                 renderCell: (log) => (
-                  <span className="t-cap text-black/75 dark:text-white/75 truncate">
+                  <span className="t-cap text-[var(--atr-ink-2)] truncate">
                     {log.operatorName}
                   </span>
                 ),
@@ -1761,7 +1761,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 width: '1.4*',
                 renderCell: (log) => (
                   <div className="tabular-nums t-cap">
-                    <span className="font-semibold text-black dark:text-white">{log.operatingHours} h</span>
+                    <span className="font-semibold text-[var(--ink)]">{log.operatingHours} h</span>
                     <span className="text-black/40 dark:text-white/40 mx-1">·</span>
                     <span className="font-semibold text-amber-600 dark:text-amber-400">{log.fuelAddedLiters} L</span>
                   </div>
@@ -1781,7 +1781,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                     <div className="flex items-center gap-2">
                       <span
                         className={`tabular-nums font-semibold t-small ${
-                          anomaly.isAnomaly ? 'text-rose-600 dark:text-rose-400' : 'text-black dark:text-white'
+                          anomaly.isAnomaly ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ink)]'
                         }`}
                       >
                         {anomaly.actualRateLph} / {log.theoreticalHourlyBurnRate} L/h
@@ -1917,8 +1917,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         }
         statusClassName={
           activeLog?.weather.toLowerCase().includes('ensoleill')
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'fiche', label: isAr ? 'محضر الأشغال' : 'Fiche Chantier' },
@@ -2054,12 +2054,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <Calendar size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                  <h3 className="font-semibold t-card text-black dark:text-white">
+                  <Calendar size={20} className="text-[var(--brand-text)]" />
+                  <h3 className="font-semibold t-card text-[var(--ink)]">
                     {isAr ? 'محضر ورشة يومي وتعداد المهن' : 'Nouveau Rapport Journalier & Pointage'}
                   </h3>
                 </div>
@@ -2067,7 +2067,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsLogModalOpen(false)}
-                  className="text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -2085,7 +2085,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 required
               />
               <div>
-                <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
+                <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
                   {isAr ? 'الطقس' : 'Météo'}
                 </label>
                 <LiveSegmentedControl
@@ -2104,14 +2104,14 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-neutral-50 dark:bg-[#22201E] space-y-3"
+                className="p-4 bg-[var(--panel)] space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="t-small font-semibold text-black dark:text-white block">
+                    <span className="t-small font-semibold text-[var(--ink)] block">
                       {isAr ? 'تعداد العمالة الفورية حسب المهن' : 'Pointage Rapide par Corps d’État'}
                     </span>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       {isAr ? 'انقر على الزر للتعديل السريع' : 'Cliquez sur + ou - pour ajuster'}
                     </span>
                   </div>
@@ -2131,11 +2131,11 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                       key={c.label}
                       data-sq="ctl"
                       data-sq-border="solid"
-                      className="p-2 bg-white dark:bg-[#191716] flex items-center justify-between"
+                      className="p-2 bg-[var(--card)] flex items-center justify-between"
                     >
                       <div>
                         <span className="t-small font-medium block">{c.label}</span>
-                        <span className="t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{c.value}</span>
+                        <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">{c.value}</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <button
@@ -2143,7 +2143,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                           onClick={() => c.set((n) => Math.max(0, n - 1))}
                           data-sq="check"
                           data-sq-border="none"
-                          className="w-6 h-6 bg-neutral-100 dark:bg-[#2B2825] flex items-center justify-center text-black/70 dark:text-white/75 hover:bg-neutral-200 dark:hover:bg-[#332F2B] cursor-pointer"
+                          className="w-6 h-6 bg-[var(--chip)] flex items-center justify-center text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
                         >
                           <Minus size={12} />
                         </button>
@@ -2152,7 +2152,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                           onClick={() => c.set((n) => n + 1)}
                           data-sq="check"
                           data-sq-border="none"
-                          className="w-6 h-6 bg-neutral-100 dark:bg-[#2B2825] flex items-center justify-center text-black/70 dark:text-white/75 hover:bg-neutral-200 dark:hover:bg-[#332F2B] cursor-pointer"
+                          className="w-6 h-6 bg-[var(--chip)] flex items-center justify-center text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
                         >
                           <Plus size={12} />
                         </button>
@@ -2232,12 +2232,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <Layers size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                  <h3 className="font-semibold t-card text-black dark:text-white">
+                  <Layers size={20} className="text-[var(--brand-text)]" />
+                  <h3 className="font-semibold t-card text-[var(--ink)]">
                     {isAr
                       ? 'تسجيل صبة خرسانة وعينات مخبرية CTC'
                       : 'Enregistrement Coulée & Prélèvement CTC'}
@@ -2247,7 +2247,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsConcreteModalOpen(false)}
-                  className="text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -2265,7 +2265,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                 required
               />
               <div>
-                <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
+                <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
                   {isAr ? 'رتبة الخرسانة' : 'Classe du Béton'}
                 </label>
                 <LiveSegmentedControl
@@ -2404,12 +2404,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <Fuel size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                  <h3 className="font-semibold t-card text-black dark:text-white">
+                  <Fuel size={20} className="text-[var(--brand-text)]" />
+                  <h3 className="font-semibold t-card text-[var(--ink)]">
                     {isAr ? 'تسجيل ساعات عمل الآلية والوقود' : 'Relevé Compteur Horaire & Plein Gasoil'}
                   </h3>
                 </div>
@@ -2417,7 +2417,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsEquipmentModalOpen(false)}
-                  className="text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -2609,12 +2609,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+              className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
             >
               <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
                 <div className="flex items-center gap-2">
-                  <Fuel size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                  <h3 className="font-semibold t-label text-black dark:text-white">
+                  <Fuel size={18} className="text-[var(--brand-text)]" />
+                  <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تدقيق استهلاك الوقود' : 'Contrôle Ratio Gasoil'}
                   </h3>
                 </div>
@@ -2622,32 +2622,32 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   type="button"
                   onClick={() => setFuelAuditLog(null)}
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
                 >
                   <X size={16} />
                 </button>
               </div>
               <div className="space-y-2 t-cap">
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">{isAr ? 'الآلية' : 'Engin'}</span>
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">{isAr ? 'الآلية' : 'Engin'}</span>
+                  <span className="font-semibold text-[var(--ink)]">
                     {fuelAuditLog.equipmentName} ({fuelAuditLog.matriculeNumber})
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">{isAr ? 'الساعات / الكمية' : 'Heures / Gasoil'}</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">{isAr ? 'الساعات / الكمية' : 'Heures / Gasoil'}</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {fuelAuditLog.operatingHours} h · {fuelAuditLog.fuelAddedLiters} L
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">{isAr ? 'المعدل الفعلي / المرجعي' : 'Ratio réel vs Norme'}</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">{isAr ? 'المعدل الفعلي / المرجعي' : 'Ratio réel vs Norme'}</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {audit.actualRateLph} L/h vs {fuelAuditLog.theoreticalHourlyBurnRate} L/h
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">{isAr ? 'الانحراف' : 'Écart constaté'}</span>
+                  <span className="text-[var(--muted)]">{isAr ? 'الانحراف' : 'Écart constaté'}</span>
                   <span className={`tabular-nums font-semibold ${audit.isAnomaly ? 'text-rose-600' : 'text-emerald-600'}`}>
                     {audit.variancePercent >= 0 ? `+${audit.variancePercent}%` : `${audit.variancePercent}%`}
                   </span>
@@ -2687,12 +2687,12 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck size={18} className="text-[var(--brand-text,#BF431F)]" />
-              <h3 className="font-semibold t-label text-black dark:text-white">
+              <ShieldCheck size={18} className="text-[var(--brand-text)]" />
+              <h3 className="font-semibold t-label text-[var(--ink)]">
                 {isAr ? 'تسجيل حادث / مراقبة السلامة HSE' : 'Audit & Déclaration Incident HSE'}
               </h3>
             </div>

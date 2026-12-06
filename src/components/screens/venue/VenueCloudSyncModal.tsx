@@ -327,7 +327,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-6 py-5 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
@@ -340,7 +340,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               <Cloud size={20} />
             </div>
             <div>
-              <h2 className="t-pod font-semibold text-black dark:text-white">
+              <h2 className="t-pod font-semibold text-[var(--ink)]">
                 Supabase Live Cloud Verification
               </h2>
             </div>
@@ -349,7 +349,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
             onClick={onClose}
             data-sq="ctl-sm"
             data-sq-border="none"
-            className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -361,19 +361,19 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="p-4 bg-[var(--panel)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div>
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="t-small font-semibold text-black dark:text-white">
+                <span className="t-small font-semibold text-[var(--ink)]">
                   Supabase Client Status
                 </span>
                 <span className="px-2 py-1 rounded-[var(--r-check,6px)] bg-emerald-100 dark:bg-emerald-900/40 t-small font-semibold text-emerald-700 dark:text-emerald-300">
                   Connected
                 </span>
               </div>
-              <p className="t-cap text-black/55 dark:text-white/75 mt-1 tabular-nums">
+              <p className="t-cap text-[var(--muted)] mt-1 tabular-nums">
                 Project: {supabaseHostLabel}
               </p>
             </div>
@@ -383,7 +383,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               disabled={isLoading}
               data-sq="ctl"
               data-sq-border="none"
-              className="px-3 py-2 bg-white dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] t-small font-medium text-black/70 dark:text-white flex items-center gap-2 transition-colors self-start sm:self-auto cursor-pointer"
+              className="px-3 py-2 bg-[var(--card)] hover:bg-[var(--hover)] t-small font-medium text-[var(--atr-ink-2)] flex items-center gap-2 transition-colors self-start sm:self-auto cursor-pointer"
             >
               <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
               Refresh Status
@@ -393,7 +393,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           {/* Local vs Cloud Matrix */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="t-small font-semibold text-black/70 dark:text-white/75">
+              <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
                 Rental Database Tables & Live Row Counts
               </h3>
               <button
@@ -410,69 +410,69 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]"
+                className="p-4 bg-[var(--panel)]"
               >
-                <span className="t-small font-medium text-black/55 dark:text-white/55">Rentable Spaces</span>
+                <span className="t-small font-medium text-[var(--muted)]">Rentable Spaces</span>
                 <div className="flex items-baseline gap-2 mt-1">
-                  <span className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+                  <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                     {rentableUnits.length}
                   </span>
                   <span className="t-small font-medium text-emerald-600 dark:text-emerald-400">
                     ({cloudCounts.units !== null ? `${cloudCounts.units} in Cloud` : 'checking...'})
                   </span>
                 </div>
-                <span className="t-cap text-black/55 dark:text-white/55 tabular-nums block mt-1">rentable_units</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">rentable_units</span>
               </div>
 
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]"
+                className="p-4 bg-[var(--panel)]"
               >
-                <span className="t-small font-medium text-black/55 dark:text-white/55">Reservations</span>
+                <span className="t-small font-medium text-[var(--muted)]">Reservations</span>
                 <div className="flex items-baseline gap-2 mt-1">
-                  <span className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+                  <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                     {rentalBookings.length}
                   </span>
                   <span className="t-small font-medium text-emerald-600 dark:text-emerald-400">
                     ({cloudCounts.bookings !== null ? `${cloudCounts.bookings} in Cloud` : 'checking...'})
                   </span>
                 </div>
-                <span className="t-cap text-black/55 dark:text-white/55 tabular-nums block mt-1">rental_bookings</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">rental_bookings</span>
               </div>
 
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]"
+                className="p-4 bg-[var(--panel)]"
               >
-                <span className="t-small font-medium text-black/55 dark:text-white/55">Renters & Clients</span>
+                <span className="t-small font-medium text-[var(--muted)]">Renters & Clients</span>
                 <div className="flex items-baseline gap-2 mt-1">
-                  <span className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+                  <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                     {rentalRenters.length}
                   </span>
                   <span className="t-small font-medium text-emerald-600 dark:text-emerald-400">
                     ({cloudCounts.renters !== null ? `${cloudCounts.renters} in Cloud` : 'checking...'})
                   </span>
                 </div>
-                <span className="t-cap text-black/55 dark:text-white/55 tabular-nums block mt-1">rental_renters</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">rental_renters</span>
               </div>
 
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]"
+                className="p-4 bg-[var(--panel)]"
               >
-                <span className="t-small font-medium text-black/55 dark:text-white/55">Caution Escrow</span>
+                <span className="t-small font-medium text-[var(--muted)]">Caution Escrow</span>
                 <div className="flex items-baseline gap-2 mt-1">
-                  <span className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+                  <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                     {securityDeposits.length}
                   </span>
                   <span className="t-small font-medium text-emerald-600 dark:text-emerald-400">
                     ({cloudCounts.deposits !== null ? `${cloudCounts.deposits} in Cloud` : 'checking...'})
                   </span>
                 </div>
-                <span className="t-cap text-black/55 dark:text-white/55 tabular-nums block mt-1">security_deposits</span>
+                <span className="t-cap text-[var(--muted)] tabular-nums block mt-1">security_deposits</span>
               </div>
             </div>
           </div>
@@ -495,17 +495,17 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                   table: rental_bookings
                 </span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 t-cap text-black dark:text-white mt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 t-cap text-[var(--ink)] mt-2">
                 <div>
-                  <span className="text-black/55 dark:text-white/75 t-cap block">Event & Renter:</span>
+                  <span className="text-[var(--muted)] t-cap block">Event & Renter:</span>
                   <span className="font-semibold">{latestBooking.purpose}</span> · {latestBooking.renterName}
                 </div>
                 <div>
-                  <span className="text-black/55 dark:text-white/75 t-cap block">Space & Amount:</span>
+                  <span className="text-[var(--muted)] t-cap block">Space & Amount:</span>
                   <span className="font-medium">{latestBooking.unitName}</span> · <span className="font-semibold tabular-nums">{latestBooking.totalAmount} {latestBooking.currency}</span>
                 </div>
                 <div>
-                  <span className="text-black/55 dark:text-white/75 t-cap block">Created In Supabase:</span>
+                  <span className="text-[var(--muted)] t-cap block">Created In Supabase:</span>
                   <span className="tabular-nums t-cap">{new Date(latestBooking.createdAt).toLocaleString()}</span>
                 </div>
               </div>
@@ -520,11 +520,11 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h4 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
+                <h4 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
                   <Send size={15} className="text-purple-600 dark:text-purple-400" />
                   Live Cloud Verification Test
                 </h4>
-                <p className="t-cap text-black/70 dark:text-white/75 mt-0.5">
+                <p className="t-cap text-[var(--atr-ink-2)] mt-0.5">
                   Send an actual reservation to your Supabase project right now to verify row insertion.
                 </p>
               </div>
@@ -580,12 +580,12 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#22201E]"
+            className="p-4 bg-[var(--panel)]"
           >
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <Database size={15} className="text-black/55 dark:text-white/55" />
-                <h4 className="t-small font-semibold text-black dark:text-white">
+                <Database size={15} className="text-[var(--muted)]" />
+                <h4 className="t-small font-semibold text-[var(--ink)]">
                   Supabase 10-Second SQL Fix (If no rows appear)
                 </h4>
               </div>
@@ -593,7 +593,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                 onClick={handleCopySql}
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="px-3 py-1 bg-white dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] t-small font-medium text-black dark:text-white flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-3 py-1 bg-[var(--card)] hover:bg-[var(--hover)] t-small font-medium text-[var(--ink)] flex items-center gap-2 transition-colors cursor-pointer"
               >
                 {copied ? (
                   <>
@@ -609,14 +609,14 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
               </button>
             </div>
 
-            <p className="t-cap text-black/55 dark:text-white/75 mb-3">
+            <p className="t-cap text-[var(--muted)] mb-3">
               If your Supabase project was created with strict foreign keys or RLS, run this script once in your Supabase SQL Editor. It allows direct, seamless saves from the application:
             </p>
 
             <pre
               data-sq="ctl"
               data-sq-border="solid"
-              className="p-3 bg-[#191716] dark:bg-[#131211] text-white t-cap tabular-nums overflow-x-auto max-h-40 [--sq-stroke:var(--sq-stroke-obsidian)]"
+              className="p-3 bg-[var(--hero)] text-[var(--hero-t)] t-cap tabular-nums overflow-x-auto max-h-40 [--sq-stroke:var(--sq-stroke-obsidian)]"
             >
               {sqlRepairScript}
             </pre>
@@ -624,15 +624,15 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between bg-[#F5F1EC]/60 dark:bg-[#22201E]">
-          <span className="t-cap text-black/55 dark:text-white/75">
+        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
+          <span className="t-cap text-[var(--muted)]">
             All app reservations are saved both locally in browser storage & synced to Supabase
           </span>
           <button
             onClick={onClose}
             data-sq="ctl"
             data-sq-border="none"
-            className="px-4 py-2 bg-[#191716] hover:bg-black dark:bg-white dark:hover:bg-neutral-100 text-white dark:text-black t-small font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold transition-colors cursor-pointer"
           >
             Close
           </button>

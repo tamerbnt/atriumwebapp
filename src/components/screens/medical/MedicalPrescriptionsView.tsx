@@ -92,7 +92,7 @@ const createPrescriptionHash = (): string => {
 };
 
 const MEMBER_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 
 export const MedicalPrescriptionsView: React.FC<any> = () => {
   const { language, currentBranch, branches, isSyncing, networkMode } = useAtriumSelector(
@@ -616,16 +616,16 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               <div
                 data-sq="tile"
                 data-sq-border="solid"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
               >
                 <Pill size={16} />
               </div>
               <div className="min-w-0">
-                <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+                <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                   {rx.patientName}
                   {isPinned && <span className="t-small text-amber-500 font-semibold">PIN</span>}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+                <div className="t-cap text-[var(--muted)] tabular-nums truncate">
                   {rx.qrCodeHash} · {rx.prescriptionDate}
                 </div>
               </div>
@@ -638,7 +638,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         header: isAr ? 'الطبيب المعالج' : 'Praticien',
         width: '1.8*',
         renderCell: (rx) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block">
             {rx.prescribingDoctorName || rx.doctorName || 'Dr. Polyclinique'}
           </span>
         ),
@@ -649,7 +649,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (rx) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block max-w-[140px]">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block max-w-[140px]">
             {resolveRecordBranch(rx, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -718,9 +718,9 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
             data-sq="ctl"
             data-sq-border="solid"
             onClick={() => setIsPersonalizerOpen(true)}
-            className="px-4 py-2 bg-white dark:bg-[#2B2825] text-black/70 dark:text-white hover:[--sq-stroke:#d4522f] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[var(--card)] text-[var(--atr-ink-2)] hover:[--sq-stroke:#d4522f] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
           >
-            <Settings size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <Settings size={14} className="text-[var(--brand-text)]" />
             <span>{isAr ? 'تخصيص الأوردونونس' : 'Studio Ordonnance'}</span>
           </button>
         }
@@ -770,15 +770,15 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-4">
             <div>
-              <h3 className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-                <Stethoscope size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+                <Stethoscope size={16} className="text-[var(--brand-text)]" />
                 <span>
                   {isAr
                     ? 'دليل الفحوصات والأعمال الطبية (NGAP)'
                     : 'Nomenclature Générale des Actes Professionnels (NGAP)'}
                 </span>
               </h3>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? 'التعريفات الرسمية للضمان الاجتماعي، حصص الصندوق والتغذية التلقائية للمستهلكات'
                   : 'Codification officielle CNAS/CASNOS, tarifs conventionnés, ticket modérateur et dépréciation du stock'}
@@ -837,7 +837,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   header: 'Code NGAP',
                   width: '1.0*',
                   renderCell: (act) => (
-                    <span className="px-2.5 py-1 rounded-full bg-[#d4522f]/10 tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <span className="px-2.5 py-1 rounded-full bg-[var(--pri)]/10 tabular-nums font-semibold t-small text-[var(--brand-text)]">
                       {act.code}
                     </span>
                   ),
@@ -848,8 +848,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   width: '2.2*',
                   renderCell: (act) => (
                     <div className="min-w-0">
-                      <div className="font-semibold t-small text-black dark:text-white truncate">{act.label}</div>
-                      <div className="t-cap text-black/55 dark:text-white/55 truncate">{act.category}</div>
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">{act.label}</div>
+                      <div className="t-cap text-[var(--muted)] truncate">{act.category}</div>
                     </div>
                   ),
                 },
@@ -858,7 +858,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   header: 'Tarif Conv.',
                   width: '1.2*',
                   renderCell: (act) => (
-                    <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+                    <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
                       {act.conventionFeeDzd.toLocaleString()} DA
                     </span>
                   ),
@@ -878,7 +878,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                   header: 'Ticket Mod.',
                   width: '1.1*',
                   renderCell: (act) => (
-                    <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
+                    <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
                       {act.ticketModerateurDzd.toLocaleString()} DA
                     </span>
                   ),
@@ -892,7 +892,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                       {act.linkedConsumables.map((c, idx) => (
                         <span
                           key={idx}
-                          className="t-cap px-2 py-1 rounded-full bg-neutral-100 dark:bg-neutral-700 text-black/70 dark:text-white/75 tabular-nums"
+                          className="t-cap px-2 py-1 rounded-full bg-neutral-100 dark:bg-neutral-700 text-[var(--atr-ink-2)] tabular-nums"
                         >
                           {c}
                         </span>
@@ -1377,7 +1377,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                         data-sq="empty"
                         data-sq-border="dashed"
                         data-sq-stroke-w={2}
-                        className="p-5 bg-white dark:bg-[#22201E] [--sq-stroke:rgba(212,82,47,0.4)] flex flex-col items-center justify-center space-y-2 text-center mb-3"
+                        className="p-5 bg-[var(--card)] [--sq-stroke:rgba(212,82,47,0.4)] flex flex-col items-center justify-center space-y-2 text-center mb-3"
                       >
                         <div className="p-2 rounded-lg bg-white border border-black/10">
                           <IsoQrSvg value={getRxVerifyUrl(rx)} className="w-24 h-24" />
@@ -1391,10 +1391,10 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                           />
                         </div>
                         <div>
-                          <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+                          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
                             {rx.qrCodeHash}
                           </div>
-                          <span className="t-cap text-black/55 dark:text-white/55">
+                          <span className="t-cap text-[var(--muted)]">
                             Signature numérique certifiée par l&apos;Ordre des Médecins
                           </span>
                         </div>
@@ -1478,25 +1478,25 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto"
+          className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto"
         >
-              <div className="p-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-neutral-50 dark:bg-[#22201E]">
+              <div className="p-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
                 <div className="flex items-center gap-2">
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    className="w-9 h-9 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center"
+                    className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
                   >
                     <Pill size={18} />
                   </div>
-                  <h3 className="font-semibold t-label text-black dark:text-white">
+                  <h3 className="font-semibold t-label text-[var(--ink)]">
                     Nouvelle Prescription Médicale Sécurisée
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsComposerOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                   aria-label="Fermer"
                 >
                   <X size={16} />
@@ -1540,14 +1540,14 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-3 bg-neutral-50 dark:bg-[#22201E] flex items-center justify-between"
+                  className="p-3 bg-[var(--panel)] flex items-center justify-between"
                 >
                   <div className="space-y-0.5">
-                    <span className="t-small text-black/55 dark:text-white/55 font-semibold">
+                    <span className="t-small text-[var(--muted)] font-semibold">
                       Vigilances du dossier
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-black dark:text-white">
+                      <span className="font-semibold text-[var(--ink)]">
                         {selectedPatientForComp.bloodGroup || 'O+'} · {selectedPatientForComp.phone}
                       </span>
                     </div>
@@ -1559,7 +1559,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                         ⚠️ Allergies : {selectedPatientForComp.allergies.join(', ')}
                       </span>
                     ) : (
-                      <span className="text-black/55 dark:text-white/55 t-cap">
+                      <span className="text-[var(--muted)] t-cap">
                         Aucune allergie connue
                       </span>
                     )}
@@ -1633,7 +1633,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="t-small font-semibold text-black/55 dark:text-white/55">
+                  <label className="t-small font-semibold text-[var(--muted)]">
                     Lignes de Prescription ({compItems.length})
                   </label>
                   <Button
@@ -1664,10 +1664,10 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                     key={idx}
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-3 bg-neutral-50 dark:bg-[#22201E] space-y-3"
+                    className="p-3 bg-[var(--panel)] space-y-3"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-black/55 dark:text-white/55 t-small w-4 shrink-0">
+                      <span className="font-semibold text-[var(--muted)] t-small w-4 shrink-0">
                         {idx + 1}.
                       </span>
                       <div className="flex-1">
@@ -1690,7 +1690,7 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
                         <button
                           type="button"
                           onClick={() => setCompItems(compItems.filter((_, i) => i !== idx))}
-                          className="p-1.5 text-black/55 dark:text-white/55 hover:text-rose-500 cursor-pointer shrink-0"
+                          className="p-1.5 text-[var(--muted)] hover:text-rose-500 cursor-pointer shrink-0"
                           aria-label="Supprimer ligne"
                         >
                           <Trash2 size={14} />
@@ -1758,8 +1758,8 @@ export const MedicalPrescriptionsView: React.FC<any> = () => {
               />
             </div>
 
-            <div className="p-4 border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-neutral-50 dark:bg-[#22201E]">
-              <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="p-4 border-t border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[var(--panel)]">
+              <span className="t-cap text-[var(--muted)] tabular-nums">
                 Code QR sécurisé généré automatiquement
               </span>
               <div className="flex items-center justify-end gap-2">

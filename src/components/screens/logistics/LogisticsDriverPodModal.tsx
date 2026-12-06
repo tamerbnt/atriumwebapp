@@ -185,19 +185,19 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}
-          className="bg-white dark:bg-[#262422] text-black dark:text-white w-full [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[90vh]"
+          className="bg-[var(--atr-pop)] text-[var(--ink)] w-full [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden flex flex-col max-h-[90vh]"
         >
           <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[#d4522f]/12 text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63] flex items-center justify-center">
+              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--pri)]/12 text-[var(--brand-text)] flex items-center justify-center">
                 <PenTool className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr ? 'توقيع وإثبات التسليم (POD)' : isEn ? 'Driver Proof of Delivery (POD)' : 'Preuve de Livraison Chauffeur (POD)'}
                 </h2>
-                <p className="t-cap text-black/55 dark:text-white/55">
-                  <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63]">{shipment.trackingCode}</span>
+                <p className="t-cap text-[var(--muted)]">
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{shipment.trackingCode}</span>
                   {' · '}
                   {shipment.recipientName}
                 </p>
@@ -207,7 +207,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
               type="button"
               onClick={onClose}
               aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -216,13 +216,13 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
           <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block">
-                <span className="t-cap font-medium text-black/75 dark:text-white/75">
+                <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                   {isAr ? 'النتيجة' : isEn ? 'Delivery Outcome' : 'Issue de la tournée'}
                 </span>
                 <select
                   value={outcome}
                   onChange={(e) => setOutcome(e.target.value as 'Delivered' | 'Postponed' | 'Returned')}
-                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#181614] text-black dark:text-white px-3 py-2 t-small"
+                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
                 >
                   <option value="Delivered">{isAr ? 'تم التسليم بنجاح' : isEn ? 'Delivered' : 'Livré au destinataire'}</option>
                   <option value="Postponed">{isAr ? 'مؤجل / محاولة ثانية' : isEn ? 'Postponed' : 'Reporté (Nouvelle tentative)'}</option>
@@ -231,7 +231,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
               </label>
 
               <label className="block">
-                <span className="t-cap font-medium text-black/75 dark:text-white/75">
+                <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                   {isAr ? 'السائق / الموزع' : isEn ? 'Driver Name' : 'Chauffeur / Livreur'}
                 </span>
                 <input
@@ -239,20 +239,20 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
                   value={driverName}
                   onChange={(e) => setDriverName(e.target.value)}
                   required
-                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#181614] text-black dark:text-white px-3 py-2 t-small"
+                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
                 />
               </label>
             </div>
 
             {outcome !== 'Delivered' && (
               <label className="block">
-                <span className="t-cap font-medium text-black/75 dark:text-white/75">
+                <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                   {isAr ? 'سبب عدم التسليم' : isEn ? 'Reason Code' : 'Motif structuré'}
                 </span>
                 <select
                   value={reasonCode}
                   onChange={(e) => setReasonCode(e.target.value)}
-                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#181614] text-black dark:text-white px-3 py-2 t-small"
+                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
                 >
                   {REASON_OPTIONS.map((opt) => (
                     <option key={opt.code} value={opt.code}>
@@ -264,26 +264,26 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
             )}
 
             <label className="block">
-              <span className="t-cap font-medium text-black/75 dark:text-white/75">
+              <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                 {isAr ? 'اسم الموقع عند الاستلام' : isEn ? 'Signed By' : 'Signataire / Réceptionnaire'}
               </span>
               <input
                 type="text"
                 value={recipientSignedName}
                 onChange={(e) => setRecipientSignedName(e.target.value)}
-                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#181614] text-black dark:text-white px-3 py-2 t-small"
+                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
               />
             </label>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="t-cap font-medium text-black/75 dark:text-white/75">
+                <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                   {isAr ? 'لوحة التوقيع الإلكتروني' : isEn ? 'Recipient Signature Pad' : 'Signature électronique du destinataire'}
                 </span>
                 <button
                   type="button"
                   onClick={handleClearCanvas}
-                  className="t-cap text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="t-cap text-[var(--brand-text)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>{isAr ? 'مسح' : isEn ? 'Clear' : 'Effacer'}</span>
@@ -309,9 +309,9 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
               )}
             </div>
 
-            <div data-sq="card" data-sq-border="none" className="flex items-center justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-              <div className="t-cap text-black/75 dark:text-white/75 flex items-center gap-2 min-w-0">
-                <MapPin className="w-4 h-4 shrink-0 text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63]" />
+            <div data-sq="card" data-sq-border="none" className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]">
+              <div className="t-cap text-[var(--atr-ink-2)] flex items-center gap-2 min-w-0">
+                <MapPin className="w-4 h-4 shrink-0 text-[var(--brand-text)]" />
                 <span className="truncate">
                   {gpsStatus || (isAr ? 'إحداثيات GPS اختيارية' : isEn ? 'Optional GPS stamp' : 'Horodatage GPS optionnel')}
                 </span>
@@ -323,7 +323,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
             </div>
 
             <label className="block">
-              <span className="t-cap font-medium text-black/75 dark:text-white/75">
+              <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                 {isAr ? 'ملاحظات الموزع' : isEn ? 'Notes' : 'Observations terrain'}
               </span>
               <input
@@ -331,7 +331,7 @@ export const LogisticsDriverPodModal: React.FC<LogisticsDriverPodModalProps> = (
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={isAr ? 'مثال: تسليم ببطاقة التعريف' : 'Ex: Remis en main propre devant immeuble'}
-                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#181614] text-black dark:text-white px-3 py-2 t-small"
+                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
               />
             </label>
 

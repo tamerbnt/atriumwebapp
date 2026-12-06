@@ -129,7 +129,8 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
       expect(indexCss).toContain('.atr-sb-thumb-x');
       expect(indexCss).toContain('.atr-sb-glow');
       expect(indexCss).toContain('scrollbar-width: none;');
-      expect(indexCss).toContain('#E8643F');
+      expect(indexCss).toContain('var(--pri)');
+      expect(indexCss).toContain('var(--pri-h)');
 
       // Global wildcard hides native Chrome/Firefox scrollbars on CSS modules & modals too
       expect(indexCss).toMatch(/\*\s*,\s*\*::before\s*,\s*\*::after\s*\{[^}]*scrollbar-width:\s*none;/);

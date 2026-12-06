@@ -427,13 +427,13 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0"
+                className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
               >
                 <Car size={18} />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="t-small font-semibold text-black dark:text-white truncate">
+                  <span className="t-small font-semibold text-[var(--ink)] truncate">
                     {v.brand} {v.model}
                   </span>
                   {isPinned && <span className="t-small text-amber-500 font-semibold">VIP</span>}
@@ -449,8 +449,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5 t-cap text-black/55 dark:text-white/55 tabular-nums">
-                  <span className="px-2 py-1 rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] text-black dark:text-white font-semibold">
+                <div className="flex items-center gap-2 mt-0.5 t-cap text-[var(--muted)] tabular-nums">
+                  <span className="px-2 py-1 rounded-full bg-[var(--chip)] text-[var(--ink)] font-semibold">
                     {v.plateNumber}
                   </span>
                   <span>·</span>
@@ -474,11 +474,11 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (v) => (
           <div className="min-w-0">
-            <div className="t-small font-semibold text-black dark:text-white truncate flex items-center gap-2">
-              {v.isFleet && <Building2 size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+            <div className="t-small font-semibold text-[var(--ink)] truncate flex items-center gap-2">
+              {v.isFleet && <Building2 size={12} className="text-[var(--brand-text)] shrink-0" />}
               <span className="truncate">{v.ownerName}</span>
             </div>
-            <div className="t-cap tabular-nums text-black/55 dark:text-white/55 mt-0.5">{v.ownerPhone}</div>
+            <div className="t-cap tabular-nums text-[var(--muted)] mt-0.5">{v.ownerPhone}</div>
           </div>
         ),
       },
@@ -490,7 +490,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         renderCell: (v) => {
           const info = resolveRecordBranch(v, branchesById, currentBranch, language);
           return (
-            <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+            <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block">
               {info.name}
             </span>
           );
@@ -508,10 +508,10 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           const needsOilChange = estKm - (v.lastServiceKm || v.mileageKm - 5000) >= 9500 || urgentReminder?.kind === 'vidange';
           return (
             <div className="space-y-0.5">
-              <div className="t-small tabular-nums font-semibold text-black dark:text-white flex items-center gap-2">
-                <Gauge size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <div className="t-small tabular-nums font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Gauge size={13} className="text-[var(--brand-text)]" />
                 <span>{estKm.toLocaleString()} km</span>
-                <span className="t-cap text-black/55 dark:text-white/55 font-normal">(est.)</span>
+                <span className="t-cap text-[var(--muted)] font-normal">(est.)</span>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {urgentReminder ? (
@@ -529,7 +529,7 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                     {isAr ? 'تغيير زيت مطلوب' : 'Vidange requise'}
                   </span>
                 ) : (
-                  <span className="t-small font-medium text-black/55 dark:text-white/55">
+                  <span className="t-small font-medium text-[var(--muted)]">
                     Dernière: {v.lastServiceKm ? `${v.lastServiceKm.toLocaleString()} km` : v.lastServiceDate || '—'}
                   </span>
                 )}
@@ -807,11 +807,11 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-                  <Disc size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+                  <Disc size={18} className="text-[var(--brand-text)]" />
                   <span>{L('Seasonal Tire Storage (Hôtel Pneus)', 'Hôtel Pneus & Gardiennage Saisonnier', 'مستودع حفظ الإطارات الموسمية')}</span>
                 </h2>
-                <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+                <p className="t-cap text-[var(--muted)] mt-0.5">
                   {L(
                     'Monitors tread depth (< 3.0mm wear alert) and seasonal swap due dates.',
                     'Suivi des racks, profondeur des sculptures (< 3.0 mm) et dates de permutation saisonnière.',
@@ -847,12 +847,12 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                       key={entry.id}
                       data-sq="card"
                       data-sq-border="solid"
-                      className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
+                      className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-semibold text-black dark:text-white">{entry.plateNumber} · {entry.storageTag}</div>
-                          <div className="text-black/60 dark:text-white/65">{entry.ownerName}</div>
+                          <div className="font-semibold text-[var(--ink)]">{entry.plateNumber} · {entry.storageTag}</div>
+                          <div className="text-[var(--muted)]">{entry.ownerName}</div>
                         </div>
                         <span
                           className={`px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${
@@ -872,10 +872,10 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
                             : L('Stored OK', 'En Stock OK', 'محفوظة')}
                         </span>
                       </div>
-                      <div className="text-black/70 dark:text-white/75 tabular-nums">
+                      <div className="text-[var(--atr-ink-2)] tabular-nums">
                         {entry.tireSize} · {entry.brand || 'Multi'} ×{entry.quantity} · {entry.treadDepthMm} mm
                       </div>
-                      <div className="text-black/55 dark:text-white/55">
+                      <div className="text-[var(--muted)]">
                         Rack: {entry.rackLocation} · {entry.dueSwapDate ? `Swap: ${entry.dueSwapDate}` : entry.season}
                       </div>
                       {alert.warnings.length > 0 && (
@@ -1054,8 +1054,8 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         }
         statusClassName={
           activeVehicle?.isFleet
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'fiche', label: isAr ? 'البطاقة' : 'Fiche & Client' },
@@ -1322,9 +1322,9 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         scrimClassName="bg-black/60"
       >
         {transferTarget && (
-          <div data-sq="panel" data-sq-border="solid" className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Transfer Vehicle Ownership', 'Cession / Changement Propriétaire', 'نقل ملكية المركبة')} · {transferTarget.plateNumber}
               </h3>
               <button type="button" onClick={() => setTransferTarget(null)} className="p-1 cursor-pointer"><X size={18} /></button>
@@ -1379,9 +1379,9 @@ export const AutoGarageVehiclesView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">{L('Store Tires (Hôtel Pneus)', 'Nouveau Dépôt Hôtel Pneus', 'إيداع إطارات جديدة')}</h3>
+            <h3 className="t-card font-semibold text-[var(--ink)]">{L('Store Tires (Hôtel Pneus)', 'Nouveau Dépôt Hôtel Pneus', 'إيداع إطارات جديدة')}</h3>
             <button type="button" onClick={() => setIsTireModalOpen(false)} className="p-1 cursor-pointer"><X size={18} /></button>
           </div>
           <form

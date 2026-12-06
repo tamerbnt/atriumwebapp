@@ -599,7 +599,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         width: '1.3*',
         sortable: true,
         renderCell: (s) => (
-          <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{s.trackingCode}</span>
+          <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{s.trackingCode}</span>
         ),
       },
       {
@@ -609,10 +609,10 @@ export const LogisticsCodView: React.FC<any> = () => {
         sortable: true,
         renderCell: (s) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {s.merchantName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-cap text-[var(--muted)] truncate">
               {s.createdAt.split('T')[0]} • Dest: {s.recipientName}
             </div>
           </div>
@@ -626,8 +626,8 @@ export const LogisticsCodView: React.FC<any> = () => {
         renderCell: (s) => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -638,7 +638,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         header: 'Brut Encaissé',
         width: '1.2*',
         renderCell: (s) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(s.codAmountDzd, language)}
           </span>
         ),
@@ -648,7 +648,7 @@ export const LogisticsCodView: React.FC<any> = () => {
         header: 'Commission',
         width: '1.1*',
         renderCell: (s) => (
-          <span className="tabular-nums t-cap text-black/55 dark:text-white/55">
+          <span className="tabular-nums t-cap text-[var(--muted)]">
             -{formatMoney(s.shippingFeeDzd, language)}
           </span>
         ),
@@ -1003,7 +1003,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 header: 'N° Décharge',
                 width: '1.3*',
                 renderCell: (d) => (
-                  <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{d.dischargeNumber}</span>
+                  <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{d.dischargeNumber}</span>
                 ),
               },
               {
@@ -1012,8 +1012,8 @@ export const LogisticsCodView: React.FC<any> = () => {
                 width: '1.6*',
                 renderCell: (d) => (
                   <div>
-                    <div className="font-semibold t-small text-black dark:text-white">{d.courierStaffId}</div>
-                    <div className="t-cap tabular-nums text-black/55 dark:text-white/55">
+                    <div className="font-semibold t-small text-[var(--ink)]">{d.courierStaffId}</div>
+                    <div className="t-cap tabular-nums text-[var(--muted)]">
                       {d.timestamp.replace('T', ' ').slice(0, 16)}
                     </div>
                   </div>
@@ -1025,9 +1025,9 @@ export const LogisticsCodView: React.FC<any> = () => {
                 width: '1.8*',
                 renderCell: (d) => (
                   <div className="tabular-nums t-cap">
-                    <span className="text-black/60 dark:text-white/60">{formatMoney(d.expectedCodDzd, language)}</span>
+                    <span className="text-[var(--muted)]">{formatMoney(d.expectedCodDzd, language)}</span>
                     <span className="mx-1.5 text-black/30">/</span>
-                    <span className="font-semibold text-black dark:text-white">{formatMoney(d.actualCashTurnedInDzd, language)}</span>
+                    <span className="font-semibold text-[var(--ink)]">{formatMoney(d.actualCashTurnedInDzd, language)}</span>
                   </div>
                 ),
               },
@@ -1188,7 +1188,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 header: 'Lot N°',
                 width: '1.2*',
                 renderCell: (r) => (
-                  <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{r.batchNumber}</span>
+                  <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{r.batchNumber}</span>
                 ),
               },
               {
@@ -1196,7 +1196,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                 header: 'Commerçant',
                 width: '1.8*',
                 renderCell: (r) => (
-                  <span className="font-semibold t-small text-black dark:text-white">{r.merchantName}</span>
+                  <span className="font-semibold t-small text-[var(--ink)]">{r.merchantName}</span>
                 ),
               },
               {
@@ -1204,8 +1204,8 @@ export const LogisticsCodView: React.FC<any> = () => {
                 header: 'Compte CCP / Clé',
                 width: '1.8*',
                 renderCell: (r) => (
-                  <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
-                    {r.ccpAccount} <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">Clé {r.ccpKey}</span>
+                  <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
+                    {r.ccpAccount} <span className="text-[var(--brand-text)] font-semibold">Clé {r.ccpKey}</span>
                   </span>
                 ),
               },
@@ -1324,7 +1324,7 @@ export const LogisticsCodView: React.FC<any> = () => {
               <h2 className="t-pod text-[var(--text-1)] dark:text-white">
                 {isAr ? 'أجور السائقين والمناديب (بيانات حية)' : 'Paie Chauffeurs & Livreurs (Agrégat Réel)'}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? `محسوبة من ${shipments.length} طرد و${discharges.length} محاضر تبرئة (${driverPayouts.length} دفعة محفوظة)`
                   : `Calculé depuis ${shipments.length} colis et ${discharges.length} décharges (${driverPayouts.length} paie(s) validée(s))`}
@@ -1342,7 +1342,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                   <div
                     data-sq="card"
                     data-sq-border="none"
-                    className="p-3 bg-white dark:bg-[#22201E] space-y-3"
+                    className="p-3 bg-[var(--card)] space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2 px-2 pt-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -1358,10 +1358,10 @@ export const LogisticsCodView: React.FC<any> = () => {
                           {driver.employmentType === 'salaried' ? <Truck size={18} /> : <UserCheck size={18} />}
                         </div>
                         <div className="min-w-0">
-                          <h3 className="font-semibold t-label text-black dark:text-white truncate">
+                          <h3 className="font-semibold t-label text-[var(--ink)] truncate">
                             {driver.driverName}
                           </h3>
-                          <span className="t-cap text-black/55 dark:text-white/55">
+                          <span className="t-cap text-[var(--muted)]">
                             {driver.employmentType === 'salaried'
                               ? isAr ? 'سائق أجير دائم' : 'Chauffeur Salarié'
                               : isAr ? 'مقاول ذاتي بالعمولة' : 'Auto-Entrepreneur'}
@@ -1399,10 +1399,10 @@ export const LogisticsCodView: React.FC<any> = () => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#191716] space-y-2 t-cap"
+                      className="p-4 bg-[var(--pod)] space-y-2 t-cap"
                     >
                       <div className="flex justify-between">
-                        <span className="text-black/55 dark:text-white/55">
+                        <span className="text-[var(--muted)]">
                           {isAr ? 'طرود مسلمة / مرتجعة:' : 'Colis Livrés / Retours :'}
                         </span>
                         <span className="tabular-nums font-semibold">
@@ -1410,7 +1410,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-black/55 dark:text-white/55">
+                        <span className="text-[var(--muted)]">
                           {isAr ? 'إجمالي الأجر والمنح:' : 'Rémunération Brute :'}
                         </span>
                         <span className="tabular-nums font-semibold text-emerald-600">
@@ -1435,7 +1435,7 @@ export const LogisticsCodView: React.FC<any> = () => {
                       )}
                       <div className="pt-2 border-t border-[var(--atr-divider)] flex justify-between font-semibold t-label">
                         <span>{isAr ? 'صافي مستحق الدفع:' : 'Net à Payer :'}</span>
-                        <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                        <span className="tabular-nums text-[var(--brand-text)]">
                           {formatMoney(driver.netPayableAfterDeductionsDzd, language)}
                         </span>
                       </div>
@@ -1516,8 +1516,8 @@ export const LogisticsCodView: React.FC<any> = () => {
         }
         statusClassName={
           activeShipment && settledIds.includes(activeShipment.id)
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'summary', label: isAr ? 'كشف التسوية' : 'Décompte COD' },

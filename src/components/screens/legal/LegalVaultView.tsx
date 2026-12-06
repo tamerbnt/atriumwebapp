@@ -669,7 +669,7 @@ export const LegalVaultView: React.FC<any> = () => {
         {
           id: 'certify',
           label: isAr ? 'فحص SHA-256' : 'Empreinte SHA-256',
-          icon: <FileCheck className="w-3.5 h-3.5 text-[#096b40]" />,
+          icon: <FileCheck className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
           onClick: () => handleCertifyHash(item),
         },
       ];
@@ -684,7 +684,7 @@ export const LegalVaultView: React.FC<any> = () => {
           {
             id: 'delete',
             label: isAr ? 'سحب' : 'Retirer',
-            icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+            icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
             onClick: () => handleDelete(item),
           }
         );
@@ -803,18 +803,18 @@ export const LegalVaultView: React.FC<any> = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               {targetScope === 'notaire' ? <Scroll size={16} /> : <Lock size={16} />}
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 {i.code}
                 {pinnedIds.has(i.id) && (
-                  <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
                 )}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55">{i.depositDate}</div>
+              <div className="t-cap text-[var(--muted)]">{i.depositDate}</div>
             </div>
           </div>
         ),
@@ -826,13 +826,13 @@ export const LegalVaultView: React.FC<any> = () => {
         sortable: true,
         renderCell: (i) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {i.title}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums flex items-center gap-2 truncate">
+            <div className="t-cap text-[var(--muted)] tabular-nums flex items-center gap-2 truncate">
               <span>Dossier: {i.matterReference}</span>
               {i.cadastralVolume && (
-                <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">
+                <span className="text-[var(--brand-text)] font-semibold">
                   · {i.cadastralVolume} {i.cadastralNumber}
                 </span>
               )}
@@ -846,7 +846,7 @@ export const LegalVaultView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (i) => (
-          <div className="t-cap text-black/75 dark:text-white/80 truncate">{i.category}</div>
+          <div className="t-cap text-[var(--atr-ink-2)] truncate">{i.category}</div>
         ),
       },
       {
@@ -855,8 +855,8 @@ export const LegalVaultView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (i) => (
-          <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">
               {resolveRecordBranch(i, branchesById, currentBranch, language).name}
             </span>
@@ -1052,9 +1052,9 @@ export const LegalVaultView: React.FC<any> = () => {
         <div
           data-testid="legal-vault-filing-only-banner"
           data-sq="card"
-          className="p-[var(--s3,12px)] bg-[#F3EDE7] dark:bg-[#191716] text-[var(--text-1)] dark:text-white t-small flex items-center gap-[var(--s2,8px)]"
+          className="p-[var(--s3,12px)] bg-[var(--pod)] text-[var(--text-1)] dark:text-white t-small flex items-center gap-[var(--s2,8px)]"
         >
-          <Lock size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <Lock size={16} className="text-[var(--brand-text)] shrink-0" />
           <span>{t('legal_vault_filing_only_banner', language)}</span>
         </div>
       )}
@@ -1275,10 +1275,10 @@ export const LegalVaultView: React.FC<any> = () => {
         statusLabel={activeItem ? localizeStatus(activeItem.status, language) : undefined}
         statusClassName={
           activeItem?.status === 'Confidential'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
             : activeItem?.status === 'DossierAudit'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'piece', label: isAr ? 'الوثيقة' : 'Fiche' },
@@ -1338,7 +1338,7 @@ export const LegalVaultView: React.FC<any> = () => {
                           height={30}
                           className="w-full h-7"
                         />
-                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                        <div className="t-cap text-[var(--muted)] truncate">
                           {item.matterReference} · {item.officialSealNumber || 'SHA-256'}
                         </div>
                       </div>
@@ -1550,18 +1550,18 @@ export const LegalVaultView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
                 {targetScope === 'notaire' ? <Scroll size={20} /> : <Lock size={20} />}
               </div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {vaultToEdit
                   ? isAr
                     ? 'تعديل وثيقة بالخزينة'
@@ -1576,7 +1576,7 @@ export const LegalVaultView: React.FC<any> = () => {
               data-no-liquid="true"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsModalOpen(false)}
-              className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={18} />
             </button>

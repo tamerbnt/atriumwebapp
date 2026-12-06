@@ -252,7 +252,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] flex flex-col"
+        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
@@ -260,12 +260,12 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
               <MapPin size={18} />
             </div>
             <div>
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'شبكة تسعير التوصيل عبر الولايات' : 'Grille Tarifaire des Wilayas & Zones'}
               </h3>
             </div>
@@ -274,7 +274,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
             type="button"
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -289,18 +289,18 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
                 key={z.id}
                 data-sq="card"
                 data-sq-border="none"
-                className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3"
+                className="p-4 bg-[var(--panel)] space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <div>
-                    <h4 className="font-semibold t-label text-black dark:text-white">
+                    <h4 className="font-semibold t-label text-[var(--ink)]">
                       {isAr ? z.nameAr : z.nameFr}
                     </h4>
-                    <span className="t-cap text-black/55 dark:text-white/75">
+                    <span className="t-cap text-[var(--muted)]">
                       {z.wilayasExample}
                     </span>
                   </div>
-                  <span className="t-small tabular-nums font-semibold px-2.5 py-1 rounded-full bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  <span className="t-small tabular-nums font-semibold px-2.5 py-1 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)]">
                     Franchise: {rule.baseWeightKg} kg
                   </span>
                 </div>

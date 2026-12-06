@@ -67,12 +67,12 @@ const getInitials2 = (name: string): string => {
 
 const getQueueStatusClassName = (status: MedicalConsultation['status']): string => {
   if (status === 'InWaitingQueue') {
-    return 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+    return 'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
   }
   if (status === 'InConsultation') {
-    return 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+    return 'bg-[var(--info-bg)] text-[var(--info-fg)]';
   }
-  return 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 };
 
 export const MedicalQueueView: React.FC<any> = () => {
@@ -419,16 +419,16 @@ export const MedicalQueueView: React.FC<any> = () => {
               <div
                 data-sq="tile"
                 data-sq-border="solid"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
               >
                 {c.patientName.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+                <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                   {c.patientName}
                   {isPinned && <span className="t-cap text-amber-500">VIP</span>}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/75 truncate max-w-[180px]">
+                <div className="t-cap text-[var(--muted)] truncate max-w-[180px]">
                   {c.chiefComplaint}
                 </div>
               </div>
@@ -442,7 +442,7 @@ export const MedicalQueueView: React.FC<any> = () => {
         sortable: true,
         minWidth: '130px',
         renderCell: (c) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block max-w-[140px]">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block max-w-[140px]">
             {resolveRecordBranch(c, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -453,14 +453,14 @@ export const MedicalQueueView: React.FC<any> = () => {
         minWidth: '170px',
         renderCell: (c) => (
           <div className="flex items-center gap-2">
-            <span className="px-2 py-1 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white tabular-nums t-small font-semibold">
+            <span className="px-2 py-1 rounded-full bg-[var(--chip)] text-[var(--ink)] tabular-nums t-small font-semibold">
               {c.vitals?.bloodPressure || '120/80'}
             </span>
             <span className="px-2 py-1 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 tabular-nums t-cap">
               {c.vitals?.temperatureCelsius ? `${c.vitals.temperatureCelsius}°C` : '37°C'}
             </span>
             {c.vitals?.weightKg && (
-              <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+              <span className="t-cap text-[var(--muted)] tabular-nums">
                 {c.vitals.weightKg}kg
               </span>
             )}
@@ -505,7 +505,7 @@ export const MedicalQueueView: React.FC<any> = () => {
         sortable: true,
         minWidth: '115px',
         renderCell: (c) => (
-          <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(c.consultationFeeDzd, 'DZD')}
           </div>
         ),
@@ -836,7 +836,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                           ? 2
                           : 1
                       }
-                      className={`bg-white dark:bg-[#22201E] p-5 space-y-4 transition-all ${
+                      className={`bg-[var(--card)] p-5 space-y-4 transition-all ${
                         activeConsultation?.id === cons.id
                           ? '[--sq-stroke:#d4522f]'
                           : cons.status === 'InConsultation'
@@ -854,10 +854,10 @@ export const MedicalQueueView: React.FC<any> = () => {
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-full bg-neutral-100 dark:bg-[#2B2825] t-small font-semibold flex items-center justify-center text-black/70 dark:text-white/75">
+                          <span className="w-6 h-6 rounded-full bg-[var(--chip)] t-small font-semibold flex items-center justify-center text-[var(--atr-ink-2)]">
                             #{index + 1}
                           </span>
-                          <span className="t-small font-semibold text-black dark:text-white truncate max-w-[140px]">
+                          <span className="t-small font-semibold text-[var(--ink)] truncate max-w-[140px]">
                             {cons.patientName}
                           </span>
                         </div>
@@ -880,38 +880,38 @@ export const MedicalQueueView: React.FC<any> = () => {
                       <div
                         data-sq="ctl"
                         data-sq-border="solid"
-                        className="bg-neutral-50 dark:bg-[#191716] p-3 grid grid-cols-3 gap-1 text-center t-cap tabular-nums"
+                        className="bg-[var(--panel)] p-3 grid grid-cols-3 gap-1 text-center t-cap tabular-nums"
                       >
                         <div>
-                          <div className="t-cap text-black/55 dark:text-white/55">TA</div>
-                          <div className="font-semibold text-black dark:text-white">
+                          <div className="t-cap text-[var(--muted)]">TA</div>
+                          <div className="font-semibold text-[var(--ink)]">
                             {cons.vitals?.bloodPressure || 'N/A'}
                           </div>
                         </div>
                         <div>
-                          <div className="t-cap text-black/55 dark:text-white/55">Temp</div>
-                          <div className="font-semibold text-black dark:text-white">
+                          <div className="t-cap text-[var(--muted)]">Temp</div>
+                          <div className="font-semibold text-[var(--ink)]">
                             {cons.vitals?.temperatureCelsius
                               ? `${cons.vitals.temperatureCelsius}°C`
                               : 'N/A'}
                           </div>
                         </div>
                         <div>
-                          <div className="t-cap text-black/55 dark:text-white/55">Poids</div>
-                          <div className="font-semibold text-black dark:text-white">
+                          <div className="t-cap text-[var(--muted)]">Poids</div>
+                          <div className="font-semibold text-[var(--ink)]">
                             {cons.vitals?.weightKg ? `${cons.vitals.weightKg}kg` : 'N/A'}
                           </div>
                         </div>
                       </div>
-                      <div className="t-cap text-black/70 dark:text-white/75 truncate">
-                        <span className="font-medium text-black/55 dark:text-white/55 mr-1">
+                      <div className="t-cap text-[var(--atr-ink-2)] truncate">
+                        <span className="font-medium text-[var(--muted)] mr-1">
                           Motif:
                         </span>
                         {cons.chiefComplaint}
                       </div>
                     </button>
                     <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between">
-                      <span className="t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">
                         {formatMoney(cons.consultationFeeDzd, 'DZD')}
                       </span>
                       <button
@@ -923,7 +923,7 @@ export const MedicalQueueView: React.FC<any> = () => {
                           if (cons.status === 'InWaitingQueue') handleStartExam(cons);
                           else handleFinishExam(cons);
                         }}
-                        className="px-2.5 py-1 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
+                        className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
                       >
                         {cons.status === 'InWaitingQueue'
                           ? 'Appeler'

@@ -215,15 +215,15 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           : t('trading_entity_modal_new_client')
       }
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+      <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[#F5F1EC]/70 dark:bg-[#22201E] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold">
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold">
               <Building2 size={20} />
             </div>
             <div>
-              <h2 className="t-pod font-semibold text-black dark:text-white">
+              <h2 className="t-pod font-semibold text-[var(--ink)]">
                 {isEdit
                   ? isSupplier
                     ? t('trading_entity_modal_edit_supplier')
@@ -238,7 +238,7 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
             onClick={onClose}
             data-sq="ctl-sm"
             data-sq-border="none"
-            className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors"
+            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
           >
             <X size={20} />
           </button>
@@ -248,8 +248,8 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-6 flex-1 t-body">
           {/* Identity & Contact */}
           <div>
-            <h3 className="t-small font-semibold text-black/70 dark:text-white/75 mb-3 flex items-center gap-2">
-              <Building2 size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-small font-semibold text-[var(--atr-ink-2)] mb-3 flex items-center gap-2">
+              <Building2 size={14} className="text-[var(--brand-text)]" />
               <span>{t('trading_entity_company_identity')}</span>
             </h3>
 
@@ -315,13 +315,13 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           </div>
 
           {/* Legal & Fiscal Algerian Prerequisite Fields */}
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC]/70 dark:bg-[#22201E] space-y-4">
-            <h3 className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center justify-between">
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-4">
+            <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <FileText size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                <FileText size={14} className="text-[var(--brand-text)]" />
                 <span>{t('trading_entity_fiscal_ids')}</span>
               </span>
-              <span className="t-cap text-black/55 dark:text-white/55 font-normal">
+              <span className="t-cap text-[var(--muted)] font-normal">
                 {t('trading_entity_fiscal_sub')}
               </span>
             </h3>
@@ -376,8 +376,8 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
 
           {/* Primary Contact Person */}
           <div>
-            <h3 className="t-small font-semibold text-black/70 dark:text-white/75 mb-3 flex items-center gap-2">
-              <User size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-small font-semibold text-[var(--atr-ink-2)] mb-3 flex items-center gap-2">
+              <User size={14} className="text-[var(--brand-text)]" />
               <span>{t('trading_entity_primary_contact')}</span>
             </h3>
 
@@ -423,9 +423,9 @@ export const B2bEntityModal: React.FC<B2bEntityModalProps> = ({
           </div>
 
           {/* Commercial & Financial Conditions */}
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC]/70 dark:bg-[#22201E] space-y-4">
-            <h3 className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center gap-2">
-              <CreditCard size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-4">
+            <h3 className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+              <CreditCard size={14} className="text-[var(--brand-text)]" />
               <span>{t('trading_entity_commercial_terms')}</span>
             </h3>
 

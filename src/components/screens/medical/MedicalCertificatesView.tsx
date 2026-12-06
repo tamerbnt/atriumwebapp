@@ -78,9 +78,9 @@ const getInitials2 = (name: string): string => {
 };
 
 const MEMBER_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const MEMBER_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 
 export const MedicalCertificatesView: React.FC<any> = () => {
   const { language, currentBranch, currentBusiness, currentBusinessConfig, branches, isSyncing, networkMode } = useAtriumSelector(
@@ -471,7 +471,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         sortable: true,
         width: '1.3*',
         renderCell: (cert) => (
-          <div className="tabular-nums font-semibold t-small text-black/75 dark:text-white/80">
+          <div className="tabular-nums font-semibold t-small text-[var(--atr-ink-2)]">
             {cert.issueDate}
           </div>
         ),
@@ -483,10 +483,10 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (cert) => (
           <div>
-            <div className="font-semibold t-small text-black dark:text-white">
+            <div className="font-semibold t-small text-[var(--ink)]">
               {getCertTypeLabel(cert.certificateType)}
             </div>
-            <div className="t-cap tabular-nums text-black/55 dark:text-white/55">
+            <div className="t-cap tabular-nums text-[var(--muted)]">
               {cert.qrHash}
             </div>
           </div>
@@ -499,10 +499,10 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (cert) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {cert.patientName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-cap text-[var(--muted)] truncate">
               {cert.doctorName} · {cert.doctorSpecialty}
             </div>
           </div>
@@ -514,7 +514,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         sortable: true,
         width: '1.5*',
         renderCell: (cert) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block max-w-[140px]">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block max-w-[140px]">
             {getCertBranchName(cert)}
           </span>
         ),
@@ -535,7 +535,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
             )}
             {(cert.certificateType === 'AptitudePhysique' ||
               cert.certificateType === 'LettreOrientation') && (
-              <span className="text-black/70 dark:text-white/75 truncate block max-w-[180px]">
+              <span className="text-[var(--atr-ink-2)] truncate block max-w-[180px]">
                 Objet: {cert.purpose}
               </span>
             )}
@@ -945,20 +945,20 @@ export const MedicalCertificatesView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto">
-              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[#F5F1EC] dark:bg-[#22201E]">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto">
+              <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
                 <div className="flex items-center gap-3">
-                  <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold">
+                  <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
                     <FileBadge size={20} />
                   </div>
-                  <h2 className="t-card font-semibold text-black dark:text-white">
+                  <h2 className="t-card font-semibold text-[var(--ink)]">
                     Établir un Certificat Médical
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
                   aria-label="Fermer"
                 >
                   <X size={18} />
@@ -974,7 +974,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                 compact
               />
               <div>
-                <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
+                <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
                   Type de Certificat
                 </label>
                 <LiveSegmentedControl
@@ -1097,7 +1097,7 @@ export const MedicalCertificatesView: React.FC<any> = () => {
                       );
                     }
                     return (
-                      <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                      <div className="t-cap text-[var(--muted)] tabular-nums">
                         Durée calculée : <strong>{diffDays} jour(s)</strong> · Reprise du travail :{' '}
                         <strong>{schedule.resumptionDate}</strong>
                       </div>

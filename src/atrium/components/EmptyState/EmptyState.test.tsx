@@ -284,21 +284,26 @@ describe('EmptyState DOM, accessibility, tone, icon slot & palette checks', () =
     }
   });
 
-  it('enforces autofocus strictly on error tone, Inter font, zero animations, and Neutral CSS token swap', () => {
+  it('enforces autofocus strictly on error tone, Inter/Cairo fonts, zero animations, and canonical CSS token bindings', () => {
     // Error-only autofocus guard in component code
     expect(tsxSource).toContain("if (autoFocusPrimary && tone === 'error')");
 
-    // CSS uses Inter font, zero animations, and includes Neutral palette tokens
+    // CSS uses Inter/Cairo fonts, zero animations, and maps directly to canonical palette variables
     expect(cssSource).toContain("'Inter'");
+    expect(cssSource).toContain("'Cairo'");
     expect(cssSource).not.toMatch(/@keyframes|animation\s*:|transition\s*:|prefers-reduced-motion/);
-    expect(cssSource).toContain('--panel: #FBF8F5');
-    expect(cssSource).toContain('--accent: var(--brand-fill, #C9461F)');
-    expect(cssSource).toContain('--panel: #FAFAFA');
-    expect(cssSource).toContain('--pod: #F1F1F1');
-    expect(cssSource).toContain('--border: rgba(23, 19, 15, 0.06)');
-    expect(cssSource).toContain('--ghost-border: rgba(23, 19, 15, 0.16)');
-    expect(cssSource).toContain('--skeleton-1: #E6E6E6');
-    expect(cssSource).toContain('--skeleton-2: #EEEEEE');
+    expect(cssSource).toContain('--es-panel: var(--panel)');
+    expect(cssSource).toContain('--pod: var(--app)');
+    expect(cssSource).toContain('--es-card: var(--card)');
+    expect(cssSource).toContain('--border: var(--line)');
+    expect(cssSource).toContain('--ghost-border: var(--line)');
+    expect(cssSource).toContain('--skeleton-1: var(--sk1)');
+    expect(cssSource).toContain('--skeleton-2: var(--sk2)');
+    expect(cssSource).toContain('--accent: var(--pri)');
+    expect(cssSource).toContain('--on-accent: var(--on-pri)');
+    expect(cssSource).toContain('--tone-positive: var(--ok-fg)');
+    expect(cssSource).toContain('--tone-warning: var(--atr-warn)');
+    expect(cssSource).toContain('--tone-error: var(--atr-danger)');
   });
 
   it('includes filter/tab context hints, exports a React.memo component, and allows liquid button integration', () => {

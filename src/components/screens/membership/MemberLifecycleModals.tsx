@@ -188,7 +188,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
       onClose={onClose}
       maxWidthClass="max-w-md"
       zIndexClass="z-[70]"
-      scrimClassName="bg-[#1F1D1B]/45"
+      scrimClassName="bg-black/45"
     >
       <div
         data-sq="panel"
@@ -492,7 +492,7 @@ export const MemberPlanSwitchModal: React.FC<MemberPlanSwitchModalProps> = ({
       onClose={onClose}
       maxWidthClass="max-w-md"
       zIndexClass="z-[70]"
-      scrimClassName="bg-[#1F1D1B]/45"
+      scrimClassName="bg-black/45"
     >
       <div
         data-sq="panel"
@@ -679,7 +679,7 @@ export const MemberSessionRefundModal: React.FC<MemberSessionRefundModalProps> =
       onClose={onClose}
       maxWidthClass="max-w-md"
       zIndexClass="z-[70]"
-      scrimClassName="bg-[#1F1D1B]/45"
+      scrimClassName="bg-black/45"
     >
       <div
         data-sq="panel"

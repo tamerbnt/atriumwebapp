@@ -111,16 +111,16 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-5 bg-white dark:bg-[#22201E] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            className="p-5 bg-[var(--card)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
           >
             <div>
-              <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+              <span className="t-small font-semibold text-[var(--brand-text)] block">
                 {t('pm_depth_gantt_badge')}
               </span>
-              <h2 className="t-pod font-semibold text-black dark:text-white mt-0.5">
+              <h2 className="t-pod font-semibold text-[var(--ink)] mt-0.5">
                 {t('pm_depth_gantt_title')}
               </h2>
-              <p className="t-cap text-black/60 dark:text-white/65 tabular-nums mt-0.5">
+              <p className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
                 {gantt.windowStart} → {gantt.windowEnd} · {gantt.totalDays}{' '}
                 {isAr ? 'يوم' : isEn ? 'days' : 'jours'}
                 {overdueCount > 0 && (
@@ -172,9 +172,9 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
               onSubmit={handleAddMilestoneSubmit}
               data-sq="card"
               data-sq-border="none"
-              className="p-5 bg-white dark:bg-[#22201E] space-y-4"
+              className="p-5 bg-[var(--card)] space-y-4"
             >
-              <h3 className="t-label font-semibold text-black dark:text-white">
+              <h3 className="t-label font-semibold text-[var(--ink)]">
                 {t('pm_depth_new_milestone_title')}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -283,7 +283,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
 
         {gantt.items.length === 0 ? (
           <div className="sq-elev-card">
-            <div data-sq="card" data-sq-border="none" className="p-8 bg-white dark:bg-[#22201E]">
+            <div data-sq="card" data-sq-border="none" className="p-8 bg-[var(--card)]">
               <EmptyState
                 variant="compact"
                 tone="neutral"
@@ -298,10 +298,10 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-5 bg-white dark:bg-[#22201E] space-y-3 overflow-x-auto"
+              className="p-5 bg-[var(--card)] space-y-3 overflow-x-auto"
             >
               <div className="min-w-[680px] space-y-2.5">
-                <div className="grid grid-cols-12 gap-3 pb-2 border-b border-[var(--atr-divider)] t-cap font-semibold text-black/55 dark:text-white/55">
+                <div className="grid grid-cols-12 gap-3 pb-2 border-b border-[var(--atr-divider)] t-cap font-semibold text-[var(--muted)]">
                   <div className="col-span-4">{t('pm_depth_gantt_col_task')}</div>
                   <div className="col-span-2 text-center">{t('pm_depth_gantt_col_dates')}</div>
                   <div className="col-span-5">{t('pm_depth_gantt_col_timeline')}</div>
@@ -320,14 +320,14 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                       data-testid={item.id}
                       className={`grid grid-cols-12 gap-3 items-center py-2 px-2 rounded-[var(--r-ctl-sm,10px)] ${
                         isProject
-                          ? 'bg-[#F5F1EC] dark:bg-[#2B2825]/80 font-semibold'
-                          : 'hover:bg-[#F5F1EC]/50 dark:hover:bg-[#2B2825]/40'
+                          ? 'bg-[var(--chip)]/80 font-semibold'
+                          : 'hover:bg-[var(--hover)]'
                       }`}
                     >
                       <div className="col-span-4 min-w-0">
                         <div className="flex items-center gap-2">
                           {isProject ? (
-                            <Calendar className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                            <Calendar className="w-4 h-4 text-[var(--brand-text)] shrink-0" />
                           ) : msObj ? (
                             <button
                               type="button"
@@ -352,13 +352,13 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                             <div
                               className={`truncate t-small ${
                                 isProject
-                                  ? 'font-semibold text-black dark:text-white'
+                                  ? 'font-semibold text-[var(--ink)]'
                                   : 'font-medium text-black/85 dark:text-white/90 pl-2'
                               }`}
                             >
                               {item.title}
                             </div>
-                            <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-1.5">
+                            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-1.5">
                               <span>{item.subtitle}</span>
                               {msObj && (msObj.amountDzd || 0) > 0 && (
                                 <span className="tabular-nums">
@@ -376,14 +376,14 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                         </div>
                       </div>
 
-                      <div className="col-span-2 text-center t-cap tabular-nums text-black/65 dark:text-white/70">
+                      <div className="col-span-2 text-center t-cap tabular-nums text-[var(--muted)]">
                         <div>{item.startDate}</div>
                         <div className="text-[11px] opacity-75">
                           → {item.endDate} ({item.durationDays}d)
                         </div>
                       </div>
 
-                      <div className="col-span-5 relative h-7 bg-[#F3EDE7] dark:bg-[#191716] rounded-[var(--r-check,6px)] overflow-hidden">
+                      <div className="col-span-5 relative h-7 bg-[var(--pod)] rounded-[var(--r-check,6px)] overflow-hidden">
                         <div
                           className={`absolute top-1 bottom-1 rounded-[var(--r-check,6px)] transition-all flex items-center px-1.5 ${
                             item.isOverdue
@@ -414,7 +414,7 @@ export const ProjectGanttPanel: React.FC<ProjectGanttPanelProps> = ({
                               ? 'text-red-600 dark:text-red-400'
                               : item.isCompleted
                               ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-black dark:text-white'
+                              : 'text-[var(--ink)]'
                           }
                         >
                           {item.progressPct}%

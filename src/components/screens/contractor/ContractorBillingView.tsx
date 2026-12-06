@@ -621,7 +621,7 @@ export const ContractorBillingView: React.FC<any> = () => {
             {
               id: 'settle',
               label: isAr ? 'تأكيد الدفع' : isEn ? 'Mark Paid' : 'Marquer réglée',
-              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[#096b40]" />,
+              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
               onClick: () => {
                 updateDgpStatus(d.id, 'Paid');
               },
@@ -646,16 +646,16 @@ export const ContractorBillingView: React.FC<any> = () => {
               <div
                 data-sq="ctl-sm"
                 data-sq-border="solid"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
               >
                 <Building2 size={16} />
               </div>
               <div className="min-w-0">
-                <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+                <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                   {d.dgpNumber}
-                  {isPinned && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+                  {isPinned && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 truncate max-w-[180px]">
+                <div className="t-cap text-[var(--muted)] truncate max-w-[180px]">
                   {d.periodLabel}
                 </div>
               </div>
@@ -671,8 +671,8 @@ export const ContractorBillingView: React.FC<any> = () => {
         renderCell: (d) => {
           const b = resolveRecordBranch(d, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -684,7 +684,7 @@ export const ContractorBillingView: React.FC<any> = () => {
         width: '1.4*',
         sortable: true,
         renderCell: (d) => (
-          <div className="tabular-nums t-cap text-black dark:text-white">
+          <div className="tabular-nums t-cap text-[var(--ink)]">
             {formatMoney(d.periodGrossDzd, language)}
           </div>
         ),
@@ -705,7 +705,7 @@ export const ContractorBillingView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (d) => (
-          <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">
             {formatMoney(d.netPayableDzd, language)}
           </div>
         ),
@@ -827,7 +827,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       <div
         data-sq="ctl"
         data-sq-border="solid"
-        className="flex items-center gap-1 p-[3px] bg-neutral-100 dark:bg-[#191716] w-fit"
+        className="flex items-center gap-1 p-[3px] bg-[var(--chip)] w-fit"
       >
         <button
           type="button"
@@ -836,12 +836,12 @@ export const ContractorBillingView: React.FC<any> = () => {
           data-sq-border="none"
           className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
             billingSection === 'dgps'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
+              ? 'bg-[var(--card)] text-[var(--brand-text)]'
+              : 'text-[var(--atr-ink-2)] hover:text-black'
           }`}
         >
           <span>{isAr ? 'كشوف الحساب (DGP)' : 'Situations Client (DGP)'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-[var(--chip)]">
             {projectDgps.length}
           </span>
         </button>
@@ -852,12 +852,12 @@ export const ContractorBillingView: React.FC<any> = () => {
           data-sq-border="none"
           className={`flex items-center gap-2 px-3.5 py-2 t-small font-semibold transition-all cursor-pointer ${
             billingSection === 'subcontractors'
-              ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-              : 'text-black/70 dark:text-white/75 hover:text-black'
+              ? 'bg-[var(--card)] text-[var(--brand-text)]'
+              : 'text-[var(--atr-ink-2)] hover:text-black'
           }`}
         >
           <span>{isAr ? 'كشوف المقاولين الفرعيين' : 'Décomptes Sous-traitants'}</span>
-          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-[#191716]">
+          <span className="t-cap tabular-nums px-2 py-0.5 rounded-full bg-[var(--chip)]">
             {subStatements.filter((s) => s.projectId === (selectedProject?.id || selectedProjectId)).length}
           </span>
         </button>
@@ -866,7 +866,7 @@ export const ContractorBillingView: React.FC<any> = () => {
       {billingSection === 'subcontractors' && (
         <ScreenPod>
           <div className="p-4 space-y-4">
-            <h2 className="t-label font-semibold text-black dark:text-white">
+            <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'وضعيات المقاولين الفرعيين والضمان' : 'Situations Sous-traitants & Retenues de Garantie'}
             </h2>
             <form onSubmit={handleCreateSubStatement} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
@@ -895,12 +895,12 @@ export const ContractorBillingView: React.FC<any> = () => {
                 .map((st) => {
                   const sub = subcontractors.find((s) => s.id === st.subcontractorId);
                   return (
-                    <div key={st.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3">
+                    <div key={st.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <div className="font-semibold t-small text-black dark:text-white">
+                        <div className="font-semibold t-small text-[var(--ink)]">
                           {st.claimNumber} · {sub?.subcontractorName || st.subcontractorId}
                         </div>
-                        <div className="t-cap text-black/60 dark:text-white/60">
+                        <div className="t-cap text-[var(--muted)]">
                           Période: {formatMoney(st.periodGrossDzd, language)} · Retenue {st.retentionPct}%: -{formatMoney(st.retentionHeldDzd, language)}
                         </div>
                       </div>
@@ -1073,8 +1073,8 @@ export const ContractorBillingView: React.FC<any> = () => {
         }
         statusClassName={
           activeDgp?.status === 'Paid'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'decompte', label: isAr ? 'البيان المالي' : isEn ? 'Breakdown' : 'Décompte' },
@@ -1222,18 +1222,18 @@ export const ContractorBillingView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
                 <div className="flex items-center gap-2">
                   <div
                     data-sq="ctl-sm"
                     data-sq-border="none"
-                    className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                    className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
                   >
                     <Plus size={16} />
                   </div>
-                  <h3 className="font-semibold t-label text-black dark:text-white">
+                  <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تحرير كشف حساب جديد (DGP)' : 'Établir une Nouvelle Situation DGP'}
                   </h3>
                 </div>
@@ -1241,7 +1241,7 @@ export const ContractorBillingView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                 >
                   <X size={16} />
                 </button>
@@ -1308,13 +1308,13 @@ export const ContractorBillingView: React.FC<any> = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-neutral-50 dark:bg-[#22201E] flex items-center justify-between gap-3"
+                className="p-3 bg-[var(--panel)] flex items-center justify-between gap-3"
               >
                 <div>
-                  <div className="t-small font-semibold text-black dark:text-white">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     {isAr ? 'تعويض اقتطاع الضمان بكفالة بنكية' : 'Caution bancaire de substitution'}
                   </div>
-                  <div className="t-cap text-black/55 dark:text-white/55">
+                  <div className="t-cap text-[var(--muted)]">
                     {isAr
                       ? 'إلغاء الاقتطاع المالي 5% بموجب كفالة معتمدة'
                       : 'Dispense de retenue 5% (Art. 99 Décret 15-247)'}
@@ -1328,7 +1328,7 @@ export const ContractorBillingView: React.FC<any> = () => {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block t-cap font-medium text-black/65 dark:text-white/65">
+                  <label className="block t-cap font-medium text-[var(--muted)]">
                     Taux TVA Applicable
                   </label>
                   {taxContext.isZeroTva && (
@@ -1394,10 +1394,10 @@ export const ContractorBillingView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
-            <h3 className="font-semibold t-label text-black dark:text-white">
+            <h3 className="font-semibold t-label text-[var(--ink)]">
               {isAr ? 'تحرير اقتطاع الضمان' : 'Mainlevée Retenue de Garantie'}
             </h3>
             <button
@@ -1410,7 +1410,7 @@ export const ContractorBillingView: React.FC<any> = () => {
             </button>
           </div>
           <form onSubmit={handleReleaseRetention} className="space-y-4">
-            <div className="p-3 bg-neutral-50 dark:bg-[#1F1D1B] rounded-xl t-cap space-y-1">
+            <div className="p-3 bg-[var(--panel)] rounded-xl t-cap space-y-1">
               <div className="flex justify-between">
                 <span>Retenue totale retenue (DGP)</span>
                 <span className="font-semibold tabular-nums">{formatMoney(totalRetention, language)}</span>

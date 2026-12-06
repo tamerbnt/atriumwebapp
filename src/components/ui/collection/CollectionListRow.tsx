@@ -77,8 +77,8 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'view',
             tooltip: 'View',
-            icon: <Eye className="w-4 h-4" strokeWidth={1.5} />,
-            iconColor: '#64748B',
+            icon: <Eye className="w-4 h-4 text-[var(--muted)]" strokeWidth={1.5} />,
+            iconColor: 'var(--muted)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
               onViewDetails();
@@ -91,7 +91,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'edit',
             tooltip: 'Edit',
-            icon: <Pencil className="w-4 h-4" strokeWidth={1.5} />,
+            icon: <Pencil className="w-4 h-4 text-[var(--brand-text)]" strokeWidth={1.5} />,
             iconColor: 'var(--pri)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
@@ -106,11 +106,11 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'status',
             tooltip: isActive ? 'Freeze' : 'Activate',
             icon: isActive ? (
-              <Snowflake className="w-4 h-4 text-[#06B6D4]" strokeWidth={1.5} />
+              <Snowflake className="w-4 h-4 text-[var(--info-fg)]" strokeWidth={1.5} />
             ) : (
-              <RefreshCw className="w-4 h-4 text-emerald-500" strokeWidth={1.5} />
+              <RefreshCw className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />
             ),
-            iconColor: isActive ? '#06B6D4' : '#10B981',
+            iconColor: isActive ? 'var(--info-fg)' : 'var(--ok-fg)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
               onToggleStatus();
@@ -127,11 +127,11 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
               <Pin
                 strokeWidth={1.5}
                 className={`w-4 h-4 ${
-                  isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[var(--text-2)]'
+                  isPinned ? 'fill-[var(--atr-warn)] text-[var(--atr-warn)]' : 'text-[var(--muted)]'
                 }`}
               />
             ),
-            iconColor: isPinned ? '#F59E0B' : '#94A3B8',
+            iconColor: isPinned ? 'var(--atr-warn)' : 'var(--muted)',
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
               onTogglePin();
@@ -145,8 +145,8 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'delete',
             tooltip: 'Delete',
-            icon: <Trash2 className="w-4 h-4 text-red-500" strokeWidth={1.5} />,
-            iconColor: '#EF4444',
+            icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" strokeWidth={1.5} />,
+            iconColor: 'var(--atr-danger)',
             isSpecialDelete: true,
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
@@ -188,7 +188,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             icon: (
               <Pin
                 className={`w-4 h-4 ${
-                  isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[var(--muted)]'
+                  isPinned ? 'fill-[var(--atr-warn)] text-[var(--atr-warn)]' : 'text-[var(--muted)]'
                 }`}
               />
             ),
@@ -202,9 +202,9 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             id: 'kebab-status',
             label: isActive ? 'Freeze' : 'Activate',
             icon: isActive ? (
-              <Snowflake className="w-4 h-4 text-[#06B6D4]" />
+              <Snowflake className="w-4 h-4 text-[var(--info-fg)]" />
             ) : (
-              <RefreshCw className="w-4 h-4 text-emerald-500" />
+              <RefreshCw className="w-4 h-4 text-[var(--ok-fg)]" />
             ),
             onClick: () => onToggleStatus(),
           },
@@ -215,7 +215,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
           {
             id: 'kebab-delete',
             label: 'Delete',
-            icon: <Trash2 className="w-4 h-4 text-red-500" />,
+            icon: <Trash2 className="w-4 h-4 text-[var(--atr-danger)]" />,
             isSpecialDelete: true,
             isSeparatorBefore: true,
             onClick: () => onDelete(),
@@ -249,7 +249,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
               : isHovered
               ? 'bg-[var(--hover)]'
               : isPinned
-              ? 'bg-[var(--card)] [--sq-stroke:rgba(245,158,11,0.45)]'
+              ? 'bg-[var(--card)] [--sq-stroke:var(--warn-bdr)]'
               : 'bg-[var(--card)]'
           }`}
         />

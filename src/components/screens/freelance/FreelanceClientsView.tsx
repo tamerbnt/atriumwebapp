@@ -500,7 +500,7 @@ export const FreelanceClientsView: React.FC = () => {
         {
           id: 'del',
           label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-          icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+          icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
           onClick: () => setClientToDelete(client),
         },
       ];
@@ -521,15 +521,15 @@ export const FreelanceClientsView: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-small shrink-0"
+              className="w-9 h-9 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
             >
               {client.name.charAt(0)}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors">
+              <div className="font-semibold text-[var(--ink)] truncate hover:text-[var(--brand-text)] transition-colors">
                 {client.name}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-1.5">
+              <div className="t-cap text-[var(--muted)] truncate flex items-center gap-1.5">
                 <span className="truncate">{client.company || t('free_clients_private_client', language)}</span>
                 {client.crmPartyId && (
                   <span className="shrink-0 text-emerald-700 dark:text-emerald-300 font-medium">
@@ -550,8 +550,8 @@ export const FreelanceClientsView: React.FC = () => {
         renderCell: (client) => {
           const bInfo = resolveRecordBranch(client, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -568,8 +568,8 @@ export const FreelanceClientsView: React.FC = () => {
               client.status === 'ActiveRetainer'
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
                 : client.status === 'ProjectBased'
-                ? 'bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-black/70 dark:text-white/75'
+                ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
             }`}
           >
             {client.status === 'ActiveRetainer'
@@ -588,12 +588,12 @@ export const FreelanceClientsView: React.FC = () => {
         sortable: true,
         renderCell: (client) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white tabular-nums">
+            <span className="font-semibold text-[var(--ink)] tabular-nums">
               {formatCurrencyAmount(client.hourlyRate, client.currency)}
               {t('free_dash_per_hour', language)}
             </span>
             {client.monthlyRetainerHours ? (
-              <span className="block t-cap text-black/55 dark:text-white/55">
+              <span className="block t-cap text-[var(--muted)]">
                 {client.monthlyRetainerHours}h Retainer
               </span>
             ) : null}
@@ -608,7 +608,7 @@ export const FreelanceClientsView: React.FC = () => {
         renderCell: (client) => {
           const count = freelanceProjects.filter((p) => p.clientId === client.id).length;
           return (
-            <span className="inline-flex items-center px-2 py-1 rounded-full t-small font-medium bg-[#EFE9E2] dark:bg-[#2B2825] text-black/70 dark:text-white/75 tabular-nums">
+            <span className="inline-flex items-center px-2 py-1 rounded-full t-small font-medium bg-[var(--chip)] text-[var(--atr-ink-2)] tabular-nums">
               {count} {t('free_nav_deliverables', language)}
             </span>
           );
@@ -626,7 +626,7 @@ export const FreelanceClientsView: React.FC = () => {
               {unbilled.hours}h · {formatCurrencyAmount(unbilled.amount, client.currency)}
             </span>
           ) : (
-            <span className="text-black/55 dark:text-white/55 t-cap">0h</span>
+            <span className="text-[var(--muted)] t-cap">0h</span>
           );
         },
       },
@@ -877,11 +877,11 @@ export const FreelanceClientsView: React.FC = () => {
         <div
           data-sq="card"
           data-sq-border="none"
-          className="flex items-center justify-between p-3 px-4 bg-[#FCEEE8] dark:bg-[#2B2825] animate-in fade-in slide-in-from-top-2"
+          className="flex items-center justify-between p-3 px-4 bg-[var(--atr-hl)] animate-in fade-in slide-in-from-top-2"
         >
           <div className="flex items-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#d4522f] animate-pulse" />
-            <span className="t-small font-semibold text-black dark:text-white">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--pri)] animate-pulse" />
+            <span className="t-small font-semibold text-[var(--ink)]">
               {selectedClientIds.size}{' '}
               {isAr ? 'عملاء محددين' : isFr ? 'clients sélectionnés' : 'clients selected'}
             </span>
@@ -890,7 +890,7 @@ export const FreelanceClientsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setSelectedClientIds(new Set())}
-              className="px-3 py-2 t-small text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white font-medium cursor-pointer"
+              className="px-3 py-2 t-small text-[var(--atr-ink-2)] hover:text-[var(--ink)] font-medium cursor-pointer"
             >
               {isAr ? 'إلغاء التحديد' : isFr ? 'Désélectionner' : 'Deselect'}
             </button>
@@ -925,7 +925,7 @@ export const FreelanceClientsView: React.FC = () => {
                 const chosen = freelanceClients.filter((c) => selectedClientIds.has(c.id));
                 if (chosen.length > 0) setBulkSmartPassClients(chosen);
               }}
-              className="px-4 py-2 bg-[#d4522f] hover:bg-[#ab391a] text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
               <QrCode size={13} />
               <span>{isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges'}</span>
@@ -1159,10 +1159,10 @@ export const FreelanceClientsView: React.FC = () => {
         }
         statusClassName={
           activeClient?.status === 'ActiveRetainer'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeClient?.status === 'ProjectBased'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'profile', label: isAr ? 'الملف' : isFr ? 'Profil' : 'Profile' },
@@ -1214,7 +1214,7 @@ export const FreelanceClientsView: React.FC = () => {
                         setSelectedClient(null);
                         setScreen('scheduler');
                       }}
-                      className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline t-small font-semibold cursor-pointer"
+                      className="text-[var(--brand-text)] hover:underline t-small font-semibold cursor-pointer"
                     >
                       {t('free_clients_manage_deliv', language)}
                     </button>
@@ -1430,10 +1430,10 @@ export const FreelanceClientsView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {clientToEdit
                 ? t('free_clients_modal_title_edit', language)
                 : t('free_clients_modal_title_add', language)}
@@ -1441,7 +1441,7 @@ export const FreelanceClientsView: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsAddModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close modal"
             >
               <X size={16} />
@@ -1635,7 +1635,7 @@ export const FreelanceClientsView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <div
@@ -1645,14 +1645,14 @@ export const FreelanceClientsView: React.FC = () => {
               >
                 <AlertTriangle size={20} />
               </div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_clients_delete', language)}
               </h3>
             </div>
 
-            <p className="t-cap text-black/70 dark:text-white/75">
+            <p className="t-cap text-[var(--atr-ink-2)]">
               {t('free_clients_delete_confirm', language)}{' '}
-              <strong className="text-black dark:text-white font-semibold">
+              <strong className="text-[var(--ink)] font-semibold">
                 {retainedClientToDelete.name}
               </strong>{' '}
               ({retainedClientToDelete.company || t('free_clients_private_badge', language)})?
@@ -1661,13 +1661,13 @@ export const FreelanceClientsView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="flex items-start justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap text-black/70 dark:text-white/75"
+              className="flex items-start justify-between gap-3 p-3 bg-[var(--panel)] t-cap text-[var(--atr-ink-2)]"
             >
               <div>
-                <span className="font-semibold block text-black dark:text-white">
+                <span className="font-semibold block text-[var(--ink)]">
                   {t('free_clients_cascade_delete', language)}
                 </span>
-                <span className="t-cap text-black/55 dark:text-white/75 block mt-0.5">
+                <span className="t-cap text-[var(--muted)] block mt-0.5">
                   {t('free_clients_cascade_desc', language)}
                 </span>
               </div>

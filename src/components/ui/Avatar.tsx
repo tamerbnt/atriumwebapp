@@ -8,20 +8,20 @@ interface AvatarProps {
 }
 
 const AVATAR_COLORS = [
-  'var(--pri)', // Theme Primary Brand
-  '#8B5CF6', // Purple
-  '#06B6D4', // Cyan
-  '#10B981', // Emerald
-  '#F59E0B', // Amber
-  '#EF4444', // Red
-  '#3B82F6', // Blue
-  '#EC4899', // Pink
+  'var(--pri)',
+  'var(--av-r1)',
+  'var(--av-r2)',
+  'var(--m1)',
+  'var(--m2)',
+  'var(--m3)',
+  'var(--m4)',
 ];
 
 export const Avatar: React.FC<AvatarProps> = ({ name, size = 40, imageUrl, className = '' }) => {
   const initial = name ? name.trim().charAt(0).toUpperCase() : '?';
   const colorIndex = (name || '').charCodeAt(0) % AVATAR_COLORS.length;
   const bgColor = AVATAR_COLORS[colorIndex];
+  const fgColor = bgColor === 'var(--pri)' ? 'var(--on-pri)' : 'var(--ink)';
 
   if (imageUrl) {
     return (
@@ -46,7 +46,7 @@ export const Avatar: React.FC<AvatarProps> = ({ name, size = 40, imageUrl, class
         height: size,
         borderRadius: '50%',
         backgroundColor: bgColor,
-        color: bgColor === 'var(--pri)' ? 'var(--on-pri)' : '#FFFFFF',
+        color: fgColor,
         fontSize: Math.max(12, Math.round(size * 0.38)),
       }}
       className={`flex items-center justify-center font-semibold shrink-0 select-none shadow-sm ${className}`}

@@ -22,15 +22,15 @@ export const RealEstateStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.carteProfessionnelleNumber && (
                 <>
                   <span>·</span>
-                  <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{member.carteProfessionnelleNumber}</span>
+                  <span className="tabular-nums text-[var(--brand-text)]">{member.carteProfessionnelleNumber}</span>
                 </>
               )}
             </div>
@@ -63,7 +63,7 @@ export const RealEstateStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -103,7 +103,7 @@ export const RealEstateStaffView: React.FC = () => {
       header: isAr ? 'البطاقة المهنية (مرسوم 09-18)' : isEn ? 'Professional Card No.' : 'Carte Pro (Décret 09-18)',
       accessorKey: 'carteProfessionnelleNumber',
       cell: (member) => (
-        <span className="t-cap tabular-nums text-black/70 dark:text-white/75">
+        <span className="t-cap tabular-nums text-[var(--atr-ink-2)]">
           {member.carteProfessionnelleNumber || (isAr ? 'قيد الاعتماد' : 'En instruction')}
         </span>
       ),
@@ -120,7 +120,7 @@ export const RealEstateStaffView: React.FC = () => {
               <span>{isAr ? 'مفوض رسمي' : 'Habilité Mandats'}</span>
             </span>
           ) : (
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-cap text-[var(--muted)]">
               {isAr ? 'غير مفوض' : 'Collaborateur'}
             </span>
           )}
@@ -132,7 +132,7 @@ export const RealEstateStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

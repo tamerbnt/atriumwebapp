@@ -98,11 +98,11 @@ import {
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type DrawerTab = 'fiche' | 'planning' | 'rates';
 
@@ -842,8 +842,8 @@ export const VenueInventoryView: React.FC = () => {
                 style={{ backgroundColor: u.colorHex || '#8B5CF6' }}
               />
               <div className="min-w-0">
-                <div className="font-semibold text-black dark:text-white truncate">{u.name}</div>
-                <div className="t-cap text-black/55 dark:text-white/55 truncate">
+                <div className="font-semibold text-[var(--ink)] truncate">{u.name}</div>
+                <div className="t-cap text-[var(--muted)] truncate">
                   {u.code} · {localizedType}
                 </div>
               </div>
@@ -860,8 +860,8 @@ export const VenueInventoryView: React.FC = () => {
         renderCell: (u) => {
           const bInfo = resolveRecordBranch(u, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -874,7 +874,7 @@ export const VenueInventoryView: React.FC = () => {
         minWidth: '105px',
         sortable: true,
         renderCell: (u) => (
-          <span className="font-medium t-small text-black dark:text-white tabular-nums">
+          <span className="font-medium t-small text-[var(--ink)] tabular-nums">
             {t('venue_card_capacity', language, { count: u.capacity })}
           </span>
         ),
@@ -886,7 +886,7 @@ export const VenueInventoryView: React.FC = () => {
         minWidth: '100px',
         sortable: true,
         renderCell: (u) => (
-          <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+          <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
             {u.surfaceAreaSqm
               ? t('venue_inv_surface_unit', language, { surface: u.surfaceAreaSqm })
               : '--'}
@@ -901,10 +901,10 @@ export const VenueInventoryView: React.FC = () => {
         sortable: true,
         renderCell: (u) => (
           <div className="t-cap space-y-0.5">
-            <div className="font-semibold text-black dark:text-white tabular-nums">
+            <div className="font-semibold text-[var(--ink)] tabular-nums">
               {formatCurrencyAmount(u.hourlyRate, u.currency)} / {t('venue_inv_hourly_short')}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               {formatCurrencyAmount(u.dailyRate, u.currency)} / {t('venue_inv_daily_short')}
             </div>
           </div>
@@ -1109,7 +1109,7 @@ export const VenueInventoryView: React.FC = () => {
       <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={15} className="text-[var(--brand-text,#BF431F)] shrink-0" />
+            <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
@@ -1406,7 +1406,7 @@ export const VenueInventoryView: React.FC = () => {
           <ScreenPod>
             <div className="p-6 space-y-6 pb-16">
               <div className="flex items-center justify-between flex-wrap gap-3">
-                <h3 className="t-pod font-semibold text-black dark:text-white">
+                <h3 className="t-pod font-semibold text-[var(--ink)]">
                   {t('venue_depth_tab_fleet')} ({vehicleUnits.length})
                 </h3>
                 {perms.canManageCatalogue && (
@@ -1468,10 +1468,10 @@ export const VenueInventoryView: React.FC = () => {
                         key={v.id}
                         data-sq="card"
                         data-sq-border="solid"
-                        className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
+                        className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
                       >
                         <div className="flex items-center justify-between">
-                          <strong className="t-small text-black dark:text-white">
+                          <strong className="t-small text-[var(--ink)]">
                             {v.name} {v.plateNumber ? `· ${v.plateNumber}` : ''}
                           </strong>
                           {al?.needsAttention && (
@@ -1480,7 +1480,7 @@ export const VenueInventoryView: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="text-black/65 dark:text-white/70 tabular-nums">
+                        <div className="text-[var(--muted)] tabular-nums">
                           {v.makeModel || v.code} · {v.odometerKm ?? 0} km · Fuel {v.fuelLevelPct ?? 100}%
                         </div>
                         <div className="flex flex-wrap gap-2 text-[11px]">
@@ -1509,8 +1509,8 @@ export const VenueInventoryView: React.FC = () => {
                 </div>
               )}
               {!perms.isReadOnlyAuditor && vehicleUnits.length > 0 && (
-                <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl space-y-3">
-                  <div className="t-small font-semibold text-black dark:text-white">
+                <div className="p-4 bg-[var(--panel)] rounded-xl space-y-3">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     Log Fleet Inspection / Maintenance
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -1564,11 +1564,11 @@ export const VenueInventoryView: React.FC = () => {
               {rentalAssetLogs.length > 0 && (
                 <div className="space-y-1.5 t-cap">
                   {rentalAssetLogs.slice(0, 6).map((l) => (
-                    <div key={l.id} className="flex justify-between p-2.5 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded">
+                    <div key={l.id} className="flex justify-between p-2.5 bg-[var(--panel)] rounded">
                       <span>
                         <strong>{l.unitName}</strong> · {l.logType} · {l.conditionNotes || '--'}
                       </span>
-                      <span className="tabular-nums text-black/60 dark:text-white/60">
+                      <span className="tabular-nums text-[var(--muted)]">
                         {l.mileageKm !== undefined ? `${l.mileageKm} km` : ''} {l.loggedAt.slice(0, 10)}
                       </span>
                     </div>
@@ -1586,7 +1586,7 @@ export const VenueInventoryView: React.FC = () => {
           <ScreenPod>
             <div className="p-6 space-y-5 pb-16">
               <div className="flex items-center justify-between flex-wrap gap-3">
-                <h3 className="t-pod font-semibold text-black dark:text-white">
+                <h3 className="t-pod font-semibold text-[var(--ink)]">
                   {t('venue_depth_tab_gear')} ({gearUnits.length})
                 </h3>
                 {perms.canManageCatalogue && (
@@ -1648,17 +1648,17 @@ export const VenueInventoryView: React.FC = () => {
                         key={g.id}
                         data-sq="card"
                         data-sq-border="solid"
-                        className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
+                        className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2 t-cap"
                       >
                         <div className="flex items-center justify-between">
-                          <strong className="t-small text-black dark:text-white">
+                          <strong className="t-small text-[var(--ink)]">
                             {g.name} ({g.serialNumber || g.code})
                           </strong>
-                          <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#2B2825] font-semibold">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--card)] font-semibold">
                             {avail.custodyState}
                           </span>
                         </div>
-                        <div className="flex justify-between text-black/65 dark:text-white/65">
+                        <div className="flex justify-between text-[var(--muted)]">
                           <span>Damage ledger: {formatCurrencyAmount(avail.totalDamageChargesDzd, g.currency)}</span>
                           {!perms.isReadOnlyAuditor && (
                             <button
@@ -1691,11 +1691,11 @@ export const VenueInventoryView: React.FC = () => {
       {displayTab === 'coworking' && (
         <ScreenPod>
           <div className="p-6 space-y-6 pb-16">
-            <h3 className="t-pod font-semibold text-black dark:text-white">
+            <h3 className="t-pod font-semibold text-[var(--ink)]">
               {t('venue_depth_tab_coworking')} ({rentalCoworkingSubscriptions.length})
             </h3>
             {perms.canManageCatalogue && (
-            <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+            <div className="p-4 bg-[var(--panel)] rounded-xl grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <LabelSelect
                 label={t('venue_voucher_renter_name')}
                 value={cwRenterId || rentalRenters[0]?.id || ''}
@@ -1753,13 +1753,13 @@ export const VenueInventoryView: React.FC = () => {
                     key={sub.id}
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] [--sq-stroke:var(--sq-stroke-card)] flex items-center justify-between gap-3 t-cap"
+                    className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] flex items-center justify-between gap-3 t-cap"
                   >
                     <div>
-                      <div className="font-semibold t-small text-black dark:text-white">
+                      <div className="font-semibold t-small text-[var(--ink)]">
                         {sub.renterName} — {sub.planName}
                       </div>
-                      <div className="text-black/65 dark:text-white/65 tabular-nums">
+                      <div className="text-[var(--muted)] tabular-nums">
                         {sub.usedHours}h / {sub.includedHours}h ({check.remainingHours}h left) · {sub.status}
                       </div>
                     </div>
@@ -1784,10 +1784,10 @@ export const VenueInventoryView: React.FC = () => {
         <ScreenPod>
           <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pb-16">
             <div className="space-y-4">
-              <h3 className="t-pod font-semibold text-black dark:text-white">
+              <h3 className="t-pod font-semibold text-[var(--ink)]">
                 {t('venue_depth_pricing_rule_label')} ({rentalPricingRules.length})
               </h3>
-              <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl space-y-3">
+              <div className="p-4 bg-[var(--panel)] rounded-xl space-y-3">
                 <LabelInput label="Rule Name" value={ruleName} onChange={setRuleName} placeholder="Summer / Fri-Sat Peak" />
                 <div className="grid grid-cols-2 gap-3">
                   <LabelInput label={t('venue_depth_weekend_mult')} type="number" step={0.05} value={ruleWeekendMult} onChange={setRuleWeekendMult} />
@@ -1818,9 +1818,9 @@ export const VenueInventoryView: React.FC = () => {
                 </AtriumButton>
               </div>
               {rentalPricingRules.map((r) => (
-                <div key={r.id} className="flex items-center justify-between p-3 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded t-cap">
+                <div key={r.id} className="flex items-center justify-between p-3 bg-[var(--panel)] rounded t-cap">
                   <div>
-                    <strong className="text-black dark:text-white">{r.name}</strong> · Wknd ×{r.weekendMultiplier} · Seas ×{r.seasonalMultiplier}
+                    <strong className="text-[var(--ink)]">{r.name}</strong> · Wknd ×{r.weekendMultiplier} · Seas ×{r.seasonalMultiplier}
                   </div>
                   <button
                     type="button"
@@ -1834,10 +1834,10 @@ export const VenueInventoryView: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              <h3 className="t-pod font-semibold text-black dark:text-white">
+              <h3 className="t-pod font-semibold text-[var(--ink)]">
                 {t('venue_depth_contract_template')} ({rentalContractTemplates.length})
               </h3>
-              <div className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded-xl space-y-3">
+              <div className="p-4 bg-[var(--panel)] rounded-xl space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <LabelInput label="Template Name" value={tplName} onChange={setTplName} placeholder="Wedding / Fleet Standard" />
                   <LabelSelect
@@ -1872,9 +1872,9 @@ export const VenueInventoryView: React.FC = () => {
                 </AtriumButton>
               </div>
               {rentalContractTemplates.map((tpl) => (
-                <div key={tpl.id} className="flex items-center justify-between p-3 bg-[#F5F1EC] dark:bg-[#1D1B1A] rounded t-cap">
+                <div key={tpl.id} className="flex items-center justify-between p-3 bg-[var(--panel)] rounded t-cap">
                   <div>
-                    <strong className="text-black dark:text-white">{tpl.name}</strong> ({tpl.rentalMode})
+                    <strong className="text-[var(--ink)]">{tpl.name}</strong> ({tpl.rentalMode})
                   </div>
                   {perms.canManageCatalogue && (
                     <button
@@ -2127,14 +2127,14 @@ export const VenueInventoryView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden max-h-[92vh] overflow-y-auto"
         >
             <div className="p-6 border-b border-[var(--atr-divider)] flex items-center justify-between">
               <div>
-                <h3 className="t-pod font-semibold text-black dark:text-white">
+                <h3 className="t-pod font-semibold text-[var(--ink)]">
                   {unitToEdit ? t('venue_inv_btn_edit') : t('venue_inv_btn_new_space')}
                 </h3>
-                <p className="t-cap text-black/55 dark:text-white/55 mt-0.5">
+                <p className="t-cap text-[var(--muted)] mt-0.5">
                   {isAr
                     ? 'تكوين مواصفات القاعة، الطاقة الاستيعابية والتعريفات'
                     : isFr
@@ -2145,7 +2145,7 @@ export const VenueInventoryView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
               >
                 <X size={15} />
               </button>
@@ -2280,7 +2280,7 @@ export const VenueInventoryView: React.FC = () => {
                   onClick={() => setIsAddModalOpen(false)}
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+                  className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
                 </button>

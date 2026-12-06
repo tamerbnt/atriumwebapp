@@ -91,7 +91,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <div
                 data-sq="tile-lg"
                 data-sq-border="solid"
-                className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-amber-500/10 [--sq-stroke:rgba(245,158,11,0.3)] text-amber-500 flex items-center justify-center"
+                className="w-[var(--tile-lg,48px)] h-[var(--tile-lg,48px)] rounded-[var(--r-tile-lg,15px)] bg-[var(--warn-bg)] [--sq-stroke:var(--warn-bdr)] text-[var(--warn-fg)] flex items-center justify-center"
               >
                 <AlertTriangle className="w-6 h-6" strokeWidth={2} />
               </div>
@@ -109,7 +109,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="w-full p-[var(--s3,12px)] bg-amber-500/10 rounded-[var(--r-card,16px)] text-left [--sq-stroke:rgba(245,158,11,0.35)] t-cap text-amber-600 dark:text-amber-200"
+                  className="w-full p-[var(--s3,12px)] bg-[var(--warn-bg)] rounded-[var(--r-card,16px)] text-left [--sq-stroke:var(--warn-bdr)] t-cap text-[var(--warn-fg)]"
                 >
                   <div className="font-semibold">
                     {t('recovery_queue_preserved_title', language)}

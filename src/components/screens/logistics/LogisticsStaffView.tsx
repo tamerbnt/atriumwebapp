@@ -21,15 +21,15 @@ export const LogisticsStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.assignedVehiclePlate && (
                 <>
                   <span>·</span>
-                  <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{member.assignedVehiclePlate}</span>
+                  <span className="tabular-nums text-[var(--brand-text)]">{member.assignedVehiclePlate}</span>
                 </>
               )}
             </div>
@@ -62,7 +62,7 @@ export const LogisticsStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -102,7 +102,7 @@ export const LogisticsStaffView: React.FC = () => {
       header: isAr ? 'صنف الرخصة' : isEn ? 'License Class' : 'Permis de Conduire',
       accessorKey: 'drivingLicenseCategory',
       cell: (member) => (
-        <span className="px-2 py-1 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] t-small tabular-nums font-semibold text-black dark:text-white">
+        <span className="px-2 py-1 rounded-full bg-[var(--chip)] t-small tabular-nums font-semibold text-[var(--ink)]">
           {member.drivingLicenseCategory || 'B'}
         </span>
       ),
@@ -112,7 +112,7 @@ export const LogisticsStaffView: React.FC = () => {
       header: isAr ? 'ولاية / منطقة التوزيع' : isEn ? 'Delivery Zone' : 'Zone / Wilayas',
       accessorKey: 'deliveryZoneWilayas',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75">
+        <span className="t-cap text-[var(--atr-ink-2)]">
           {member.deliveryZoneWilayas || (isAr ? 'المركز الرئيسي' : 'Hub Central')}
         </span>
       ),
@@ -122,7 +122,7 @@ export const LogisticsStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

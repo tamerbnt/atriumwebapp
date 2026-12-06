@@ -136,15 +136,15 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 			scrimClassName="bg-black/60"
 			ariaLabel="Nouveau Rendez-vous Médical"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto">
-<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[#F5F1EC] dark:bg-[#22201E]">
+			<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-y-auto">
+<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)]">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#0D9488]/15 text-[#0D9488] flex items-center justify-center font-semibold"><Calendar size={20} /></div>
 <div>
-<h2 className="t-card font-semibold text-black dark:text-white">Nouveau Rendez-vous Médical</h2>
+<h2 className="t-card font-semibold text-[var(--ink)]">Nouveau Rendez-vous Médical</h2>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label="Fermer" className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
 </div>
 <form onSubmit={handleSubmit} className="p-6 space-y-4">
 {errorMsg && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="none" className="p-3 bg-red-500/10 text-red-600 dark:text-red-400 t-cap flex items-center gap-2">
@@ -171,7 +171,7 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 <LabelInput field="startTime" width="100%" height={40} corner={12} label="Heure de Début" type="time" value={startTime} onChange={setStartTime} required />
 </div>
 <div>
-<label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">Durée du Créneau</label>
+<label className="block t-cap font-medium text-[var(--muted)] mb-1.5">Durée du Créneau</label>
 <LiveSegmentedControl size="md" fullWidth value={String(durationMinutes)} onChange={(val) => setDurationMinutes(Number(val))} options={[
 									{ value: "15", label: "15 min (Contrôle)" },
 									{ value: "30", label: "30 min (Standard)" },
@@ -179,17 +179,17 @@ export const MedicalAppointmentModal: React.FC<MedicalAppointmentModalProps> = (
 								]} />
 </div>
 <LabelInput field="reason" width="100%" height={40} corner={12} label="Motif du Rendez-vous" value={reason} onChange={setReason} placeholder="ex: Bilan annuel, Consultation cardiologique" required />
-<div data-sq="card" data-sq-border="none" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
+<div data-sq="card" data-sq-border="none" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[var(--panel)]">
 <div>
-<span className="t-small font-semibold text-black dark:text-white block">Niveau de Priorité</span>
-<span className="t-cap text-black/55 dark:text-white/55">Normal ou Prioritaire</span>
+<span className="t-small font-semibold text-[var(--ink)] block">Niveau de Priorité</span>
+<span className="t-cap text-[var(--muted)]">Normal ou Prioritaire</span>
 </div>
 <LiveSegmentedControl size="md" value={urgency} onChange={(v) => setUrgency(v as 'Normal' | 'Prioritaire')} options={[
 									{ value: "Normal", label: "Normal" },
 									{ value: "Prioritaire", label: "Prioritaire" }
 								]} />
 </div>
-<div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
+<div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
 <div className="flex items-center justify-between gap-3">
 <span className="t-small font-semibold text-amber-700 dark:text-amber-400">Sur-réservation d'urgence (Bypass de conflit)</span>
 <LiveSwitch checked={isEmergencyBypass} onCheckedChange={setIsEmergencyBypass} aria-label="Sur-réservation d'urgence" />

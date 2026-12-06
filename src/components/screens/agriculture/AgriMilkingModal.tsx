@@ -168,7 +168,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] overflow-y-auto p-6"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] overflow-y-auto p-6"
       >
           <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-3">
@@ -180,7 +180,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
                 <Milk size={20} />
               </div>
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr ? 'تسجيل جلسة حلب وتبريد الحليب' : 'Enregistrer une Session de Traite & Tank'}
                 </h2>
               </div>
@@ -189,7 +189,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
             >
               <X size={18} />
             </button>
@@ -209,7 +209,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               required
             />
             <div className="space-y-1">
-              <span className="block t-cap font-semibold text-black/55 dark:text-white/55">
+              <span className="block t-cap font-semibold text-[var(--muted)]">
                 {isAr ? 'فترة الحلب *' : 'Période de Traite *'}
               </span>
               <LiveSegmentedControl
@@ -301,10 +301,10 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-4 bg-neutral-50 dark:bg-[#22201E] space-y-3"
+            className="p-4 bg-[var(--panel)] space-y-3"
           >
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'عزل الحليب المعالج بالمضادات الحيوية' : 'Exclusion Sanitaire (Antibiotiques)'}
               </span>
               <span className="t-small text-amber-600 font-medium tabular-nums">
@@ -341,7 +341,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
               corner={12}
               required
             />
-            <p className="t-cap text-black/55 dark:text-white/55">
+            <p className="t-cap text-[var(--muted)]">
               {isAr
                 ? 'الحليب المعالج بالمضادات الحيوية يُستبعد تلقائياً من خزان التسليم لحماية دعم ONIL.'
                 : 'Le lait contenant des résidus médicamenteux est strictement exclu du volume éligible à la prime ONIL.'}
@@ -411,7 +411,7 @@ export const AgriMilkingModal: React.FC<AgriMilkingModalProps> = ({
             </div>
             <div className="flex justify-between items-center">
               <span className="font-medium">Subvention de l’État ONIL (12 DA/L) :</span>
-              <span className="tabular-nums font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="tabular-nums font-semibold t-label text-[var(--brand-text)]">
                 + {formatMoney(subsidy.subsidyAmountDzd)}
               </span>
             </div>

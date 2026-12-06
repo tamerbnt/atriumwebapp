@@ -633,7 +633,7 @@ export const EducationStudentsView: React.FC = () => {
       {
         id: 'cert',
         label: t('edu_drawer_issue_certificate'),
-        icon: <Award className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+        icon: <Award className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
         onClick: () => {
           setSelectedStudent(student);
           setActiveDrawerTab('certificates');
@@ -649,7 +649,7 @@ export const EducationStudentsView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => {
           deleteEduStudent(student.id);
           if (selectedStudent?.id === student.id) setSelectedStudent(null);
@@ -671,13 +671,13 @@ export const EducationStudentsView: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="solid"
-              className="w-9 h-9 bg-neutral-100 dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-small shrink-0"
+              className="w-9 h-9 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
             >
               {student.fullName.charAt(0)}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate">{student.fullName}</div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">
+              <div className="font-semibold text-[var(--ink)] truncate">{student.fullName}</div>
+              <div className="t-cap text-[var(--muted)] truncate">
                 {student.phone} {student.email ? `· ${student.email}` : ''}
               </div>
             </div>
@@ -692,8 +692,8 @@ export const EducationStudentsView: React.FC = () => {
         renderCell: (student) => {
           const b = resolveRecordBranch(student, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -707,15 +707,15 @@ export const EducationStudentsView: React.FC = () => {
           const enrollment = eduEnrollments.find((e) => e.studentId === student.id && e.status === 'Active');
           return enrollment ? (
             <div>
-              <span className="font-medium text-black dark:text-white block truncate max-w-[180px]">
+              <span className="font-medium text-[var(--ink)] block truncate max-w-[180px]">
                 {enrollment.cohortName}
               </span>
-              <span className="t-cap text-black/55 dark:text-white/55">
+              <span className="t-cap text-[var(--muted)]">
                 Enrolled {enrollment.enrolledAt ? enrollment.enrolledAt.split('T')[0] : 'Active'}
               </span>
             </div>
           ) : (
-            <span className="text-black/55 dark:text-white/55 italic">No Active Cohort</span>
+            <span className="text-[var(--muted)] italic">No Active Cohort</span>
           );
         },
       },
@@ -728,10 +728,10 @@ export const EducationStudentsView: React.FC = () => {
           const rate = student.attendanceRatePercent ?? 100;
           return (
             <div className="flex items-center gap-2">
-              <div className="w-12 h-1.5 rounded-full bg-neutral-100 dark:bg-[#2B2825] overflow-hidden">
+              <div className="w-12 h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div className={`h-full rounded-full ${rate >= 85 ? 'bg-emerald-500' : 'bg-rose-500'}`} style={{ width: `${rate}%` }} />
               </div>
-              <span className="font-semibold text-black/70 dark:text-white/75 tabular-nums">{rate}%</span>
+              <span className="font-semibold text-[var(--atr-ink-2)] tabular-nums">{rate}%</span>
             </div>
           );
         },
@@ -757,7 +757,7 @@ export const EducationStudentsView: React.FC = () => {
               {enrollment.paymentStatus} · {formatMoney(enrollment.paidAmount)}
             </span>
           ) : (
-            <span className="text-black/55 dark:text-white/55">—</span>
+            <span className="text-[var(--muted)]">—</span>
           );
         },
       });
@@ -768,14 +768,14 @@ export const EducationStudentsView: React.FC = () => {
       width: '150px',
       renderCell: (student) =>
         student.guardianName ? (
-          <div className="text-black/70 dark:text-white/75">
+          <div className="text-[var(--atr-ink-2)]">
             <span className="font-medium block truncate">{student.guardianName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 block truncate">
+            <span className="t-cap text-[var(--muted)] block truncate">
               {student.guardianRelation || 'Guardian'} · {student.guardianPhone}
             </span>
           </div>
         ) : (
-          <span className="text-black/55 dark:text-white/55">Adult / Self</span>
+          <span className="text-[var(--muted)]">Adult / Self</span>
         ),
     });
     return cols;
@@ -1075,12 +1075,12 @@ export const EducationStudentsView: React.FC = () => {
         statusLabel={activeStudent ? localizeStatus(activeStudent.status, language) : undefined}
         statusClassName={
           activeStudent?.status === 'Active'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeStudent?.status === 'Graduated'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
             : activeStudent?.status === 'Applicant'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
         }
         tabs={[
           { id: 'academic', label: isAr ? 'الأكاديمي' : isEn ? 'Profile' : 'Profil' },
@@ -1237,7 +1237,7 @@ export const EducationStudentsView: React.FC = () => {
                       data-sq="ctl-sm"
                       data-sq-border="none"
                       onClick={() => setIsCertModalOpen(true)}
-                      className="px-2.5 py-1 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
+                      className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-1 cursor-pointer hover:opacity-90"
                     >
                       <Plus size={12} />
                       <span>{t('edu_btn_issue_certificate')}</span>
@@ -1565,10 +1565,10 @@ export const EducationStudentsView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[90vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[90vh] overflow-y-auto"
         >
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {studentToEdit ? t('edu_modal_edit_student') : t('edu_modal_add_student')}
               </h2>
               <button
@@ -1696,10 +1696,10 @@ export const EducationStudentsView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3"
+                className="p-4 bg-[var(--pod)] space-y-3"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="font-semibold text-[var(--ink)]">
                     {t('edu_field_is_minor')}
                   </span>
                   <LiveSwitch
@@ -1877,10 +1877,10 @@ export const EducationStudentsView: React.FC = () => {
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
+              className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h2 className="t-card font-semibold text-black dark:text-white">{t('edu_btn_transfer_cohort')}</h2>
+                <h2 className="t-card font-semibold text-[var(--ink)]">{t('edu_btn_transfer_cohort')}</h2>
                 <button
                   type="button"
                   onClick={() => setTransferSourceEnrollmentId(null)}
@@ -1890,9 +1890,9 @@ export const EducationStudentsView: React.FC = () => {
                 </button>
               </div>
               <div className="space-y-3 t-cap">
-                <div className="p-3 rounded-xl bg-[#F3EDE7] dark:bg-[#22201E]">
-                  <div className="font-semibold text-black dark:text-white">{srcEnr.studentName}</div>
-                  <div className="text-black/60 dark:text-white/60">{srcCohort.name}</div>
+                <div className="p-3 rounded-xl bg-[var(--pod)]">
+                  <div className="font-semibold text-[var(--ink)]">{srcEnr.studentName}</div>
+                  <div className="text-[var(--muted)]">{srcCohort.name}</div>
                 </div>
                 <LabelSelect
                   field="TransferTargetCohort"
@@ -1922,7 +1922,7 @@ export const EducationStudentsView: React.FC = () => {
                   </div>
                 )}
                 {proration && (
-                  <div className="p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] space-y-1 t-small">
+                  <div className="p-3 rounded-xl bg-[var(--panel)] space-y-1 t-small">
                     <div className="flex justify-between">
                       <span>{isAr ? 'الرصيد المحول التناسبي:' : isEn ? 'Carried Prorated Credit:' : 'Crédit proratisé reporté :'}</span>
                       <b className="tabular-nums text-emerald-600">{formatMoney(proration.carriedCreditDzd)}</b>

@@ -628,7 +628,7 @@ export const FreelanceInvoicesView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => setInvoiceToDelete(inv),
       },
     ],
@@ -658,12 +658,12 @@ export const FreelanceInvoicesView: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-small shrink-0"
+              className="w-9 h-9 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
             >
               <FileText size={16} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white tabular-nums hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors flex items-center gap-1.5">
+              <div className="font-semibold text-[var(--ink)] tabular-nums hover:text-[var(--brand-text)] transition-colors flex items-center gap-1.5">
                 <span>{inv.invoiceNumber}</span>
                 {inv.isRecurring && (
                   <span
@@ -683,12 +683,12 @@ export const FreelanceInvoicesView: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-2">
+              <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
                 <span>{inv.clientName}</span>
                 {inv.clientCompany && (
                   <>
                     <span>·</span>
-                    <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-medium">{inv.clientCompany}</span>
+                    <span className="text-[var(--brand-text)] font-medium">{inv.clientCompany}</span>
                   </>
                 )}
               </div>
@@ -705,8 +705,8 @@ export const FreelanceInvoicesView: React.FC = () => {
         renderCell: (inv) => {
           const bInfo = resolveRecordBranch(inv, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -719,15 +719,15 @@ export const FreelanceInvoicesView: React.FC = () => {
         minWidth: '150px',
         sortable: true,
         renderCell: (inv) => (
-          <div className="t-cap text-black/70 dark:text-white/75 space-y-0.5">
+          <div className="t-cap text-[var(--atr-ink-2)] space-y-0.5">
             <div className="flex items-center gap-1">
-              <span className="text-black/55 dark:text-white/55">
+              <span className="text-[var(--muted)]">
                 {t('free_inv_table_date', language)}:
               </span>
               <span>{inv.issueDate}</span>
             </div>
-            <div className="flex items-center gap-1 font-semibold text-black dark:text-white">
-              <span className="text-black/55 dark:text-white/55">
+            <div className="flex items-center gap-1 font-semibold text-[var(--ink)]">
+              <span className="text-[var(--muted)]">
                 {t('free_inv_table_due', language)}:
               </span>
               <span>{inv.dueDate}</span>
@@ -743,11 +743,11 @@ export const FreelanceInvoicesView: React.FC = () => {
         sortable: true,
         renderCell: (inv) => (
           <div className="tabular-nums">
-            <span className="font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+            <span className="font-semibold t-label text-[var(--brand-text)] block">
               {formatCurrencyAmount(inv.totalAmount, inv.currency)}
             </span>
             {inv.currency !== 'DZD' && (
-              <span className="t-small text-black/55 dark:text-white/55">
+              <span className="t-small text-[var(--muted)]">
                 ≈ {computeInvoiceDzdEquivalent(inv.totalAmount, inv.currency, inv.fxRateToDzd).toLocaleString()} DZD
               </span>
             )}
@@ -769,7 +769,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 ? 'text-rose-700 bg-rose-50 dark:bg-rose-950/60 dark:text-rose-400'
                 : inv.status === 'Sent'
                 ? 'text-blue-700 bg-blue-50 dark:bg-blue-950/60 dark:text-blue-400'
-                : 'text-black/70 bg-[#EFE9E2] dark:bg-[#2B2825] dark:text-white/75'
+                : 'text-black/70 bg-[var(--chip)] dark:text-white/75'
             }`}
           >
             {inv.status === 'Paid'
@@ -1151,11 +1151,11 @@ export const FreelanceInvoicesView: React.FC = () => {
           <div
             data-sq="card"
             data-sq-border="none"
-            className="flex items-center justify-between p-3 px-4 bg-[#FCEEE8] dark:bg-[#2B2825] animate-in fade-in slide-in-from-top-2"
+            className="flex items-center justify-between p-3 px-4 bg-[var(--atr-hl)] animate-in fade-in slide-in-from-top-2"
           >
             <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#d4522f] animate-pulse" />
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--pri)] animate-pulse" />
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {selectedInvoiceIds.size}{' '}
                 {isAr
                   ? 'فواتير محددة'
@@ -1168,7 +1168,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedInvoiceIds(new Set())}
-                className="px-3 py-2 t-small text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white font-medium cursor-pointer"
+                className="px-3 py-2 t-small text-[var(--atr-ink-2)] hover:text-[var(--ink)] font-medium cursor-pointer"
               >
                 {isAr ? 'إلغاء التحديد' : isFr ? 'Désélectionner' : 'Deselect'}
               </button>
@@ -1364,12 +1364,12 @@ export const FreelanceInvoicesView: React.FC = () => {
         }
         statusClassName={
           activeInspectorInvoice?.status === 'Paid'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeInspectorInvoice?.status === 'Overdue'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
             : activeInspectorInvoice?.status === 'Sent'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'summary', label: isAr ? 'الملخص' : isFr ? 'Synthèse' : 'Summary' },
@@ -1640,16 +1640,16 @@ export const FreelanceInvoicesView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('free_inv_modal_new_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -1657,7 +1657,7 @@ export const FreelanceInvoicesView: React.FC = () => {
           </div>
           <form onSubmit={handleCreateInvoiceSubmit} className="space-y-4 t-cap">
             <FiscalDateWarningBanner dateIso={new Date().toISOString().split('T')[0]} compact />
-            <div className="flex items-center justify-between text-xs text-black/60 dark:text-white/60 bg-[#F5F1EC] dark:bg-[#22201E] px-3 py-1.5 rounded-lg">
+            <div className="flex items-center justify-between text-xs text-[var(--muted)] bg-[var(--panel)] px-3 py-1.5 rounded-lg">
               <span>{isFr ? 'Prochain N° :' : isAr ? 'الرقم التالي:' : 'Next Ref:'} <strong className="font-mono">{previewFor('free_fee_note') || `INV-${new Date().getFullYear()}-...`}</strong></span>
               {taxContext.isZeroTva && (
                 <span className="text-amber-700 dark:text-amber-300 font-medium">{taxContext.shortBadge}</span>
@@ -1751,7 +1751,7 @@ export const FreelanceInvoicesView: React.FC = () => {
               />
             </div>
             {currency !== 'DZD' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[var(--panel)]">
                 <LabelInput
                   field="FxRateToDzd"
                   label={`${t('free_depth_inv_fx_rate', language)} (1 ${currency})`}
@@ -1764,23 +1764,23 @@ export const FreelanceInvoicesView: React.FC = () => {
                   corner={12}
                 />
                 <div className="flex flex-col justify-center">
-                  <span className="t-small text-black/55 dark:text-white/55">
+                  <span className="t-small text-[var(--muted)]">
                     {t('free_depth_inv_dzd_equiv', language)}
                   </span>
-                  <span className="t-card font-semibold tabular-nums text-black dark:text-white">
+                  <span className="t-card font-semibold tabular-nums text-[var(--ink)]">
                     {computeInvoiceDzdEquivalent(createTotalPreview, currency, fxRateToDzd).toLocaleString()} DZD
                   </span>
                 </div>
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E]">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[var(--panel)]">
               <div className="flex items-center gap-3">
                 <LiveSwitch
                   checked={isRecurring}
                   onCheckedChange={setIsRecurring}
                   aria-label={t('free_depth_inv_recurring', language)}
                 />
-                <span className="font-medium text-black/80 dark:text-white/85">
+                <span className="font-medium text-[var(--ink)]">
                   {t('free_depth_inv_recurring', language)}
                 </span>
               </div>
@@ -1806,13 +1806,13 @@ export const FreelanceInvoicesView: React.FC = () => {
             </div>
             <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-black dark:text-white">
+                <span className="font-semibold text-[var(--ink)]">
                   {t('free_deliv_title', language)}
                 </span>
                 <button
                   type="button"
                   onClick={handleAddItemRow}
-                  className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline font-semibold cursor-pointer"
+                  className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
                 >
                   + {t('free_inv_btn_add_line', language)}
                 </button>
@@ -1863,7 +1863,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleRemoveItemRow(idx)}
-                          className="p-2 text-black/55 dark:text-white/55 hover:text-rose-500 cursor-pointer"
+                          className="p-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
                           aria-label="Remove line"
                         >
                           <X size={14} />
@@ -1910,7 +1910,7 @@ export const FreelanceInvoicesView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <div
@@ -1920,13 +1920,13 @@ export const FreelanceInvoicesView: React.FC = () => {
               >
                 <AlertTriangle size={20} />
               </div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('common_delete', language)}
               </h3>
             </div>
-            <p className="t-cap text-black/70 dark:text-white/75 leading-relaxed">
+            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
               {t('free_clients_delete_confirm', language)}{' '}
-              <strong className="text-black dark:text-white font-semibold">
+              <strong className="text-[var(--ink)] font-semibold">
                 #{retainedInvoiceToDelete.invoiceNumber}
               </strong>{' '}
               ({retainedInvoiceToDelete.clientName})?
@@ -1978,16 +1978,16 @@ export const FreelanceInvoicesView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_depth_inv_edit_btn', language)} · {invoiceToEdit.invoiceNumber}
               </h3>
               <button
                 type="button"
                 onClick={() => setInvoiceToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />
@@ -2082,14 +2082,14 @@ export const FreelanceInvoicesView: React.FC = () => {
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E]">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-[var(--panel)]">
                 <div className="flex items-center gap-3">
                   <LiveSwitch
                     checked={editIsRecurring}
                     onCheckedChange={setEditIsRecurring}
                     aria-label={t('free_depth_inv_recurring', language)}
                   />
-                  <span className="font-medium text-black/80 dark:text-white/85">
+                  <span className="font-medium text-[var(--ink)]">
                     {t('free_depth_inv_recurring', language)}
                   </span>
                 </div>
@@ -2150,16 +2150,16 @@ export const FreelanceInvoicesView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_depth_inv_record_payment', language)} · {invoiceForPayment.invoiceNumber}
               </h3>
               <button
                 type="button"
                 onClick={() => setInvoiceForPayment(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />
@@ -2179,7 +2179,7 @@ export const FreelanceInvoicesView: React.FC = () => {
                 corner={12}
               />
               {invoiceForPayment.currency !== 'DZD' && (
-                <div className="p-2.5 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] t-small text-black/70 dark:text-white/75 tabular-nums">
+                <div className="p-2.5 rounded-xl bg-[var(--panel)] t-small text-[var(--atr-ink-2)] tabular-nums">
                   {t('free_depth_inv_dzd_equiv', language)}:{' '}
                   <strong>
                     {computeInvoiceDzdEquivalent(

@@ -373,7 +373,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="p-5 bg-white dark:bg-[#22201E]"
+          className="p-5 bg-[var(--card)]"
         >
           <SkeletonKioskGrid count={6} />
         </div>
@@ -469,15 +469,15 @@ export const AcademyRollCallKiosk: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="bg-[#F3EDE7]/65 dark:bg-[#191716] p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap"
+              className="bg-[var(--pod)] p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap"
             >
               <div className="flex items-center gap-2">
-                <BookOpen size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                <BookOpen size={16} className="text-[var(--brand-text)] shrink-0" />
                 <div>
-                  <span className="t-cap text-black/55 dark:text-white/55 block">
+                  <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'الفوج / الدورة' : 'Promotion'}
                   </span>
-                  <span className="font-semibold text-black dark:text-white truncate block">
+                  <span className="font-semibold text-[var(--ink)] truncate block">
                     {activeCohort?.name || activeSession.cohortName}
                   </span>
                 </div>
@@ -485,10 +485,10 @@ export const AcademyRollCallKiosk: React.FC = () => {
               <div className="flex items-center gap-2">
                 <MapPin size={16} className="text-emerald-600 shrink-0" />
                 <div>
-                  <span className="t-cap text-black/55 dark:text-white/55 block">
+                  <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'القاعة' : 'Salle'}
                   </span>
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="font-semibold text-[var(--ink)]">
                     {activeSession.classroomName || 'Salle Polyvalente'}
                   </span>
                 </div>
@@ -496,10 +496,10 @@ export const AcademyRollCallKiosk: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Clock size={16} className="text-blue-600 shrink-0" />
                 <div>
-                  <span className="t-cap text-black/55 dark:text-white/55 block">
+                  <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'التوقيت' : 'Horaires'}
                   </span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {activeSession.startTime} — {activeSession.endTime}
                   </span>
                 </div>
@@ -507,10 +507,10 @@ export const AcademyRollCallKiosk: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Users size={16} className="text-indigo-600 shrink-0" />
                 <div>
-                  <span className="t-cap text-black/55 dark:text-white/55 block">
+                  <span className="t-cap text-[var(--muted)] block">
                     {isRtl ? 'الأستاذ المعين' : 'Formateur'}
                   </span>
-                  <span className="font-semibold text-black dark:text-white truncate block">
+                  <span className="font-semibold text-[var(--ink)] truncate block">
                     {activeSession.instructorName || currentUser?.fullName || 'Professeur Titulaire'}
                   </span>
                 </div>
@@ -521,7 +521,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
       <div
         data-sq="card"
         data-sq-border="solid"
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F3EDE7] dark:bg-[#191716] p-4"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[var(--pod)] p-4"
       >
         <div className="flex items-center gap-2">
           <button
@@ -535,7 +535,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             <Check size={16} />
             <span>{isRtl ? 'تحديد الكل حاضرون بلمسة واحدة' : 'Tout Marquer Présent (1 Clic)'}</span>
           </button>
-          <span className="t-cap text-black/55 dark:text-white/55 hidden sm:inline">
+          <span className="t-cap text-[var(--muted)] hidden sm:inline">
             {isRtl
               ? 'ثم انقر على الغائبين لتعديل حالتهم فورياً'
               : 'Puis basculez les 1 ou 2 absents individuellement.'}
@@ -546,9 +546,9 @@ export const AcademyRollCallKiosk: React.FC = () => {
             <div
               data-sq="ctl"
               data-sq-border="solid"
-              className="relative h-10 bg-white dark:bg-[#292624]"
+              className="relative h-10 bg-[var(--card)]"
             >
-              <Search size={15} className="absolute start-3 top-3 text-black/55 dark:text-white/55 pointer-events-none" />
+              <Search size={15} className="absolute start-3 top-3 text-[var(--muted)] pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
@@ -563,7 +563,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
             data-sq="ctl"
             data-sq-border="solid"
             onClick={() => setIsRollCallScannerOpen(true)}
-            className="h-10 px-3 bg-white dark:bg-[#292624] text-black dark:text-white t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
+            className="h-10 px-3 bg-[var(--card)] text-[var(--ink)] t-small font-semibold flex items-center gap-1.5 cursor-pointer hover:opacity-90 shrink-0"
             title={isRtl ? 'مسح بطاقة الطالب QR / NFC' : 'Scanner Badge Étudiant QR / NFC / RFID'}
           >
             <QrCode size={15} />
@@ -588,7 +588,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 data-sq-stroke-w={status !== 'present' ? 2 : undefined}
                 className={`p-4 transition-colors duration-200 h-full ${
                   status === 'present'
-                    ? 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523]'
+                    ? 'bg-[var(--card)] hover:bg-[var(--hover)]'
                     : status === 'absent'
                     ? 'bg-rose-50/50 dark:bg-rose-950/20 [--sq-stroke:#fda4af] dark:[--sq-stroke:rgba(136,19,55,0.6)]'
                     : status === 'late'
@@ -601,18 +601,18 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     <div
                       data-sq="tile"
                       data-sq-border="solid"
-                      className="w-10 h-10 bg-neutral-100 dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-label shrink-0"
+                      className="w-10 h-10 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-label shrink-0"
                     >
                       {student.fullName.charAt(0)}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-semibold t-small text-black dark:text-white truncate">{student.fullName}</h3>
-                      <p className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                      <h3 className="font-semibold t-small text-[var(--ink)] truncate">{student.fullName}</h3>
+                      <p className="t-cap text-[var(--muted)] tabular-nums">
                         ID: {student.id.slice(0, 10)} {student.phone && `· ${student.phone}`}
                       </p>
                     </div>
                   </div>
-                  <span className="t-small font-semibold px-2 py-1 rounded-full bg-neutral-100 dark:bg-[#2B2825] text-black/70 dark:text-white/75 shrink-0">
+                  <span className="t-small font-semibold px-2 py-1 rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)] shrink-0">
                     {student.attendanceRatePercent ?? 95}% {isRtl ? 'حضور' : 'assiduité'}
                   </span>
                 </div>
@@ -620,7 +620,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="grid grid-cols-4 gap-2 p-[3px] bg-neutral-100 dark:bg-[#191716]"
+                  className="grid grid-cols-4 gap-2 p-[3px] bg-[var(--chip)]"
                 >
                   <button
                     type="button"
@@ -631,7 +631,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'present'
                         ? 'bg-emerald-600 text-white'
-                        : 'text-black/70 dark:text-white/75 hover:text-black'
+                        : 'text-[var(--atr-ink-2)] hover:text-black'
                     }`}
                     title={isRtl ? 'حاضر' : 'Présent'}
                   >
@@ -647,7 +647,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'absent'
                         ? 'bg-rose-600 text-white'
-                        : 'text-black/70 dark:text-white/75 hover:text-rose-600'
+                        : 'text-[var(--atr-ink-2)] hover:text-rose-600'
                     }`}
                     title={isRtl ? 'غائب' : 'Absent'}
                   >
@@ -663,7 +663,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'late'
                         ? 'bg-amber-600 text-white'
-                        : 'text-black/70 dark:text-white/75 hover:text-amber-600'
+                        : 'text-[var(--atr-ink-2)] hover:text-amber-600'
                     }`}
                     title={isRtl ? 'متأخر' : 'En retard'}
                   >
@@ -679,7 +679,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
                     className={`h-9 t-small font-semibold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed ${
                       status === 'excused'
                         ? 'bg-blue-600 text-white'
-                        : 'text-black/70 dark:text-white/75 hover:text-blue-600'
+                        : 'text-[var(--atr-ink-2)] hover:text-blue-600'
                     }`}
                     title={isRtl ? 'غياب مبرر' : 'Excusé'}
                   >
@@ -717,20 +717,20 @@ export const AcademyRollCallKiosk: React.FC = () => {
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#22201E] p-5 space-y-4"
+          className="bg-[var(--card)] p-5 space-y-4"
         >
-        <h3 className="t-small font-semibold text-black/55 dark:text-white/55">
+        <h3 className="t-small font-semibold text-[var(--muted)]">
           {isRtl ? 'دفتر المتابعة البيداغوجية للحصة' : 'Cahier de Texte & Progression du Cours'}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block t-small font-semibold text-black/70 dark:text-white/75 mb-1">
+            <label className="block t-small font-semibold text-[var(--atr-ink-2)] mb-1">
               {isRtl ? 'موضوع الدرس المنجز اليوم' : 'Objectifs & Chapitre Traité'}
             </label>
             <div
               data-sq="ctl"
               data-sq-border="solid"
-              className="h-10 bg-[#F5F1EC] dark:bg-[#292624]"
+              className="h-10 bg-[var(--panel)]"
             >
               <input
                 type="text"
@@ -747,13 +747,13 @@ export const AcademyRollCallKiosk: React.FC = () => {
             </div>
           </div>
           <div>
-            <label className="block t-small font-semibold text-black/70 dark:text-white/75 mb-1">
+            <label className="block t-small font-semibold text-[var(--atr-ink-2)] mb-1">
               {isRtl ? 'الواجبات المنزلية للحصة القادمة' : 'Devoirs & Consignes pour la Prochaine Séance'}
             </label>
             <div
               data-sq="ctl"
               data-sq-border="solid"
-              className="h-10 bg-[#F5F1EC] dark:bg-[#292624]"
+              className="h-10 bg-[var(--panel)]"
             >
               <input
                 type="text"
@@ -784,7 +784,7 @@ export const AcademyRollCallKiosk: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6"
           >
             <div className="flex items-center gap-2 mb-4">
               <div
@@ -794,19 +794,19 @@ export const AcademyRollCallKiosk: React.FC = () => {
               >
                 <MessageCircle size={20} />
               </div>
-              <h3 className="t-label font-semibold text-black dark:text-white">
+              <h3 className="t-label font-semibold text-[var(--ink)]">
                 {isRtl ? 'إشعار فوري بغياب الطالب' : "Notification d'Absence Immédiate"}
               </h3>
             </div>
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-neutral-50 dark:bg-[#22201E] p-4 t-cap space-y-2 mb-4"
+              className="bg-[var(--panel)] p-4 t-cap space-y-2 mb-4"
             >
-              <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+              <span className="t-small text-[var(--muted)] font-semibold block">
                 {isRtl ? 'نص الرسالة الموجهة للولي' : 'Aperçu du Message WhatsApp'}
               </span>
-              <p className="t-cap text-black/70 dark:text-white/75 leading-relaxed font-sans">
+              <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed font-sans">
                 {isRtl
                   ? `السلام عليكم، نعلمكم بغياب الطالب(ة) ${retainedNotifyingStudent.fullName} اليوم في حصة [${
                       activeCohort?.name || activeSession?.cohortName
@@ -867,13 +867,13 @@ export const AcademyRollCallKiosk: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
-          <h3 className="t-card font-semibold text-black dark:text-white">
+          <h3 className="t-card font-semibold text-[var(--ink)]">
             {isRtl ? 'سبب إلغاء القفل' : isEn ? 'Audit Reason for Unlock' : 'Motif de déverrouillage'}
           </h3>
           <form onSubmit={handleConfirmUnlockReason} className="space-y-4">
-            <div data-sq="ctl" data-sq-border="solid" className="h-10 bg-[#F5F1EC] dark:bg-[#292624]">
+            <div data-sq="ctl" data-sq-border="solid" className="h-10 bg-[var(--panel)]">
               <input
                 type="text"
                 required

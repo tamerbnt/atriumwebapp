@@ -59,9 +59,9 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
 
 type FinanceFilter = 'all' | 'unpaid' | 'paid';
 type AgingBucketFilter = 'all' | '0_30' | '31_60' | '61_90' | '90_plus';
@@ -377,7 +377,7 @@ export const TradingFinanceView: React.FC = () => {
         width: '175px',
         sortable: true,
         renderCell: (doc) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">{doc.docNumber}</span>
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{doc.docNumber}</span>
         ),
       },
       {
@@ -387,8 +387,8 @@ export const TradingFinanceView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <div className="t-cap tabular-nums">
-            <div className="text-black dark:text-white">{doc.date}</div>
-            <div className="t-cap text-black/55 dark:text-white/55">Éch: {doc.dueDate || '30j'}</div>
+            <div className="text-[var(--ink)]">{doc.date}</div>
+            <div className="t-cap text-[var(--muted)]">Éch: {doc.dueDate || '30j'}</div>
           </div>
         ),
       },
@@ -397,7 +397,7 @@ export const TradingFinanceView: React.FC = () => {
         header: t('trading_sales_col_client', 'Client B2B'),
         minWidth: '200px',
         sortable: true,
-        renderCell: (doc) => <span className="t-small font-semibold text-black dark:text-white">{doc.clientName}</span>,
+        renderCell: (doc) => <span className="t-small font-semibold text-[var(--ink)]">{doc.clientName}</span>,
       },
       {
         key: 'branch',
@@ -406,8 +406,8 @@ export const TradingFinanceView: React.FC = () => {
         renderCell: (doc) => {
           const b = resolveRecordBranch(doc, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -419,7 +419,7 @@ export const TradingFinanceView: React.FC = () => {
         width: '145px',
         sortable: true,
         renderCell: (doc) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(doc.netToPay)}
           </span>
         ),
@@ -482,7 +482,7 @@ export const TradingFinanceView: React.FC = () => {
                     }}
                     data-sq="ctl-sm"
                     data-sq-border="solid"
-                    className="px-2 py-1 t-small font-medium bg-[#F5F1EC] dark:bg-[#2B2825] text-black/80 dark:text-white/85 hover:bg-[#EAE1D8] dark:hover:bg-[#34302C] transition-colors cursor-pointer whitespace-nowrap"
+                    className="px-2 py-1 t-small font-medium bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {isAr ? 'شيك / سفتجة' : isEn ? 'Cheque / Draft' : 'Chèque / Traite'}
                   </button>
@@ -620,10 +620,10 @@ export const TradingFinanceView: React.FC = () => {
 
       <ScreenPod>
         <div className="flex items-center justify-between">
-          <span className="t-small font-semibold text-black/55 dark:text-white/55">
+          <span className="t-small font-semibold text-[var(--muted)]">
             {isAr ? 'تحليل أعمار الديون (Balance Âgée)' : 'Balance Âgée des Créances Commerciales (4 Paliers)'}
           </span>
-          <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+          <span className="t-cap tabular-nums text-[var(--muted)]">
             Base : Date d'émission facture fiscale
           </span>
         </div>
@@ -638,17 +638,17 @@ export const TradingFinanceView: React.FC = () => {
             data-sq="card"
             data-sq-border="solid"
             data-sq-stroke-w={agingBucketFilter === '0_30' ? '2' : '1'}
-            className={`w-full h-full p-4 text-left rtl:text-right bg-white dark:bg-[#22201E] hover:bg-[#FAF7F4] dark:hover:bg-[#282523] transition-all cursor-pointer ${
+            className={`w-full h-full p-4 text-left rtl:text-right bg-[var(--card)] hover:bg-[var(--hover)] transition-all cursor-pointer ${
               agingBucketFilter === '0_30' ? '[--sq-stroke:#10B981]' : '[--sq-stroke:var(--sq-stroke-card)]'
             }`}
           >
-            <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+            <span className="t-small font-semibold text-[var(--muted)] block mb-1">
               {t('trading_finance_aging_current', '0 à 30 jours (Courant)')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatMoney(agingAnalysis.bucketCurrent)}
             </div>
-            <span className="t-cap text-black/55 dark:text-white/55 mt-1 block">Créances normales</span>
+            <span className="t-cap text-[var(--muted)] mt-1 block">Créances normales</span>
           </button>
           </div>
 
@@ -662,11 +662,11 @@ export const TradingFinanceView: React.FC = () => {
             data-sq="card"
             data-sq-border="solid"
             data-sq-stroke-w={agingBucketFilter === '31_60' ? '2' : '1'}
-            className={`w-full h-full p-4 text-left rtl:text-right bg-white dark:bg-[#22201E] hover:bg-[#FAF7F4] dark:hover:bg-[#282523] transition-all cursor-pointer ${
+            className={`w-full h-full p-4 text-left rtl:text-right bg-[var(--card)] hover:bg-[var(--hover)] transition-all cursor-pointer ${
               agingBucketFilter === '31_60' ? '[--sq-stroke:#F59E0B]' : '[--sq-stroke:var(--sq-stroke-card)]'
             }`}
           >
-            <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+            <span className="t-small font-semibold text-[var(--muted)] block mb-1">
               {t('trading_finance_aging_31_60', '31 à 60 jours')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-amber-600 dark:text-amber-400">
@@ -686,11 +686,11 @@ export const TradingFinanceView: React.FC = () => {
             data-sq="card"
             data-sq-border="solid"
             data-sq-stroke-w={agingBucketFilter === '61_90' ? '2' : '1'}
-            className={`w-full h-full p-4 text-left rtl:text-right bg-white dark:bg-[#22201E] hover:bg-[#FAF7F4] dark:hover:bg-[#282523] transition-all cursor-pointer ${
+            className={`w-full h-full p-4 text-left rtl:text-right bg-[var(--card)] hover:bg-[var(--hover)] transition-all cursor-pointer ${
               agingBucketFilter === '61_90' ? '[--sq-stroke:#F97316]' : '[--sq-stroke:var(--sq-stroke-card)]'
             }`}
           >
-            <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+            <span className="t-small font-semibold text-[var(--muted)] block mb-1">
               {t('trading_finance_aging_61_90', '61 à 90 jours')}
             </span>
             <div className="t-dialog font-semibold tabular-nums text-orange-600 dark:text-orange-400">
@@ -863,10 +863,10 @@ export const TradingFinanceView: React.FC = () => {
         <ScreenPod>
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="t-small font-semibold text-black dark:text-white">
+              <h3 className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'مبالغ الضمان المحتجزة' : isEn ? 'Guarantee Retentions Held' : 'Retenues de Garantie Détenues'}
               </h3>
-              <p className="t-cap text-black/55 dark:text-white/60">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? 'تحرير جزئي أو كلي مع قيد محاسبي آلي.'
                   : isEn
@@ -874,13 +874,13 @@ export const TradingFinanceView: React.FC = () => {
                   : 'Libération partielle ou totale avec écriture de trésorerie SCF automatique.'}
               </p>
             </div>
-            <span className="t-cap tabular-nums font-semibold text-black/60 dark:text-white/65">
+            <span className="t-cap tabular-nums font-semibold text-[var(--muted)]">
               {retentionDocs.length}
             </span>
           </div>
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
             <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+              <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                 <tr>
                   <th className="py-2 px-3">{isAr ? 'الفاتورة' : isEn ? 'Invoice' : 'Facture'}</th>
                   <th className="py-2 px-3">{isAr ? 'العميل' : isEn ? 'Client' : 'Client'}</th>
@@ -896,11 +896,11 @@ export const TradingFinanceView: React.FC = () => {
                   const released = Number(doc.guaranteeReleasedAmount || 0);
                   const remaining = Math.max(0, held - released);
                   return (
-                    <tr key={doc.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                      <td className="py-2 px-3 font-semibold text-black dark:text-white">{doc.docNumber}</td>
+                    <tr key={doc.id} className="hover:bg-[var(--hover)]">
+                      <td className="py-2 px-3 font-semibold text-[var(--ink)]">{doc.docNumber}</td>
                       <td className="py-2 px-3">{doc.clientName}</td>
                       <td className="py-2 px-3 text-right">{formatMoney(held)}</td>
-                      <td className="py-2 px-3 text-right text-black/60 dark:text-white/65">{formatMoney(released)}</td>
+                      <td className="py-2 px-3 text-right text-[var(--muted)]">{formatMoney(released)}</td>
                       <td className="py-2 px-3 text-right font-semibold text-blue-600 dark:text-blue-400">{formatMoney(remaining)}</td>
                       <td className="py-2 px-3 text-right">
                         <AtriumButton
@@ -1066,9 +1066,9 @@ export const TradingFinanceView: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         {retainedSettlementDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white flex items-center gap-2">
+              <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
                 <CheckCircle size={18} className="text-emerald-600" />
                 <span>Enregistrer le Règlement Client</span>
               </h2>
@@ -1078,19 +1078,19 @@ export const TradingFinanceView: React.FC = () => {
                 aria-label="Fermer"
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="p-1 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] t-cap space-y-2 tabular-nums">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] t-cap space-y-2 tabular-nums">
               <div className="flex justify-between">
-                <span className="text-black/55 dark:text-white/55 font-sans">Facture :</span>
-                <span className="font-semibold text-black dark:text-white">{retainedSettlementDoc.docNumber}</span>
+                <span className="text-[var(--muted)] font-sans">Facture :</span>
+                <span className="font-semibold text-[var(--ink)]">{retainedSettlementDoc.docNumber}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-black/55 dark:text-white/55 font-sans">Client :</span>
-                <span className="text-black dark:text-white">{retainedSettlementDoc.clientName}</span>
+                <span className="text-[var(--muted)] font-sans">Client :</span>
+                <span className="text-[var(--ink)]">{retainedSettlementDoc.clientName}</span>
               </div>
               <div className="flex justify-between text-emerald-600 font-semibold t-label pt-2 border-t border-[var(--atr-divider)]">
                 <span className="font-sans">Montant Net :</span>
@@ -1144,27 +1144,27 @@ export const TradingFinanceView: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         {guaranteeDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'تحرير مبلغ الضمان' : isEn ? 'Release Guarantee Retention' : 'Libération Retenue de Garantie'}
               </h2>
               <button
                 type="button"
                 onClick={() => setGuaranteeDoc(null)}
                 aria-label="Fermer"
-                className="p-1 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap space-y-1 tabular-nums">
+            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] t-cap space-y-1 tabular-nums">
               <div className="flex justify-between">
-                <span className="text-black/60 dark:text-white/65">Facture :</span>
+                <span className="text-[var(--muted)]">Facture :</span>
                 <span className="font-semibold">{guaranteeDoc.docNumber}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-black/60 dark:text-white/65">Solde retenu :</span>
+                <span className="text-[var(--muted)]">Solde retenu :</span>
                 <span className="font-semibold text-blue-600 dark:text-blue-400">
                   {formatMoney(Math.max(0, (guaranteeDoc.guaranteeRetentionAmount || 0) - (guaranteeDoc.guaranteeReleasedAmount || 0)))}
                 </span>

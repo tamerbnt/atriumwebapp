@@ -14,7 +14,7 @@
   --accent: var(--pri);
   --on-accent: var(--on-pri);
   --tone-positive: var(--ok-fg);
-  --tone-warning: #E8B33F;
+  --tone-warning: var(--atr-warn);
   --tone-error: var(--atr-danger);
   --es-font-sans: var(--font-ui, 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
 
@@ -56,7 +56,7 @@
   --skeleton-1: var(--sk1);
   --skeleton-2: var(--sk2);
   --tone-positive: var(--ok-fg);
-  --tone-warning: #F59E0B;
+  --tone-warning: var(--atr-warn);
   --tone-error: var(--atr-danger);
 }
 

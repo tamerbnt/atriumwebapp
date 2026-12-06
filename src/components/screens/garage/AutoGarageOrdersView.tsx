@@ -398,7 +398,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         case 'ReadyForPickup':
           return <span className="t-small font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full">{label}</span>;
         case 'Delivered':
-          return <span className="t-small font-semibold text-black/70 dark:text-white/75 bg-[#EFE9E2] dark:bg-[#2B2825] px-2.5 py-1 rounded-full">{label}</span>;
+          return <span className="t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] px-2.5 py-1 rounded-full">{label}</span>;
         default:
           return null;
       }
@@ -632,7 +632,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         width: '1.2*',
         sortable: true,
         renderCell: (o) => (
-          <div className="flex items-center gap-2 tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div className="flex items-center gap-2 tabular-nums font-semibold t-small text-[var(--brand-text)]">
             <span>{o.orderNumber}</span>
           </div>
         ),
@@ -644,8 +644,8 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => (
           <div className="min-w-0">
-            <span className="tabular-nums font-semibold t-small text-black dark:text-white block">{o.vehiclePlate}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 block truncate">{o.vehicleModel}</span>
+            <span className="tabular-nums font-semibold t-small text-[var(--ink)] block">{o.vehiclePlate}</span>
+            <span className="t-cap text-[var(--muted)] block truncate">{o.vehicleModel}</span>
           </div>
         ),
       },
@@ -656,8 +656,8 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => (
           <div className="min-w-0">
-            <span className="font-semibold t-small text-black dark:text-white block truncate">{o.clientName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums block">{o.clientPhone}</span>
+            <span className="font-semibold t-small text-[var(--ink)] block truncate">{o.clientName}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums block">{o.clientPhone}</span>
           </div>
         ),
       },
@@ -669,7 +669,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         renderCell: (o) => {
           const info = resolveRecordBranch(o, branchesById, currentBranch, language);
           return (
-            <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+            <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block">
               {info.name}
             </span>
           );
@@ -681,8 +681,8 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         width: '1.8*',
         renderCell: (o) => (
           <div className="t-cap min-w-0">
-            <span className="font-semibold text-black/75 dark:text-white/80 block truncate">{o.bayName || 'Non assigné'}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 block truncate">{o.technicianName}</span>
+            <span className="font-semibold text-[var(--atr-ink-2)] block truncate">{o.bayName || 'Non assigné'}</span>
+            <span className="t-cap text-[var(--muted)] block truncate">{o.technicianName}</span>
           </div>
         ),
       },
@@ -701,7 +701,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
               width: '1.3*',
               sortable: true,
               renderCell: (o: RepairOrder) => (
-                <div className="text-right tabular-nums font-semibold t-small text-black dark:text-white">
+                <div className="text-right tabular-nums font-semibold t-small text-[var(--ink)]">
                   {formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
                 </div>
               ),
@@ -909,11 +909,11 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       <ScreenPod>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="t-small font-semibold text-black dark:text-white flex items-center gap-2">
-              <Wrench size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Wrench size={14} className="text-[var(--brand-text)]" />
               {isAr ? 'حالة جسور الرفع والورشة في الوقت الفعلي' : 'Occupation Temps Réel des Ponts & Postes Atelier'}
             </span>
-            <span className="t-small font-medium text-black/55 dark:text-white/55">
+            <span className="t-small font-medium text-[var(--muted)]">
               {occupiedBaysCount === bays.length
                 ? isAr
                   ? 'الورشة ممتلئة'
@@ -941,20 +941,20 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                   className={`w-full h-full p-3 text-left rtl:text-right transition-colors t-cap ${
                     bay.isOccupied
                       ? 'bg-amber-50/70 dark:bg-amber-950/25 [--sq-stroke:#fcd34d] dark:[--sq-stroke:rgba(217,119,6,0.4)] cursor-pointer hover:bg-amber-100/70 dark:hover:bg-amber-950/40'
-                      : 'bg-white dark:bg-[#22201E] opacity-85 cursor-default'
+                      : 'bg-[var(--card)] opacity-85 cursor-default'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-semibold text-black dark:text-white truncate">P{bay.bayNumber}</span>
+                    <span className="font-semibold text-[var(--ink)] truncate">P{bay.bayNumber}</span>
                     <span className={`w-2 h-2 rounded-full ${bay.isOccupied ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
                   </div>
-                  <span className="t-cap text-black/55 dark:text-white/55 block truncate">{bay.name}</span>
+                  <span className="t-cap text-[var(--muted)] block truncate">{bay.name}</span>
                   {bayOrder ? (
                     <span className="mt-2 pt-2 border-t border-amber-200/60 dark:border-amber-800/40 block">
-                      <span className="tabular-nums font-semibold text-black dark:text-white block t-small truncate">
+                      <span className="tabular-nums font-semibold text-[var(--ink)] block t-small truncate">
                         {bayOrder.vehiclePlate}
                       </span>
-                      <span className="t-cap text-black/55 dark:text-white/55 block truncate">
+                      <span className="t-cap text-[var(--muted)] block truncate">
                         {bayOrder.technicianName}
                       </span>
                     </span>
@@ -1059,11 +1059,11 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                   key={col.id}
                   data-sq="card"
                   data-sq-border="none"
-                  className="bg-[#EFE9E2]/60 dark:bg-[#191716] p-3 flex flex-col space-y-3 min-h-[380px]"
+                  className="bg-[var(--pod)] p-3 flex flex-col space-y-3 min-h-[380px]"
                 >
                   <div className={`flex items-center justify-between pb-2 border-b-2 ${col.color}`}>
-                    <span className="font-semibold t-small text-black dark:text-white">{colLabel}</span>
-                    <span className="w-5 h-5 rounded-full bg-white/80 dark:bg-[#2B2825] text-black/70 dark:text-white/75 t-small tabular-nums flex items-center justify-center font-semibold">
+                    <span className="font-semibold t-small text-[var(--ink)]">{colLabel}</span>
+                    <span className="w-5 h-5 rounded-full bg-[var(--card)] text-[var(--atr-ink-2)] t-small tabular-nums flex items-center justify-center font-semibold">
                       {colOrders.length}
                     </span>
                   </div>
@@ -1084,8 +1084,8 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                           data-sq-border={activeOrder?.id === order.id ? 'solid' : 'solid'}
                           className={`p-3 transition-colors space-y-2 ${
                             activeOrder?.id === order.id
-                              ? 'bg-[#FDF4F0] dark:bg-[#2B2825] [--sq-stroke:#d4522f]'
-                              : 'bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] hover:bg-[#FCF9F6] dark:hover:bg-[#282523]'
+                              ? 'bg-[var(--atr-hl)] [--sq-stroke:#d4522f]'
+                              : 'bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] hover:bg-[var(--hover)]'
                           }`}
                         >
                           <button
@@ -1097,23 +1097,23 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                             className="w-full text-left rtl:text-right space-y-2 bg-transparent border-0 p-0 cursor-pointer"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="tabular-nums t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{order.orderNumber}</span>
-                              <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                              <span className="tabular-nums t-small font-semibold text-[var(--brand-text)]">{order.orderNumber}</span>
+                              <span className="t-cap text-[var(--muted)] tabular-nums">
                                 {order.bayName || 'Cour'}
                               </span>
                             </div>
                             <div>
-                              <span className="font-semibold t-small text-black dark:text-white block tabular-nums">
+                              <span className="font-semibold t-small text-[var(--ink)] block tabular-nums">
                                 {order.vehiclePlate}
                               </span>
-                              <span className="t-cap text-black/55 dark:text-white/55 block truncate">
+                              <span className="t-cap text-[var(--muted)] block truncate">
                                 {order.vehicleModel}
                               </span>
                             </div>
-                            <div className="t-cap text-black/55 dark:text-white/55 flex items-center justify-between pt-1 border-t border-[var(--atr-divider)]">
+                            <div className="t-cap text-[var(--muted)] flex items-center justify-between pt-1 border-t border-[var(--atr-divider)]">
                               <span className="truncate">{order.technicianName}</span>
                               {!isMechanicRole && (
-                                <span className="tabular-nums font-semibold text-black/70 dark:text-white/75 shrink-0">
+                                <span className="tabular-nums font-semibold text-[var(--atr-ink-2)] shrink-0">
                                   {formatMoney(order.finalCostDzd || order.estimatedCostDzd, language)}
                                 </span>
                               )}
@@ -1125,7 +1125,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                             data-sq="ctl-sm"
                             data-sq-border="none"
                             onClick={() => handleNextStatus(order)}
-                            className="w-full py-2 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#d4522f] hover:text-white text-black/75 dark:text-white t-small font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                            className="w-full py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] t-small font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
                           >
                             <span>{isAr ? 'تقديم المرحلة' : 'Avancer étape'}</span>
                             <ArrowRight size={10} />
@@ -1283,10 +1283,10 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         statusLabel={activeOrder ? getStatusLabel(activeOrder.status) : ''}
         statusClassName={
           activeOrder?.status === 'ReadyForPickup' || activeOrder?.status === 'Delivered'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeOrder?.status === 'WaitingParts'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'ordre', label: isAr ? 'تفاصيل الأمر' : 'Détails OR' },
@@ -1387,9 +1387,9 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                         key={item.id}
                         data-sq="ctl"
                         data-sq-border="none"
-                        className="flex items-center justify-between gap-3 p-3 bg-[#F3EDE7] dark:bg-[#22201E] t-cap"
+                        className="flex items-center justify-between gap-3 p-3 bg-[var(--pod)] t-cap"
                       >
-                        <span className={item.done ? 'line-through text-black/55 dark:text-white/55' : 'text-black dark:text-white'}>
+                        <span className={item.done ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'}>
                           {item.label}
                         </span>
                         <LiveSwitch
@@ -1560,7 +1560,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
                           height={30}
                           className="w-full h-7"
                         />
-                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                        <div className="t-cap text-[var(--muted)] truncate">
                           {order.vehiclePlate} · {order.bayName || 'Atelier'}
                         </div>
                       </div>
@@ -1653,18 +1653,18 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+          className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
         >
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h3 className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-              <Boxes size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+              <Boxes size={16} className="text-[var(--brand-text)]" />
               <span>{isAr ? 'صرف قطعة غيار لأمر التصليح' : 'Sortie Pièce Magasin (Réquisition)'}</span>
             </h3>
             <button
               type="button"
               onClick={() => setIsRequisitionModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>

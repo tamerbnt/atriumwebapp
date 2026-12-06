@@ -451,7 +451,7 @@ export const EducationCohortsView: React.FC = () => {
             {
               id: 'start',
               label: isAr ? 'تفعيل الفوج' : isEn ? 'Start Cycle' : 'Lancer Cycle',
-              icon: <Play className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+              icon: <Play className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
               onClick: () => updateEduCohort(cohort.id, { status: 'InProgress' }),
             },
           ]
@@ -459,7 +459,7 @@ export const EducationCohortsView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => {
           deleteEduCohort(cohort.id);
           if (selectedCohort?.id === cohort.id) setSelectedCohort(null);
@@ -481,13 +481,13 @@ export const EducationCohortsView: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="solid"
-              className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
+              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
             >
               <BookOpen size={16} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate">{cohort.name}</div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">{cohort.courseTitle}</div>
+              <div className="font-semibold text-[var(--ink)] truncate">{cohort.name}</div>
+              <div className="t-cap text-[var(--muted)] truncate">{cohort.courseTitle}</div>
             </div>
           </div>
         ),
@@ -500,8 +500,8 @@ export const EducationCohortsView: React.FC = () => {
         renderCell: (cohort) => {
           const b = resolveRecordBranch(cohort, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -513,8 +513,8 @@ export const EducationCohortsView: React.FC = () => {
         minWidth: '165px',
         renderCell: (cohort) => (
           <div className="space-y-0.5 t-cap">
-            <div className="font-medium text-black dark:text-white truncate">{cohort.instructorName}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="font-medium text-[var(--ink)] truncate">{cohort.instructorName}</div>
+            <div className="t-cap text-[var(--muted)] truncate">
               {cohort.classroomName || 'Room 1'}
             </div>
           </div>
@@ -530,13 +530,13 @@ export const EducationCohortsView: React.FC = () => {
           return (
             <div className="space-y-1 t-cap">
               <div className="flex items-center justify-between t-cap">
-                <span className="font-semibold text-black/70 dark:text-white/75 tabular-nums">
+                <span className="font-semibold text-[var(--atr-ink-2)] tabular-nums">
                   {cohort.enrolledCount} / {cohort.maxStudents}
                 </span>
-                <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">{pct}%</span>
+                <span className="font-semibold text-[var(--brand-text)] tabular-nums">{pct}%</span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-neutral-100 dark:bg-[#2B2825] overflow-hidden">
-                <div className="h-full bg-[#d4522f] rounded-full transition-all" style={{ width: `${pct}%` }} />
+              <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
+                <div className="h-full bg-[var(--pri)] rounded-full transition-all" style={{ width: `${pct}%` }} />
               </div>
             </div>
           );
@@ -548,7 +548,7 @@ export const EducationCohortsView: React.FC = () => {
         width: '125px',
         sortable: true,
         renderCell: (cohort) => (
-          <span className="font-semibold text-black dark:text-white tabular-nums">{formatMoney(cohort.tuitionFee)}</span>
+          <span className="font-semibold text-[var(--ink)] tabular-nums">{formatMoney(cohort.tuitionFee)}</span>
         ),
       },
       {
@@ -567,7 +567,7 @@ export const EducationCohortsView: React.FC = () => {
                   : isRunning
                   ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                   : isCompleted
-                  ? 'bg-neutral-100 text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                  ? 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
               }`}
             >
@@ -841,10 +841,10 @@ export const EducationCohortsView: React.FC = () => {
         statusLabel={activeCohort ? localizeStatus(activeCohort.status, language) : undefined}
         statusClassName={
           activeCohort?.status === 'InProgress'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeCohort?.status === 'Enrolling'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'البرنامج' : isEn ? 'Overview' : 'Programme' },
@@ -892,14 +892,14 @@ export const EducationCohortsView: React.FC = () => {
                         className={`w-full text-left rtl:text-right flex items-start gap-3 p-3 transition-all cursor-pointer ${
                           milestone.completed
                             ? '[--sq-stroke:#a7f3d0] dark:[--sq-stroke:rgba(6,78,59,0.5)] bg-[#DDF5E8]/40 dark:bg-emerald-950/20'
-                            : 'bg-[#F3EDE7] dark:bg-[#262422]'
+                            : 'bg-[var(--pod)]'
                         }`}
                       >
                         <span
                           data-sq="check"
                           data-sq-border={milestone.completed ? 'none' : 'solid'}
                           className={`w-5 h-5 flex items-center justify-center shrink-0 mt-0.5 ${
-                            milestone.completed ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-[#22201E]'
+                            milestone.completed ? 'bg-emerald-600 text-white' : 'bg-[var(--card)]'
                           }`}
                         >
                           {milestone.completed && <Check size={12} />}
@@ -907,12 +907,12 @@ export const EducationCohortsView: React.FC = () => {
                         <div className="min-w-0">
                           <span
                             className={`font-semibold t-label block ${
-                              milestone.completed ? 'text-black/55 dark:text-white/75 line-through' : 'text-black dark:text-white'
+                              milestone.completed ? 'text-[var(--muted)] line-through' : 'text-[var(--ink)]'
                             }`}
                           >
                             {milestone.title}
                           </span>
-                          <span className="t-cap text-black/55 dark:text-white/55">
+                          <span className="t-cap text-[var(--muted)]">
                             {milestone.completed ? 'Milestone Cleared' : 'In Progress'}
                           </span>
                         </div>
@@ -1064,10 +1064,10 @@ export const EducationCohortsView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
         >
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_modal_add_cohort')}
               </h2>
               <button
@@ -1234,9 +1234,9 @@ export const EducationCohortsView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-[#F3EDE7] dark:bg-[#22201E] flex items-center justify-between gap-3"
+                className="p-3 bg-[var(--pod)] flex items-center justify-between gap-3"
               >
-                <span className="font-medium text-black dark:text-white">
+                <span className="font-medium text-[var(--ink)]">
                   {t('edu_field_waitlist_enabled')}
                 </span>
                 <LiveSwitch

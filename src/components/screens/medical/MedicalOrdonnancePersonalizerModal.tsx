@@ -145,13 +145,13 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 			isPrintModal={true}
 			ariaLabel="Studio de Personnalisation d'Ordonnance"
 		>
-			<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full max-h-[92vh] print:max-h-none [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden print:overflow-visible print:border-0">
-<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[#F3EDE7] dark:bg-[#22201E] print:hidden">
+			<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full max-h-[92vh] print:max-h-none [--sq-stroke:var(--sq-stroke-pop)] flex flex-col overflow-hidden print:overflow-visible print:border-0">
+<div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[var(--pod)] print:hidden">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><Sliders size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Sliders size={20} /></div>
 <div>
 <div className="flex items-center gap-2">
-<h2 className="t-card font-semibold text-black dark:text-white">Studio de Personnalisation d'Ordonnance</h2>
+<h2 className="t-card font-semibold text-[var(--ink)]">Studio de Personnalisation d'Ordonnance</h2>
 <span className="t-small font-semibold px-2 py-1 rounded-full bg-[#0D9488]/15 text-[#0D9488]">Format A5 & A4</span>
 </div>
 </div>
@@ -161,17 +161,17 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 <Check size={14} />
 {" Modèle enregistré"}
 </span>}
-<button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"><X size={18} /></button>
 </div>
 </div>
-<div className="px-6 py-2 bg-neutral-100/70 dark:bg-[#191716] border-b border-[var(--atr-divider)] flex items-center gap-2 overflow-x-auto shrink-0 print:hidden">
-<span className="t-small font-semibold text-black/55 dark:text-white/75 shrink-0 mr-1">Médecin:</span>
+<div className="px-6 py-2 bg-[var(--pod)] border-b border-[var(--atr-divider)] flex items-center gap-2 overflow-x-auto shrink-0 print:hidden">
+<span className="t-small font-semibold text-[var(--muted)] shrink-0 mr-1">Médecin:</span>
 {practitioners.map((p: any) => {
 						const isSelected = p.id === selectedDoctorId;
-						return /* @__PURE__ */ <button key={p.id} type="button" data-no-liquid="true" data-sq="ctl-sm" data-sq-border={isSelected ? "solid" : "none"} onClick={() => setSelectedDoctorId(p.id)} className={`px-3 py-2 t-small font-semibold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected ? "bg-white dark:bg-[#2B2825] text-black dark:text-white" : "text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white"}`}>
+						return /* @__PURE__ */ <button key={p.id} type="button" data-no-liquid="true" data-sq="ctl-sm" data-sq-border={isSelected ? "solid" : "none"} onClick={() => setSelectedDoctorId(p.id)} className={`px-3 py-2 t-small font-semibold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${isSelected ? "bg-[var(--card)] text-[var(--ink)]" : "text-[var(--atr-ink-2)] hover:text-[var(--ink)]"}`}>
 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
 <span>{p.fullName}</span>
-<span className="t-cap text-black/55 dark:text-white/55 font-normal">
+<span className="t-cap text-[var(--muted)] font-normal">
 (
 {p.roomNumber}
 )
@@ -181,21 +181,21 @@ export const MedicalOrdonnancePersonalizerModal: React.FC<MedicalOrdonnancePerso
 </div>
 <div className="flex-1 grid grid-cols-12 gap-0 overflow-hidden print:block print:overflow-visible">
 <div className="col-span-12 lg:col-span-6 p-6 overflow-y-auto space-y-5 border-r border-[var(--atr-divider)] print:hidden">
-<div data-sq="card" data-sq-border="solid" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
-<span className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center gap-2">
-<Printer size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+<div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--pod)] space-y-3">
+<span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+<Printer size={14} className="text-[var(--brand-text)]" />
 Format de Papier & Mode d'Impression
 </span>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <div>
-<label className="t-small font-semibold text-black/70 dark:text-white/75 block mb-1.5">Taille du Papier</label>
+<label className="t-small font-semibold text-[var(--atr-ink-2)] block mb-1.5">Taille du Papier</label>
 <LiveSegmentedControl size="md" fullWidth value={formData.paperFormat} onChange={(v) => setFormData({ ...formData, paperFormat: v === 'A4' ? 'A4' : 'A5' })} options={[
 													{ value: "A5", label: "A5 (148×210)" },
 													{ value: "A4", label: "A4 (210×297)" }
 												]} />
 </div>
 <div>
-<label className="t-small font-semibold text-black/70 dark:text-white/75 block mb-1.5">Support Papier</label>
+<label className="t-small font-semibold text-[var(--atr-ink-2)] block mb-1.5">Support Papier</label>
 <LiveSegmentedControl size="md" fullWidth value={formData.printMode} onChange={(v) => setFormData({ ...formData, printMode: v === 'preprinted_paper' ? 'preprinted_paper' : 'full_digital' })} options={[
 													{ value: "full_digital", label: "En-tête Numérique" },
 													{ value: "preprinted_paper", label: "Papier Pré-imprimé" }
@@ -207,8 +207,8 @@ Mode Pré-imprimé actif: L'en-tête et le logo ne seront pas imprimés pour lai
 </div>}
 </div>
 <div className="space-y-3">
-<span className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center gap-2">
-<Building size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+<span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+<Building size={14} className="text-[var(--brand-text)]" />
 Identité & Titres Médicaux
 </span>
 <LabelInput field="doctorName" width="100%" height={40} corner={12} label="Nom et Prénom du Médecin" value={formData.doctorName} onChange={(v) => setFormData({
@@ -244,15 +244,15 @@ Identité & Titres Médicaux
 											})} />
 </div>
 </div>
-<div data-sq="card" data-sq-border="solid" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3">
-<span className="t-small font-semibold text-black/70 dark:text-white/75 flex items-center gap-2">
-<Palette size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+<div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--pod)] space-y-3">
+<span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+<Palette size={14} className="text-[var(--brand-text)]" />
 Palette de Style & Sécurité
 </span>
 <div className="flex items-center justify-between">
 <div>
-<span className="t-small font-semibold text-black/70 dark:text-white/75 block">Couleur d'En-tête Clinique</span>
-<span className="t-cap text-black/55 dark:text-white/75">Bandeau de séparation et lettrage médical</span>
+<span className="t-small font-semibold text-[var(--atr-ink-2)] block">Couleur d'En-tête Clinique</span>
+<span className="t-cap text-[var(--muted)]">Bandeau de séparation et lettrage médical</span>
 </div>
 					<div className="flex items-center gap-2">
 						{(["emerald", "navy", "burgundy", "obsidian", "terracotta"] as const).map((accent) => (
@@ -278,11 +278,11 @@ Palette de Style & Sécurité
 					</div>
 </div>
 <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)]">
-<span className="t-cap text-black/70 dark:text-white/75">Filigrane Caducée / Armoirie Médicale en arrière-plan</span>
+<span className="t-cap text-[var(--atr-ink-2)]">Filigrane Caducée / Armoirie Médicale en arrière-plan</span>
 <LiveSwitch checked={formData.showWatermark} onCheckedChange={(checked) => setFormData({ ...formData, showWatermark: checked })} aria-label="Filigrane Caducée" />
 </div>
 <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)]">
-<span className="t-cap text-black/70 dark:text-white/75">Afficher le Cachet / Tampon Numérique Officiel</span>
+<span className="t-cap text-[var(--atr-ink-2)]">Afficher le Cachet / Tampon Numérique Officiel</span>
 <LiveSwitch checked={formData.isStampEnabled} onCheckedChange={(checked) => setFormData({ ...formData, isStampEnabled: checked })} aria-label="Cachet Numérique Officiel" />
 </div>
 </div>
@@ -297,8 +297,8 @@ Palette de Style & Sécurité
 									})} />
 </div>
 </div>
-<div className="col-span-12 lg:col-span-6 bg-[#F3EDE7] dark:bg-[#191716] p-6 print:p-0 print:bg-white flex flex-col items-center justify-center overflow-y-auto print:overflow-visible">
-<div className="w-full max-w-[430px] flex items-center justify-between mb-3 t-cap text-black/55 dark:text-white/75 print:hidden">
+<div className="col-span-12 lg:col-span-6 bg-[var(--pod)] p-6 print:p-0 print:bg-white flex flex-col items-center justify-center overflow-y-auto print:overflow-visible">
+<div className="w-full max-w-[430px] flex items-center justify-between mb-3 t-cap text-[var(--muted)] print:hidden">
 <span className="font-semibold flex items-center gap-2">
 <Eye size={14} className="text-[#0D9488]" />
 Aperçu Réel Ordonnance (
@@ -374,7 +374,7 @@ Aperçu Réel Ordonnance (
 </div>
 </div>
 </div>
-<div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2 shrink-0 bg-[#F3EDE7] dark:bg-[#22201E] print:hidden">
+<div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2 shrink-0 bg-[var(--pod)] print:hidden">
 <Button tone="soft" size={40} type="button" onClick={onClose}>Annuler</Button>
 <Button tone="soft" size={40} type="button" onClick={() => window.print()} leading={<Printer size={16} />}>Imprimer</Button>
 <Button tone="accent" size={40} onClick={handleSave} leading={<Check size={16} />}>Enregistrer le Modèle d'Ordonnance</Button>

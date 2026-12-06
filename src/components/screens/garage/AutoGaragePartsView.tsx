@@ -695,16 +695,16 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               <Boxes size={16} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-2">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 <span>{p.sku}</span>
-                {pinnedIds.has(p.id) && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+                {pinnedIds.has(p.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">{p.locationBin}</div>
+              <div className="t-cap text-[var(--muted)] truncate">{p.locationBin}</div>
             </div>
           </div>
         ),
@@ -716,8 +716,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (p) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white line-clamp-1">{p.name}</div>
-            <div className="t-cap text-black/55 dark:text-white/55">{p.category}</div>
+            <div className="font-semibold t-small text-[var(--ink)] line-clamp-1">{p.name}</div>
+            <div className="t-cap text-[var(--muted)]">{p.category}</div>
           </div>
         ),
       },
@@ -729,7 +729,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         renderCell: (p) => {
           const info = resolveRecordBranch(p, branchesById, currentBranch, language);
           return (
-            <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">
+            <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block">
               {info.name}
             </span>
           );
@@ -765,11 +765,11 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (p) => (
           <div>
-            <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+            <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
               {formatMoney(p.sellingPriceDzd, language)}
             </div>
             {perms.canManageCatalogue && (
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 Achat: {formatMoney(p.buyingPriceDzd, language)}
               </div>
             )}
@@ -782,8 +782,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         width: '1.3*',
         sortable: true,
         renderCell: (p) => (
-          <div className="flex items-center gap-1 t-cap text-black/70 dark:text-white/75">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)]">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">{p.locationBin}</span>
           </div>
         ),
@@ -1045,7 +1045,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={15} className="text-[var(--brand-text,#BF431F)] shrink-0" />
+            <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
@@ -1287,8 +1287,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         }
         statusClassName={
           activePart && activePart.stockQuantity <= activePart.minThreshold
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'fiche', label: isAr ? 'المواصفات' : 'Fiche Pièce' },
@@ -1441,7 +1441,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                           height={28}
                           className="w-full h-7"
                         />
-                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                        <div className="t-cap text-[var(--muted)] truncate">
                           {part.sku} · {part.locationBin}
                         </div>
                       </div>
@@ -1481,19 +1481,19 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
                 <Boxes size={20} />
               </div>
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {partToEdit
                     ? isAr
                       ? 'تعديل صنف قطعة الغيار'
@@ -1508,7 +1508,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               type="button"
               onClick={() => setIsModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -1645,7 +1645,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
@@ -1657,7 +1657,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 <Package size={20} />
               </div>
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr ? 'طلبية تموين من المورد (Bon de Commande)' : 'Bon de Commande Fournisseur Gros'}
                 </h2>
               </div>
@@ -1666,7 +1666,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
               type="button"
               onClick={() => setIsPoModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -1796,12 +1796,12 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between t-cap"
+              className="p-4 bg-[var(--panel)] flex items-center justify-between t-cap"
             >
-              <span className="text-black/55 dark:text-white/55">
+              <span className="text-[var(--muted)]">
                 {isAr ? 'إجمالي قيمة الطلبية HT:' : 'Montant Total Commande HT:'}
               </span>
-              <span className="tabular-nums font-semibold t-card text-black dark:text-white">
+              <span className="tabular-nums font-semibold t-card text-[var(--ink)]">
                 {formatMoney((parseInt(poQuantity, 10) || 0) * (parseFloat(poUnitCost) || 0), language)}
               </span>
             </div>
@@ -1830,10 +1830,10 @@ export const AutoGaragePartsView: React.FC<any> = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr
                   ? `إعادة تموين مجمّع (${bulkRestockParts.length})`
                   : `Réassort Groupé (${bulkRestockParts.length} références)`}
@@ -1842,7 +1842,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
                 type="button"
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 onClick={() => setBulkRestockParts(null)}
-                className="p-1 text-black/55 dark:text-white/55 hover:text-black cursor-pointer"
+                className="p-1 text-[var(--muted)] hover:text-black cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1863,10 +1863,10 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             <div className="max-h-48 overflow-y-auto divide-y divide-black/[0.06] dark:divide-white/[0.08] rounded-xl border border-black/[0.08] dark:border-white/[0.08]">
               {bulkRestockParts.map((part) => (
                 <div key={part.id} className="px-3 py-2 flex items-center justify-between text-xs">
-                  <span className="font-medium text-black dark:text-white truncate">
+                  <span className="font-medium text-[var(--ink)] truncate">
                     {part.sku} · {part.name}
                   </span>
-                  <span className="tabular-nums text-black/60 dark:text-white/65 shrink-0 ms-2">
+                  <span className="tabular-nums text-[var(--muted)] shrink-0 ms-2">
                     {part.stockQuantity} → {part.stockQuantity + Math.max(1, parseInt(bulkRestockQty, 10) || 1)}
                   </span>
                 </div>

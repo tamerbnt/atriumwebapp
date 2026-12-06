@@ -62,11 +62,11 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type DirectoryMode = 'clients' | 'suppliers';
 type DrawerTab = 'fiche' | 'credit' | 'docs' | 'crm360';
@@ -348,8 +348,8 @@ export const TradingDirectoryView: React.FC = () => {
         sortable: true,
         renderCell: (c) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{c.companyName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">{c.sector || 'Entreprise B2B'}</span>
+            <span className="font-semibold text-[var(--ink)] block">{c.companyName}</span>
+            <span className="t-cap text-[var(--muted)]">{c.sector || 'Entreprise B2B'}</span>
           </div>
         ),
       },
@@ -359,8 +359,8 @@ export const TradingDirectoryView: React.FC = () => {
         width: '170px',
         renderCell: (c) => (
           <div className="t-cap tabular-nums">
-            <span className="block font-medium text-black dark:text-white">NIF: {c.nif || 'N/A'}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">RC: {c.rc || 'N/A'}</span>
+            <span className="block font-medium text-[var(--ink)]">NIF: {c.nif || 'N/A'}</span>
+            <span className="t-cap text-[var(--muted)]">RC: {c.rc || 'N/A'}</span>
           </div>
         ),
       },
@@ -370,8 +370,8 @@ export const TradingDirectoryView: React.FC = () => {
         width: '165px',
         renderCell: (c) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{c.contactName || 'N/A'}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">{c.phone || c.contactPhone}</span>
+            <span className="font-semibold text-[var(--ink)] block">{c.contactName || 'N/A'}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">{c.phone || c.contactPhone}</span>
           </div>
         ),
       },
@@ -382,8 +382,8 @@ export const TradingDirectoryView: React.FC = () => {
         renderCell: (c) => {
           const b = resolveRecordBranch(c, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -394,7 +394,7 @@ export const TradingDirectoryView: React.FC = () => {
         header: t('trading_col_city', 'Wilaya'),
         width: '100px',
         sortable: true,
-        renderCell: (c) => <span className="t-cap text-black/70 dark:text-white/75">{c.city}</span>,
+        renderCell: (c) => <span className="t-cap text-[var(--atr-ink-2)]">{c.city}</span>,
       },
       {
         key: 'balance',
@@ -405,10 +405,10 @@ export const TradingDirectoryView: React.FC = () => {
           const isOver = (c.outstandingBalance || 0) > (c.creditLimit || 0);
           return (
             <div className="t-cap tabular-nums">
-              <span className={`font-semibold block ${isOver ? 'text-rose-600 dark:text-rose-400' : 'text-black dark:text-white'}`}>
+              <span className={`font-semibold block ${isOver ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ink)]'}`}>
                 {formatMoney(c.outstandingBalance || 0)}
               </span>
-              <span className="t-cap text-black/55 dark:text-white/55">
+              <span className="t-cap text-[var(--muted)]">
                 Plafond: {formatMoney(c.creditLimit || 0)}
               </span>
             </div>
@@ -431,7 +431,7 @@ export const TradingDirectoryView: React.FC = () => {
               aria-label={t('action_edit', 'Modifier')}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <Edit size={14} />
             </button>
@@ -445,7 +445,7 @@ export const TradingDirectoryView: React.FC = () => {
               aria-label={t('action_delete', 'Supprimer')}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+              className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
             >
               <Trash2 size={14} />
             </button>
@@ -465,8 +465,8 @@ export const TradingDirectoryView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{s.supplierName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">{s.sector || 'Fournisseur'}</span>
+            <span className="font-semibold text-[var(--ink)] block">{s.supplierName}</span>
+            <span className="t-cap text-[var(--muted)]">{s.sector || 'Fournisseur'}</span>
           </div>
         ),
       },
@@ -476,8 +476,8 @@ export const TradingDirectoryView: React.FC = () => {
         width: '170px',
         renderCell: (s) => (
           <div className="t-cap tabular-nums">
-            <span className="block font-medium text-black dark:text-white">NIF: {s.nif || 'N/A'}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">RC: {s.rc || 'N/A'}</span>
+            <span className="block font-medium text-[var(--ink)]">NIF: {s.nif || 'N/A'}</span>
+            <span className="t-cap text-[var(--muted)]">RC: {s.rc || 'N/A'}</span>
           </div>
         ),
       },
@@ -487,8 +487,8 @@ export const TradingDirectoryView: React.FC = () => {
         width: '165px',
         renderCell: (s) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{s.contactName || 'Standard'}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">{s.phone}</span>
+            <span className="font-semibold text-[var(--ink)] block">{s.contactName || 'Standard'}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">{s.phone}</span>
           </div>
         ),
       },
@@ -499,8 +499,8 @@ export const TradingDirectoryView: React.FC = () => {
         renderCell: (s) => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -510,14 +510,14 @@ export const TradingDirectoryView: React.FC = () => {
         key: 'city',
         header: t('trading_col_city', 'Ville'),
         width: '105px',
-        renderCell: (s) => <span className="t-cap text-black/70 dark:text-white/75">{s.city}</span>,
+        renderCell: (s) => <span className="t-cap text-[var(--atr-ink-2)]">{s.city}</span>,
       },
       {
         key: 'payable',
         header: t('trading_col_debt', 'Dette Fournisseur'),
         width: '145px',
         renderCell: (s) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(s.outstandingPayable || 0)}
           </span>
         ),
@@ -538,7 +538,7 @@ export const TradingDirectoryView: React.FC = () => {
               aria-label={t('action_edit', 'Modifier')}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <Edit size={14} />
             </button>
@@ -552,7 +552,7 @@ export const TradingDirectoryView: React.FC = () => {
               aria-label={t('action_delete', 'Supprimer')}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+              className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
             >
               <Trash2 size={14} />
             </button>
@@ -1216,7 +1216,7 @@ export const TradingDirectoryView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setComposerOpen(true)}
-                        className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                        className="t-small font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                       >
                         + Créer document
                       </button>
@@ -1311,7 +1311,7 @@ export const TradingDirectoryView: React.FC = () => {
                   <InspectorKeyValue
                     label="Téléphone"
                     value={ent.phone || 'Non renseigné'}
-                    icon={<Phone size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+                    icon={<Phone size={13} className="text-[var(--brand-text)]" />}
                     mono
                     copyText={ent.phone}
                   />

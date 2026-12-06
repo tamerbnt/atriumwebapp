@@ -70,7 +70,7 @@ export const RealEstateClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'match_properties',
         label: 'Matching Biens',
-        icon: <Home className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <Home className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client) => {
           const budget = Number(client.meta?.budget_dzd || 0);
           const matched = safeProps.filter((p) => !budget || Number(p.priceDzd || 0) <= budget);
@@ -148,7 +148,7 @@ export const RealEstateClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
                   <Key className="w-4 h-4" />
                   Aucun bail locatif actif pour ce contact.
                 </div>
@@ -177,7 +177,7 @@ export const RealEstateClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
                   <UserCheck className="w-4 h-4" />
                   {`Aucun bien trouvé (${ALGERIA_58_WILAYAS[15]?.nameFr}).`}
                 </div>

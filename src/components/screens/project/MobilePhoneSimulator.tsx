@@ -29,21 +29,21 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
       <div
         data-sq="pod"
         data-sq-border="none"
-        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 bg-[#F3EDE7] dark:bg-[#191716]"
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 bg-[var(--pod)]"
       >
         <div className="flex items-center gap-2">
-          <div data-sq="ctl" className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small">
+          <div data-sq="ctl" className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small">
             📱
           </div>
           <div>
-            <div className="t-small font-semibold text-black dark:text-white flex items-center gap-2">
+            <div className="t-small font-semibold text-[var(--ink)] flex items-center gap-2">
               <span>{title}</span>
-              <span className="t-small font-medium px-2 py-1 rounded-full bg-[#d4522f]/20 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="t-small font-medium px-2 py-1 rounded-full bg-[var(--pri)]/20 text-[var(--brand-text)]">
                 {t('pm_sim_badge')}
               </span>
             </div>
             {subtitle && (
-              <p className="t-cap text-black/55 dark:text-white/75">
+              <p className="t-cap text-[var(--muted)]">
                 {subtitle}
               </p>
             )}
@@ -55,7 +55,7 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
           <div
             data-sq="ctl"
             data-sq-border="none"
-            className="flex items-center gap-1 p-1 bg-white dark:bg-[#22201E]"
+            className="flex items-center gap-1 p-1 bg-[var(--card)]"
           >
             <button
               type="button"
@@ -63,8 +63,8 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
               data-sq="ctl-sm"
               className={`flex items-center gap-2 px-3 py-2 t-small font-semibold transition-all cursor-pointer ${
                 mode === 'mobile'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                  : 'text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white'
+                  ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                  : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -77,8 +77,8 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
               data-sq="ctl-sm"
               className={`flex items-center gap-2 px-3 py-2 t-small font-semibold transition-all cursor-pointer ${
                 mode === 'desktop'
-                  ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                  : 'text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white'
+                  ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                  : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -93,10 +93,10 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
         <div
           data-sq="pod"
           data-sq-border="none"
-          className="flex justify-center py-4 px-2 bg-[#F3EDE7]/60 dark:bg-[#131211]"
+          className="flex justify-center py-4 px-2 bg-[var(--pod)]"
         >
           {/* Realistic Smartphone Shell (390px wide) */}
-          <div className="w-[390px] max-w-full bg-white dark:bg-[#191716] rounded-[48px] shadow-2xl border-[10px] border-neutral-800 dark:border-neutral-700 overflow-hidden relative flex flex-col min-h-[760px]">
+          <div className="w-[390px] max-w-full bg-[var(--card)] rounded-[48px] shadow-2xl border-[10px] border-neutral-800 dark:border-neutral-700 overflow-hidden relative flex flex-col min-h-[760px]">
             {/* Status Bar */}
             <div className="bg-neutral-900 text-white px-6 pt-3 pb-2 flex items-center justify-between t-small font-semibold select-none z-10 shrink-0">
               <span>{currentTime}</span>
@@ -116,7 +116,7 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
             </div>
 
             {/* Home Indicator Bar */}
-            <div className="py-2 bg-white dark:bg-[#191716] flex justify-center shrink-0">
+            <div className="py-2 bg-[var(--card)] flex justify-center shrink-0">
               <div className="w-32 h-1 bg-neutral-400 dark:bg-white/25 rounded-full" />
             </div>
           </div>
@@ -126,7 +126,7 @@ export const MobilePhoneSimulator: React.FC<MobilePhoneSimulatorProps> = ({
           <div
             data-sq="card"
             data-sq-border="none"
-            className="w-full bg-white dark:bg-[#22201E] p-4 sm:p-6"
+            className="w-full bg-[var(--card)] p-4 sm:p-6"
           >
             {children}
           </div>

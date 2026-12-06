@@ -162,11 +162,11 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
       scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto"
     >
       {invoice && (
-        <div className="bg-white dark:bg-[#262422] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:shadow-none print-format-a4">
+        <div className="bg-[var(--atr-pop)] rounded-[var(--r-panel,28px)] w-full max-h-[92vh] flex flex-col overflow-hidden printable-document print:max-h-none print:shadow-none print-format-a4">
         {/* Modal Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-b border-[var(--atr-divider)] no-print print:hidden">
           <div className="flex items-center gap-2">
-            <span className="t-label font-semibold text-black dark:text-white">
+            <span className="t-label font-semibold text-[var(--ink)]">
               {t('free_inv_doc_invoice', language)} #{invoice.invoiceNumber}
             </span>
             <span
@@ -177,7 +177,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
                   ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60'
                   : invoice.status === 'Sent'
                   ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60'
-                  : 'bg-[#EFE9E2] text-black/75 dark:bg-[#2B2825] dark:text-white/75'
+                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
               }`}
             >
               {invoice.status === 'Paid'
@@ -211,7 +211,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -279,7 +279,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
                 {invoice.isRecurring && invoice.recurrenceInterval && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-[var(--brand-text,#BF431F)]">
+                    <span className="font-semibold text-[var(--brand-text)]">
                       {t('free_depth_inv_recurring', language)} ({invoice.recurrenceInterval})
                     </span>
                   </>
@@ -400,13 +400,13 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
             <div className="p-4 rounded-[var(--r-card,16px)] bg-[#F3EDE7] border border-black/[0.06] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="t-small font-semibold text-black flex items-center gap-2">
-                  <CreditCard size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                  <CreditCard size={14} className="text-[var(--brand-text)]" />
                   {t('free_inv_doc_rib_label', language)}
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyRib}
-                  className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="t-small font-semibold text-[var(--brand-text)] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   {copied ? <Check size={12} /> : <Copy size={12} />}
                   <span>{copied ? t('free_inv_doc_rib_copied', language) : t('free_inv_doc_copy_rib', language)}</span>
@@ -463,7 +463,7 @@ export const InvoicePreviewModal: React.FC<InvoicePreviewModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 bg-[#F5F1EC]/60 dark:bg-[#22201E] no-print print:hidden">
+        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-3 bg-[var(--panel)] no-print print:hidden">
           <Button type="button" tone="soft" size={40} onClick={onClose}>
             {t('free_clients_cancel', language)}
           </Button>

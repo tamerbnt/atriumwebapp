@@ -161,8 +161,8 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Award size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Award size={18} className="text-[var(--brand-text)]" />
               <span>
                 {L(
                   'Field Sales Rep Commissions & Payroll Transfer',
@@ -171,7 +171,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
                 )}
               </span>
             </h3>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Commissions calculated from paid invoices and delivery rounds inject directly into monthly payroll runs.',
                 'Les commissions calculées sur ventes ou tournées s’injectent automatiquement dans les bulletins de paie mensuels.',
@@ -205,33 +205,33 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">
               {L('Pending Commissions', 'Commissions en Attente', 'عمولات معلقة')}
             </span>
             <span className="t-card font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               {formatMoney(pendingTotalDzd)}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5 tabular-nums">
+            <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {pendingCommissions.length} {L('entries', 'lignes', 'بنود')}
             </span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">
               {L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}
             </span>
             <span className="t-card font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatMoney(postedTotalDzd)}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5 tabular-nums">
+            <span className="t-cap text-[var(--muted)] block mt-0.5 tabular-nums">
               {postedCommissions.length} {L('entries', 'lignes', 'بنود')}
             </span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">
               {L('Next Target Payroll Run', 'Prochaine Période Paie', 'دورة الرواتب المستهدفة')}
             </span>
-            <span className="t-small font-semibold text-black dark:text-white block mt-1 tabular-nums">
+            <span className="t-small font-semibold text-[var(--ink)] block mt-1 tabular-nums">
               {activeDraftRun
                 ? `${activeDraftRun.periodYear}-${String(activeDraftRun.periodMonth).padStart(2, '0')}`
                 : L('Auto-linked on next payroll generation', 'Lié lors de la prochaine paie', 'يرتبط عند توليد الرواتب')}
@@ -240,7 +240,7 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
         </div>
 
         {tradingRepCommissions.length === 0 ? (
-          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-black/55 dark:text-white/60 t-cap bg-[#FAF7F4]/60 dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-[var(--muted)] t-cap bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             {L(
               'No commercial rep commissions recorded yet.',
               'Aucune commission commerciale enregistrée pour le moment.',
@@ -248,9 +248,9 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
             )}
           </div>
         ) : (
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
             <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+              <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                 <tr>
                   <th className="py-2 px-3">{L('Rep', 'Commercial', 'المندوب')}</th>
                   <th className="py-2 px-3">{L('Date', 'Date', 'التاريخ')}</th>
@@ -263,13 +263,13 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               </thead>
               <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                 {tradingRepCommissions.map((comm) => (
-                  <tr key={comm.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                    <td className="py-2 px-3 font-semibold text-black dark:text-white">{comm.repName}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{comm.docDate}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{comm.docNumber || '—'}</td>
+                  <tr key={comm.id} className="hover:bg-[var(--hover)]">
+                    <td className="py-2 px-3 font-semibold text-[var(--ink)]">{comm.repName}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.docDate}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.docNumber || '—'}</td>
                     <td className="py-2 px-3 text-right">{formatMoney(comm.basisAmountDzd)}</td>
                     <td className="py-2 px-3 text-right">{(comm.rateBps / 100).toFixed(2)}%</td>
-                    <td className="py-2 px-3 text-right font-semibold text-black dark:text-white">
+                    <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">
                       {formatMoney(comm.commissionAmountDzd)}
                     </td>
                     <td className="py-2 px-3">
@@ -308,16 +308,16 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {L('Record Rep Commission', 'Enregistrer Commission Commerciale', 'تسجيل عمولة مندوب')}
             </h2>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="p-1 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+              className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -385,9 +385,9 @@ export const TradingRepCommissionsPanel: React.FC<TradingRepCommissionsPanelProp
               value={notes}
               onChange={setNotes}
             />
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between items-center tabular-nums">
-              <span className="text-black/60 dark:text-white/65">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
-              <span className="t-label font-semibold text-[#BF431F] dark:text-[#FF8F63]">
+            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
+              <span className="text-[var(--muted)]">{L('Calculated Commission', 'Commission Calculée', 'العمولة المحسوبة')}</span>
+              <span className="t-label font-semibold text-[var(--brand-text)]">
                 {formatMoney(previewCommissionDzd)}
               </span>
             </div>

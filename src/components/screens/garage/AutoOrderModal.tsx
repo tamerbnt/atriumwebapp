@@ -283,19 +283,19 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 
   return (
 <KineticModalShell isOpen={isOpen} onClose={onClose} maxWidthClass="max-w-4xl" zIndexClass="z-[9990]" scrimClassName="bg-black/60">
-<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden">
-<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[#F5F1EC]/60 dark:bg-[#22201E]">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden">
+<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)]">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center"><Car size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"><Car size={20} /></div>
 <div>
-<h3 className="font-semibold t-card text-black dark:text-white">
+<h3 className="font-semibold t-card text-[var(--ink)]">
 {language === "ar" ? "استلام مركبة جديدة وأمر تصليح (OR)" : "Fiche d'Entrée Atelier & Ordre de Réparation"}
 </h3>
 </div>
 </div>
-<button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label={language === "ar" ? "إغلاق" : "Fermer"} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
 </div>
-<div className="px-6 pt-2 bg-white dark:bg-[#262422]">
+<div className="px-6 pt-2 bg-[var(--atr-pop)]">
 <BeadTabs
   variant="compact"
   value={activeTab}
@@ -317,34 +317,34 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   skeleton={<VerticalTabSkeleton preset="form_cards" />}
 >
 {displayTab === "intake" && <div className="space-y-5 animate-in fade-in">
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-4">
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-4">
 <LabelSelect field="orderVehicleId" label={language === "ar" ? "المركبة والماتريكيل" : "Véhicule & Matricule"} value={selectedVehicleId} onChange={setSelectedVehicleId} options={vehicleOptions} width="100%" height={40} corner={12} />
-{activeVehicle && <div data-sq="ctl" data-sq-border="none" className="grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap bg-white dark:bg-[#191716] p-3">
+{activeVehicle && <div data-sq="ctl" data-sq-border="none" className="grid grid-cols-2 sm:grid-cols-4 gap-3 t-cap bg-[var(--card)] p-3">
 <div>
-<span className="text-black/55 dark:text-white/55 block">{language === "ar" ? "المالك" : "Propriétaire"}</span>
-<span className="font-semibold text-black dark:text-white">{activeVehicle.ownerName}</span>
+<span className="text-[var(--muted)] block">{language === "ar" ? "المالك" : "Propriétaire"}</span>
+<span className="font-semibold text-[var(--ink)]">{activeVehicle.ownerName}</span>
 </div>
 <div>
-<span className="text-black/55 dark:text-white/55 block">{language === "ar" ? "الهاتف" : "Téléphone"}</span>
-<span className="font-semibold text-black dark:text-white tabular-nums">{activeVehicle.ownerPhone}</span>
+<span className="text-[var(--muted)] block">{language === "ar" ? "الهاتف" : "Téléphone"}</span>
+<span className="font-semibold text-[var(--ink)] tabular-nums">{activeVehicle.ownerPhone}</span>
 </div>
 <div>
-<span className="text-black/55 dark:text-white/55 block">{language === "ar" ? "آخر صيانة" : "Dernier Entretien"}</span>
-<span className="font-semibold text-black dark:text-white tabular-nums">
+<span className="text-[var(--muted)] block">{language === "ar" ? "آخر صيانة" : "Dernier Entretien"}</span>
+<span className="font-semibold text-[var(--ink)] tabular-nums">
 {activeVehicle.lastServiceKm?.toLocaleString() || "—"}
 {" km"}
 </span>
 </div>
 <div>
-<span className="text-black/55 dark:text-white/55 block">{language === "ar" ? "الحساب" : "Type Compte"}</span>
-<span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{activeVehicle.isFleet ? `Flotte: ${activeVehicle.fleetName}` : "Particulier"}</span>
+<span className="text-[var(--muted)] block">{language === "ar" ? "الحساب" : "Type Compte"}</span>
+<span className="font-semibold text-[var(--brand-text)]">{activeVehicle.isFleet ? `Flotte: ${activeVehicle.fleetName}` : "Particulier"}</span>
 </div>
 </div>}
 </div>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
 <div className="space-y-2.5">
 <LabelInput field="orderMileage" label={language === "ar" ? "العداد الفعلي عند الدخول (كم)" : "Kilométrage actuel compteur (km)"} type="number" value={currentMileage} onChange={setCurrentMileage} width="100%" height={40} corner={12} required />
-<div className="flex items-center justify-between gap-2 px-1 pt-0.5 t-cap text-black/70 dark:text-white/75">
+<div className="flex items-center justify-between gap-2 px-1 pt-0.5 t-cap text-[var(--atr-ink-2)]">
 <span>{language === "ar" ? "العداد مستبدل أو معاد للصفر" : "Compteur remplacé ou remis à zéro"}</span>
 <LiveSwitch checked={isOdometerReplaced} onCheckedChange={setIsOdometerReplaced} />
 </div>
@@ -379,9 +379,9 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
   corner={12}
 />
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3">
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
 <div className="flex flex-wrap items-center justify-between gap-2">
-<span className="t-small font-semibold text-black dark:text-white">
+<span className="t-small font-semibold text-[var(--ink)]">
 {language === "ar" ? "الملحقات والأغراض المسلمة في المركبة" : "Accessoires & Objets à Bord"}
 </span>
 <div className="flex items-center gap-2 t-cap text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-full">
@@ -411,8 +411,8 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 												key: "wheelLockKey",
 												label: language === "ar" ? "مفتاح براغي العجلات السري" : "Écrou antivol jantes"
 											}
-										].map((item) => <div key={item.key} data-sq="ctl" data-sq-border="none" className="flex items-center justify-between gap-2 p-2.5 bg-white dark:bg-[#2B2825]">
-<span className="text-black/70 dark:text-white/75">{item.label}</span>
+										].map((item) => <div key={item.key} data-sq="ctl" data-sq-border="none" className="flex items-center justify-between gap-2 p-2.5 bg-[var(--card)]">
+<span className="text-[var(--atr-ink-2)]">{item.label}</span>
 <LiveSwitch
   checked={accessories[item.key]}
   onCheckedChange={(checked) => setAccessories((prev) => ({
@@ -425,7 +425,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>
 </div>}
 {displayTab === "walkaround" && <div className="space-y-4 animate-in fade-in">
-<div data-sq="card" data-sq-border="none" className="flex flex-col gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
+<div data-sq="card" data-sq-border="none" className="flex flex-col gap-3 p-3 bg-[var(--panel)]">
 <LiveSegmentedControl
   value={activeCarView}
   onChange={setActiveCarView}
@@ -468,7 +468,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 />
 </div>
 </div>
-<div data-sq="card" data-sq-border="solid" data-surface="dark" className="relative w-full h-64 sm:h-72 bg-[#191716] dark:bg-[#131211] [--sq-stroke:var(--sq-stroke-obsidian)] flex items-center justify-center overflow-hidden group">
+<div data-sq="card" data-sq-border="solid" data-surface="dark" className="relative w-full h-64 sm:h-72 bg-[var(--hero)] [--sq-stroke:var(--sq-stroke-obsidian)] flex items-center justify-center overflow-hidden group">
 <button type="button" onClick={handleCanvasClick} aria-label={language === "ar" ? "انقر على المخطط لتسجيل الضرر" : "Cliquer sur le schéma pour consigner un dommage"} className="w-full h-full relative flex items-center justify-center p-4 cursor-crosshair bg-transparent border-0">
 <svg viewBox="0 0 400 200" className="w-full max-w-md h-full opacity-70 group-hover:opacity-90 transition-opacity">
 {activeCarView === "front" && <g stroke="#d4522f" strokeWidth="2.5" fill="none">
@@ -499,28 +499,28 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {damageMarkers.filter((m) => m.view === activeCarView).map((marker, idx) => <span key={marker.id} style={{
 													left: `${marker.xPercent}%`,
 													top: `${marker.yPercent}%`
-												}} className="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold tabular-nums flex items-center justify-center border-2 border-white shadow-lg animate-in zoom-in pointer-events-none" title={`${marker.damageType} (${marker.severity})`}>{idx + 1}</span>)}
+												}} className="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold tabular-nums flex items-center justify-center border-2 border-white shadow-lg animate-in zoom-in pointer-events-none" title={`${marker.damageType} (${marker.severity})`}>{idx + 1}</span>)}
 <span className="absolute bottom-3 start-4 t-cap text-white/75 bg-black/60 px-2.5 py-1 rounded-full backdrop-blur-xs pointer-events-none">
 {language === "ar" ? "انقر على الصورة لإضافة نقطة خدش/صدمة" : "Cliquez sur le schéma pour consigner un dommage"}
 </span>
 </button>
 </div>
 <div className="space-y-2">
-<span className="t-small font-semibold text-black/70 dark:text-white/75">
+<span className="t-small font-semibold text-[var(--atr-ink-2)]">
 {language === "ar" ? "العيوب المرصودة في الفحص الأولي" : "Dommages & anomalies répertoriés"}
 {" ("}
 {damageMarkers.length}
 )
 </span>
-{damageMarkers.length === 0 ? <p className="t-cap text-black/55 dark:text-white/55 italic">
+{damageMarkers.length === 0 ? <p className="t-cap text-[var(--muted)] italic">
 {language === "ar" ? "لم يتم تسجيل أي خدوش. انقر على المخطط أعلاه لتحديد الأضرار." : "Aucun dommage répertorié. Cliquez sur le schéma ci-dessus pour ajouter des repères."}
 </p> : <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
-{damageMarkers.map((m, idx) => <div key={m.id} data-sq="ctl" data-sq-border="none" className="flex items-center justify-between p-3 bg-[#F5F1EC] dark:bg-[#2B2825] t-cap">
+{damageMarkers.map((m, idx) => <div key={m.id} data-sq="ctl" data-sq-border="none" className="flex items-center justify-between p-3 bg-[var(--chip)] t-cap">
 <div className="flex items-center gap-2">
-<span className="w-5 h-5 rounded-full bg-[var(--brand-fill,#C9461F)] text-white flex items-center justify-center t-small font-semibold">{idx + 1}</span>
+<span className="w-5 h-5 rounded-full bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center t-small font-semibold">{idx + 1}</span>
 <div>
-<span className="font-semibold text-black dark:text-white capitalize">{m.damageType}</span>
-<span className="text-black/55 dark:text-white/55 ms-1.5 capitalize">
+<span className="font-semibold text-[var(--ink)] capitalize">{m.damageType}</span>
+<span className="text-[var(--muted)] ms-1.5 capitalize">
 (
 {m.view}
 {" · "}
@@ -529,7 +529,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </span>
 </div>
 </div>
-<button type="button" onClick={() => removeMarker(m.id)} className="rounded-full text-black/55 dark:text-white/55 hover:text-rose-500 p-1"><Trash2 size={13} /></button>
+<button type="button" onClick={() => removeMarker(m.id)} className="rounded-full text-[var(--muted)] hover:text-rose-500 p-1"><Trash2 size={13} /></button>
 </div>)}
 </div>}
 </div>
@@ -541,11 +541,11 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 <LabelSelect field="orderAssignedBayId" label={language === "ar" ? "جسر الرفع / المنصة" : "Pont élévateur assigné"} value={assignedBayId} onChange={setAssignedBayId} options={bayOptions} width="100%" height={40} corner={12} />
 <LabelSelect field="orderTechnician" label={language === "ar" ? "الميكانيكي المكلف" : "Technicien responsable"} value={technician} onChange={setTechnician} options={technicianOptions} width="100%" height={40} corner={12} />
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2 t-cap">
-<span className="font-semibold text-black dark:text-white block">
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2 t-cap">
+<span className="font-semibold text-[var(--ink)] block">
 {language === "ar" ? "معايير الفحص الأولي للورشة" : "Protocole d'admission & sécurité atelier"}
 </span>
-<ul className="list-disc list-inside text-black/55 dark:text-white/55 space-y-1">
+<ul className="list-disc list-inside text-[var(--muted)] space-y-1">
 <li>
 {language === "ar" ? "فحص رقم الهيكل (VIN) على الشاسيه ومطابقته مع البطاقة الرمادية" : "Vérification du numéro de châssis (VIN) sous pare-brise"}
 </li>
@@ -559,21 +559,21 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>
 </div>}
 {displayTab === "signature" && <div className="space-y-4 animate-in fade-in">
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#FDF4F0] dark:bg-[#2B2825] space-y-2">
-<div className="flex items-center gap-2 t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--atr-hl)] space-y-2">
+<div className="flex items-center gap-2 t-label font-semibold text-[var(--brand-text)]">
 <ShieldCheck size={18} />
 <span>
 {language === "ar" ? "عقد استلام وحراسة قانونية (المادة 581 من القانون المدني)" : "Conditions Contradictoires de Dépôt & Garde (Art. 581 Code Civil)"}
 </span>
 </div>
-<p className="t-cap text-black/70 dark:text-white/75 leading-relaxed">
+<p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
 {language === "ar" ? "يصرح الزبون ومسؤول الاستقبال بصحة فحص الهيكل، مستوى الوقود والعداد المدونين أعلاه. الورشة مسؤولة عن حراسة المركبة طيلة فترة التصليح ضمن حدود الأضرار المبينة في هذا الأمر." : "Le propriétaire et le chef d'atelier attestent de l'exactitude de l'état descriptif, du kilométrage et de la jauge carburant consignés ci-dessus. L'atelier assume la garde juridique du véhicule dans les strictes limites de la présente fiche d'entrée."}
 </p>
 </div>
-<div data-sq="card" data-sq-border="none" className="p-5 bg-[#F5F1EC] dark:bg-[#22201E] space-y-4">
+<div data-sq="card" data-sq-border="none" className="p-5 bg-[var(--panel)] space-y-4">
 <div className="flex items-center justify-between">
-<span className="t-small font-semibold text-black dark:text-white flex items-center gap-2">
-<PenTool size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+<span className="t-small font-semibold text-[var(--ink)] flex items-center gap-2">
+<PenTool size={14} className="text-[var(--brand-text)]" />
 {language === "ar" ? "توقيع الزبون على الشاشة أو إقرار الاستلام" : "Signature client sur écran & accord contradictoire"}
 </span>
 {isClientSigned && <span className="t-small text-emerald-600 font-semibold flex items-center gap-1">
@@ -581,15 +581,15 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 {language === "ar" ? "تم توثيق التوقيع" : "Signé & certifié"}
 </span>}
 </div>
-<button type="button" data-no-liquid="true" data-sq="empty" data-sq-border="dashed" data-sq-stroke-w={2} onClick={() => setIsClientSigned(true)} className={`w-full h-28 flex items-center justify-center cursor-pointer transition-colors ${isClientSigned ? "bg-emerald-50/50 dark:bg-emerald-950/20 [--sq-stroke:#34d399]" : "bg-white dark:bg-[#191716] hover:[--sq-stroke:#d4522f]"}`}>
+<button type="button" data-no-liquid="true" data-sq="empty" data-sq-border="dashed" data-sq-stroke-w={2} onClick={() => setIsClientSigned(true)} className={`w-full h-28 flex items-center justify-center cursor-pointer transition-colors ${isClientSigned ? "bg-emerald-50/50 dark:bg-emerald-950/20 [--sq-stroke:#34d399]" : "bg-[var(--card)] hover:[--sq-stroke:#d4522f]"}`}>
 {isClientSigned ? <span className="text-center space-y-1 block">
-<span className="italic t-dialog text-black dark:text-white font-semibold block">{activeVehicle?.ownerName || 'Client'}</span>
-<span className="t-cap text-black/55 dark:text-white/55 tabular-nums block">
+<span className="italic t-dialog text-[var(--ink)] font-semibold block">{activeVehicle?.ownerName || 'Client'}</span>
+<span className="t-cap text-[var(--muted)] tabular-nums block">
 {new Date().toLocaleString()}
 {" · Signature Numérique Reçue"}
 </span>
-</span> : <span className="text-center t-cap text-black/55 dark:text-white/55 space-y-1 block">
-<PenTool size={20} className="mx-auto text-black/55 dark:text-white/55" />
+</span> : <span className="text-center t-cap text-[var(--muted)] space-y-1 block">
+<PenTool size={20} className="mx-auto text-[var(--muted)]" />
 <span className="block">
 {language === "ar" ? "انقر هنا لتسجيل توقيع الزبون الرقمي" : "Cliquez ici pour apposer la signature du client sur verre"}
 </span>
@@ -599,7 +599,7 @@ export const AutoOrderModal: React.FC<AutoOrderModalProps> = ({
 </div>}
 </TabTransitionPanel>
 </div>
-<div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[#F5F1EC]/60 dark:bg-[#22201E]">
+<div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--panel)]">
 <div className="flex items-center gap-2">
 {activeTab !== "intake" && <Button type="button" tone="soft" size={40} onClick={() => {
 								if (activeTab === "walkaround") setActiveTab("intake");

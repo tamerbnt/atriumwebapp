@@ -84,11 +84,11 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type DrawerTab = 'overview' | 'financials' | 'addons';
 
@@ -523,9 +523,9 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         sortable: true,
         renderCell: (b) => (
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white truncate">{b.purpose}</div>
-            <div className="t-cap text-black/55 dark:text-white/75 truncate flex items-center gap-2 mt-0.5">
-              <span className="font-medium text-black/70 dark:text-white/75">{b.renterName}</span>
+            <div className="font-semibold text-[var(--ink)] truncate">{b.purpose}</div>
+            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2 mt-0.5">
+              <span className="font-medium text-[var(--atr-ink-2)]">{b.renterName}</span>
               {b.renterCompany && <span>({b.renterCompany})</span>}
             </div>
           </div>
@@ -540,8 +540,8 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         renderCell: (b) => {
           const bInfo = resolveRecordBranch(b, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -555,10 +555,10 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         sortable: true,
         renderCell: (b) => (
           <div>
-            <span className="t-small font-semibold text-black dark:text-white block truncate">
+            <span className="t-small font-semibold text-[var(--ink)] block truncate">
               {b.unitName}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 block mt-0.5">
+            <span className="t-cap text-[var(--muted)] block mt-0.5">
               {t('venue_guests_count', language, { count: b.attendeeCount })}
             </span>
           </div>
@@ -572,10 +572,10 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         sortable: true,
         renderCell: (b) => (
           <div className="t-cap space-y-0.5">
-            <div className="font-medium text-black dark:text-white tabular-nums t-small">
+            <div className="font-medium text-[var(--ink)] tabular-nums t-small">
               {b.startDateTime.replace('T', ' ').slice(0, 16)}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 flex items-center gap-1">
+            <div className="t-cap text-[var(--muted)] flex items-center gap-1">
               <Clock size={10} />
               <span>
                 {b.durationHours}h {t('venue_inv_hourly_short')}
@@ -592,10 +592,10 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
         sortable: true,
         renderCell: (b) => (
           <div>
-            <div className="font-semibold text-black dark:text-white tabular-nums t-small">
+            <div className="font-semibold text-[var(--ink)] tabular-nums t-small">
               {formatCurrencyAmount(b.totalAmount, b.currency)}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {t('venue_col_caution')}: {formatCurrencyAmount(b.depositAmount, b.currency)}
             </div>
           </div>
@@ -622,7 +622,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   : isTentative
                   ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
                   : isCompleted
-                  ? 'bg-[#EFE9E2] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                  ? 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
               }`}
             >
@@ -687,7 +687,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                 onClick={() => setIsCloudSyncModalOpen(true)}
                 data-sq="ctl"
                 data-sq-border="none"
-                className="h-10 px-4 bg-[#F5F1EC] hover:bg-[#EFE9E2] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] t-small font-semibold text-black dark:text-white transition-colors flex items-center gap-2 cursor-pointer"
+                className="h-10 px-4 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] transition-colors flex items-center gap-2 cursor-pointer"
                 title="Inspect Supabase live tables and row writes"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -1402,14 +1402,14 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto print:p-0 print:max-h-none print:shadow-none"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto print:p-0 print:max-h-none print:shadow-none"
             >
               <div className="flex justify-between items-center border-b border-[var(--atr-divider)] pb-4 print:hidden">
                 <div>
-                  <h3 className="t-pod font-semibold text-black dark:text-white">
+                  <h3 className="t-pod font-semibold text-[var(--ink)]">
                     {t('venue_voucher_title')}
                   </h3>
-                  <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+                  <span className="t-cap tabular-nums text-[var(--muted)]">
                     {t('venue_voucher_ref', language, { id: retainedPrintedBooking.id })}
                   </span>
                 </div>
@@ -1418,7 +1418,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   onClick={() => setPrintedBooking(null)}
                   data-sq="ctl-sm"
                   data-sq-border="none"
-                  className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 cursor-pointer"
+                  className="p-2 text-[var(--muted)] hover:text-[var(--ink)]/80 cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -1584,7 +1584,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   onClick={() => window.print()}
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="px-5 py-2 bg-[var(--brand-fill,#C9461F)] hover:bg-[#b03b1b] text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
                 >
                   <Printer size={14} /> {t('venue_btn_print_agreement')}
                 </button>
@@ -1646,16 +1646,16 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="font-semibold t-card text-black dark:text-white">
+                <h3 className="font-semibold t-card text-[var(--ink)]">
                   {t('venue_depth_checkout_modal_title')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setCheckoutTarget(null)}
-                  className="text-black/55 dark:text-white/55 p-1"
+                  className="text-[var(--muted)] p-1"
                 >
                   <X size={18} />
                 </button>
@@ -1669,7 +1669,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap space-y-1"
+                className="p-3 bg-[var(--panel)] t-cap space-y-1"
               >
                 <div className="flex justify-between">
                   <span>{t('venue_depth_late_fee_preview')}</span>
@@ -1677,7 +1677,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                     {formatCurrencyAmount(feePreview.lateFeeDzd, checkoutTarget.currency)}
                   </strong>
                 </div>
-                <div className="text-black/60 dark:text-white/60">
+                <div className="text-[var(--muted)]">
                   Overdue: {feePreview.overdueMinutes} min ({feePreview.billableLateHours}h billed after {unit?.graceMinutes ?? 15}m grace)
                 </div>
               </div>
@@ -1697,7 +1697,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   onChange={setCheckoutFuelIn}
                 />
               </div>
-              <div className="flex items-center justify-between px-3 py-2 bg-[#F5F1EC] dark:bg-[#292624]">
+              <div className="flex items-center justify-between px-3 py-2 bg-[var(--panel)]">
                 <span className="t-cap font-medium flex items-center gap-1.5">
                   <AlertTriangle size={14} className="text-amber-500" />
                   {t('venue_depth_damage_detected')}
@@ -1780,16 +1780,16 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
             <div
               data-sq="panel"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
+              className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="font-semibold t-card text-black dark:text-white">
+                <h3 className="font-semibold t-card text-[var(--ink)]">
                   {t('venue_depth_contract_title')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setContractTarget(null)}
-                  className="text-black/55 dark:text-white/55 p-1"
+                  className="text-[var(--muted)] p-1"
                 >
                   <X size={18} />
                 </button>
@@ -1803,7 +1803,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   ...rentalContractTemplates.map((item) => ({ value: item.id, label: item.name })),
                 ]}
               />
-              <pre className="p-3 bg-[#F5F1EC] dark:bg-[#191716] rounded-lg t-cap whitespace-pre-wrap text-black dark:text-white max-h-48 overflow-y-auto">
+              <pre className="p-3 bg-[var(--pod)] rounded-lg t-cap whitespace-pre-wrap text-[var(--ink)] max-h-48 overflow-y-auto">
                 {renderedDoc}
               </pre>
               <LabelInput
@@ -1812,7 +1812,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                 onChange={setContractSignerName}
               />
               <div className="space-y-1.5">
-                <div className="flex justify-between t-cap text-black/65 dark:text-white/65">
+                <div className="flex justify-between t-cap text-[var(--muted)]">
                   <span>{t('venue_depth_signature_pad')}</span>
                   <button
                     type="button"
@@ -1838,7 +1838,7 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
                   }}
                   onPointerUp={() => setIsDrawingContractSig(false)}
                   onPointerLeave={() => setIsDrawingContractSig(false)}
-                  className="w-full h-20 bg-[#F5F1EC] dark:bg-[#191716] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
+                  className="w-full h-20 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
                 >
                   {contractSigPath && (
                     <path
@@ -1887,16 +1887,16 @@ export const VenueBookingsView: React.FC<VenueBookingsViewProps> = ({
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {t('venue_depth_payment_modal_title')}
               </h3>
               <button
                 type="button"
                 onClick={() => setPaymentTarget(null)}
-                className="text-black/55 dark:text-white/55 p-1"
+                className="text-[var(--muted)] p-1"
               >
                 <X size={18} />
               </button>

@@ -112,11 +112,11 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 	return (
 <>
 <KineticModalShell isOpen={isOpen} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-3xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:p-0 print:bg-white print:static print:z-auto">
-<div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
+<div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4">
 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
 <div className="flex items-center gap-3">
 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold shrink-0"><Milk size={22} /></div>
-<h2 className="t-card font-semibold text-black dark:text-white">
+<h2 className="t-card font-semibold text-[var(--ink)]">
 {isAr ? "جدول تسليم الحليب الطازج - ملف الدعم الوطني ONIL" : "Bordereau Officiel de Livraison de Lait Cru (Subvention ONIL)"}
 </h2>
 </div>
@@ -125,7 +125,7 @@ export const OnilBordereauPrintModal: React.FC<OnilBordereauPrintModalProps> = (
 <Button tone="soft" size={32} onClick={handleDownloadSvg} leading={<FileCode2 size={13} />}>SVG</Button>
 <Button tone="soft" size={32} onClick={() => setShareOpen(true)} leading={<Share2 size={13} />}>{isAr ? "مشاركة" : "Partager"}</Button>
 <Button tone="accent" size={40} onClick={handlePrint} leading={<Printer size={15} />}>{isAr ? "طباعة الوثيقة الرسمية" : "Imprimer Bordereau"}</Button>
-<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
+<button type="button" onClick={onClose} aria-label={isAr ? "إغلاق" : "Fermer"} className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
 </div>
 </div>
 <div className="printable-document bg-white text-black p-8 rounded-[var(--r-card,16px)] border border-black/[0.14] shadow-xs space-y-6 font-sans t-cap print:m-0 print:p-0 print:border-none print:shadow-none">

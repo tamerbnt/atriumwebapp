@@ -428,8 +428,8 @@ export const AgricultureDashboardView: React.FC = () => {
         )}
       >
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E]">
-            <div className="t-cap text-black/55 dark:text-white/55">
+          <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
+            <div className="t-cap text-[var(--muted)]">
               {localizeText(language, 'Marge Nette Parcellaire (P&L)', 'Parcel Net Margin (P&L)', 'صافي هامش القطع الفلاحية')}
             </div>
             <div
@@ -440,22 +440,22 @@ export const AgricultureDashboardView: React.FC = () => {
               {Math.round(totalNetMargin).toLocaleString()} DZD
             </div>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E]">
-            <div className="t-cap text-black/55 dark:text-white/55">
+          <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
+            <div className="t-cap text-[var(--muted)]">
               {localizeText(language, 'Stock Intrants & Carburant', 'Inputs & Fuel Stock', 'مخزون المدخلات والوقود')}
             </div>
-            <div className="t-pod font-semibold tabular-nums mt-1 text-black dark:text-white">
+            <div className="t-pod font-semibold tabular-nums mt-1 text-[var(--ink)]">
               {stockItems.length} {localizeText(language, 'références', 'items', 'أصناف')}{' '}
               <span className={lowStockCount > 0 ? 'text-amber-600' : 'text-emerald-600'}>
                 ({lowStockCount} {localizeText(language, 'seuil bas', 'low alert', 'تحت الحد')})
               </span>
             </div>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E]">
-            <div className="t-cap text-black/55 dark:text-white/55">
+          <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
+            <div className="t-cap text-[var(--muted)]">
               {localizeText(language, 'Chambres Froides Stockage', 'Cold Storage Chambers', 'غرف التبريد والتخزين')}
             </div>
-            <div className="t-pod font-semibold tabular-nums mt-1 text-black dark:text-white">
+            <div className="t-pod font-semibold tabular-nums mt-1 text-[var(--ink)]">
               {coldStorageChambers.length} {localizeText(language, 'actives', 'active', 'نشطة')}{' '}
               <span className={coldDeviationCount > 0 ? 'text-red-600' : 'text-emerald-600'}>
                 ({coldDeviationCount} {localizeText(language, 'dérive temp.', 'temp alert', 'تنبيه حرارة')})

@@ -185,15 +185,15 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">{it.title}</span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">{it.kindLabel} · {it.metricText}</span>
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">{it.title}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.kindLabel} · {it.metricText}</span>
           </div>
         ),
       },
       {
         key: 'client',
         header: l3('العميل', 'Client', 'Client'),
-        renderCell: (it) => <span className="t-small font-medium text-black dark:text-white truncate block">{it.clientName}</span>,
+        renderCell: (it) => <span className="t-small font-medium text-[var(--ink)] truncate block">{it.clientName}</span>,
       },
       {
         key: 'amount',
@@ -201,10 +201,10 @@ export const FreelanceHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="tabular-nums">
-            <span className="t-label font-semibold text-black dark:text-white block">
+            <span className="t-label font-semibold text-[var(--ink)] block">
               {it.amountValue > 0 ? formatMoney(it.amountValue, it.currency) : it.metricText}
             </span>
-            <span className="t-cap text-black/60 dark:text-white/60 block">{new Date(it.dateStr).toLocaleDateString()}</span>
+            <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
         ),
       },

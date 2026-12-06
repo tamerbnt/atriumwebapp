@@ -490,7 +490,7 @@ export const FreelanceFinanceView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => {
           deleteFreelanceExpense(exp.id);
           if (selectedExpense?.id === exp.id) setSelectedExpense(null);
@@ -512,16 +512,16 @@ export const FreelanceFinanceView: React.FC = () => {
           const isPinned = pinnedExpenseIds.has(exp.id);
           return (
             <div className="flex items-center gap-3 min-w-0">
-              {isPinned && <span className="w-1.5 h-6 rounded-full bg-[#d4522f] shrink-0" />}
+              {isPinned && <span className="w-1.5 h-6 rounded-full bg-[var(--pri)] shrink-0" />}
               <div
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="w-8 h-8 bg-[#F5F1EC] dark:bg-[#2B2825] flex items-center justify-center text-black/70 dark:text-white/75 font-semibold t-small shrink-0"
+                className="w-8 h-8 bg-[var(--chip)] flex items-center justify-center text-[var(--atr-ink-2)] font-semibold t-small shrink-0"
               >
                 {exp.vendor.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold t-label text-black dark:text-white truncate flex items-center gap-2">
+                <div className="font-semibold t-label text-[var(--ink)] truncate flex items-center gap-2">
                   <span>{exp.vendor}</span>
                   {exp.receiptFileName && (
                     <FileCheck2
@@ -530,9 +530,9 @@ export const FreelanceFinanceView: React.FC = () => {
                       aria-label={t('free_depth_exp_receipt_attached', language)}
                     />
                   )}
-                  {isPinned && <Pin size={11} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+                  {isPinned && <Pin size={11} className="text-[var(--brand-text)] shrink-0" />}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 truncate">
+                <div className="t-cap text-[var(--muted)] truncate">
                   {exp.description}
                 </div>
               </div>
@@ -549,8 +549,8 @@ export const FreelanceFinanceView: React.FC = () => {
         renderCell: (exp) => {
           const bInfo = resolveRecordBranch(exp, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -563,7 +563,7 @@ export const FreelanceFinanceView: React.FC = () => {
         minWidth: '120px',
         sortable: true,
         renderCell: (exp) => (
-          <span className="inline-block px-2.5 py-1 rounded-full t-small font-semibold bg-[#EFE9E2] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
+          <span className="inline-block px-2.5 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)]">
             {exp.category}
           </span>
         ),
@@ -575,7 +575,7 @@ export const FreelanceFinanceView: React.FC = () => {
         minWidth: '120px',
         sortable: true,
         renderCell: (exp) => (
-          <div className="tabular-nums font-semibold t-label text-black dark:text-white">
+          <div className="tabular-nums font-semibold t-label text-[var(--ink)]">
             {formatCurrencyAmount(exp.amount, exp.currency)}
           </div>
         ),
@@ -587,7 +587,7 @@ export const FreelanceFinanceView: React.FC = () => {
         minWidth: '105px',
         sortable: true,
         renderCell: (exp) => (
-          <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             {exp.date || '2026-02-15'}
           </span>
         ),
@@ -604,7 +604,7 @@ export const FreelanceFinanceView: React.FC = () => {
               <span>{isAr ? 'معفى' : isFr ? 'Oui' : 'Deductible'}</span>
             </span>
           ) : (
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-cap text-[var(--muted)]">
               {isAr ? 'لا' : isFr ? 'Non' : 'No'}
             </span>
           ),
@@ -827,8 +827,8 @@ export const FreelanceFinanceView: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-              <h3 className="t-label font-semibold text-black dark:text-white">
+              <ShieldCheck size={16} className="text-[var(--brand-text)]" />
+              <h3 className="t-label font-semibold text-[var(--ink)]">
                 {isAr
                   ? 'الاحتياطي الضريبي ومحاكاة الأرباح الصافية'
                   : isFr
@@ -837,7 +837,7 @@ export const FreelanceFinanceView: React.FC = () => {
               </h3>
             </div>
             <div className="flex items-center gap-2 t-cap tabular-nums">
-              <span className="text-black/55 dark:text-white/55">
+              <span className="text-[var(--muted)]">
                 {t('free_fin_tax_reserve', language)}:
               </span>
               <span className="font-semibold text-amber-600 dark:text-amber-400">
@@ -850,9 +850,9 @@ export const FreelanceFinanceView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] p-4 lg:p-5 space-y-3"
+              className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-4 lg:p-5 space-y-3"
             >
-            <div className="flex items-center justify-between t-cap text-black/70 dark:text-white/75">
+            <div className="flex items-center justify-between t-cap text-[var(--atr-ink-2)]">
               <span className="font-medium">
                 {isAr
                   ? 'معدل الضريبة التقديري والاشتراكات الاجتماعية'
@@ -860,7 +860,7 @@ export const FreelanceFinanceView: React.FC = () => {
                   ? "Curseur de taux d'imposition estimé"
                   : 'Tax Rate & Social Contributions Slider'}
               </span>
-              <span className="font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] t-label">
+              <span className="font-semibold tabular-nums text-[var(--brand-text)] t-label">
                 {taxRate}%
               </span>
             </div>
@@ -872,9 +872,9 @@ export const FreelanceFinanceView: React.FC = () => {
               value={taxRate}
               onChange={(e) => setTaxRate(Number(e.target.value))}
               aria-label="Tax Rate Slider"
-              className="w-full accent-[#d4522f] h-2 bg-[#EFE9E2] dark:bg-[#2B2825] rounded-full cursor-pointer"
+              className="w-full accent-[#d4522f] h-2 bg-[var(--chip)] rounded-full cursor-pointer"
             />
-            <div className="flex justify-between t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
               <span>0% ({t('free_fin_tax_exempt_label', language)})</span>
               <span>10% ({t('free_fin_tax_auto_entrepreneur_label', language)})</span>
               <span>20% ({t('free_fin_tax_standard_solo_label', language)})</span>
@@ -883,15 +883,15 @@ export const FreelanceFinanceView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[var(--atr-divider)] t-cap">
               <div>
-                <span className="text-black/55 dark:text-white/55 block">
+                <span className="text-[var(--muted)] block">
                   {t('free_fin_gross_revenue_equiv', language)}
                 </span>
-                <span className="t-card font-semibold tabular-nums text-black dark:text-white">
+                <span className="t-card font-semibold tabular-nums text-[var(--ink)]">
                   €{currencyTotals.totalEurEquiv.toLocaleString()}
                 </span>
               </div>
               <div>
-                <span className="text-black/55 dark:text-white/55 block">
+                <span className="text-[var(--muted)] block">
                   {t('free_fin_expenses_total', language)}
                 </span>
                 <span className="t-card font-semibold tabular-nums text-rose-600 dark:text-rose-400">
@@ -899,13 +899,13 @@ export const FreelanceFinanceView: React.FC = () => {
                 </span>
               </div>
               <div>
-                <span className="text-black/55 dark:text-white/55 block">
+                <span className="text-[var(--muted)] block">
                   {t('free_fin_net_hourly_yield', language)}
                 </span>
                 <span className="t-card font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                   €{netEhr}
                   {t('free_dash_per_hour', language)}{' '}
-                  <span className="t-cap font-normal text-black/55 dark:text-white/55">
+                  <span className="t-cap font-normal text-[var(--muted)]">
                     ({t('free_fin_gross_label', language)} €{grossEhr}
                     {t('free_dash_per_hour', language)})
                   </span>
@@ -922,8 +922,8 @@ export const FreelanceFinanceView: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-2 flex-wrap">
-              <BadgeCheck size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-              <h3 className="t-label font-semibold text-black dark:text-white">
+              <BadgeCheck size={16} className="text-[var(--brand-text)]" />
+              <h3 className="t-label font-semibold text-[var(--ink)]">
                 {t('free_depth_ae_pod_title', language)}
               </h3>
               {aeSummary.isUnverified ? (
@@ -977,32 +977,32 @@ export const FreelanceFinanceView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] p-4 lg:p-5 space-y-4"
+              className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-4 lg:p-5 space-y-4"
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between t-cap tabular-nums">
-                  <span className="text-black/65 dark:text-white/70">
+                  <span className="text-[var(--muted)]">
                     {t('free_depth_ae_collected', language)}:{' '}
-                    <strong className="text-black dark:text-white">
+                    <strong className="text-[var(--ink)]">
                       {aeSummary.collectedTurnoverDzd.toLocaleString()} DZD
                     </strong>
                   </span>
-                  <span className="text-black/65 dark:text-white/70">
+                  <span className="text-[var(--muted)]">
                     {t('free_depth_ae_ceiling', language)}:{' '}
-                    <strong className="text-black dark:text-white">
+                    <strong className="text-[var(--ink)]">
                       {aeSummary.annualCeilingDzd.toLocaleString()} DZD
                     </strong>{' '}
                     ({aeSummary.utilizationPct}%)
                   </span>
                 </div>
-                <div className="h-2.5 w-full rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] overflow-hidden">
+                <div className="h-2.5 w-full rounded-full bg-[var(--chip)] overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${
                       aeSummary.isOverCeiling
                         ? 'bg-rose-600'
                         : aeSummary.isApproachingCeiling
                         ? 'bg-amber-500'
-                        : 'bg-[#d4522f]'
+                        : 'bg-[var(--pri)]'
                     }`}
                     style={{ width: `${Math.min(100, Math.max(0, aeSummary.utilizationPct))}%` }}
                   />
@@ -1011,34 +1011,34 @@ export const FreelanceFinanceView: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[var(--atr-divider)] t-cap tabular-nums">
                 <div>
-                  <span className="text-black/55 dark:text-white/55 block">
+                  <span className="text-[var(--muted)] block">
                     {t('free_depth_ae_remaining', language)}
                   </span>
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="font-semibold text-[var(--ink)]">
                     {aeSummary.remainingHeadroomDzd.toLocaleString()} DZD
                   </span>
                 </div>
                 <div>
-                  <span className="text-black/55 dark:text-white/55 block">
+                  <span className="text-[var(--muted)] block">
                     {t('free_depth_ae_contrib_est', language)} ({aeSummary.activeConfig.contributionRatePct}%)
                   </span>
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="font-semibold text-[var(--ink)]">
                     {aeSummary.estimatedContributionDzd.toLocaleString()} DZD
                   </span>
                 </div>
                 <div>
-                  <span className="text-black/55 dark:text-white/55 block">
+                  <span className="text-[var(--muted)] block">
                     {t('free_depth_ae_tax_est', language)} ({aeSummary.activeConfig.taxRatePct}%)
                   </span>
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="font-semibold text-[var(--ink)]">
                     {aeSummary.estimatedTaxDzd.toLocaleString()} DZD
                   </span>
                 </div>
                 <div>
-                  <span className="text-black/55 dark:text-white/55 block">
+                  <span className="text-[var(--muted)] block">
                     {t('free_depth_ae_effective_from', language)}
                   </span>
-                  <span className="font-semibold text-black dark:text-white">
+                  <span className="font-semibold text-[var(--ink)]">
                     {aeSummary.activeConfig.effectiveFrom}
                   </span>
                 </div>
@@ -1082,10 +1082,10 @@ export const FreelanceFinanceView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="flex items-center justify-between p-3 px-4 bg-[#191716] text-white"
+              className="flex items-center justify-between p-3 px-4 bg-[var(--hero)] text-[var(--hero-t)]"
             >
             <div className="flex items-center gap-3 t-small font-semibold">
-              <span className="px-2 py-1 rounded-full bg-[var(--brand-fill,#C9461F)] text-white font-semibold t-small">
+              <span className="px-2 py-1 rounded-full bg-[var(--pri)] text-[var(--on-pri)] font-semibold t-small">
                 {selectedExpenseIds.size}
               </span>
               <span>
@@ -1230,8 +1230,8 @@ export const FreelanceFinanceView: React.FC = () => {
         }
         statusClassName={
           activeExpense?.isTaxDeductible
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'نظرة عامة' : isFr ? 'Aperçu' : 'Overview' },
@@ -1386,7 +1386,7 @@ export const FreelanceFinanceView: React.FC = () => {
                 </InspectorCard>
               </InspectorSection>
               <InspectorSection index={2} title={t('free_depth_exp_receipt', language)}>
-                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white t-small font-semibold cursor-pointer hover:bg-[#EAE3DA] dark:hover:bg-[#35312D] transition-colors">
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] t-small font-semibold cursor-pointer hover:bg-[var(--hover)] transition-colors">
                   <Upload size={14} />
                   <span>
                     {isUploadingReceipt
@@ -1425,16 +1425,16 @@ export const FreelanceFinanceView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-4"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('free_fin_modal_expense_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsAddExpenseModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -1513,9 +1513,9 @@ export const FreelanceFinanceView: React.FC = () => {
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]"
+              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
             >
-              <span className="font-medium text-black/75 dark:text-white/80">
+              <span className="font-medium text-[var(--atr-ink-2)]">
                 {t('free_fin_tax_deductible_prompt', language)}
               </span>
               <LiveSwitch
@@ -1525,7 +1525,7 @@ export const FreelanceFinanceView: React.FC = () => {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="inline-flex items-center justify-between w-full gap-2 px-3.5 py-2.5 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] text-black/80 dark:text-white/85 t-small font-medium cursor-pointer hover:bg-[#ECE5DC] dark:hover:bg-[#2B2825] transition-colors">
+              <label className="inline-flex items-center justify-between w-full gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--panel)] text-[var(--ink)] t-small font-medium cursor-pointer hover:bg-[var(--hover)] transition-colors">
                 <span className="flex items-center gap-2 truncate">
                   <Upload size={14} />
                   <span>
@@ -1534,7 +1534,7 @@ export const FreelanceFinanceView: React.FC = () => {
                       : t('free_depth_exp_receipt_upload', language)}
                   </span>
                 </span>
-                <span className="t-small text-black/50 dark:text-white/50 shrink-0">PDF / IMG</span>
+                <span className="t-small text-[var(--muted)] shrink-0">PDF / IMG</span>
                 <input
                   type="file"
                   accept="image/*,application/pdf"
@@ -1570,16 +1570,16 @@ export const FreelanceFinanceView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('free_depth_ae_config_btn', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsAeModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -1653,9 +1653,9 @@ export const FreelanceFinanceView: React.FC = () => {
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]"
+              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
             >
-              <span className="font-medium text-black/80 dark:text-white/85">
+              <span className="font-medium text-[var(--ink)]">
                 {t('free_depth_ae_verify_btn', language)}
               </span>
               <LiveSwitch

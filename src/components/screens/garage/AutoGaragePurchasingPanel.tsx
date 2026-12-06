@@ -172,11 +172,11 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+                <ShieldCheck size={18} className="text-[var(--brand-text)]" />
                 <span>{L('Part Supplier Warranties & Expiration', 'Suivi Garanties Pièces Fournisseurs', 'ضمانات قطع الغيار')}</span>
               </h3>
-              <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+              <p className="t-cap text-[var(--muted)] mt-0.5">
                 {L(
                   'Tracks active, expiring-soon, and expired warranties computed automatically from BL goods receipt.',
                   'Suivi automatique des garanties actives ou proches d’échéance dès la réception du Bon de Livraison (BL).',
@@ -205,9 +205,9 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               />
             </KineticEmptyStateMotion>
           ) : (
-            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
               <table className="w-full text-left rtl:text-right t-cap">
-                <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                   <tr>
                     <th className="py-2 px-3">{L('PO / BL', 'BC / BL', 'الطلب / الوصل')}</th>
                     <th className="py-2 px-3">{L('Supplier', 'Fournisseur', 'المورد')}</th>
@@ -220,11 +220,11 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                 <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                   {warrantyEntries.map(({ po, evalStatus }) => (
                     <tr key={po.id}>
-                      <td className="py-2 px-3 font-semibold text-black dark:text-white">
+                      <td className="py-2 px-3 font-semibold text-[var(--ink)]">
                         {po.poNumber} · {po.deliveryNoteNumber || '—'}
                       </td>
-                      <td className="py-2 px-3 text-black/75 dark:text-white/80">{po.supplierName}</td>
-                      <td className="py-2 px-3 text-black/70 dark:text-white/75">
+                      <td className="py-2 px-3 text-[var(--atr-ink-2)]">{po.supplierName}</td>
+                      <td className="py-2 px-3 text-[var(--atr-ink-2)]">
                         {po.items.map((i) => `${i.sku} (×${i.quantity})`).join(', ')}
                       </td>
                       <td className="py-2 px-3">{po.warrantyMonths || 0} {L('mo.', 'mois', 'أشهر')}</td>
@@ -267,8 +267,8 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-                <Truck size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Truck size={18} className="text-[var(--brand-text)]" />
                 <span>{L('Approved Parts Suppliers', 'Fournisseurs Pièces Agréés', 'موردو قطع الغيار المعتمدون')}</span>
               </h3>
             </div>
@@ -324,11 +324,11 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                   key={sup.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-1"
+                  className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-1"
                 >
-                  <div className="font-semibold text-black dark:text-white">{sup.name}</div>
-                  <div className="text-black/60 dark:text-white/65">{sup.specialty || 'Multi-marques'} · {sup.wilaya || 'Alger'}</div>
-                  <div className="text-black/55 dark:text-white/55 tabular-nums">{sup.phone} · {sup.paymentTermsDays || 30}j</div>
+                  <div className="font-semibold text-[var(--ink)]">{sup.name}</div>
+                  <div className="text-[var(--muted)]">{sup.specialty || 'Multi-marques'} · {sup.wilaya || 'Alger'}</div>
+                  <div className="text-[var(--muted)] tabular-nums">{sup.phone} · {sup.paymentTermsDays || 30}j</div>
                 </div>
               ))}
             </div>
@@ -338,8 +338,8 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
 
       <ScreenPod>
         <div className="space-y-4">
-          <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-            <FileCheck2 size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+          <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+            <FileCheck2 size={18} className="text-[var(--brand-text)]" />
             <span>{L('Purchase Orders & BL Goods Receipts', 'Bons de Commande & Réceptions BL', 'طلبيات الشراء ووصلات الاستلام')}</span>
           </h3>
           {purchaseOrders.length === 0 ? (
@@ -377,9 +377,9 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
               />
             </KineticEmptyStateMotion>
           ) : (
-            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
               <table className="w-full text-left rtl:text-right t-cap">
-                <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                   <tr>
                     <th className="py-2 px-3">{L('PO #', 'N° BC', 'رقم الطلبية')}</th>
                     <th className="py-2 px-3">{L('Supplier', 'Fournisseur', 'المورد')}</th>
@@ -391,10 +391,10 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                 </thead>
                 <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                   {purchaseOrders.map((po) => (
-                    <tr key={po.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                      <td className="py-2 px-3 font-semibold text-black dark:text-white">{po.poNumber}</td>
-                      <td className="py-2 px-3 text-black/75 dark:text-white/80">{po.supplierName}</td>
-                      <td className="py-2 px-3 text-black/70 dark:text-white/75">
+                    <tr key={po.id} className="hover:bg-[var(--hover)]">
+                      <td className="py-2 px-3 font-semibold text-[var(--ink)]">{po.poNumber}</td>
+                      <td className="py-2 px-3 text-[var(--atr-ink-2)]">{po.supplierName}</td>
+                      <td className="py-2 px-3 text-[var(--atr-ink-2)]">
                         {po.items.map((l) => `${l.name} (×${l.quantity})`).join(', ')}
                       </td>
                       <td className="py-2 px-3 text-right font-semibold">{formatMoney(po.totalDzd, language)}</td>
@@ -438,9 +438,9 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
       </ScreenPod>
 
       <KineticModalShell isOpen={isSupplierModalOpen} onClose={() => setIsSupplierModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">{L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}</h3>
+            <h3 className="t-card font-semibold text-[var(--ink)]">{L('Add Supplier', 'Nouveau Fournisseur', 'إضافة مورد')}</h3>
             <button type="button" onClick={() => setIsSupplierModalOpen(false)} className="p-1 cursor-pointer"><X size={18} /></button>
           </div>
           <form onSubmit={handleSaveSupplier} className="space-y-3">
@@ -459,9 +459,9 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
       </KineticModalShell>
 
       <KineticModalShell isOpen={isCreatePoOpen} onClose={() => setIsCreatePoOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">{L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}</h3>
+            <h3 className="t-card font-semibold text-[var(--ink)]">{L('Create Supplier PO', 'Émettre Bon de Commande', 'إنشاء طلبية شراء')}</h3>
             <button type="button" onClick={() => setIsCreatePoOpen(false)} className="p-1 cursor-pointer"><X size={18} /></button>
           </div>
           <form onSubmit={handleSavePo} className="space-y-3">
@@ -496,9 +496,9 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
 
       <KineticModalShell isOpen={Boolean(poToReceive)} onClose={() => setPoToReceive(null)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
         {poToReceive && (
-          <div data-sq="panel" data-sq-border="solid" className="w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+          <div data-sq="panel" data-sq-border="solid" className="w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Goods Receipt (BL)', 'Réception Marchandise (BL)', 'استلام وصل التسليم (BL)')} — {poToReceive.poNumber}
               </h3>
               <button type="button" onClick={() => setPoToReceive(null)} className="p-1 cursor-pointer"><X size={18} /></button>
@@ -517,7 +517,7 @@ export const AutoGaragePurchasingPanel: React.FC<AutoGaragePurchasingPanelProps>
                 onChange={setReceivedByName}
                 required
               />
-              <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap space-y-1">
+              <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] t-cap space-y-1">
                 {poToReceive.items.map((l) => (
                   <div key={l.partId} className="flex justify-between">
                     <span>{l.sku} · {l.name}</span>

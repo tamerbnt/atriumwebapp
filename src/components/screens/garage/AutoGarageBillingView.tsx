@@ -828,7 +828,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         header: 'N° OR',
         width: '1.2*',
         sortable: true,
-        renderCell: (o) => <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{o.orderNumber}</span>,
+        renderCell: (o) => <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{o.orderNumber}</span>,
       },
       {
         key: 'vehicle',
@@ -837,8 +837,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block tabular-nums">{o.vehiclePlate}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 block truncate">{o.vehicleModel}</span>
+            <span className="font-semibold t-small text-[var(--ink)] block tabular-nums">{o.vehiclePlate}</span>
+            <span className="t-cap text-[var(--muted)] block truncate">{o.vehicleModel}</span>
           </div>
         ),
       },
@@ -849,8 +849,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => (
           <div>
-            <span className="font-medium t-small text-black dark:text-white block truncate">{o.clientName}</span>
-            <span className="t-cap text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+            <span className="font-medium t-small text-[var(--ink)] block truncate">{o.clientName}</span>
+            <span className="t-cap text-[var(--brand-text)]">
               {o.clientType === 'corporate_fleet' ? `Flotte: ${o.fleetName}` : 'Particulier'}
             </span>
           </div>
@@ -863,7 +863,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => {
           const info = resolveRecordBranch(o, branchesById, currentBranch, language);
-          return <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">{info.name}</span>;
+          return <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block">{info.name}</span>;
         },
       },
       {
@@ -891,7 +891,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         width: '1.4*',
         sortable: true,
         renderCell: (o) => (
-          <div className="text-right tabular-nums font-semibold t-small text-black dark:text-white">
+          <div className="text-right tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(o.finalCostDzd || o.estimatedCostDzd, language)}
           </div>
         ),
@@ -916,8 +916,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               <Receipt size={15} />
             </div>
             <div>
-              <span className="tabular-nums font-semibold t-small text-black dark:text-white block">{inv.invoiceNumber}</span>
-              <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">{inv.orderNumber}</span>
+              <span className="tabular-nums font-semibold t-small text-[var(--ink)] block">{inv.invoiceNumber}</span>
+              <span className="t-cap text-[var(--muted)] tabular-nums">{inv.orderNumber}</span>
             </div>
           </div>
         ),
@@ -928,8 +928,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (inv) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block">{inv.clientName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="font-semibold t-small text-[var(--ink)] block">{inv.clientName}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {inv.vehiclePlate} · {inv.vehicleModel}
             </span>
           </div>
@@ -942,7 +942,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         sortable: true,
         renderCell: (inv) => {
           const info = resolveRecordBranch(inv, branchesById, currentBranch, language);
-          return <span className="t-small font-medium text-black/75 dark:text-white/80 truncate block">{info.name}</span>;
+          return <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block">{info.name}</span>;
         },
       },
       {
@@ -954,7 +954,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
             className={`px-2 py-1 rounded-full t-small font-semibold ${
               inv.billingType === 'facture_dgi'
                 ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                : 'bg-[#EFE9E2] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
             }`}
           >
             {inv.billingType === 'facture_dgi' ? 'Facture Fiscale DGI' : 'Bon de Caisse'}
@@ -967,8 +967,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         width: '1.6*',
         renderCell: (inv) => (
           <div className="text-right tabular-nums">
-            <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">{formatMoney(inv.netToPayDzd, language)}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-small font-semibold text-[var(--brand-text)] block">{formatMoney(inv.netToPayDzd, language)}</span>
+            <span className="t-cap text-[var(--muted)]">
               TVA: {formatMoney(inv.tvaAmount, language)} · Timbre: {formatMoney(inv.timbreFiscal, language)}
             </span>
           </div>
@@ -1273,58 +1273,58 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 <div
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-5 bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-4"
+                  className="p-5 bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] space-y-4"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                      <span className="t-small font-semibold text-[var(--brand-text)] block">
                         Contrat B2B Flotte · {fleetBranch.name}
                       </span>
-                      <h3 className="font-semibold t-label text-black dark:text-white mt-0.5">{fleet.companyName}</h3>
-                      <span className="t-cap text-black/55 dark:text-white/55">{fleet.tradeName}</span>
+                      <h3 className="font-semibold t-label text-[var(--ink)] mt-0.5">{fleet.companyName}</h3>
+                      <span className="t-cap text-[var(--muted)]">{fleet.tradeName}</span>
                     </div>
                     <span
                       data-sq="tile"
                       data-sq-border="none"
-                      className="p-2 bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75"
+                      className="p-2 bg-[var(--chip)] text-[var(--atr-ink-2)]"
                     >
                       <Building2 size={18} />
                     </span>
                   </div>
                   <div className="space-y-2 t-cap tabular-nums">
-                    <div className="flex justify-between text-black/55 dark:text-white/55">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>NIF / NIS :</span>
-                      <span className="font-semibold text-black dark:text-white">{fleet.nif}</span>
+                      <span className="font-semibold text-[var(--ink)]">{fleet.nif}</span>
                     </div>
-                    <div className="flex justify-between text-black/55 dark:text-white/55">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>Véhicules sous contrat :</span>
-                      <span className="font-semibold text-black dark:text-white">
+                      <span className="font-semibold text-[var(--ink)]">
                         {fleet.activeVehicleCount} utilitaires
                       </span>
                     </div>
-                    <div className="flex justify-between text-black/55 dark:text-white/55">
+                    <div className="flex justify-between text-[var(--muted)]">
                       <span>Délai de paiement :</span>
-                      <span className="font-semibold text-black dark:text-white">
+                      <span className="font-semibold text-[var(--ink)]">
                         {fleet.paymentTermsDays} jours fin de mois
                       </span>
                     </div>
                   </div>
                   <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
                     <div className="flex justify-between t-cap tabular-nums">
-                      <span className="text-black/55 dark:text-white/55">Encours Actuel :</span>
-                      <span className={`font-semibold ${isOverLimit ? 'text-rose-600' : 'text-black dark:text-white'}`}>
+                      <span className="text-[var(--muted)]">Encours Actuel :</span>
+                      <span className={`font-semibold ${isOverLimit ? 'text-rose-600' : 'text-[var(--ink)]'}`}>
                         {formatMoney(fleet.currentOutstandingDzd, language)}
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                       <div
                         style={{ width: `${percentUsed}%` }}
                         className={`h-full rounded-full transition-all ${
-                          isOverLimit ? 'bg-rose-500' : percentUsed > 75 ? 'bg-amber-500' : 'bg-[#d4522f]'
+                          isOverLimit ? 'bg-rose-500' : percentUsed > 75 ? 'bg-amber-500' : 'bg-[var(--pri)]'
                         }`}
                       />
                     </div>
-                    <div className="flex justify-between t-cap text-black/55 dark:text-white/55 tabular-nums">
+                    <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
                       <span>Plafond: {formatMoney(fleet.creditLimitDzd, language)}</span>
                       <span>{percentUsed}% utilisé</span>
                     </div>
@@ -1396,7 +1396,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                           },
                         });
                       }}
-                      className="flex-1 py-2 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#d4522f] hover:text-white text-black/70 dark:text-white/75 font-semibold t-small flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="flex-1 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--atr-ink-2)] font-semibold t-small flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <FileText size={13} />
                       <span>Relevé Mensuel</span>
@@ -1527,8 +1527,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         }
         statusClassName={
           activeOrder?.isPaid || activeOrder?.status === 'Delivered'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'facturation', label: isAr ? 'الفوترة' : 'Facturation' },
@@ -1755,22 +1755,22 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] overflow-y-auto p-6 space-y-5"
           >
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
               <div className="flex items-center gap-2">
                 <div
                   data-sq="tile"
                   data-sq-border="none"
-                  className="w-9 h-9 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center"
+                  className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
                 >
                   <CreditCard size={18} />
                 </div>
                 <div>
-                  <h3 className="font-semibold t-label text-black dark:text-white">
+                  <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تسوية المستحقات وإصدار الفاتورة' : 'Règlement Financier & Facturation'}
                   </h3>
-                  <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                  <span className="t-cap text-[var(--muted)] tabular-nums">
                     {retainedOrderToSettle.orderNumber} · {retainedOrderToSettle.vehiclePlate}
                   </span>
                 </div>
@@ -1779,7 +1779,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 type="button"
                 onClick={() => setIsPaymentModalOpen(false)}
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -1789,7 +1789,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="grid grid-cols-2 gap-1 p-[3px] bg-[#F3EDE7] dark:bg-[#191716]"
+                className="grid grid-cols-2 gap-1 p-[3px] bg-[var(--pod)]"
               >
                 <button
                   type="button"
@@ -1798,7 +1798,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   data-sq-border="none"
                   onClick={() => setBillingType('facture_dgi')}
                   className={`py-2 t-small font-semibold transition-all cursor-pointer ${
-                    billingType === 'facture_dgi' ? 'bg-[var(--brand-fill,#C9461F)] text-white' : 'text-black/55 dark:text-white/55'
+                    billingType === 'facture_dgi' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
                   }`}
                 >
                   Facture DGI (19% TVA)
@@ -1810,14 +1810,14 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                   data-sq-border="none"
                   onClick={() => setBillingType('bon_caisse')}
                   className={`py-2 t-small font-semibold transition-all cursor-pointer ${
-                    billingType === 'bon_caisse' ? 'bg-[var(--brand-fill,#C9461F)] text-white' : 'text-black/55 dark:text-white/55'
+                    billingType === 'bon_caisse' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
                   }`}
                 >
                   Bon de Caisse (Atelier)
                 </button>
               </div>
               <div className="space-y-2">
-                <label className="t-small font-semibold text-black/70 dark:text-white/75 block">Mode de Paiement</label>
+                <label className="t-small font-semibold text-[var(--atr-ink-2)] block">Mode de Paiement</label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap">
                   {(
                     [
@@ -1836,8 +1836,8 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                       onClick={() => setPaymentMethod(pm.id)}
                       className={`p-3 font-semibold text-center transition-all cursor-pointer ${
                         paymentMethod === pm.id
-                          ? '[--sq-stroke:#d4522f] bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                          : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-[#EAE1D8] dark:hover:bg-[#332F2B]'
+                          ? '[--sq-stroke:#d4522f] bg-[var(--pri)]/10 text-[var(--brand-text)]'
+                          : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
                       }`}
                     >
                       {pm.label}
@@ -1892,13 +1892,13 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                     <div
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-2 t-cap tabular-nums"
+                      className="p-4 bg-[var(--pod)] space-y-2 t-cap tabular-nums"
                     >
-                      <div className="flex justify-between text-black/55 dark:text-white/55">
+                      <div className="flex justify-between text-[var(--muted)]">
                         <span>Main d'œuvre HT :</span>
                         <span>{formatMoney(totals.laborTotalHt, language)}</span>
                       </div>
-                      <div className="flex justify-between text-black/55 dark:text-white/55">
+                      <div className="flex justify-between text-[var(--muted)]">
                         <span>Pièces utilisées HT :</span>
                         <span>{formatMoney(totals.partsTotalHt, language)}</span>
                       </div>
@@ -1909,9 +1909,9 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                         </div>
                       )}
                       {billingType === 'facture_dgi' && configuredTvaRate > 0 && (
-                        <div className="flex justify-between text-black/55 dark:text-white/55">
+                        <div className="flex justify-between text-[var(--muted)]">
                           <span>TVA Réglementaire ({configuredTvaRate}%) :</span>
-                          <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">
+                          <span className="text-[var(--brand-text)] font-semibold">
                             {formatMoney(totals.tvaAmount, language)}
                           </span>
                         </div>
@@ -1922,9 +1922,9 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                           <span className="font-semibold">{formatMoney(modalTimbre, language)}</span>
                         </div>
                       )}
-                      <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] t-label font-semibold text-black dark:text-white">
+                      <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] t-label font-semibold text-[var(--ink)]">
                         <span>Net à Payer Client :</span>
-                        <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                        <span className="text-[var(--brand-text)]">
                           {formatMoney(modalNet, language)}
                         </span>
                       </div>
@@ -2163,24 +2163,24 @@ export const AutoGarageBillingView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h3 className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-              <Wallet size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+              <Wallet size={16} className="text-[var(--brand-text)]" />
               <span>Point de Caisse Journalier (Z de Caisse)</span>
             </h3>
             <button
               type="button"
               onClick={() => setIsTillModalOpen(false)}
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={16} />
             </button>
           </div>
           <div className="space-y-3 t-cap tabular-nums">
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between">
+            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between">
               <span>Total Espèces en Caisse :</span>
               <span className="font-semibold text-emerald-600">
                 {formatMoney(
@@ -2189,7 +2189,7 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 )}
               </span>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between">
+            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between">
               <span>Total Cartes CIB / Dahabia :</span>
               <span className="font-semibold text-blue-600">
                 {formatMoney(
@@ -2198,9 +2198,9 @@ export const AutoGarageBillingView: React.FC<any> = () => {
                 )}
               </span>
             </div>
-            <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between">
+            <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between">
               <span>Total Chèques & Virements :</span>
-              <span className="font-semibold text-black dark:text-white">
+              <span className="font-semibold text-[var(--ink)]">
                 {formatMoney(
                   invoices
                     .filter((i) => i.paymentMethod === 'cheque' || i.paymentMethod === 'virement')
@@ -2267,23 +2267,23 @@ export const AutoGarageBillingView: React.FC<any> = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h3 className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-                <RotateCcw size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+                <RotateCcw size={16} className="text-[var(--brand-text)]" />
                 <span>{isAr ? `إشعار دائن وإعادة فتح ${reopenTargetOrder.orderNumber}` : `Réouvrir ${reopenTargetOrder.orderNumber} via Avoir`}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setReopenTargetOrder(null)}
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
-            <p className="t-cap text-black/65 dark:text-white/70">
+            <p className="t-cap text-[var(--muted)]">
               {isAr
                 ? 'سيؤدي هذا الإجراء إلى إصدار إشعار دائن إلزامي وإلغاء قفل الفوترة مع تسجيل السبب.'
                 : 'La réouverture d’un OR déjà facturé génère obligatoirement un Avoir (note de crédit) tracé avec motif.'}

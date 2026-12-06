@@ -59,11 +59,11 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
   const renderStatusIcon = () => {
     switch (activeToast.type) {
       case "success":
-        return <Check size={14} strokeWidth={2.25} style={{ color: "#10B981" }} />;
+        return <Check size={14} strokeWidth={2.25} style={{ color: "var(--ok-fg)" }} />;
       case "error":
-        return <X size={14} strokeWidth={2.25} style={{ color: "#EF4444" }} />;
+        return <X size={14} strokeWidth={2.25} style={{ color: "var(--atr-danger)" }} />;
       case "warning":
-        return <AlertTriangle size={14} strokeWidth={2} style={{ color: "#F59E0B" }} />;
+        return <AlertTriangle size={14} strokeWidth={2} style={{ color: "var(--atr-warn)" }} />;
       case "info":
       default:
         return (

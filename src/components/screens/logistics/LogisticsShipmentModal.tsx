@@ -285,7 +285,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] flex flex-col"
+        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
@@ -293,12 +293,12 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
               <Package size={20} />
             </div>
             <div>
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'تسجيل طرد وشحنة جديدة (AWB)' : 'Nouvelle Expédition (AWB)'}
               </h3>
             </div>
@@ -307,7 +307,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             type="button"
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -326,7 +326,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             />
 
             <div>
-              <label className="block t-cap font-semibold text-black/65 dark:text-white/65 mb-1">
+              <label className="block t-cap font-semibold text-[var(--muted)] mb-1">
                 {isAr ? 'طريقة الاستلام' : 'Mode de Livraison'}
               </label>
               <LiveSegmentedControl
@@ -419,14 +419,14 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3"
+            className="p-4 bg-[var(--panel)] space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'الوزن والقياسات الحجمية (Diviseur 5000)' : 'Poids & Encombrement Volumétrique'}
               </span>
               <div className="flex items-center gap-2">
-                <span className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+                <span className="t-cap text-[var(--muted)] tabular-nums">
                   Vol: {volumetricDetails.volumetricWeightKg} kg vs Réel: {volumetricDetails.actualWeightKg} kg
                   {volumetricDetails.usedVolumetric
                     ? isAr
@@ -434,7 +434,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
                       : ' (Volumétrique retenu)'
                     : ''}
                 </span>
-                <span className="t-small tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">
+                <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold">
                   Facturé: {tariffCalc.billableWeightKg} kg
                 </span>
               </div>
@@ -470,7 +470,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
             </div>
 
             <label className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--atr-divider)] cursor-pointer select-none">
-              <span className="t-cap font-medium text-black/80 dark:text-white/80">
+              <span className="t-cap font-medium text-[var(--ink)]">
                 {isAr
                   ? `معاملة خاصة (طرد قابل للكسر / هش +${activeRule.fragileHandlingSurchargeDzd} دج)`
                   : `Manutention Fragile (+${activeRule.fragileHandlingSurchargeDzd} DZD)`}
@@ -485,7 +485,7 @@ export const LogisticsShipmentModal: React.FC<LogisticsShipmentModalProps> = ({
           </div>
 
           {/* Pricing & Fiscal Stamp Breakdown Card */}
-          <div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[#191716] text-white space-y-2">
+          <div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[var(--hero)] text-[var(--hero-t)] space-y-2">
             <div className="flex items-center justify-between gap-3 t-cap border-b border-white/[0.12] pb-2">
               <span className="text-white/80">
                 {isAr ? 'مبلغ السلعة COD' : 'Montant à Encaisser (COD)'}

@@ -1513,7 +1513,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                       onChange={(val) => setPosReceipt((p) => ({ ...p, footerMessage: val }))}
                     />
                   </div>
-                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
+                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,var(--panel))] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
                     <span className="t-small text-[var(--text-1)]">
                       {L('Allow Negative Stock', 'Autoriser stock négatif', 'السماح بالمخزون السالب')}
                     </span>
@@ -1548,7 +1548,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     value={catSettings.targetMarginPercent ?? 28}
                     onChange={(val) => updateSetting('targetMarginPercent', Number(val) || 0)}
                   />
-                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
+                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,var(--panel))] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
                     <span className="t-small text-[var(--text-1)]">
                       {L('Require BAT Before Print', 'Exiger BAT avant impression', 'إلزامية BAT قبل الطباعة')}
                     </span>
@@ -1679,7 +1679,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     value={catSettings.defaultNetDays ?? 30}
                     onChange={(val) => updateSetting('defaultNetDays', Number(val) || 0)}
                   />
-                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
+                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,var(--panel))] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
                     <span className="t-small text-[var(--text-1)]">
                       {L('Mandatory RC/NIF on Facture', 'RC/NIF obligatoires sur Facture', 'إلزامية RC/NIF في الفاتورة')}
                     </span>
@@ -1696,7 +1696,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
 
               {category === 'medical_clinic' && (
                 <>
-                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
+                  <div className="flex items-center justify-between px-[var(--s3,12px)] py-[var(--s2,8px)] bg-[var(--lbi-bg,var(--panel))] border-0 min-h-[40px]" data-sq="ctl" data-sq-border="none">
                     <span className="t-small text-[var(--text-1)]">
                       {L('CNAS / Chifa Reimbursement Mode', 'Mode Tiers-Payant CNAS / Chifa', 'تفعيل تعويض بطاقة الشفاء')}
                     </span>

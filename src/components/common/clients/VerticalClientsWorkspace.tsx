@@ -189,7 +189,7 @@ export interface VerticalClientsWorkspaceProps {
 }
 
 const AVATAR_PALETTE = [
-  '#d4522f',
+  'var(--pri)',
   '#096b40',
   '#1d4ed8',
   '#9333ea',
@@ -1930,7 +1930,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         title={activeInspectedClient?.fullName || singularLabel}
         subtitle={`ID: ${activeInspectedClient?.barcodeValue || activeInspectedClient?.cardToken || activeInspectedClient?.id.slice(0, 8).toUpperCase() || ''}`}
         avatarText={activeInspectedClient ? getInitials(activeInspectedClient.fullName) : 'CL'}
-        avatarColor={activeInspectedClient ? getAvatarColor(activeInspectedClient.fullName) : '#d4522f'}
+        avatarColor={activeInspectedClient ? getAvatarColor(activeInspectedClient.fullName) : 'var(--pri)'}
         categoryLabel={activeInspectedClient ? (roleLabelByValue.get(activeInspectedClient.clientRole) || activeInspectedClient.clientRole) : undefined}
         branchName={
           activeInspectedClient

@@ -144,21 +144,21 @@ const getOrderStatusBadge = (
         label: isAr ? 'محال للتصميم' : isEn ? 'Sent to Crea' : 'Transmis Créa',
         variant: 'info',
         pillClass:
-          'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+          'bg-[var(--info-bg)] text-[var(--info-fg)]',
       };
     case 'bat_in_progress':
       return {
         label: isAr ? 'BAT قيد الإنجاز' : isEn ? 'BAT Proofing' : 'BAT en cours',
         variant: 'warning',
         pillClass:
-          'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+          'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
       };
     case 'bat_approved':
       return {
         label: isAr ? 'BAT معتمد' : isEn ? 'BAT Approved' : 'BAT Validé',
         variant: 'active',
         pillClass:
-          'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+          'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
       };
     case 'in_print':
     case 'sent_to_printer':
@@ -174,14 +174,14 @@ const getOrderStatusBadge = (
         label: isAr ? 'مطبوع ومُسلم' : isEn ? 'Delivered' : 'Imprimé & Livré',
         variant: 'active',
         pillClass:
-          'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+          'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
       };
     default:
       return {
         label: status,
         variant: 'neutral',
         pillClass:
-          'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80',
+          'bg-[var(--chip)] text-[var(--atr-ink-2)]',
       };
   }
 };
@@ -197,7 +197,7 @@ const getBatStatusBadge = (
       label: isAr ? 'معتمد للطباعة' : isEn ? 'Approved' : 'Bon à Tirer Validé',
       variant: 'active',
       pillClass:
-        'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+        'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
     };
   }
   if (status === 'revision_requested') {
@@ -205,14 +205,14 @@ const getBatStatusBadge = (
       label: isAr ? 'تعديلات مطلوبة' : isEn ? 'Revision Requested' : 'Corrections Demandées',
       variant: 'blocked',
       pillClass:
-        'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+        'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
     };
   }
   return {
     label: isAr ? 'بانتظار المراجعة' : isEn ? 'Pending Review' : 'En Attente de Revue',
     variant: 'warning',
     pillClass:
-      'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+      'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
   };
 };
 
@@ -1079,7 +1079,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="w-10 h-10 shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+              className="w-10 h-10 shrink-0 bg-[var(--chip)] overflow-hidden"
             >
               <img
                 src={item.imageUrl}
@@ -1093,10 +1093,10 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white t-small truncate max-w-[200px]">
+              <div className="font-semibold text-[var(--ink)] t-small truncate max-w-[200px]">
                 {item.title}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+              <div className="t-cap text-[var(--muted)] tabular-nums">
                 {item.sku} · {item.category}
               </div>
             </div>
@@ -1109,7 +1109,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         width: '1.5*',
         minWidth: '160px',
         renderCell: (item) => (
-          <div className="t-cap text-black/70 dark:text-white/75 tabular-nums">{item.dimensions}</div>
+          <div className="t-cap text-[var(--atr-ink-2)] tabular-nums">{item.dimensions}</div>
         ),
       },
       {
@@ -1119,7 +1119,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         minWidth: '130px',
         align: 'right',
         renderCell: (item) => (
-          <div className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatMoney(item.unitCostDzd, 'DZD')}
           </div>
         ),
@@ -1172,17 +1172,17 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 data-sq="ctl-sm"
                 className={`p-1 transition-colors cursor-pointer ${
                   isPinned
-                    ? 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] bg-[#d4522f]/10'
-                    : 'text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80'
+                    ? 'text-[var(--brand-text)] bg-[var(--pri)]/10'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
               </button>
               <div>
-                <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+                <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
                   {order.orderNumber}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 truncate max-w-[170px]">
+                <div className="t-cap text-[var(--muted)] truncate max-w-[170px]">
                   {order.projectTitle}
                 </div>
               </div>
@@ -1196,14 +1196,14 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         width: '2.5*',
         minWidth: '220px',
         renderCell: (order) => (
-          <div className="t-cap text-black/70 dark:text-white/75 space-y-0.5">
+          <div className="t-cap text-[var(--atr-ink-2)] space-y-0.5">
             {order.items.slice(0, 2).map((it, idx) => (
               <div key={idx} className="truncate">
                 • {it.quantity}x {it.itemTitle}
               </div>
             ))}
             {order.items.length > 2 && (
-              <div className="t-cap text-black/55 dark:text-white/55 italic">
+              <div className="t-cap text-[var(--muted)] italic">
                 + {order.items.length - 2} autre(s) référence(s)
               </div>
             )}
@@ -1218,7 +1218,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         sortable: true,
         align: 'right',
         renderCell: (order) => (
-          <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(order.totalCostDzd, 'DZD')}
           </div>
         ),
@@ -1254,7 +1254,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-10 h-10 shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+              className="w-10 h-10 shrink-0 bg-[var(--chip)] overflow-hidden"
             >
               {bat.previewUrl ? (
                 <img
@@ -1268,16 +1268,16 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-black/55 dark:text-white/60">
+                <div className="w-full h-full flex items-center justify-center text-[var(--muted)]">
                   <FileCheck2 className="w-4 h-4" />
                 </div>
               )}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold t-small text-black dark:text-white truncate">
+              <div className="font-semibold t-small text-[var(--ink)] truncate">
                 {bat.title}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">
+              <div className="t-cap text-[var(--muted)] truncate">
                 {bat.projectTitle} · {bat.versionCode}
               </div>
             </div>
@@ -1290,7 +1290,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         width: '1.5*',
         minWidth: '150px',
         renderCell: (bat) => (
-          <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
+          <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
             {bat.colorSpace} · {bat.resolutionDpi} DPI · {bat.bleedMm}mm
           </span>
         ),
@@ -1322,10 +1322,10 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         minWidth: '200px',
         renderCell: (exp) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {exp.title}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-cap text-[var(--muted)] truncate">
               {exp.declaredByUserName} · {exp.category}
             </div>
           </div>
@@ -1338,7 +1338,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         minWidth: '130px',
         align: 'right',
         renderCell: (exp) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatMoney(exp.amountDzd, 'DZD')}
           </span>
         ),
@@ -1358,7 +1358,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 e.stopPropagation();
                 setSelectedReceiptUrl(exp.receiptPhotoUrl || null);
               }}
-              className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer ml-auto"
+              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer ml-auto"
             >
               <Eye className="w-4 h-4" />
             </button>
@@ -1533,7 +1533,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
       <ScreenPod>
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="t-label font-semibold text-black dark:text-white">
+            <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr
                 ? 'سير العمليات ومخطط الإنتاج والتنفيذ'
                 : isEn
@@ -1714,11 +1714,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <div
                   data-sq="card"
                   data-sq-border="none"
-                  className="p-5 bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <span className="t-small font-semibold text-[var(--brand-text)]">
                         {isAr
                           ? 'مراقبة سقف المصاريف الميدانية'
                           : isEn
@@ -1734,7 +1734,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                             })
                           }
                           data-sq="ctl-sm"
-                          className="px-2.5 py-0.5 t-cap font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80 hover:bg-[#EAE1D8] dark:hover:bg-[#332F2B] cursor-pointer"
+                          className="px-2.5 py-0.5 t-cap font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)] cursor-pointer"
                         >
                           {isNonPrintMode
                             ? t('pm_depth_preset_non_print_on')
@@ -1742,12 +1742,12 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         </button>
                       )}
                     </div>
-                    <h3 className="t-pod font-semibold text-black dark:text-white mt-0.5">
+                    <h3 className="t-pod font-semibold text-[var(--ink)] mt-0.5">
                       {selectedProject?.title}
                     </h3>
-                    <div className="t-cap text-black/55 dark:text-white/55">
+                    <div className="t-cap text-[var(--muted)]">
                       {isAr ? 'العميل:' : isEn ? 'Client:' : 'Client :'}{' '}
-                      <span className="font-semibold text-black/70 dark:text-white/75">
+                      <span className="font-semibold text-[var(--atr-ink-2)]">
                         {selectedProject?.clientName}
                       </span>{' '}
                       · {isAr ? 'السقف المعتمد:' : isEn ? 'Cap:' : 'Plafond autorisé :'}{' '}
@@ -1767,18 +1767,18 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   </div>
                   <div className="w-full sm:w-64 space-y-2">
                     <div className="flex justify-between t-small font-semibold">
-                      <span className="text-black/55 dark:text-white/55">
+                      <span className="text-[var(--muted)]">
                         {isAr ? 'المستهلك ميدانياً:' : isEn ? 'Consumed:' : 'Consommé Terrain :'}
                       </span>
                       <span
                         className={`tabular-nums ${
-                          isOverThreshold ? 'text-red-600 font-semibold' : 'text-black dark:text-white'
+                          isOverThreshold ? 'text-red-600 font-semibold' : 'text-[var(--ink)]'
                         }`}
                       >
                         {formatMoney(totalExpensesSpent, 'DZD')} ({burnRatePercent}%)
                       </span>
                     </div>
-                    <div className="w-full h-2.5 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden">
+                    <div className="w-full h-2.5 rounded-full bg-[var(--chip)] overflow-hidden">
                       <div
                         className={`h-full transition-all ${
                           isOverThreshold ? 'bg-red-500' : 'bg-emerald-500'
@@ -1807,25 +1807,25 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         data-sq-border="none"
                         className={`w-full p-5 text-left rtl:text-right transition-all cursor-pointer ${
                           isSel
-                            ? 'bg-[#FCEEE8] dark:bg-[#2B2825] ring-2 ring-[#d4522f]/60'
-                            : 'bg-white dark:bg-[#22201E] hover:bg-[#FBF8F5] dark:hover:bg-[#282523]'
+                            ? 'bg-[var(--atr-hl)] ring-2 ring-[var(--pri)]/60'
+                            : 'bg-[var(--card)] hover:bg-[var(--hover)]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2 mb-2">
-                          <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] truncate">
+                          <span className="t-small font-semibold text-[var(--brand-text)] truncate">
                             {p.clientName}
                           </span>
-                          <span className="px-2 py-1 rounded-full t-small font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
+                          <span className="px-2 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)]">
                             {p.status}
                           </span>
                         </div>
-                        <h4 className="t-label font-semibold text-black dark:text-white mb-2 truncate">
+                        <h4 className="t-label font-semibold text-[var(--ink)] mb-2 truncate">
                           {p.title}
                         </h4>
-                        <div className="space-y-1 t-cap text-black/55 dark:text-white/55">
+                        <div className="space-y-1 t-cap text-[var(--muted)]">
                           <div className="flex justify-between">
                             <span>{isAr ? 'الميزانية الإجمالية:' : isEn ? 'Global Cap:' : 'Plafond Global:'}</span>
-                            <span className="tabular-nums font-semibold text-black dark:text-white">
+                            <span className="tabular-nums font-semibold text-[var(--ink)]">
                               {formatMoney(p.budgetCapDzd, 'DZD')}
                             </span>
                           </div>
@@ -1836,9 +1836,9 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                             </span>
                           </div>
                         </div>
-                        <div className="w-full h-1.5 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden mt-3">
+                        <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden mt-3">
                           <div
-                            className={`h-full ${pct >= 85 ? 'bg-red-500' : 'bg-[#d4522f]'}`}
+                            className={`h-full ${pct >= 85 ? 'bg-red-500' : 'bg-[var(--pri)]'}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -1934,7 +1934,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                         <div
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="w-full h-36 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+                          className="w-full h-36 bg-[var(--chip)] overflow-hidden"
                         >
                           <img
                             src={item.imageUrl}
@@ -1948,19 +1948,19 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           />
                         </div>
                       )}
-                      <div className="flex items-center justify-between t-cap text-black/55 dark:text-white/55 tabular-nums">
+                      <div className="flex items-center justify-between t-cap text-[var(--muted)] tabular-nums">
                         <span>{item.sku}</span>
-                        <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">{item.category}</span>
+                        <span className="text-[var(--brand-text)] font-semibold">{item.category}</span>
                       </div>
-                      <h3 className="t-label font-semibold text-black dark:text-white line-clamp-1">
+                      <h3 className="t-label font-semibold text-[var(--ink)] line-clamp-1">
                         {item.title}
                       </h3>
-                      <p className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                      <p className="t-cap text-[var(--muted)] tabular-nums">
                         {item.dimensions}
                       </p>
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
-                      <span className="tabular-nums font-semibold t-label text-black dark:text-white">
+                      <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
                         {formatMoney(item.unitCostDzd, 'DZD')}
                       </span>
                       <AtriumButton
@@ -2104,16 +2104,16 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 renderCard={(order) => (
                   <div className="flex flex-col justify-between h-full space-y-3">
                     <div>
-                      <div className="flex items-center justify-between t-small tabular-nums font-semibold text-black dark:text-white mb-1">
+                      <div className="flex items-center justify-between t-small tabular-nums font-semibold text-[var(--ink)] mb-1">
                         <span>{order.orderNumber}</span>
-                        <span className="text-black/55 dark:text-white/55 font-normal">
+                        <span className="text-[var(--muted)] font-normal">
                           {getOrderStatusBadge(order.status, language).label}
                         </span>
                       </div>
-                      <h4 className="t-label font-semibold text-black dark:text-white">
+                      <h4 className="t-label font-semibold text-[var(--ink)]">
                         {order.projectTitle}
                       </h4>
-                      <div className="t-cap text-black/55 dark:text-white/55 mt-2 space-y-1">
+                      <div className="t-cap text-[var(--muted)] mt-2 space-y-1">
                         {order.items.map((it, idx) => (
                           <div key={idx}>
                             • {it.quantity}x {it.itemTitle}
@@ -2122,8 +2122,8 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       </div>
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex justify-between items-center t-cap">
-                      <span className="text-black/55 dark:text-white/55">Total :</span>
-                      <span className="tabular-nums font-semibold text-black dark:text-white">
+                      <span className="text-[var(--muted)]">Total :</span>
+                      <span className="tabular-nums font-semibold text-[var(--ink)]">
                         {formatMoney(order.totalCostDzd, 'DZD')}
                       </span>
                     </div>
@@ -2271,7 +2271,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       <div
                         data-sq="ctl"
                         data-sq-border="none"
-                        className="w-full h-44 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+                        className="w-full h-44 bg-[var(--chip)] overflow-hidden"
                       >
                         {bat.previewUrl ? (
                           <img
@@ -2285,31 +2285,31 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-black/55 dark:text-white/60">
+                          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
                             <FileCheck2 className="w-7 h-7" />
                             <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                           </div>
                         )}
                       </div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] truncate">
+                        <span className="t-small font-semibold text-[var(--brand-text)] truncate">
                           {bat.projectTitle}
                         </span>
                         <span className={`px-2 py-1 rounded-full t-small font-semibold ${badge.pillClass}`}>
                           {badge.label}
                         </span>
                       </div>
-                      <h3 className="t-label font-semibold text-black dark:text-white truncate">
+                      <h3 className="t-label font-semibold text-[var(--ink)] truncate">
                         {bat.title}
                       </h3>
-                      <div className="flex items-center gap-2 t-cap text-black/55 dark:text-white/55 tabular-nums flex-wrap">
+                      <div className="flex items-center gap-2 t-cap text-[var(--muted)] tabular-nums flex-wrap">
                         <span>{bat.colorSpace}</span>
                         <span>·</span>
                         <span>{bat.resolutionDpi} DPI</span>
                         <span>·</span>
                         <span>{bat.bleedMm}mm</span>
                         <span>·</span>
-                        <span className="px-1.5 py-0.5 rounded bg-[#F3EDE7] dark:bg-[#2B2825] font-semibold">
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--chip)] font-semibold">
                           {t('pm_depth_revision_counter', {
                             count: String(bat.revisionCount ?? 0),
                             max: String(bat.maxRevisionLoops ?? selectedProject?.maxRevisionLoops ?? 3),
@@ -2334,7 +2334,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           }}
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="px-3 py-2 t-small font-semibold text-black/70 dark:text-white/75 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors cursor-pointer"
+                          className="px-3 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                         >
                           {isAr ? 'طلب تعديل' : isEn ? 'Revision' : 'Demander Révision'}
                         </button>
@@ -2438,7 +2438,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                             <span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
                               {exp.category}
                             </span>
-                            <span className="font-semibold t-small text-black dark:text-white truncate">
+                            <span className="font-semibold t-small text-[var(--ink)] truncate">
                               {exp.title}
                             </span>
                             {comp.missingReceiptFlagged && (
@@ -2447,11 +2447,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                               </span>
                             )}
                           </div>
-                          <div className="t-cap text-black/55 dark:text-white/55">
+                          <div className="t-cap text-[var(--muted)]">
                             {exp.declaredByUserName} · {exp.status}
                           </div>
                         </div>
-                        <span className="tabular-nums font-semibold t-label text-black dark:text-white shrink-0">
+                        <span className="tabular-nums font-semibold t-label text-[var(--ink)] shrink-0">
                           {formatMoney(exp.amountDzd, 'DZD')}
                         </span>
                       </div>
@@ -2465,16 +2465,16 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <div
                   data-sq="card"
                   data-sq-border="none"
-                  className="p-6 bg-white dark:bg-[#22201E] space-y-4"
+                  className="p-6 bg-[var(--card)] space-y-4"
                 >
                   <div>
-                    <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                    <span className="t-small font-semibold text-[var(--brand-text)] block">
                       {isAr ? 'التصريح بمشتريات الميدان' : isEn ? 'Field Purchase Declaration' : "Déclaration d'Achat Terrain"}
                     </span>
-                    <h3 className="t-card font-semibold text-black dark:text-white mt-0.5">
+                    <h3 className="t-card font-semibold text-[var(--ink)] mt-0.5">
                       {isAr ? 'إدخال فوري وترميز المخزون' : isEn ? 'Quick Entry & Asset Coding' : 'Saisie Immédiate & Codage Stock'}
                     </h3>
-                    <p className="t-cap text-black/55 dark:text-white/55">
+                    <p className="t-cap text-[var(--muted)]">
                       {isAr
                         ? 'ينشئ تلقائياً مرجع أصل للوكالة عند المصادقة.'
                         : isEn
@@ -2486,7 +2486,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-3 bg-[#DDF5E8] dark:bg-[#143324] t-cap text-[#0B7A45] dark:text-[#4ADE80]"
+                      className="p-3 bg-[var(--ok-bg)] t-cap text-[var(--ok-fg)]"
                     >
                       {purchaseSuccessMessage}
                     </div>
@@ -2536,7 +2536,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     ]}
                   />
                   <div className="space-y-2">
-                    <label className="block t-small font-semibold text-black dark:text-white">
+                    <label className="block t-small font-semibold text-[var(--ink)]">
                       {isAr
                         ? 'الفاتورة أو الوصل (JPG, PNG, WEBP, PDF - حد أقصى 5 MB)'
                         : isEn
@@ -2547,7 +2547,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       type="file"
                       accept="image/jpeg,image/png,image/webp,application/pdf"
                       onChange={handlePurchaseReceiptChange}
-                      className="block w-full t-cap text-black dark:text-white file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[#F5F1EC] dark:file:bg-[#2B2825] file:font-semibold file:cursor-pointer"
+                      className="block w-full t-cap text-[var(--ink)] file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[var(--chip)] file:font-semibold file:cursor-pointer"
                     />
                     {!purchaseReceiptFile && !businessConfig?.fiscalProfile?.nif && (
                       <p className="t-cap text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
@@ -2565,7 +2565,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       <img
                         src={purchaseReceiptPreview}
                         alt={purchaseReceiptFile?.name || 'Receipt'}
-                        className="w-full h-32 object-cover rounded-[var(--r-ctl,12px)] bg-[#F3EDE7] dark:bg-[#2B2825]"
+                        className="w-full h-32 object-cover rounded-[var(--r-ctl,12px)] bg-[var(--chip)]"
                       />
                     )}
                   </div>
@@ -2709,7 +2709,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="w-full h-48 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+                  className="w-full h-48 bg-[var(--chip)] overflow-hidden"
                 >
                   <img
                     src={item.imageUrl}
@@ -2833,7 +2833,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       height={30}
                       className="w-full h-7"
                     />
-                    <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                    <div className="t-cap text-[var(--muted)] truncate">
                       {order.projectTitle}
                     </div>
                   </div>
@@ -2920,7 +2920,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="w-full h-48 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+                className="w-full h-48 bg-[var(--chip)] overflow-hidden"
               >
                 {bat.previewUrl ? (
                   <img
@@ -2934,7 +2934,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-black/55 dark:text-white/60">
+                  <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
                     <FileCheck2 className="w-8 h-8" />
                     <span className="t-small font-semibold">{bat.fileFormat.toUpperCase()}</span>
                   </div>
@@ -3052,11 +3052,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           aria-modal="true"
           className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md bg-white dark:bg-[#262422] h-full p-6 flex flex-col justify-between shadow-2xl border-l border-[var(--atr-divider)]">
+          <div className="w-full max-w-md bg-[var(--atr-pop)] h-full p-6 flex flex-col justify-between shadow-2xl border-l border-[var(--atr-divider)]">
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="t-card font-semibold text-black dark:text-white flex items-center gap-2">
-                  <ShoppingBag className="w-5 h-5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                <h3 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+                  <ShoppingBag className="w-5 h-5 text-[var(--brand-text)]" />
                   {isAr ? 'أمر طلب الطباعة' : isEn ? 'Print Order Cart' : 'Bon de Commande Impression'}
                 </h3>
                 <button
@@ -3064,16 +3064,16 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                   aria-label="Fermer"
                   onClick={() => setIsCartOpen(false)}
                   data-sq="ctl-sm"
-                  className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                  className="p-1 hover:bg-[var(--hover)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <div className="space-y-1">
-                <span className="t-cap text-black/55 dark:text-white/55">
+                <span className="t-cap text-[var(--muted)]">
                   {isAr ? 'الحملة المرتبطة:' : isEn ? 'Campaign:' : 'Campagne Associée :'}
                 </span>
-                <div className="font-semibold t-small text-black dark:text-white">
+                <div className="font-semibold t-small text-[var(--ink)]">
                   {selectedProject?.title}
                 </div>
               </div>
@@ -3100,13 +3100,13 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                       key={ci.item.id}
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-3 t-cap"
+                      className="p-3 bg-[var(--panel)] flex items-center justify-between gap-3 t-cap"
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold text-black dark:text-white truncate">
+                        <div className="font-semibold text-[var(--ink)] truncate">
                           {ci.item.title}
                         </div>
-                        <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                        <div className="t-cap text-[var(--muted)] tabular-nums">
                           {formatMoney(ci.item.unitCostDzd, 'DZD')} / unité
                         </div>
                       </div>
@@ -3115,7 +3115,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           type="button"
                           onClick={() => handleUpdateQuantity(ci.item.id, -1)}
                           data-sq="check"
-                          className="w-6 h-6 bg-[#EAE1D8] dark:bg-[#2B2825] hover:dark:bg-[#332F2B] flex items-center justify-center font-semibold cursor-pointer"
+                          className="w-6 h-6 bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center font-semibold cursor-pointer"
                         >
                           -
                         </button>
@@ -3124,7 +3124,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                           type="button"
                           onClick={() => handleUpdateQuantity(ci.item.id, 1)}
                           data-sq="check"
-                          className="w-6 h-6 bg-[#EAE1D8] dark:bg-[#2B2825] hover:dark:bg-[#332F2B] flex items-center justify-center font-semibold cursor-pointer"
+                          className="w-6 h-6 bg-[var(--chip)] hover:bg-[var(--hover)] flex items-center justify-center font-semibold cursor-pointer"
                         >
                           +
                         </button>
@@ -3145,7 +3145,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
             <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
               <div className="flex justify-between items-center t-label font-semibold">
                 <span>{isAr ? 'الإجمالي التقديري:' : 'Total Estimé HT :'}</span>
-                <span className="tabular-nums t-body text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <span className="tabular-nums t-body text-[var(--brand-text)]">
                   {formatMoney(cartTotalDzd, 'DZD')}
                 </span>
               </div>
@@ -3177,11 +3177,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-[var(--brand-text)]" />
               {isAr ? 'طلب تعديل على BAT' : 'Demande de Correction BAT'}
             </h3>
             <button
@@ -3189,7 +3189,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
               aria-label="Fermer"
               onClick={() => setIsCorrectionModalOpen(false)}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+              className="p-1 hover:bg-[var(--hover)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -3234,11 +3234,11 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
-              <h3 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[var(--brand-text)]" />
                 {isAr ? 'وصل الشراء الميداني' : "Justificatif d'Achat Terrain"}
               </h3>
               <button
@@ -3246,7 +3246,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 aria-label="Fermer"
                 onClick={() => setSelectedReceiptUrl(null)}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                className="p-1 hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3268,7 +3268,7 @@ export const ProjectChefProjetView: React.FC<ProjectChefProjetViewProps> = ({ in
                 type="button"
                 onClick={() => setSelectedReceiptUrl(null)}
                 data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] cursor-pointer transition-colors"
+                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
               >
                 {isAr ? 'إغلاق' : 'Fermer'}
               </button>

@@ -243,7 +243,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
           </div>
 
           {/* Panel 2: Theme */}
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+          <div data-sq="panel" className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
             <div className="flex items-center justify-between px-3 py-2">
               <div className="flex items-center gap-3">
                 <SkeletonBox width={40} height={40} sq="tile" />
@@ -256,7 +256,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--card-gap,12px)]">
               {Array.from({ length: 2 }).map((_, i) => (
-                <div key={i} data-sq="card" className="p-5 bg-white dark:bg-[#22201E] flex flex-col gap-2">
+                <div key={i} data-sq="card" className="p-5 bg-[var(--card)] flex flex-col gap-2">
                   <SkeletonBox width={40} height={40} sq="tile" />
                   <SkeletonText size="base" width="42%" />
                   <SkeletonText size="xs" width="70%" />
@@ -266,8 +266,8 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
           </div>
 
           {/* Panel 3: Density & Layout */}
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
-            <div data-sq="card" className="p-5 bg-white dark:bg-[#22201E] flex items-center justify-between">
+          <div data-sq="panel" className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+            <div data-sq="card" className="p-5 bg-[var(--card)] flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <SkeletonBox width={32} height={32} sq="ctl-sm" />
                 <div className="flex flex-col gap-1.5">
@@ -293,7 +293,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading business and fiscal settings" className="flex flex-col gap-[var(--pod-gap,16px)]">
           <span className="sr-only">Loading business & fiscal settings...</span>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+          <div data-sq="panel" className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
             <div className="flex items-center gap-3 px-3 py-2">
               <SkeletonBox width={48} height={48} sq="tile" />
               <div className="flex flex-col gap-1.5">
@@ -301,20 +301,20 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
                 <SkeletonText size="xs" width={280} />
               </div>
             </div>
-            <div data-sq="card" className="p-5 bg-white dark:bg-[#22201E] grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div data-sq="card" className="p-5 bg-[var(--card)] grid grid-cols-1 md:grid-cols-2 gap-4">
               <SkeletonBox height={44} sq="ctl" />
               <SkeletonBox height={44} sq="ctl" />
               <SkeletonBox height={44} sq="ctl" />
               <SkeletonBox height={44} sq="ctl" />
             </div>
-            <div data-sq="card" className="p-5 bg-white dark:bg-[#22201E] grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div data-sq="card" className="p-5 bg-[var(--card)] grid grid-cols-2 md:grid-cols-4 gap-3">
               <SkeletonBox height={44} sq="ctl" />
               <SkeletonBox height={44} sq="ctl" />
               <SkeletonBox height={44} sq="ctl" />
               <SkeletonBox height={44} sq="ctl" />
             </div>
           </div>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
+          <div data-sq="panel" className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <SkeletonBox height={56} sq="card" />
               <SkeletonBox height={56} sq="card" />
@@ -327,7 +327,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading plans and formulas" className="flex flex-col gap-4">
           <span className="sr-only">Loading formulas...</span>
-          <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+          <div data-sq="card" className="p-4 bg-[var(--card)] flex items-center justify-between gap-3">
             <SkeletonBox width={240} height={40} sq="ctl" />
             <div className="flex gap-2">
               <SkeletonBox width={180} height={40} sq="ctl" />
@@ -352,14 +352,14 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading notifications and reminders" className="flex flex-col gap-4">
           <span className="sr-only">Loading notifications...</span>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-4 flex flex-col gap-3">
+          <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <SkeletonText size="lg" width={200} />
               <SkeletonButton width={130} height={36} />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} data-sq="card" className="p-4 bg-white dark:bg-[#22201E] flex items-center justify-between">
+                <div key={i} data-sq="card" className="p-4 bg-[var(--card)] flex items-center justify-between">
                   <div className="flex flex-col gap-1.5 w-2/3">
                     <SkeletonText size="sm" width="70%" />
                     <SkeletonText size="xs" width="90%" />
@@ -376,7 +376,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading data import" className="flex flex-col gap-4">
           <span className="sr-only">Loading data import...</span>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-5 flex flex-col gap-4">
+          <div data-sq="panel" className="bg-[var(--pod)] p-5 flex flex-col gap-4">
             <div className="flex gap-3">
               {Array.from({ length: 3 }).map((_, i) => (
                 <SkeletonBox key={i} width={150} height={36} sq="ctl" />
@@ -402,7 +402,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading license and entitlements" className="flex flex-col gap-4">
           <span className="sr-only">Loading license...</span>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-5 flex flex-col gap-4">
+          <div data-sq="panel" className="bg-[var(--pod)] p-5 flex flex-col gap-4">
             <div className="flex flex-col md:flex-row justify-between gap-4">
               <div className="flex flex-col gap-2">
                 <SkeletonBox width={130} height={22} rounded="rounded-full" />
@@ -424,7 +424,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading cloud sync and backup" className="flex flex-col gap-4">
           <span className="sr-only">Loading cloud & backup...</span>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-4 flex flex-col gap-3">
+          <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <SkeletonBox width={40} height={40} sq="tile" />
@@ -440,7 +440,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} data-sq="card" className="p-5 bg-white dark:bg-[#22201E] flex flex-col gap-2">
+                <div key={i} data-sq="card" className="p-5 bg-[var(--card)] flex flex-col gap-2">
                   <SkeletonText size="xs" width="45%" />
                   <SkeletonText size="base" width="65%" />
                   <SkeletonText size="xs" width="50%" />
@@ -448,10 +448,10 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
               ))}
             </div>
           </div>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-4 flex flex-col gap-3">
+          <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} data-sq="card" className="p-4 bg-white dark:bg-[#22201E] flex flex-col gap-2">
+                <div key={i} data-sq="card" className="p-4 bg-[var(--card)] flex flex-col gap-2">
                   <SkeletonText size="xs" width="55%" />
                   <SkeletonText size="base" width="70%" />
                 </div>
@@ -466,7 +466,7 @@ export const SettingsTabSkeleton: React.FC<{ tab: string }> = ({ tab }) => {
       return (
         <div role="status" aria-label="Loading branches and devices" className="flex flex-col gap-4">
           <span className="sr-only">Loading branches & devices...</span>
-          <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-4 flex flex-col gap-3">
+          <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <div className="flex flex-col gap-1.5">
                 <SkeletonText size="lg" width={180} />
@@ -619,7 +619,7 @@ export const SecurityRbacTabSkeleton: React.FC<{ subTab: string }> = ({ subTab }
   return (
     <div role="status" aria-label="Loading RBAC permission matrix" className="flex flex-col gap-4">
       <span className="sr-only">Loading permissions...</span>
-      <div data-sq="panel" className="bg-[#F3EDE7] dark:bg-[#191716] p-4 flex flex-col gap-3">
+      <div data-sq="panel" className="bg-[var(--pod)] p-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <SkeletonText size="lg" width={200} />
           <div className="flex gap-2">
@@ -763,7 +763,7 @@ export const VerticalTabSkeleton: React.FC<{
       return (
         <div role="status" aria-label="Loading card collection" className="flex flex-col gap-4">
           <span className="sr-only">Loading grid view...</span>
-          <div data-sq="card" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+          <div data-sq="card" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
             <SkeletonBox width={220} height={40} sq="ctl" />
             <div className="flex gap-2">
               <SkeletonBox width={110} height={40} sq="ctl" />
@@ -793,7 +793,7 @@ export const VerticalTabSkeleton: React.FC<{
           <div className="lg:col-span-4 flex flex-col gap-2.5">
             <SkeletonBox height={40} sq="ctl" />
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} data-sq="card" className="p-3.5 bg-white dark:bg-[#22201E] flex items-center gap-3">
+              <div key={i} data-sq="card" className="p-3.5 bg-[var(--card)] flex items-center gap-3">
                 <SkeletonCircle size={36} />
                 <div className="flex-1 flex flex-col gap-1.5">
                   <SkeletonText size="sm" width="75%" />
@@ -803,7 +803,7 @@ export const VerticalTabSkeleton: React.FC<{
             ))}
           </div>
           <div className="lg:col-span-8 flex flex-col gap-4">
-            <div data-sq="card" className="p-5 bg-white dark:bg-[#22201E] flex flex-col gap-3">
+            <div data-sq="card" className="p-5 bg-[var(--card)] flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <SkeletonText size="lg" width="40%" />
                 <SkeletonButton width={110} height={36} />
@@ -824,7 +824,7 @@ export const VerticalTabSkeleton: React.FC<{
         <div role="status" aria-label="Loading inspection checklist" className="flex flex-col gap-4">
           <span className="sr-only">Loading checklist...</span>
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} data-sq="panel" className="p-4 bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-3">
+            <div key={i} data-sq="panel" className="p-4 bg-[var(--pod)] flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <SkeletonText size="base" width={190} />
                 <SkeletonBox width={72} height={24} rounded="rounded-full" />

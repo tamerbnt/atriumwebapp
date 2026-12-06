@@ -57,11 +57,11 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 const STATUS_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
 
 type DrawerTab = 'caution' | 'degradations' | 'restitution';
 
@@ -442,8 +442,8 @@ export const VenueFinanceView: React.FC = () => {
         sortable: true,
         renderCell: (d) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block">{d.renterName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="font-semibold t-small text-[var(--ink)] block">{d.renterName}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {d.collectedAt}
             </span>
           </div>
@@ -458,8 +458,8 @@ export const VenueFinanceView: React.FC = () => {
         renderCell: (d) => {
           const bInfo = resolveRecordBranch(d, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -472,7 +472,7 @@ export const VenueFinanceView: React.FC = () => {
         minWidth: '150px',
         sortable: true,
         renderCell: (d) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75">{d.unitName}</span>
+          <span className="t-small font-medium text-[var(--atr-ink-2)]">{d.unitName}</span>
         ),
       },
       {
@@ -482,7 +482,7 @@ export const VenueFinanceView: React.FC = () => {
         minWidth: '120px',
         sortable: true,
         renderCell: (d) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatCurrencyAmount(d.amount, d.currency)}
           </span>
         ),
@@ -493,7 +493,7 @@ export const VenueFinanceView: React.FC = () => {
         width: '1.1*',
         minWidth: '110px',
         renderCell: (d) => (
-          <span className="t-small text-black/55 dark:text-white/55 font-medium">
+          <span className="t-small text-[var(--muted)] font-medium">
             {d.paymentMethod}
           </span>
         ),
@@ -799,16 +799,16 @@ export const VenueFinanceView: React.FC = () => {
 
       <ScreenPod>
         <div className="p-5 space-y-4">
-          <h3 className="t-pod font-semibold text-black dark:text-white">
+          <h3 className="t-pod font-semibold text-[var(--ink)]">
             {t('venue_depth_ledger_title')}
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] space-y-2"
+              className="p-4 bg-[var(--panel)] space-y-2"
             >
-              <div className="t-small font-semibold text-black dark:text-white">
+              <div className="t-small font-semibold text-[var(--ink)]">
                 {t('venue_depth_issue_invoice_btn')} ({unifiedDocuments.filter((d) => d.sourceVertical === 'rental_booking').length})
               </div>
               {unifiedDocuments.filter((d) => d.sourceVertical === 'rental_booking').slice(0, 6).map((doc) => (
@@ -817,25 +817,25 @@ export const VenueFinanceView: React.FC = () => {
                   className="flex items-center justify-between py-1.5 border-b border-[var(--atr-divider)] last:border-b-0 t-cap"
                 >
                   <div>
-                    <div className="font-semibold text-black dark:text-white">{doc.docNumber || doc.draftNumber} · {doc.partyName}</div>
-                    <div className="text-black/55 dark:text-white/55">{doc.status}</div>
+                    <div className="font-semibold text-[var(--ink)]">{doc.docNumber || doc.draftNumber} · {doc.partyName}</div>
+                    <div className="text-[var(--muted)]">{doc.status}</div>
                   </div>
-                  <div className="font-semibold tabular-nums text-black dark:text-white">
+                  <div className="font-semibold tabular-nums text-[var(--ink)]">
                     {formatCurrencyAmount(Math.round((doc.totalTtcCentimes || 0) / 100), doc.currency)}
                   </div>
                 </div>
               ))}
               {unifiedDocuments.filter((d) => d.sourceVertical === 'rental_booking').length === 0 && (
-                <div className="t-cap text-black/55 dark:text-white/55">--</div>
+                <div className="t-cap text-[var(--muted)]">--</div>
               )}
             </div>
 
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-4 bg-[#F5F1EC] dark:bg-[#1D1B1A] space-y-2"
+              className="p-4 bg-[var(--panel)] space-y-2"
             >
-              <div className="t-small font-semibold text-black dark:text-white">
+              <div className="t-small font-semibold text-[var(--ink)]">
                 {t('venue_depth_collect_payment_btn')} ({unifiedPayments.filter((p) => p.sourceVertical === 'rental_booking').length})
               </div>
               {unifiedPayments.filter((p) => p.sourceVertical === 'rental_booking').slice(0, 6).map((pay) => (
@@ -844,8 +844,8 @@ export const VenueFinanceView: React.FC = () => {
                   className="flex items-center justify-between py-1.5 border-b border-[var(--atr-divider)] last:border-b-0 t-cap"
                 >
                   <div>
-                    <div className="font-semibold text-black dark:text-white">{pay.partyName}</div>
-                    <div className="text-black/55 dark:text-white/55">{pay.method} · {pay.paymentDate}</div>
+                    <div className="font-semibold text-[var(--ink)]">{pay.partyName}</div>
+                    <div className="text-[var(--muted)]">{pay.method} · {pay.paymentDate}</div>
                   </div>
                   <div className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                     +{formatCurrencyAmount(Math.round((pay.amountCentimes || 0) / 100), pay.currency)}
@@ -853,7 +853,7 @@ export const VenueFinanceView: React.FC = () => {
                 </div>
               ))}
               {unifiedPayments.filter((p) => p.sourceVertical === 'rental_booking').length === 0 && (
-                <div className="t-cap text-black/55 dark:text-white/55">--</div>
+                <div className="t-cap text-[var(--muted)]">--</div>
               )}
             </div>
           </div>
@@ -1069,19 +1069,19 @@ export const VenueFinanceView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2">
                 <AlertTriangle size={20} className="text-red-500" />
-                <h3 className="font-semibold t-card text-black dark:text-white">
+                <h3 className="font-semibold t-card text-[var(--ink)]">
                   {t('venue_deduct_modal_title')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDeductionTarget(null)}
-                className="text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-1"
+                className="text-[var(--muted)] hover:text-[var(--ink)] p-1"
               >
                 <X size={18} />
               </button>
@@ -1090,15 +1090,15 @@ export const VenueFinanceView: React.FC = () => {
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap space-y-1"
+                className="p-3 bg-[var(--panel)] t-cap space-y-1"
               >
                 <div>
                   {isAr ? 'المستأجر:' : isFr ? 'Locataire :' : 'Renter:'}{' '}
-                  <strong className="text-black dark:text-white">{retainedDeductionTarget.renterName}</strong>
+                  <strong className="text-[var(--ink)]">{retainedDeductionTarget.renterName}</strong>
                 </div>
                 <div>
                   {isAr ? 'مبلغ الضمان:' : isFr ? 'Montant Caution :' : 'Held Deposit:'}{' '}
-                  <strong className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  <strong className="tabular-nums text-[var(--brand-text)]">
                     {formatCurrencyAmount(
                       retainedDeductionTarget.originalAmount ?? retainedDeductionTarget.amount,
                       retainedDeductionTarget.currency

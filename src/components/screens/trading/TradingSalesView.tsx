@@ -91,11 +91,11 @@ import {
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type TabKey = 'all' | 'devis' | 'commande' | 'bl' | 'facture' | 'avoir';
 type StatusFilterKey = 'all' | 'Draft' | 'Validated' | 'Partial' | 'Delivered' | 'Paid';
@@ -623,7 +623,7 @@ export const TradingSalesView: React.FC = () => {
               <span className={`px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold tabular-nums ${typeBadge}`}>
                 {doc.type.slice(0, 3)}
               </span>
-              <span className="tabular-nums font-semibold t-small text-black dark:text-white">{doc.docNumber}</span>
+              <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{doc.docNumber}</span>
             </div>
           );
         },
@@ -635,9 +635,9 @@ export const TradingSalesView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <div className="t-cap tabular-nums">
-            <div className="text-black dark:text-white">{doc.date}</div>
+            <div className="text-[var(--ink)]">{doc.date}</div>
             {doc.dueDate && (
-              <div className="t-cap text-black/55 dark:text-white/55">Éch: {doc.dueDate}</div>
+              <div className="t-cap text-[var(--muted)]">Éch: {doc.dueDate}</div>
             )}
           </div>
         ),
@@ -649,8 +649,8 @@ export const TradingSalesView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{doc.clientName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="font-semibold text-[var(--ink)] block">{doc.clientName}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               NIF: {doc.clientNif || 'Non renseigné'}
             </span>
           </div>
@@ -664,8 +664,8 @@ export const TradingSalesView: React.FC = () => {
         renderCell: (doc) => {
           const b = resolveRecordBranch(doc, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -677,7 +677,7 @@ export const TradingSalesView: React.FC = () => {
         width: '130px',
         sortable: true,
         renderCell: (doc) => (
-          <span className="t-small tabular-nums font-semibold text-black/70 dark:text-white/75">
+          <span className="t-small tabular-nums font-semibold text-[var(--atr-ink-2)]">
             {formatMoney(doc.totalHtFinal || doc.totalHtRaw || 0)}
           </span>
         ),
@@ -688,7 +688,7 @@ export const TradingSalesView: React.FC = () => {
         width: '140px',
         sortable: true,
         renderCell: (doc) => (
-          <span className="t-small tabular-nums font-semibold text-black dark:text-white">
+          <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
             {formatMoney(doc.netToPay)}
           </span>
         ),
@@ -713,7 +713,7 @@ export const TradingSalesView: React.FC = () => {
                   ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300'
                   : isValidated
                   ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                  : 'bg-[#EFE9E2] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
               }`}
             >
               {localizeStatus(doc.status, language)}
@@ -745,7 +745,7 @@ export const TradingSalesView: React.FC = () => {
                 title={t('action_print', 'Imprimer')}
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+                className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
                 <Printer size={14} />
               </button>
@@ -761,7 +761,7 @@ export const TradingSalesView: React.FC = () => {
                     title={t('action_edit', 'Modifier')}
                     data-sq="ctl-sm"
                     data-sq-border="none"
-                    className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+                    className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                   >
                     <Edit size={14} />
                   </button>
@@ -806,7 +806,7 @@ export const TradingSalesView: React.FC = () => {
                     title={t('action_delete', 'Supprimer')}
                     data-sq="ctl-sm"
                     data-sq-border="none"
-                    className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                    className="p-2 text-[var(--muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -949,10 +949,10 @@ export const TradingSalesView: React.FC = () => {
         <ScreenPod>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
-              <h3 className="t-pod font-semibold text-black dark:text-white">
+              <h3 className="t-pod font-semibold text-[var(--ink)]">
                 {isAr ? 'جولات التوزيع الميداني ومطابقة التحصيل' : isEn ? 'Field Delivery Rounds & Collection Reconciliation' : 'Tournées de Livraison & Rapprochement Cash'}
               </h3>
-              <p className="t-cap text-black/55 dark:text-white/60">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? 'تتبع المندوبين، المبالغ المحصلة في الميدان، وإصدار العمولات.'
                   : isEn
@@ -1003,9 +1003,9 @@ export const TradingSalesView: React.FC = () => {
               />
             </div>
           ) : (
-            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
               <table className="w-full text-left rtl:text-right t-cap">
-                <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                   <tr>
                     <th className="py-2.5 px-3">N° Tournée</th>
                     <th className="py-2.5 px-3">Chauffeur / Rep</th>
@@ -1021,10 +1021,10 @@ export const TradingSalesView: React.FC = () => {
                   {tradingDeliveryRounds.map((round) => {
                     const stats = reconcileDeliveryRoundStops(round.stops || []);
                     return (
-                      <tr key={round.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                        <td className="py-2.5 px-3 font-semibold text-black dark:text-white">{round.roundNumber}</td>
+                      <tr key={round.id} className="hover:bg-[var(--hover)]">
+                        <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{round.roundNumber}</td>
                         <td className="py-2.5 px-3">{round.repName}</td>
-                        <td className="py-2.5 px-3 text-black/70 dark:text-white/75">
+                        <td className="py-2.5 px-3 text-[var(--atr-ink-2)]">
                           {round.roundDate}{round.vehicleLabel ? ` · ${round.vehicleLabel}` : ''}
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -1545,10 +1545,10 @@ export const TradingSalesView: React.FC = () => {
       {salesTabTransition.settledTab === 'documents' && unifiedDocuments.length > 0 && (
         <ScreenPod>
           <div className="flex items-center justify-between mb-3">
-            <span className="t-label font-semibold text-black dark:text-white">
+            <span className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'سجل الفوترة الموحد' : isEn ? 'Unified Invoicing Register' : 'Registre Facturation Unifiée'}
             </span>
-            <span className="t-cap tabular-nums text-black/60 dark:text-white/60">
+            <span className="t-cap tabular-nums text-[var(--muted)]">
               {unifiedDocuments.length}
             </span>
           </div>
@@ -1556,13 +1556,13 @@ export const TradingSalesView: React.FC = () => {
             {unifiedDocuments.slice(0, 10).map((ud) => (
               <div key={ud.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3 t-cap">
                 <div className="min-w-0">
-                  <div className="font-semibold text-black dark:text-white flex items-center gap-2">
+                  <div className="font-semibold text-[var(--ink)] flex items-center gap-2">
                     <span className="tabular-nums">{ud.docNumber || ud.draftNumber}</span>
                     <span>·</span>
                     <span className="truncate">{ud.partyName}</span>
-                    <span className="text-black/55 dark:text-white/55 uppercase">{ud.docType}</span>
+                    <span className="text-[var(--muted)] uppercase">{ud.docType}</span>
                   </div>
-                  <div className="text-black/60 dark:text-white/60 tabular-nums">
+                  <div className="text-[var(--muted)] tabular-nums">
                     {ud.docDate} · {ud.status} · {ud.currency}
                   </div>
                 </div>
@@ -1615,13 +1615,13 @@ export const TradingSalesView: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         {partialSourceDoc && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white flex items-center gap-2">
-                <Layers size={18} className="text-[#BF431F] dark:text-[#FF8F63]" />
+              <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Layers size={18} className="text-[var(--brand-text)]" />
                 <span>Conversion Partielle · {partialSourceDoc.docNumber}</span>
               </h2>
-              <button type="button" onClick={() => setPartialSourceDoc(null)} className="p-1 text-black/55 dark:text-white/55 cursor-pointer">
+              <button type="button" onClick={() => setPartialSourceDoc(null)} className="p-1 text-[var(--muted)] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
@@ -1644,9 +1644,9 @@ export const TradingSalesView: React.FC = () => {
                       ]
                 }
               />
-              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
                 <table className="w-full text-left t-cap">
-                  <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                  <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                     <tr>
                       <th className="py-2 px-3">Article</th>
                       <th className="py-2 px-2 text-right">Total</th>
@@ -1661,9 +1661,9 @@ export const TradingSalesView: React.FC = () => {
                       targetType: partialTargetType,
                     }).map((row) => (
                       <tr key={row.item.id}>
-                        <td className="py-2 px-3 font-medium text-black dark:text-white">{row.item.description}</td>
+                        <td className="py-2 px-3 font-medium text-[var(--ink)]">{row.item.description}</td>
                         <td className="py-2 px-2 text-right">{row.item.quantity}</td>
-                        <td className="py-2 px-2 text-right text-black/55 dark:text-white/60">{row.alreadyConvertedQty}</td>
+                        <td className="py-2 px-2 text-right text-[var(--muted)]">{row.alreadyConvertedQty}</td>
                         <td className="py-2 px-2 text-right font-semibold text-blue-600 dark:text-blue-400">{row.remainingQty}</td>
                         <td className="py-2 px-3">
                           <input
@@ -1678,7 +1678,7 @@ export const TradingSalesView: React.FC = () => {
                                 [row.item.id]: Math.max(0, parseFloat(e.target.value) || 0),
                               }))
                             }
-                            className="w-full h-8 rounded-[var(--r-check,6px)] bg-[#F5F1EC] dark:bg-[#292624] px-2 text-right tabular-nums text-black dark:text-white"
+                            className="w-full h-8 rounded-[var(--r-check,6px)] bg-[var(--panel)] px-2 text-right tabular-nums text-[var(--ink)]"
                           />
                         </td>
                       </tr>
@@ -1707,10 +1707,10 @@ export const TradingSalesView: React.FC = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">Nouvelle Tournée de Livraison</h2>
-            <button type="button" onClick={() => setNewRoundOpen(false)} className="p-1 text-black/55 dark:text-white/55 cursor-pointer">
+            <h2 className="t-card font-semibold text-[var(--ink)]">Nouvelle Tournée de Livraison</h2>
+            <button type="button" onClick={() => setNewRoundOpen(false)} className="p-1 text-[var(--muted)] cursor-pointer">
               <X size={18} />
             </button>
           </div>
@@ -1756,7 +1756,7 @@ export const TradingSalesView: React.FC = () => {
               </div>
               <div className="space-y-2 max-h-56 overflow-y-auto">
                 {roundDraftStops.map((stop, idx) => (
-                  <div key={stop.id} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[#F5F1EC]/70 dark:bg-[#22201E] rounded-lg">
+                  <div key={stop.id} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] rounded-lg">
                     <div className="col-span-6">
                       <LabelSelect
                         label="Client"
@@ -1820,21 +1820,21 @@ export const TradingSalesView: React.FC = () => {
         scrimClassName="bg-black/60"
       >
         {reconcilingRound && (
-          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 Rapprochement Tournée · {reconcilingRound.roundNumber}
               </h2>
-              <button type="button" onClick={() => setReconcilingRound(null)} className="p-1 text-black/55 dark:text-white/55 cursor-pointer">
+              <button type="button" onClick={() => setReconcilingRound(null)} className="p-1 text-[var(--muted)] cursor-pointer">
                 <X size={18} />
               </button>
             </div>
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {reconcileStops.map((stop, idx) => (
-                <div key={stop.id} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[#F5F1EC]/70 dark:bg-[#22201E] rounded-lg t-cap">
+                <div key={stop.id} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] rounded-lg t-cap">
                   <div className="col-span-4">
-                    <span className="block font-semibold text-black dark:text-white">{stop.clientName}</span>
-                    <span className="tabular-nums text-black/55 dark:text-white/60">
+                    <span className="block font-semibold text-[var(--ink)]">{stop.clientName}</span>
+                    <span className="tabular-nums text-[var(--muted)]">
                       Attendu: {formatMoney(stop.expectedAmountDzd)}
                     </span>
                   </div>
@@ -1874,17 +1874,17 @@ export const TradingSalesView: React.FC = () => {
             {(() => {
               const summary = reconcileDeliveryRoundStops(reconcileStops);
               return (
-                <div data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-3 gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap tabular-nums">
+                <div data-sq="ctl-sm" data-sq-border="none" className="grid grid-cols-3 gap-3 p-3 bg-[var(--panel)] t-cap tabular-nums">
                   <div>
-                    <span className="text-black/55 dark:text-white/60 block">Total Attendu</span>
+                    <span className="text-[var(--muted)] block">Total Attendu</span>
                     <span className="font-semibold">{formatMoney(summary.totalExpectedDzd)}</span>
                   </div>
                   <div>
-                    <span className="text-black/55 dark:text-white/60 block">Total Encaissé</span>
+                    <span className="text-[var(--muted)] block">Total Encaissé</span>
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(summary.totalCollectedDzd)}</span>
                   </div>
                   <div>
-                    <span className="text-black/55 dark:text-white/60 block">Écart</span>
+                    <span className="text-[var(--muted)] block">Écart</span>
                     <span className={`font-semibold ${summary.varianceDzd < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                       {formatMoney(summary.varianceDzd)}
                     </span>

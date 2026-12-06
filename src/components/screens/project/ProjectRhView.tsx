@@ -85,7 +85,7 @@ const getTalentStatusBadge = (
       label: isAr ? 'نشط' : 'Actif',
       variant: 'active',
       pillClass:
-        'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+        'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
     };
   }
   if (status === 'paused') {
@@ -93,7 +93,7 @@ const getTalentStatusBadge = (
       label: isAr ? 'موقوف مؤقتاً' : 'En pause',
       variant: 'warning',
       pillClass:
-        'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+        'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
     };
   }
   if (status === 'blacklisted') {
@@ -101,14 +101,14 @@ const getTalentStatusBadge = (
       label: isAr ? 'محظور' : 'Bloqué',
       variant: 'blocked',
       pillClass:
-        'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+        'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
     };
   }
   return {
     label: isAr ? 'قيد المراجعة' : 'En révision',
     variant: 'info',
     pillClass:
-      'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+      'bg-[var(--info-bg)] text-[var(--info-fg)]',
   };
 };
 
@@ -584,16 +584,16 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825]"
+                className="w-10 h-10 rounded-full object-cover shrink-0 bg-[var(--chip)]"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <div className="w-10 h-10 rounded-full shrink-0 bg-[var(--chip)] flex items-center justify-center font-semibold t-small text-[var(--brand-text)]">
                 {talent.fullName.slice(0, 2).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate">{talent.fullName}</div>
-              <span className="t-cap text-black/55 dark:text-white/55 truncate block">
+              <div className="font-semibold text-[var(--ink)] truncate">{talent.fullName}</div>
+              <span className="t-cap text-[var(--muted)] truncate block">
                 {talent.phone}
               </span>
             </div>
@@ -607,8 +607,8 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         minWidth: '140px',
         renderCell: (talent) => (
           <div>
-            <div className="font-semibold text-black dark:text-white">{talent.wilayaName}</div>
-            <span className="t-cap text-black/55 dark:text-white/55">{talent.commune}</span>
+            <div className="font-semibold text-[var(--ink)]">{talent.wilayaName}</div>
+            <span className="t-cap text-[var(--muted)]">{talent.commune}</span>
           </div>
         ),
       },
@@ -618,9 +618,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         width: '1.8*',
         minWidth: '140px',
         renderCell: (talent) => (
-          <div className="tabular-nums font-semibold text-black/70 dark:text-white/75">
+          <div className="tabular-nums font-semibold text-[var(--atr-ink-2)]">
             <div>{talent.ccpNumber}</div>
-            <span className="t-cap text-black/55 dark:text-white/55">Clé: {talent.ccpKey}</span>
+            <span className="t-cap text-[var(--muted)]">Clé: {talent.ccpKey}</span>
           </div>
         ),
       },
@@ -636,7 +636,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
               <Star className="w-3.5 h-3.5 fill-amber-400" />
               <span>{talent.consolidatedScore}</span>
             </div>
-            <span className="t-cap text-black/55 dark:text-white/55 block font-normal">
+            <span className="t-cap text-[var(--muted)] block font-normal">
               {talent.completedMissionsCount} missions
             </span>
           </div>
@@ -650,7 +650,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         renderCell: (talent) => (
           <div className="space-y-0.5">
             {talent.hasDriverLicense && (
-              <span className="inline-block px-2 py-1 rounded-[var(--r-check,6px)] bg-[#F3EDE7] dark:bg-[#2B2825] t-small font-semibold text-black/70 dark:text-white/75 mr-1">
+              <span className="inline-block px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] t-small font-semibold text-[var(--atr-ink-2)] mr-1">
                 Permis B
               </span>
             )}
@@ -996,33 +996,33 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
-                      className="w-24 h-24 rounded-full object-cover shadow-md mb-4 bg-[#F3EDE7] dark:bg-[#2B2825]"
+                      className="w-24 h-24 rounded-full object-cover shadow-md mb-4 bg-[var(--chip)]"
                     />
                   ) : (
-                    <div className="w-24 h-24 rounded-full shadow-md mb-4 bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center font-semibold t-dialog text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <div className="w-24 h-24 rounded-full shadow-md mb-4 bg-[var(--chip)] flex items-center justify-center font-semibold t-dialog text-[var(--brand-text)]">
                       {talent.fullName.slice(0, 2).toUpperCase()}
                     </div>
                   )}
-                  <h3 className="t-card font-semibold text-black dark:text-white truncate max-w-[210px] mb-1">
+                  <h3 className="t-card font-semibold text-[var(--ink)] truncate max-w-[210px] mb-1">
                     {talent.fullName}
                   </h3>
-                  <span className="inline-flex items-center px-3 py-1 rounded-full t-small font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75 mb-2 truncate max-w-[200px]">
+                  <span className="inline-flex items-center px-3 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)] mb-2 truncate max-w-[200px]">
                     {talent.wilayaName} ({talent.commune})
                   </span>
                   <div className="flex items-center gap-1 font-semibold text-amber-500 tabular-nums t-label mb-3">
                     <Star className="w-4 h-4 fill-amber-400" />
                     <span>{talent.consolidatedScore}</span>
-                    <span className="t-cap text-black/55 dark:text-white/55 font-normal ml-1">
+                    <span className="t-cap text-[var(--muted)] font-normal ml-1">
                       · {talent.completedMissionsCount} missions
                     </span>
                   </div>
                   <div className="w-full pt-3 border-t border-[var(--atr-divider)] t-cap space-y-2 text-center">
-                    <div className="tabular-nums text-black/70 dark:text-white/75 t-cap">
+                    <div className="tabular-nums text-[var(--atr-ink-2)] t-cap">
                       CCP: {talent.ccpNumber} (Clé: {talent.ccpKey})
                     </div>
                     <div className="flex items-center justify-center gap-2 pt-1">
                       {talent.hasDriverLicense && (
-                        <span className="px-2 py-1 rounded-[var(--r-check,6px)] bg-[#F3EDE7] dark:bg-[#2B2825] t-small font-semibold text-black/70 dark:text-white/75">
+                        <span className="px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] t-small font-semibold text-[var(--atr-ink-2)]">
                           Permis B
                         </span>
                       )}
@@ -1062,7 +1062,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-white dark:bg-[#22201E] space-y-6"
+              className="p-6 bg-[var(--card)] space-y-6"
             >
               {selectedTalent ? (
                 <div className="space-y-6">
@@ -1071,7 +1071,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       <div
                         data-sq="card"
                         data-sq-border="none"
-                        className="w-16 h-16 shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+                        className="w-16 h-16 shrink-0 bg-[var(--chip)] overflow-hidden"
                       >
                         {selectedTalent.portraitPhotoUrl ? (
                           <img
@@ -1085,29 +1085,29 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center font-semibold t-card text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                          <div className="w-full h-full flex items-center justify-center font-semibold t-card text-[var(--brand-text)]">
                             {selectedTalent.fullName.slice(0, 2).toUpperCase()}
                           </div>
                         )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <h2 className="t-dialog font-semibold text-black dark:text-white">
+                          <h2 className="t-dialog font-semibold text-[var(--ink)]">
                             {selectedTalent.fullName}
                           </h2>
                           {selectedTalent.isHrVerified && (
-                            <span className="px-2 py-1 rounded-full bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] t-small font-semibold flex items-center gap-1">
+                            <span className="px-2 py-1 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small font-semibold flex items-center gap-1">
                               <CheckCircle className="w-3 h-3" /> Vérifié par RH
                             </span>
                           )}
                         </div>
-                        <p className="t-cap text-black/55 dark:text-white/55 mt-0.5">
+                        <p className="t-cap text-[var(--muted)] mt-0.5">
                           {selectedTalent.age} ans · Wilaya de {selectedTalent.wilayaName} ({selectedTalent.commune}) · {selectedTalent.phone}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <span className="t-cap text-black/55 dark:text-white/55 block">
+                      <span className="t-cap text-[var(--muted)] block">
                         {t('pm_rh_col_consolidated_score')}
                       </span>
                       <div className="flex items-center gap-2 t-dialog font-semibold tabular-nums text-amber-500 justify-end">
@@ -1120,13 +1120,13 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#191716] space-y-2"
+                      className="p-4 bg-[var(--pod)] space-y-2"
                     >
-                      <h3 className="t-small font-semibold text-black dark:text-white tracking-wide flex items-center gap-2">
-                        <Users className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                      <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
+                        <Users className="w-4 h-4 text-[var(--brand-text)]" />
                         {t('pm_rh_pillar1_title')}
                       </h3>
-                      <div className="t-cap space-y-1 text-black/70 dark:text-white/75">
+                      <div className="t-cap space-y-1 text-[var(--atr-ink-2)]">
                         <p>
                           <strong>{t('pm_rh_pillar1_roles')}</strong>{' '}
                           {selectedTalent.desiredRoles.join(', ')}
@@ -1145,13 +1145,13 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#191716] space-y-2"
+                      className="p-4 bg-[var(--pod)] space-y-2"
                     >
-                      <h3 className="t-small font-semibold text-black dark:text-white tracking-wide flex items-center gap-2">
+                      <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
                         <CreditCard className="w-4 h-4 text-emerald-600" />
                         {t('pm_rh_pillar2_title')}
                       </h3>
-                      <div className="t-cap space-y-1 tabular-nums text-black dark:text-white">
+                      <div className="t-cap space-y-1 tabular-nums text-[var(--ink)]">
                         <p>
                           <strong>{t('pm_rh_pillar2_ccp')}</strong> {selectedTalent.ccpNumber}
                         </p>
@@ -1166,9 +1166,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#191716] space-y-2"
+                      className="p-4 bg-[var(--pod)] space-y-2"
                     >
-                      <h3 className="t-small font-semibold text-black dark:text-white tracking-wide flex items-center gap-2">
+                      <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
                         <FileText className="w-4 h-4 text-blue-600" />
                         {t('pm_rh_pillar3_title')}
                       </h3>
@@ -1176,7 +1176,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                         <div
                           data-sq="ctl-sm"
                           data-sq-border="none"
-                          className="flex items-center justify-between p-2 bg-white dark:bg-[#2B2825]"
+                          className="flex items-center justify-between p-2 bg-[var(--card)]"
                         >
                           <span>{t('pm_rh_doc_cni')}</span>
                           <span className="text-emerald-600 font-semibold t-small">
@@ -1186,7 +1186,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                         <div
                           data-sq="ctl-sm"
                           data-sq-border="none"
-                          className="flex items-center justify-between p-2 bg-white dark:bg-[#2B2825]"
+                          className="flex items-center justify-between p-2 bg-[var(--card)]"
                         >
                           <span>{t('pm_rh_doc_license')}</span>
                           <span className="text-emerald-600 font-semibold t-small">
@@ -1198,13 +1198,13 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#191716] space-y-2"
+                      className="p-4 bg-[var(--pod)] space-y-2"
                     >
-                      <h3 className="t-small font-semibold text-black dark:text-white tracking-wide flex items-center gap-2">
+                      <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
                         <Star className="w-4 h-4 text-amber-500" />
                         {t('pm_rh_pillar4_title')}
                       </h3>
-                      <div className="t-cap text-black/70 dark:text-white/75 space-y-1">
+                      <div className="t-cap text-[var(--atr-ink-2)] space-y-1">
                         <p>
                           <strong>{t('pm_rh_history_completed')}</strong>{' '}
                           {selectedTalent.completedMissionsCount}
@@ -1226,7 +1226,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       onClick={() => setActiveTab('talents')}
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors cursor-pointer"
+                      className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                     >
                       {t('pm_rh_btn_back_pool')}
                     </button>
@@ -1256,14 +1256,14 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-white dark:bg-[#22201E] space-y-6"
+              className="p-6 bg-[var(--card)] space-y-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tracking-wide">
+                  <span className="t-small font-semibold text-[var(--brand-text)] tracking-wide">
                     {isAr ? 'تسجيل سريع بالوكالة' : isEn ? 'Agency Express Intake' : 'Saisie Express Agence'}
                   </span>
-                  <h2 className="t-dialog font-semibold text-black dark:text-white mt-1">
+                  <h2 className="t-dialog font-semibold text-[var(--ink)] mt-1">
                     {isAr
                       ? 'تسجيل مباشر لمرشح حاضر بالوكالة'
                       : isEn
@@ -1360,7 +1360,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <span className="t-small font-semibold text-black dark:text-white block">
+                    <span className="t-small font-semibold text-[var(--ink)] block">
                       {isAr ? 'الأدوار المطلوبة' : isEn ? 'Desired Roles' : 'Rôles souhaités'}
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -1374,8 +1374,8 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                             data-sq="ctl-sm"
                             className={`px-3 py-1.5 t-cap font-semibold transition-colors cursor-pointer ${
                               active
-                                ? 'bg-[#d4522f] text-white'
-                                : 'bg-[#F5F1EC] dark:bg-[#22201E] text-black/70 dark:text-white/75'
+                                ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                                : 'bg-[var(--panel)] text-[var(--atr-ink-2)]'
                             }`}
                           >
                             {roleOpt.label}
@@ -1388,9 +1388,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-2"
+                      className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2"
                     >
-                      <span className="t-small font-semibold text-black dark:text-white">
+                      <span className="t-small font-semibold text-[var(--ink)]">
                         {isAr ? 'رخصة سياقة' : isEn ? 'Driver License (B)' : 'Permis B'}
                       </span>
                       <LiveSwitch
@@ -1402,9 +1402,9 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between gap-2"
+                      className="p-3 bg-[var(--panel)] flex items-center justify-between gap-2"
                     >
-                      <span className="t-small font-semibold text-black dark:text-white">
+                      <span className="t-small font-semibold text-[var(--ink)]">
                         {isAr ? 'يمتلك مركبة' : isEn ? 'Vehicle Owner' : 'Véhiculé'}
                       </span>
                       <LiveSwitch

@@ -490,8 +490,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         sortable: true,
         renderCell: (l) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block truncate">{l.propertyTitle}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="font-semibold t-small text-[var(--ink)] block truncate">{l.propertyTitle}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               Bail du {l.startDate} au {l.endDate}
             </span>
           </div>
@@ -503,8 +503,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         width: '1.8*',
         renderCell: (l) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block truncate">{l.tenantName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">{l.tenantPhone}</span>
+            <span className="font-semibold text-[var(--ink)] block truncate">{l.tenantName}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">{l.tenantPhone}</span>
           </div>
         ),
       },
@@ -516,8 +516,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         renderCell: (l) => {
           const b = resolveRecordBranch(l, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -528,7 +528,7 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         header: isAr ? 'مبلغ الإيجار' : 'Loyer Quittancé',
         width: '1.5*',
         sortable: true,
-        renderCell: (l) => <span className="tabular-nums t-small font-semibold text-black dark:text-white">{formatMoney(l.monthlyRentDzd, language)}</span>,
+        renderCell: (l) => <span className="tabular-nums t-small font-semibold text-[var(--ink)]">{formatMoney(l.monthlyRentDzd, language)}</span>,
       },
       {
         key: 'commission',
@@ -854,8 +854,8 @@ export const RealEstateFinanceView: React.FC<any> = () => {
         }
         statusClassName={
           selectedLease && settledBailleurIds.includes(selectedLease.id)
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'quittance', label: isAr ? 'الوصل والرسوم' : 'Quittance' },
@@ -973,15 +973,15 @@ export const RealEstateFinanceView: React.FC<any> = () => {
       <ScreenPod>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="t-pod font-semibold text-black dark:text-white">
+            <h3 className="t-pod font-semibold text-[var(--ink)]">
               {isAr ? 'دفتر حسابات الملاك (التحويلات والخصومات)' : isEn ? 'Owner Ledger Entries' : 'Grand Livre Bailleurs (Reversements & Débits Travaux)'}
             </h3>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">{ownerLedger.length}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">{ownerLedger.length}</span>
           </div>
           {ownerLedger.length > 0 && (
-            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+            <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
               <table className="w-full text-left rtl:text-right t-cap">
-                <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                   <tr>
                     <th className="py-2 px-3">{isAr ? 'المرجع' : 'Réf'}</th>
                     <th className="py-2 px-3">{isAr ? 'المالك' : 'Bailleur'}</th>
@@ -993,10 +993,10 @@ export const RealEstateFinanceView: React.FC<any> = () => {
                 <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                   {ownerLedger.slice(0, 10).map((entry) => (
                     <tr key={entry.id}>
-                      <td className="py-2 px-3 font-semibold text-black dark:text-white">{entry.reference}</td>
-                      <td className="py-2 px-3 text-black/80 dark:text-white/80">{entry.ownerName}</td>
+                      <td className="py-2 px-3 font-semibold text-[var(--ink)]">{entry.reference}</td>
+                      <td className="py-2 px-3 text-[var(--ink)]">{entry.ownerName}</td>
                       <td className="py-2 px-3">{entry.entryType}</td>
-                      <td className="py-2 px-3 text-black/60 dark:text-white/60">{entry.entryDate}</td>
+                      <td className="py-2 px-3 text-[var(--muted)]">{entry.entryDate}</td>
                       <td className={`py-2 px-3 text-right font-semibold ${entry.entryType === 'MaintenanceDebit' ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
                         {entry.entryType === 'MaintenanceDebit' ? '-' : ''}
                         {formatMoney(entry.amountDzd, language)}

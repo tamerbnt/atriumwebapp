@@ -158,15 +158,15 @@ export const VenueHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">{it.renterName}</span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">{it.unitName} · {it.kindLabel}</span>
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">{it.renterName}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.unitName} · {it.kindLabel}</span>
           </div>
         ),
       },
       {
         key: 'detail',
         header: l3('التفاصيل', 'Objet / Règlement', 'Details'),
-        renderCell: (it) => <span className="t-small text-black/75 dark:text-white/80 truncate block">{it.detailText}</span>,
+        renderCell: (it) => <span className="t-small text-[var(--atr-ink-2)] truncate block">{it.detailText}</span>,
       },
       {
         key: 'amount',
@@ -174,8 +174,8 @@ export const VenueHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="tabular-nums">
-            <span className="t-label font-semibold text-black dark:text-white block">{formatMoney(it.amount, it.currency)}</span>
-            <span className="t-cap text-black/60 dark:text-white/60 block">{new Date(it.dateStr).toLocaleDateString()}</span>
+            <span className="t-label font-semibold text-[var(--ink)] block">{formatMoney(it.amount, it.currency)}</span>
+            <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
         ),
       },

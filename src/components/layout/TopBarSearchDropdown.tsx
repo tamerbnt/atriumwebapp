@@ -304,10 +304,10 @@ const TopBarSearchDropdownBody = React.forwardRef<
           left: `${coords.left}px`,
           width: `${coords.width}px`,
           zIndex: 'var(--atr-z-popover, 10050)' as unknown as number,
-          background: 'var(--atr-pop, var(--atr-card, #ffffff))',
+          background: 'var(--atr-pop, var(--atr-card))',
           boxShadow: 'var(--atr-shadow-pop)',
           borderRadius: 'var(--r-table, 20px)',
-          ['--sq-stroke' as string]: 'var(--sq-stroke-pop, rgba(23, 19, 15, 0.08))',
+          ['--sq-stroke' as string]: 'var(--sq-stroke-pop)',
         }}
         className="flex flex-col max-h-[min(72vh,480px)] overflow-hidden text-[var(--ink)] border border-[var(--atr-line)]"
         onMouseDown={(e) => {
@@ -394,9 +394,9 @@ const TopBarSearchDropdownBody = React.forwardRef<
                                 <span
                                   className={`shrink-0 text-[10px] font-medium px-[5px] py-[1px] rounded-[5px] tabular-nums ${
                                     match.doc.tone === 'amber'
-                                      ? 'bg-amber-500/14 text-amber-700 dark:text-amber-300'
+                                      ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
                                       : match.doc.tone === 'blue'
-                                      ? 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                                      ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
                                       : match.doc.tone === 'brand'
                                       ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
                                       : 'bg-[var(--chip)] text-[var(--muted)]'

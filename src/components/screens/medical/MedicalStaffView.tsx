@@ -21,10 +21,10 @@ export const MedicalStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.medicalSpecialty && (
                 <>
@@ -62,7 +62,7 @@ export const MedicalStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -102,7 +102,7 @@ export const MedicalStaffView: React.FC = () => {
       header: isAr ? 'رقم عمادة الأطباء' : isEn ? 'Medical Order No.' : 'N° Ordre des Médecins',
       accessorKey: 'orderRegistrationNumber',
       cell: (member) => (
-        <span className="t-cap tabular-nums text-black/70 dark:text-white/75">
+        <span className="t-cap tabular-nums text-[var(--atr-ink-2)]">
           {member.orderRegistrationNumber || (isAr ? 'قيد التسجيل' : 'En cours')}
         </span>
       ),
@@ -119,7 +119,7 @@ export const MedicalStaffView: React.FC = () => {
               <span>{isAr ? 'معتمد' : 'Agréé CNAS'}</span>
             </span>
           ) : (
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-cap text-[var(--muted)]">
               {isAr ? 'غير مصرح' : 'Non prescripteur'}
             </span>
           )}
@@ -131,7 +131,7 @@ export const MedicalStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

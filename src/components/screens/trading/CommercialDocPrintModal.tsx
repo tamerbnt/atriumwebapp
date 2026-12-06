@@ -207,7 +207,7 @@ export const CommercialDocPrintModal: React.FC<CommercialDocPrintModalProps> = (
 <span className="t-label font-semibold text-black">{docTitleFr}</span>
 <span className="t-small font-semibold text-black/75 font-sans">{docTitleAr}</span>
 </div>
-<div className="t-card font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] mb-3">
+<div className="t-card font-semibold tabular-nums text-[var(--brand-text)] mb-3">
 {"N° "}
 {doc.docNumber}
 </div>
@@ -384,7 +384,7 @@ Régime forfaitaire (IFU) — TVA non applicable (0 %).
 </div>
 <div data-sq="card" data-sq-border="solid" className="[--sq-stroke:rgba(23,19,15,0.14)] p-4 h-32 flex flex-col justify-between">
 <span className="font-semibold text-black t-small">{resolvedTemplate.signatureRightLabel || "Pour la Société — Direction Commerciale & Facturation"}</span>
-{doc.includeStampSignature && resolvedTemplate.showStamp !== false && /* @__PURE__ */ <div data-sq="ctl-sm" data-sq-border="dashed" data-sq-stroke-w="2" className="w-24 h-12 [--sq-stroke:rgba(212,82,47,0.6)] flex items-center justify-center t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold rotate-[-3deg] ml-auto">Cachet & Signé</div>}
+{doc.includeStampSignature && resolvedTemplate.showStamp !== false && /* @__PURE__ */ <div data-sq="ctl-sm" data-sq-border="dashed" data-sq-stroke-w="2" className="w-24 h-12 [--sq-stroke:rgba(212,82,47,0.6)] flex items-center justify-center t-small text-[var(--brand-text)] font-semibold rotate-[-3deg] ml-auto">Cachet & Signé</div>}
 </div>
 </div>
 )}

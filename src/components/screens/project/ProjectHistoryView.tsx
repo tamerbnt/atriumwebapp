@@ -192,8 +192,8 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">{it.title}</span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">{it.kindLabel} · {it.code}</span>
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">{it.title}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.kindLabel} · {it.code}</span>
           </div>
         ),
       },
@@ -202,8 +202,8 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         header: l3('العميل / المسؤول', 'Client / Responsable', 'Client / Owner'),
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-small font-medium text-black dark:text-white truncate block">{it.actorOrClient}</span>
-            <span className="t-cap text-black/60 dark:text-white/60 truncate block">{it.subtitle}</span>
+            <span className="t-small font-medium text-[var(--ink)] truncate block">{it.actorOrClient}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.subtitle}</span>
           </div>
         ),
       },
@@ -213,10 +213,10 @@ export const ProjectHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="tabular-nums">
-            <span className="t-label font-semibold text-black dark:text-white block">
+            <span className="t-label font-semibold text-[var(--ink)] block">
               {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
             </span>
-            <span className="t-cap text-black/60 dark:text-white/60 block">
+            <span className="t-cap text-[var(--muted)] block">
               {new Date(it.dateStr).toLocaleDateString()}
             </span>
           </div>

@@ -274,14 +274,14 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (payout) => (
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-[#F3EDE7] dark:bg-[#262422] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[var(--pod)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
               {payout.staffName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <span className="t-label font-semibold text-black dark:text-white truncate block">
+              <span className="t-label font-semibold text-[var(--ink)] truncate block">
                 {payout.staffName}
               </span>
-              <span className="t-cap tabular-nums text-black/62 dark:text-white/65 block">
+              <span className="t-cap tabular-nums text-[var(--muted)] block">
                 {payout.periodStart} → {payout.periodEnd}
               </span>
             </div>
@@ -294,10 +294,10 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (payout) => (
           <div className="tabular-nums">
-            <span className="t-small font-semibold text-black dark:text-white block">
+            <span className="t-small font-semibold text-[var(--ink)] block">
               {payout.totalServicesCount} soins ({payout.commissionRate}%)
             </span>
-            <span className="t-cap tabular-nums text-black/62 dark:text-white/65 block">
+            <span className="t-cap tabular-nums text-[var(--muted)] block">
               CA: {formatMoney(payout.totalServiceRevenue)}
             </span>
           </div>
@@ -336,10 +336,10 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (payout) => (
           <div className="tabular-nums">
-            <span className="tabular-nums t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+            <span className="tabular-nums t-label font-semibold text-[var(--brand-text)] block">
               {formatMoney(payout.totalPayout)}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65 block">
+            <span className="t-cap text-[var(--muted)] block">
               {payout.paymentMethod ? `Via ${payout.paymentMethod}` : 'À régler'}
             </span>
           </div>
@@ -350,7 +350,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         sortable: true,
         renderCell: (payout) => (
-          <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+          <span className="t-small font-medium text-[var(--ink)] truncate block">
             {resolveRecordBranch(payout, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -439,7 +439,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             {
               id: 'approve',
               label: 'Valider',
-              icon: <Check className="w-3.5 h-3.5 text-[#096b40]" />,
+              icon: <Check className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Approved'),
             },
           ]
@@ -448,7 +448,7 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
             {
               id: 'pay',
               label: 'Régler',
-              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[#096b40]" />,
+              icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
               onClick: () => updateStylistPayoutStatus(payout.id, 'Paid', 'BaridiMob'),
             },
           ]
@@ -557,48 +557,48 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
           data-testid="salon-finance-depth-strip"
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
         >
-          <div className="p-4 rounded-xl bg-[#FAF7F4] dark:bg-[#1E1C1A] border border-[var(--atr-divider)]">
-            <div className="flex items-center justify-between text-black/62 dark:text-white/65 mb-1">
+          <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
+            <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'العربون المحجوز' : isEn ? 'Held Deposits' : 'Acomptes Détenus'}</span>
               <Wallet size={15} />
             </div>
-            <p className="t-card font-semibold tabular-nums text-black dark:text-white">
+            <p className="t-card font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(salonDeepFinance.heldDepositsDzd)}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-[#FAF7F4] dark:bg-[#1E1C1A] border border-[var(--atr-divider)]">
-            <div className="flex items-center justify-between text-black/62 dark:text-white/65 mb-1">
+          <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
+            <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'عربون ملغى / مصادَر' : isEn ? 'Forfeited / Refunded' : 'Acomptes Retenus / Remb.'}</span>
               <Wallet size={15} />
             </div>
-            <p className="t-card font-semibold tabular-nums text-black dark:text-white">
+            <p className="t-card font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(salonDeepFinance.forfeitedDepositsDzd)}
             </p>
-            <p className="t-cap tabular-nums text-black/55 dark:text-white/55">
+            <p className="t-cap tabular-nums text-[var(--muted)]">
               {isEn ? 'Refunded' : 'Remb.'}: {formatMoney(salonDeepFinance.refundedDepositsDzd)}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-[#FAF7F4] dark:bg-[#1E1C1A] border border-[var(--atr-divider)]">
-            <div className="flex items-center justify-between text-black/62 dark:text-white/65 mb-1">
+          <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
+            <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'إيراد الباقات المسبقة' : isEn ? 'Prepaid Packages' : 'Forfaits Prépayés'}</span>
               <Package size={15} />
             </div>
-            <p className="t-card font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+            <p className="t-card font-semibold tabular-nums text-[var(--brand-text)]">
               {formatMoney(salonDeepFinance.prepaidPackagesRevenueDzd)}
             </p>
-            <p className="t-cap tabular-nums text-black/55 dark:text-white/55">
+            <p className="t-cap tabular-nums text-[var(--muted)]">
               {salonDeepFinance.activePackagesCount} {isEn ? 'active' : 'actifs'}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-[#FAF7F4] dark:bg-[#1E1C1A] border border-[var(--atr-divider)]">
-            <div className="flex items-center justify-between text-black/62 dark:text-white/65 mb-1">
+          <div className="p-4 rounded-xl bg-[var(--panel)] border border-[var(--atr-divider)]">
+            <div className="flex items-center justify-between text-[var(--muted)] mb-1">
               <span className="t-cap font-semibold">{isAr ? 'رصيد بطاقات الهدايا' : isEn ? 'Gift Card Liability' : 'Encours Cartes Cadeaux'}</span>
               <Gift size={15} />
             </div>
             <p className="t-card font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(salonDeepFinance.giftCardLiabilityDzd)}
             </p>
-            <p className="t-cap tabular-nums text-black/55 dark:text-white/55">
+            <p className="t-cap tabular-nums text-[var(--muted)]">
               {salonDeepFinance.activeGiftCardsCount} {isEn ? 'active' : 'actives'}
             </p>
           </div>
@@ -765,10 +765,10 @@ export const AppointmentFinanceView: React.FC = React.memo(() => {
         statusLabel={inspectingPayout ? localizeStatus(inspectingPayout.status, language) : undefined}
         statusClassName={
           inspectingPayout?.status === 'Paid'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : inspectingPayout?.status === 'Approved'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'العمولة' : isEn ? 'Overview' : 'Bordereau Net' },

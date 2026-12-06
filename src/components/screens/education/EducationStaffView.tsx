@@ -22,10 +22,10 @@ export const EducationStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/70 dark:text-white/75 truncate">
+            <div className="t-cap text-[var(--atr-ink-2)] truncate">
               {member.role}
             </div>
           </div>
@@ -57,7 +57,7 @@ export const EducationStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -97,7 +97,7 @@ export const EducationStaffView: React.FC = () => {
       header: isAr ? 'طبيعة التعاقد' : isEn ? 'Contract / Status' : 'Régime Enseignement',
       accessorKey: 'contractType',
       cell: (member) => (
-        <span className="t-small font-medium text-black dark:text-white">
+        <span className="t-small font-medium text-[var(--ink)]">
           {member.contractType === 'cdi'
             ? isAr
               ? 'دائم (CDI)'
@@ -119,7 +119,7 @@ export const EducationStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),
@@ -129,7 +129,7 @@ export const EducationStaffView: React.FC = () => {
       header: isAr ? 'بطاقة الأستاذ' : isEn ? 'Faculty Badge' : 'Carte Enseignant',
       accessorKey: 'badgeToken',
       cell: (member) => (
-        <span className="tabular-nums t-cap text-black/70 dark:text-white">
+        <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
           {member.badgeToken || '—'}
         </span>
       ),

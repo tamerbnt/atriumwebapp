@@ -297,10 +297,10 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
   if (mode === 'packages') {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] space-y-4">
+        <div data-sq="card" className="p-4 bg-[var(--card)] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[var(--atr-divider)]">
-            <Package size={16} className="text-[var(--brand-text,#BF431F)]" />
-            <h3 className="t-label font-semibold text-black dark:text-white">
+            <Package size={16} className="text-[var(--brand-text)]" />
+            <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'الباقات المدفوعة مسبقاً' : isEn ? 'Prepaid Treatment Packages' : 'Forfaits & Cures Prépayées'}
             </h3>
           </div>
@@ -395,17 +395,17 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
               packages.map((pkg) => (
                 <div
                   key={pkg.id}
-                  className="p-3 rounded-xl bg-[#FBF8F5] dark:bg-[#1A1816] flex items-center justify-between gap-2"
+                  className="p-3 rounded-xl bg-[var(--panel)] flex items-center justify-between gap-2"
                 >
                   <div>
-                    <p className="t-small font-semibold text-black dark:text-white">{pkg.packageName}</p>
-                    <p className="t-cap text-black/65 dark:text-white/65">
+                    <p className="t-small font-semibold text-[var(--ink)]">{pkg.packageName}</p>
+                    <p className="t-cap text-[var(--muted)]">
                       {pkg.clientName} · {pkg.remainingSessions}/{pkg.totalSessions}{' '}
                       {isEn ? 'sessions left' : 'séances restantes'}
                     </p>
                   </div>
                   <div className="text-right tabular-nums">
-                    <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] block">
+                    <span className="t-small font-semibold text-[var(--brand-text)] block">
                       {formatMoney(centimesToDzd(pkg.priceCentimes))}
                     </span>
                     <span className="t-cap uppercase font-semibold text-emerald-700 dark:text-emerald-400">
@@ -418,10 +418,10 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
           </div>
         </div>
 
-        <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] space-y-4">
+        <div data-sq="card" className="p-4 bg-[var(--card)] space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-[var(--atr-divider)]">
-            <Gift size={16} className="text-[var(--brand-text,#BF431F)]" />
-            <h3 className="t-label font-semibold text-black dark:text-white">
+            <Gift size={16} className="text-[var(--brand-text)]" />
+            <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'بطاقات الهدايا والقسائم' : isEn ? 'Gift Cards & Vouchers' : 'Cartes Cadeaux Salon'}
             </h3>
           </div>
@@ -488,13 +488,13 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
               giftCards.map((gc) => (
                 <div
                   key={gc.id}
-                  className="p-3 rounded-xl bg-[#FBF8F5] dark:bg-[#1A1816] flex items-center justify-between gap-2"
+                  className="p-3 rounded-xl bg-[var(--panel)] flex items-center justify-between gap-2"
                 >
                   <div>
-                    <p className="t-small font-semibold tabular-nums text-black dark:text-white">
+                    <p className="t-small font-semibold tabular-nums text-[var(--ink)]">
                       {gc.code} · {gc.recipientName}
                     </p>
-                    <p className="t-cap tabular-nums text-black/65 dark:text-white/65">
+                    <p className="t-cap tabular-nums text-[var(--muted)]">
                       {isEn ? 'Balance:' : 'Solde :'} {formatMoney(centimesToDzd(gc.remainingCentimes))} /{' '}
                       {formatMoney(centimesToDzd(gc.initialCentimes))}
                     </p>
@@ -528,11 +528,11 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
       <form
         onSubmit={handleSaveConsent}
         data-sq="card"
-        className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+        className="p-4 bg-[var(--card)] space-y-3"
       >
         <div className="flex items-center gap-2 pb-2 border-b border-[var(--atr-divider)]">
-          <FileCheck2 size={16} className="text-[var(--brand-text,#BF431F)]" />
-          <h3 className="t-label font-semibold text-black dark:text-white">
+          <FileCheck2 size={16} className="text-[var(--brand-text)]" />
+          <h3 className="t-label font-semibold text-[var(--ink)]">
             {isAr ? 'موافقة التجميل بالليزر والوشم' : isEn ? 'Tattoo, Laser & Chemical Consent' : 'Consentement Tatouage, Laser & Protocole'}
           </h3>
         </div>
@@ -598,12 +598,12 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
           />
         )}
 
-        <div className="p-3 rounded-xl bg-[#FBF8F5] dark:bg-[#1A1816] space-y-2">
-          <p className="t-cap font-semibold uppercase tracking-wide text-black/60 dark:text-white/60">
+        <div className="p-3 rounded-xl bg-[var(--panel)] space-y-2">
+          <p className="t-cap font-semibold uppercase tracking-wide text-[var(--muted)]">
             {isAr ? 'الفحص الطبي والاحتياطات' : isEn ? 'Medical Screening Checklist' : 'Questionnaire médical'}
           </p>
           {CONSENT_CHECKLIST_QUESTIONS.map((q) => (
-            <label key={q.key} className="flex items-start gap-2 t-small text-black dark:text-white cursor-pointer">
+            <label key={q.key} className="flex items-start gap-2 t-small text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={Boolean(checklist[q.key])}
@@ -632,13 +632,13 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="t-small font-medium text-black dark:text-white">
+            <label className="t-small font-medium text-[var(--ink)]">
               {isAr ? 'التوقيع الإلكتروني' : isEn ? 'Client Signature Pad' : 'Signature électronique'}
             </label>
             <button
               type="button"
               onClick={handleClearCanvas}
-              className="inline-flex items-center gap-1 t-cap text-black/65 dark:text-white/65 hover:text-black cursor-pointer"
+              className="inline-flex items-center gap-1 t-cap text-[var(--muted)] hover:text-black cursor-pointer"
             >
               <Eraser size={12} /> {isEn ? 'Clear' : 'Effacer'}
             </button>
@@ -667,7 +667,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F1EC] dark:bg-[#2B2825] t-cap font-medium cursor-pointer hover:bg-[#EAE3DB]">
+          <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--chip)] t-cap font-medium cursor-pointer hover:bg-[#EAE3DB]">
             <Upload size={13} />
             <span>{beforePhotoPath ? 'Avant ✓' : isEn ? 'Before Photo' : 'Photo Avant'}</span>
             <input
@@ -677,7 +677,7 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
               onChange={(e) => void handlePhotoUpload('before', e.target.files?.[0] || null)}
             />
           </label>
-          <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F1EC] dark:bg-[#2B2825] t-cap font-medium cursor-pointer hover:bg-[#EAE3DB]">
+          <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--chip)] t-cap font-medium cursor-pointer hover:bg-[#EAE3DB]">
             <Upload size={13} />
             <span>{afterPhotoPath ? 'Après ✓' : isEn ? 'After Photo' : 'Photo Après'}</span>
             <input
@@ -694,8 +694,8 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
         </Button>
       </form>
 
-      <div data-sq="card" className="p-4 bg-white dark:bg-[#22201E] space-y-3">
-        <h3 className="t-label font-semibold text-black dark:text-white pb-2 border-b border-[var(--atr-divider)]">
+      <div data-sq="card" className="p-4 bg-[var(--card)] space-y-3">
+        <h3 className="t-label font-semibold text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
           {isAr ? 'سجل الموافقات الموقعة' : isEn ? `Signed Consent Archive (${consentForms.length})` : `Archives Consentements (${consentForms.length})`}
         </h3>
         {consentForms.length === 0 ? (
@@ -710,13 +710,13 @@ export const SalonPackagesConsentPanel: React.FC<SalonPackagesConsentPanelProps>
             {consentForms.map((form) => (
               <div
                 key={form.id}
-                className="p-3 rounded-xl bg-[#FBF8F5] dark:bg-[#1A1816] flex flex-wrap items-center justify-between gap-2"
+                className="p-3 rounded-xl bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2"
               >
                 <div>
-                  <p className="t-small font-semibold text-black dark:text-white">
+                  <p className="t-small font-semibold text-[var(--ink)]">
                     {form.clientName} · {form.serviceName}
                   </p>
-                  <p className="t-cap text-black/65 dark:text-white/65">
+                  <p className="t-cap text-[var(--muted)]">
                     {form.protocolType.toUpperCase()} · {form.signedAt.slice(0, 10)}
                     {form.beforePhotoPath ? ' · Avant' : ''}
                     {form.afterPhotoPath ? ' · Après' : ''}

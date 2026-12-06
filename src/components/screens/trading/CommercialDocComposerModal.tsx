@@ -478,18 +478,18 @@ export const CommercialDocComposerModal: React.FC<CommercialDocComposerModalProp
 			scrimClassName="bg-black/60"
 			ariaLabel={isEditDisplay ? t("trading_composer_edit_title") : t("trading_composer_title")}
 		>
-			<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
-<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[#F5F1EC]/70 dark:bg-[#22201E] shrink-0">
+			<div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+<div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
 <div className="flex items-center gap-3">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><FileText size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText size={20} /></div>
 <div>
 <div className="flex items-center gap-2">
-<h2 className="t-pod font-semibold text-black dark:text-white">{isEditDisplay ? t("trading_composer_edit_title") : t("trading_composer_title")}</h2>
-<span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small tabular-nums font-medium bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{generatedDocNumber}</span>
+<h2 className="t-pod font-semibold text-[var(--ink)]">{isEditDisplay ? t("trading_composer_edit_title") : t("trading_composer_title")}</h2>
+<span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small tabular-nums font-medium bg-[var(--pri)]/15 text-[var(--brand-text)]">{generatedDocNumber}</span>
 </div>
 </div>
 </div>
-<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors"><X size={20} /></button>
+<button onClick={onClose} data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"><X size={20} /></button>
 </div>
 <div className="p-6 overflow-y-auto space-y-6 flex-1 t-body">
 <FiscalDateWarningBanner dateIso={date} />
@@ -526,7 +526,7 @@ options={[
 />
 </div>
 {docType === "avoir" && (
-<div data-sq="ctl" data-sq-border="solid" className="p-3 bg-[#F5F1EC]/70 dark:bg-[#22201E] space-y-2">
+<div data-sq="ctl" data-sq-border="solid" className="p-3 bg-[var(--panel)] space-y-2">
 <LabelSelect
 label={t("trading_composer_parent_invoice", "Facture d'origine rattachée (Avoir)")}
 value={linkedDocId}
@@ -555,28 +555,28 @@ options={[
 />
 </div>
 )}
-<div data-sq="card" data-sq-border="none" className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-[#F5F1EC]/70 dark:bg-[#22201E]">
+<div data-sq="card" data-sq-border="none" className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-[var(--panel)]">
 <div className="md:col-span-1">
 <LabelSelect label={t("trading_composer_client_label")} value={clientId} onChange={handleClientChange} options={b2bClients.map((c) => ({
 											value: c.id,
 											label: `${c.companyName} ${c.city ? `(${c.city})` : ""}`
 										}))} />
-{selectedClient && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="none" className="mt-2 p-2.5 bg-white dark:bg-[#22201E] t-cap space-y-1 text-black/55 dark:text-white/55">
+{selectedClient && /* @__PURE__ */ <div data-sq="ctl" data-sq-border="none" className="mt-2 p-2.5 bg-[var(--card)] t-cap space-y-1 text-[var(--muted)]">
 <div className="flex justify-between">
 <span>NIF (15 chiffres):</span>
-<span className="tabular-nums text-black/70 dark:text-white/75">{selectedClient.nif || "Non renseigné"}</span>
+<span className="tabular-nums text-[var(--atr-ink-2)]">{selectedClient.nif || "Non renseigné"}</span>
 </div>
 <div className="flex justify-between">
 <span>Registre Comm. (RC):</span>
-<span className="tabular-nums text-black/70 dark:text-white/75">{selectedClient.rc || "Non renseigné"}</span>
+<span className="tabular-nums text-[var(--atr-ink-2)]">{selectedClient.rc || "Non renseigné"}</span>
 </div>
 <div className="flex justify-between">
 <span>Grille Tarifaire:</span>
-<span className="font-medium text-black/75 dark:text-white/80 uppercase">{selectedClient.priceTier || "standard"}</span>
+<span className="font-medium text-[var(--atr-ink-2)] uppercase">{selectedClient.priceTier || "standard"}</span>
 </div>
 <div className="flex justify-between">
 <span>Encours / Crédit:</span>
-<span className="tabular-nums text-black/70 dark:text-white/75">
+<span className="tabular-nums text-[var(--atr-ink-2)]">
 {formatMoney(selectedClient.outstandingBalance || 0)}
 {" / "}
 {formatMoney(selectedClient.creditLimit || 0)}
@@ -589,8 +589,8 @@ options={[
 										value: w.id,
 										label: `${w.code} — ${w.name}`
 									}))} />
-<div className="mt-2 t-cap text-black/55 dark:text-white/55 flex items-center gap-2">
-<Building2 size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+<div className="mt-2 t-cap text-[var(--muted)] flex items-center gap-2">
+<Building2 size={13} className="text-[var(--brand-text)]" />
 <span>
 {selectedDepot?.address}
 {", "}
@@ -660,20 +660,20 @@ options={[
 </div>
 <div>
 <div className="flex items-center justify-between mb-2">
-<h3 className="t-small font-semibold text-black/70 dark:text-white/75">
+<h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
 {t("trading_composer_items_services")}
 {" ("}
 {items.length}
 )
 </h3>
-<button type="button" onClick={addItemRow} data-sq="ctl-sm" data-sq-border="none" className="inline-flex items-center gap-2 px-3 py-1 t-small font-medium bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:bg-[#d4522f]/20 transition-colors">
+<button type="button" onClick={addItemRow} data-sq="ctl-sm" data-sq-border="none" className="inline-flex items-center gap-2 px-3 py-1 t-small font-medium bg-[var(--pri)]/10 text-[var(--brand-text)] hover:bg-[var(--pri)]/20 transition-colors">
 <Plus size={14} />
 <span>{t("trading_composer_add_line")}</span>
 </button>
 </div>
-<div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+<div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
 <table className="w-full text-left t-cap">
-<thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+<thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
 <tr>
 <th className="py-2 px-3 w-[260px]">Article / Service</th>
 <th className="py-2 px-2 w-[80px]">Unité</th>
@@ -686,7 +686,7 @@ options={[
 </tr>
 </thead>
 <tbody className="divide-y divide-[var(--atr-divider)]">
-{items.map((item: any, idx: number) => /* @__PURE__ */ <tr key={item.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
+{items.map((item: any, idx: number) => /* @__PURE__ */ <tr key={item.id} className="hover:bg-[var(--hover)]">
 <td className="p-2 space-y-1.5">
 <LiveSelect
 size="sm"
@@ -708,7 +708,7 @@ onChange={(val) => handleItemChange(idx, "description", val)}
 height={40}
 />
 {tierMetaByRow[idx]?.listName && (
-<div className="t-cap text-[#BF431F] dark:text-[#FF8F63] font-medium">
+<div className="t-cap text-[var(--brand-text)] font-medium">
 Tarif {tierMetaByRow[idx].tier} · {tierMetaByRow[idx].listName}
 </div>
 )}
@@ -737,10 +737,10 @@ options={[
 />
 </td>
 <td className="p-2 align-top">
-<input type="number" min="0.01" step="any" aria-label="Quantité" value={item.quantity} onChange={(e) => handleItemChange(idx, "quantity", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] focus:bg-[var(--lbi-bg-focus,#FFFFFF)] dark:focus:bg-[var(--lbi-bg-focus,#2E2B28)] px-2 py-1 text-end tabular-nums text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30 transition-colors" />
+<input type="number" min="0.01" step="any" aria-label="Quantité" value={item.quantity} onChange={(e) => handleItemChange(idx, "quantity", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,var(--panel))] focus:bg-[var(--lbi-bg-focus,var(--card))] px-2 py-1 text-end tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30 transition-colors" />
 </td>
 <td className="p-2 align-top">
-<input type="number" min="0" step="any" aria-label="P.U. HT" value={item.unitPriceHt} onChange={(e) => handleItemChange(idx, "unitPriceHt", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] focus:bg-[var(--lbi-bg-focus,#FFFFFF)] dark:focus:bg-[var(--lbi-bg-focus,#2E2B28)] px-2 py-1 text-end tabular-nums text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30 transition-colors" />
+<input type="number" min="0" step="any" aria-label="P.U. HT" value={item.unitPriceHt} onChange={(e) => handleItemChange(idx, "unitPriceHt", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,var(--panel))] focus:bg-[var(--lbi-bg-focus,var(--card))] px-2 py-1 text-end tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30 transition-colors" />
 </td>
 <td className="p-2 align-top">
 <LiveSelect
@@ -758,38 +758,38 @@ options={[
 />
 </td>
 <td className="p-2 align-top">
-<input type="number" min="0" max="100" aria-label="Remise %" value={item.discountPercent || 0} onChange={(e) => handleItemChange(idx, "discountPercent", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)] focus:bg-[var(--lbi-bg-focus,#FFFFFF)] dark:focus:bg-[var(--lbi-bg-focus,#2E2B28)] px-2 py-1 text-end tabular-nums text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#d4522f]/30 transition-colors" />
+<input type="number" min="0" max="100" aria-label="Remise %" value={item.discountPercent || 0} onChange={(e) => handleItemChange(idx, "discountPercent", parseFloat(e.target.value) || 0)} className="w-full h-8 t-cap rounded-[var(--r-check,6px)] border-0 bg-[var(--lbi-bg,var(--panel))] focus:bg-[var(--lbi-bg-focus,var(--card))] px-2 py-1 text-end tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/30 transition-colors" />
 </td>
-<td className="p-2 text-end tabular-nums font-semibold text-black dark:text-white align-top pt-3">{formatMoney(item.totalHt)}</td>
+<td className="p-2 text-end tabular-nums font-semibold text-[var(--ink)] align-top pt-3">{formatMoney(item.totalHt)}</td>
 <td className="p-2 text-center align-top pt-2.5">
-<button type="button" onClick={() => removeItemRow(idx)} disabled={items.length <= 1} className="p-1 text-black/55 dark:text-white/55 hover:text-rose-600 disabled:opacity-30 disabled:hover:text-black/55 dark:disabled:hover:text-white/55 transition-colors"><Trash2 size={14} /></button>
+<button type="button" onClick={() => removeItemRow(idx)} disabled={items.length <= 1} className="p-1 text-[var(--muted)] hover:text-rose-600 disabled:opacity-30 disabled:hover:text-black/55 dark:disabled:hover:text-white/55 transition-colors"><Trash2 size={14} /></button>
 </td>
 </tr>)}
 </tbody>
 </table>
 </div>
 </div>
-<div data-sq="card" data-sq-border="none" className="overflow-hidden bg-[#F5F1EC]/70 dark:bg-[#22201E]">
-<button type="button" onClick={() => setShowAdvancedOptions(!showAdvancedOptions)} className="w-full px-4 py-3 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75 hover:bg-[#EAE1D8]/70 dark:hover:bg-[#282523] transition-colors cursor-pointer">
+<div data-sq="card" data-sq-border="none" className="overflow-hidden bg-[var(--panel)]">
+<button type="button" onClick={() => setShowAdvancedOptions(!showAdvancedOptions)} className="w-full px-4 py-3 bg-[var(--panel)] flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer">
 <div className="flex items-center gap-2">
 <span>{t("trading_composer_advanced_accordion")}</span>
-{(generalDiscountPercent > 0 || guaranteeRetentionPercent > 0 || isCashFiscalStampEnabled) && /* @__PURE__ */ <span className="px-2 py-1 rounded-full t-cap bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">{t("trading_composer_options_active")}</span>}
+{(generalDiscountPercent > 0 || guaranteeRetentionPercent > 0 || isCashFiscalStampEnabled) && /* @__PURE__ */ <span className="px-2 py-1 rounded-full t-cap bg-[var(--pri)]/15 text-[var(--brand-text)] tabular-nums">{t("trading_composer_options_active")}</span>}
 </div>
 {showAdvancedOptions ? /* @__PURE__ */ <ChevronUp size={16} /> : /* @__PURE__ */ <ChevronDown size={16} />}
 </button>
-{showAdvancedOptions && /* @__PURE__ */ <div className="p-4 bg-white/80 dark:bg-[#22201E] space-y-4 border-t border-[var(--atr-divider)]">
+{showAdvancedOptions && /* @__PURE__ */ <div className="p-4 bg-[var(--card)] space-y-4 border-t border-[var(--atr-divider)]">
 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 <div>
 <LabelInput type="number" label={t("trading_composer_general_discount")} value={generalDiscountPercent} min={0} max={100} step={0.5} onChange={(val) => setGeneralDiscountPercent(parseFloat(val) || 0)} />
-<p className="t-cap text-black/55 dark:text-white/55 mt-1">S'applique après les remises à la ligne.</p>
+<p className="t-cap text-[var(--muted)] mt-1">S'applique après les remises à la ligne.</p>
 </div>
 <div>
 <LabelInput type="number" label={t("trading_composer_guarantee_retention")} value={guaranteeRetentionPercent} min={0} max={20} step={1} onChange={(val) => setGuaranteeRetentionPercent(parseFloat(val) || 0)} />
-<p className="t-cap text-black/55 dark:text-white/55 mt-1">Usuellement 5% ou 10% pour les marchés et chantiers.</p>
+<p className="t-cap text-[var(--muted)] mt-1">Usuellement 5% ou 10% pour les marchés et chantiers.</p>
 </div>
 <div className="flex flex-col justify-end">
-<div data-sq="ctl-sm" data-sq-border="none" className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]">
-<span className="t-small font-medium text-black/70 dark:text-white/75">{t("trading_composer_fiscal_stamp")}</span>
+<div data-sq="ctl-sm" data-sq-border="none" className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]">
+<span className="t-small font-medium text-[var(--atr-ink-2)]">{t("trading_composer_fiscal_stamp")}</span>
 <LiveSwitch checked={isCashFiscalStampEnabled} onCheckedChange={setIsCashFiscalStampEnabled} aria-label={t("trading_composer_fiscal_stamp")} />
 </div>
 </div>
@@ -799,19 +799,19 @@ options={[
 <LabelInput label={t("trading_composer_notes_bottom")} placeholder="Ex: Marchandise vendue agréée, aucun retour après 48h..." value={notesBottom} onChange={setNotesBottom} />
 </div>
 <div className="pt-1 flex items-center justify-between gap-3">
-<span className="t-cap text-black/70 dark:text-white/75">{t("trading_composer_include_stamp")}</span>
+<span className="t-cap text-[var(--atr-ink-2)]">{t("trading_composer_include_stamp")}</span>
 <LiveSwitch checked={includeStampSignature} onCheckedChange={setIncludeStampSignature} aria-label={t("trading_composer_include_stamp")} />
 </div>
 </div>}
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC]/80 dark:bg-[#22201E] space-y-2">
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2">
 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 t-cap tabular-nums">
 <div>
-<span className="text-black/55 dark:text-white/55 block t-cap">{t("trading_composer_total_raw_ht")}</span>
-<span className="text-black dark:text-white font-semibold t-label">{formatMoney(calculations.totalHtRaw)}</span>
+<span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_raw_ht")}</span>
+<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtRaw)}</span>
 </div>
 {generalDiscountPercent > 0 && /* @__PURE__ */ <div>
-<span className="text-black/55 dark:text-white/55 block t-cap">
+<span className="text-[var(--muted)] block t-cap">
 {t("trading_composer_general_discount")}
 {" ("}
 {generalDiscountPercent}
@@ -823,22 +823,22 @@ options={[
 </span>
 </div>}
 <div>
-<span className="text-black/55 dark:text-white/55 block t-cap">{t("trading_composer_total_final_ht")}</span>
-<span className="text-black dark:text-white font-semibold t-label">{formatMoney(calculations.totalHtFinal)}</span>
+<span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_final_ht")}</span>
+<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalHtFinal)}</span>
 </div>
 <div>
-<span className="text-black/55 dark:text-white/55 block t-cap">{t("trading_composer_total_tva")}</span>
-<span className="text-black dark:text-white font-semibold t-label">{formatMoney(calculations.totalTva)}</span>
+<span className="text-[var(--muted)] block t-cap">{t("trading_composer_total_tva")}</span>
+<span className="text-[var(--ink)] font-semibold t-label">{formatMoney(calculations.totalTva)}</span>
 </div>
 {calculations.timbreFiscal > 0 && /* @__PURE__ */ <div>
-<span className="text-black/55 dark:text-white/55 block t-cap">{t("trading_composer_fiscal_stamp")}</span>
+<span className="text-[var(--muted)] block t-cap">{t("trading_composer_fiscal_stamp")}</span>
 <span className="text-amber-600 font-semibold t-label">
 +
 {formatMoney(calculations.timbreFiscal)}
 </span>
 </div>}
 {calculations.guaranteeRetentionAmount > 0 && /* @__PURE__ */ <div>
-<span className="text-black/55 dark:text-white/55 block t-cap">
+<span className="text-[var(--muted)] block t-cap">
 {t("trading_composer_guarantee_retention")}
 {" ("}
 {guaranteeRetentionPercent}
@@ -849,9 +849,9 @@ options={[
 {formatMoney(calculations.guaranteeRetentionAmount)}
 </span>
 </div>}
-<div data-sq="ctl-sm" data-sq-border="none" className="col-span-2 sm:col-span-1 p-2 bg-[#d4522f]/10 sm:ml-auto w-full text-right">
-<span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block t-small font-semibold">{t("trading_composer_net_to_pay")}</span>
-<span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-card tabular-nums">{formatMoney(calculations.netToPay)}</span>
+<div data-sq="ctl-sm" data-sq-border="none" className="col-span-2 sm:col-span-1 p-2 bg-[var(--pri)]/10 sm:ml-auto w-full text-right">
+<span className="text-[var(--brand-text)] block t-small font-semibold">{t("trading_composer_net_to_pay")}</span>
+<span className="text-[var(--brand-text)] font-semibold t-card tabular-nums">{formatMoney(calculations.netToPay)}</span>
 </div>
 </div>
 </div>
@@ -891,7 +891,7 @@ onChange={setOverrideReason}
 </div>
 )}
 </div>
-<div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[#F5F1EC]/70 dark:bg-[#22201E] shrink-0">
+<div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
 <AtriumButton type="button" variant="ghost" onClick={onClose}>{t("trading_composer_btn_cancel")}</AtriumButton>
 <div className="flex items-center gap-2">
 <AtriumButton type="button" variant="secondary" onClick={() => handleSubmit("Draft")}>{t("trading_composer_save_draft")}</AtriumButton>

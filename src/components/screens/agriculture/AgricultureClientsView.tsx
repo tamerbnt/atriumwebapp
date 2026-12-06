@@ -69,7 +69,7 @@ export const AgricultureClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'weighbridge_summary',
         label: 'Pesées Pont',
-        icon: <Scale className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <Scale className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const matched = safeTickets.filter(
@@ -140,7 +140,7 @@ export const AgricultureClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2">
+                <div className="t-small text-[var(--muted)] py-2">
                   Aucun bon de pesée associé. Lots filière actifs : {safeBatches.length}.
                 </div>
               )}

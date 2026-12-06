@@ -131,11 +131,11 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 			ariaLabel={isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 		>
 			{manifest && (
-				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[95vh] flex flex-col print:p-0 print:shadow-none print:max-h-none print-format-a4">
+				<div data-sq="panel" data-sq-border="solid" dir={isAr ? 'rtl' : 'ltr'} className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[95vh] flex flex-col print:p-0 print:shadow-none print:max-h-none print-format-a4">
 					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 shrink-0 print:hidden">
 						<div className="flex items-center gap-2">
-							<ShieldCheck size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-							<h3 className="font-semibold t-label text-black dark:text-white">
+							<ShieldCheck size={20} className="text-[var(--brand-text)]" />
+							<h3 className="font-semibold t-label text-[var(--ink)]">
 								{isAr ? 'بيان الشحن القانوني (المرسوم التنفيذي 05-468)' : isEn ? 'Road Waybill (Decree 05-468)' : 'Lettre de Voiture Routière (Décret 05-468)'}
 							</h3>
 						</div>
@@ -144,7 +144,7 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 							<AtriumButton variant="secondary" size="xs" onClick={handleDownloadSvg} icon={<FileCode2 size={13} />}>SVG</AtriumButton>
 							<AtriumButton variant="secondary" size="xs" onClick={() => setShareOpen(true)} icon={<Share2 size={13} />}>{isAr ? 'مشاركة' : isEn ? 'Share' : 'Partager'}</AtriumButton>
 							<AtriumButton variant="primary" size="sm" onClick={handlePrint} icon={<Printer size={14} />}>{isAr ? 'طباعة الوثيقة' : isEn ? 'Print A4' : 'Imprimer'}</AtriumButton>
-							<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X size={18} /></button>
+							<button type="button" aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'} onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X size={18} /></button>
 						</div>
 					</div>
 					<div className="printable-document overflow-y-auto flex-1 p-6 bg-white text-black border border-black/[0.14] rounded-[var(--r-card,16px)] space-y-6 font-sans t-cap print:border-0 print:p-4">
@@ -250,7 +250,7 @@ export const TransportManifestPrintModal: React.FC<TransportManifestPrintModalPr
 											{isAr ? `طرود بريد سريع (${manifest.totalShipmentsCount} طرد)` : isEn ? `E-commerce & Courier Parcels (${manifest.totalShipmentsCount})` : `Colis E-commerce & Messagerie (${manifest.totalShipmentsCount} colis)`}
 										</td>
 										<td className="p-2 tabular-nums">{manifest.bagIds && manifest.bagIds.length > 0 ? manifest.bagIds.join(', ') : '—'}</td>
-										<td className="p-2 tabular-nums font-semibold text-[var(--brand-text,#BF431F)]">{manifest.sealNumbers && manifest.sealNumbers.length > 0 ? manifest.sealNumbers.join(', ') : '—'}</td>
+										<td className="p-2 tabular-nums font-semibold text-[var(--brand-text)]">{manifest.sealNumbers && manifest.sealNumbers.length > 0 ? manifest.sealNumbers.join(', ') : '—'}</td>
 										<td className="p-2 text-end tabular-nums">
 											{manifest.totalGrossWeightKg ?? 0}
 											{' kg'}

@@ -899,16 +899,16 @@ export const ContractorSitesView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               <HardHat size={16} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-2">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 {p.projectCode}
-                {pinnedIds.has(p.id) && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+                {pinnedIds.has(p.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 {p.startDate ? `ODS: ${p.startDate}` : 'BTP'}
               </div>
             </div>
@@ -922,11 +922,11 @@ export const ContractorSitesView: React.FC = () => {
         sortable: true,
         renderCell: (p) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white line-clamp-1">
+            <div className="font-semibold t-small text-[var(--ink)] line-clamp-1">
               {p.projectName}
             </div>
-            <div className="t-cap text-black/70 dark:text-white/75 flex items-center gap-1 truncate">
-              <Building size={11} className="text-black/55 dark:text-white/55 shrink-0" />
+            <div className="t-cap text-[var(--atr-ink-2)] flex items-center gap-1 truncate">
+              <Building size={11} className="text-[var(--muted)] shrink-0" />
               <span className="truncate">{p.clientName}</span>
             </div>
           </div>
@@ -940,8 +940,8 @@ export const ContractorSitesView: React.FC = () => {
         renderCell: (p) => {
           const b = resolveRecordBranch(p, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -955,16 +955,16 @@ export const ContractorSitesView: React.FC = () => {
         renderCell: (p) => (
           <div className="space-y-1 w-full max-w-[130px]">
             <div className="flex items-center justify-between t-cap">
-              <span className="tabular-nums font-semibold text-black dark:text-white">
+              <span className="tabular-nums font-semibold text-[var(--ink)]">
                 {p.progressPercent}%
               </span>
-              <span className="t-cap text-black/55 dark:text-white/55">
+              <span className="t-cap text-[var(--muted)]">
                 {p.targetEndDate}
               </span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-neutral-100 dark:bg-[#2B2825] overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
               <div
-                className="h-full bg-[#d4522f] rounded-full transition-all duration-300"
+                className="h-full bg-[var(--pri)] rounded-full transition-all duration-300"
                 style={{ width: `${p.progressPercent}%` }}
               />
             </div>
@@ -978,7 +978,7 @@ export const ContractorSitesView: React.FC = () => {
         sortable: true,
         renderCell: (p) => (
           <div>
-            <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+            <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
               {formatMoney(p.contractAmountDzd, language)}
             </div>
             <div className="t-cap text-emerald-600 dark:text-emerald-400">
@@ -1154,12 +1154,12 @@ export const ContractorSitesView: React.FC = () => {
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Briefcase size={18} className="text-[var(--brand-text,#BF431F)]" />
-                <h2 className="t-label font-semibold text-black dark:text-white">
+                <Briefcase size={18} className="text-[var(--brand-text)]" />
+                <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'مناقصات المشاريع ودراسة الأسعار' : 'Appels d’Offres, Études de Prix & Avenants'}
                 </h2>
               </div>
-              <span className="t-cap text-black/60 dark:text-white/60">
+              <span className="t-cap text-[var(--muted)]">
                 {tenders.length} AO · {avenants.length} Avenants
               </span>
             </div>
@@ -1176,14 +1176,14 @@ export const ContractorSitesView: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">
+                <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
                   {isAr ? 'ملفات المناقصات' : 'Portefeuille Appels d’Offres'}
                 </h3>
                 {tenders.map((td) => (
-                  <div key={td.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                  <div key={td.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-semibold t-small text-black dark:text-white truncate">{td.tenderNumber} · {td.title}</div>
-                      <div className="t-cap text-black/60 dark:text-white/60 truncate">{td.clientAuthority} · Caution soum. {formatMoney(td.bidBondDzd, language)}</div>
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">{td.tenderNumber} · {td.title}</div>
+                      <div className="t-cap text-[var(--muted)] truncate">{td.clientAuthority} · Caution soum. {formatMoney(td.bidBondDzd, language)}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="tabular-nums font-semibold t-small">{formatMoney(td.bidAmountDzd, language)}</span>
@@ -1197,7 +1197,7 @@ export const ContractorSitesView: React.FC = () => {
                 ))}
               </div>
               <div className="space-y-2">
-                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">
+                <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
                   {isAr ? 'الملاحق التعاقدية' : 'Avenants Marchés (Décret 15-247)'}
                 </h3>
                 <form onSubmit={handleCreateAvenant} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
@@ -1208,10 +1208,10 @@ export const ContractorSitesView: React.FC = () => {
                   </Button>
                 </form>
                 {avenants.map((av) => (
-                  <div key={av.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                  <div key={av.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-semibold t-small text-black dark:text-white truncate">{av.avenantNumber} · {av.title}</div>
-                      <div className="t-cap text-black/60 dark:text-white/60">+{av.timeExtensionDays}j · {av.status}</div>
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">{av.avenantNumber} · {av.title}</div>
+                      <div className="t-cap text-[var(--muted)]">+{av.timeExtensionDays}j · {av.status}</div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="tabular-nums font-semibold t-small text-emerald-700 dark:text-emerald-400">+{formatMoney(av.amountDeltaDzd, language)}</span>
@@ -1234,8 +1234,8 @@ export const ContractorSitesView: React.FC = () => {
           <div className="p-4 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <ShieldAlert size={18} className="text-[var(--brand-text,#BF431F)]" />
-                <h2 className="t-label font-semibold text-black dark:text-white">
+                <ShieldAlert size={18} className="text-[var(--brand-text)]" />
+                <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'الكفالات البنكية ومراحل التخطيط' : 'Cautions Bancaires & Jalons Planning'}
                 </h2>
               </div>
@@ -1266,12 +1266,12 @@ export const ContractorSitesView: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <h3 className="t-small font-semibold text-black/75 dark:text-white/80">{isAr ? 'الكفالات البنكية' : 'Cautions Actives & Mainlevées'}</h3>
+                <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'الكفالات البنكية' : 'Cautions Actives & Mainlevées'}</h3>
                 {bankGuarantees.map((bg) => (
-                  <div key={bg.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                  <div key={bg.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                     <div>
-                      <div className="font-semibold t-small text-black dark:text-white">{bg.guaranteeNumber} · {bg.bankName}</div>
-                      <div className="t-cap text-black/60 dark:text-white/60">{bg.guaranteeType} · Éch: {bg.expiryDate} · {bg.status}</div>
+                      <div className="font-semibold t-small text-[var(--ink)]">{bg.guaranteeNumber} · {bg.bankName}</div>
+                      <div className="t-cap text-[var(--muted)]">{bg.guaranteeType} · Éch: {bg.expiryDate} · {bg.status}</div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="tabular-nums font-semibold t-small">{formatMoney(bg.amountDzd, language)}</span>
@@ -1286,16 +1286,16 @@ export const ContractorSitesView: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="t-small font-semibold text-black/75 dark:text-white/80">{isAr ? 'مراحل الإنجاز' : 'Planning Gantt & Jalons Critiques'}</h3>
+                  <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">{isAr ? 'مراحل الإنجاز' : 'Planning Gantt & Jalons Critiques'}</h3>
                   <Button size={32} tone="soft" onClick={handleCreatePlanningMilestone} leading={<Plus size={12} />}>
                     {isAr ? 'مرحلة +' : 'Jalon +'}
                   </Button>
                 </div>
                 {planningTasks.map((pt) => (
-                  <div key={pt.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                  <div key={pt.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-semibold t-small text-black dark:text-white truncate">{pt.lotCode} · {pt.taskName}</div>
-                      <div className="t-cap text-black/60 dark:text-white/60">{pt.startDate} → {pt.endDate} · {pt.progressPercent}%</div>
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">{pt.lotCode} · {pt.taskName}</div>
+                      <div className="t-cap text-[var(--muted)]">{pt.startDate} → {pt.endDate} · {pt.progressPercent}%</div>
                     </div>
                     {pt.progressPercent < 100 && (
                       <Button size={32} tone="soft" onClick={() => updatePlanningTaskProgress(pt.id, Math.min(100, pt.progressPercent + 25))}>
@@ -1315,8 +1315,8 @@ export const ContractorSitesView: React.FC = () => {
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Wrench size={18} className="text-[var(--brand-text,#BF431F)]" />
-                <h2 className="t-label font-semibold text-black dark:text-white">
+                <Wrench size={18} className="text-[var(--brand-text)]" />
+                <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'وضع التدخل السريع (كهرباء / سباكة)' : 'Mode Léger Électricité / Plomberie — Devis & Interventions Sans BOQ'}
                 </h2>
               </div>
@@ -1342,10 +1342,10 @@ export const ContractorSitesView: React.FC = () => {
             </form>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {quickQuotes.map((qq) => (
-                <div key={qq.id} data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-3">
+                <div key={qq.id} data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="font-semibold t-small text-black dark:text-white truncate">{qq.quoteNumber} · {qq.clientName}</div>
-                    <div className="t-cap text-black/60 dark:text-white/60 truncate">{qq.tradeDomain} · {qq.interventionSummary} · {qq.scheduledDate}</div>
+                    <div className="font-semibold t-small text-[var(--ink)] truncate">{qq.quoteNumber} · {qq.clientName}</div>
+                    <div className="t-cap text-[var(--muted)] truncate">{qq.tradeDomain} · {qq.interventionSummary} · {qq.scheduledDate}</div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="tabular-nums font-semibold t-small">{formatMoney(qq.totalTtcDzd, language)}</span>
@@ -1556,10 +1556,10 @@ export const ContractorSitesView: React.FC = () => {
         }
         statusClassName={
           activeProject?.status === 'DefinitiveHandover'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeProject?.status === 'ProvisionalHandover'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'dossier', label: isAr ? 'المشروع' : 'Dossier & Consignes' },

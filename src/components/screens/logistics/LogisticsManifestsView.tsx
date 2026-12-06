@@ -449,7 +449,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
       {
         id: 'delete',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => handleDelete(m),
       },
     ],
@@ -563,16 +563,16 @@ export const LogisticsManifestsView: React.FC<any> = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               <Truck size={16} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-2">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 {m.manifestNumber}
-                {pinnedIds.has(m.id) && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+                {pinnedIds.has(m.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55">{m.dispatchDate}</div>
+              <div className="t-cap text-[var(--muted)]">{m.dispatchDate}</div>
             </div>
           </div>
         ),
@@ -584,10 +584,10 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {m.driverName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+            <div className="t-cap text-[var(--muted)] tabular-nums truncate">
               {m.vehiclePlate} ({m.driverPhone})
             </div>
           </div>
@@ -599,8 +599,8 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         width: '2.0*',
         sortable: true,
         renderCell: (m) => (
-          <div className="flex items-center gap-1 t-cap text-black/70 dark:text-white/75 min-w-0">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] min-w-0">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">{m.zoneWilaya || 'Alger'}</span>
           </div>
         ),
@@ -612,7 +612,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => {
           const b = resolveRecordBranch(m, branchesById, currentBranch, language);
-          return <span className="t-cap text-black/75 dark:text-white/75 truncate">{b.name}</span>;
+          return <span className="t-cap text-[var(--atr-ink-2)] truncate">{b.name}</span>;
         },
       },
       {
@@ -621,7 +621,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         width: '1.1*',
         sortable: true,
         renderCell: (m) => (
-          <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {m.totalShipmentsCount} colis
           </div>
         ),
@@ -632,7 +632,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (m) => (
-          <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(m.totalCodExpectedDzd)}
           </div>
         ),
@@ -941,8 +941,8 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         }
         statusClassName={
           activeManifest?.status === 'Completed'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'manifest', label: isAr ? 'المسار' : 'Tournée' },
@@ -987,14 +987,14 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                       {routePlan.stops.map((stop) => (
                         <div
                           key={stop.shipmentId}
-                          className="p-2.5 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#191716] flex items-center justify-between gap-2 t-cap"
+                          className="p-2.5 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] flex items-center justify-between gap-2 t-cap"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#d4522f] text-white text-[11px] font-semibold shrink-0">
+                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--pri)] text-[var(--on-pri)] text-[11px] font-semibold shrink-0">
                                 {stop.stopIndex}
                               </span>
-                              <span className="font-semibold text-black dark:text-white truncate">
+                              <span className="font-semibold text-[var(--ink)] truncate">
                                 {stop.trackingCode}
                               </span>
                               {stop.deliveryMode === 'StopDesk' && (
@@ -1003,11 +1003,11 @@ export const LogisticsManifestsView: React.FC<any> = () => {
                                 </span>
                               )}
                             </div>
-                            <div className="text-black/60 dark:text-white/60 truncate mt-0.5">
+                            <div className="text-[var(--muted)] truncate mt-0.5">
                               {stop.wilayaLabel} · {stop.commune}
                             </div>
                           </div>
-                          <span className="tabular-nums font-semibold text-black dark:text-white shrink-0">
+                          <span className="tabular-nums font-semibold text-[var(--ink)] shrink-0">
                             {formatMoney(stop.codAmountDzd, language)}
                           </span>
                         </div>
@@ -1148,18 +1148,18 @@ export const LogisticsManifestsView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
                 <Truck size={20} />
               </div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {manifestToEdit
                   ? isAr ? 'تعديل ورقة الطريق' : 'Modifier le Manifeste'
                   : isAr ? 'إنشاء ورقة طريق جديدة' : 'Nouvelle Feuille de Route'}
@@ -1169,7 +1169,7 @@ export const LogisticsManifestsView: React.FC<any> = () => {
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>

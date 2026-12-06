@@ -548,8 +548,8 @@ export const AgricultureWholesaleView: React.FC = () => {
         sortable: true,
         renderCell: (t) => (
           <div className="flex items-center gap-2 tabular-nums font-semibold t-small">
-            {pinnedIds.has(t.id) && <Pin size={11} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
-            <span className="bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] px-2 py-1 rounded-[var(--r-check,6px)] border border-[#d4522f]/20">
+            {pinnedIds.has(t.id) && <Pin size={11} className="text-[var(--brand-text)] shrink-0" />}
+            <span className="bg-[var(--pri)]/10 text-[var(--brand-text)] px-2 py-1 rounded-[var(--r-check,6px)] border border-[var(--pri)]/20">
               {t.ticketNumber}
             </span>
           </div>
@@ -561,10 +561,10 @@ export const AgricultureWholesaleView: React.FC = () => {
         sortable: true,
         renderCell: (t) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block">
+            <span className="font-semibold t-small text-[var(--ink)] block">
               {t.cropDesignation}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-cap text-[var(--muted)]">
               {t.destinationWholesaleMarket}
             </span>
           </div>
@@ -576,7 +576,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         width: '140px',
         sortable: true,
         renderCell: (t) => (
-          <span className="t-cap text-black/70 dark:text-white/75 truncate block">
+          <span className="t-cap text-[var(--atr-ink-2)] truncate block">
             {resolveRecordBranch(t, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -588,10 +588,10 @@ export const AgricultureWholesaleView: React.FC = () => {
         sortable: true,
         renderCell: (t) => (
           <div className="tabular-nums t-cap">
-            <span className="font-semibold text-black dark:text-white">
+            <span className="font-semibold text-[var(--ink)]">
               {t.netWeightKg.toLocaleString()} kg
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 block">
+            <span className="t-cap text-[var(--muted)] block">
               Brut: {t.grossWeightKg.toLocaleString()} kg
             </span>
           </div>
@@ -603,7 +603,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         width: '115px',
         sortable: true,
         renderCell: (t) => (
-          <span className="tabular-nums t-small font-semibold text-black/70 dark:text-white/75">
+          <span className="tabular-nums t-small font-semibold text-[var(--atr-ink-2)]">
             {t.unitPriceDzdPerKg} DZD/kg
           </span>
         ),
@@ -624,7 +624,7 @@ export const AgricultureWholesaleView: React.FC = () => {
         width: '135px',
         sortable: true,
         renderCell: (t) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatMoney(getTicketNet(t), language)}
           </span>
         ),
@@ -755,7 +755,7 @@ export const AgricultureWholesaleView: React.FC = () => {
               {
                 id: 'settle',
                 label: isAr ? 'تأكيد القبض' : 'Encaisser Net',
-                icon: <CheckCircle2 className="w-3.5 h-3.5 text-[#096b40]" />,
+                icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
                 onClick: () => handleSettle(t.id, t.ticketNumber, getTicketNet(t)),
               },
             ]
@@ -854,18 +854,18 @@ export const AgricultureWholesaleView: React.FC = () => {
       <div
         data-sq="card"
         data-sq-border="solid"
-        className="p-3.5 bg-white dark:bg-[#22201E] grid grid-cols-1 sm:grid-cols-3 gap-3 items-center"
+        className="p-3.5 bg-[var(--card)] grid grid-cols-1 sm:grid-cols-3 gap-3 items-center"
       >
         <div className="flex items-center justify-between sm:block">
-          <span className="t-cap text-black/55 dark:text-white/55 block">
+          <span className="t-cap text-[var(--muted)] block">
             {isAr ? 'مجموع تكاليف الإنتاج (P&L)' : isEn ? 'Production Costs (Farm P&L)' : 'Charges Exploitation (P&L)'}
           </span>
-          <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+          <span className="t-label font-semibold tabular-nums text-[var(--ink)]">
             {formatMoney(totalDomainCosts, language)}
           </span>
         </div>
         <div className="flex items-center justify-between sm:block">
-          <span className="t-cap text-black/55 dark:text-white/55 block">
+          <span className="t-cap text-[var(--muted)] block">
             {isAr ? 'هامش الجملة الصافي التقديري' : isEn ? 'Estimated Net Farm Margin' : 'Marge Nette Estimée Domaine'}
           </span>
           <span
@@ -879,10 +879,10 @@ export const AgricultureWholesaleView: React.FC = () => {
           </span>
         </div>
         <div className="flex items-center justify-between sm:block">
-          <span className="t-cap text-black/55 dark:text-white/55 block">
+          <span className="t-cap text-[var(--muted)] block">
             {isAr ? 'غرف التبريد والحفظ' : isEn ? 'Cold Storage Fleet' : 'Chambres Froides Stockage'}
           </span>
-          <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+          <span className="t-label font-semibold tabular-nums text-[var(--ink)]">
             {coldStorageChambers.length} {isAr ? 'غرف' : isEn ? 'chambers' : 'chambres'}
             {coldAlertsCount > 0 ? ` · ${coldAlertsCount} alerte(s)` : ' · OK'}
           </span>
@@ -1076,8 +1076,8 @@ export const AgricultureWholesaleView: React.FC = () => {
         }
         statusClassName={
           activeTicket && settledSet.has(activeTicket.id)
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'decompte', label: isAr ? 'البيان المالي' : 'Décompte' },

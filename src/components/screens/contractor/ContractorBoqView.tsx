@@ -613,7 +613,7 @@ export const ContractorBoqView: React.FC<any> = () => {
       {
         id: 'advance',
         label: isAr ? '+10% إنجاز' : '+10% Métré',
-        icon: <TrendingUp className="w-3.5 h-3.5 text-[#096b40]" />,
+        icon: <TrendingUp className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
         onClick: () => handleAdvanceExecution(item),
       },
       {
@@ -638,13 +638,13 @@ export const ContractorBoqView: React.FC<any> = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               <ClipboardList size={16} />
             </div>
-            <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-2">
+            <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
               {item.itemCode}
-              {pinnedIds.has(item.id) && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+              {pinnedIds.has(item.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
             </div>
           </div>
         ),
@@ -656,10 +656,10 @@ export const ContractorBoqView: React.FC<any> = () => {
         sortable: true,
         renderCell: (item) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white line-clamp-2">
+            <div className="font-semibold t-small text-[var(--ink)] line-clamp-2">
               {item.designation}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               Unité: {item.unit} • PU: {formatMoney(item.unitPriceDzd, language)}
             </div>
           </div>
@@ -673,8 +673,8 @@ export const ContractorBoqView: React.FC<any> = () => {
         renderCell: (item) => {
           const b = resolveRecordBranch(item, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -691,21 +691,21 @@ export const ContractorBoqView: React.FC<any> = () => {
           return (
             <div className="space-y-1 w-full max-w-[140px]">
               <div className="flex items-center justify-between t-cap">
-                <span className="tabular-nums font-semibold text-black dark:text-white">
+                <span className="tabular-nums font-semibold text-[var(--ink)]">
                   {item.executedQty} / {item.plannedQty} {item.unit}
                 </span>
                 <span
                   className={`tabular-nums t-small font-semibold ${
-                    isOverrun ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
+                    isOverrun ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--brand-text)]'
                   }`}
                 >
                   {pct}%
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-neutral-100 dark:bg-[#2B2825] overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    isOverrun ? 'bg-rose-500' : 'bg-[#d4522f]'
+                    isOverrun ? 'bg-rose-500' : 'bg-[var(--pri)]'
                   }`}
                   style={{ width: `${Math.min(100, pct)}%` }}
                 />
@@ -727,7 +727,7 @@ export const ContractorBoqView: React.FC<any> = () => {
         sortable: true,
         renderCell: (item) => (
           <div>
-            <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+            <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
               {formatMoney(item.totalPlannedDzd, language)}
             </div>
             <div className="t-cap text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -984,10 +984,10 @@ export const ContractorBoqView: React.FC<any> = () => {
         }
         statusClassName={
           activeItem && activeItem.executedQty > activeItem.plannedQty
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
             : activeItem && activeItem.executedQty >= activeItem.plannedQty
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'poste', label: isAr ? 'البند' : 'Fiche Poste' },
@@ -1117,19 +1117,19 @@ export const ContractorBoqView: React.FC<any> = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
                 <div className="flex items-center gap-2">
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                    className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
                   >
                     <ClipboardList size={20} />
                   </div>
                   <div>
-                    <h2 className="t-card font-semibold text-black dark:text-white">
+                    <h2 className="t-card font-semibold text-[var(--ink)]">
                       {itemToEdit
                         ? isAr ? 'تعديل بند المقايسة' : 'Modifier le Poste BOQ'
                         : isAr ? 'إضافة بند إلى الكشف التقديري' : 'Nouveau Poste au Bordereau BOQ'}
@@ -1140,7 +1140,7 @@ export const ContractorBoqView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsModalOpen(false)}
-                  className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
                 >
                   <X size={18} />
                 </button>

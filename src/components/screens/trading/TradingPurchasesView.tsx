@@ -54,9 +54,9 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 
 type PurchaseTab = 'all' | 'po' | 'br' | 'facture_fournisseur';
 type StatusFilter = 'all' | 'Ordered' | 'Received';
@@ -394,7 +394,7 @@ export const TradingPurchasesView: React.FC = () => {
               <span className={`px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold tabular-nums ${badgeColor}`}>
                 {doc.type === 'po' ? 'PO' : doc.type === 'br' ? 'BR' : 'FF'}
               </span>
-              <span className="tabular-nums font-semibold t-small text-black dark:text-white">{doc.docNumber}</span>
+              <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{doc.docNumber}</span>
             </div>
           );
         },
@@ -405,7 +405,7 @@ export const TradingPurchasesView: React.FC = () => {
         width: '125px',
         sortable: true,
         renderCell: (doc) => (
-          <span className="t-cap tabular-nums text-black/70 dark:text-white/75">{doc.orderDate}</span>
+          <span className="t-cap tabular-nums text-[var(--atr-ink-2)]">{doc.orderDate}</span>
         ),
       },
       {
@@ -415,8 +415,8 @@ export const TradingPurchasesView: React.FC = () => {
         sortable: true,
         renderCell: (doc) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{doc.supplierName}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="font-semibold text-[var(--ink)] block">{doc.supplierName}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               {t('trading_sales_col_depot', 'Dépôt')}: {doc.depotName || 'Dépôt Central'}
             </span>
           </div>
@@ -430,8 +430,8 @@ export const TradingPurchasesView: React.FC = () => {
         renderCell: (doc) => {
           const b = resolveRecordBranch(doc, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -443,7 +443,7 @@ export const TradingPurchasesView: React.FC = () => {
         width: '140px',
         sortable: true,
         renderCell: (doc) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(doc.totalTtc)}
           </span>
         ),
@@ -489,7 +489,7 @@ export const TradingPurchasesView: React.FC = () => {
               title={t('action_print', 'Imprimer')}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--muted)] hover:text-[var(--brand-text)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <Printer size={14} />
             </button>
@@ -892,11 +892,11 @@ export const TradingPurchasesView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
             <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white flex items-center gap-2">
-                <Truck size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Truck size={18} className="text-[var(--brand-text)]" />
                 <span>Nouvelle Commande d'Achat Fournisseur (PO)</span>
               </h2>
               <button
@@ -905,7 +905,7 @@ export const TradingPurchasesView: React.FC = () => {
                 aria-label="Fermer"
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="p-1 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -940,7 +940,7 @@ export const TradingPurchasesView: React.FC = () => {
                 />
               </div>
               <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
-                <label className="font-semibold text-black/70 dark:text-white/75">Article Commandé :</label>
+                <label className="font-semibold text-[var(--atr-ink-2)]">Article Commandé :</label>
                 {poItems.map((it, idx) => (
                   <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <div className="sm:col-span-2">

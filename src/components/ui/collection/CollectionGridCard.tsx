@@ -60,8 +60,8 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-view',
       tooltip: 'View',
-      icon: <Eye className="w-3.5 h-3.5" />,
-      iconColor: '#64748B',
+      icon: <Eye className="w-3.5 h-3.5 text-[var(--muted)]" />,
+      iconColor: 'var(--muted)',
       onClick: (e) => {
         e.stopPropagation();
         onViewDetails?.();
@@ -70,7 +70,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-edit',
       tooltip: 'Edit',
-      icon: <Pencil className="w-3.5 h-3.5" />,
+      icon: <Pencil className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
       iconColor: 'var(--pri)',
       onClick: (e) => {
         e.stopPropagation();
@@ -80,7 +80,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-pay',
       tooltip: 'Pay',
-      icon: <DollarSign className="w-3.5 h-3.5" />,
+      icon: <DollarSign className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
       iconColor: 'var(--pri)',
       onClick: (e) => {
         e.stopPropagation();
@@ -91,11 +91,11 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       id: 'fan-status',
       tooltip: isActive ? 'Freeze' : 'Activate',
       icon: isActive ? (
-        <Snowflake className="w-3.5 h-3.5 text-[#06B6D4]" />
+        <Snowflake className="w-3.5 h-3.5 text-[var(--info-fg)]" />
       ) : (
-        <RefreshCw className="w-3.5 h-3.5 text-emerald-500" />
+        <RefreshCw className="w-3.5 h-3.5 text-[var(--ok-fg)]" />
       ),
-      iconColor: isActive ? '#06B6D4' : '#10B981',
+      iconColor: isActive ? 'var(--info-fg)' : 'var(--ok-fg)',
       onClick: (e) => {
         e.stopPropagation();
         onToggleStatus?.();
@@ -107,11 +107,11 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
       icon: (
         <Pin
           className={`w-3.5 h-3.5 ${
-            isPinned ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[var(--muted)]'
+            isPinned ? 'fill-[var(--atr-warn)] text-[var(--atr-warn)]' : 'text-[var(--muted)]'
           }`}
         />
       ),
-      iconColor: isPinned ? '#F59E0B' : '#94A3B8',
+      iconColor: isPinned ? 'var(--atr-warn)' : 'var(--muted)',
       onClick: (e) => {
         e.stopPropagation();
         onTogglePin?.();
@@ -120,8 +120,8 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
     {
       id: 'fan-delete',
       tooltip: 'Delete',
-      icon: <Trash2 className="w-3.5 h-3.5 text-red-500" />,
-      iconColor: '#EF4444',
+      icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
+      iconColor: 'var(--atr-danger)',
       isSpecialDelete: true,
       onClick: (e) => {
         e.stopPropagation();
@@ -157,7 +157,7 @@ export const CollectionGridCard: React.FC<CollectionGridCardProps> = ({
               : isHovered
               ? 'bg-[var(--hover)]'
               : isPinned
-              ? 'bg-[var(--card)] [--sq-stroke:rgba(245,158,11,0.5)]'
+              ? 'bg-[var(--card)] [--sq-stroke:var(--warn-bdr)]'
               : 'bg-[var(--card)]'
           }`}
         />

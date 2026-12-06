@@ -179,15 +179,15 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white dark:bg-[#22201E] text-black dark:text-white border-s border-[var(--atr-divider)] w-full max-w-lg h-full flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-[var(--card)] text-[var(--ink)] border-s border-[var(--atr-divider)] w-full max-w-lg h-full flex flex-col shadow-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Share2 className="w-5 h-5 text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63] shrink-0" />
+            <Share2 className="w-5 h-5 text-[var(--brand-text)] shrink-0" />
             <div className="min-w-0">
-              <h2 className="t-card font-semibold text-black dark:text-white truncate">
+              <h2 className="t-card font-semibold text-[var(--ink)] truncate">
                 {shipment.trackingCode} · {shareCode}
               </h2>
-              <p className="t-cap text-black/55 dark:text-white/55 truncate">
+              <p className="t-cap text-[var(--muted)] truncate">
                 {shipment.recipientName} ({shipment.recipientPhone}) · {shipment.destinationWilaya}
               </p>
             </div>
@@ -196,7 +196,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -205,10 +205,10 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           <div
             data-sq="card"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#171513] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="t-cap font-semibold text-black/75 dark:text-white/75">
+              <span className="t-cap font-semibold text-[var(--atr-ink-2)]">
                 {isAr ? 'رابط التتبع وبطاقة AWB' : isEn ? 'Tracking Link & Auto-ID' : 'Lien Tracking & Passe AWB'}
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -227,13 +227,13 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                 </AtriumButton>
               </div>
             </div>
-            <div className="flex items-center gap-3 bg-white dark:bg-[#22201E] p-3 rounded-[var(--rad-ctl)] border border-black/10">
+            <div className="flex items-center gap-3 bg-[var(--card)] p-3 rounded-[var(--rad-ctl)] border border-black/10">
               <div className="p-1 rounded bg-white border border-black/10 shrink-0">
                 <IsoQrSvg value={verifyUrl} sizePx={78} className="w-[78px] h-[78px]" />
               </div>
               <div className="flex-1 min-w-0 space-y-1.5">
                 <StandardBarcodeSvg value={shipment.trackingCode} format="code128" height={30} className="w-full h-8" />
-                <div className="text-[11px] font-mono break-all text-black/70 dark:text-white/70">
+                <div className="text-[11px] font-mono break-all text-[var(--atr-ink-2)]/70">
                   {shareUrl}
                 </div>
               </div>
@@ -241,7 +241,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
           </div>
 
           <div className="space-y-2">
-            <h3 className="t-label font-semibold text-black dark:text-white">
+            <h3 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'مسار الشحنة الزمني' : isEn ? 'Parcel Journey Milestones' : 'Chronologie d’Acheminement'}
             </h3>
             <div className="space-y-2">
@@ -250,27 +250,27 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                   key={`${step.code}_${i}`}
                   className={`p-3 rounded-[var(--rad-ctl)] border flex items-start justify-between gap-3 ${
                     step.isCurrent
-                      ? 'border-[var(--brand-text,#BF431F)] bg-[#FFF5F2] dark:bg-[#2B1B16]'
+                      ? 'border-[var(--pri)] bg-[var(--atr-hl)]'
                       : step.completed
                       ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/25'
                       : 'border-[var(--atr-divider)] opacity-60'
                   }`}
                 >
                   <div className="space-y-0.5">
-                    <div className="t-small font-semibold text-black dark:text-white">
+                    <div className="t-small font-semibold text-[var(--ink)]">
                       {isAr ? step.titleAr : isEn ? step.titleEn : step.titleFr}
                     </div>
-                    <div className="t-cap text-black/60 dark:text-white/60 flex items-center gap-1.5">
+                    <div className="t-cap text-[var(--muted)] flex items-center gap-1.5">
                       <MapPin className="w-3 h-3 shrink-0" />
                       <span>{step.location}</span>
                     </div>
                     {step.notes && (
-                      <div className="t-cap text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63]">
+                      <div className="t-cap text-[var(--brand-text)]">
                         {step.notes}
                       </div>
                     )}
                   </div>
-                  <div className="text-[11px] font-mono text-black/55 dark:text-white/55 flex items-center gap-1 shrink-0">
+                  <div className="text-[11px] font-mono text-[var(--muted)] flex items-center gap-1 shrink-0">
                     <Clock className="w-3 h-3" />
                     <span>{step.timestamp ? step.timestamp.slice(0, 16).replace('T', ' ') : '—'}</span>
                   </div>
@@ -280,34 +280,34 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
           </div>
 
           <form onSubmit={handleSendNotice} className="space-y-3 border-t border-[var(--atr-divider)] pt-4">
-            <h3 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63]" />
+            <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 text-[var(--brand-text)]" />
               <span>
                 {isAr ? 'إرسال إشعار للمستلم (SMS / WhatsApp)' : isEn ? 'Send Recipient Notification' : 'Notifier le Destinataire (SMS / WhatsApp)'}
               </span>
             </h3>
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="t-cap text-black/70 dark:text-white/70">
+                <span className="t-cap text-[var(--atr-ink-2)]/70">
                   {isAr ? 'القناة' : isEn ? 'Channel' : 'Canal'}
                 </span>
                 <select
                   value={channel}
                   onChange={(e) => setChannel(e.target.value as 'sms' | 'whatsapp')}
-                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#141210] text-black dark:text-white px-3 py-2 t-small"
+                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
                 >
                   <option value="sms">SMS ({shipment.recipientPhone})</option>
                   <option value="whatsapp">WhatsApp ({shipment.recipientPhone})</option>
                 </select>
               </label>
               <div className="flex flex-col justify-end">
-                <span className="t-cap text-black/55 dark:text-white/55">
+                <span className="t-cap text-[var(--muted)]">
                   {isAr ? 'العميل:' : isEn ? 'Merchant:' : 'Marchand :'} {shipment.merchantName}
                 </span>
               </div>
             </div>
             <label className="block">
-              <span className="t-cap text-black/70 dark:text-white/70">
+              <span className="t-cap text-[var(--atr-ink-2)]/70">
                 {isAr ? 'نص الرسالة' : isEn ? 'Message Text' : 'Texte du message'}
               </span>
               <textarea
@@ -315,7 +315,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
                 value={customMessage}
                 onChange={(e) => setCustomMessage(e.target.value)}
                 placeholder={defaultMsg}
-                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[#F7F3EE] dark:bg-[#141210] text-black dark:text-white px-3 py-2 t-small"
+                className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] bg-[var(--panel)] text-[var(--ink)] px-3 py-2 t-small"
               />
             </label>
             <AtriumButton type="submit" variant="primary" size="md" className="w-full justify-center">

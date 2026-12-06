@@ -423,11 +423,11 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Briefcase size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Briefcase size={18} className="text-[var(--brand-text)]" />
               <span>{L('Sales Closing Pipeline (Notary 6 Stages)', 'Pipeline Ventes & Étapes Notariales', 'مسار صفقات البيع والتوثيق')}</span>
             </h2>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Tracks Algerian sales from Offer to Finalized deed with mandatory 5-point legal closing checklist and Décret 09-18 agent split.',
                 'Suivi des ventes de l’Offre à l’Acte Finalisé avec contrôle des 5 pièces obligatoires et partage Décret 09-18.',
@@ -441,16 +441,16 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Active Sale Deals', 'Dossiers en Cours', 'ملفات البيع')}</span>
-            <span className="t-card font-semibold text-black dark:text-white">{saleDeals.length}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Active Sale Deals', 'Dossiers en Cours', 'ملفات البيع')}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">{saleDeals.length}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Pipeline Volume', 'Volume Transactions', 'حجم المبيعات')}</span>
-            <span className="t-card font-semibold text-black dark:text-white">{formatMoney(totalVolumeDzd, language)}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Pipeline Volume', 'Volume Transactions', 'حجم المبيعات')}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">{formatMoney(totalVolumeDzd, language)}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Projected Fees TTC', 'Honoraires TTC Projetés', 'الأتعاب المتوقعة')}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Projected Fees TTC', 'Honoraires TTC Projetés', 'الأتعاب المتوقعة')}</span>
             <span className="t-card font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(totalFeeTtcDzd, language)}</span>
           </div>
         </div>
@@ -464,7 +464,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
             className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
               stageFilter === 'All'
                 ? 'bg-[#BF431F] text-white [--sq-stroke:#BF431F]'
-                : 'bg-[#FAF7F4] dark:bg-[#22201E] text-black/75 dark:text-white/75 [--sq-stroke:var(--sq-stroke-card)]'
+                : 'bg-[var(--panel)] text-[var(--atr-ink-2)] [--sq-stroke:var(--sq-stroke-card)]'
             }`}
           >
             {L('All', 'Tous', 'الكل')} ({saleDeals.length})
@@ -481,7 +481,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                 className={`px-3 py-1.5 t-small font-semibold cursor-pointer transition-colors ${
                   stageFilter === stg
                     ? 'bg-[#BF431F] text-white [--sq-stroke:#BF431F]'
-                    : 'bg-[#FAF7F4] dark:bg-[#22201E] text-black/75 dark:text-white/75 [--sq-stroke:var(--sq-stroke-card)]'
+                    : 'bg-[var(--panel)] text-[var(--atr-ink-2)] [--sq-stroke:var(--sq-stroke-card)]'
                 }`}
               >
                 {stageLabel(stg)} ({count})
@@ -516,32 +516,32 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                   key={deal.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3"
+                  className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="t-small font-semibold text-[#BF431F] dark:text-[#FF8F63] tabular-nums">
+                        <span className="t-small font-semibold text-[var(--brand-text)] tabular-nums">
                           {deal.dealNumber}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full t-small font-semibold bg-black/5 dark:bg-white/10 text-black dark:text-white">
+                        <span className="px-2 py-0.5 rounded-full t-small font-semibold bg-black/5 dark:bg-white/10 text-[var(--ink)]">
                           {stageLabel(deal.stage)}
                         </span>
                       </div>
-                      <h3 className="t-label font-semibold text-black dark:text-white truncate mt-1">
+                      <h3 className="t-label font-semibold text-[var(--ink)] truncate mt-1">
                         {deal.propertyTitle}
                       </h3>
-                      <p className="t-cap text-black/60 dark:text-white/60 truncate">
+                      <p className="t-cap text-[var(--muted)] truncate">
                         {L('Buyer', 'Acquéreur', 'المشتري')}: {deal.buyerName} · {L('Seller', 'Vendeur', 'البائع')}: {deal.sellerName}
                       </p>
                       {deal.notaryName && (
-                        <p className="t-cap text-black/55 dark:text-white/55 truncate">
+                        <p className="t-cap text-[var(--muted)] truncate">
                           {L('Notary', 'Notaire', 'الموثق')}: {deal.notaryName}
                         </p>
                       )}
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
-                      <div className="t-label font-semibold text-black dark:text-white">
+                      <div className="t-label font-semibold text-[var(--ink)]">
                         {formatMoney(deal.salePriceDzd, language)}
                       </div>
                       <div className="t-cap text-emerald-700 dark:text-emerald-400 font-semibold">
@@ -555,17 +555,17 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                       <div
                         key={s}
                         className={`h-1.5 rounded-full ${
-                          i <= stageIdx ? 'bg-[#BF431F] dark:bg-[#FF8F63]' : 'bg-black/10 dark:bg-white/10'
+                          i <= stageIdx ? 'bg-[var(--pri)]' : 'bg-black/10 dark:bg-white/10'
                         }`}
                         title={stageLabel(s)}
                       />
                     ))}
                   </div>
 
-                  <div className="p-3 rounded-lg bg-white dark:bg-[#191716] border border-[var(--atr-divider)] space-y-2">
+                  <div className="p-3 rounded-lg bg-[var(--card)] border border-[var(--atr-divider)] space-y-2">
                     <div className="flex items-center justify-between t-cap">
-                      <span className="font-semibold text-black dark:text-white flex items-center gap-1.5">
-                        <ClipboardCheck size={14} className="text-[#BF431F] dark:text-[#FF8F63]" />
+                      <span className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
+                        <ClipboardCheck size={14} className="text-[var(--brand-text)]" />
                         {L('Notarial Closing Checklist', 'Contrôle Pièces Notariales', 'قائمة ضوابط التوثيق')}
                       </span>
                       <span className={`font-semibold tabular-nums ${chk.allCleared ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
@@ -576,7 +576,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                       {checklistLabels.map((item) => (
                         <label
                           key={item.key}
-                          className="flex items-center gap-2 text-black/80 dark:text-white/80 cursor-pointer select-none"
+                          className="flex items-center gap-2 text-[var(--ink)] cursor-pointer select-none"
                         >
                           <input
                             type="checkbox"
@@ -592,7 +592,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1 t-cap tabular-nums">
-                    <div className="text-black/65 dark:text-white/65">
+                    <div className="text-[var(--muted)]">
                       {deal.secondaryAgentStaffId
                         ? `${L('Split', 'Partage', 'تقسيم')}: ${(deal.primarySplitBps / 100).toFixed(0)}% (${formatMoney(split.primaryShareDzd, language)}) / ${(deal.secondarySplitBps / 100).toFixed(0)}% (${formatMoney(split.secondaryShareDzd, language)})`
                         : `${L('Agent Share', 'Part Agent', 'حصة الوكيل')}: 100% (${formatMoney(split.primaryShareDzd, language)})`}
@@ -621,10 +621,10 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
       </div>
 
       <KineticModalShell isOpen={isNewModalOpen} onClose={() => setIsNewModalOpen(false)} maxWidthClass="max-w-lg" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">{L('New Sale Transaction', 'Nouveau Dossier de Vente', 'صفقة بيع عقارية جديدة')}</h2>
-            <button type="button" onClick={() => setIsNewModalOpen(false)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <h2 className="t-card font-semibold text-[var(--ink)]">{L('New Sale Transaction', 'Nouveau Dossier de Vente', 'صفقة بيع عقارية جديدة')}</h2>
+            <button type="button" onClick={() => setIsNewModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>
@@ -685,7 +685,7 @@ export const RealEstateSalesPipelinePanel: React.FC<RealEstateSalesPipelinePanel
                 onChange={setPrimarySplitPct}
               />
             )}
-            <div className="p-3 rounded-lg bg-[#FAF7F4] dark:bg-[#22201E] border border-[var(--atr-divider)] space-y-1 tabular-nums">
+            <div className="p-3 rounded-lg bg-[var(--panel)] border border-[var(--atr-divider)] space-y-1 tabular-nums">
               <div className="flex justify-between">
                 <span>{L('Décret 09-18 Commission HT', 'Honoraires HT Décret 09-18', 'الأتعاب بدون رسم')}</span>
                 <span className="font-semibold">{formatMoney(previewComm.baseHt, language)}</span>

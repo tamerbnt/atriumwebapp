@@ -62,11 +62,11 @@ import {
 } from '../../ui/kinetic';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type InventoryViewTab = 'stock_state' | 'vouchers' | 'wms';
 type ProductDrawerTab = 'stock' | 'valorisation' | 'mouvements';
@@ -442,7 +442,7 @@ export const TradingInventoryView: React.FC = () => {
         width: '125px',
         sortable: true,
         renderCell: (prod) => (
-          <span className="tabular-nums t-small font-semibold text-black/70 dark:text-white/75">{prod.sku || 'N/A'}</span>
+          <span className="tabular-nums t-small font-semibold text-[var(--atr-ink-2)]">{prod.sku || 'N/A'}</span>
         ),
       },
       {
@@ -452,8 +452,8 @@ export const TradingInventoryView: React.FC = () => {
         sortable: true,
         renderCell: (prod) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{prod.name}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="font-semibold text-[var(--ink)] block">{prod.name}</span>
+            <span className="t-cap text-[var(--muted)]">
               {prod.category} {prod.supplier ? `• Fournisseur: ${prod.supplier}` : ''}
             </span>
           </div>
@@ -467,8 +467,8 @@ export const TradingInventoryView: React.FC = () => {
         renderCell: (prod) => {
           const b = resolveRecordBranch(prod, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -486,7 +486,7 @@ export const TradingInventoryView: React.FC = () => {
             <div className="t-cap tabular-nums">
               <span
                 className={`font-semibold tabular-nums ${
-                  isLow ? 'text-rose-600 dark:text-rose-400' : 'text-black dark:text-white'
+                  isLow ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ink)]'
                 }`}
               >
                 {qty} {prod.unit || 'u'}
@@ -505,7 +505,7 @@ export const TradingInventoryView: React.FC = () => {
         header: t('trading_inventory_col_cost', 'Coût PMP (HT)'),
         width: '120px',
         renderCell: (prod) => (
-          <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
+          <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
             {formatMoney(prod.cost?.amount || prod.costPrice || 0)}
           </span>
         ),
@@ -516,7 +516,7 @@ export const TradingInventoryView: React.FC = () => {
         width: '120px',
         sortable: true,
         renderCell: (prod) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatMoney(prod.price?.amount || 0)}
           </span>
         ),
@@ -528,7 +528,7 @@ export const TradingInventoryView: React.FC = () => {
         renderCell: (prod) => {
           const val = getScopedQty(prod) * (prod.cost?.amount || prod.costPrice || 0);
           return (
-            <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+            <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
               {formatMoney(val)}
             </span>
           );
@@ -556,7 +556,7 @@ export const TradingInventoryView: React.FC = () => {
               <span className={`px-2 py-1 rounded-[var(--r-check,6px)] t-cap ${badgeColor}`}>
                 {v.type === 'entree' ? 'BE' : v.type === 'sortie' ? 'BS' : 'BT'}
               </span>
-              <span className="text-black dark:text-white">{v.voucherNumber}</span>
+              <span className="text-[var(--ink)]">{v.voucherNumber}</span>
             </div>
           );
         },
@@ -565,7 +565,7 @@ export const TradingInventoryView: React.FC = () => {
         key: 'date',
         header: 'Date',
         width: '110px',
-        renderCell: (v) => <span className="tabular-nums t-cap text-black/70 dark:text-white/75">{v.date}</span>,
+        renderCell: (v) => <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">{v.date}</span>,
       },
       {
         key: 'depots',
@@ -573,9 +573,9 @@ export const TradingInventoryView: React.FC = () => {
         minWidth: '200px',
         renderCell: (v) => (
           <div className="t-cap">
-            <span className="font-medium text-black dark:text-white">{v.depotSourceName}</span>
+            <span className="font-medium text-[var(--ink)]">{v.depotSourceName}</span>
             {v.type === 'transfert' && v.depotTargetName && (
-              <span className="text-black/55 dark:text-white/55 flex items-center gap-1 t-cap">
+              <span className="text-[var(--muted)] flex items-center gap-1 t-cap">
                 → {v.depotTargetName}
               </span>
             )}
@@ -589,8 +589,8 @@ export const TradingInventoryView: React.FC = () => {
         renderCell: (v) => {
           const b = resolveRecordBranch(v, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -601,7 +601,7 @@ export const TradingInventoryView: React.FC = () => {
         header: 'Motif',
         width: '150px',
         renderCell: (v) => (
-          <span className="t-cap tabular-nums text-black/70 dark:text-white/75">{v.reason.replace('_', ' ')}</span>
+          <span className="t-cap tabular-nums text-[var(--atr-ink-2)]">{v.reason.replace('_', ' ')}</span>
         ),
       },
       {
@@ -609,7 +609,7 @@ export const TradingInventoryView: React.FC = () => {
         header: 'Valeur du Bon',
         width: '140px',
         renderCell: (v) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(v.totalValuationDzd)}
           </span>
         ),
@@ -715,20 +715,20 @@ export const TradingInventoryView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-[#FCEEE8] dark:bg-[#2B2825] flex items-center justify-center text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]"
+              className="w-8 h-8 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
             >
               <Warehouse size={16} />
             </div>
             <div>
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {t('trading_inventory_depots_hub', 'Réseau des Dépôts & Hubs Logistiques')}
               </span>
-              <span className="t-cap text-black/55 dark:text-white/75 block">
+              <span className="t-cap text-[var(--muted)] block">
                 Filtrage actif du stock par entrepôt physique ou valorisation consolidée
               </span>
             </div>
           </div>
-          <span className="t-small tabular-nums font-semibold text-black/55 dark:text-white/55">
+          <span className="t-small tabular-nums font-semibold text-[var(--muted)]">
             {warehouses.length} {t('trading_depots_active', 'dépôts configurés')}
           </span>
         </div>
@@ -742,19 +742,19 @@ export const TradingInventoryView: React.FC = () => {
             data-sq-stroke-w={selectedDepotId === 'all' ? '2' : '1'}
             className={`w-full h-full p-4 text-left rtl:text-right transition-all cursor-pointer ${
               selectedDepotId === 'all'
-                ? '[--sq-stroke:#d4522f] bg-white dark:bg-[#22201E]'
-                : '[--sq-stroke:var(--sq-stroke-card)] bg-white dark:bg-[#22201E] hover:bg-[#FAF7F4] dark:hover:bg-[#282523]'
+                ? '[--sq-stroke:#d4522f] bg-[var(--card)]'
+                : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
             }`}
           >
             <div className="flex items-center justify-between mb-1">
-              <span className="font-semibold t-small text-black dark:text-white">
+              <span className="font-semibold t-small text-[var(--ink)]">
                 {t('trading_inventory_all_depots', 'Tous')}
               </span>
-              <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] text-black/75 dark:text-white/80 font-semibold">
+              <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
                 GLOBAL
               </span>
             </div>
-            <div className="t-small font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(metrics.globalValuation)}</div>
+            <div className="t-small font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(metrics.globalValuation)}</div>
           </button>
           </div>
           {warehouses.map((w) => (
@@ -767,18 +767,18 @@ export const TradingInventoryView: React.FC = () => {
               data-sq-stroke-w={selectedDepotId === w.id ? '2' : '1'}
               className={`w-full h-full p-4 text-left rtl:text-right transition-colors cursor-pointer ${
                 selectedDepotId === w.id
-                  ? '[--sq-stroke:#d4522f] bg-white dark:bg-[#22201E]'
-                  : '[--sq-stroke:var(--sq-stroke-card)] bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523]'
+                  ? '[--sq-stroke:#d4522f] bg-[var(--card)]'
+                  : '[--sq-stroke:var(--sq-stroke-card)] bg-[var(--card)] hover:bg-[var(--hover)]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="font-semibold t-small text-black dark:text-white truncate">{w.name}</span>
-                <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[#EFE9E2] dark:bg-[#2B2825] text-black/75 dark:text-white/80 font-semibold">
+                <span className="font-semibold t-small text-[var(--ink)] truncate">{w.name}</span>
+                <span className="t-small tabular-nums px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)] font-semibold">
                   {w.code}
                 </span>
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 mb-0.5">{w.city}</div>
-              <div className="t-small tabular-nums font-semibold text-black dark:text-white">
+              <div className="t-cap text-[var(--muted)] mb-0.5">{w.city}</div>
+              <div className="t-small tabular-nums font-semibold text-[var(--ink)]">
                 {formatMoney(metrics.depotValuations.get(w.id) ?? w.totalValuationDzd ?? 0)}
               </div>
             </button>
@@ -1377,10 +1377,10 @@ export const TradingInventoryView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
-            <h2 className="t-card font-semibold text-black dark:text-white flex items-center gap-2">
-              <Building2 size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Building2 size={18} className="text-[var(--brand-text)]" />
               <span>Ajouter un Nouveau Dépôt</span>
             </h2>
             <form onSubmit={handleCreateDepot} className="space-y-3 t-cap">

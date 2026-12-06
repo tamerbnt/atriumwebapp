@@ -101,11 +101,11 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Sparkles size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Sparkles size={18} className="text-[var(--brand-text)]" />
               <span>{L('Smart Buyer Match & WhatsApp Alerts', 'Rapprochement Acquéreurs & Alertes WhatsApp', 'مطابقة المشترين وإشعارات واتساب')}</span>
             </h2>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Automatically ranks active buyer demands against each property and prepares one-click WhatsApp outreach.',
                 'Classe les demandes acquéreurs selon la wilaya, le budget et la surface avec envoi WhatsApp direct.',
@@ -157,12 +157,12 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
                 key={m.buyer.id}
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] flex flex-col justify-between gap-3"
+                className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="t-label font-semibold text-black dark:text-white block">{m.buyer.clientFullName}</span>
-                    <span className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+                    <span className="t-label font-semibold text-[var(--ink)] block">{m.buyer.clientFullName}</span>
+                    <span className="t-cap text-[var(--muted)] tabular-nums">
                       {m.buyer.clientPhone} · Max {formatMoney(m.buyer.maxBudgetDzd, language)}
                     </span>
                   </div>
@@ -176,9 +176,9 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
                     {m.score}%
                   </span>
                 </div>
-                <p className="t-cap text-black/70 dark:text-white/75">{m.highlights.join(' · ')}</p>
+                <p className="t-cap text-[var(--atr-ink-2)]">{m.highlights.join(' · ')}</p>
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                  <span className="t-cap text-black/55 dark:text-white/55 truncate">
+                  <span className="t-cap text-[var(--muted)] truncate">
                     {m.buyer.targetCommune ? `${m.buyer.targetCommune}, ` : ''}{m.buyer.targetWilaya}
                   </span>
                   <a
@@ -198,10 +198,10 @@ export const RealEstateBuyerMatchPanel: React.FC<RealEstateBuyerMatchPanelProps>
       </div>
 
       <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">{L('New Buyer Search Profile', 'Nouveau Profil Acquéreur', 'طلب مشتري جديد')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <h2 className="t-card font-semibold text-[var(--ink)]">{L('New Buyer Search Profile', 'Nouveau Profil Acquéreur', 'طلب مشتري جديد')}</h2>
+            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>

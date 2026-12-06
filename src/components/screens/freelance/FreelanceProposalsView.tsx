@@ -520,7 +520,7 @@ export const FreelanceProposalsView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isFr ? 'Supprimer' : 'Delete',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => setProposalToDelete(proposal),
       },
     ],
@@ -544,20 +544,20 @@ export const FreelanceProposalsView: React.FC = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-small shrink-0"
+              className="w-9 h-9 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
             >
               <FileText size={16} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold text-black dark:text-white truncate hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors">
+              <div className="font-semibold text-[var(--ink)] truncate hover:text-[var(--brand-text)] transition-colors">
                 {proposal.title}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate flex items-center gap-2">
+              <div className="t-cap text-[var(--muted)] truncate flex items-center gap-2">
                 <span>{proposal.clientName}</span>
                 {proposal.clientCompany && (
                   <>
                     <span>·</span>
-                    <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-medium">{proposal.clientCompany}</span>
+                    <span className="text-[var(--brand-text)] font-medium">{proposal.clientCompany}</span>
                   </>
                 )}
               </div>
@@ -574,8 +574,8 @@ export const FreelanceProposalsView: React.FC = () => {
         renderCell: (proposal) => {
           const bInfo = resolveRecordBranch(proposal, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-medium bg-[var(--chip)] text-[var(--ink)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               {bInfo.name}
             </span>
           );
@@ -593,10 +593,10 @@ export const FreelanceProposalsView: React.FC = () => {
         sortable: true,
         renderCell: (proposal) => (
           <div>
-            <span className="font-semibold text-black dark:text-white tabular-nums block">
+            <span className="font-semibold text-[var(--ink)] tabular-nums block">
               {formatCurrencyAmount(proposal.proposedBudget, proposal.currency)}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-cap text-[var(--muted)]">
               {proposal.pricingModel} · {proposal.estimatedTimelineWeeks}{' '}
               {isAr ? 'أسابيع' : 'wks'}
             </span>
@@ -642,8 +642,8 @@ export const FreelanceProposalsView: React.FC = () => {
         minWidth: '115px',
         sortable: true,
         renderCell: (proposal) => (
-          <div className="flex items-center gap-2 t-cap text-black/70 dark:text-white/75">
-            <Calendar size={12} className="text-black/55 dark:text-white/55" />
+          <div className="flex items-center gap-2 t-cap text-[var(--atr-ink-2)]">
+            <Calendar size={12} className="text-[var(--muted)]" />
             <span>{proposal.validUntil}</span>
           </div>
         ),
@@ -965,8 +965,8 @@ export const FreelanceProposalsView: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                <h3 className="t-label font-semibold text-black dark:text-white">
+                <ShieldCheck size={16} className="text-[var(--brand-text)]" />
+                <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('free_depth_tab_contracts', language)} ({clientContracts.length})
                 </h3>
               </div>
@@ -990,9 +990,9 @@ export const FreelanceProposalsView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] p-8 text-center space-y-3"
+                className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-8 text-center space-y-3"
               >
-                <p className="t-body text-black/65 dark:text-white/70">
+                <p className="t-body text-[var(--muted)]">
                   {isAr
                     ? 'لا توجد عقود عملاء مسجلة بعد. أنشئ عقداً من القوالب الجاهزة.'
                     : isFr
@@ -1018,19 +1018,19 @@ export const FreelanceProposalsView: React.FC = () => {
                       key={ctr.id}
                       data-sq="card"
                       data-sq-border="solid"
-                      className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] p-4 lg:p-5 space-y-3"
+                      className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-4 lg:p-5 space-y-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono t-small font-semibold text-black/65 dark:text-white/65">
+                            <span className="font-mono t-small font-semibold text-[var(--muted)]">
                               {ctr.contractNumber}
                             </span>
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
                                 isSigned
                                   ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-black/75 dark:text-white/80'
+                                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                               }`}
                             >
                               {isSigned && <Lock size={11} />}
@@ -1041,10 +1041,10 @@ export const FreelanceProposalsView: React.FC = () => {
                               </span>
                             </span>
                           </div>
-                          <h4 className="t-label font-semibold text-black dark:text-white mt-1 truncate">
+                          <h4 className="t-label font-semibold text-[var(--ink)] mt-1 truncate">
                             {ctr.title}
                           </h4>
-                          <p className="t-cap text-black/60 dark:text-white/65">
+                          <p className="t-cap text-[var(--muted)]">
                             {ctr.clientName} · {ctr.effectiveDate} ·{' '}
                             <span className="tabular-nums font-semibold">
                               {formatCurrencyAmount(ctr.contractValue, ctr.currency)}
@@ -1070,7 +1070,7 @@ export const FreelanceProposalsView: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => deleteFreelanceContract(ctr.id)}
-                              className="p-2 rounded-lg text-black/50 dark:text-white/50 hover:text-rose-600 cursor-pointer"
+                              className="p-2 rounded-lg text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                               aria-label={`${t('common_delete', language)} ${ctr.contractNumber}`}
                             >
                               <Trash2 size={14} />
@@ -1078,14 +1078,14 @@ export const FreelanceProposalsView: React.FC = () => {
                           )}
                         </div>
                       </div>
-                      <pre className="whitespace-pre-wrap font-sans t-small text-black/75 dark:text-white/80 bg-[#F7F3EE] dark:bg-[#191715] p-3 rounded-xl max-h-36 overflow-y-auto">
+                      <pre className="whitespace-pre-wrap font-sans t-small text-[var(--atr-ink-2)] bg-[var(--panel)] p-3 rounded-xl max-h-36 overflow-y-auto">
                         {ctr.renderedBody}
                       </pre>
                       {isSigned && (
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)] t-small text-black/60 dark:text-white/65">
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)] t-small text-[var(--muted)]">
                           <span>
                             {t('free_depth_ctr_signer_name', language)}:{' '}
-                            <strong className="text-black dark:text-white">{ctr.signerName}</strong>
+                            <strong className="text-[var(--ink)]">{ctr.signerName}</strong>
                           </span>
                           <span className="font-mono">
                             {t('free_depth_ctr_hash', language)}: {ctr.signatureHash}
@@ -1193,11 +1193,11 @@ export const FreelanceProposalsView: React.FC = () => {
           <div
             data-sq="card"
             data-sq-border="none"
-            className="flex items-center justify-between p-3 px-4 bg-[#FCEEE8] dark:bg-[#2B2825] animate-in fade-in slide-in-from-top-2"
+            className="flex items-center justify-between p-3 px-4 bg-[var(--atr-hl)] animate-in fade-in slide-in-from-top-2"
           >
             <div className="flex items-center gap-3">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#d4522f] animate-pulse" />
-              <span className="t-small font-semibold text-black dark:text-white">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--pri)] animate-pulse" />
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {selectedProposalIds.size}{' '}
                 {isAr
                   ? 'عروض محددة'
@@ -1210,7 +1210,7 @@ export const FreelanceProposalsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSelectedProposalIds(new Set())}
-                className="px-3 py-2 t-small text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white font-medium cursor-pointer"
+                className="px-3 py-2 t-small text-[var(--atr-ink-2)] hover:text-[var(--ink)] font-medium cursor-pointer"
               >
                 {isAr ? 'إلغاء التحديد' : isFr ? 'Désélectionner' : 'Deselect'}
               </button>
@@ -1405,10 +1405,10 @@ export const FreelanceProposalsView: React.FC = () => {
         }
         statusClassName={
           activeProposal?.status === 'Accepted'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeProposal?.status === 'Declined'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'summary', label: isAr ? 'الملخص' : isFr ? 'Synthèse' : 'Summary' },
@@ -1582,16 +1582,16 @@ export const FreelanceProposalsView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('free_prop_modal_new_title', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsDraftModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -1660,13 +1660,13 @@ export const FreelanceProposalsView: React.FC = () => {
             />
             <div className="space-y-2 pt-2 border-t border-[var(--atr-divider)]">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-black dark:text-white">
+                <span className="font-semibold text-[var(--ink)]">
                   {t('free_prop_scope', language)}
                 </span>
                 <button
                   type="button"
                   onClick={handleAddScopeItem}
-                  className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline font-semibold cursor-pointer"
+                  className="text-[var(--brand-text)] hover:underline font-semibold cursor-pointer"
                 >
                   {t('free_prop_btn_add_item', language)}
                 </button>
@@ -1689,7 +1689,7 @@ export const FreelanceProposalsView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleRemoveScopeItem(idx)}
-                        className="p-2 text-black/55 dark:text-white/55 hover:text-rose-500 cursor-pointer"
+                        className="p-2 text-[var(--muted)] hover:text-rose-500 cursor-pointer"
                         aria-label="Remove item"
                       >
                         <X size={14} />
@@ -1791,10 +1791,10 @@ export const FreelanceProposalsView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr
                   ? 'تعديل عرض السعر ونطاق العمل'
                   : isFr
@@ -1804,7 +1804,7 @@ export const FreelanceProposalsView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setProposalToEdit(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />
@@ -1872,7 +1872,7 @@ export const FreelanceProposalsView: React.FC = () => {
               />
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="font-semibold text-black/70 dark:text-white/75">
+                  <label className="font-semibold text-[var(--atr-ink-2)]">
                     {t('free_prop_scope', language)}
                   </label>
                   <button
@@ -1883,7 +1883,7 @@ export const FreelanceProposalsView: React.FC = () => {
                         scopeItems: [...editFormData.scopeItems, ''],
                       })
                     }
-                    className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer"
+                    className="t-small font-semibold text-[var(--brand-text)] hover:underline cursor-pointer"
                   >
                     {isAr ? '+ إضافة تسليمة' : isFr ? '+ Ajouter un livrable' : '+ Add Item'}
                   </button>
@@ -1916,7 +1916,7 @@ export const FreelanceProposalsView: React.FC = () => {
                             scopeItems: editFormData.scopeItems.filter((_, i) => i !== idx),
                           })
                         }
-                        className="text-black/55 dark:text-white/55 hover:text-rose-600 p-1 cursor-pointer"
+                        className="text-[var(--muted)] hover:text-rose-600 p-1 cursor-pointer"
                         aria-label="Remove item"
                       >
                         <X size={14} />
@@ -2019,7 +2019,7 @@ export const FreelanceProposalsView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
               <div
@@ -2029,11 +2029,11 @@ export const FreelanceProposalsView: React.FC = () => {
               >
                 <AlertTriangle size={20} />
               </div>
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'حذف عرض السعر' : isFr ? 'Supprimer le Devis' : 'Delete Proposal'}
               </h3>
             </div>
-            <p className="t-cap text-black/70 dark:text-white/75 leading-relaxed">
+            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
               {isAr
                 ? `هل أنت متأكد من حذف عرض السعر "${retainedProposalToDelete.title}"؟`
                 : isFr
@@ -2074,16 +2074,16 @@ export const FreelanceProposalsView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {t('free_depth_ctr_new', language)}
             </h3>
             <button
               type="button"
               onClick={() => setIsNewContractOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
               aria-label="Close"
             >
               <X size={16} />
@@ -2177,10 +2177,10 @@ export const FreelanceProposalsView: React.FC = () => {
               corner={12}
             />
             <div className="space-y-1">
-              <span className="t-small font-medium text-black/60 dark:text-white/65">
+              <span className="t-small font-medium text-[var(--muted)]">
                 {selectedTemplate?.title}
               </span>
-              <pre className="whitespace-pre-wrap font-sans t-small text-black/80 dark:text-white/85 bg-[#F5F1EC] dark:bg-[#22201E] p-3 rounded-xl max-h-36 overflow-y-auto">
+              <pre className="whitespace-pre-wrap font-sans t-small text-[var(--ink)] bg-[var(--panel)] p-3 rounded-xl max-h-36 overflow-y-auto">
                 {contractPreview.renderedBody}
               </pre>
             </div>
@@ -2209,16 +2209,16 @@ export const FreelanceProposalsView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-              <h3 className="t-card font-semibold text-black dark:text-white">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {t('free_depth_ctr_sign_btn', language)} · {contractToSign.contractNumber}
               </h3>
               <button
                 type="button"
                 onClick={() => setContractToSign(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />

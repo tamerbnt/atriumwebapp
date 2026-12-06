@@ -21,10 +21,10 @@ export const FreelanceStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-cap text-[var(--muted)] truncate">
               {member.role}
             </div>
           </div>
@@ -48,7 +48,7 @@ export const FreelanceStaffView: React.FC = () => {
                 : 'bg-neutral-400'
             }`}
           />
-          <span className="t-small font-medium text-black dark:text-white">
+          <span className="t-small font-medium text-[var(--ink)]">
             {member.status === 'active'
               ? isAr
                 ? 'متاح للمشاريع'
@@ -81,7 +81,7 @@ export const FreelanceStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),
@@ -91,7 +91,7 @@ export const FreelanceStaffView: React.FC = () => {
       header: isAr ? 'صيغة التعاقد' : isEn ? 'Contract Model' : 'Type Collaboration',
       accessorKey: 'contractType',
       cell: (member) => (
-        <span className="t-small font-medium text-black/70 dark:text-white/75">
+        <span className="t-small font-medium text-[var(--atr-ink-2)]">
           {member.contractType === 'cdi' ? 'Sous-traitance Régulière' : 'Mission Ponctuelle'}
         </span>
       ),

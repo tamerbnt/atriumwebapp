@@ -225,15 +225,15 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
       scrimClassName="bg-black/60"
       ariaLabel={t('trading_stock_modal_title')}
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
+      <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[#F5F1EC]/70 dark:bg-[#22201E] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--panel)] shrink-0">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold">
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold">
               <Boxes size={20} />
             </div>
             <div>
-              <h2 className="t-pod font-semibold text-black dark:text-white">
+              <h2 className="t-pod font-semibold text-[var(--ink)]">
                 {t('trading_stock_modal_title')}
               </h2>
             </div>
@@ -242,7 +242,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
             onClick={onClose}
             data-sq="ctl-sm"
             data-sq-border="none"
-            className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors"
+            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
           >
             <X size={20} />
           </button>
@@ -252,7 +252,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 flex-1 t-body">
           {/* Movement Type Switcher */}
           <div>
-            <label className="block t-small font-semibold text-black/70 dark:text-white/75 mb-2">
+            <label className="block t-small font-semibold text-[var(--atr-ink-2)] mb-2">
               {t('trading_stock_dir')}
             </label>
             <LiveSegmentedControl
@@ -292,7 +292,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           </div>
 
           {/* Depots & Reason */}
-          <div data-sq="card" data-sq-border="none" className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[#F5F1EC]/70 dark:bg-[#22201E]">
+          <div data-sq="card" data-sq-border="none" className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-[var(--panel)]">
             <div>
               <LabelSelect
                 label={type === 'transfert' ? t('trading_stock_depot_source') : t('trading_stock_depot_concerned')}
@@ -364,7 +364,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           {/* Items */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h3 className="t-small font-semibold text-black/70 dark:text-white/75">
+              <h3 className="t-small font-semibold text-[var(--atr-ink-2)]">
                 {t('trading_stock_items_title')} ({items.length})
               </h3>
               <button
@@ -372,7 +372,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                 onClick={addItemRow}
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="inline-flex items-center gap-1 px-2.5 py-1 t-small font-medium bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:bg-[#d4522f]/20 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 t-small font-medium bg-[var(--pri)]/10 text-[var(--brand-text)] hover:bg-[var(--pri)]/20 transition-colors"
               >
                 <Plus size={13} />
                 <span>{t('trading_stock_add_item')}</span>
@@ -385,7 +385,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                   key={idx}
                   data-sq="card"
                   data-sq-border="none"
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 bg-[#F5F1EC]/60 dark:bg-[#22201E]"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 bg-[var(--panel)]"
                 >
                   <div className="sm:col-span-8">
                     <LabelSelect
@@ -417,7 +417,7 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
                       type="button"
                       onClick={() => removeItemRow(idx)}
                       disabled={items.length <= 1}
-                      className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 disabled:opacity-30 transition-colors cursor-pointer"
+                      className="p-2 text-[var(--muted)] hover:text-rose-600 disabled:opacity-30 transition-colors cursor-pointer"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -451,9 +451,9 @@ export const StockMovementModal: React.FC<StockMovementModalProps> = ({
           </div>
 
           {/* Total Valuation Footer */}
-          <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F3EDE7] dark:bg-[#22201E] flex items-center justify-between t-cap tabular-nums">
-            <span className="text-black/55 dark:text-white/55">{t('trading_stock_est_valuation')}</span>
-            <span className="text-black dark:text-white font-semibold t-label">
+          <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--pod)] flex items-center justify-between t-cap tabular-nums">
+            <span className="text-[var(--muted)]">{t('trading_stock_est_valuation')}</span>
+            <span className="text-[var(--ink)] font-semibold t-label">
               {formatMoney(totalValuation)}
             </span>
           </div>

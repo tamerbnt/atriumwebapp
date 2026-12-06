@@ -110,7 +110,7 @@ export const ProjectClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'sync_portal',
         label: 'Portail BAT',
-        icon: <FolderKanban className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <FolderKanban className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client) => {
           const count = pmProjects.filter((p) => p.clientId === client.id).length;
           showToast({
@@ -180,7 +180,7 @@ export const ProjectClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2">
+                <div className="t-small text-[var(--muted)] py-2">
                   Aucun projet assigné à cet annonceur.
                 </div>
               )}

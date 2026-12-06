@@ -219,7 +219,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"

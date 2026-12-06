@@ -246,7 +246,7 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               height={38}
               corner={12}
             />
-            <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EAE1D8] dark:hover:bg-[#35312D] text-black dark:text-white t-small font-semibold cursor-pointer">
+            <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold cursor-pointer">
               <Camera size={15} />
               <span>{L('Attach Inspection Photo', 'Joindre Photo Diagnostic', 'إرفاق صورة تشخيص')}</span>
               <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
@@ -279,11 +279,11 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
                   key={photo.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-2 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-1.5"
+                  className="p-2 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-1.5"
                 >
                   <img src={photo.dataUrl} alt={photo.caption} className="w-full h-20 object-cover rounded-lg" />
                   <div className="flex items-center justify-between gap-1">
-                    <span className="t-cap text-black dark:text-white truncate">{photo.caption}</span>
+                    <span className="t-cap text-[var(--ink)] truncate">{photo.caption}</span>
                     <button
                       type="button"
                       onClick={() => removeEstimatePhoto(order.id, photo.id)}
@@ -589,16 +589,16 @@ export const AutoGarageOrderDepthPanels: React.FC<AutoGarageOrderDepthPanelsProp
               key={item.code}
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="flex items-center justify-between gap-2 p-2.5 bg-[#F5F1EC] dark:bg-[#22201E] t-cap"
+              className="flex items-center justify-between gap-2 p-2.5 bg-[var(--panel)] t-cap"
             >
-              <span className="font-medium text-black dark:text-white truncate">{item.label}</span>
+              <span className="font-medium text-[var(--ink)] truncate">{item.label}</span>
               <select
                 value={item.result}
                 onChange={(e) => {
                   const res = e.target.value as InspectionChecklistItem['result'];
                   setPvChecklist((prev) => prev.map((c) => (c.code === item.code ? { ...c, result: res } : c)));
                 }}
-                className="px-2 py-1 rounded-lg bg-white dark:bg-[#2B2825] text-black dark:text-white border border-[var(--atr-divider)] t-cap"
+                className="px-2 py-1 rounded-lg bg-[var(--card)] text-[var(--ink)] border border-[var(--atr-divider)] t-cap"
               >
                 <option value="ok">Conforme</option>
                 <option value="minor_defect">Défaut mineur</option>

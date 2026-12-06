@@ -58,14 +58,14 @@ const getAptStatusClassName = (status: string): string => {
   switch (status) {
     case 'InRoom':
     case 'Completed':
-      return 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+      return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     case 'Arrived':
-      return 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+      return 'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
     case 'Cancelled':
     case 'NoShow':
-      return 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+      return 'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
     default:
-      return 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+      return 'bg-[var(--info-bg)] text-[var(--info-fg)]';
   }
 };
 
@@ -450,7 +450,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
       case 'NoShow':
         return 'bg-red-500/15 text-red-700 dark:text-red-300';
       default:
-        return 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80';
+        return 'bg-[var(--chip)] text-[var(--atr-ink-2)]';
     }
   };
 
@@ -463,10 +463,10 @@ export const MedicalAgendaView: React.FC<any> = () => {
         sortable: true,
         renderCell: (a) => (
           <div>
-            <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+            <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
               {a.startTime}
             </div>
-            <div className="t-cap tabular-nums text-black/55 dark:text-white/55">
+            <div className="t-cap tabular-nums text-[var(--muted)]">
               {a.date} · {a.durationMinutes}m
             </div>
           </div>
@@ -479,10 +479,10 @@ export const MedicalAgendaView: React.FC<any> = () => {
         sortable: true,
         renderCell: (a) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {a.patientName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate max-w-[220px]">
+            <div className="t-cap text-[var(--muted)] truncate max-w-[220px]">
               {a.reason}
             </div>
           </div>
@@ -496,7 +496,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
         renderCell: (a) => (
           <div className="flex items-center gap-2 min-w-0">
             <Stethoscope size={12} className="text-[#0D9488] shrink-0" />
-            <span className="t-small font-semibold text-black dark:text-white truncate">
+            <span className="t-small font-semibold text-[var(--ink)] truncate">
               {a.doctorName}
             </span>
           </div>
@@ -508,7 +508,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (a) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block max-w-[140px]">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block max-w-[140px]">
             {getAptBranchName(a)}
           </span>
         ),
@@ -558,14 +558,14 @@ export const MedicalAgendaView: React.FC<any> = () => {
         title={isAr ? 'الأجندة' : 'Agenda'}
         secondaryActions={
           <div className="flex flex-wrap items-center gap-2">
-            <div data-sq="ctl" data-sq-border="none" className="flex items-center bg-[#F5F1EC] dark:bg-[#2B2825] p-[3px]">
+            <div data-sq="ctl" data-sq-border="none" className="flex items-center bg-[var(--chip)] p-[3px]">
               <button
                 type="button"
                 data-no-liquid="true"
                 data-sq="thumb"
                 data-sq-border="none"
                 onClick={() => shiftDate(-1)}
-                className="p-2 hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] text-black/70 dark:text-white/75 cursor-pointer"
+                className="p-2 hover:bg-[var(--hover)] text-[var(--atr-ink-2)] cursor-pointer"
                 title={isAr ? 'اليوم السابق' : 'Jour précédent'}
                 aria-label={isAr ? 'اليوم السابق' : 'Jour précédent'}
               >
@@ -576,7 +576,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 aria-label={isAr ? 'تاريخ الجدول' : 'Date du planning'}
-                className="px-2 py-1 t-small font-semibold tabular-nums bg-transparent text-black dark:text-white border-0 focus:outline-hidden"
+                className="px-2 py-1 t-small font-semibold tabular-nums bg-transparent text-[var(--ink)] border-0 focus:outline-hidden"
               />
               <button
                 type="button"
@@ -584,14 +584,14 @@ export const MedicalAgendaView: React.FC<any> = () => {
                 data-sq="thumb"
                 data-sq-border="none"
                 onClick={() => shiftDate(1)}
-                className="p-2 hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] text-black/70 dark:text-white/75 cursor-pointer"
+                className="p-2 hover:bg-[var(--hover)] text-[var(--atr-ink-2)] cursor-pointer"
                 title={isAr ? 'اليوم التالي' : 'Jour suivant'}
                 aria-label={isAr ? 'اليوم التالي' : 'Jour suivant'}
               >
                 <ChevronRight size={16} />
               </button>
             </div>
-            <div data-sq="ctl" data-sq-border="none" className="flex items-center gap-1 bg-[#F5F1EC] dark:bg-[#191716] p-[3px] t-cap">
+            <div data-sq="ctl" data-sq-border="none" className="flex items-center gap-1 bg-[var(--pod)] p-[3px] t-cap">
               {[15, 30, 45].map((interval) => (
                 <button
                   key={interval}
@@ -602,8 +602,8 @@ export const MedicalAgendaView: React.FC<any> = () => {
                   onClick={() => setSlotIntervalMinutes(interval)}
                   className={`px-2 py-1 tabular-nums t-small font-semibold transition-all cursor-pointer ${
                     slotIntervalMinutes === interval
-                      ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                      : 'text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                      : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {interval}m
@@ -798,9 +798,9 @@ export const MedicalAgendaView: React.FC<any> = () => {
           }}
           renderCalendarView={() => (
             <div className="sq-elev-card">
-              <div data-sq="table" data-sq-border="none" className="bg-white dark:bg-[#22201E] overflow-hidden">
-              <div className="grid grid-cols-12 bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)]">
-                <div className="col-span-2 sm:col-span-1 p-4 text-center t-small tabular-nums font-semibold text-black/55 dark:text-white/55 border-r border-[var(--atr-divider)]">
+              <div data-sq="table" data-sq-border="none" className="bg-[var(--card)] overflow-hidden">
+              <div className="grid grid-cols-12 bg-[var(--pod)] border-b border-[var(--atr-divider)]">
+                <div className="col-span-2 sm:col-span-1 p-4 text-center t-small tabular-nums font-semibold text-[var(--muted)] border-r border-[var(--atr-divider)]">
                   {isAr ? 'الوقت' : 'Heure'}
                 </div>
                 <div
@@ -824,13 +824,13 @@ export const MedicalAgendaView: React.FC<any> = () => {
                               className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: doc.color }}
                             />
-                            <span className="t-small font-semibold text-black dark:text-white truncate">
+                            <span className="t-small font-semibold text-[var(--ink)] truncate">
                               {doc.fullName}
                             </span>
                           </div>
-                          <span className="t-cap text-black/55 dark:text-white/75 block truncate">
+                          <span className="t-cap text-[var(--muted)] block truncate">
                             {doc.specialty} ·{' '}
-                            <strong className="text-black/70 dark:text-white/75">
+                            <strong className="text-[var(--atr-ink-2)]">
                               {doc.roomNumber}
                             </strong>
                           </span>
@@ -853,9 +853,9 @@ export const MedicalAgendaView: React.FC<any> = () => {
                 {timeSlots.map((time) => (
                   <div
                     key={time}
-                    className="grid grid-cols-12 min-h-[58px] hover:bg-[#F5F1EC]/50 dark:hover:bg-[#282523]/40 transition-colors"
+                    className="grid grid-cols-12 min-h-[58px] hover:bg-[var(--hover)] transition-colors"
                   >
-                    <div className="col-span-2 sm:col-span-1 p-2 text-center t-small tabular-nums font-semibold text-black/55 dark:text-white/55 border-r border-[var(--atr-divider)] flex items-center justify-center">
+                    <div className="col-span-2 sm:col-span-1 p-2 text-center t-small tabular-nums font-semibold text-[var(--muted)] border-r border-[var(--atr-divider)] flex items-center justify-center">
                       {time}
                     </div>
                     <div
@@ -895,7 +895,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                                       {matchApt.status}
                                     </span>
                                   </div>
-                                  <p className="t-cap text-black/70 dark:text-white/75 truncate">
+                                  <p className="t-cap text-[var(--atr-ink-2)] truncate">
                                     {matchApt.reason}
                                   </p>
                                 </button>
@@ -941,7 +941,7 @@ export const MedicalAgendaView: React.FC<any> = () => {
                                 onClick={() => handleOpenBooking(doc.id, time)}
                                 data-sq="ctl-sm"
                                 data-sq-border="dashed"
-                                className="h-full w-full min-h-[42px] [--sq-stroke:transparent] group-hover:[--sq-stroke:rgba(13,148,136,0.4)] hover:bg-[#0D9488]/5 flex items-center justify-center t-cap text-black/55 dark:text-white/55 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                                className="h-full w-full min-h-[42px] [--sq-stroke:transparent] group-hover:[--sq-stroke:rgba(13,148,136,0.4)] hover:bg-[#0D9488]/5 flex items-center justify-center t-cap text-[var(--muted)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                               >
                                 + {isAr ? 'حجز' : 'Réserver'}
                               </button>

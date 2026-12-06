@@ -864,13 +864,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="flex items-center gap-3 min-w-0">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0">
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
               <Boxes size={18} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold t-small text-black dark:text-white truncate">{m.name}</div>
-              <div className="flex items-center gap-2 t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5">
-                <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{m.sku}</span>
+              <div className="font-semibold t-small text-[var(--ink)] truncate">{m.name}</div>
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)] tabular-nums mt-0.5">
+                <span className="font-semibold text-[var(--brand-text)]">{m.sku}</span>
                 <span>•</span>
                 <span className="truncate">{m.warehouseLocation || 'Allée A-01'}</span>
               </div>
@@ -887,9 +887,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           const isLow = m.currentStock <= m.reorderThreshold;
           return (
             <div>
-              <div className="flex items-center gap-2 tabular-nums t-small font-semibold text-black dark:text-white">
+              <div className="flex items-center gap-2 tabular-nums t-small font-semibold text-[var(--ink)]">
                 <span>{m.availableStock ?? m.currentStock}</span>
-                <span className="text-black/55 dark:text-white/55 font-sans font-normal">
+                <span className="text-[var(--muted)] font-sans font-normal">
                   / {m.currentStock} {m.unit}
                 </span>
               </div>
@@ -914,8 +914,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         renderCell: (mat) => {
           const b = resolveRecordBranch(mat, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -928,10 +928,10 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div>
-            <div className="tabular-nums t-small font-semibold text-black dark:text-white">
+            <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
               {formatMoney(m.currentStock * m.unitCostPmpDzd, language)}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5">
+            <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
               PMP: {formatMoney(m.unitCostPmpDzd, language)} / {m.unit}
             </div>
           </div>
@@ -942,7 +942,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         header: isAr ? 'الصنف' : 'Catégorie',
         width: '1.6*',
         renderCell: (m) => (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)]">
             {m.category}
           </span>
         ),
@@ -960,8 +960,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (v) => (
           <div>
-            <div className="tabular-nums t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{v.voucherNumber}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">{v.transferDate?.split('T')[0]}</div>
+            <div className="tabular-nums t-small font-semibold text-[var(--brand-text)]">{v.voucherNumber}</div>
+            <div className="t-cap text-[var(--muted)] tabular-nums">{v.transferDate?.split('T')[0]}</div>
           </div>
         ),
       },
@@ -971,8 +971,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         width: '3.0*',
         renderCell: (v) => (
           <div>
-            <div className="t-small font-semibold text-black dark:text-white truncate">{v.items[0]?.materialName || '-'}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-small font-semibold text-[var(--ink)] truncate">{v.items[0]?.materialName || '-'}</div>
+            <div className="t-cap text-[var(--muted)] truncate">
               {v.items[0]?.quantity} {v.items[0]?.unit} · {v.recipientStaffName}
             </div>
           </div>
@@ -986,8 +986,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         renderCell: (v) => {
           const b = resolveRecordBranch(v, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -999,7 +999,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         width: '1.8*',
         sortable: true,
         renderCell: (v) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">{formatMoney(v.totalValueDzd, language)}</span>
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{formatMoney(v.totalValueDzd, language)}</span>
         ),
       },
       {
@@ -1361,14 +1361,14 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             ]}
             renderCard={(m) => (
               <div className="flex flex-col items-center justify-center w-full">
-                <div data-sq="tile-lg" data-sq-border="none" className="w-16 h-16 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center t-dialog font-semibold mb-3">
+                <div data-sq="tile-lg" data-sq-border="none" className="w-16 h-16 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center t-dialog font-semibold mb-3">
                   <Boxes size={28} />
                 </div>
-                <h3 className="t-label font-semibold text-black dark:text-white text-center truncate max-w-[200px]">{m.name}</h3>
-                <span className="t-small tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold mt-0.5">{m.sku}</span>
+                <h3 className="t-label font-semibold text-[var(--ink)] text-center truncate max-w-[200px]">{m.name}</h3>
+                <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold mt-0.5">{m.sku}</span>
                 <div className="w-full pt-3 mt-3 border-t border-[var(--atr-divider)] t-cap flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">Stock :</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">Stock :</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {m.currentStock} {m.unit}
                   </span>
                 </div>
@@ -1478,7 +1478,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             renderCard={(v) => (
               <div className="space-y-3 w-full">
                 <div className="flex items-center justify-between">
-                  <span className="tabular-nums t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{v.voucherNumber}</span>
+                  <span className="tabular-nums t-small font-semibold text-[var(--brand-text)]">{v.voucherNumber}</span>
                   <span
                     className={`t-small font-semibold px-2 py-1 rounded-full ${
                       v.voucherType === 'BonDeSortie'
@@ -1491,8 +1491,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                     {v.voucherType === 'BonDeSortie' ? 'BSM' : v.voucherType === 'BonDeReception' ? 'BR' : 'BT'}
                   </span>
                 </div>
-                <div className="t-small font-semibold text-black dark:text-white truncate">{v.items[0]?.materialName}</div>
-                <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                <div className="t-small font-semibold text-[var(--ink)] truncate">{v.items[0]?.materialName}</div>
+                <div className="t-cap text-[var(--muted)] tabular-nums">
                   {v.items[0]?.quantity} {v.items[0]?.unit} • {formatMoney(v.totalValueDzd, language)}
                 </div>
               </div>
@@ -1509,8 +1509,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         ) : displaySubTab === 'finished_goods' ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2 t-cap text-black/60 dark:text-white/65">
-                <PackageCheck size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)]">
+                <PackageCheck size={16} className="text-[var(--brand-text)]" />
                 <span>
                   {isAr
                     ? `${finishedGoods.length} دفعة منتجات تامة (${releasedFgCount} محررة للتسليم)`
@@ -1521,13 +1521,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               </div>
             </div>
             {finishedGoods.length === 0 ? (
-              <div data-sq="card" data-sq-border="solid" className="p-8 text-center text-black/55 dark:text-white/60 t-cap bg-[#FAF7F4]/60 dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
+              <div data-sq="card" data-sq-border="solid" className="p-8 text-center text-[var(--muted)] t-cap bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
                 {isAr ? 'لا توجد دفعات منتجات تامة بعد' : 'Aucun lot produit fini (PFG) enregistré.'}
               </div>
             ) : (
-              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
                 <table className="w-full text-left rtl:text-right t-cap">
-                  <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                  <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                     <tr>
                       <th className="py-2.5 px-3">{isAr ? 'رقم الدفعة' : 'Lot PFG'}</th>
                       <th className="py-2.5 px-3">{isAr ? 'المنتج / OF' : 'Produit Finis & OF'}</th>
@@ -1540,21 +1540,21 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   </thead>
                   <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                     {finishedGoods.map((lot) => (
-                      <tr key={lot.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                        <td className="py-2.5 px-3 font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <tr key={lot.id} className="hover:bg-[var(--hover)]">
+                        <td className="py-2.5 px-3 font-semibold text-[var(--brand-text)]">
                           {lot.lotNumber}
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="font-semibold text-black dark:text-white">{lot.productName}</div>
-                          <div className="t-small text-black/55 dark:text-white/55">{lot.orderNumber} · {lot.sku}</div>
+                          <div className="font-semibold text-[var(--ink)]">{lot.productName}</div>
+                          <div className="t-small text-[var(--muted)]">{lot.orderNumber} · {lot.sku}</div>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-semibold text-black dark:text-white">
+                        <td className="py-2.5 px-3 text-right font-semibold text-[var(--ink)]">
                           {lot.qtyProduced - lot.qtyDelivered} / {lot.qtyProduced} {lot.unit}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-medium text-black dark:text-white">
+                        <td className="py-2.5 px-3 text-right font-medium text-[var(--ink)]">
                           {formatMoney(centimesToDzd(lot.unitCmupCentimes), language)}
                         </td>
-                        <td className="py-2.5 px-3 text-black/70 dark:text-white/75">{lot.warehouseLocation || 'Magasin PF'}</td>
+                        <td className="py-2.5 px-3 text-[var(--atr-ink-2)]">{lot.warehouseLocation || 'Magasin PF'}</td>
                         <td className="py-2.5 px-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
@@ -1629,8 +1629,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         ) : displaySubTab === 'shortages' ? (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2 t-cap text-black/60 dark:text-white/65">
-                <ShoppingCart size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <div className="flex items-center gap-2 t-cap text-[var(--muted)]">
+                <ShoppingCart size={16} className="text-[var(--brand-text)]" />
                 <span>
                   {isAr
                     ? `${purchaseSuggestions.length} احتياج تموين عبر أوامر التصنيع النشطة`
@@ -1645,9 +1645,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 {isAr ? 'جميع المواد الأولية متوفرة لتغطية أوامر التصنيع والحد الأدنى.' : 'Aucune rupture multi-OF ni alerte seuil détectée.'}
               </div>
             ) : (
-              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
                 <table className="w-full text-left rtl:text-right t-cap">
-                  <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                  <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                     <tr>
                       <th className="py-2.5 px-3">{isAr ? 'المادة' : 'Matière Première'}</th>
                       <th className="py-2.5 px-3 text-right">{isAr ? 'المتاح / العتبة' : 'Dispo / Seuil'}</th>
@@ -1660,10 +1660,10 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   </thead>
                   <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                     {purchaseSuggestions.map((s) => (
-                      <tr key={s.materialId} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
+                      <tr key={s.materialId} className="hover:bg-[var(--hover)]">
                         <td className="py-2.5 px-3">
-                          <div className="font-semibold text-black dark:text-white">{s.materialName}</div>
-                          <div className="t-small text-black/55 dark:text-white/55 flex items-center gap-1.5">
+                          <div className="font-semibold text-[var(--ink)]">{s.materialName}</div>
+                          <div className="t-small text-[var(--muted)] flex items-center gap-1.5">
                             <span>{s.sku}</span>
                             <span
                               className={`px-1.5 py-0.5 rounded t-small font-semibold ${
@@ -1671,7 +1671,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                                   ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
                                   : s.urgency === 'high'
                                   ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                  : 'bg-[#F3EDE7] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                               }`}
                             >
                               {s.urgency}
@@ -1679,10 +1679,10 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <span className="font-semibold text-black dark:text-white">{s.availableStock}</span>
-                          <span className="text-black/55 dark:text-white/55"> / {s.reorderThreshold} {s.unit}</span>
+                          <span className="font-semibold text-[var(--ink)]">{s.availableStock}</span>
+                          <span className="text-[var(--muted)]"> / {s.reorderThreshold} {s.unit}</span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-medium text-black dark:text-white">
+                        <td className="py-2.5 px-3 text-right font-medium text-[var(--ink)]">
                           {s.totalRequiredAcrossOfs} {s.unit}
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -1692,12 +1692,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                         </td>
                         <td className="py-2.5 px-3">
                           {s.impactedOrderNumbers.length > 0 ? (
-                            <span className="t-small text-black/75 dark:text-white/75">{s.impactedOrderNumbers.join(', ')}</span>
+                            <span className="t-small text-[var(--atr-ink-2)]">{s.impactedOrderNumbers.join(', ')}</span>
                           ) : (
-                            <span className="t-small text-black/50 dark:text-white/50">Seuil sécurité</span>
+                            <span className="t-small text-[var(--muted)]">Seuil sécurité</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-semibold text-black dark:text-white">
+                        <td className="py-2.5 px-3 text-right font-semibold text-[var(--ink)]">
                           {formatMoney(centimesToDzd(s.estimatedOrderTotalCentimes), language)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
@@ -1721,8 +1721,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 t-cap font-semibold text-black dark:text-white">
-                <GitBranch size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <div className="flex items-center gap-2 t-cap font-semibold text-[var(--ink)]">
+                <GitBranch size={16} className="text-[var(--brand-text)]" />
                 <span>
                   {isAr
                     ? 'سلسلة التتبع الكاملة للدفعة (المورد ← التصنيع ← الجودة ← المنتج التام ← الفاتورة)'
@@ -1745,19 +1745,19 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
 
             {traceGraph ? (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 t-cap">
-                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
-                  <div className="font-semibold text-black dark:text-white flex items-center justify-between">
+                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
+                  <div className="font-semibold text-[var(--ink)] flex items-center justify-between">
                     <span>1. {isAr ? 'المواد الأولية BSM/BR' : 'Lots Matières Amont'}</span>
-                    <span className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{traceGraph.upstreamMaterials.length}</span>
+                    <span className="t-small text-[var(--brand-text)]">{traceGraph.upstreamMaterials.length}</span>
                   </div>
                   {traceGraph.upstreamMaterials.length === 0 ? (
-                    <p className="t-small text-black/55 dark:text-white/55">Aucun bon BSM/BR lié.</p>
+                    <p className="t-small text-[var(--muted)]">Aucun bon BSM/BR lié.</p>
                   ) : (
                     <div className="space-y-1.5">
                       {traceGraph.upstreamMaterials.map((u, idx) => (
-                        <div key={idx} className="p-2 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)]">
-                          <div className="font-semibold text-black dark:text-white truncate">{u.materialName}</div>
-                          <div className="t-small text-black/60 dark:text-white/65 tabular-nums">
+                        <div key={idx} className="p-2 rounded bg-[var(--card)] border border-[var(--atr-divider)]">
+                          <div className="font-semibold text-[var(--ink)] truncate">{u.materialName}</div>
+                          <div className="t-small text-[var(--muted)] tabular-nums">
                             {u.voucherNumber} · {u.quantity} {u.unit}
                           </div>
                           <div className="t-small text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -1769,15 +1769,15 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   )}
                 </div>
 
-                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
-                  <div className="font-semibold text-black dark:text-white flex items-center justify-between">
+                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
+                  <div className="font-semibold text-[var(--ink)] flex items-center justify-between">
                     <span>2. {isAr ? 'الجودة & NCR' : 'Contrôles CQ & NCR'}</span>
-                    <span className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{traceGraph.qualityGates.length + traceGraph.ncrHolds.length}</span>
+                    <span className="t-small text-[var(--brand-text)]">{traceGraph.qualityGates.length + traceGraph.ncrHolds.length}</span>
                   </div>
                   {traceGraph.qualityGates.map((q, idx) => (
-                    <div key={idx} className="p-2 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)]">
-                      <div className="font-semibold text-black dark:text-white">{q.inspectionNumber} · {q.verdict}</div>
-                      <div className="t-small text-black/60 dark:text-white/65 tabular-nums">
+                    <div key={idx} className="p-2 rounded bg-[var(--card)] border border-[var(--atr-divider)]">
+                      <div className="font-semibold text-[var(--ink)]">{q.inspectionNumber} · {q.verdict}</div>
+                      <div className="t-small text-[var(--muted)] tabular-nums">
                         +{q.acceptedQuantity} OK / -{q.rejectedQuantity} Rebut
                       </div>
                     </div>
@@ -1793,22 +1793,22 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                     </div>
                   ))}
                   {traceGraph.qualityGates.length === 0 && traceGraph.ncrHolds.length === 0 && (
-                    <p className="t-small text-black/55 dark:text-white/55">Aucun contrôle QC enregistré.</p>
+                    <p className="t-small text-[var(--muted)]">Aucun contrôle QC enregistré.</p>
                   )}
                 </div>
 
-                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
-                  <div className="font-semibold text-black dark:text-white flex items-center justify-between">
+                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
+                  <div className="font-semibold text-[var(--ink)] flex items-center justify-between">
                     <span>3. {isAr ? 'المنتجات التامة PFG' : 'Lots Produits Finis'}</span>
-                    <span className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{traceGraph.finishedGoodsLots.length}</span>
+                    <span className="t-small text-[var(--brand-text)]">{traceGraph.finishedGoodsLots.length}</span>
                   </div>
                   {traceGraph.finishedGoodsLots.length === 0 ? (
-                    <p className="t-small text-black/55 dark:text-white/55">Aucun lot PFG généré.</p>
+                    <p className="t-small text-[var(--muted)]">Aucun lot PFG généré.</p>
                   ) : (
                     traceGraph.finishedGoodsLots.map((fg) => (
-                      <div key={fg.id} className="p-2 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)]">
-                        <div className="font-semibold text-black dark:text-white">{fg.lotNumber} · {fg.releaseStatus}</div>
-                        <div className="t-small text-black/60 dark:text-white/65 tabular-nums">
+                      <div key={fg.id} className="p-2 rounded bg-[var(--card)] border border-[var(--atr-divider)]">
+                        <div className="font-semibold text-[var(--ink)]">{fg.lotNumber} · {fg.releaseStatus}</div>
+                        <div className="t-small text-[var(--muted)] tabular-nums">
                           {fg.qtyProduced} u · CMUP {formatMoney(centimesToDzd(fg.unitCmupCentimes), language)}
                         </div>
                       </div>
@@ -1816,18 +1816,18 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   )}
                 </div>
 
-                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
-                  <div className="font-semibold text-black dark:text-white flex items-center justify-between">
+                <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
+                  <div className="font-semibold text-[var(--ink)] flex items-center justify-between">
                     <span>4. {isAr ? 'التسليم والفوترة 6.1' : 'BL / Factures Aval'}</span>
-                    <span className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{traceGraph.downstreamDocuments.length}</span>
+                    <span className="t-small text-[var(--brand-text)]">{traceGraph.downstreamDocuments.length}</span>
                   </div>
                   {traceGraph.downstreamDocuments.length === 0 ? (
-                    <p className="t-small text-black/55 dark:text-white/55">Aucun document commercial lié.</p>
+                    <p className="t-small text-[var(--muted)]">Aucun document commercial lié.</p>
                   ) : (
                     traceGraph.downstreamDocuments.map((d) => (
-                      <div key={d.id} className="p-2 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)]">
-                        <div className="font-semibold text-black dark:text-white">{d.documentNumber} ({d.documentType})</div>
-                        <div className="t-small text-black/60 dark:text-white/65 tabular-nums">
+                      <div key={d.id} className="p-2 rounded bg-[var(--card)] border border-[var(--atr-divider)]">
+                        <div className="font-semibold text-[var(--ink)]">{d.documentNumber} ({d.documentType})</div>
+                        <div className="t-small text-[var(--muted)] tabular-nums">
                           {d.customerName} · {formatMoney(centimesToDzd(d.totalCentimes), language)}
                         </div>
                       </div>
@@ -1912,35 +1912,35 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               </div>
 
               {tab === 'fiche' && (
-                <div data-sq="card" data-sq-border="none" className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2">
-                  <span className="t-small font-semibold text-black/55 dark:text-white/55 block">
+                <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-4 space-y-2">
+                  <span className="t-small font-semibold text-[var(--muted)] block">
                     Données d'Emplacement & Seuil
                   </span>
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Emplacement Rack :</span>
-                    <span className="font-semibold text-black dark:text-white">{mat.warehouseLocation || 'Allée A-01'}</span>
+                    <span className="text-[var(--muted)]">Emplacement Rack :</span>
+                    <span className="font-semibold text-[var(--ink)]">{mat.warehouseLocation || 'Allée A-01'}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Stock Physique Total :</span>
-                    <span className="tabular-nums font-semibold text-black dark:text-white">
+                    <span className="text-[var(--muted)]">Stock Physique Total :</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">
                       {mat.currentStock} {mat.unit}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Stock Réservé (OFs) :</span>
+                    <span className="text-[var(--muted)]">Stock Réservé (OFs) :</span>
                     <span className="tabular-nums text-amber-600 font-semibold">
                       {mat.allocatedStock} {mat.unit}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Stock Net Disponible :</span>
+                    <span className="text-[var(--muted)]">Stock Net Disponible :</span>
                     <span className="tabular-nums text-emerald-600 font-semibold">
                       {mat.availableStock} {mat.unit}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-black/55 dark:text-white/55">Seuil Réappro :</span>
-                    <span className="tabular-nums font-semibold text-black/70 dark:text-white/75">
+                    <span className="text-[var(--muted)]">Seuil Réappro :</span>
+                    <span className="tabular-nums font-semibold text-[var(--atr-ink-2)]">
                       {mat.reorderThreshold} {mat.unit}
                     </span>
                   </div>
@@ -1956,19 +1956,19 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               )}
 
               {tab === 'valuation' && (
-                <div data-sq="card" data-sq-border="none" className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2">
-                  <span className="t-small font-semibold text-black/55 dark:text-white/55 block">
+                <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-4 space-y-2">
+                  <span className="t-small font-semibold text-[var(--muted)] block">
                     Valorisation Comptable PMP
                   </span>
                   <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Coût Unitaire PMP :</span>
-                    <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <span className="text-[var(--muted)]">Coût Unitaire PMP :</span>
+                    <span className="tabular-nums font-semibold text-[var(--brand-text)]">
                       {formatMoney(mat.unitCostPmpDzd, language)} / {mat.unit}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 font-semibold t-label">
-                    <span className="text-black dark:text-white">Valeur Totale :</span>
-                    <span className="tabular-nums text-black dark:text-white">
+                    <span className="text-[var(--ink)]">Valeur Totale :</span>
+                    <span className="tabular-nums text-[var(--ink)]">
                       {formatMoney(mat.currentStock * mat.unitCostPmpDzd, language)}
                     </span>
                   </div>
@@ -1994,28 +1994,28 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           onClose={() => setSelectedVoucher(null)}
           renderBody={(v) => (
             <div className="space-y-4 t-cap">
-              <div data-sq="card" data-sq-border="none" className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2">
+              <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-4 space-y-2">
                 <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                  <span className="text-black/55 dark:text-white/55">Date Mouvement :</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">{v.transferDate?.split('T')[0]}</span>
+                  <span className="text-[var(--muted)]">Date Mouvement :</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">{v.transferDate?.split('T')[0]}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                  <span className="text-black/55 dark:text-white/55">Matière :</span>
-                  <span className="font-semibold text-black dark:text-white">{v.items[0]?.materialName}</span>
+                  <span className="text-[var(--muted)]">Matière :</span>
+                  <span className="font-semibold text-[var(--ink)]">{v.items[0]?.materialName}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
-                  <span className="text-black/55 dark:text-white/55">Quantité :</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">Quantité :</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {v.items[0]?.quantity} {v.items[0]?.unit}
                   </span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-black/55 dark:text-white/55">Valeur Totale :</span>
-                  <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(v.totalValueDzd, language)}</span>
+                  <span className="text-[var(--muted)]">Valeur Totale :</span>
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(v.totalValueDzd, language)}</span>
                 </div>
               </div>
               {v.notes && (
-                <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] text-black/70 dark:text-white/75">
+                <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] text-[var(--atr-ink-2)]">
                   {v.notes}
                 </div>
               )}
@@ -2041,9 +2041,9 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[92vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[92vh] overflow-y-auto">
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="font-semibold t-card text-black dark:text-white">
+            <h3 className="font-semibold t-card text-[var(--ink)]">
               {materialToEdit
                 ? isAr ? 'تعديل المادة الأولية' : 'Modifier la Matière Première'
                 : isAr ? 'إضافة مادة أولية جديدة' : 'Nouvelle Référence Matière'}
@@ -2052,7 +2052,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsMaterialModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={18} />
             </button>
@@ -2181,23 +2181,23 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[92vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-7 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[92vh] overflow-y-auto">
           <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-            <h3 className="font-semibold t-card text-black dark:text-white">
+            <h3 className="font-semibold t-card text-[var(--ink)]">
               {isAr ? 'إصدار سند حركة مخزون (مرسوم 05-468)' : "Émission d'un Bon de Mouvement (Décret 05-468)"}
             </h3>
             <button
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsVoucherModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
             >
               <X size={18} />
             </button>
           </div>
           <form onSubmit={handleCreateVoucher} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="t-small font-semibold text-black/70 dark:text-white/75 block">
+              <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
                 {isAr ? 'نوع السند' : 'Type de Bon'}
               </label>
               <LiveSegmentedControl
@@ -2335,13 +2335,13 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         scrimClassName="bg-black/60"
       >
         {retainedPrintableVoucher && (
-          <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
+          <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
-                <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0">
+                <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
                   <Printer size={20} />
                 </div>
-                <h3 className="font-semibold t-card text-black dark:text-white">{retainedPrintableVoucher.voucherNumber}</h3>
+                <h3 className="font-semibold t-card text-[var(--ink)]">{retainedPrintableVoucher.voucherNumber}</h3>
               </div>
               <div className="flex items-center gap-2">
                 <Button
@@ -2366,7 +2366,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setPrintableVoucher(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -2389,7 +2389,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                         .join(' • ')}
                     </div>
                   )}
-                  <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] mt-1">
+                  <div className="t-small font-semibold text-[var(--brand-text)] mt-1">
                     {retainedPrintableVoucher.voucherType === 'BonDeSortie'
                       ? 'Bon de Sortie Magasin (BSM)'
                       : retainedPrintableVoucher.voucherType === 'BonDeReception'
@@ -2399,7 +2399,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                 </div>
                 <div className="flex items-start gap-2.5 text-end">
                   <div>
-                    <div className="tabular-nums font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedPrintableVoucher.voucherNumber}</div>
+                    <div className="tabular-nums font-semibold t-label text-[var(--brand-text)]">{retainedPrintableVoucher.voucherNumber}</div>
                     <div className="t-cap text-black/55 mt-0.5">Date : {retainedPrintableVoucher.transferDate?.split('T')[0]}</div>
                     <div className="w-28 mt-1">
                       <StandardBarcodeSvg value={retainedPrintableVoucher.voucherNumber} format="code128" height={22} className="w-full h-5" />
@@ -2446,7 +2446,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
               </table>
               <div className="flex justify-end pt-2 t-small font-semibold text-black">
                 <span>Total Mouvement : </span>
-                <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(retainedPrintableVoucher.totalValueDzd, language)}</span>
+                <span className="tabular-nums text-[var(--brand-text)]">{formatMoney(retainedPrintableVoucher.totalValueDzd, language)}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6 border-t border-black/[0.12] text-center t-cap">
                 <div>

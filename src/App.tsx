@@ -1779,31 +1779,31 @@ export default function App() {
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="mb-4 p-4 bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3"
+          className="mb-4 p-4 bg-[var(--card)] flex flex-wrap items-center justify-between gap-3"
         >
           <div>
-            <div className="t-small font-semibold text-black dark:text-white">{roleLabel}</div>
-            <div className="t-cap text-black/60 dark:text-white/60">{roleScope}</div>
+            <div className="t-small font-semibold text-[var(--ink)]">{roleLabel}</div>
+            <div className="t-cap text-[var(--muted)]">{roleScope}</div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setScreenAction('members')}
-              className="px-3 py-1.5 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] t-cap font-semibold hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              className="px-3 py-1.5 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] text-[var(--ink)] t-cap font-semibold hover:bg-[var(--hover)] cursor-pointer"
             >
               {language === 'ar' ? 'الطرود' : 'Colis'}
             </button>
             <button
               type="button"
               onClick={() => setScreenAction('scheduler')}
-              className="px-3 py-1.5 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] t-cap font-semibold hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              className="px-3 py-1.5 rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] text-[var(--ink)] t-cap font-semibold hover:bg-[var(--hover)] cursor-pointer"
             >
               {language === 'ar' ? 'أوراق الطريق' : 'Tournées'}
             </button>
             <button
               type="button"
               onClick={() => setScreenAction('registrations')}
-              className="px-3 py-1.5 rounded-[var(--rad-ctl)] bg-[#d4522f] text-white t-cap font-semibold hover:opacity-90 cursor-pointer"
+              className="px-3 py-1.5 rounded-[var(--rad-ctl)] bg-[var(--pri)] text-[var(--on-pri)] t-cap font-semibold hover:opacity-90 cursor-pointer"
             >
               {language === 'ar' ? 'وضع الماسح الكامل' : 'Station Scan'}
             </button>
@@ -2390,11 +2390,11 @@ export default function App() {
                       data-sq-border="solid"
                       data-focus-exit-btn="true"
                       onClick={() => setFocusMode(false)}
-                      className="h-[var(--btn-sm-h,32px)] min-h-[32px] [@media(pointer:coarse)]:h-[36px] flex items-center gap-[var(--s1-5,6px)] px-[var(--s2-5,10px)] rounded-[8px] bg-white/75 dark:bg-[#1D1B19]/78 backdrop-blur-md text-[var(--text-1)] dark:text-white/90 t-small font-medium opacity-70 hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-85 hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] [--sq-stroke:rgba(23,19,15,0.08)] dark:[--sq-stroke:rgba(255,255,255,0.12)] shadow-[0_4px_16px_rgba(23,19,15,0.08)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.48)] transition-[opacity,color,box-shadow,transform] duration-200 active:scale-95 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-fill)]"
+                      className="h-[var(--btn-sm-h,32px)] min-h-[32px] [@media(pointer:coarse)]:h-[36px] flex items-center gap-[var(--s1-5,6px)] px-[var(--s2-5,10px)] rounded-[8px] bg-[var(--atr-pop)]/85 backdrop-blur-md text-[var(--ink)] t-small font-medium opacity-75 hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-85 hover:text-[var(--brand-text)] [--sq-stroke:var(--sq-stroke-pop)] shadow-[0_4px_16px_rgba(23,19,15,0.08)] dark:shadow-[0_8px_22px_rgba(0,0,0,0.48)] transition-[opacity,color,box-shadow,transform] duration-200 active:scale-95 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-fill)]"
                       title={`${t('focus_mode_exit', language)} (Esc)`}
                       aria-label={t('focus_mode_exit', language)}
                     >
-                      <Focus size={14} strokeWidth={1.75} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
+                      <Focus size={14} strokeWidth={1.75} className="text-[var(--brand-text)] shrink-0" />
                       <span className="whitespace-nowrap">{t('focus_mode_exit', language)}</span>
                     </button>
                   </div>
@@ -2408,11 +2408,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setTopBarCollapsed(false)}
-                className="fixed top-[var(--s2)] left-1/2 -translate-x-1/2 z-50 h-[var(--btn-sm-h,32px)] flex items-center gap-[var(--btn-sm-gap,6px)] px-[var(--btn-sm-px,12px)] rounded-full bg-white dark:bg-[#262422] border-0 text-[var(--text-1)] dark:text-white t-btn shadow-[0_8px_24px_rgba(23,19,15,0.12)] dark:shadow-[0_12px_28px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.10)] hover:shadow-[0_10px_28px_rgba(23,19,15,0.16)] hover:text-[var(--brand-text)] dark:hover:text-[var(--brand-on-dark)] transition-[transform,color,box-shadow] duration-200 cursor-pointer group select-none"
+                className="fixed top-[var(--s2)] left-1/2 -translate-x-1/2 z-50 h-[var(--btn-sm-h,32px)] flex items-center gap-[var(--btn-sm-gap,6px)] px-[var(--btn-sm-px,12px)] rounded-full bg-[var(--atr-pop)] border border-[var(--sq-stroke-pop)] text-[var(--ink)] t-btn shadow-[0_8px_24px_rgba(23,19,15,0.12)] dark:shadow-[0_12px_28px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.10)] hover:shadow-[0_10px_28px_rgba(23,19,15,0.16)] hover:text-[var(--brand-text)] transition-[transform,color,box-shadow] duration-200 cursor-pointer group select-none"
                 title={t('topbar_focus_restore', "Afficher l'en-tête")}
                 aria-label={t('topbar_focus_restore', "Afficher l'en-tête")}
               >
-                <ChevronDown size={16} strokeWidth={1.5} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] group-hover:translate-y-0.5 transition-transform" />
+                <ChevronDown size={16} strokeWidth={1.5} className="text-[var(--brand-text)] group-hover:translate-y-0.5 transition-transform" />
                 <span>{t('topbar_focus_restore', "Afficher l'en-tête")}</span>
               </button>
             )}

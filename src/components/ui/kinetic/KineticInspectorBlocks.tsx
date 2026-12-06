@@ -108,11 +108,11 @@ export const InspectorCard: React.FC<{
 export type InspectorValueTone = 'default' | 'accent' | 'ok' | 'danger' | 'warn';
 
 const TONE_COLOR_CLASS: Record<InspectorValueTone, string> = {
-  default: 'text-[var(--text-1)]',
-  accent: 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]',
-  ok: 'text-[var(--atr-ok,#096b40)] dark:text-[#5BE3A3]',
-  danger: 'text-[var(--atr-danger,#c0283d)] dark:text-[#FF8D7A]',
-  warn: 'text-[#8A5A06] dark:text-[#FFD166]',
+  default: 'text-[var(--ink)]',
+  accent: 'text-[var(--brand-text)]',
+  ok: 'text-[var(--ok-fg)]',
+  danger: 'text-[var(--atr-danger)]',
+  warn: 'text-[var(--atr-warn)]',
 };
 
 export interface InspectorKeyValueProps {
@@ -177,7 +177,7 @@ export const InspectorKeyValue: React.FC<InspectorKeyValueProps> = ({
             aria-label={typeof label === 'string' ? `Copy ${label}` : 'Copy'}
           >
             {copied ? (
-              <Check className="w-4 h-4 text-[var(--atr-ok,#096b40)] dark:text-[#5BE3A3]" strokeWidth={1.5} />
+              <Check className="w-4 h-4 text-[var(--ok-fg)]" strokeWidth={1.5} />
             ) : (
               <Copy className="w-4 h-4" strokeWidth={1.5} />
             )}
@@ -216,15 +216,15 @@ export const InspectorProgressBar: React.FC<{
 
   const barTone =
     tone === 'danger'
-      ? 'bg-[var(--atr-danger,#c0283d)] dark:bg-[#FF8D7A]'
+      ? 'bg-[var(--atr-danger)]'
       : tone === 'warn'
-      ? 'bg-[#D97706] dark:bg-[#FFD166]'
+      ? 'bg-[var(--atr-warn)]'
       : tone === 'accent'
-      ? 'bg-[var(--brand-fill,#C9461F)] dark:bg-[#FF8D7A]'
-      : 'bg-[var(--atr-ok,#096b40)] dark:bg-[#5BE3A3]';
+      ? 'bg-[var(--pri)]'
+      : 'bg-[var(--ok-fg)]';
 
   return (
-    <div className="bar2 h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.1] overflow-hidden">
+    <div className="bar2 h-2 rounded-full bg-[var(--line)] overflow-hidden">
       <i
         ref={fillRef}
         className={`block w-full h-full rounded-full ${barTone} origin-left rtl:origin-right`}
@@ -246,12 +246,12 @@ export const InspectorBigStat: React.FC<{
 }> = ({ value, tone = 'accent', caption, action }) => {
   const colorClass =
     tone === 'ok'
-      ? 'text-[var(--atr-ok,#096b40)] dark:text-[#5BE3A3]'
+      ? 'text-[var(--ok-fg)]'
       : tone === 'danger'
-      ? 'text-[var(--atr-danger,#c0283d)] dark:text-[#FF8D7A]'
+      ? 'text-[var(--atr-danger)]'
       : tone === 'default'
-      ? 'text-[var(--text-1)]'
-      : 'text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]';
+      ? 'text-[var(--ink)]'
+      : 'text-[var(--brand-text)]';
 
   return (
     <div
@@ -301,8 +301,8 @@ export interface InspectorListItemProps {
 
 const BADGE_CLASSES: Record<'ok' | 'danger' | 'warn' | 'accent' | 'neutral', string> = {
   ok: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
-  danger: 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#c0283d] dark:text-[#FF8D7A]',
-  warn: 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+  danger: 'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
+  warn: 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
   accent: 'bg-[var(--atr-hl)] text-[var(--brand-text)]',
   neutral: 'bg-[var(--card)] text-[var(--ink)]',
 };

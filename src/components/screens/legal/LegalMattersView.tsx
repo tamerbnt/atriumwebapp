@@ -280,21 +280,21 @@ export const LegalMattersView: React.FC<any> = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
             >
               <BookOpen size={18} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="t-small font-semibold text-black dark:text-white truncate">
+                <span className="t-small font-semibold text-[var(--ink)] truncate">
                   {isAr && d.titleAr ? d.titleAr : d.title}
                 </span>
                 {pinnedIds.has(d.id) && (
                   <span className="t-small text-amber-500 font-semibold shrink-0">★ VIP</span>
                 )}
               </div>
-              <div className="flex items-center gap-2 mt-0.5 t-cap text-black/55 dark:text-white/55 tabular-nums">
-                <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{d.repertoireNumber}</span>
+              <div className="flex items-center gap-2 mt-0.5 t-cap text-[var(--muted)] tabular-nums">
+                <span className="font-semibold text-[var(--brand-text)]">{d.repertoireNumber}</span>
                 <span>·</span>
                 <span>{d.actType.replace('_', ' ').toUpperCase()}</span>
               </div>
@@ -308,10 +308,10 @@ export const LegalMattersView: React.FC<any> = () => {
         width: '2.5*',
         renderCell: (d) => (
           <div className="t-cap min-w-0">
-            <div className="font-medium text-black dark:text-white truncate">
+            <div className="font-medium text-[var(--ink)] truncate">
               {d.parties.vendorName} {'➔'} {d.parties.purchaserName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5 truncate">
+            <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5 truncate">
               NIN: {d.parties.purchaserNin}
             </div>
           </div>
@@ -324,10 +324,10 @@ export const LegalMattersView: React.FC<any> = () => {
         sortable: true,
         renderCell: (d) => (
           <div className="t-cap">
-            <div className="font-semibold tabular-nums text-black dark:text-white">
+            <div className="font-semibold tabular-nums text-[var(--ink)]">
               {formatMoney(d.transactionValueDzd, language)}
             </div>
-            <div className="t-cap tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] mt-0.5">
+            <div className="t-cap tabular-nums text-[var(--brand-text)] mt-0.5">
               HT: {formatMoney(d.financials.honorairesHtDzd, language)}
             </div>
           </div>
@@ -341,8 +341,8 @@ export const LegalMattersView: React.FC<any> = () => {
         renderCell: (d) => {
           const br = resolveRecordBranch(d, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{br.name}</span>
             </span>
           );
@@ -387,21 +387,21 @@ export const LegalMattersView: React.FC<any> = () => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0"
+              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0"
             >
               <Gavel size={18} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="t-small font-semibold text-black dark:text-white truncate">
+                <span className="t-small font-semibold text-[var(--ink)] truncate">
                   {isAr && m.titleAr ? m.titleAr : m.title}
                 </span>
                 {pinnedIds.has(m.id) && (
                   <span className="t-small text-amber-500 font-semibold shrink-0">★ VIP</span>
                 )}
               </div>
-              <div className="flex items-center gap-2 mt-0.5 t-cap text-black/55 dark:text-white/55 tabular-nums">
-                <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{m.matterNumber}</span>
+              <div className="flex items-center gap-2 mt-0.5 t-cap text-[var(--muted)] tabular-nums">
+                <span className="font-semibold text-[var(--brand-text)]">{m.matterNumber}</span>
                 <span>·</span>
                 <span>{m.category}</span>
               </div>
@@ -415,7 +415,7 @@ export const LegalMattersView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (m) => (
           <div className="t-cap min-w-0">
-            <div className="font-semibold text-black dark:text-white truncate">
+            <div className="font-semibold text-[var(--ink)] truncate">
               {m.courtJurisdiction}
             </div>
             {m.nextHearingDate && (
@@ -436,10 +436,10 @@ export const LegalMattersView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (m) => (
           <div className="t-cap min-w-0">
-            <div className="font-medium text-black dark:text-white truncate">
+            <div className="font-medium text-[var(--ink)] truncate">
               {isAr && m.clientNameAr ? m.clientNameAr : m.clientName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate mt-0.5">
+            <div className="t-cap text-[var(--muted)] truncate mt-0.5">
               c/ {m.adversePartyName || 'N/A'}
             </div>
           </div>
@@ -453,8 +453,8 @@ export const LegalMattersView: React.FC<any> = () => {
         renderCell: (m) => {
           const br = resolveRecordBranch(m, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{br.name}</span>
             </span>
           );
@@ -467,10 +467,10 @@ export const LegalMattersView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap tabular-nums">
-            <div className="font-semibold text-black dark:text-white">
+            <div className="font-semibold text-[var(--ink)]">
               {formatMoney(m.retainerAmountDzd, language)}
             </div>
-            <div className="t-cap text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] mt-0.5">
+            <div className="t-cap text-[var(--brand-text)] mt-0.5">
               CARPA: {formatMoney(m.trustEscrowBalanceDzd || 0, language)}
             </div>
           </div>
@@ -690,7 +690,7 @@ export const LegalMattersView: React.FC<any> = () => {
       {
         id: 'delete',
         label: isAr ? 'حذف' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => {
           deleteMatter(m.id);
           if (activeMatter?.id === m.id) setSelectedMatter(null);
@@ -1292,8 +1292,8 @@ export const LegalMattersView: React.FC<any> = () => {
           }
           statusClassName={
             activeDeed?.status === 'publie_conservation'
-              ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-              : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
           }
           tabs={[
             { id: 'decompte', label: isAr ? 'التعريفة 08-243' : 'Décompte 08-243' },
@@ -1433,10 +1433,10 @@ export const LegalMattersView: React.FC<any> = () => {
           }
           statusClassName={
             activeMatter?.status === 'Active'
-              ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
               : activeMatter?.status === 'PendingHearing'
-              ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-              : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+              : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
           }
           tabs={[
             { id: 'fiche', label: isAr ? 'الملف' : 'Dossier' },

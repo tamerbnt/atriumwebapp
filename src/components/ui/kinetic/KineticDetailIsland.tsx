@@ -162,7 +162,7 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
                 </div>
               )}
               {column2?.tertiaryText && (
-                <div className="m-0 t-small font-semibold tabular-nums text-[var(--atr-ok,#096b40)] dark:text-[#5BE3A3] truncate">
+                <div className="m-0 t-small font-semibold tabular-nums text-[var(--ok-fg)] truncate">
                   {column2.tertiaryText}
                 </div>
               )}
@@ -225,7 +225,7 @@ export const KineticDetailIsland: React.FC<KineticDetailIslandProps> = React.mem
                       btn.disabled
                         ? 'cursor-not-allowed [--sq-stroke:var(--sq-css-ctl)] bg-[var(--card)]/70 text-[var(--text-3)]'
                         : btn.isDanger
-                        ? 'cursor-pointer [--sq-stroke:#F5BDB3] dark:[--sq-stroke:#5C2B24] bg-[#FDE4DF]/60 dark:bg-[#3D1E1A]/60 text-[#B8321C] dark:text-[#FF8D7A] hover:bg-[#c0283d] hover:text-white hover:[--sq-stroke:#c0283d]'
+                        ? 'cursor-pointer [--sq-stroke:var(--danger-bdr)] bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:bg-[var(--danger-solid)] hover:text-[var(--on-danger)] hover:[--sq-stroke:var(--danger-solid)]'
                         : 'cursor-pointer [--sq-stroke:var(--sq-css-ctl)] bg-[var(--card)] hover:bg-[var(--hero)] hover:text-[var(--hero-t)] hover:[--sq-stroke:var(--hero)] dark:hover:bg-[var(--pri)] dark:hover:text-[var(--on-pri)] dark:hover:[--sq-stroke:var(--pri)] text-[var(--ink)]'
                     }`}
                   >

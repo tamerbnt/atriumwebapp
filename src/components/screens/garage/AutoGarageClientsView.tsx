@@ -75,7 +75,7 @@ export const AutoGarageClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'keyfob_verify',
         label: L('Keyfob Ready', 'Clé RFID Prête', 'تأكيد المفتاح'),
-        icon: <Key className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <Key className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client, upsertClient) => {
           void upsertClient({
             ...client,
@@ -173,7 +173,7 @@ export const AutoGarageClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2">
+                <div className="t-small text-[var(--muted)] py-2">
                   {L('No vehicles matched to this client yet.', 'Aucun véhicule associé pour le moment.', 'لا توجد مركبات مرتبطة بهذا العميل.')}
                 </div>
               )}
@@ -197,7 +197,7 @@ export const AutoGarageClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
                   <Wrench className="w-4 h-4" />
                   {L('No repair history yet.', 'Aucun ordre de réparation enregistré.', 'لا توجد أوامر إصلاح مسجلة.')}
                 </div>

@@ -76,7 +76,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col"
+        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3 shrink-0">
@@ -89,7 +89,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
               <Building2 size={22} />
             </div>
             <div>
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'تصدير ملف بريد الجزائر CCP SFP 01 / B1' : 'Export Fichier Algérie Poste CCP (SFP 01 / B1)'}
               </h3>
             </div>
@@ -98,7 +98,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
             type="button"
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -108,21 +108,21 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
         <div
           data-sq="card"
           data-sq-border="none"
-          className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between"
+          className="p-4 bg-[var(--panel)] flex items-center justify-between"
         >
           <div>
-            <span className="t-cap text-black/55 dark:text-white/55 block">
+            <span className="t-cap text-[var(--muted)] block">
               {isAr ? 'المتاجر المشمولة بالدفعة' : 'Commerçants dans le lot'}
             </span>
-            <span className="t-label font-semibold text-black dark:text-white">
+            <span className="t-label font-semibold text-[var(--ink)]">
               {batches.length} {isAr ? 'تحويلات تجارية' : 'virements marchands'}
             </span>
           </div>
           <div className="text-right">
-            <span className="t-cap text-black/55 dark:text-white/55 block">
+            <span className="t-cap text-[var(--muted)] block">
               {isAr ? 'إجمالي مستحقات الدفعة' : 'Total Net à Verser'}
             </span>
-            <span className="t-pod font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+            <span className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
               {formatMoney(totalNet, language)}
             </span>
           </div>
@@ -153,7 +153,7 @@ export const AlgeriePosteSfp01Modal: React.FC<AlgeriePosteSfp01ModalProps> = ({
 
         {/* ASCII Code Area */}
         <div className="flex-1 overflow-y-auto space-y-2">
-          <div className="flex items-center justify-between t-cap text-black/55 dark:text-white/55 px-1">
+          <div className="flex items-center justify-between t-cap text-[var(--muted)] px-1">
             <span>Structure: Centre(5) + Compte(10) + Clé(2) + Centimes(12) + Nom(30)</span>
             <span className="tabular-nums">{lines.length} lignes valides</span>
           </div>

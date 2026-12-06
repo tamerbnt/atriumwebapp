@@ -21,10 +21,10 @@ export const ContractorStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/70 dark:text-white/75 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--atr-ink-2)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.assignedChantierId && (
                 <>
@@ -62,7 +62,7 @@ export const ContractorStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -102,7 +102,7 @@ export const ContractorStaffView: React.FC = () => {
       header: isAr ? 'بطاقة كاكوباتف' : isEn ? 'CACOBATPH Card' : 'N° CACOBATPH',
       accessorKey: 'cacobatphCardNumber',
       cell: (member) => (
-        <span className="t-cap tabular-nums text-black dark:text-white">
+        <span className="t-cap tabular-nums text-[var(--ink)]">
           {member.cacobatphCardNumber || (isAr ? 'قيد التصريح' : 'Déclaration')}
         </span>
       ),
@@ -112,7 +112,7 @@ export const ContractorStaffView: React.FC = () => {
       header: isAr ? 'المشروع / الورشة' : isEn ? 'Assigned Site' : 'Chantier Affecté',
       accessorKey: 'assignedChantierId',
       cell: (member) => (
-        <span className="t-small font-medium text-black dark:text-white">
+        <span className="t-small font-medium text-[var(--ink)]">
           {member.assignedChantierId || (isAr ? 'كل الورشات' : 'Multi-sites')}
         </span>
       ),
@@ -122,7 +122,7 @@ export const ContractorStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

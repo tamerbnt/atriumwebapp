@@ -564,12 +564,12 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             const hasAllergies = client.segmentData?.allergies && client.segmentData.allergies.length > 0;
             return (
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-full bg-[#F3EDE7] dark:bg-[#262422] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-full bg-[var(--pod)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
                   {client.fullName.charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="t-label font-semibold text-black dark:text-white truncate">
+                    <span className="t-label font-semibold text-[var(--ink)] truncate">
                       {client.fullName}
                     </span>
                     {isVip && (
@@ -588,7 +588,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                       </span>
                     )}
                   </div>
-                  <span className="t-cap text-black/62 dark:text-white/65 tabular-nums truncate block">
+                  <span className="t-cap text-[var(--muted)] tabular-nums truncate block">
                     {client.phoneNumber || '—'} · {Number(client.segmentData?.loyaltyPoints || 0)} pts
                   </span>
                 </div>
@@ -605,10 +605,10 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
             const lastFormula = seg?.colorFormulas?.[0]?.formula;
             return (
               <div className="min-w-0">
-                <span className="t-small font-semibold text-black dark:text-white block truncate">
+                <span className="t-small font-semibold text-[var(--ink)] block truncate">
                   {seg?.hairType || 'Ondulé'} · {seg?.hairLength || 'Mi-long'}
                 </span>
-                <span className="t-cap tabular-nums text-black/62 dark:text-white/65 truncate block">
+                <span className="t-cap tabular-nums text-[var(--muted)] truncate block">
                   {lastFormula || (seg?.scalpCondition || 'Normal')}
                 </span>
               </div>
@@ -620,8 +620,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           header: isAr ? 'المصففة' : isEn ? 'Stylist' : 'Styliste',
           sortable: true,
           renderCell: (client) => (
-            <div className="flex items-center gap-2 t-cap text-black/80 dark:text-white/85 min-w-0">
-              <User size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-2 t-cap text-[var(--ink)] min-w-0">
+              <User size={13} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate font-medium">
                 {client.segmentData?.preferredStylistName || 'Sarah Louati'}
               </span>
@@ -634,10 +634,10 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           sortable: true,
           renderCell: (client) => (
             <div className="tabular-nums">
-              <span className="t-small font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+              <span className="t-small font-semibold tabular-nums text-[var(--brand-text)] block">
                 {formatMoney(client.segmentData?.lifetimeSpent || 0)}
               </span>
-              <span className="t-cap text-black/62 dark:text-white/65 block">
+              <span className="t-cap text-[var(--muted)] block">
                 {client.segmentData?.totalVisits || client.remainingSessions || 1} visites
               </span>
             </div>
@@ -648,7 +648,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
           sortable: true,
           renderCell: (client) => (
-            <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+            <span className="t-small font-medium text-[var(--ink)] truncate block">
               {resolveRecordBranch(client, branchesById, currentBranch, language).name}
             </span>
           ),
@@ -742,7 +742,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
         {
           id: 'book',
           label: isAr ? 'حجز جديد' : isEn ? 'New Booking' : 'Nouveau RDV',
-          icon: <Calendar className="w-3.5 h-3.5 text-[#096b40]" />,
+          icon: <Calendar className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
           onClick: () => {
             setBookingClientId(client.id);
             setIsNewBookingModalOpen(true);
@@ -976,8 +976,8 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
           statusLabel={inspectingClient?.segmentData?.isVip ? 'VIP LOUNGE' : 'Standard'}
           statusClassName={
             inspectingClient?.segmentData?.isVip
-              ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-              : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
           }
           tabs={[
             { id: 'overview', label: isAr ? 'التشخيص' : isEn ? 'Diagnostic' : 'Diagnostic & Accueil' },
@@ -1250,7 +1250,7 @@ export const AppointmentClientsView: React.FC<AppointmentClientsViewProps> = Rea
                   {clientLoyaltyEntries.length > 0 && (
                     <div className="mt-2 space-y-1">
                       {clientLoyaltyEntries.map((entry) => (
-                        <div key={entry.id} className="px-3 py-1.5 rounded-lg bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between t-cap">
+                        <div key={entry.id} className="px-3 py-1.5 rounded-lg bg-[var(--panel)] flex items-center justify-between t-cap">
                           <span>{entry.reason}</span>
                           <span className="font-semibold tabular-nums">
                             {entry.pointsDelta > 0 ? `+${entry.pointsDelta}` : entry.pointsDelta} pts

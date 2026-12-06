@@ -274,15 +274,15 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
       scrimClassName="bg-black/60"
       ariaLabel="Encaissement & Quittance de Loyer"
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
+      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold">
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'تحصيل وإصدار وصل الإيجار' : isEn ? 'Rent Collection & Receipt' : 'Encaissement & Quittance de Loyer'}</h2>
-              <p className="t-cap text-black/60 dark:text-white/60 tabular-nums">{previewQuittanceCode}</p>
+              <p className="t-cap text-[var(--muted)] tabular-nums">{previewQuittanceCode}</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 print:hidden">
@@ -328,7 +328,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               aria-label="Fermer"
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -407,10 +407,10 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="none"
-            className="printable-document p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-3 border-t-4"
+            className="printable-document p-4 bg-[var(--pod)] space-y-3 border-t-4"
             style={{ borderTopColor: resolvedTemplate.accentColor }}
           >
-            <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75">
+            <div className="flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)]">
               <span>Décompte Légal de la Quittance · {previewQuittanceCode}</span>
               <span className="flex items-center gap-1" style={{ color: resolvedTemplate.accentColor }}>
                 <Stamp className="w-3.5 h-3.5" />
@@ -433,21 +433,21 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
 
               <div className="flex justify-between py-1 border-b border-[var(--atr-divider)]">
                 <span>Droit de Timbre Fiscal ({paymentMethod === 'Cash' ? 'sur portion espèces' : 'Exonéré'})</span>
-                <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <span className="tabular-nums font-semibold text-[var(--brand-text)]">
                   {partialCalc.timbreFiscalDzd > 0 ? `+ ${partialCalc.timbreFiscalDzd.toLocaleString()} DZD` : '0 DZD (Exonéré)'}
                 </span>
               </div>
 
-              <div className="flex justify-between py-2 t-label font-semibold text-black dark:text-white">
+              <div className="flex justify-between py-2 t-label font-semibold text-[var(--ink)]">
                 <span>Total Net Encaissé du Locataire</span>
-                <span className="tabular-nums t-body text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <span className="tabular-nums t-body text-[var(--brand-text)]">
                   {partialCalc.totalCollectedWithTimbreDzd.toLocaleString()} DZD
                 </span>
               </div>
             </div>
 
-            <div data-sq="ctl" data-sq-border="none" className="p-3 bg-white dark:bg-[#22201E] t-cap text-black/70 dark:text-white/75 flex items-center justify-between flex-wrap gap-2">
-              <span>Commission Agence ({managementRate}% + TVA {configuredTvaRate}%): <strong className="text-black dark:text-white">{(agencyCommissionFeeDzd + agencyCommissionTvaDzd).toLocaleString()} DZD</strong></span>
+            <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--card)] t-cap text-[var(--atr-ink-2)] flex items-center justify-between flex-wrap gap-2">
+              <span>Commission Agence ({managementRate}% + TVA {configuredTvaRate}%): <strong className="text-[var(--ink)]">{(agencyCommissionFeeDzd + agencyCommissionTvaDzd).toLocaleString()} DZD</strong></span>
               <span>Reversé au Propriétaire: <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">{netDisbursedToOwnerDzd.toLocaleString()} DZD</strong></span>
             </div>
 
@@ -471,7 +471,7 @@ export const QuittanceModal: React.FC<QuittanceModalProps> = ({
               )}
             </div>
             {resolvedTemplate.footerNote && (
-              <p className="text-[11px] text-black/60 dark:text-white/60 pt-1 text-center">
+              <p className="text-[11px] text-[var(--muted)] pt-1 text-center">
                 {resolvedTemplate.footerNote}
               </p>
             )}

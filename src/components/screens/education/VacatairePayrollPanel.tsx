@@ -118,7 +118,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
           <div
             data-sq="tile"
             data-sq-border="none"
-            className="w-9 h-9 bg-[#d4522f]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
+            className="w-9 h-9 bg-[var(--pri)]/12 text-[var(--atr-acc-text,#ab391a)] dark:text-[#FF8D7A] grid place-items-center shrink-0"
           >
             <Clock className="w-4 h-4" />
           </div>
@@ -130,7 +130,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
                 'رواتب الأساتذة المتعاقدين بالساعة'
               )}
             </h4>
-            <p className="t-cap text-black/62 dark:text-white/65 tabular-nums">
+            <p className="t-cap text-[var(--muted)] tabular-nums">
               {pendingLogs.length} {L('pending', 'en attente', 'معلقة')} · {summary.pendingHours}h ·{' '}
               {summary.pendingTotalDzd.toLocaleString()} DZD · {L('Posted:', 'Transféré :', 'مرحل:')}{' '}
               {summary.postedTotalDzd.toLocaleString()} DZD
@@ -169,7 +169,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
       </div>
 
       {eduVacataireLogs.length === 0 ? (
-        <p className="t-small text-black/62 dark:text-white/65 py-4">
+        <p className="t-small text-[var(--muted)] py-4">
           {L(
             'Track hourly teaching hours for vacataire instructors; posted hours flow directly into Workforce payroll slips under Vacation Enseignement.',
             'Suivez les heures effectuées par les enseignants vacataires ; les lots transférés alimentent directement la paie RH.',
@@ -187,22 +187,22 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
               <div
                 key={log.id}
                 data-sq="card"
-                className="p-4 bg-[#FBF8F5] dark:bg-[#22201E] flex items-center justify-between gap-3"
+                className="p-4 bg-[var(--panel)] flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <div className="t-label font-semibold text-black dark:text-white truncate">
+                  <div className="t-label font-semibold text-[var(--ink)] truncate">
                     {name}
                   </div>
-                  <div className="t-cap text-black/62 dark:text-white/65 truncate">
+                  <div className="t-cap text-[var(--muted)] truncate">
                     {log.cohortName || L('General Teaching', 'Cours / TD', 'حصة تدريسية')} ·{' '}
                     {log.hoursWorked}h × {centimesToDzd(log.hourlyRateCentimes).toLocaleString()} DZD
                   </div>
-                  <div className="t-cap text-black/50 dark:text-white/50 tabular-nums">
+                  <div className="t-cap text-[var(--muted)] tabular-nums">
                     {log.workDate}
                   </div>
                 </div>
                 <div className="text-end shrink-0 space-y-1">
-                  <div className="t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[#FF8F63] tabular-nums">
+                  <div className="t-label font-semibold text-[var(--brand-text)] tabular-nums">
                     +{centimesToDzd(log.grossAmountCentimes).toLocaleString()} DZD
                   </div>
                   <span
@@ -233,21 +233,21 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
         onClose={() => setIsModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {L('Log Vacataire Hours', 'Saisir Heures Vacataire', 'تسجيل ساعات أستاذ متعاقد')}
             </h3>
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/60 dark:text-white/60 hover:bg-black/5 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-black/5 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -329,9 +329,9 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] p-3.5 flex justify-between items-center t-small"
+              className="bg-[var(--panel)] p-3.5 flex justify-between items-center t-small"
             >
-              <span className="text-black/65 dark:text-white/65">
+              <span className="text-[var(--muted)]">
                 {L('Gross Pay', 'Montant Brut Calculé', 'المبلغ الإجمالي')}
               </span>
               <b className="tabular-nums text-[var(--atr-acc,#d4522f)]">

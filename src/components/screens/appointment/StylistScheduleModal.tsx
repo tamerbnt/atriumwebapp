@@ -141,7 +141,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
     >
       <form onSubmit={handleSave} className="space-y-4">
         {activeStaff.length === 0 ? (
-          <div className="p-4 rounded-xl bg-[#F5F1EC] dark:bg-[#22201E] t-body text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
+          <div className="p-4 rounded-xl bg-[var(--panel)] t-body text-[var(--text-2,#5A5047)] dark:text-[var(--text-dark-2,#A99E92)]">
             {isAr
               ? 'لا يوجد موظفون نشطون في هذا الفرع. أضف موظفًا من شاشة الفريق أولاً.'
               : isEn
@@ -179,9 +179,9 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
 
             <div
               data-sq="card"
-              className="p-3 bg-[#FBF8F5] dark:bg-[#1E1C1A] space-y-2 max-h-[280px] overflow-y-auto"
+              className="p-3 bg-[var(--panel)] space-y-2 max-h-[280px] overflow-y-auto"
             >
-              <div className="flex items-center gap-2 t-small font-semibold text-black dark:text-white pb-1 border-b border-[var(--atr-divider)]">
+              <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)] pb-1 border-b border-[var(--atr-divider)]">
                 <Clock size={14} />
                 <span>{isAr ? 'ساعات العمل الأسبوعية والراحة' : isEn ? 'Weekly Hours & Break Window' : 'Horaires hebdomadaires & Pause'}</span>
               </div>
@@ -193,7 +193,7 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
                     key={dayIdx}
                     className="grid grid-cols-[120px_1fr] sm:grid-cols-[135px_auto_1fr] items-center gap-2 py-1.5 border-b border-[var(--atr-divider)] last:border-b-0"
                   >
-                    <label className="flex items-center gap-2 t-small font-medium text-black dark:text-white cursor-pointer">
+                    <label className="flex items-center gap-2 t-small font-medium text-[var(--ink)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={cfg.enabled}
@@ -205,37 +205,37 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
                     {cfg.enabled ? (
                       <div className="flex flex-wrap items-center gap-2 t-cap">
                         <label className="flex items-center gap-1">
-                          <span className="text-black/60 dark:text-white/60">{isAr ? 'من' : isEn ? 'In' : 'Début'}</span>
+                          <span className="text-[var(--muted)]">{isAr ? 'من' : isEn ? 'In' : 'Début'}</span>
                           <input
                             type="time"
                             value={cfg.startTime}
                             onChange={(e) => updateDay(dayIdx, { startTime: e.target.value })}
-                            className="px-2 py-1 rounded-lg bg-white dark:bg-[#2A2724] border border-black/10 dark:border-white/10 t-small tabular-nums"
+                            className="px-2 py-1 rounded-lg bg-[var(--card)] border border-black/10 dark:border-white/10 t-small tabular-nums"
                           />
                         </label>
                         <label className="flex items-center gap-1">
-                          <span className="text-black/60 dark:text-white/60">{isAr ? 'إلى' : isEn ? 'Out' : 'Fin'}</span>
+                          <span className="text-[var(--muted)]">{isAr ? 'إلى' : isEn ? 'Out' : 'Fin'}</span>
                           <input
                             type="time"
                             value={cfg.endTime}
                             onChange={(e) => updateDay(dayIdx, { endTime: e.target.value })}
-                            className="px-2 py-1 rounded-lg bg-white dark:bg-[#2A2724] border border-black/10 dark:border-white/10 t-small tabular-nums"
+                            className="px-2 py-1 rounded-lg bg-[var(--card)] border border-black/10 dark:border-white/10 t-small tabular-nums"
                           />
                         </label>
                         <label className="flex items-center gap-1">
-                          <span className="text-black/60 dark:text-white/60">{isAr ? 'راحة' : isEn ? 'Break' : 'Pause'}</span>
+                          <span className="text-[var(--muted)]">{isAr ? 'راحة' : isEn ? 'Break' : 'Pause'}</span>
                           <input
                             type="time"
                             value={cfg.breakStart || ''}
                             onChange={(e) => updateDay(dayIdx, { breakStart: e.target.value })}
-                            className="px-1.5 py-1 rounded-lg bg-white dark:bg-[#2A2724] border border-black/10 dark:border-white/10 t-small tabular-nums"
+                            className="px-1.5 py-1 rounded-lg bg-[var(--card)] border border-black/10 dark:border-white/10 t-small tabular-nums"
                           />
                           <span>–</span>
                           <input
                             type="time"
                             value={cfg.breakEnd || ''}
                             onChange={(e) => updateDay(dayIdx, { breakEnd: e.target.value })}
-                            className="px-1.5 py-1 rounded-lg bg-white dark:bg-[#2A2724] border border-black/10 dark:border-white/10 t-small tabular-nums"
+                            className="px-1.5 py-1 rounded-lg bg-[var(--card)] border border-black/10 dark:border-white/10 t-small tabular-nums"
                           />
                         </label>
                       </div>
@@ -249,8 +249,8 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
               })}
             </div>
 
-            <div data-sq="card" className="p-3 bg-[#FBF8F5] dark:bg-[#1E1C1A] space-y-3">
-              <div className="flex items-center gap-2 t-small font-semibold text-black dark:text-white">
+            <div data-sq="card" className="p-3 bg-[var(--panel)] space-y-3">
+              <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
                 <CalendarOff size={14} />
                 <span>{isAr ? 'فترات الغياب والعطلة' : isEn ? 'Vacations & Time-Off Ranges' : 'Congés & Indisponibilités'}</span>
               </div>
@@ -294,9 +294,9 @@ export const StylistScheduleModal: React.FC<StylistScheduleModalProps> = ({
                   {timeOffRanges.map((r) => (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white dark:bg-[#262422] t-small"
+                      className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[var(--atr-pop)] t-small"
                     >
-                      <span className="tabular-nums font-medium text-black dark:text-white">
+                      <span className="tabular-nums font-medium text-[var(--ink)]">
                         {r.startDate} → {r.endDate}
                         {r.reason ? ` · ${r.reason}` : ''}
                       </span>

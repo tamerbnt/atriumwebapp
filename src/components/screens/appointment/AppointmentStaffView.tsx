@@ -21,15 +21,15 @@ export const AppointmentStaffView: React.FC = () => {
             {member.fullName.slice(0, 2).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="font-semibold text-black dark:text-white t-small truncate">
+            <div className="font-semibold text-[var(--ink)] t-small truncate">
               {member.fullName}
             </div>
-            <div className="t-cap text-black/70 dark:text-white/75 truncate flex items-center gap-2">
+            <div className="t-cap text-[var(--atr-ink-2)] truncate flex items-center gap-2">
               <span>{member.role}</span>
               {member.chairOrStudio && (
                 <>
                   <span>·</span>
-                  <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-medium">{member.chairOrStudio}</span>
+                  <span className="text-[var(--brand-text)] font-medium">{member.chairOrStudio}</span>
                 </>
               )}
             </div>
@@ -62,7 +62,7 @@ export const AppointmentStaffView: React.FC = () => {
                   : 'bg-neutral-400'
               }`}
             />
-            <span className="t-small font-medium text-black dark:text-white">
+            <span className="t-small font-medium text-[var(--ink)]">
               {member.status === 'active'
                 ? isPresent
                   ? isAr
@@ -102,7 +102,7 @@ export const AppointmentStaffView: React.FC = () => {
       header: isAr ? 'الكرسي / المقصورة' : isEn ? 'Assigned Chair / Cabin' : 'Fauteuil / Cabine',
       accessorKey: 'chairOrStudio',
       cell: (member) => (
-        <span className="t-small font-medium text-black dark:text-white">
+        <span className="t-small font-medium text-[var(--ink)]">
           {member.chairOrStudio || (isAr ? 'مشترك' : isEn ? 'Shared' : 'Partagé')}
         </span>
       ),
@@ -112,7 +112,7 @@ export const AppointmentStaffView: React.FC = () => {
       header: isAr ? 'نسبة العمولة' : isEn ? 'Commission %' : 'Commission Prestations',
       accessorKey: 'serviceCommissionRate',
       cell: (member) => (
-        <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+        <span className="t-small font-semibold text-[var(--brand-text)]">
           {member.serviceCommissionRate ? `${member.serviceCommissionRate}%` : 'Standard'}
         </span>
       ),
@@ -122,7 +122,7 @@ export const AppointmentStaffView: React.FC = () => {
       header: isAr ? 'الهاتف' : isEn ? 'Phone' : 'Téléphone',
       accessorKey: 'phoneNumber',
       cell: (member) => (
-        <span className="t-cap text-black/70 dark:text-white tabular-nums">
+        <span className="t-cap text-[var(--atr-ink-2)] tabular-nums">
           {member.phoneNumber || '—'}
         </span>
       ),

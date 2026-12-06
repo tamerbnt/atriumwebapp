@@ -81,7 +81,7 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--s3,12px)] bg-white dark:bg-[#22201E]"
+          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-[var(--s3,12px)] p-[var(--s3,12px)] bg-[var(--card)]"
         >
           <div className="flex items-center gap-[var(--s2,8px)] flex-1 max-w-sm">
             <SkeletonBox height={40} className="w-full" sq="ctl" />
@@ -98,7 +98,7 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
       <div
         data-sq="table"
         data-sq-border="solid"
-        className="w-full p-[var(--table-pad,8px)] bg-white dark:bg-[#22201E]"
+        className="w-full p-[var(--table-pad,8px)] bg-[var(--card)]"
       >
         {/* Table Header Row */}
         <div className="h-[var(--head-h,36px)] flex items-center px-[var(--row-inset,12px)] border-b border-[var(--atr-divider)] bg-[var(--pod)]/80 gap-[var(--col-gap,16px)]">
@@ -181,7 +181,7 @@ export const SkeletonCardGrid: React.FC<SkeletonCardGridProps> = ({ count = 6 })
           key={`card_skel_${i}`}
           data-sq="card"
           data-sq-border="solid"
-          className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s4,16px)] min-h-[168px]"
+          className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s4,16px)] min-h-[168px]"
         >
           <div className="flex items-start justify-between gap-[var(--s3,12px)]">
             <div className="flex items-center gap-[var(--s3,12px)]">
@@ -263,7 +263,7 @@ export const SkeletonKioskGrid: React.FC<{ count?: number }> = ({ count = 8 }) =
           key={`kiosk_skel_${i}`}
           data-sq="card"
           data-sq-border="solid"
-          className="p-[var(--s4,16px)] bg-white dark:bg-[#22201E] flex flex-col items-center justify-center text-center min-h-[128px] gap-[var(--s2,8px)]"
+          className="p-[var(--s4,16px)] bg-[var(--card)] flex flex-col items-center justify-center text-center min-h-[128px] gap-[var(--s2,8px)]"
         >
           <SkeletonCircle size={40} />
           <SkeletonText size="sm" width="70%" />
@@ -285,7 +285,7 @@ export const SkeletonChart: React.FC<{ height?: number }> = ({ height = 280 }) =
       style={{ height }}
       data-sq="card"
       data-sq-border="solid"
-      className="w-full p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--card-body-gap,20px)]"
+      className="w-full p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--card-body-gap,20px)]"
     >
       <span className="sr-only">Loading chart data...</span>
       <div className="flex items-center justify-between gap-[var(--s3,12px)]">
@@ -422,7 +422,7 @@ export const SkeletonSchedulerView: React.FC<SkeletonSchedulerViewProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
+            className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
           >
             <div className="flex flex-col gap-[var(--s2,8px)]">
               <SkeletonText size="xs" width="130px" />
@@ -438,7 +438,7 @@ export const SkeletonSchedulerView: React.FC<SkeletonSchedulerViewProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
+            className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
           >
             <div className="flex flex-col gap-[var(--s2,8px)]">
               <SkeletonText size="xs" width="140px" />
@@ -454,7 +454,7 @@ export const SkeletonSchedulerView: React.FC<SkeletonSchedulerViewProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
+            className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)]"
           >
             <div className="flex items-center justify-between gap-[var(--s2,8px)]">
               <SkeletonText size="xs" width="150px" />
@@ -531,7 +531,7 @@ const SkeletonPodHeader: React.FC<{ extraActionsCount?: 0 | 1 | 2 }> = ({
           width={142}
           height={40}
           sq="ctl"
-          className="!bg-[#d4522f]/25"
+          className="!bg-[var(--pri)]/25"
         />
       )}
       <SkeletonBox width={108} height={40} sq="ctl" />
@@ -553,7 +553,7 @@ const SkeletonPodSection: React.FC<{
     <section
       data-sq="panel"
       data-sq-border="solid"
-      className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+      className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
     >
       <div className="flex items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
         <SkeletonText size="base" width={titleWidth} />
@@ -821,7 +821,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
         </div>
         <div className="flex items-center gap-[var(--s2,8px)]">
           <SkeletonBox width={120} height={40} sq="ctl" />
-          <SkeletonBox width={140} height={40} sq="ctl" className="!bg-[#d4522f]/25" />
+          <SkeletonBox width={140} height={40} sq="ctl" className="!bg-[var(--pri)]/25" />
         </div>
       </div>
 
@@ -843,7 +843,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
                 key={`pos_prod_${i}`}
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[168px]"
+                className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[168px]"
               >
                 <div className="flex items-start gap-[var(--s3,12px)]">
                   <SkeletonBox width={40} height={40} sq="tile" className="shrink-0" />
@@ -853,7 +853,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
                   </div>
                 </div>
                 <div className="pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex items-center justify-between">
-                  <SkeletonText size="base" width="70px" className="!bg-[#d4522f]/25" />
+                  <SkeletonText size="base" width="70px" className="!bg-[var(--pri)]/25" />
                   <SkeletonCircle size={32} />
                 </div>
               </div>
@@ -865,7 +865,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="lg:col-span-4 p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col justify-between gap-[var(--s4,16px)]"
+          className="lg:col-span-4 p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col justify-between gap-[var(--s4,16px)]"
         >
           <div className="flex flex-col gap-[var(--s4,16px)]">
             <div className="flex items-center justify-between pb-[var(--s3,12px)] border-b border-[var(--atr-divider)]">
@@ -900,7 +900,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
               </div>
               <div className="flex justify-between pt-[var(--s1,4px)]">
                 <SkeletonText size="base" width="80px" />
-                <SkeletonText size="lg" width="90px" className="!bg-[#d4522f]/30" />
+                <SkeletonText size="lg" width="90px" className="!bg-[var(--pri)]/30" />
               </div>
             </div>
 
@@ -941,7 +941,7 @@ export const SkeletonCalendarTimeline: React.FC<SkeletonCalendarTimelineProps> =
       <div
         data-sq="card"
         data-sq-border="solid"
-        className="p-[var(--pod-pad,12px)] bg-white dark:bg-[#22201E] flex items-center justify-between gap-[var(--s3,12px)]"
+        className="p-[var(--pod-pad,12px)] bg-[var(--card)] flex items-center justify-between gap-[var(--s3,12px)]"
       >
         <div className="flex items-center gap-[var(--s2,8px)]">
           <SkeletonCircle size={32} />
@@ -959,7 +959,7 @@ export const SkeletonCalendarTimeline: React.FC<SkeletonCalendarTimelineProps> =
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#22201E] p-[var(--pod-pad,12px)]"
+        className="bg-[var(--card)] p-[var(--pod-pad,12px)]"
       >
         {/* Column Headers (Stylists / Rooms) */}
         <div className="grid grid-cols-4 gap-[var(--s4,16px)] px-[var(--s2,8px)] py-[var(--s2,8px)] pb-[var(--s3,12px)] border-b border-[var(--atr-divider)]">
@@ -1034,7 +1034,7 @@ export const SkeletonKanbanPipeline: React.FC<SkeletonKanbanPipelineProps> = ({
             key={`kanban_col_${colIdx}`}
             data-sq="panel"
             data-sq-border="solid"
-            className="p-[var(--pod-pad,12px)] bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-[var(--s3,12px)]"
+            className="p-[var(--pod-pad,12px)] bg-[var(--pod)] flex flex-col gap-[var(--s3,12px)]"
           >
             {/* Column Header */}
             <div className="flex items-center justify-between px-[var(--s2,8px)] pt-[var(--s1,4px)] pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
@@ -1049,7 +1049,7 @@ export const SkeletonKanbanPipeline: React.FC<SkeletonKanbanPipelineProps> = ({
                   key={`kcard_${colIdx}_${cardIdx}`}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-[var(--s4,16px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s3,12px)]"
+                  className="p-[var(--s4,16px)] bg-[var(--card)] flex flex-col gap-[var(--s3,12px)]"
                 >
                   <div className="flex items-center justify-between">
                     <SkeletonBox width={64} height={16} rounded="rounded-full" />
@@ -1180,7 +1180,7 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
         >
           <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
             <SkeletonText size="sm" width="220px" />
@@ -1225,7 +1225,7 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-[#F3EDE7] dark:bg-[#191716] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
           <SkeletonText size="sm" width="180px" />
@@ -1234,7 +1234,7 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
             <SkeletonBox width={210} height={40} sq="ctl" />
             <SkeletonBox width={96} height={40} sq="ctl" />
             {hasViewToggle && <SkeletonBox width={84} height={40} sq="ctl" />}
-            <SkeletonBox width={148} height={40} sq="ctl" className="!bg-[#d4522f]/25" />
+            <SkeletonBox width={148} height={40} sq="ctl" className="!bg-[var(--pri)]/25" />
           </div>
         </div>
 
@@ -1584,7 +1584,7 @@ export const SkeletonAnalytics: React.FC<{
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="lg:col-span-4 p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
+          className="lg:col-span-4 p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s4,16px)]"
         >
           <SkeletonText size="base" width="160px" />
           <div className="flex flex-col gap-[var(--s3,12px)]">
@@ -1631,7 +1631,7 @@ const SkeletonHomePreviewBlock: React.FC<{ rows?: number }> = ({ rows = 3 }) => 
   <div
     data-sq="card"
     data-sq-border="solid"
-    className="bg-white dark:bg-[#22201E] p-[var(--card-pad,20px)] gap-[var(--card-gap,12px)] h-full flex flex-col justify-between"
+    className="bg-[var(--card)] p-[var(--card-pad,20px)] gap-[var(--card-gap,12px)] h-full flex flex-col justify-between"
   >
     <div className="flex flex-col gap-[var(--card-gap,12px)]">
       <div className="flex items-start justify-between gap-[var(--card-head-gap,12px)]">
@@ -1808,7 +1808,7 @@ export const SkeletonHomeView: React.FC<{
                 key={`hstep_${i}`}
                 data-sq="card"
                 data-sq-border="solid"
-                className="bg-white dark:bg-[#22201E] p-[var(--s3,14px)] flex flex-col gap-2"
+                className="bg-[var(--card)] p-[var(--s3,14px)] flex flex-col gap-2"
             >
               <SkeletonText size="xs" width="52%" />
               <SkeletonText size="sm" width="84%" />
@@ -1854,7 +1854,7 @@ export const SkeletonSettingsView: React.FC<{
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="p-[var(--card-pad,20px)] bg-[#F3EDE7] dark:bg-[#191716] flex flex-col gap-[var(--s4,16px)]"
+        className="p-[var(--card-pad,20px)] bg-[var(--pod)] flex flex-col gap-[var(--s4,16px)]"
       >
         <SkeletonText size="sm" width="200px" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)]">
@@ -1866,7 +1866,7 @@ export const SkeletonSettingsView: React.FC<{
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="p-[var(--card-pad,20px)] bg-white dark:bg-[#22201E] flex flex-col gap-[var(--s4,16px)]"
+        className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s4,16px)]"
       >
         <SkeletonText size="sm" width="180px" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--card-gap,12px)]">

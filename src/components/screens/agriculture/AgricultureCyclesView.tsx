@@ -159,7 +159,7 @@ export const AgricultureCyclesView: React.FC = () => {
         case 'planned':
           return {
             label: isAr ? 'مخطط (Budget)' : 'Planifié',
-            bg: 'bg-[#F3EDE7] text-black/70 dark:bg-[#2B2825] dark:text-white/75',
+            bg: 'bg-[var(--chip)] text-[var(--atr-ink-2)]',
           };
         case 'sowing':
           return {
@@ -179,17 +179,17 @@ export const AgricultureCyclesView: React.FC = () => {
         case 'ready_harvest':
           return {
             label: isAr ? 'جاهز للحصاد' : 'Prêt Récolte',
-            bg: 'bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]',
+            bg: 'bg-[var(--pri)]/15 text-[var(--brand-text)]',
           };
         case 'closed':
           return {
             label: isAr ? 'مكتمل ومغلق' : 'Clôturé',
-            bg: 'bg-neutral-100 text-black/70 dark:bg-[#2B2825] dark:text-white/75',
+            bg: 'bg-[var(--chip)] text-[var(--atr-ink-2)]',
           };
         default:
           return {
             label: phase,
-            bg: 'bg-neutral-100 text-black/70 dark:text-white/75',
+            bg: 'bg-neutral-100 text-[var(--atr-ink-2)]',
           };
       }
     },
@@ -572,18 +572,18 @@ export const AgricultureCyclesView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"
+              className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
             >
               <Sprout size={16} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+              <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 <span className="truncate">{c.cropName}</span>
                 {pinnedIds.has(c.id) && (
-                  <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
                 )}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">
+              <div className="t-cap text-[var(--muted)] truncate">
                 {c.variety} • Campagne {c.campaignYear}
               </div>
             </div>
@@ -596,9 +596,9 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (c) => (
-          <div className="t-cap text-black/70 dark:text-white/75 min-w-0">
+          <div className="t-cap text-[var(--atr-ink-2)] min-w-0">
             <div className="font-medium truncate">{parcelNameMap.get(c.parcelId) || c.parcelId}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               {c.surfaceAllocatedHa} ha alloués
             </div>
           </div>
@@ -610,7 +610,7 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.2*',
         sortable: true,
         renderCell: (c) => (
-          <span className="t-cap text-black/65 dark:text-white/70 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {resolveRecordBranch(c, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -621,11 +621,11 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.4*',
         sortable: true,
         renderCell: (c) => (
-          <div className="t-cap text-black/70 dark:text-white/75">
+          <div className="t-cap text-[var(--atr-ink-2)]">
             <div>
-              Semis: <span className="tabular-nums text-black dark:text-white">{c.sowingDate}</span>
+              Semis: <span className="tabular-nums text-[var(--ink)]">{c.sowingDate}</span>
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               Récolte: <span className="tabular-nums">{c.projectedHarvestDate}</span>
             </div>
           </div>
@@ -638,11 +638,11 @@ export const AgricultureCyclesView: React.FC = () => {
         sortable: true,
         renderCell: (c) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-black dark:text-white">
+            <div className="tabular-nums font-semibold text-[var(--ink)]">
               {c.actualYieldQtx ? `${c.actualYieldQtx} / ` : ''}
               {c.projectedYieldQtx} Qtx
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {Math.round(c.projectedYieldQtx / (c.surfaceAllocatedHa || 1))} Qtx/ha
             </div>
           </div>
@@ -691,10 +691,10 @@ export const AgricultureCyclesView: React.FC = () => {
               <ShieldCheck size={16} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold t-small text-black dark:text-white truncate">
+              <div className="font-semibold t-small text-[var(--ink)] truncate">
                 {t.commercialProductName}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">
+              <div className="t-cap text-[var(--muted)] truncate">
                 {t.activeIngredient}
               </div>
             </div>
@@ -707,9 +707,9 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (t) => (
-          <div className="t-cap text-black/70 dark:text-white/75 min-w-0">
+          <div className="t-cap text-[var(--atr-ink-2)] min-w-0">
             <div className="font-medium truncate">{t.targetPestDisease}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               Dose: {t.dosagePerHa}
             </div>
           </div>
@@ -721,7 +721,7 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.3*',
         sortable: true,
         renderCell: (t) => (
-          <div className="t-cap text-black/70 dark:text-white/75 truncate">
+          <div className="t-cap text-[var(--atr-ink-2)] truncate">
             {parcelNameMap.get(t.parcelId) || t.parcelId}
           </div>
         ),
@@ -732,7 +732,7 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.2*',
         sortable: true,
         renderCell: (t) => (
-          <span className="t-cap text-black/65 dark:text-white/70 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {resolveRecordBranch(t, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -762,7 +762,7 @@ export const AgricultureCyclesView: React.FC = () => {
                   </span>
                 )}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 mt-0.5">
+              <div className="t-cap text-[var(--muted)] mt-0.5">
                 Autorisé: <span className="tabular-nums">{t.harvestAllowedDate}</span>
               </div>
             </div>
@@ -775,9 +775,9 @@ export const AgricultureCyclesView: React.FC = () => {
         width: '1.3*',
         sortable: true,
         renderCell: (t) => (
-          <div className="t-cap text-black/70 dark:text-white/75">
+          <div className="t-cap text-[var(--atr-ink-2)]">
             <div className="truncate">{t.operatorName}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <div className="t-cap text-[var(--muted)] tabular-nums">
               {t.treatmentDate}
             </div>
           </div>
@@ -1397,11 +1397,11 @@ export const AgricultureCyclesView: React.FC = () => {
                   }}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-neutral-50 dark:bg-[#1E1C1A] space-y-3"
+                  className="p-4 bg-[var(--panel)] space-y-3"
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
-                      <Package size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                    <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
+                      <Package size={16} className="text-[var(--brand-text)]" />
                       {isAr
                         ? 'تخصيص مدخل من المخزون للدورة الزراعية'
                         : isEn
@@ -1409,7 +1409,7 @@ export const AgricultureCyclesView: React.FC = () => {
                         : 'Allouer un Intrant du Stock au Cycle'}
                     </div>
                     {targetItem && (
-                      <span className="t-cap text-black/60 dark:text-white/60 tabular-nums">
+                      <span className="t-cap text-[var(--muted)] tabular-nums">
                         Dispo: {targetItem.stockQuantity} {targetItem.unit} · Coût estimé:{' '}
                         {formatMoney(Math.round(qtyNum * targetItem.unitCostDzd), language)}
                       </span>
@@ -1474,11 +1474,11 @@ export const AgricultureCyclesView: React.FC = () => {
                   key={rep.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                  className="p-4 bg-[var(--card)] space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-                      <TrendingUp size={15} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                    <span className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+                      <TrendingUp size={15} className="text-[var(--brand-text)]" />
                       {rep.label}
                     </span>
                     <span
@@ -1493,19 +1493,19 @@ export const AgricultureCyclesView: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 t-cap tabular-nums">
                     <div>
-                      <span className="text-black/55 dark:text-white/55 block">Intrants</span>
+                      <span className="text-[var(--muted)] block">Intrants</span>
                       <span className="font-semibold">{formatMoney(rep.inputCostDzd, language)}</span>
                     </div>
                     <div>
-                      <span className="text-black/55 dark:text-white/55 block">Ouvriers</span>
+                      <span className="text-[var(--muted)] block">Ouvriers</span>
                       <span className="font-semibold">{formatMoney(rep.laborCostDzd, language)}</span>
                     </div>
                     <div>
-                      <span className="text-black/55 dark:text-white/55 block">Matériel</span>
+                      <span className="text-[var(--muted)] block">Matériel</span>
                       <span className="font-semibold">{formatMoney(rep.machineryCostDzd, language)}</span>
                     </div>
                     <div>
-                      <span className="text-black/55 dark:text-white/55 block">Irrigation</span>
+                      <span className="text-[var(--muted)] block">Irrigation</span>
                       <span className="font-semibold">{formatMoney(rep.irrigationCostDzd, language)}</span>
                     </div>
                   </div>
@@ -1535,11 +1535,11 @@ export const AgricultureCyclesView: React.FC = () => {
                     key={mov.id}
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-3 bg-white dark:bg-[#22201E] flex items-center justify-between gap-2 t-cap"
+                    className="p-3 bg-[var(--card)] flex items-center justify-between gap-2 t-cap"
                   >
                     <div>
-                      <span className="font-semibold text-black dark:text-white">{mov.itemName}</span>
-                      <span className="text-black/55 dark:text-white/55">
+                      <span className="font-semibold text-[var(--ink)]">{mov.itemName}</span>
+                      <span className="text-[var(--muted)]">
                         {' '}
                         · {mov.movementType === 'out' ? 'Sortie' : 'Entrée'} {mov.quantity} · {mov.movementDate}
                       </span>
@@ -1591,10 +1591,10 @@ export const AgricultureCyclesView: React.FC = () => {
         statusLabel={activeCycle ? getPhaseConfig(activeCycle.currentPhase).label : undefined}
         statusClassName={
           activeCycle?.currentPhase === 'treatment_locked'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
             : activeCycle?.currentPhase === 'ready_harvest' || activeCycle?.currentPhase === 'vegetative'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
         }
         tabs={[
           { id: 'details', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Détails' },
@@ -1625,8 +1625,8 @@ export const AgricultureCyclesView: React.FC = () => {
                   <InspectorCard>
                     <div className="py-2">
                       <div className="flex justify-between items-center t-cap mb-2">
-                        <span className="text-black/70 dark:text-white/75">{`${cycle.actualYieldQtx || 0} / ${cycle.projectedYieldQtx} Qtx`}</span>
-                        <span className="tabular-nums font-semibold text-[#096b40] dark:text-[#5BE3A3]">{`${yieldPct}%`}</span>
+                        <span className="text-[var(--atr-ink-2)]">{`${cycle.actualYieldQtx || 0} / ${cycle.projectedYieldQtx} Qtx`}</span>
+                        <span className="tabular-nums font-semibold text-[var(--ok-fg)] dark:text-[#5BE3A3]">{`${yieldPct}%`}</span>
                       </div>
                       <InspectorProgressBar percent={yieldPct} animateKey={cycle.id} />
                     </div>
@@ -1783,8 +1783,8 @@ export const AgricultureCyclesView: React.FC = () => {
         statusLabel={activeTreatment ? `${activeTreatment.darDays}j DAR` : undefined}
         statusClassName={
           activeTreatment && evaluateDarSafety(activeTreatment.treatmentDate, activeTreatment.darDays).isLocked
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Aperçu' },
@@ -1817,8 +1817,8 @@ export const AgricultureCyclesView: React.FC = () => {
                   <InspectorCard>
                     <div className="py-2">
                       <div className="flex justify-between items-center t-cap mb-2">
-                        <span className="text-black/70 dark:text-white/75">{`${treat.darDays} jours réglementaires`}</span>
-                        <span className="tabular-nums font-semibold text-[#096b40] dark:text-[#5BE3A3]">{`${elapsedPct}%`}</span>
+                        <span className="text-[var(--atr-ink-2)]">{`${treat.darDays} jours réglementaires`}</span>
+                        <span className="tabular-nums font-semibold text-[var(--ok-fg)] dark:text-[#5BE3A3]">{`${elapsedPct}%`}</span>
                       </div>
                       <InspectorProgressBar
                         percent={elapsedPct}

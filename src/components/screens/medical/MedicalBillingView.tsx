@@ -73,9 +73,9 @@ const getInitials2 = (name: string): string => {
 };
 
 const MEMBER_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const MEMBER_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 
 export const MedicalBillingView: React.FC<any> = () => {
   const { language, currentBranch, branches, currentUser, isSyncing, networkMode } = useAtriumSelector(
@@ -592,11 +592,11 @@ export const MedicalBillingView: React.FC<any> = () => {
                 <Receipt size={16} />
               </div>
               <div className="min-w-0">
-                <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+                <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                   {c.patientName}
                   {isPinned && <span className="t-small text-amber-500 font-semibold">PIN</span>}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+                <div className="t-cap text-[var(--muted)] tabular-nums truncate">
                   {c.ticketNumber ? `Ticket: ${c.ticketNumber} · ` : ''}
                   {c.ngapCode || 'C'} · {c.consultationDate.split('T')[0]}
                 </div>
@@ -611,7 +611,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         sortable: true,
         width: '1.5*',
         renderCell: (c) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block max-w-[140px]">
+          <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block max-w-[140px]">
             {resolveRecordBranch(c, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -622,7 +622,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         sortable: true,
         width: '1.4*',
         renderCell: (c) => (
-          <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(c.consultationFeeDzd, 'DZD')}
           </div>
         ),
@@ -632,7 +632,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         header: isAr ? 'حصة المريض' : 'Part Patient (TM)',
         width: '1.4*',
         renderCell: (c) => (
-          <div className="tabular-nums t-cap text-black/70 dark:text-white/75">
+          <div className="tabular-nums t-cap text-[var(--atr-ink-2)]">
             {formatMoney(c.copayAmountDzd || 0, 'DZD')}
           </div>
         ),
@@ -700,7 +700,7 @@ export const MedicalBillingView: React.FC<any> = () => {
         icon={<CreditCard size={22} />}
         title={isAr ? 'الفوترة' : language === 'en' ? 'Billing' : 'Facturation'}
         secondaryActions={
-          <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[#F3EDE7] dark:bg-[#191716] gap-1">
+          <div data-sq="ctl" data-sq-border="none" className="flex flex-wrap items-center p-[3px] bg-[var(--pod)] gap-1">
             {(
               [
                 { id: 'invoices', label: isAr ? 'الفواتير والتحصيل' : 'Factures & Tiers-Payant' },
@@ -719,8 +719,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                 onClick={() => setBillingMainTab(t.id)}
                 className={`px-3 py-2 t-small font-semibold cursor-pointer transition-all ${
                   billingMainTab === t.id
-                    ? 'bg-white dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold'
-                    : 'text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white'
+                    ? 'bg-[var(--card)] text-[var(--brand-text)] font-semibold'
+                    : 'text-[var(--atr-ink-2)] hover:text-[var(--ink)]'
                 }`}
               >
                 {t.label}
@@ -927,11 +927,11 @@ export const MedicalBillingView: React.FC<any> = () => {
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
               <div>
-                <h2 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
+                <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
                   <Building2 size={16} className="text-blue-600" />
                   <span>Bordereau Mensuel de Télétransmission Chifa / CNAS</span>
                 </h2>
-                <p className="t-cap text-black/55 dark:text-white/55">
+                <p className="t-cap text-[var(--muted)]">
                   Période: Mai 2026 · Bordereau N° BOR-2026-05-ALGER · Centre de Paiement CNAS 1601
                 </p>
               </div>
@@ -968,7 +968,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                       },
                     ]);
                   }}
-                  className="px-3 py-2 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors t-small font-semibold flex items-center gap-2 cursor-pointer"
+                  className="px-3 py-2 bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors t-small font-semibold flex items-center gap-2 cursor-pointer"
                 >
                   <Download size={13} />
                   <span>Exporter PDF CNAS</span>
@@ -986,11 +986,11 @@ export const MedicalBillingView: React.FC<any> = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] h-full">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] h-full">
+                  <span className="t-small text-[var(--muted)] font-semibold">
                     Total Fiches Chifa
                   </span>
-                  <div className="t-dialog font-semibold tabular-nums text-black dark:text-white mt-1">
+                  <div className="t-dialog font-semibold tabular-nums text-[var(--ink)] mt-1">
                     {totalClaimsCount} dossiers
                   </div>
                   <span className="t-small text-emerald-600 font-medium">
@@ -999,21 +999,21 @@ export const MedicalBillingView: React.FC<any> = () => {
                 </div>
               </div>
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] h-full">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] h-full">
+                  <span className="t-small text-[var(--muted)] font-semibold">
                     Total Honoraires NGAP
                   </span>
-                  <div className="t-dialog font-semibold tabular-nums text-black dark:text-white mt-1">
+                  <div className="t-dialog font-semibold tabular-nums text-[var(--ink)] mt-1">
                     {formatMoney(totalClaimsFeeDzd, 'DZD')}
                   </div>
-                  <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                  <span className="t-cap text-[var(--muted)] tabular-nums">
                     Tarifs conventionnels
                   </span>
                 </div>
               </div>
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] h-full">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] h-full">
+                  <span className="t-small text-[var(--muted)] font-semibold">
                     Créance Due par la CNAS
                   </span>
                   <div className="t-dialog font-semibold tabular-nums text-blue-600 dark:text-blue-400 mt-1">
@@ -1025,14 +1025,14 @@ export const MedicalBillingView: React.FC<any> = () => {
                 </div>
               </div>
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] h-full">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] h-full">
+                  <span className="t-small text-[var(--muted)] font-semibold">
                     Ticket Modérateur Encaissé
                   </span>
                   <div className="t-dialog font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
                     {formatMoney(totalTicketModerateur, 'DZD')}
                   </div>
-                  <span className="t-cap text-black/55 dark:text-white/55">
+                  <span className="t-cap text-[var(--muted)]">
                     Payé par les assurés
                   </span>
                 </div>
@@ -1045,9 +1045,9 @@ export const MedicalBillingView: React.FC<any> = () => {
                   const isSettled = b.status === 'Reimbursed' || b.status === 'Settled';
                   return (
                     <div key={b.id} className="sq-elev-card">
-                      <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] space-y-2.5">
+                      <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold t-small text-black dark:text-white tabular-nums">
+                          <span className="font-semibold t-small text-[var(--ink)] tabular-nums">
                             {b.bordereauNumber}
                           </span>
                           <span
@@ -1060,7 +1060,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                             {isSettled ? 'Remboursé CNAS ✓' : 'Transmis · En attente virement'}
                           </span>
                         </div>
-                        <div className="t-cap text-black/60 dark:text-white/65 tabular-nums flex items-center justify-between">
+                        <div className="t-cap text-[var(--muted)] tabular-nums flex items-center justify-between">
                           <span>{b.claimsCount} dossier(s) · Centre {b.cnasCenterCode}</span>
                           <strong className="text-blue-600 dark:text-blue-400">
                             {formatMoney(centimesToDzd(b.totalCnasCentimes), 'DZD')}
@@ -1148,7 +1148,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                   header: 'N° Dossier',
                   width: '1.1*',
                   renderCell: (claim) => (
-                    <span className="tabular-nums font-semibold t-small text-black dark:text-white">{claim.id}</span>
+                    <span className="tabular-nums font-semibold t-small text-[var(--ink)]">{claim.id}</span>
                   ),
                 },
                 {
@@ -1157,8 +1157,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                   width: '2.2*',
                   renderCell: (claim) => (
                     <div className="min-w-0">
-                      <div className="font-semibold t-small text-black dark:text-white truncate">{claim.patientName}</div>
-                      <div className="t-cap tabular-nums text-black/55 dark:text-white/55 truncate">{claim.chifaNumber}</div>
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">{claim.patientName}</div>
+                      <div className="t-cap tabular-nums text-[var(--muted)] truncate">{claim.chifaNumber}</div>
                     </div>
                   ),
                 },
@@ -1170,7 +1170,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                     const rate = claim.coverageRate ?? claim.chifaCoveragePercent ?? 80;
                     return (
                       <div className="flex items-center gap-2">
-                        <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{claim.ngapCode}</span>
+                        <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{claim.ngapCode}</span>
                         <span
                           className={`px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold ${
                             rate === 100
@@ -1199,7 +1199,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                   header: 'Ticket Mod.',
                   width: '1.2*',
                   renderCell: (claim) => (
-                    <span className="tabular-nums t-cap text-black/70 dark:text-white/75">
+                    <span className="tabular-nums t-cap text-[var(--atr-ink-2)]">
                       {formatMoney(claim.ticketModerateurDzd ?? claim.copayPaidDzd ?? 0, 'DZD')}
                     </span>
                   ),
@@ -1392,8 +1392,8 @@ export const MedicalBillingView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-[var(--atr-divider)]">
-              <h2 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
-                <Users size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Users size={16} className="text-[var(--brand-text)]" />
                 <span>Rétrocession des Honoraires Médicaux &amp; Quotes-parts Polyclinique</span>
               </h2>
               <div className="flex items-center gap-2 shrink-0">
@@ -1403,7 +1403,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                   data-sq="ctl-sm"
                   data-sq-border="none"
                   onClick={handleExportCSV}
-                  className="px-3 py-2 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors t-small font-semibold flex items-center gap-2 cursor-pointer"
+                  className="px-3 py-2 bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors t-small font-semibold flex items-center gap-2 cursor-pointer"
                 >
                   <Download size={13} />
                   <span>Bordereau Comptable CSV</span>
@@ -1428,25 +1428,25 @@ export const MedicalBillingView: React.FC<any> = () => {
                     <div
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                      className="p-4 bg-[var(--card)] space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="font-semibold t-small text-black dark:text-white truncate">
+                          <h3 className="font-semibold t-small text-[var(--ink)] truncate">
                             {docName}
                           </h3>
-                          <p className="t-cap text-black/55 dark:text-white/55 truncate">
+                          <p className="t-cap text-[var(--muted)] truncate">
                             {doc.specialty} · {row.consultationsCount} acte(s)
                           </p>
                         </div>
-                        <span className="px-2 py-1 rounded-full bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small tabular-nums shrink-0">
+                        <span className="px-2 py-1 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small tabular-nums shrink-0">
                           {docShare}% Rétrocession
                         </span>
                       </div>
-                      <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2 t-cap tabular-nums">
-                        <div className="flex justify-between text-black/55 dark:text-white/55">
+                      <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2 t-cap tabular-nums">
+                        <div className="flex justify-between text-[var(--muted)]">
                           <span>Chiffre d&apos;affaires brut:</span>
-                          <span className="font-semibold text-black dark:text-white">
+                          <span className="font-semibold text-[var(--ink)]">
                             {formatMoney(grossTurnover, 'DZD')}
                           </span>
                         </div>
@@ -1454,11 +1454,11 @@ export const MedicalBillingView: React.FC<any> = () => {
                           <span>Net Médecin ({docShare}%):</span>
                           <span className="font-semibold">{formatMoney(doctorPayout, 'DZD')}</span>
                         </div>
-                        <div className="flex justify-between text-black/55 dark:text-white/55 t-cap">
+                        <div className="flex justify-between text-[var(--muted)] t-cap">
                           <span>Quote-part Polyclinique:</span>
                           <span>{formatMoney(polyclinicRetention, 'DZD')}</span>
                         </div>
-                        <div className="flex justify-between text-black/65 dark:text-white/70 t-cap border-t border-[var(--atr-divider)] pt-1.5">
+                        <div className="flex justify-between text-[var(--muted)] t-cap border-t border-[var(--atr-divider)] pt-1.5">
                           <span>Déjà réglé / Reste à payer:</span>
                           <span className="font-semibold">
                             {formatMoney(alreadyPaidDzd, 'DZD')} / {formatMoney(pendingDzd, 'DZD')}
@@ -1466,7 +1466,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                         </div>
                       </div>
                       <div className="flex items-center justify-between pt-1">
-                        <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                        <span className="t-cap text-[var(--muted)] tabular-nums">
                           Cabinet: {docRoom}
                         </span>
                         <button
@@ -1478,8 +1478,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                           onClick={() => issueDoctorPayout({ practitionerId: doc.id })}
                           className={`px-2.5 py-1 font-semibold t-small transition-colors ${
                             canIssue
-                              ? 'bg-[var(--brand-fill,#C9461F)] hover:bg-[#b0674b] text-white cursor-pointer'
-                              : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-black/50 dark:text-white/50 cursor-not-allowed'
+                              ? 'bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] cursor-pointer'
+                              : 'bg-[var(--chip)] text-[var(--muted)] cursor-not-allowed'
                           }`}
                         >
                           {canIssue
@@ -1502,33 +1502,33 @@ export const MedicalBillingView: React.FC<any> = () => {
         <ScreenPod>
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--atr-divider)]">
-              <h2 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
+              <h2 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
                 <Coins size={16} className="text-amber-500" />
                 <span>Feuille de Caisse Journalière &amp; Clôture Secrétariat</span>
               </h2>
               <ListAdvancedMenuButton language={language} />
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-                <span className="t-cap text-black/55 dark:text-white/55 block">Espèces Attendues</span>
-                <strong className="t-label font-semibold tabular-nums text-black dark:text-white">
+              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
+                <span className="t-cap text-[var(--muted)] block">Espèces Attendues</span>
+                <strong className="t-label font-semibold tabular-nums text-[var(--ink)]">
                   {formatMoney(centimesToDzd(dailyCashSummary.totalCashCollectedCentimes), 'DZD')}
                 </strong>
               </div>
-              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-                <span className="t-cap text-black/55 dark:text-white/55 block">BaridiMob</span>
-                <strong className="t-label font-semibold tabular-nums text-black dark:text-white">
+              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
+                <span className="t-cap text-[var(--muted)] block">BaridiMob</span>
+                <strong className="t-label font-semibold tabular-nums text-[var(--ink)]">
                   {formatMoney(centimesToDzd(dailyCashSummary.totalBaridiMobCentimes), 'DZD')}
                 </strong>
               </div>
-              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-                <span className="t-cap text-black/55 dark:text-white/55 block">Carte / Dahabia</span>
-                <strong className="t-label font-semibold tabular-nums text-black dark:text-white">
+              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
+                <span className="t-cap text-[var(--muted)] block">Carte / Dahabia</span>
+                <strong className="t-label font-semibold tabular-nums text-[var(--ink)]">
                   {formatMoney(centimesToDzd(dailyCashSummary.totalCardCentimes), 'DZD')}
                 </strong>
               </div>
-              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-                <span className="t-cap text-black/55 dark:text-white/55 block">Tiers-Payant Chifa</span>
+              <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
+                <span className="t-cap text-[var(--muted)] block">Tiers-Payant Chifa</span>
                 <strong className="t-label font-semibold tabular-nums text-blue-600 dark:text-blue-400">
                   {formatMoney(centimesToDzd(dailyCashSummary.totalChifaVouchersCentimes), 'DZD')}
                 </strong>
@@ -1536,23 +1536,23 @@ export const MedicalBillingView: React.FC<any> = () => {
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] space-y-4 t-cap">
-                  <h3 className="font-semibold text-black dark:text-white t-small">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] space-y-4 t-cap">
+                  <h3 className="font-semibold text-[var(--ink)] t-small">
                     Comptage Physique du Tiroir Caisse (Aujourd&apos;hui)
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-                      <span className="t-small text-black/55 dark:text-white/55 font-semibold">
+                    <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)]">
+                      <span className="t-small text-[var(--muted)] font-semibold">
                         Espèces Attendues (Système)
                       </span>
-                      <div className="t-dialog font-semibold tabular-nums text-black dark:text-white mt-1">
+                      <div className="t-dialog font-semibold tabular-nums text-[var(--ink)] mt-1">
                         {formatMoney(expectedCashTotal, 'DZD')}
                       </div>
-                      <span className="t-cap text-black/55 dark:text-white/55">
+                      <span className="t-cap text-[var(--muted)]">
                         {dailyCashSummary.paidConsultationsCount} consultation(s) réglée(s)
                       </span>
                     </div>
-                    <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
+                    <div data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
                       <LabelInput
                         field="countedCash"
                         width="100%"
@@ -1611,8 +1611,8 @@ export const MedicalBillingView: React.FC<any> = () => {
               </div>
 
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] space-y-3 t-cap">
-                  <h3 className="font-semibold text-black dark:text-white t-small">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] space-y-3 t-cap">
+                  <h3 className="font-semibold text-[var(--ink)] t-small">
                     Historique des Clôtures de Caisse
                   </h3>
                   <div className="space-y-2">
@@ -1621,17 +1621,17 @@ export const MedicalBillingView: React.FC<any> = () => {
                         key={cl.id}
                         data-sq="ctl"
                         data-sq-border="none"
-                        className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-1 t-cap"
+                        className="p-3 bg-[var(--panel)] space-y-1 t-cap"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-black dark:text-white tabular-nums">
+                          <span className="font-semibold text-[var(--ink)] tabular-nums">
                             {cl.date}
                           </span>
-                          <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                          <span className="t-cap text-[var(--muted)] tabular-nums">
                             {cl.verifiedAt || '17:30'}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between t-cap tabular-nums text-black/70 dark:text-white/75">
+                        <div className="flex items-center justify-between t-cap tabular-nums text-[var(--atr-ink-2)]">
                           <span>
                             Compté:{' '}
                             {formatMoney(
@@ -1653,7 +1653,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                             DZD
                           </span>
                         </div>
-                        <p className="t-cap text-black/55 dark:text-white/55 italic">
+                        <p className="t-cap text-[var(--muted)] italic">
                           &ldquo;{cl.notes || 'Clôture normale'}&rdquo; —{' '}
                           {cl.closedBySecretary || cl.closedByStaffName || 'Secrétariat'}
                         </p>
@@ -1672,22 +1672,22 @@ export const MedicalBillingView: React.FC<any> = () => {
           <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h3 className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-                  <Building2 size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+                  <Building2 size={16} className="text-[var(--brand-text)]" />
                   <span>
                     {isAr
                       ? 'المخزون والمستهلكات السريرية'
                       : 'Pharmacie Interne & Consommables de Soins'}
                   </span>
                 </h3>
-                <p className="t-cap text-black/55 dark:text-white/55">
+                <p className="t-cap text-[var(--muted)]">
                   {isAr
                     ? 'متابعة حية لاستهلاك القفازات، الحقن، المحاليل والمستلزمات الطبية مع الإنذار المبكر'
                     : 'Niveaux de stock temps réel, auto-décrémentation par consultation/acte et alertes de réapprovisionnement'}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="t-small font-semibold px-3 py-1 rounded-full bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75">
+                <span className="t-small font-semibold px-3 py-1 rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)]">
                   {consumables.length} {isAr ? 'عنصر مراقب' : 'fournitures tracées'}
                 </span>
                 <ListAdvancedMenuButton language={language} />
@@ -1709,14 +1709,14 @@ export const MedicalBillingView: React.FC<any> = () => {
                     <div
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-white dark:bg-[#22201E] flex flex-col justify-between space-y-3 transition-all"
+                      className="p-4 bg-[var(--card)] flex flex-col justify-between space-y-3 transition-all"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="t-small tabular-nums text-black/55 dark:text-white/55 block font-semibold">
+                          <span className="t-small tabular-nums text-[var(--muted)] block font-semibold">
                             {code} · {item.category}
                           </span>
-                          <h4 className="font-semibold t-label text-black dark:text-white mt-0.5">
+                          <h4 className="font-semibold t-label text-[var(--ink)] mt-0.5">
                             {item.name}
                           </h4>
                         </div>
@@ -1738,44 +1738,44 @@ export const MedicalBillingView: React.FC<any> = () => {
                           </span>
                         )}
                       </div>
-                      <div data-sq="ctl" data-sq-border="none" className="grid grid-cols-2 gap-2 p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap">
+                      <div data-sq="ctl" data-sq-border="none" className="grid grid-cols-2 gap-2 p-3 bg-[var(--panel)] t-cap">
                         <div>
-                          <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+                          <span className="t-small text-[var(--muted)] font-semibold block">
                             Stock Valide FEFO
                           </span>
                           <div className="flex items-baseline gap-1 mt-0.5">
                             <span
                               className={`t-dialog font-semibold tabular-nums ${
-                                isCritical ? 'text-rose-600' : 'text-black dark:text-white'
+                                isCritical ? 'text-rose-600' : 'text-[var(--ink)]'
                               }`}
                             >
                               {expiryInfo.validStockUnits}
                             </span>
-                            <span className="t-cap text-black/55 dark:text-white/55">
+                            <span className="t-cap text-[var(--muted)]">
                               {item.unit}
                             </span>
                           </div>
                         </div>
                         <div>
-                          <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+                          <span className="t-small text-[var(--muted)] font-semibold block">
                             DLC Prochaine / Seuil
                           </span>
                           <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
-                            <span className="t-small font-semibold text-black/75 dark:text-white/80">
+                            <span className="t-small font-semibold text-[var(--atr-ink-2)]">
                               {expiryInfo.nearestValidExpiryDate || '—'}
                             </span>
-                            <span className="t-cap text-black/55 dark:text-white/55">
+                            <span className="t-cap text-[var(--muted)]">
                               (min {threshold})
                             </span>
                           </div>
                         </div>
                       </div>
                       {lotsList.length > 0 && (
-                        <div className="t-cap text-black/60 dark:text-white/65 tabular-nums flex flex-wrap gap-1.5">
+                        <div className="t-cap text-[var(--muted)] tabular-nums flex flex-wrap gap-1.5">
                           {lotsList.slice(0, 3).map((lot, idx) => (
                             <span
                               key={`${lot.lotNumber}-${idx}`}
-                              className="px-2 py-0.5 bg-[#F5F1EC] dark:bg-[#2B2825] rounded-[var(--r-check,6px)]"
+                              className="px-2 py-0.5 bg-[var(--chip)] rounded-[var(--r-check,6px)]"
                             >
                               {lot.lotNumber}: {lot.quantity} ({lot.expiryDate || 'N/A'})
                             </span>
@@ -1791,7 +1791,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                           onChange={(e) =>
                             setRestockLotById((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
-                          className="w-full px-2.5 py-1.5 t-cap bg-[#F5F1EC] dark:bg-[#191716] rounded-[var(--r-ctl-sm,10px)] text-black dark:text-white outline-none"
+                          className="w-full px-2.5 py-1.5 t-cap bg-[var(--pod)] rounded-[var(--r-ctl-sm,10px)] text-[var(--ink)] outline-none"
                         />
                         <input
                           type="date"
@@ -1800,10 +1800,10 @@ export const MedicalBillingView: React.FC<any> = () => {
                           onChange={(e) =>
                             setRestockExpiryById((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
-                          className="w-full px-2.5 py-1.5 t-cap bg-[#F5F1EC] dark:bg-[#191716] rounded-[var(--r-ctl-sm,10px)] text-black dark:text-white outline-none tabular-nums"
+                          className="w-full px-2.5 py-1.5 t-cap bg-[var(--pod)] rounded-[var(--r-ctl-sm,10px)] text-[var(--ink)] outline-none tabular-nums"
                         />
                       </div>
-                      <div className="w-full bg-[#F3EDE7] dark:bg-[#2B2825] h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-[var(--chip)] h-1.5 rounded-full overflow-hidden">
                         <div
                           className={`h-full transition-all ${
                             isCritical ? 'bg-rose-500' : 'bg-emerald-500'
@@ -1825,7 +1825,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                           onClick={() => {
                             depleteConsumable(code, 1);
                           }}
-                          className="px-2 py-1 t-cap bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors cursor-pointer"
+                          className="px-2 py-1 t-cap bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
                           title="Déduire selon priorité FEFO"
                         >
                           -1 FEFO
@@ -1843,7 +1843,7 @@ export const MedicalBillingView: React.FC<any> = () => {
                             setRestockLotById((prev) => ({ ...prev, [item.id]: '' }));
                             setRestockExpiryById((prev) => ({ ...prev, [item.id]: '' }));
                           }}
-                          className="px-2.5 py-1 t-small bg-[var(--brand-fill,#C9461F)] text-white font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
+                          className="px-2.5 py-1 t-small bg-[var(--pri)] text-[var(--on-pri)] font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
                         >
                           +50 Réappro
                         </button>
@@ -1988,8 +1988,8 @@ export const MedicalBillingView: React.FC<any> = () => {
                         onClick={() => setPaymentMethod(method)}
                         className={`py-2 px-2 text-center t-small font-semibold transition-all cursor-pointer ${
                           paymentMethod === method
-                            ? 'bg-[#FCEEE8] dark:bg-[#3A2218] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]'
-                            : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B]'
+                            ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+                            : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
                         }`}
                       >
                         {method}

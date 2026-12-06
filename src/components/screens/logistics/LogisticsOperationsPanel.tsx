@@ -236,7 +236,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--rad-ctl)] t-cap font-semibold border transition-colors ${
               section === btn.id
                 ? 'bg-[var(--brand-text,#BF431F)] text-white border-transparent'
-                : 'bg-white dark:bg-[#22201E] text-[var(--text-2)] dark:text-white/75 border-[var(--atr-divider)] hover:bg-black/5'
+                : 'bg-[var(--card)] text-[var(--text-2)] dark:text-white/75 border-[var(--atr-divider)] hover:bg-black/5'
             }`}
           >
             {btn.icon}
@@ -263,10 +263,10 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               });
               showToast(isAr ? 'تم تسجيل مصروف الأسطول' : 'Journal véhicule enregistré', 'success');
             }}
-            className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
             <h3 className="t-label font-semibold flex items-center gap-2">
-              <Fuel className="w-4 h-4 text-[var(--brand-text,#BF431F)]" />
+              <Fuel className="w-4 h-4 text-[var(--brand-text)]" />
               <span>{isAr ? 'تسجيل وقود / صيانة مركبة' : isEn ? 'Add Fuel / Maintenance Log' : 'Saisir Plein Carburant / Entretien'}</span>
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -276,7 +276,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               </label>
               <label className="block">
                 <span className="t-cap text-[var(--text-3)]">Nature</span>
-                <select value={logKind} onChange={(e) => setLogKind(e.target.value as LogisticsVehicleLog['logKind'])} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-white dark:bg-[#181614]">
+                <select value={logKind} onChange={(e) => setLogKind(e.target.value as LogisticsVehicleLog['logKind'])} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-[var(--card)] text-[var(--ink)]">
                   <option value="Fuel">Carburant</option>
                   <option value="Maintenance">Maintenance</option>
                   <option value="Insurance">Assurance</option>
@@ -306,16 +306,16 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </AtriumButton>
           </form>
 
-          <div className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
+          <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
             <h3 className="t-label font-semibold">{isAr ? 'سجلات الأسطول' : isEn ? 'Fleet History' : 'Historique Coûts Flotte'} ({vehicleLogs.length})</h3>
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {vehicleLogs.map((v) => (
-                <div key={v.id} className="p-2.5 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex items-center justify-between gap-2 t-cap">
+                <div key={v.id} className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex items-center justify-between gap-2 t-cap">
                   <div>
                     <div className="font-semibold text-[var(--text-1)] dark:text-white">{v.vehiclePlate} · {v.logKind}</div>
                     <div className="text-[var(--text-3)]">{v.odometerKm.toLocaleString()} km · {v.liters > 0 ? `${v.liters} L · ` : ''}{v.providerName || '—'}</div>
                   </div>
-                  <div className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)]">{formatMoney(v.costDzd, language)}</div>
+                  <div className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(v.costDzd, language)}</div>
                 </div>
               ))}
             </div>
@@ -326,9 +326,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
       {/* 2. MERCHANT FEE INVOICE (SCF) & WEBHOOKS */}
       {section === 'merchants' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3">
+          <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3">
             <h3 className="t-label font-semibold flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-[var(--brand-text,#BF431F)]" />
+              <FileSpreadsheet className="w-4 h-4 text-[var(--brand-text)]" />
               <span>{isAr ? 'فاتورة رسوم التاجر والربط المحاسبي SCF' : isEn ? 'Merchant Fee Invoice (SCF)' : 'Facture Frais Marchand & Écritures SCF'}</span>
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -337,7 +337,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 <select
                   value={selectedMerchant || merchantNames[0] || ''}
                   onChange={(e) => setSelectedMerchant(e.target.value)}
-                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-white dark:bg-[#181614]"
+                  className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-[var(--card)] text-[var(--ink)]"
                 >
                   <option value="">Tous Marchands</option>
                   {merchantNames.map((m) => (
@@ -350,7 +350,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 <input type="text" value={periodLabel} onChange={(e) => setPeriodLabel(e.target.value)} className="mt-1 w-full rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               </label>
             </div>
-            <div className="p-3 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] space-y-1.5 t-cap">
+            <div className="p-3 rounded-[var(--rad-ctl)] bg-[var(--pod)] space-y-1.5 t-cap">
               <div className="flex justify-between"><span>COD Brut ({invoicePreview.deliveredCount} livrés)</span><span className="font-semibold tabular-nums">{formatMoney(invoicePreview.grossCodDzd, language)}</span></div>
               <div className="flex justify-between"><span>Frais Livraison + Retours HT + TVA 19%</span><span className="font-semibold tabular-nums text-red-600">-{formatMoney(invoicePreview.totalFeesTtcDzd, language)}</span></div>
               <div className="flex justify-between font-semibold border-t border-[var(--atr-divider)] pt-1.5"><span>Net à Payer Marchand</span><span className="tabular-nums text-emerald-600">{formatMoney(invoicePreview.netMerchantPayableDzd, language)}</span></div>
@@ -387,9 +387,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             )}
           </div>
 
-          <div className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3">
+          <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3">
             <h3 className="t-label font-semibold flex items-center gap-2">
-              <Webhook className="w-4 h-4 text-[var(--brand-text,#BF431F)]" />
+              <Webhook className="w-4 h-4 text-[var(--brand-text)]" />
               <span>{isAr ? 'ربط متاجر التجارة الإلكترونية (Webhook)' : isEn ? 'E-Commerce Store Webhooks' : 'Webhooks E-Commerce (Shopify / WooCommerce / YouCan)'}</span>
             </h3>
             <form
@@ -409,7 +409,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               className="grid grid-cols-1 sm:grid-cols-3 gap-2"
             >
               <input type="text" placeholder="Boutique" value={storeName} onChange={(e) => setStoreName(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
-              <select value={platform} onChange={(e) => setPlatform(e.target.value as LogisticsCarrierIntegration['platform'])} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-white dark:bg-[#181614]">
+              <select value={platform} onChange={(e) => setPlatform(e.target.value as LogisticsCarrierIntegration['platform'])} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-[var(--card)] text-[var(--ink)]">
                 <option value="WooCommerce">WooCommerce</option>
                 <option value="Shopify">Shopify</option>
                 <option value="YouCan">YouCan</option>
@@ -423,7 +423,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </form>
             <div className="space-y-2 max-h-56 overflow-y-auto">
               {carrierIntegrations.map((c) => (
-                <div key={c.id} className="p-2.5 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex items-center justify-between gap-2 t-cap">
+                <div key={c.id} className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex items-center justify-between gap-2 t-cap">
                   <div className="min-w-0">
                     <div className="font-semibold text-[var(--text-1)] dark:text-white truncate">{c.storeName} · {c.platform}</div>
                     <div className="text-[var(--text-3)] truncate font-mono text-[11px]">{c.webhookUrl} ({c.ordersImportedCount} cmd)</div>
@@ -470,7 +470,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               setFrtCargo('');
               showToast(isAr ? 'تم إنشاء بوليصة الشحن الثقيل' : 'Lettre de voiture FRT enregistrée', 'success');
             }}
-            className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
             <h3 className="t-label font-semibold">Lettre de Voiture Fret / Transport Lourd (FTL/LTL)</h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -483,9 +483,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <input type="number" min="10" placeholder="Tarif/km DZD" value={frtRate} onChange={(e) => setFrtRate(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="Nature cargaison" value={frtCargo} onChange={(e) => setFrtCargo(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
             </div>
-            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between t-cap">
+            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Total TTC (incl. gasoil 8% + TVA 19%)</span>
-              <span className="font-semibold tabular-nums text-[var(--brand-text,#BF431F)]">{formatMoney(freightPreview.totalTtcDzd, language)}</span>
+              <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(freightPreview.totalTtcDzd, language)}</span>
             </div>
             <AtriumButton type="submit" variant="primary" size="sm">
               <Plus className="w-3.5 h-3.5" />
@@ -493,10 +493,10 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </AtriumButton>
           </form>
 
-          <div className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
+          <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
             <h3 className="t-label font-semibold">Ordres Fret Lourd ({freightWaybills.length})</h3>
             {freightWaybills.map((wb) => (
-              <div key={wb.id} className="p-3 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between gap-2 t-cap">
+              <div key={wb.id} className="p-3 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between gap-2 t-cap">
                 <div>
                   <div className="font-semibold">{wb.waybillNumber} · {wb.shipperName} → {wb.consigneeName}</div>
                   <div className="text-[var(--text-3)]">{wb.originWilaya} → {wb.destinationWilaya} · {wb.weightTons}T · {wb.distanceKm} km</div>
@@ -533,7 +533,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               setMovClient('');
               showToast('Devis déménagement m³ enregistré', 'success');
             }}
-            className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
             <h3 className="t-label font-semibold">Calculateur Devis Déménagement (Cubage m³ & Étages)</h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -549,9 +549,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 <span>Emballage & Cartons inclus</span>
               </label>
             </div>
-            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between t-cap">
+            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Devis TTC (Portage +{formatMoney(movingPreview.stairSurchargeDzd, language)})</span>
-              <span className="font-semibold tabular-nums text-[var(--brand-text,#BF431F)]">{formatMoney(movingPreview.totalTtcDzd, language)}</span>
+              <span className="font-semibold tabular-nums text-[var(--brand-text)]">{formatMoney(movingPreview.totalTtcDzd, language)}</span>
             </div>
             <AtriumButton type="submit" variant="primary" size="sm">
               <Plus className="w-3.5 h-3.5" />
@@ -559,10 +559,10 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </AtriumButton>
           </form>
 
-          <div className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
+          <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
             <h3 className="t-label font-semibold">Devis Déménagement ({movingQuotes.length})</h3>
             {movingQuotes.map((q) => (
-              <div key={q.id} className="p-3 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between gap-2 t-cap">
+              <div key={q.id} className="p-3 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between gap-2 t-cap">
                 <div>
                   <div className="font-semibold">{q.quoteNumber} · {q.clientName}</div>
                   <div className="text-[var(--text-3)]">{q.volumeM3} m³ · {q.distanceKm} km · {q.originAddress} → {q.destinationAddress}</div>
@@ -595,7 +595,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
                 coldPreview.requiresQuarantine ? 'error' : 'success'
               );
             }}
-            className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
             <h3 className="t-label font-semibold">Sonde Thermique & Conformité Chaîne du Froid</h3>
             <div className="grid grid-cols-2 gap-2.5">
@@ -616,10 +616,10 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
             </AtriumButton>
           </form>
 
-          <div className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
+          <div className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-2.5">
             <h3 className="t-label font-semibold">Journal Sonde Froid ({coldChainLogs.length})</h3>
             {coldChainLogs.map((c) => (
-              <div key={c.id} className="p-3 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between gap-2 t-cap">
+              <div key={c.id} className="p-3 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between gap-2 t-cap">
                 <div>
                   <div className="font-semibold">{c.vehiclePlate} · {c.cargoType}</div>
                   <div className="text-[var(--text-3)]">Plage {c.minAllowedTempC}°C..{c.maxAllowedTempC}°C · Écart {c.excursionMinutes} min</div>
@@ -655,9 +655,9 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               setCustImporter('');
               showToast('Dossier transit douanier D10 créé', 'success');
             }}
-            className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
-            <h3 className="t-label font-semibold flex items-center gap-2"><Ship className="w-4 h-4 text-[var(--brand-text,#BF431F)]" /><span>Transit Douane D10 (CIF + Droits & TVA)</span></h3>
+            <h3 className="t-label font-semibold flex items-center gap-2"><Ship className="w-4 h-4 text-[var(--brand-text)]" /><span>Transit Douane D10 (CIF + Droits & TVA)</span></h3>
             <div className="grid grid-cols-2 gap-2">
               <input type="text" placeholder="Importateur" value={custImporter} onChange={(e) => setCustImporter(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="N° BL / LTA" value={custBl} onChange={(e) => setCustBl(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
@@ -666,7 +666,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <input type="number" min="0" placeholder="Valeur FOB DZD" value={custFob} onChange={(e) => setCustFob(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="number" min="0" max="60" placeholder="Taux DD %" value={custDuty} onChange={(e) => setCustDuty(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
             </div>
-            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between t-cap">
+            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Total Droits + TVA + Honoraires Transit</span>
               <span className="font-semibold tabular-nums">{formatMoney(customsPreview.totalPayableDzd, language)}</span>
             </div>
@@ -701,13 +701,13 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               setTowCaller('');
               showToast('Mission remorquage TOW déclenchée', 'success');
             }}
-            className="p-4 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
+            className="p-4 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--rad-card)] space-y-3"
           >
-            <h3 className="t-label font-semibold flex items-center gap-2"><Wrench className="w-4 h-4 text-[var(--brand-text,#BF431F)]" /><span>Dispatch Dépannage & Remorquage</span></h3>
+            <h3 className="t-label font-semibold flex items-center gap-2"><Wrench className="w-4 h-4 text-[var(--brand-text)]" /><span>Dispatch Dépannage & Remorquage</span></h3>
             <div className="grid grid-cols-2 gap-2">
               <input type="text" placeholder="Conducteur demandeur" value={towCaller} onChange={(e) => setTowCaller(e.target.value)} required className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
               <input type="text" placeholder="Téléphone" value={towPhone} onChange={(e) => setTowPhone(e.target.value)} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-transparent" />
-              <select value={towClass} onChange={(e) => setTowClass(e.target.value as LogisticsTowingDispatch['vehicleClass'])} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-white dark:bg-[#181614]">
+              <select value={towClass} onChange={(e) => setTowClass(e.target.value as LogisticsTowingDispatch['vehicleClass'])} className="rounded-[var(--rad-ctl)] border border-[var(--atr-divider)] px-2.5 py-1.5 t-small bg-[var(--card)] text-[var(--ink)]">
                 <option value="VL">Véhicule Léger (VL)</option>
                 <option value="Utilitaire">Utilitaire / Fourgon</option>
                 <option value="PoidsLourd">Poids Lourd</option>
@@ -718,7 +718,7 @@ export const LogisticsOperationsPanel: React.FC<LogisticsOperationsPanelProps> =
               <label className="flex items-center gap-1.5 t-cap"><input type="checkbox" checked={towNight} onChange={(e) => setTowNight(e.target.checked)} /><span>Nuit/Week-end (+25%)</span></label>
               <label className="flex items-center gap-1.5 t-cap"><input type="checkbox" checked={towWinch} onChange={(e) => setTowWinch(e.target.checked)} /><span>Treuil Fossé</span></label>
             </div>
-            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[#F5F1EC] dark:bg-[#171513] flex justify-between t-cap">
+            <div className="p-2.5 rounded-[var(--rad-ctl)] bg-[var(--pod)] flex justify-between t-cap">
               <span>Tarif Intervention</span>
               <span className="font-semibold tabular-nums">{formatMoney(towingPreview.totalDzd, language)}</span>
             </div>

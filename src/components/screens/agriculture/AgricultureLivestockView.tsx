@@ -957,15 +957,15 @@ export const AgricultureLivestockView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               <Tag size={15} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white truncate">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] truncate">
                 {a.earTagNumber}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">
+              <div className="t-cap text-[var(--muted)] truncate">
                 {a.nameOrNumber || a.species || 'Bovine'} • {a.breed}
               </div>
             </div>
@@ -979,10 +979,10 @@ export const AgricultureLivestockView: React.FC = () => {
         sortable: true,
         renderCell: (a) => (
           <div className="t-cap">
-            <span className="font-medium text-black/70 dark:text-white/75">
+            <span className="font-medium text-[var(--atr-ink-2)]">
               {a.reproStatus || 'Lactation'}
             </span>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               Lactation N° {a.lactationNumber || 1}
             </div>
           </div>
@@ -1019,7 +1019,7 @@ export const AgricultureLivestockView: React.FC = () => {
         width: '1.2*',
         sortable: true,
         renderCell: (a) => (
-          <span className="t-cap text-black/65 dark:text-white/70 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {resolveRecordBranch(a, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -1031,10 +1031,10 @@ export const AgricultureLivestockView: React.FC = () => {
         sortable: true,
         renderCell: (a) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-black dark:text-white">
+            <div className="tabular-nums font-semibold text-[var(--ink)]">
               {a.dailyProductionLiters ?? a.dailyAvgLiters ?? 0} L/j
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {(a.gender || 'Female') === 'Female' ? 'Traite active' : 'Mâle'}
             </div>
           </div>
@@ -1061,10 +1061,10 @@ export const AgricultureLivestockView: React.FC = () => {
               <Milk size={16} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
                 {m.sessionDate}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 {m.sessionPeriod === 'morning' ? 'Traite du Matin' : 'Traite du Soir'}
               </div>
             </div>
@@ -1078,7 +1078,7 @@ export const AgricultureLivestockView: React.FC = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-black dark:text-white">
+            <div className="tabular-nums font-semibold text-[var(--ink)]">
               {m.conformingLiters.toLocaleString()} L
             </div>
             {m.rejectedWithholdingLiters > 0 && (
@@ -1118,7 +1118,7 @@ export const AgricultureLivestockView: React.FC = () => {
         width: '1.4*',
         sortable: true,
         renderCell: (m) => (
-          <div className="t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div className="t-small tabular-nums font-semibold text-[var(--brand-text)]">
             +{formatMoney(m.onilTotalSubsidyDzd, language)}
           </div>
         ),
@@ -1129,7 +1129,7 @@ export const AgricultureLivestockView: React.FC = () => {
         width: '1.1*',
         sortable: true,
         renderCell: (m) => (
-          <span className="t-cap text-black/65 dark:text-white/70 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {resolveRecordBranch(m, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -1140,9 +1140,9 @@ export const AgricultureLivestockView: React.FC = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (m) => (
-          <div className="t-cap text-black/70 dark:text-white/75 min-w-0">
+          <div className="t-cap text-[var(--atr-ink-2)] min-w-0">
             <div className="truncate">{m.destinationDairy}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+            <div className="t-cap text-[var(--muted)] tabular-nums truncate">
               {m.dairyDeliverySlipNo || 'BL-Attente'}
             </div>
           </div>
@@ -1383,7 +1383,7 @@ export const AgricultureLivestockView: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsOnilModalOpen(true)}
-              icon={<Milk size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+              icon={<Milk size={14} className="text-[var(--brand-text)]" />}
             >
               {isAr ? 'جدول دعم ONIL' : 'Bordereau ONIL (12 DA/L)'}
             </AtriumButton>
@@ -1795,10 +1795,10 @@ export const AgricultureLivestockView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+              className="p-4 bg-[var(--card)] space-y-3"
             >
-              <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
-                <Syringe size={16} className="text-[var(--brand-text,#BF431F)]" />
+              <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
+                <Syringe size={16} className="text-[var(--brand-text)]" />
                 {t('agri_depth_health_form_title', language)}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
@@ -1884,12 +1884,12 @@ export const AgricultureLivestockView: React.FC = () => {
                   key={ev.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-white dark:bg-[#22201E] space-y-2.5 flex flex-col justify-between"
+                  className="p-4 bg-[var(--card)] space-y-2.5 flex flex-col justify-between"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold t-label text-black dark:text-white">{ev.title}</div>
-                      <div className="t-cap text-black/55 dark:text-white/55">
+                      <div className="font-semibold t-label text-[var(--ink)]">{ev.title}</div>
+                      <div className="t-cap text-[var(--muted)]">
                         {ev.earTagNumber || (isAr ? 'القطيع الكامل' : 'Collectif Cheptel')} ·{' '}
                         {ev.scheduledDate}
                       </div>
@@ -1969,10 +1969,10 @@ export const AgricultureLivestockView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+              className="p-4 bg-[var(--card)] space-y-3"
             >
-              <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
-                <Snowflake size={16} className="text-[var(--brand-text,#BF431F)]" />
+              <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
+                <Snowflake size={16} className="text-[var(--brand-text)]" />
                 {t('agri_depth_cold_add_title', language)}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
@@ -2060,14 +2060,14 @@ export const AgricultureLivestockView: React.FC = () => {
                     key={ch.id}
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                    className="p-4 bg-[var(--card)] space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-semibold t-label text-black dark:text-white">
+                        <div className="font-semibold t-label text-[var(--ink)]">
                           {ch.chamberCode} · {ch.name}
                         </div>
-                        <div className="t-cap text-black/55 dark:text-white/55">
+                        <div className="t-cap text-[var(--muted)]">
                           {ch.storedProduct || 'Récolte Réfrigérée'} · {ch.humidityPercent}% HR
                         </div>
                       </div>
@@ -2084,7 +2084,7 @@ export const AgricultureLivestockView: React.FC = () => {
                       </span>
                     </div>
                     <div className="space-y-1">
-                      <div className="flex justify-between t-cap text-black/65 dark:text-white/70 tabular-nums">
+                      <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
                         <span>{isAr ? 'نسبة الامتلاء' : 'Taux occupation'}</span>
                         <span className="font-semibold">
                           {ch.occupiedTons} / {ch.capacityTons} T ({evalRes.occupancyPct}%)
@@ -2093,7 +2093,7 @@ export const AgricultureLivestockView: React.FC = () => {
                       <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            evalRes.isOverCapacity ? 'bg-red-500' : 'bg-[var(--brand-fill,#C9461F)]'
+                            evalRes.isOverCapacity ? 'bg-red-500' : 'bg-[var(--pri)]'
                           }`}
                           style={{ width: `${Math.min(100, evalRes.occupancyPct)}%` }}
                         />
@@ -2162,7 +2162,7 @@ export const AgricultureLivestockView: React.FC = () => {
                   ]}
                 />
               </div>
-              <span className="t-cap text-black/55 dark:text-white/55">
+              <span className="t-cap text-[var(--muted)]">
                 {t('agri_depth_trade_mode_hint', language)}
               </span>
             </div>
@@ -2170,10 +2170,10 @@ export const AgricultureLivestockView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+              className="p-4 bg-[var(--card)] space-y-3"
             >
-              <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
-                <Wheat size={16} className="text-[var(--brand-text,#BF431F)]" />
+              <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
+                <Wheat size={16} className="text-[var(--brand-text)]" />
                 {t('agri_depth_trade_batch_new', language)}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
@@ -2258,14 +2258,14 @@ export const AgricultureLivestockView: React.FC = () => {
                       key={batch.id}
                       data-sq="card"
                       data-sq-border="solid"
-                      className="p-4 bg-white dark:bg-[#22201E] space-y-2.5"
+                      className="p-4 bg-[var(--card)] space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-semibold t-label text-black dark:text-white">
+                          <div className="font-semibold t-label text-[var(--ink)]">
                             {batch.batchCode} · {batch.title}
                           </div>
-                          <div className="t-cap text-black/55 dark:text-white/55">
+                          <div className="t-cap text-[var(--muted)]">
                             {batch.facilityOrZone || batch.tradeMode} · {batch.startDate}
                           </div>
                         </div>
@@ -2278,11 +2278,11 @@ export const AgricultureLivestockView: React.FC = () => {
                           <Trash2 size={14} />
                         </button>
                       </div>
-                      <div className="p-2.5 rounded-lg bg-neutral-50 dark:bg-[#191716] space-y-1">
-                        <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <div className="p-2.5 rounded-lg bg-[var(--panel)] space-y-1">
+                        <div className="t-small font-semibold text-[var(--brand-text)]">
                           {kpi.primaryMetricLabel}
                         </div>
-                        <div className="t-cap text-black/65 dark:text-white/70">
+                        <div className="t-cap text-[var(--muted)]">
                           {kpi.secondaryMetricLabel}
                         </div>
                       </div>
@@ -2334,10 +2334,10 @@ export const AgricultureLivestockView: React.FC = () => {
         }
         statusClassName={
           activeAnimal?.isInWithholdingLockout || activeAnimal?.healthStatus === 'InTreatment'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
             : activeAnimal?.healthStatus === 'Quarantine' || activeAnimal?.healthStatus === 'Sick'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Fiche Bovine' },
@@ -2482,7 +2482,7 @@ export const AgricultureLivestockView: React.FC = () => {
                           height={30}
                           className="w-full h-7"
                         />
-                        <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                        <div className="t-cap text-[var(--muted)] truncate">
                           {animal.nameOrNumber} · {animal.breed}
                         </div>
                       </div>
@@ -2564,7 +2564,7 @@ export const AgricultureLivestockView: React.FC = () => {
         statusLabel={
           activeMilking ? `+${formatMoney(activeMilking.onilTotalSubsidyDzd, language)}` : undefined
         }
-        statusClassName="bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]"
+        statusClassName="bg-[var(--ok-bg)] text-[var(--ok-fg)]"
         tabs={[
           { id: 'overview', label: isAr ? 'نظرة عامة' : isEn ? 'Overview' : 'Traite' },
           { id: 'tank', label: isAr ? 'خزان التبريد' : isEn ? 'Cooling Tank' : 'Tank & Qualité' },
@@ -2665,10 +2665,10 @@ export const AgricultureLivestockView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {animalToEdit
                     ? isAr
                       ? 'تعديل بيانات رأس الماشية'
@@ -2683,7 +2683,7 @@ export const AgricultureLivestockView: React.FC = () => {
                   onClick={() => setIsAnimalModalOpen(false)}
                   className="p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
-                  <X size={18} className="text-black/55 dark:text-white/55" />
+                  <X size={18} className="text-[var(--muted)]" />
                 </button>
               </div>
             <form onSubmit={handleSaveModal} className="space-y-4">

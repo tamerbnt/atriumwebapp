@@ -156,8 +156,8 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">{it.docNumber}</span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">{it.vehiclePlate} · {it.kindLabel}</span>
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">{it.docNumber}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.vehiclePlate} · {it.kindLabel}</span>
           </div>
         ),
       },
@@ -166,8 +166,8 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         header: l3('الزبون والفني', 'Client & Atelier', 'Client & Tech'),
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-small font-medium text-black dark:text-white truncate block">{it.clientName}</span>
-            <span className="t-cap text-black/60 dark:text-white/60 truncate block">{it.subtitleText}</span>
+            <span className="t-small font-medium text-[var(--ink)] truncate block">{it.clientName}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.subtitleText}</span>
           </div>
         ),
       },
@@ -177,8 +177,8 @@ export const AutoGarageHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="tabular-nums">
-            <span className="t-label font-semibold text-black dark:text-white block">{formatMoney(it.amountDzd)}</span>
-            <span className="t-cap text-black/60 dark:text-white/60 block">{new Date(it.dateStr).toLocaleDateString()}</span>
+            <span className="t-label font-semibold text-[var(--ink)] block">{formatMoney(it.amountDzd)}</span>
+            <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
         ),
       },

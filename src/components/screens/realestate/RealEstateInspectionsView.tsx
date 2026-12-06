@@ -447,8 +447,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         sortable: true,
         renderCell: (insp) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block truncate">{insp.propertyTitle}</span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">Date: {insp.inspectionDate}</span>
+            <span className="font-semibold t-small text-[var(--ink)] block truncate">{insp.propertyTitle}</span>
+            <span className="t-cap text-[var(--muted)] tabular-nums">Date: {insp.inspectionDate}</span>
           </div>
         ),
       },
@@ -479,8 +479,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         renderCell: (insp) => {
           const b = resolveRecordBranch(insp, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -491,23 +491,23 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         header: isAr ? 'الخبير المعاين' : 'Inspecteur Mandataire',
         width: '1.8*',
         sortable: true,
-        renderCell: (insp) => <span className="t-small font-medium text-black dark:text-white truncate">{insp.inspectorName}</span>,
+        renderCell: (insp) => <span className="t-small font-medium text-[var(--ink)] truncate">{insp.inspectorName}</span>,
       },
       {
         key: 'meters',
         header: isAr ? 'العدادات (سونلغاز / سيال)' : 'Index Compteurs',
         width: '1.8*',
         renderCell: (insp) => (
-          <div className="tabular-nums t-cap text-black/55 dark:text-white/55 space-y-0.5">
+          <div className="tabular-nums t-cap text-[var(--muted)] space-y-0.5">
             <div>
               Élec:{' '}
-              <strong className="text-black dark:text-white">
+              <strong className="text-[var(--ink)]">
                 {insp.meterReadings?.electricKwh || insp.meterElectricityKwh || 0} kWh
               </strong>
             </div>
             <div>
               Gaz:{' '}
-              <strong className="text-black dark:text-white">
+              <strong className="text-[var(--ink)]">
                 {insp.meterReadings?.gasM3 || insp.meterGasM3 || 0} m³
               </strong>
             </div>
@@ -537,8 +537,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (v) => (
           <div>
-            <div className="font-semibold t-small text-black dark:text-white truncate">{v.clientFullName}</div>
-            <div className="t-cap tabular-nums text-black/55 dark:text-white/55">{v.clientPhone}</div>
+            <div className="font-semibold t-small text-[var(--ink)] truncate">{v.clientFullName}</div>
+            <div className="t-cap tabular-nums text-[var(--muted)]">{v.clientPhone}</div>
           </div>
         ),
       },
@@ -548,8 +548,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         width: '2.6*',
         renderCell: (v) => (
           <div>
-            <div className="font-semibold t-small text-black dark:text-white truncate">{v.propertyTitle}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">{v.propertyAddress}</div>
+            <div className="font-semibold t-small text-[var(--ink)] truncate">{v.propertyTitle}</div>
+            <div className="t-cap text-[var(--muted)] truncate">{v.propertyAddress}</div>
           </div>
         ),
       },
@@ -561,8 +561,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         renderCell: (v) => {
           const b = resolveRecordBranch(v, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -574,7 +574,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         width: '1.8*',
         renderCell: (v) => (
           <div className="t-cap">
-            <div className="font-medium text-black dark:text-white truncate">{v.negotiatorName}</div>
+            <div className="font-medium text-[var(--ink)] truncate">{v.negotiatorName}</div>
             <div className={`t-cap tabular-nums ${v.gpsStatus === 'captured' || (v.gpsLatitude != null && v.gpsStatus !== 'denied' && v.gpsStatus !== 'unavailable' && v.gpsStatus !== 'timeout') ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
               {formatVisitGpsLabel(v, language)}
             </div>
@@ -587,11 +587,11 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         width: '1.8*',
         renderCell: (v) => (
           <div>
-            <span className="inline-flex px-2 py-1 rounded-full t-small font-semibold bg-[#d4522f]/12 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+            <span className="inline-flex px-2 py-1 rounded-full t-small font-semibold bg-[var(--pri)]/12 text-[var(--brand-text)]">
               {v.clientImpression || 'Interested'}
             </span>
             {v.counterOfferDzd && (
-              <div className="t-small tabular-nums font-semibold text-black dark:text-white mt-0.5">
+              <div className="t-small tabular-nums font-semibold text-[var(--ink)] mt-0.5">
                 {formatMoney(v.counterOfferDzd, language)}
               </div>
             )}
@@ -988,7 +988,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             ? t('step5_re_inspection_locked_badge', language)
             : selectedInspection?.generalCondition || 'Conforme'
         }
-        statusClassName="bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]"
+        statusClassName="bg-[var(--ok-bg)] text-[var(--ok-fg)]"
         tabs={[
           { id: 'constat', label: isAr ? 'المحضر والمفاتيح' : 'Constat & Clés' },
           { id: 'compteurs', label: isAr ? 'العدادات' : 'Compteurs' },
@@ -1106,7 +1106,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         avatarColor="#d4522f"
         branchName={activeVisitBranch?.name}
         statusLabel={selectedVisit?.clientImpression || 'Interested'}
-        statusClassName="bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]"
+        statusClassName="bg-[var(--info-bg)] text-[var(--info-fg)]"
         tabs={[
           { id: 'visite', label: 'Bon de Visite' },
           { id: 'offre', label: 'Offre & Feedback' },
@@ -1177,8 +1177,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
                   <InspectorKeyValue label="Horodatage" value={new Date(v.visitTimestamp).toLocaleString()} isLast />
                 </InspectorCard>
                 {v.signatureSvgData && (
-                  <div data-sq="card" data-sq-border="none" className="mt-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-                    <div className="t-small font-semibold text-black/60 dark:text-white/60 mb-2">Signature Certifiée</div>
+                  <div data-sq="card" data-sq-border="none" className="mt-3 p-3 bg-[var(--panel)]">
+                    <div className="t-small font-semibold text-[var(--muted)] mb-2">Signature Certifiée</div>
                     <img src={v.signatureSvgData} alt="Signature acquéreur" width={240} height={96} loading="lazy" decoding="async" className="h-24 mx-auto object-contain" />
                   </div>
                 )}

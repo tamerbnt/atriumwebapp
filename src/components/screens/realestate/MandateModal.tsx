@@ -271,15 +271,15 @@ export const MandateModal: React.FC<MandateModalProps> = ({
       scrimClassName="bg-black/60"
       ariaLabel="Nouveau Mandat d'Agence (Décret 09-18)"
     >
-      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
+      <div data-sq="panel" data-sq-border="solid" className="relative w-full max-h-[92vh] overflow-y-auto bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-6">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><FileText className="w-5 h-5" /></div>
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><FileText className="w-5 h-5" /></div>
             <div>
               <h2 className="t-dialog font-semibold">Nouveau Mandat d&apos;Agence (Décret 09-18)</h2>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
         </div>
 
         {overlapCheck.hasOverlap && (
@@ -324,8 +324,8 @@ export const MandateModal: React.FC<MandateModalProps> = ({
               ]}
             />
           </div>
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] space-y-4">
-            <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-4">
+            <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text)]">
               <ShieldCheck className="w-4 h-4" />
               <span>Identité Légale du Mandant (Propriétaire)</span>
             </div>
@@ -395,16 +395,16 @@ export const MandateModal: React.FC<MandateModalProps> = ({
             )}
           </div>
 
-          <div data-sq="card" data-sq-border="none" className="p-4 bg-[#FDF4F0] dark:bg-[#2B2825] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--atr-hl)] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--brand-fill,#C9461F)] text-white flex items-center justify-center font-semibold"><Calculator className="w-5 h-5" /></div>
+              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center font-semibold"><Calculator className="w-5 h-5" /></div>
               <div>
-                <div className="t-cap text-black/70 dark:text-white/75">
+                <div className="t-cap text-[var(--atr-ink-2)]">
                   {commissionMode === 'DecreeTranches' ? 'Honoraires Légaux Dégressifs (Décret 09-18 Art. 34)' : `Honoraires Forfaitaires (${commissionRatePercent}%)`}
                 </div>
-                <div className="t-label font-semibold text-black dark:text-white">
+                <div className="t-label font-semibold text-[var(--ink)]">
                   Base HT:{' '}
-                  <span className="tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold">
+                  <span className="tabular-nums text-[var(--brand-text)] font-semibold">
                     {commissionCalc.baseHt.toLocaleString()} DZD
                   </span>
                   {' · TVA (' + configuredTvaRate + '%): '}
@@ -413,8 +413,8 @@ export const MandateModal: React.FC<MandateModalProps> = ({
               </div>
             </div>
             <div className="text-right">
-              <span className="t-small text-black/70 dark:text-white/75 font-semibold">Total TTC</span>
-              <div className="t-pod font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="t-small text-[var(--atr-ink-2)] font-semibold">Total TTC</span>
+              <div className="t-pod font-semibold tabular-nums text-[var(--brand-text)]">
                 {commissionCalc.totalTtc.toLocaleString()} DZD
               </div>
             </div>
@@ -432,8 +432,8 @@ export const MandateModal: React.FC<MandateModalProps> = ({
                 { value: '12', label: '12 Mois (Gestion Locative)' },
               ]}
             />
-            <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-[var(--r-ctl,12px)] bg-[#F5F1EC] dark:bg-[#292624]">
-              <span className="t-small font-medium text-black dark:text-white">Mandat d&apos;Exclusivité Accordé</span>
+            <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-[var(--r-ctl,12px)] bg-[var(--panel)]">
+              <span className="t-small font-medium text-[var(--ink)]">Mandat d&apos;Exclusivité Accordé</span>
               <LiveSwitch checked={isExclusive} onCheckedChange={setIsExclusive} aria-label="Mandat d'Exclusivité Accordé" />
             </div>
           </div>

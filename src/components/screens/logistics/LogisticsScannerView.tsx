@@ -612,7 +612,7 @@ export const LogisticsScannerView: React.FC = () => {
         width: '1.4*',
         sortable: true,
         renderCell: (s) => (
-          <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{s.trackingCode}</span>
+          <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{s.trackingCode}</span>
         ),
       },
       {
@@ -622,10 +622,10 @@ export const LogisticsScannerView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {s.recipientName}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 truncate">
+            <div className="t-cap text-[var(--muted)] truncate">
               {s.destinationWilaya} • {s.recipientPhone}
             </div>
           </div>
@@ -639,8 +639,8 @@ export const LogisticsScannerView: React.FC = () => {
         renderCell: (s) => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
-            <div className="flex items-center gap-1 t-cap text-black/75 dark:text-white/75 truncate">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)] truncate">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -776,7 +776,7 @@ export const LogisticsScannerView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-4 bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="p-4 bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-center gap-3">
                 <div
@@ -788,7 +788,7 @@ export const LogisticsScannerView: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums font-semibold t-label text-black dark:text-white">
+                    <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
                       {activeBag.bagCode}
                     </span>
                     <span
@@ -801,7 +801,7 @@ export const LogisticsScannerView: React.FC = () => {
                       {localizeStatus(activeBag.status, language)}
                     </span>
                   </div>
-                  <div className="t-cap text-black/55 dark:text-white/55 mt-0.5">
+                  <div className="t-cap text-[var(--muted)] mt-0.5">
                     Destination: Wilaya {activeBag.destinationHubWilaya} • Poids:{' '}
                     <span className="tabular-nums font-semibold">{activeBag.totalWeightKg} kg / 25 kg</span>
                   </div>
@@ -843,7 +843,7 @@ export const LogisticsScannerView: React.FC = () => {
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="w-full bg-white dark:bg-[#22201E] focus-within:ring-2 focus-within:ring-[#d4522f]/50 transition-shadow"
+                className="w-full bg-[var(--card)] focus-within:ring-2 focus-within:ring-[var(--pri)]/50 transition-shadow"
               >
                 <input
                   ref={inputRef}
@@ -855,10 +855,10 @@ export const LogisticsScannerView: React.FC = () => {
                       ? 'امسح باركود الشحنة بواسطة قارئ الباركود (Ex: ATR-EXP-88912)...'
                       : 'Scannez le code-barres AWB (Lecteur HID ou caméra, ex: ATR-EXP-88912)...'
                   }
-                  className="lbi-field w-full bg-transparent border-0 pl-12 pr-44 py-4 t-label tabular-nums font-semibold text-black dark:text-white outline-hidden"
+                  className="lbi-field w-full bg-transparent border-0 pl-12 pr-44 py-4 t-label tabular-nums font-semibold text-[var(--ink)] outline-hidden"
                 />
               </div>
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-black/55 dark:text-white/55 pointer-events-none">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none">
                 <Barcode size={22} />
               </div>
               <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
@@ -876,7 +876,7 @@ export const LogisticsScannerView: React.FC = () => {
                 </AtriumButton>
               </div>
             </div>
-            <label className="inline-flex items-center gap-2 t-cap text-black/65 dark:text-white/65 cursor-pointer px-1">
+            <label className="inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer px-1">
               <input
                 type="checkbox"
                 checked={allowDuplicateOverride}
@@ -897,10 +897,10 @@ export const LogisticsScannerView: React.FC = () => {
         <ScreenPod>
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="t-small font-semibold text-black dark:text-white">
+              <h3 className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'سجل المسح الصوتي المباشر' : 'Journal des Scans en Direct'}
               </h3>
-              <span className="t-cap tabular-nums text-black/55 dark:text-white/55">
+              <span className="t-cap tabular-nums text-[var(--muted)]">
                 {scanHistory.length} scans
               </span>
             </div>
@@ -937,12 +937,12 @@ export const LogisticsScannerView: React.FC = () => {
                     }`}
                   >
                     <div className="space-y-0.5 truncate">
-                      <div className="tabular-nums font-semibold text-black dark:text-white">{h.code}</div>
-                      <div className="t-cap text-black/70 dark:text-white/75 truncate">
+                      <div className="tabular-nums font-semibold text-[var(--ink)]">{h.code}</div>
+                      <div className="t-cap text-[var(--atr-ink-2)] truncate">
                         {h.message}
                       </div>
                     </div>
-                    <span className="t-cap tabular-nums text-black/55 dark:text-white/55 shrink-0">
+                    <span className="t-cap tabular-nums text-[var(--muted)] shrink-0">
                       {h.timestamp}
                     </span>
                   </div>
@@ -1110,10 +1110,10 @@ export const LogisticsScannerView: React.FC = () => {
         }
         statusClassName={
           activeShipment?.status === 'Delivered' || activeShipment?.status === 'Sorted'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : activeShipment?.status === 'Returned'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'colis', label: isAr ? 'بيانات الطرد' : 'Colis & Tri' },
@@ -1226,12 +1226,12 @@ export const LogisticsScannerView: React.FC = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                <h3 className="font-semibold t-label text-black dark:text-white">
+                <ShieldCheck size={18} className="text-[var(--brand-text)]" />
+                <h3 className="font-semibold t-label text-[var(--ink)]">
                   {isAr ? 'ختم وإغلاق كيس الشحن (Scellé de Sécurité)' : 'Pose du Scellé de Sécurité'}
                 </h3>
               </div>
@@ -1239,14 +1239,14 @@ export const LogisticsScannerView: React.FC = () => {
                 type="button"
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 onClick={() => setIsSealModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
             <form onSubmit={handleSealActiveBag} className="space-y-4">
-              <p className="t-cap text-black/55 dark:text-white/55">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? `أدخل رقم القفل البلاستيكي الفريد لغلق الكيس ${retainedActiveBag.bagCode} المتوجه إلى ولاية ${retainedActiveBag.destinationHubWilaya}:`
                   : `Veuillez saisir le numéro unique gravé sur le collier de scellé plastique pour le sac ${retainedActiveBag.bagCode} :`}

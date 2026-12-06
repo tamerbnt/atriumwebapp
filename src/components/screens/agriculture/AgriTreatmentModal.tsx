@@ -230,7 +230,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] overflow-y-auto p-6"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90vh] overflow-y-auto p-6"
       >
           <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-3">
@@ -242,7 +242,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
                 <ShieldCheck size={20} />
               </div>
               <div>
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {logToEdit
                     ? (isAr ? 'تعديل المعالجة النباتية' : 'Modifier le Traitement Phytosanitaire')
                     : (isAr ? 'قيد معالجة جديدة وفترة الأمان DAR' : 'Consigner un Traitement & Délai DAR (INPV)')}
@@ -253,7 +253,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition"
             >
               <X size={18} />
             </button>
@@ -263,11 +263,11 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
           <div
             data-sq="card"
             data-sq-border="solid"
-            className="mt-4 p-3 bg-neutral-50 dark:bg-[#22201E]"
+            className="mt-4 p-3 bg-[var(--panel)]"
           >
             <div className="flex items-center justify-between mb-2">
-              <span className="t-small font-semibold text-black/70 dark:text-white flex items-center gap-2">
-                <Zap size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <span className="t-small font-semibold text-[var(--atr-ink-2)] flex items-center gap-2">
+                <Zap size={13} className="text-[var(--brand-text)]" />
                 {isAr ? 'مواد معتمدة ومطابقة لوزارة الفلاحة (INPV)' : 'Produits Homologués INPV Algérie (Pré-remplissage 1-clic)'}
               </span>
             </div>
@@ -282,8 +282,8 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
                   style={productName === p.name ? ({ '--sq-stroke': '#d4522f' } as React.CSSProperties) : undefined}
                   className={`t-small px-2.5 py-1 transition font-medium cursor-pointer ${
                     productName === p.name
-                      ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                      : 'bg-white dark:bg-[#2B2825] text-black dark:text-white hover:[--sq-stroke:#d4522f]'
+                      ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                      : 'bg-[var(--card)] text-[var(--ink)] hover:[--sq-stroke:#d4522f]'
                   }`}
                 >
                   {p.name} <span className="opacity-70 t-cap">({p.darDays}j DAR)</span>
@@ -465,7 +465,7 @@ export const AgriTreatmentModal: React.FC<AgriTreatmentModalProps> = ({
           )}
 
           <div className="flex items-center justify-between gap-3 py-1">
-            <span className="t-cap text-black/70 dark:text-white">
+            <span className="t-cap text-[var(--atr-ink-2)]">
               {isAr
                 ? 'أؤكد ارتداء معدات الوقاية الفردية (EPI) ومراعاة اتجاه الرياح'
                 : 'Je confirme le port des Équipements de Protection Individuelle (EPI) et le respect des normes INPV'}

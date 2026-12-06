@@ -129,7 +129,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-6 max-h-[92vh] overflow-y-auto print:p-0 print:shadow-none print:max-h-none print-format-a4"
         >
           {/* Modal Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--atr-divider)] pb-3 print:hidden">
@@ -137,11 +137,11 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               <div
                 data-sq="tile"
                 data-sq-border="none"
-                className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"
+                className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
               >
                 <Scale size={22} />
               </div>
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'تذكرة ميزان الجسر ووصل التسليم' : 'Ticket Pont-Bascule & Bon de Livraison'}
             </h2>
           </div>
@@ -158,7 +158,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
             >
               <X size={18} />
             </button>
@@ -187,7 +187,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
                 <span className="t-small font-semibold text-black/75 block rtl:normal-case">
                   N° Ticket Pesée
                 </span>
-                <span className="t-label tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <span className="t-label tabular-nums font-semibold text-[var(--brand-text)]">
                   {ticket.ticketNumber}
                 </span>
                 <span className="t-cap text-black/75 block">
@@ -309,7 +309,7 @@ export const AgriWeighbridgePrintModal: React.FC<AgriWeighbridgePrintModalProps>
               <span className="font-semibold text-black t-small rtl:normal-case">
                 Total Net Reçu / À Régler :
               </span>
-              <span className="tabular-nums font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="tabular-nums font-semibold t-label text-[var(--brand-text)]">
                 {formatMoney(ticket.totalAmountDzd)}
               </span>
             </div>

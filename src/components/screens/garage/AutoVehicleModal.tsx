@@ -254,19 +254,19 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
           <div className="flex items-center gap-2">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+              className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
             >
               <Car size={20} />
             </div>
             <div>
-              <h3 className="font-semibold t-card text-black dark:text-white">
+              <h3 className="font-semibold t-card text-[var(--ink)]">
                 {vehicleToEdit
                   ? (isAr ? 'تعديل بيانات المركبة' : isEn ? 'Edit Vehicle' : 'Modifier la Fiche Véhicule')
                   : (isAr ? 'تسجيل مركبة جديدة في الحظيرة' : isEn ? 'Register New Vehicle' : 'Nouveau Véhicule au Parc')}
@@ -277,7 +277,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -335,7 +335,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
               data-sq-border="none"
               className="p-4 bg-orange-50/70 dark:bg-orange-950/30 space-y-2"
             >
-              <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <div className="flex items-center gap-2 t-small font-semibold text-[var(--brand-text)]">
                 <Building2 size={15} />
                 <span>{isAr ? 'حساب أسطول الشركة المتعاقدة' : 'Compte Flotte Partenaire (Conventionné)'}</span>
               </div>
@@ -421,7 +421,7 @@ export const AutoVehicleModal: React.FC<AutoVehicleModalProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="t-small font-semibold text-black/70 dark:text-white/75 block">
+            <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
               {isAr ? 'نوع الوقود' : 'Carburant'}
             </label>
             <LiveSegmentedControl

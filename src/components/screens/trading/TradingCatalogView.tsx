@@ -61,11 +61,11 @@ import {
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 
 const STATUS_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const STATUS_PILL_WARN =
-  'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]';
+  'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
 const STATUS_PILL_INFO =
-  'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
+  'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
 type CatalogTab = 'products' | 'services' | 'pricelists';
 type DrawerTab = 'fiche' | 'stock' | 'marge';
@@ -509,7 +509,7 @@ export const TradingCatalogView: React.FC = () => {
         header: 'Réf. SKU',
         width: '120px',
         sortable: true,
-        renderCell: (p) => <span className="tabular-nums t-small font-semibold text-black dark:text-white">{p.sku || 'N/A'}</span>,
+        renderCell: (p) => <span className="tabular-nums t-small font-semibold text-[var(--ink)]">{p.sku || 'N/A'}</span>,
       },
       {
         key: 'name',
@@ -518,8 +518,8 @@ export const TradingCatalogView: React.FC = () => {
         sortable: true,
         renderCell: (p) => (
           <div className="t-cap">
-            <span className="font-semibold text-black dark:text-white block">{p.name}</span>
-            <span className="t-cap text-black/55 dark:text-white/55">{p.category}</span>
+            <span className="font-semibold text-[var(--ink)] block">{p.name}</span>
+            <span className="t-cap text-[var(--muted)]">{p.category}</span>
           </div>
         ),
       },
@@ -531,8 +531,8 @@ export const TradingCatalogView: React.FC = () => {
         renderCell: (p) => {
           const b = resolveRecordBranch(p, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -542,14 +542,14 @@ export const TradingCatalogView: React.FC = () => {
         key: 'unit',
         header: 'Unité',
         width: '70px',
-        renderCell: (p) => <span className="t-cap tabular-nums text-black/55 dark:text-white/55">{p.unit || 'u'}</span>,
+        renderCell: (p) => <span className="t-cap tabular-nums text-[var(--muted)]">{p.unit || 'u'}</span>,
       },
       {
         key: 'tva',
         header: 'TVA %',
         width: '70px',
         renderCell: (p) => (
-          <span className="t-cap tabular-nums text-black/70 dark:text-white/75">{p.taxRate ?? 19}%</span>
+          <span className="t-cap tabular-nums text-[var(--atr-ink-2)]">{p.taxRate ?? 19}%</span>
         ),
       },
       {
@@ -558,7 +558,7 @@ export const TradingCatalogView: React.FC = () => {
         width: '125px',
         sortable: true,
         renderCell: (p) => (
-          <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+          <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
             {formatMoney(p.price?.amount || 0)}
           </span>
         ),
@@ -570,7 +570,7 @@ export const TradingCatalogView: React.FC = () => {
               header: "Coût d'Achat HT",
               width: '120px',
               renderCell: (p: Product) => (
-                <span className="tabular-nums t-cap text-black/55 dark:text-white/55">
+                <span className="tabular-nums t-cap text-[var(--muted)]">
                   {formatMoney(p.cost?.amount || p.costPrice || 0)}
                 </span>
               ),
@@ -585,7 +585,7 @@ export const TradingCatalogView: React.FC = () => {
               width: '95px',
               sortable: true,
               renderCell: (p: Product) => (
-                <span className="tabular-nums font-semibold t-small text-black dark:text-white">
+                <span className="tabular-nums font-semibold t-small text-[var(--ink)]">
                   {p.stockQuantity || 0}
                 </span>
               ),
@@ -609,7 +609,7 @@ export const TradingCatalogView: React.FC = () => {
                     aria-label={t('action_edit', 'Modifier')}
                     data-sq="ctl-sm"
                     data-sq-border="none"
-                    className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                    className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     <Edit size={14} />
                   </button>
@@ -623,7 +623,7 @@ export const TradingCatalogView: React.FC = () => {
                     aria-label={t('action_delete', 'Supprimer')}
                     data-sq="ctl-sm"
                     data-sq-border="none"
-                    className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
+                    className="p-2 text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -735,7 +735,7 @@ export const TradingCatalogView: React.FC = () => {
       <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
-            <ShieldAlert size={15} className="text-[var(--brand-text,#BF431F)] shrink-0" />
+            <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
@@ -844,9 +844,9 @@ export const TradingCatalogView: React.FC = () => {
                 />
               </div>
             ) : (
-              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+              <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
                 <table className="w-full text-left rtl:text-right t-cap">
-                  <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                  <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                     <tr>
                       <th className="py-2.5 px-3">{isAr ? 'الاسم' : isEn ? 'Name' : 'Nom de la Grille'}</th>
                       <th className="py-2.5 px-3">{isAr ? 'الفئة' : isEn ? 'Tier' : 'Catégorie'}</th>
@@ -858,10 +858,10 @@ export const TradingCatalogView: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-[var(--atr-divider)]">
                     {filteredPriceLists.map((pl) => (
-                        <tr key={pl.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                          <td className="py-2.5 px-3 font-semibold text-black dark:text-white">{pl.name}</td>
-                          <td className="py-2.5 px-3 uppercase font-medium text-black/75 dark:text-white/80">{pl.tier}</td>
-                          <td className="py-2.5 px-3 tabular-nums text-black/70 dark:text-white/75">
+                        <tr key={pl.id} className="hover:bg-[var(--hover)]">
+                          <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{pl.name}</td>
+                          <td className="py-2.5 px-3 uppercase font-medium text-[var(--atr-ink-2)]">{pl.tier}</td>
+                          <td className="py-2.5 px-3 tabular-nums text-[var(--atr-ink-2)]">
                             {pl.effectiveFrom?.slice(0, 10)}{pl.effectiveTo ? ` → ${pl.effectiveTo.slice(0, 10)}` : ' → ∞'}
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums font-semibold">{pl.items?.length || 0}</td>
@@ -879,7 +879,7 @@ export const TradingCatalogView: React.FC = () => {
                                   aria-label={t('action_edit', 'Modifier')}
                                   data-sq="ctl-sm"
                                   data-sq-border="none"
-                                  className="p-2 text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white cursor-pointer"
+                                  className="p-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                                 >
                                   <Edit size={14} />
                                 </button>
@@ -889,7 +889,7 @@ export const TradingCatalogView: React.FC = () => {
                                   aria-label={t('action_delete', 'Supprimer')}
                                   data-sq="ctl-sm"
                                   data-sq-border="none"
-                                  className="p-2 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
+                                  className="p-2 text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                                 >
                                   <Trash2 size={14} />
                                 </button>
@@ -1330,9 +1330,9 @@ export const TradingCatalogView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {editingProduct ? "Modifier l'Article" : 'Ajouter au Catalogue'}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-3 t-cap">
@@ -1419,9 +1419,9 @@ export const TradingCatalogView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
-          <h2 className="t-card font-semibold text-black dark:text-white">
+          <h2 className="t-card font-semibold text-[var(--ink)]">
             {editingPriceList ? 'Modifier Grille Tarifaire' : 'Nouvelle Grille Tarifaire'}
           </h2>
           <form onSubmit={handleSubmitPriceList} className="space-y-4 t-cap">
@@ -1459,15 +1459,15 @@ export const TradingCatalogView: React.FC = () => {
                 value={plEffectiveTo}
                 onChange={setPlEffectiveTo}
               />
-              <div data-sq="ctl-sm" data-sq-border="none" className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]">
-                <span className="t-small font-medium text-black/75 dark:text-white/80">Grille active</span>
+              <div data-sq="ctl-sm" data-sq-border="none" className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]">
+                <span className="t-small font-medium text-[var(--atr-ink-2)]">Grille active</span>
                 <LiveSwitch checked={plIsActive} onCheckedChange={setPlIsActive} aria-label="Grille active" />
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="t-small font-semibold text-black/75 dark:text-white/80">Articles & Paliers ({plItems.length})</span>
+                <span className="t-small font-semibold text-[var(--atr-ink-2)]">Articles & Paliers ({plItems.length})</span>
                 <AtriumButton
                   type="button"
                   variant="secondary"
@@ -1493,7 +1493,7 @@ export const TradingCatalogView: React.FC = () => {
               </div>
               <div className="space-y-2 max-h-60 overflow-y-auto">
                 {plItems.map((row, idx) => (
-                  <div key={`${row.productId}-${idx}`} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[#F5F1EC]/70 dark:bg-[#22201E] rounded-lg">
+                  <div key={`${row.productId}-${idx}`} className="grid grid-cols-12 gap-2 items-end p-2.5 bg-[var(--panel)] rounded-lg">
                     <div className="col-span-5">
                       <LabelSelect
                         label="Article"
@@ -1564,7 +1564,7 @@ export const TradingCatalogView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setPlItems((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1.5 text-black/55 dark:text-white/55 hover:text-rose-600 cursor-pointer"
+                        className="p-1.5 text-[var(--muted)] hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 size={14} />
                       </button>

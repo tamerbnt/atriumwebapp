@@ -17,11 +17,11 @@ const STATUS_BADGE_CLASSES: Record<HomeHistoriqueTone, string> = {
   positive:
     'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   warning:
-    'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+    'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
   danger:
-    'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+    'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
   info:
-    'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+    'bg-[var(--info-bg)] text-[var(--info-fg)]',
   neutral:
     'bg-[var(--chip)] text-[var(--ink)]',
 };
@@ -141,6 +141,15 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
 
     const initials = event.avatarText || extractInitials(event.title);
     const avatarBg = event.avatarColor || computeInitialsColor(event.title);
+    const avatarFg =
+      avatarBg.startsWith('var(--av-r') ||
+      avatarBg.startsWith('var(--m') ||
+      avatarBg === 'var(--tile)' ||
+      avatarBg === 'var(--chip)'
+        ? 'var(--ink)'
+        : avatarBg === 'var(--pri)'
+        ? 'var(--on-pri)'
+        : '#FFFFFF';
     const fanActions = (event.actions || []).slice(0, 3);
     const hasNavigation = Boolean(event.onNavigate || event.targetScreen);
 
@@ -161,8 +170,8 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
           {/* Identity & Summary */}
           <div className="flex items-center gap-[var(--s3,12px)] min-w-0 flex-1">
             <span
-              className="w-[var(--av-table,36px)] h-[var(--av-table,36px)] rounded-full grid place-items-center text-white t-small font-semibold shrink-0"
-              style={{ backgroundColor: avatarBg }}
+              className="w-[var(--av-table,36px)] h-[var(--av-table,36px)] rounded-full grid place-items-center t-small font-semibold shrink-0"
+              style={{ backgroundColor: avatarBg, color: avatarFg }}
               aria-hidden="true"
             >
               {initials}
@@ -232,7 +241,7 @@ export const HomeKineticEventRow: React.FC<HomeKineticEventRowProps> = React.mem
                       }}
                       className={`w-[30px] h-[30px] rounded-full flex items-center justify-center cursor-pointer transition-all duration-150 opacity-0 translate-x-2 rtl:-translate-x-2 group-hover/hrow:opacity-100 group-hover/hrow:translate-x-0 focus-visible:opacity-100 focus-visible:translate-x-0 motion-reduce:opacity-100 motion-reduce:translate-x-0 ${
                         act.isDanger
-                          ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white'
+                          ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:bg-[var(--danger-solid)] hover:text-[var(--on-danger)]'
                           : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)]'
                       }`}
                     >

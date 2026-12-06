@@ -85,7 +85,7 @@ const getBatStatusBadge = (
       label: isAr ? 'معتمد للطباعة' : 'Validé BAT',
       variant: 'active',
       pillClass:
-        'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+        'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
     };
   }
   if (status === 'revision_requested') {
@@ -93,14 +93,14 @@ const getBatStatusBadge = (
       label: isAr ? 'مطلوب تعديل' : 'Corrections',
       variant: 'blocked',
       pillClass:
-        'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+        'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
     };
   }
   return {
     label: isAr ? 'قيد المراجعة' : 'En Revue CDP',
     variant: 'warning',
     pillClass:
-      'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+      'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
   };
 };
 
@@ -453,19 +453,19 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-[var(--r-ctl-sm,10px)] object-cover shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825]"
+                  className="w-9 h-9 rounded-[var(--r-ctl-sm,10px)] object-cover shrink-0 bg-[var(--chip)]"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-[var(--r-ctl-sm,10px)] shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center text-black/55 dark:text-white/60">
+                <div className="w-9 h-9 rounded-[var(--r-ctl-sm,10px)] shrink-0 bg-[var(--chip)] flex items-center justify-center text-[var(--muted)]">
                   <FileText className="w-4 h-4" />
                 </div>
               )}
               <div className="min-w-0">
-                <div className="font-semibold t-small text-black dark:text-white truncate max-w-[190px] flex items-center gap-1">
+                <div className="font-semibold t-small text-[var(--ink)] truncate max-w-[190px] flex items-center gap-1">
                   {bat.title}
-                  {isPinned && <Pin className="w-3 h-3 fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+                  {isPinned && <Pin className="w-3 h-3 fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                <div className="t-cap text-[var(--muted)] tabular-nums">
                   {bat.versionCode} · {bat.fileFormat.toUpperCase()}
                   {bat.metadataStatus === 'manual / unverified' ? ' · manual / unverified' : ''}
                 </div>
@@ -481,7 +481,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         minWidth: '180px',
         sortable: true,
         renderCell: (bat) => (
-          <div className="t-small text-black/70 dark:text-white/75 font-medium truncate max-w-[170px]">
+          <div className="t-small text-[var(--atr-ink-2)] font-medium truncate max-w-[170px]">
             {bat.projectTitle}
           </div>
         ),
@@ -502,10 +502,10 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             >
               {bat.colorSpace}
             </span>
-            <span className="text-black/55 dark:text-white/55">·</span>
-            <span className="text-black/70 dark:text-white/75">{bat.resolutionDpi} DPI</span>
-            <span className="text-black/55 dark:text-white/55">·</span>
-            <span className="text-black/55 dark:text-white/55">+{bat.bleedMm}mm</span>
+            <span className="text-[var(--muted)]">·</span>
+            <span className="text-[var(--atr-ink-2)]">{bat.resolutionDpi} DPI</span>
+            <span className="text-[var(--muted)]">·</span>
+            <span className="text-[var(--muted)]">+{bat.bleedMm}mm</span>
           </div>
         ),
       },
@@ -958,12 +958,12 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             <ListAdvancedMenuButton language={language} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div data-sq="pod" data-sq-border="none" className="p-3 bg-[#EFE9E2]/70 dark:bg-[#191716] space-y-3">
+            <div data-sq="pod" data-sq-border="none" className="p-3 bg-[var(--pod)] space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
-                <span className="t-small font-semibold text-black/70 dark:text-white/75">
+                <span className="t-small font-semibold text-[var(--atr-ink-2)]">
                   1. Reçus du Chef de Projet
                 </span>
-                <span className="w-5 h-5 rounded-full bg-white dark:bg-[#2B2825] text-black/70 dark:text-white/75 tabular-nums t-small flex items-center justify-center font-semibold">
+                <span className="w-5 h-5 rounded-full bg-[var(--card)] text-[var(--atr-ink-2)] tabular-nums t-small flex items-center justify-center font-semibold">
                   {pmPrintOrders.filter((o) => o.status === 'sent_to_crea').length}
                 </span>
               </div>
@@ -974,20 +974,20 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                     <div
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] space-y-2 transition-colors"
+                      className="p-4 bg-[var(--card)] hover:bg-[var(--hover)] space-y-2 transition-colors"
                     >
                       <div className="flex items-center justify-between t-cap">
-                        <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                        <span className="tabular-nums font-semibold text-[var(--brand-text)]">
                           {order.orderNumber}
                         </span>
-                        <span className="text-black/55 dark:text-white/55">
+                        <span className="text-[var(--muted)]">
                           {order.items.length} support(s)
                         </span>
                       </div>
-                      <h4 className="t-small font-semibold text-black dark:text-white">
+                      <h4 className="t-small font-semibold text-[var(--ink)]">
                         {order.projectTitle}
                       </h4>
-                      <div className="t-cap text-black/55 dark:text-white/55">
+                      <div className="t-cap text-[var(--muted)]">
                         {order.items.map((i) => i.itemTitle).join(', ')}
                       </div>
                       <AtriumButton
@@ -1010,12 +1010,12 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 ))}
             </div>
 
-            <div data-sq="pod" data-sq-border="none" className="p-3 bg-[#EFE9E2]/70 dark:bg-[#191716] space-y-3">
+            <div data-sq="pod" data-sq-border="none" className="p-3 bg-[var(--pod)] space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
                 <span className="t-small font-semibold text-amber-600 dark:text-[#FFD166]">
                   2. En Revue CDP & Client
                 </span>
-                <span className="w-5 h-5 rounded-full bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166] tabular-nums t-small flex items-center justify-center font-semibold">
+                <span className="w-5 h-5 rounded-full bg-[var(--warn-bg)] text-[var(--warn-fg)] tabular-nums t-small flex items-center justify-center font-semibold">
                   {pmBatDeliverables.filter((b) => b.approvalStatus === 'pending_review').length}
                 </span>
               </div>
@@ -1027,7 +1027,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                       onClick={(e) => handleSelectBat(bat, e.currentTarget)}
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] space-y-2 cursor-pointer transition-colors"
+                      className="p-4 bg-[var(--card)] hover:bg-[var(--hover)] space-y-2 cursor-pointer transition-colors"
                     >
                       {bat.previewUrl ? (
                         <img
@@ -1040,27 +1040,27 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                           referrerPolicy="no-referrer"
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="w-full h-28 object-cover bg-[#F3EDE7] dark:bg-[#2B2825]"
+                          className="w-full h-28 object-cover bg-[var(--chip)]"
                         />
                       ) : (
                         <div
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="w-full h-28 bg-[#F3EDE7] dark:bg-[#2B2825] flex flex-col items-center justify-center gap-1 text-black/55 dark:text-white/60"
+                          className="w-full h-28 bg-[var(--chip)] flex flex-col items-center justify-center gap-1 text-[var(--muted)]"
                         >
                           <FileText className="w-6 h-6" />
                           <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                         </div>
                       )}
                       <div className="flex items-center justify-between t-cap">
-                        <span className="font-semibold text-black dark:text-white truncate">
+                        <span className="font-semibold text-[var(--ink)] truncate">
                           {bat.title}
                         </span>
-                        <span className="tabular-nums text-black/55 dark:text-white/55">
+                        <span className="tabular-nums text-[var(--muted)]">
                           {bat.versionCode}
                         </span>
                       </div>
-                      <p className="t-cap text-black/55 dark:text-white/55">
+                      <p className="t-cap text-[var(--muted)]">
                         {bat.projectTitle}
                         {bat.metadataStatus === 'manual / unverified' ? ' · manual / unverified' : ''}
                       </p>
@@ -1069,12 +1069,12 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 ))}
             </div>
 
-            <div data-sq="pod" data-sq-border="none" className="p-3 bg-[#EFE9E2]/70 dark:bg-[#191716] space-y-3">
+            <div data-sq="pod" data-sq-border="none" className="p-3 bg-[var(--pod)] space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
                 <span className="t-small font-semibold text-emerald-600 dark:text-[#4ADE80]">
                   3. BAT Prêt Imprimeur
                 </span>
-                <span className="w-5 h-5 rounded-full bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] tabular-nums t-small flex items-center justify-center font-semibold">
+                <span className="w-5 h-5 rounded-full bg-[var(--ok-bg)] text-[var(--ok-fg)] tabular-nums t-small flex items-center justify-center font-semibold">
                   {pmBatDeliverables.filter((b) => b.approvalStatus === 'approved').length}
                 </span>
               </div>
@@ -1086,7 +1086,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                       onClick={(e) => handleSelectBat(bat, e.currentTarget)}
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] space-y-2 cursor-pointer transition-colors"
+                      className="p-4 bg-[var(--card)] hover:bg-[var(--hover)] space-y-2 cursor-pointer transition-colors"
                     >
                       {bat.previewUrl ? (
                         <img
@@ -1099,13 +1099,13 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                           referrerPolicy="no-referrer"
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="w-full h-28 object-cover bg-[#F3EDE7] dark:bg-[#2B2825]"
+                          className="w-full h-28 object-cover bg-[var(--chip)]"
                         />
                       ) : (
                         <div
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="w-full h-28 bg-[#F3EDE7] dark:bg-[#2B2825] flex flex-col items-center justify-center gap-1 text-black/55 dark:text-white/60"
+                          className="w-full h-28 bg-[var(--chip)] flex flex-col items-center justify-center gap-1 text-[var(--muted)]"
                         >
                           <FileText className="w-6 h-6" />
                           <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
@@ -1117,7 +1117,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                         </span>
                         <span className="tabular-nums text-emerald-600 dark:text-[#4ADE80]">{bat.versionCode}</span>
                       </div>
-                      <div className="t-cap text-black/55 dark:text-white/55">
+                      <div className="t-cap text-[var(--muted)]">
                         Conforme CMJN 300 DPI · Prêt pour déblocage imprimeur.
                       </div>
                     </div>
@@ -1226,7 +1226,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="w-full h-36 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+                      className="w-full h-36 bg-[var(--chip)] overflow-hidden"
                     >
                       {bat.previewUrl ? (
                         <img
@@ -1240,23 +1240,23 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-black/55 dark:text-white/60">
+                        <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
                           <FileText className="w-7 h-7" />
                           <span className="t-cap font-semibold">{bat.fileFormat.toUpperCase()}</span>
                         </div>
                       )}
                     </div>
                     <div className="flex justify-between items-center t-cap">
-                      <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{bat.versionCode}</span>
-                      <span className="tabular-nums text-black/55 dark:text-white/55">
+                      <span className="font-semibold text-[var(--brand-text)]">{bat.versionCode}</span>
+                      <span className="tabular-nums text-[var(--muted)]">
                         {bat.fileFormat.toUpperCase()}
                         {bat.metadataStatus === 'manual / unverified' ? ' · manual / unverified' : ''}
                       </span>
                     </div>
-                    <h4 className="t-label font-semibold text-black dark:text-white line-clamp-1">
+                    <h4 className="t-label font-semibold text-[var(--ink)] line-clamp-1">
                       {bat.title}
                     </h4>
-                    <p className="t-cap text-black/55 dark:text-white/55 line-clamp-1">
+                    <p className="t-cap text-[var(--muted)] line-clamp-1">
                       {bat.projectTitle}
                     </p>
                   </div>
@@ -1273,7 +1273,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                         e.stopPropagation();
                         setSelectedPreviewBat(bat);
                       }}
-                      className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold hover:underline cursor-pointer"
+                      className="text-[var(--brand-text)] font-semibold hover:underline cursor-pointer"
                     >
                       Inspecter →
                     </button>
@@ -1304,14 +1304,14 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-white dark:bg-[#22201E] space-y-6"
+              className="p-6 bg-[var(--card)] space-y-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                  <span className="t-small font-semibold text-[var(--brand-text)] block">
                     Dépôt & Conformité Pré-Presse
                   </span>
-                  <h2 className="t-dialog font-semibold text-black dark:text-white mt-1">
+                  <h2 className="t-dialog font-semibold text-[var(--ink)] mt-1">
                     Validation Technique des Fichiers Imprimeur
                   </h2>
                 </div>
@@ -1321,7 +1321,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-4 bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] flex items-center gap-3 t-small font-semibold"
+                  className="p-4 bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center gap-3 t-small font-semibold"
                 >
                   <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-[#4ADE80]" />
                   Livrable BAT enregistré et transmis au Chef de Projet !
@@ -1329,7 +1329,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
               )}
             <form onSubmit={handleUploadSubmit} className="space-y-4">
               <div className="space-y-2">
-                <label className="block t-small font-semibold text-black dark:text-white">
+                <label className="block t-small font-semibold text-[var(--ink)]">
                   {isAr
                     ? 'ملف الطباعة (PDF, PNG, JPEG, TIFF, AI, EPS, SVG - حد أقصى 25 MB)'
                     : isEn
@@ -1341,11 +1341,11 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.ai,.eps,.svg"
                   onChange={handleBatFileChange}
                   required
-                  className="block w-full t-cap text-black dark:text-white file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[#F5F1EC] dark:file:bg-[#2B2825] file:font-semibold file:cursor-pointer"
+                  className="block w-full t-cap text-[var(--ink)] file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[var(--chip)] file:font-semibold file:cursor-pointer"
                 />
                 {batFile && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 t-cap p-3 bg-[#F5F1EC] dark:bg-[#191716] rounded-[var(--r-ctl-sm,10px)]">
-                    <span className="font-semibold text-black dark:text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-2 t-cap p-3 bg-[var(--pod)] rounded-[var(--r-ctl-sm,10px)]">
+                    <span className="font-semibold text-[var(--ink)]">
                       {batFile.name} ({(batFile.size / (1024 * 1024)).toFixed(2)} MB)
                     </span>
                     {batMetaResult && (
@@ -1374,7 +1374,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   <img
                     src={previewUrl}
                     alt={artworkTitle || batFile?.name || 'BAT preview'}
-                    className="w-full h-40 object-cover rounded-[var(--r-ctl,12px)] bg-[#F3EDE7] dark:bg-[#2B2825]"
+                    className="w-full h-40 object-cover rounded-[var(--r-ctl,12px)] bg-[var(--chip)]"
                   />
                 )}
               </div>
@@ -1467,13 +1467,13 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between t-cap"
+                  className="p-4 bg-[var(--panel)] flex items-center justify-between t-cap"
                 >
                   <div className="space-y-0.5">
-                    <span className="font-semibold text-black dark:text-white">
+                    <span className="font-semibold text-[var(--ink)]">
                       Fond Perdu & Traits de Coupe (+3mm)
                     </span>
-                    <p className="t-cap text-black/55 dark:text-white/55">
+                    <p className="t-cap text-[var(--muted)]">
                       Indispensable pour éviter tout liseré blanc au massicotage.
                     </p>
                   </div>
@@ -1527,16 +1527,16 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 <div
                   data-sq="card"
                   data-sq-border="none"
-                  className="p-5 bg-white dark:bg-[#22201E] space-y-3 h-full"
+                  className="p-5 bg-[var(--card)] space-y-3 h-full"
                 >
                   <div className="flex items-center justify-between t-cap">
-                    <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{p.clientName}</span>
-                    <span className="tabular-nums text-black/55 dark:text-white/55">
+                    <span className="font-semibold text-[var(--brand-text)]">{p.clientName}</span>
+                    <span className="tabular-nums text-[var(--muted)]">
                       Échéance KV: {p.kvDeadline}
                     </span>
                   </div>
-                  <h3 className="t-label font-semibold text-black dark:text-white">{p.title}</h3>
-                  <p className="t-cap text-black/70 dark:text-white/75 line-clamp-3">
+                  <h3 className="t-label font-semibold text-[var(--ink)]">{p.title}</h3>
+                  <p className="t-cap text-[var(--atr-ink-2)] line-clamp-3">
                     {p.scopeOfWork}
                   </p>
                 </div>
@@ -1593,10 +1593,10 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                   loading="lazy"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-full h-44 object-cover rounded-[var(--r-card,16px)] bg-[#F3EDE7] dark:bg-[#2B2825]"
+                  className="w-full h-44 object-cover rounded-[var(--r-card,16px)] bg-[var(--chip)]"
                 />
               ) : (
-                <div className="w-full h-44 rounded-[var(--r-card,16px)] bg-[#F3EDE7] dark:bg-[#2B2825] flex flex-col items-center justify-center gap-2 text-black/55 dark:text-white/60">
+                <div className="w-full h-44 rounded-[var(--r-card,16px)] bg-[var(--chip)] flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
                   <FileText className="w-8 h-8" />
                   <span className="t-small font-semibold">{bat.fileFormat.toUpperCase()}</span>
                 </div>
@@ -1692,14 +1692,14 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="t-label font-semibold text-black dark:text-white">
+                <h3 className="t-label font-semibold text-[var(--ink)]">
                   {retainedPreviewBat.title}
                 </h3>
-                <span className="t-cap text-black/55 dark:text-white/55">
+                <span className="t-cap text-[var(--muted)]">
                   {retainedPreviewBat.projectTitle}
                 </span>
               </div>
@@ -1707,7 +1707,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 type="button"
                 onClick={() => setSelectedPreviewBat(null)}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer transition-colors"
+                className="p-1 hover:bg-[var(--hover)] cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1721,22 +1721,22 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
-                className="w-full h-80 object-cover rounded-[var(--r-ctl,12px)] bg-[#F3EDE7] dark:bg-[#2B2825]"
+                className="w-full h-80 object-cover rounded-[var(--r-ctl,12px)] bg-[var(--chip)]"
               />
             ) : (
-              <div className="w-full h-64 rounded-[var(--r-ctl,12px)] bg-[#F3EDE7] dark:bg-[#2B2825] flex flex-col items-center justify-center gap-2 text-black/60 dark:text-white/65">
+              <div className="w-full h-64 rounded-[var(--r-ctl,12px)] bg-[var(--chip)] flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
                 <FileText className="w-10 h-10" />
                 <span className="t-small font-semibold">
                   {retainedPreviewBat.fileFormat.toUpperCase()} — {retainedPreviewBat.title}
                 </span>
                 {retainedPreviewBat.masterSourceUrl && (
-                  <span className="t-cap text-black/55 dark:text-white/55 truncate max-w-sm px-4">
+                  <span className="t-cap text-[var(--muted)] truncate max-w-sm px-4">
                     {retainedPreviewBat.masterSourceUrl}
                   </span>
                 )}
               </div>
             )}
-            <div className="flex justify-between items-center t-cap tabular-nums text-black/55 dark:text-white/55">
+            <div className="flex justify-between items-center t-cap tabular-nums text-[var(--muted)]">
               <span>
                 {retainedPreviewBat.colorSpace} · {retainedPreviewBat.resolutionDpi} DPI
               </span>
@@ -1747,7 +1747,7 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
                 type="button"
                 onClick={() => setSelectedPreviewBat(null)}
                 data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors cursor-pointer"
+                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
               >
                 Fermer
               </button>

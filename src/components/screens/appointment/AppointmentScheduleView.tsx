@@ -406,15 +406,15 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small tabular-nums flex flex-col items-center justify-center shrink-0"
+              className="w-9 h-9 bg-[var(--pri)]/10 text-[var(--brand-text)] font-semibold t-small tabular-nums flex flex-col items-center justify-center shrink-0"
             >
               <span>{apt.startTime}</span>
             </div>
             <div className="min-w-0">
-              <span className="t-label font-semibold text-black dark:text-white truncate block">
+              <span className="t-label font-semibold text-[var(--ink)] truncate block">
                 {apt.clientName}
               </span>
-              <span className="t-cap text-black/62 dark:text-white/65 tabular-nums truncate block">
+              <span className="t-cap text-[var(--muted)] tabular-nums truncate block">
                 {apt.clientPhone || `${apt.durationMinutes} min`}
               </span>
             </div>
@@ -427,10 +427,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (apt) => (
           <div className="min-w-0">
-            <span className="t-small font-semibold text-black dark:text-white truncate block">
+            <span className="t-small font-semibold text-[var(--ink)] truncate block">
               {getLocalizedServiceName(apt.serviceId, apt.serviceName, language)}
             </span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">
+            <span className="t-cap text-[var(--muted)] truncate block">
               {apt.staffName}
             </span>
           </div>
@@ -473,10 +473,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (apt) => (
           <div className="tabular-nums">
-            <span className="tabular-nums t-label font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+            <span className="tabular-nums t-label font-semibold text-[var(--brand-text)] block">
               {formatMoney(apt.price)}
             </span>
-            <span className="t-cap tabular-nums text-black/62 dark:text-white/65 block">
+            <span className="t-cap tabular-nums text-[var(--muted)] block">
               {apt.durationMinutes} min
             </span>
           </div>
@@ -487,7 +487,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         header: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
         sortable: true,
         renderCell: (apt) => (
-          <span className="t-small font-medium text-black/80 dark:text-white/85 truncate block">
+          <span className="t-small font-medium text-[var(--ink)] truncate block">
             {resolveRecordBranch(apt, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -578,7 +578,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             {
               id: 'start',
               label: 'Installer fauteuil',
-              icon: <Play className="w-3.5 h-3.5 text-[#096b40]" />,
+              icon: <Play className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
               onClick: () => updateAppointmentStatus(apt.id, 'InChair'),
             },
           ]
@@ -588,7 +588,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
             {
               id: 'checkout',
               label: t('salon_quick_checkout', language) || 'Encaisser',
-              icon: <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+              icon: <CreditCard className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
               onClick: () => handleOneClickCheckout(apt),
             },
           ]
@@ -662,13 +662,13 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#22201E] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="bg-[var(--card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="min-w-0">
-            <p className="t-small font-semibold text-black dark:text-white">
+            <p className="t-small font-semibold text-[var(--ink)]">
               {isAr ? 'رابط الحجز عبر الإنترنت وواتساب' : isEn ? 'Online & WhatsApp Booking Link' : 'Lien de Réservation En Ligne & WhatsApp'}
             </p>
-            <p className="t-cap text-black/62 dark:text-white/65 truncate">{onlineBookingLink}</p>
+            <p className="t-cap text-[var(--muted)] truncate">{onlineBookingLink}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Button type="button" tone="soft" size={32} onClick={handleCopyBookingLink}>
@@ -761,14 +761,14 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               <div
                 data-sq="ctl"
                 data-sq-border="solid"
-                className="flex items-center gap-1 bg-white dark:bg-[#262422] px-2 h-10 border-0 t-small font-semibold"
+                className="flex items-center gap-1 bg-[var(--atr-pop)] px-2 h-10 border-0 t-small font-semibold"
               >
                 <button
                   type="button"
                   data-sq="ctl-sm"
                   data-sq-border="none"
                   onClick={handlePrevDay}
-                  className="p-1 hover:bg-[#F3EDE7] dark:hover:bg-[#3A3734] text-black/70 dark:text-white/75 cursor-pointer"
+                  className="p-1 hover:bg-[var(--hover)] text-[var(--atr-ink-2)] cursor-pointer"
                   title={t('salon_btn_prev_day', language)}
                 >
                   <ChevronLeft size={14} className="rtl:rotate-180" />
@@ -778,7 +778,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   data-sq="ctl-sm"
                   data-sq-border="none"
                   onClick={handleToday}
-                  className="px-2 py-1 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold cursor-pointer"
+                  className="px-2 py-1 bg-[var(--pri)]/10 text-[var(--brand-text)] font-semibold cursor-pointer"
                 >
                   {t('salon_btn_today', language)}
                 </button>
@@ -786,14 +786,14 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="px-1 t-small font-semibold bg-transparent text-black dark:text-white border-none focus:outline-none cursor-pointer"
+                  className="px-1 t-small font-semibold bg-transparent text-[var(--ink)] border-none focus:outline-none cursor-pointer"
                 />
                 <button
                   type="button"
                   data-sq="ctl-sm"
                   data-sq-border="none"
                   onClick={handleNextDay}
-                  className="p-1 hover:bg-[#F3EDE7] dark:hover:bg-[#3A3734] text-black/70 dark:text-white/75 cursor-pointer"
+                  className="p-1 hover:bg-[var(--hover)] text-[var(--atr-ink-2)] cursor-pointer"
                   title={t('salon_btn_next_day', language)}
                 >
                   <ChevronRight size={14} className="rtl:rotate-180" />
@@ -841,12 +841,12 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
               <div
                 data-sq="table"
                 data-sq-border="solid"
-                className="bg-white dark:bg-[#22201E] border-0 overflow-hidden"
+                className="bg-[var(--card)] border-0 overflow-hidden"
               >
               <div className="overflow-x-auto">
                 <div className="min-w-[760px]">
-                  <div className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] border-b border-[var(--atr-divider)] bg-[#FBF8F5] dark:bg-[#191716]">
-                    <div className="p-4 text-center t-small font-semibold text-black/62 dark:text-white/65 border-r border-[var(--atr-divider)] flex items-center justify-center">
+                  <div className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] border-b border-[var(--atr-divider)] bg-[var(--panel)]">
+                    <div className="p-4 text-center t-small font-semibold text-[var(--muted)] border-r border-[var(--atr-divider)] flex items-center justify-center">
                       <Clock size={14} className="mr-1" />
                       {t('salon_timeline', language)}
                     </div>
@@ -861,20 +861,20 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                         >
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center">
+                              <div className="w-8 h-8 rounded-full bg-[var(--pri)]/15 text-[var(--brand-text)] font-semibold t-small flex items-center justify-center">
                                 {stylist.fullName
                                   .split(' ')
                                   .map((n) => n[0])
                                   .join('')}
                               </div>
                               <div>
-                                <p className="t-small font-semibold text-black dark:text-white">{stylist.fullName}</p>
-                                <p className="t-cap text-black/62 dark:text-white/65">
+                                <p className="t-small font-semibold text-[var(--ink)]">{stylist.fullName}</p>
+                                <p className="t-cap text-[var(--muted)]">
                                   {stylist.role} · Post {index + 1}
                                 </p>
                               </div>
                             </div>
-                            <span className="px-2 py-1 t-small font-semibold rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80">
+                            <span className="px-2 py-1 t-small font-semibold rounded-full bg-[var(--chip)] text-[var(--atr-ink-2)]">
                               {count} RDV
                             </span>
                           </div>
@@ -888,7 +888,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                         key={time}
                         className="grid grid-cols-[100px_repeat(auto-fit,minmax(200px,1fr))] min-h-[68px]"
                       >
-                        <div className="p-3 t-small tabular-nums font-semibold text-black/62 dark:text-white/65 text-center border-r border-[var(--atr-divider)] pt-3">
+                        <div className="p-3 t-small tabular-nums font-semibold text-[var(--muted)] text-center border-r border-[var(--atr-divider)] pt-3">
                           {time}
                         </div>
                         {salonStylists.map((stylist, index) => {
@@ -914,7 +914,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                                 index < salonStylists.length - 1
                                   ? 'border-r border-[var(--atr-divider)]'
                                   : ''
-                              } ${closedReason ? 'bg-[#F6F2EE]/75 dark:bg-[#191715]/60' : ''}`}
+                              } ${closedReason ? 'bg-[var(--panel)]/75' : ''}`}
                             >
                               {apt ? (
                                 <button
@@ -930,26 +930,26 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                                       ? 'bg-amber-50 dark:bg-amber-950/35 hover:bg-amber-100/60 dark:hover:bg-amber-950/50'
                                       : apt.status === 'Completed'
                                       ? 'bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/50 dark:hover:bg-emerald-950/45'
-                                      : 'bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B]'
+                                      : 'bg-[var(--chip)] hover:bg-[var(--hover)]'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-1 mb-1">
-                                    <span className="t-small font-semibold text-black dark:text-white truncate">
+                                    <span className="t-small font-semibold text-[var(--ink)] truncate">
                                       {apt.clientName}
                                     </span>
-                                    <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                                    <span className="t-small font-semibold text-[var(--brand-text)]">
                                       {localizeStatus(apt.status, language)}
                                     </span>
                                   </div>
-                                  <p className="t-small font-medium text-black/70 dark:text-white/75 truncate">
+                                  <p className="t-small font-medium text-[var(--atr-ink-2)] truncate">
                                     {getLocalizedServiceName(apt.serviceId, apt.serviceName, language)}
                                   </p>
-                                  <div className="flex items-center justify-between t-cap text-black/62 dark:text-white/65 mt-1 tabular-nums">
+                                  <div className="flex items-center justify-between t-cap text-[var(--muted)] mt-1 tabular-nums">
                                     <span>
                                       {apt.startTime}-{apt.endTime}
                                       {apt.depositStatus === 'held' && apt.depositCentimes ? ' · Acompte' : ''}
                                     </span>
-                                    <span className="font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(apt.price)}</span>
+                                    <span className="font-semibold text-[var(--brand-text)]">{formatMoney(apt.price)}</span>
                                   </div>
                                 </button>
                               ) : (
@@ -958,7 +958,7 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
                                   data-sq="ctl"
                                   data-sq-border="dashed"
                                   onClick={() => handleOpenAddModal(time, stylist.id)}
-                                  className={`w-full h-full min-h-[50px] border-0 [--sq-stroke:var(--sq-stroke-dashed)] flex items-center justify-center text-black/55 hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-all cursor-pointer ${
+                                  className={`w-full h-full min-h-[50px] border-0 [--sq-stroke:var(--sq-stroke-dashed)] flex items-center justify-center text-black/55 hover:text-[var(--brand-text)] transition-all cursor-pointer ${
                                     closedReason ? 'opacity-70' : 'opacity-0 group-hover:opacity-100'
                                   }`}
                                 >
@@ -1095,10 +1095,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         statusLabel={inspectingApt ? localizeStatus(inspectingApt.status, language) : undefined}
         statusClassName={
           inspectingApt?.status === 'Completed'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : inspectingApt?.status === 'Cancelled'
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'الموعد' : isEn ? 'Overview' : 'Rendez-vous' },

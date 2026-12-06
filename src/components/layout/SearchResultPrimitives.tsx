@@ -190,11 +190,11 @@ export function getToneTileClasses(tone: SearchTone, isSelected: boolean): strin
   if (isSelected) {
     switch (tone) {
       case 'blue':
-        return 'bg-blue-600 text-white dark:bg-blue-500';
+        return 'bg-[var(--info-fg)] text-[var(--info-bg)]';
       case 'emerald':
-        return 'bg-emerald-600 text-white dark:bg-emerald-500';
+        return 'bg-[var(--ok-fg)] text-[var(--ok-bg)]';
       case 'amber':
-        return 'bg-amber-600 text-white dark:bg-amber-500';
+        return 'bg-[var(--warn-fg)] text-[var(--warn-bg)]';
       case 'brand':
         return 'bg-[var(--pri)] text-[var(--on-pri)]';
       case 'neutral':
@@ -207,11 +207,11 @@ export function getToneTileClasses(tone: SearchTone, isSelected: boolean): strin
     case 'brand':
       return 'bg-[var(--atr-hl)] text-[var(--brand-text)]';
     case 'blue':
-      return 'bg-blue-500/12 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400';
+      return 'bg-[var(--info-bg)] text-[var(--info-fg)]';
     case 'emerald':
-      return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400';
+      return 'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
     case 'amber':
-      return 'bg-amber-500/14 text-amber-700 dark:bg-amber-400/18 dark:text-amber-400';
+      return 'bg-[var(--warn-bg)] text-[var(--warn-fg)]';
     case 'neutral':
     default:
       return 'bg-[var(--tile)] text-[var(--muted)]';
@@ -251,9 +251,9 @@ export function getGroupHeaderMeta(
   if (group === 'screens') {
     return {
       label: language === 'ar' ? 'الشاشات' : language === 'fr' ? 'Écrans' : 'Screens',
-      dotClass: 'bg-blue-600 dark:bg-blue-400',
-      labelClass: 'text-blue-600 dark:text-blue-400',
-      pillClass: 'bg-blue-500/12 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400',
+      dotClass: 'bg-[var(--info-fg)]',
+      labelClass: 'text-[var(--info-fg)]',
+      pillClass: 'bg-[var(--info-bg)] text-[var(--info-fg)]',
     };
   }
   return {
@@ -263,9 +263,9 @@ export function getGroupHeaderMeta(
         : language === 'fr'
         ? 'Données du secteur'
         : 'Category Data',
-    dotClass: 'bg-emerald-600 dark:bg-emerald-400',
-    labelClass: 'text-emerald-700 dark:text-emerald-400',
-    pillClass: 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400',
+    dotClass: 'bg-[var(--ok-fg)]',
+    labelClass: 'text-[var(--ok-fg)]',
+    pillClass: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   };
 }
 

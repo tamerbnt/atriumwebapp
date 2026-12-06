@@ -158,7 +158,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
       >
         {activeTimer.isRunning ? (
           <>
-            <span className={`w-[var(--s2,8px)] h-[var(--s2,8px)] rounded-full ${activeTimer.isPaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
+            <span className={`w-[var(--s2,8px)] h-[var(--s2,8px)] rounded-full ${activeTimer.isPaused ? 'bg-[var(--atr-warn)]' : 'bg-[var(--ok-fg)] animate-pulse'}`} />
             <button
               type="button"
               onClick={() => setScreen(isFreelance ? 'analytics' : 'scheduler')}
@@ -167,7 +167,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
             >
               {formatDuration(activeTimer.elapsedSeconds)}
             </button>
-            <span className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)] max-w-[120px] truncate hidden sm:inline">
+            <span className="t-cap text-[var(--muted)] max-w-[120px] truncate hidden sm:inline">
               {activeTimer.clientName}
             </span>
             <div className="flex items-center gap-[var(--s1,4px)] ps-[var(--s2,8px)] border-s border-[var(--atr-divider)]">
@@ -177,7 +177,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                   data-sq="check"
                   data-sq-border="none"
                   onClick={resumeTimer}
-                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-950 cursor-pointer"
+                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--ok-fg)] hover:bg-[var(--ok-bg)] cursor-pointer"
                   title={t('topbar_tt_resume_timer', language)}
                 >
                   <Play size={16} strokeWidth={1.5} className="fill-current" />
@@ -188,7 +188,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                   data-sq="check"
                   data-sq-border="none"
                   onClick={pauseTimer}
-                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950 cursor-pointer"
+                  className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--warn-fg)] hover:bg-[var(--warn-bg)] cursor-pointer"
                   title={t('topbar_tt_pause_timer', language)}
                 >
                   <Pause size={16} strokeWidth={1.5} />
@@ -199,7 +199,7 @@ const TopBarTimerWidget: React.FC<{ isFreelance: boolean; language: string }> = 
                 data-sq="check"
                 data-sq-border="none"
                 onClick={stopTimer}
-                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950 cursor-pointer"
+                className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center rounded-[6px] text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] cursor-pointer"
                 title={t('topbar_tt_stop_timer', language)}
               >
                 <Square size={16} strokeWidth={1.5} className="fill-current" />
@@ -599,7 +599,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   data-sq="bar-ctl"
                   data-sq-border="none"
                   onClick={node.onClick}
-                  className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] px-[var(--s2,8px)] rounded-[8px] t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)] hover:text-[var(--text-1)] dark:hover:text-white hover:bg-[var(--atr-ghost-hover)] active:scale-[0.98] transition-all duration-150 cursor-pointer min-w-0 shrink-0"
+                  className="inline-flex items-center gap-[var(--s2,8px)] h-[var(--btn-sm-h,32px)] px-[var(--s2,8px)] rounded-[8px] t-small text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--atr-ghost-hover)] active:scale-[0.98] transition-all duration-150 cursor-pointer min-w-0 shrink-0"
                 >
                   {node.isHome && <Home size={16} strokeWidth={1.5} className="shrink-0" />}
                   <span className="truncate max-w-[120px] sm:max-w-[160px]">{node.label}</span>

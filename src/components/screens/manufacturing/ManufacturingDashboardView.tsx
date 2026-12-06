@@ -158,7 +158,7 @@ export const ManufacturingDashboardView: React.FC = () => {
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] t-cap font-semibold tabular-nums ${
                 pmDueCount > 0
                   ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                  : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-black/70 dark:text-white/75'
+                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
               }`}
             >
               <Wrench size={13} />
@@ -214,10 +214,10 @@ export const ManufacturingDashboardView: React.FC = () => {
                 key={al.id}
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-white/90 dark:bg-[#22201E]"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-[var(--card)]/90"
               >
                 <div className="min-w-0">
-                  <div className="t-cap font-semibold text-black dark:text-white flex items-center gap-2 flex-wrap">
+                  <div className="t-cap font-semibold text-[var(--ink)] flex items-center gap-2 flex-wrap">
                     <span className="tabular-nums text-red-600 dark:text-red-400">{al.alertNumber}</span>
                     <span>·</span>
                     <span>{al.workstationName || al.orderNumber || 'Atelier'}</span>
@@ -225,7 +225,7 @@ export const ManufacturingDashboardView: React.FC = () => {
                       {al.status}
                     </span>
                   </div>
-                  <p className="t-cap text-black/70 dark:text-white/75 truncate">{al.message}</p>
+                  <p className="t-cap text-[var(--atr-ink-2)] truncate">{al.message}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {al.status === 'Open' && (

@@ -277,15 +277,15 @@ export const FreelanceDashboardView: React.FC = () => {
           data-testid="freelance-ae-threshold-pod"
           data-sq="card"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] p-5 space-y-4"
+          className="bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="t-label font-semibold text-black dark:text-white tabular-nums">
+              <span className="t-label font-semibold text-[var(--ink)] tabular-nums">
                 {data.autoEntrepreneur.year}
               </span>
               <span className="text-black/30 dark:text-white/30" aria-hidden="true">·</span>
-              <span className="t-small text-black/65 dark:text-white/70 tabular-nums">
+              <span className="t-small text-[var(--muted)] tabular-nums">
                 {t('free_depth_ae_effective_from', language)}: {data.autoEntrepreneur.activeConfig.effectiveFrom}
               </span>
               {data.autoEntrepreneur.isUnverified ? (
@@ -324,21 +324,21 @@ export const FreelanceDashboardView: React.FC = () => {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between t-small">
-              <span className="text-black/65 dark:text-white/70">
+              <span className="text-[var(--muted)]">
                 {t('free_depth_ae_collected', language)} / {t('free_depth_ae_ceiling', language)}
               </span>
-              <span className="font-semibold text-black dark:text-white tabular-nums">
+              <span className="font-semibold text-[var(--ink)] tabular-nums">
                 {data.autoEntrepreneur.collectedTurnoverDzd.toLocaleString()} / {data.autoEntrepreneur.annualCeilingDzd.toLocaleString()} DZD ({data.autoEntrepreneur.utilizationPct}%)
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-[#EFE9E2] dark:bg-[#2B2825] overflow-hidden">
+            <div className="w-full h-2.5 rounded-full bg-[var(--chip)] overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${
                   data.autoEntrepreneur.isOverCeiling
                     ? 'bg-rose-600'
                     : data.autoEntrepreneur.isApproachingCeiling
                     ? 'bg-amber-500'
-                    : 'bg-[#d4522f]'
+                    : 'bg-[var(--pri)]'
                 }`}
                 style={{ width: `${Math.min(100, Math.max(0, data.autoEntrepreneur.utilizationPct))}%` }}
               />
@@ -347,34 +347,34 @@ export const FreelanceDashboardView: React.FC = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-[var(--atr-divider)] t-cap">
             <div>
-              <span className="text-black/55 dark:text-white/55 block">
+              <span className="text-[var(--muted)] block">
                 {t('free_depth_ae_remaining', language)}
               </span>
-              <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)]">
                 {data.autoEntrepreneur.remainingHeadroomDzd.toLocaleString()} DZD
               </span>
             </div>
             <div>
-              <span className="text-black/55 dark:text-white/55 block">
+              <span className="text-[var(--muted)] block">
                 {t('free_depth_ae_contrib_est', language)} ({data.autoEntrepreneur.activeConfig.contributionRatePct}%)
               </span>
-              <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)]">
                 {data.autoEntrepreneur.estimatedContributionDzd.toLocaleString()} DZD
               </span>
             </div>
             <div>
-              <span className="text-black/55 dark:text-white/55 block">
+              <span className="text-[var(--muted)] block">
                 {t('free_depth_ae_tax_est', language)} ({data.autoEntrepreneur.activeConfig.taxRatePct}%)
               </span>
-              <span className="t-label font-semibold tabular-nums text-black dark:text-white">
+              <span className="t-label font-semibold tabular-nums text-[var(--ink)]">
                 {data.autoEntrepreneur.estimatedTaxDzd.toLocaleString()} DZD
               </span>
             </div>
             <div>
-              <span className="text-black/55 dark:text-white/55 block">
+              <span className="text-[var(--muted)] block">
                 {t('free_depth_ae_total_due', language)}
               </span>
-              <span className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+              <span className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
                 {data.autoEntrepreneur.estimatedTotalDueDzd.toLocaleString()} DZD
               </span>
             </div>

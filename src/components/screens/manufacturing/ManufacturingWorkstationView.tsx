@@ -501,7 +501,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
           onRetry={retryCloudSync || retry}
         />
         <div className="sq-elev-card">
-          <div data-sq="panel" data-sq-border="none" className="p-3 bg-white dark:bg-[#22201E]">
+          <div data-sq="panel" data-sq-border="none" className="p-3 bg-[var(--card)]">
             <SkeletonKioskGrid count={6} />
           </div>
         </div>
@@ -674,24 +674,24 @@ export const ManufacturingWorkstationView: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 space-y-5">
             <div className="sq-elev-card">
-              <div data-sq="card" data-sq-border="none" className="bg-white dark:bg-[#22201E] p-3 space-y-3">
+              <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-3 space-y-3">
                 <div className="flex items-center justify-between px-1 pt-1">
-                  <span className="t-small font-semibold text-black/55 dark:text-white/55">
+                  <span className="t-small font-semibold text-[var(--muted)]">
                     {isAr
                       ? 'أمر التصنيع المخصص'
                       : isEn
                       ? 'Assigned Manufacturing Order'
                       : 'Ordre de Fabrication Actif'}
                   </span>
-                  <span className="t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">
                     {orders.length} {isAr ? 'أوامر متاحة' : isEn ? 'available' : 'OFs disponibles'}
                   </span>
                 </div>
 
                 {currentOrder ? (
-                  <div data-sq="ctl" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#191716] space-y-3">
+                  <div data-sq="ctl" data-sq-border="none" className="p-4 bg-[var(--pod)] space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="t-small font-semibold text-black/55 dark:text-white/55 tabular-nums">
+                    <span className="t-small font-semibold text-[var(--muted)] tabular-nums">
                       Lot: {currentOrder.batchLotNumber || 'LOT-2026-05'}
                     </span>
                     <span
@@ -700,29 +700,29 @@ export const ManufacturingWorkstationView: React.FC = () => {
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                           : currentOrder.status === 'InProduction'
                           ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          : 'bg-[#E9E2DA] dark:bg-[#2B2825] text-black/70 dark:text-white/75'
+                          : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                       }`}
                     >
                       {currentOrder.status}
                     </span>
                   </div>
-                  <div className="t-card font-semibold text-black dark:text-white">
+                  <div className="t-card font-semibold text-[var(--ink)]">
                     {currentOrder.productName}
                   </div>
-                  <div className="t-cap tabular-nums text-black/55 dark:text-white/55">
+                  <div className="t-cap tabular-nums text-[var(--muted)]">
                     {currentOrder.orderNumber}
                   </div>
                   <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--atr-divider)] t-cap">
                     <div>
-                      <span className="text-black/55 dark:text-white/55 block t-cap">
+                      <span className="text-[var(--muted)] block t-cap">
                         {isAr ? 'الهدف' : isEn ? 'OF Target' : 'Cible OF'}
                       </span>
-                      <span className="tabular-nums font-semibold text-black dark:text-white t-label">
+                      <span className="tabular-nums font-semibold text-[var(--ink)] t-label">
                         {currentOrder.targetQuantity} {isAr ? 'وحدة' : isEn ? 'units' : 'unités'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-black/55 dark:text-white/55 block t-cap">
+                      <span className="text-[var(--muted)] block t-cap">
                         {isAr ? 'المنجز' : isEn ? 'Conforming' : 'Conformes'}
                       </span>
                       <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400 t-label">
@@ -741,9 +741,9 @@ export const ManufacturingWorkstationView: React.FC = () => {
                           setInspectorTab('of');
                           setIsInspectorOpen(true);
                         }}
-                        className="w-full py-2 px-3 bg-white dark:bg-[#2B2825] hover:bg-[#F3EDE7] dark:hover:bg-[#332F2B] t-small font-semibold text-black dark:text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="w-full py-2 px-3 bg-[var(--card)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--ink)] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
-                        <Eye size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                        <Eye size={14} className="text-[var(--brand-text)]" />
                         <span>
                           {isAr ? 'معاينة أمر التصنيع والمواصفات' : isEn ? 'Inspect MO & Specs' : 'Inspecter OF / Specs'}
                         </span>
@@ -751,7 +751,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div data-sq="ctl" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#191716] t-cap text-black/55 dark:text-white/55">
+                  <div data-sq="ctl" data-sq-border="none" className="p-4 bg-[var(--pod)] t-cap text-[var(--muted)]">
                     {isAr ? 'لا يوجد أمر تصنيع محدد' : isEn ? 'No manufacturing order selected' : 'Aucun OF sélectionné'}
                   </div>
                 )}
@@ -759,11 +759,11 @@ export const ManufacturingWorkstationView: React.FC = () => {
             </div>
 
             <div className="sq-elev-card">
-              <div data-sq="card" data-sq-border="none" className="bg-white dark:bg-[#22201E] p-3 space-y-3">
+              <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-3 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <KeyRound size={17} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-                    <h3 className="t-label font-semibold text-black dark:text-white">
+                    <KeyRound size={17} className="text-[var(--brand-text)] shrink-0" />
+                    <h3 className="t-label font-semibold text-[var(--ink)]">
                       {isAr ? 'تعريف المشغل (PIN)' : isEn ? 'Operator PIN Login' : 'Authentification Opérateur (PIN)'}
                     </h3>
                   </div>
@@ -804,7 +804,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                         ? 'Code PIN (4+ chiffres)'
                         : 'PIN Opérateur (démo: 1234)'
                     }
-                    className="h-9 px-3 rounded-[var(--r-ctl,10px)] bg-[#F5F1EC] dark:bg-[#191716] border border-[var(--atr-divider)] t-small text-black dark:text-white focus:outline-none focus:ring-2 focus:ring-[#C9461F]/40"
+                    className="h-9 px-3 rounded-[var(--r-ctl,10px)] bg-[var(--pod)] border border-[var(--atr-divider)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[#C9461F]/40"
                   />
                 </div>
                 {startPrereq.shortageDetected && (
@@ -825,11 +825,11 @@ export const ManufacturingWorkstationView: React.FC = () => {
             </div>
 
             <div className="sq-elev-card">
-              <div data-sq="card" data-sq-border="none" className="bg-white dark:bg-[#22201E] p-3 space-y-3">
+              <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-3 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
-                  <h3 className="t-label font-semibold text-black dark:text-white">
+                  <ShieldCheck size={18} className="text-[var(--brand-text)] shrink-0" />
+                  <h3 className="t-label font-semibold text-[var(--ink)]">
                     {isAr
                       ? 'إجراءات السلامة والوقاية (قانون 88-07)'
                       : isEn
@@ -857,7 +857,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     : 'Validation Requise'}
                 </span>
               </div>
-              <p className="t-cap text-black/55 dark:text-white/75">
+              <p className="t-cap text-[var(--muted)]">
                 {isAr
                   ? 'وفقاً للتشريع الجزائري، يُلزم المشغل بارتداء معدات الحماية قبل تفعيل محطة التشغيل.'
                   : isEn
@@ -897,15 +897,15 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     onClick={epi.toggle}
                     className={`p-4 text-left rtl:text-right flex items-center gap-3 transition-all cursor-pointer ${
                       epi.active
-                        ? 'bg-emerald-50 dark:bg-[#143324] text-emerald-800 dark:text-emerald-300 font-semibold ring-2 ring-emerald-500/40'
-                        : 'bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] text-black/70 dark:text-white/75'
+                        ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)] font-semibold ring-2 ring-emerald-500/40'
+                        : 'bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)]'
                     }`}
                   >
                     <div
                       className={`w-6 h-6 rounded-[var(--r-check,6px)] flex items-center justify-center t-small font-semibold shrink-0 ${
                         epi.active
                           ? 'bg-emerald-600 text-white'
-                          : 'bg-[#E5DDD4] dark:bg-[#3A3531] text-black/55 dark:text-white/55'
+                          : 'bg-[var(--chip)] text-[var(--muted)]'
                       }`}
                     >
                       ✓
@@ -920,9 +920,9 @@ export const ManufacturingWorkstationView: React.FC = () => {
 
           <div className="lg:col-span-7 space-y-5">
             <div className="sq-elev-card">
-              <div data-sq="card" data-sq-border="none" className="bg-white dark:bg-[#22201E] p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-6">
-              <div className="flex items-center gap-2 t-small font-semibold text-black/55 dark:text-white/55">
-                <Clock size={16} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <div data-sq="card" data-sq-border="none" className="bg-[var(--card)] p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-6">
+              <div className="flex items-center gap-2 t-small font-semibold text-[var(--muted)]">
+                <Clock size={16} className="text-[var(--brand-text)]" />
                 <span>
                   {isAr
                     ? 'عداد وقت التشغيل النشط'
@@ -931,10 +931,10 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     : 'Temps de Cycle Machine'}
                 </span>
               </div>
-              <div className="tabular-nums text-6xl lg:text-8xl text-black dark:text-white select-none">
+              <div className="tabular-nums text-6xl lg:text-8xl text-[var(--ink)] select-none">
                 {formatTimer(elapsedSeconds)}
               </div>
-              <div className="flex items-center gap-3 t-cap text-black/55 dark:text-white/55">
+              <div className="flex items-center gap-3 t-cap text-[var(--muted)]">
                 <span
                   className={`w-3 h-3 rounded-full ${
                     isRunning ? 'bg-emerald-500 animate-ping' : 'bg-neutral-300 dark:bg-neutral-600'
@@ -963,7 +963,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       data-sq="ctl"
                       data-sq-border="none"
                       onClick={handleStartTimer}
-                      className="w-full h-16 bg-[var(--brand-fill,#C9461F)] hover:bg-[#b0674b] active:scale-[0.98] text-white font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
+                      className="w-full h-16 bg-[var(--pri)] hover:bg-[var(--pri-h)] active:scale-[0.98] text-[var(--on-pri)] font-semibold t-card flex items-center justify-center gap-3 transition-all cursor-pointer"
                     >
                       <Play size={22} fill="currentColor" />
                       <span>
@@ -996,8 +996,8 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     disabled={elapsedSeconds === 0 && !isRunning}
                     className={`w-full h-16 font-semibold t-card flex items-center justify-center gap-3 transition-all ${
                       elapsedSeconds > 0 || isRunning
-                        ? 'bg-[#1F1D1B] hover:bg-black text-white active:scale-[0.98] cursor-pointer'
-                        : 'bg-[#EFE9E2] dark:bg-[#2B2825] text-black/45 dark:text-white/40 cursor-not-allowed'
+                        ? 'bg-[var(--hero)] hover:opacity-90 text-[var(--hero-t)] active:scale-[0.98] cursor-pointer'
+                        : 'bg-[var(--chip)] text-black/45 dark:text-white/40 cursor-not-allowed'
                     }`}
                   >
                     <CheckCircle2 size={22} />
@@ -1016,18 +1016,18 @@ export const ManufacturingWorkstationView: React.FC = () => {
 
             <div className="grid grid-cols-3 gap-3">
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] text-center">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] text-center">
+                  <span className="t-small text-[var(--muted)] font-semibold block">
                     {isAr ? 'الوقت المستهدف' : isEn ? 'Target Rate' : 'Cadence Prévue'}
                   </span>
-                  <span className="tabular-nums font-semibold t-card text-black dark:text-white">
+                  <span className="tabular-nums font-semibold t-card text-[var(--ink)]">
                     12 min / u
                   </span>
                 </div>
               </div>
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] text-center">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] text-center">
+                  <span className="t-small text-[var(--muted)] font-semibold block">
                     {isAr ? 'معدل التوافر' : isEn ? 'Availability' : 'Disponibilité'}
                   </span>
                   <span className="tabular-nums font-semibold t-card text-emerald-600 dark:text-emerald-400">
@@ -1036,8 +1036,8 @@ export const ManufacturingWorkstationView: React.FC = () => {
                 </div>
               </div>
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E] text-center">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)] text-center">
+                  <span className="t-small text-[var(--muted)] font-semibold block">
                     {isAr ? 'الخردة المسجلة' : isEn ? 'Total Scrap' : 'Rebuts Cumulés'}
                   </span>
                   <span className="tabular-nums font-semibold t-card text-amber-600 dark:text-amber-400">
@@ -1065,12 +1065,12 @@ export const ManufacturingWorkstationView: React.FC = () => {
       <ScreenPod>
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <h2 className="t-pod text-[var(--text-1)] dark:text-white flex items-center gap-2">
-            <CalendarClock size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <CalendarClock size={18} className="text-[var(--brand-text)]" />
             <span>
               {isAr ? 'الصيانة الوقائية للآلات GMAO' : isEn ? 'Preventive Machine Maintenance' : 'Maintenance Préventive Machines (GMAO)'}
             </span>
           </h2>
-          <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+          <span className="t-cap text-[var(--muted)] tabular-nums">
             {maintenanceEvals.filter((e) => e.isOverdue).length} {isAr ? 'متأخرة' : 'échue(s)'} · {machines.length} {isAr ? 'آلات' : 'équipements'}
           </span>
         </div>
@@ -1081,11 +1081,11 @@ export const ManufacturingWorkstationView: React.FC = () => {
               (l) => l.machineId === machine.id && (l.status === 'Scheduled' || l.status === 'InProgress' || l.status === 'Overdue')
             );
             return (
-              <div key={machine.id} data-sq="card" data-sq-border="solid" className="p-4 bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3">
+              <div key={machine.id} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{machine.code}</div>
-                    <div className="font-semibold text-black dark:text-white">{machine.name}</div>
+                    <div className="t-small font-semibold text-[var(--brand-text)]">{machine.code}</div>
+                    <div className="font-semibold text-[var(--ink)]">{machine.name}</div>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full t-small font-semibold shrink-0 ${
@@ -1101,14 +1101,14 @@ export const ManufacturingWorkstationView: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-2 tabular-nums py-2 border-y border-[var(--atr-divider)]">
                   <div>
-                    <span className="t-small text-black/55 dark:text-white/55 block">Compteur / Seuil</span>
-                    <span className="font-semibold text-black dark:text-white">
+                    <span className="t-small text-[var(--muted)] block">Compteur / Seuil</span>
+                    <span className="font-semibold text-[var(--ink)]">
                       {machine.runningHours}h / {machine.maintenanceIntervalHours}h
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="t-small text-black/55 dark:text-white/55 block">Reste</span>
-                    <span className="font-semibold text-black dark:text-white">{evalRow?.hoursRemaining ?? 0}h</span>
+                    <span className="t-small text-[var(--muted)] block">Reste</span>
+                    <span className="font-semibold text-[var(--ink)]">{evalRow?.hoursRemaining ?? 0}h</span>
                   </div>
                 </div>
                 {openTicket && (
@@ -1178,21 +1178,21 @@ export const ManufacturingWorkstationView: React.FC = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[92vh] overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-3">
                   <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold">
                     <CheckCircle2 size={22} />
                   </div>
                   <div>
-                    <h3 className="t-pod font-semibold text-black dark:text-white">
+                    <h3 className="t-pod font-semibold text-[var(--ink)]">
                       {isAr
                         ? 'تسجيل كميات الإنتاج والخردة'
                         : isEn
                         ? 'Declare Output & Scrap'
                         : 'Déclaration de Fin de Cycle & Rebuts'}
                     </h3>
-                    <p className="t-cap text-black/55 dark:text-white/55">
+                    <p className="t-cap text-[var(--muted)]">
                       {currentOrder?.orderNumber} • {currentOrder?.productName}
                     </p>
                   </div>
@@ -1201,7 +1201,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : isEn ? 'Close' : 'Fermer'}
                   onClick={() => setIsFinishModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -1216,8 +1216,8 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   onClick={() => setActiveNumpadField('good')}
                   className={`p-4 text-center transition-all cursor-pointer ${
                     activeNumpadField === 'good'
-                      ? 'bg-[#FCEEE8] dark:bg-[#2B2825] ring-2 ring-[#d4522f]/60'
-                      : 'bg-[#F5F1EC] dark:bg-[#22201E] hover:bg-[#EFE9E2] dark:hover:bg-[#282523]'
+                      ? 'bg-[var(--atr-hl)] ring-2 ring-[var(--pri)]/60'
+                      : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
                   }`}
                 >
                   <span className="t-small font-semibold text-emerald-700 dark:text-emerald-400 block mb-1">
@@ -1227,7 +1227,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                       ? 'Conforming Units'
                       : 'Pièces Bonnes (Conformes)'}
                   </span>
-                  <span className="t-kpi-m uppercase text-black dark:text-white tabular-nums">
+                  <span className="t-kpi-m uppercase text-[var(--ink)] tabular-nums">
                     {goodQuantityInput}
                   </span>
                 </button>
@@ -1241,7 +1241,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   className={`p-4 text-center transition-all cursor-pointer ${
                     activeNumpadField === 'scrap'
                       ? 'bg-red-50 dark:bg-red-950/35 ring-2 ring-red-500/60'
-                      : 'bg-[#F5F1EC] dark:bg-[#22201E] hover:bg-[#EFE9E2] dark:hover:bg-[#282523]'
+                      : 'bg-[var(--panel)] hover:bg-[var(--hover)]'
                   }`}
                 >
                   <span className="t-small font-semibold text-red-600 dark:text-red-400 block mb-1">
@@ -1280,7 +1280,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
 
               {parseInt(scrapQuantityInput, 10) > 0 && (
                 <div className="space-y-2">
-                  <label className="t-small font-semibold text-black/70 dark:text-white/75 block">
+                  <label className="t-small font-semibold text-[var(--atr-ink-2)] block">
                     {isAr
                       ? 'سبب رفض القطع (التشريع الصناعي)'
                       : isEn
@@ -1299,7 +1299,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                         className={`p-3 t-cap text-left rtl:text-right cursor-pointer transition-all ${
                           selectedScrapReason === code.id
                             ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-semibold ring-2 ring-red-500/60'
-                            : 'bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] text-black/70 dark:text-white/75'
+                            : 'bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)]'
                         }`}
                       >
                         {isAr ? code.labelAr : isEn ? code.labelEn : code.labelFr}
@@ -1321,7 +1321,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     className={`h-14 tabular-nums t-dialog font-semibold flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
                       digit === 'C'
                         ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-950/80'
-                        : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white hover:bg-[#E7E0D8] dark:hover:bg-[#332F2B]'
+                        : 'bg-[var(--chip)] text-[var(--ink)] hover:bg-[var(--hover)]'
                     }`}
                   >
                     {digit}
@@ -1336,7 +1336,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                   data-sq="ctl"
                   data-sq-border="none"
                   onClick={() => setIsFinishModalOpen(false)}
-                  className="flex-1 py-4 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] text-black/70 dark:text-white/75 font-semibold t-label transition-colors cursor-pointer"
+                  className="flex-1 py-4 bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--atr-ink-2)] font-semibold t-label transition-colors cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
                 </button>
@@ -1347,7 +1347,7 @@ export const ManufacturingWorkstationView: React.FC = () => {
                     data-sq="ctl"
                     data-sq-border="none"
                     onClick={handleConfirmFinish}
-                    className="w-full py-4 bg-[var(--brand-fill,#C9461F)] hover:bg-[#b0674b] text-white font-semibold t-label cursor-pointer transition-all"
+                    className="w-full py-4 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] font-semibold t-label cursor-pointer transition-all"
                   >
                     {isAr
                       ? 'تأكيد التسجيل وتحديث أمر التصنيع'
@@ -1383,10 +1383,10 @@ export const ManufacturingWorkstationView: React.FC = () => {
         statusLabel={currentOrder?.status || ''}
         statusClassName={
           currentOrder?.status === 'Completed'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
             : currentOrder?.status === 'InProduction'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/75'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
         }
         tabs={[
           { id: 'of', label: isAr ? 'أمر التصنيع' : isEn ? 'MO & Specs' : 'Fiche OF' },

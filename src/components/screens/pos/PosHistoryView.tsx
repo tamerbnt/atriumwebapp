@@ -328,7 +328,7 @@ export const PosHistoryView: React.FC = () => {
                 isRestock
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : isSale
-                  ? 'text-black/70 dark:text-white/75'
+                  ? 'text-[var(--atr-ink-2)]'
                   : isReturn
                   ? 'text-blue-600 dark:text-blue-400'
                   : isDamage

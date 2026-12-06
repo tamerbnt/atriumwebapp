@@ -157,18 +157,18 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
       >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
               <div
                 data-sq="ctl-sm"
                 data-sq-border="none"
-                className="w-8 h-8 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                className="w-8 h-8 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"
               >
                 <UserPlus size={16} />
               </div>
-              <h3 className="font-semibold t-label text-black dark:text-white">
+              <h3 className="font-semibold t-label text-[var(--ink)]">
                 {displayPatientToEdit
                   ? (language === 'ar' ? 'تعديل الملف الطبي' : 'Modifier le Dossier Patient')
                   : (language === 'ar' ? 'فتح ملف مريض جديد (EHR)' : 'Nouveau Dossier Patient (EHR)')}
@@ -178,7 +178,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
               type="button"
               aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -248,13 +248,13 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="flex items-center justify-between gap-3 p-3 bg-[#F5F1EC] dark:bg-[#22201E]"
+              className="flex items-center justify-between gap-3 p-3 bg-[var(--panel)]"
             >
               <div>
-                <span className="t-small font-semibold text-black dark:text-white block">
+                <span className="t-small font-semibold text-[var(--ink)] block">
                   {language === 'ar' ? 'تغطية 100% (مرض مزمن ALD)' : 'Exonération 100% ALD (CNAS / Chifa)'}
                 </span>
-                <span className="t-cap text-black/55 dark:text-white/55">
+                <span className="t-cap text-[var(--muted)]">
                   {language === 'ar'
                     ? 'تطبيق حصة المريض 0 دج تلقائياً في الفوترة'
                     : 'Ticket modérateur patient automatiquement fixé à 0 DZD'}
@@ -293,7 +293,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
             </div>
 
             <div>
-              <label className="block t-cap font-medium text-black/65 dark:text-white/65 mb-1.5">
+              <label className="block t-cap font-medium text-[var(--muted)] mb-1.5">
                 {language === 'ar' ? 'الجنس' : 'Sexe'}
               </label>
               <LiveSegmentedControl

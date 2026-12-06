@@ -813,18 +813,18 @@ export const AgricultureHarvestView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="none"
-              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
+              className="w-8 h-8 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0"
             >
               <Scale size={16} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-2">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                 {t.ticketNumber}
                 {pinnedIds.has(t.id) && (
-                  <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+                  <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />
                 )}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55">{t.date}</div>
+              <div className="t-cap text-[var(--muted)]">{t.date}</div>
             </div>
           </div>
         ),
@@ -836,10 +836,10 @@ export const AgricultureHarvestView: React.FC = () => {
         sortable: true,
         renderCell: (t) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">
+            <div className="font-semibold t-small text-[var(--ink)] truncate">
               {t.cropDesignation}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums truncate">
+            <div className="t-cap text-[var(--muted)] tabular-nums truncate">
               {t.vehiclePlate || t.truckPlate} • {t.driverName}
             </div>
           </div>
@@ -851,7 +851,7 @@ export const AgricultureHarvestView: React.FC = () => {
         width: '1.1*',
         sortable: true,
         renderCell: (t) => (
-          <span className="t-cap text-black/65 dark:text-white/70 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {resolveRecordBranch(t, branchesById, currentBranch, language).name}
           </span>
         ),
@@ -866,7 +866,7 @@ export const AgricultureHarvestView: React.FC = () => {
             <div className="tabular-nums font-semibold t-small text-emerald-600 dark:text-emerald-400">
               {t.netWeightKg.toLocaleString()} Kg
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {t.cratesCount ?? t.crateCount ?? 0} caisses
             </div>
           </div>
@@ -879,10 +879,10 @@ export const AgricultureHarvestView: React.FC = () => {
         sortable: true,
         renderCell: (t) => (
           <div>
-            <div className="tabular-nums font-semibold t-small text-black dark:text-white">
+            <div className="tabular-nums font-semibold t-small text-[var(--ink)]">
               {formatMoney(t.netFarmPayoutDzd ?? t.paidAmountDzd ?? 0, language)}
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               PU: {t.unitPriceDzdPerKg} DZD/Kg
             </div>
           </div>
@@ -894,7 +894,7 @@ export const AgricultureHarvestView: React.FC = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (t) => (
-          <div className="t-cap text-black/70 dark:text-white/75 truncate">
+          <div className="t-cap text-[var(--atr-ink-2)] truncate">
             {t.destinationWholesaleMarket}
           </div>
         ),
@@ -1406,15 +1406,15 @@ export const AgricultureHarvestView: React.FC = () => {
                   key={p.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="p-4 bg-white dark:bg-[#22201E] space-y-3 flex flex-col justify-between"
+                  className="p-4 bg-[var(--card)] space-y-3 flex flex-col justify-between"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold t-label text-black dark:text-white flex items-center gap-2">
-                        <Users size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                      <div className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
+                        <Users size={14} className="text-[var(--brand-text)]" />
                         {p.workerName}
                       </div>
-                      <div className="t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5">
+                      <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
                         NIN: {worker?.ninOrIdCard || 'Non renseigné'} · {p.parcelName}
                       </div>
                     </div>
@@ -1431,15 +1431,15 @@ export const AgricultureHarvestView: React.FC = () => {
                   <div
                     data-sq="ctl"
                     data-sq-border="solid"
-                    className="p-3 bg-neutral-50 dark:bg-[#191716] space-y-2"
+                    className="p-3 bg-[var(--panel)] space-y-2"
                   >
                     <div className="flex items-center justify-between t-cap">
-                      <span className="text-black/55 dark:text-white/55 font-medium">
+                      <span className="text-[var(--muted)] font-medium">
                         {isAr ? 'الصناديق المجنية :' : 'Caisses pointées :'}
                       </span>
-                      <span className="tabular-nums font-semibold t-pod text-black dark:text-white">
+                      <span className="tabular-nums font-semibold t-pod text-[var(--ink)]">
                         {p.cratesCollected}{' '}
-                        <span className="t-cap font-normal text-black/55 dark:text-white/55">
+                        <span className="t-cap font-normal text-[var(--muted)]">
                           caisses
                         </span>
                       </span>
@@ -1450,7 +1450,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         onClick={() => handleIncrementCrates(p, -1)}
                         data-sq="ctl-sm"
                         data-sq-border="solid"
-                        className="py-2 px-2 bg-white dark:bg-[#2B2825] t-small font-semibold hover:bg-neutral-100 dark:hover:bg-[#332F2B] flex items-center justify-center gap-1 text-black/70 dark:text-white/75 transition-colors cursor-pointer"
+                        className="py-2 px-2 bg-[var(--card)] t-small font-semibold hover:bg-[var(--hover)] flex items-center justify-center gap-1 text-[var(--atr-ink-2)] transition-colors cursor-pointer"
                       >
                         <Minus size={12} /> 1
                       </button>
@@ -1460,7 +1460,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         data-sq="ctl-sm"
                         data-sq-border="solid"
                         style={{ '--sq-stroke': 'rgba(212, 82, 47, 0.35)' } as React.CSSProperties}
-                        className="py-2 px-2 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] t-small font-semibold hover:bg-[#d4522f]/20 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-2 bg-[var(--pri)]/10 text-[var(--brand-text)] t-small font-semibold hover:bg-[var(--pri)]/20 flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         +1
                       </button>
@@ -1469,15 +1469,15 @@ export const AgricultureHarvestView: React.FC = () => {
                         onClick={() => handleIncrementCrates(p, 5)}
                         data-sq="ctl-sm"
                         data-sq-border="none"
-                        className="py-2 px-2 bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold hover:bg-[#b06a4e] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        className="py-2 px-2 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold hover:bg-[var(--pri-h)] flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         +5
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-2 t-cap text-black/70 dark:text-white/75">
+                  <div className="space-y-2 t-cap text-[var(--atr-ink-2)]">
                     <div className="flex justify-between">
-                      <span className="text-black/55 dark:text-white/55">
+                      <span className="text-[var(--muted)]">
                         Rémunération brute ({worker?.defaultPieceRateDzd || 40} DA/caisse):
                       </span>
                       <span className="tabular-nums font-semibold">
@@ -1502,9 +1502,9 @@ export const AgricultureHarvestView: React.FC = () => {
                         </button>
                       </div>
                     </div>
-                    <div className="flex justify-between pt-1 border-t border-[var(--atr-divider)] font-semibold text-black dark:text-white">
+                    <div className="flex justify-between pt-1 border-t border-[var(--atr-divider)] font-semibold text-[var(--ink)]">
                       <span>Net à verser:</span>
-                      <span className="tabular-nums t-body text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <span className="tabular-nums t-body text-[var(--brand-text)]">
                         {formatMoney(p.netDueDzd, language)}
                       </span>
                     </div>
@@ -1565,11 +1565,11 @@ export const AgricultureHarvestView: React.FC = () => {
             <div
               data-sq="card"
               data-sq-border="solid"
-              className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+              className="p-4 bg-[var(--card)] space-y-3"
             >
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2 font-semibold t-label text-black dark:text-white">
-                  <Package size={16} className="text-[var(--brand-text,#BF431F)]" />
+                <div className="flex items-center gap-2 font-semibold t-label text-[var(--ink)]">
+                  <Package size={16} className="text-[var(--brand-text)]" />
                   {t('agri_depth_stock_add_title', language)}
                 </div>
                 <input
@@ -1668,14 +1668,14 @@ export const AgricultureHarvestView: React.FC = () => {
                       key={item.id}
                       data-sq="card"
                       data-sq-border="solid"
-                      className="p-4 bg-white dark:bg-[#22201E] space-y-3"
+                      className="p-4 bg-[var(--card)] space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-semibold t-label text-black dark:text-white">
+                          <div className="font-semibold t-label text-[var(--ink)]">
                             {item.name}
                           </div>
-                          <div className="t-cap text-black/55 dark:text-white/55">
+                          <div className="t-cap text-[var(--muted)]">
                             {item.category} · {formatMoney(item.unitCostDzd, language)} / {item.unit}
                           </div>
                         </div>
@@ -1763,9 +1763,9 @@ export const AgricultureHarvestView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-4 bg-white dark:bg-[#22201E] space-y-2"
+                className="p-4 bg-[var(--card)] space-y-2"
               >
-                <div className="font-semibold t-label text-black dark:text-white">
+                <div className="font-semibold t-label text-[var(--ink)]">
                   {t('agri_depth_recent_stock_movements', language)}
                 </div>
                 <div className="divide-y divide-[var(--atr-divider)] t-cap">
@@ -1817,7 +1817,7 @@ export const AgricultureHarvestView: React.FC = () => {
             : undefined
         }
         statusLabel={isAr ? 'وزن معتمد' : 'Pesée Validée'}
-        statusClassName="bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]"
+        statusClassName="bg-[var(--ok-bg)] text-[var(--ok-fg)]"
         tabs={[
           { id: 'ticket', label: isAr ? 'البيانات' : isEn ? 'Overview' : 'Fiche Pesée' },
           { id: 'pesee', label: isAr ? 'الأوزان' : isEn ? 'Tonnage' : 'Tonnage' },
@@ -2024,18 +2024,18 @@ export const AgricultureHarvestView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
                 <div className="flex items-center gap-2">
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"
+                    className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
                   >
                     <Scale size={20} />
                   </div>
-                  <h2 className="t-card font-semibold text-black dark:text-white">
+                  <h2 className="t-card font-semibold text-[var(--ink)]">
                     {ticketToEdit
                       ? isAr
                         ? 'تعديل وصل وزن المحصول'
@@ -2049,7 +2049,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsModalOpen(false)}
-                  className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -2176,10 +2176,10 @@ export const AgricultureHarvestView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-neutral-50 dark:bg-[#22201E] t-cap space-y-1"
+                className="p-3 bg-[var(--panel)] t-cap space-y-1"
               >
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
+                  <span className="text-[var(--muted)]">
                     {isAr ? 'إجمالي وزن الصناديق الفارغة :' : 'Tare totale caisses :'}
                   </span>
                   <span className="tabular-nums font-semibold">
@@ -2187,7 +2187,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
+                  <span className="text-[var(--muted)]">
                     {isAr ? 'الوزن الصافي للبضاعة :' : 'Poids Net Marchandise :'}
                   </span>
                   <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
@@ -2195,10 +2195,10 @@ export const AgricultureHarvestView: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-black/55 dark:text-white/55">
+                  <span className="text-[var(--muted)]">
                     {isAr ? 'صافي العائد للمزرعة :' : 'Net à verser domaine :'}
                   </span>
-                  <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)]">
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">
                     {formatMoney(liveWeighbridgeCalc.netFarmPayoutDzd, language)}
                   </span>
                 </div>
@@ -2256,18 +2256,18 @@ export const AgricultureHarvestView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
                 <div className="flex items-center gap-2">
                   <div
                     data-sq="tile"
                     data-sq-border="none"
-                    className="w-9 h-9 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"
+                    className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
                   >
                     <Users size={20} />
                   </div>
-                  <h2 className="t-card font-semibold text-black dark:text-white">
+                  <h2 className="t-card font-semibold text-[var(--ink)]">
                     {isAr ? 'تسجيل حضور وجني لعامل' : 'Pointer un Ouvrier Saisonnier'}
                   </h2>
                 </div>
@@ -2275,7 +2275,7 @@ export const AgricultureHarvestView: React.FC = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsPointageModalOpen(false)}
-                  className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -2347,13 +2347,13 @@ export const AgricultureHarvestView: React.FC = () => {
                   <div
                     data-sq="card"
                     data-sq-border="solid"
-                    className="p-3 bg-neutral-50 dark:bg-[#22201E] t-cap space-y-1"
+                    className="p-3 bg-[var(--panel)] t-cap space-y-1"
                   >
                     <div className="flex justify-between">
-                      <span className="text-black/55 dark:text-white/55">
+                      <span className="text-[var(--muted)]">
                         Rémunération calculée ({pieceRate} DA/caisse) :
                       </span>
-                      <span className="tabular-nums font-semibold text-black dark:text-white">
+                      <span className="tabular-nums font-semibold text-[var(--ink)]">
                         {formatMoney(advEval.grossWageDzd, language)}
                       </span>
                     </div>
@@ -2363,7 +2363,7 @@ export const AgricultureHarvestView: React.FC = () => {
                         -{formatMoney(advEval.advanceDzd, language)}
                       </span>
                     </div>
-                    <div className="flex justify-between font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] pt-1 border-t border-[var(--atr-divider)]">
+                    <div className="flex justify-between font-semibold text-[var(--brand-text)] pt-1 border-t border-[var(--atr-divider)]">
                       <span>Solde net dû :</span>
                       <span className="tabular-nums">{formatMoney(advEval.netDueDzd, language)}</span>
                     </div>

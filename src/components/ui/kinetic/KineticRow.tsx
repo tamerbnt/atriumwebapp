@@ -71,29 +71,36 @@ export interface KineticRowProps {
 
 export const KINETIC_STATUS_PILLS: Record<KineticStatusVariant, string> = {
   blocked:
-    'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+    'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
   expired:
-    'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+    'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
   warning:
-    'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+    'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
   active:
     'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
   info:
-    'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+    'bg-[var(--info-bg)] text-[var(--info-fg)]',
   neutral:
     'bg-[var(--chip)] text-[var(--ink)]',
 };
 
-const AVATAR_PALETTE = ['#D946EF', '#2563EB', 'var(--pri)', '#10B981', '#06B6D4', '#8B5CF6'];
+const AVATAR_PALETTE = [
+  'var(--av-r1)',
+  'var(--av-r2)',
+  'var(--m1)',
+  'var(--m2)',
+  'var(--m3)',
+  'var(--m4)',
+];
 
 export function computeInitialsColor(text?: string): string {
-  if (!text) return 'var(--pri)';
+  if (!text) return 'var(--av-r1)';
   const ch = text.trim()[0]?.toLowerCase() || '';
-  if (ch === 'a' || ch === 'm') return '#D946EF';
-  if (ch === 's' || ch === 'c' || ch === 'b') return '#2563EB';
-  if (ch === 'y' || ch === 'f' || ch === 'l') return 'var(--pri)';
-  if (ch === 'n' || ch === 'k' || ch === 'h') return '#10B981';
-  if (ch === 'r' || ch === 't' || ch === 'd') return '#06B6D4';
+  if (ch === 'a' || ch === 'm') return 'var(--av-r1)';
+  if (ch === 's' || ch === 'c' || ch === 'b') return 'var(--av-r2)';
+  if (ch === 'y' || ch === 'f' || ch === 'l') return 'var(--m1)';
+  if (ch === 'n' || ch === 'k' || ch === 'h') return 'var(--m2)';
+  if (ch === 'r' || ch === 't' || ch === 'd') return 'var(--m3)';
   const code = ch.charCodeAt(0) || 0;
   return AVATAR_PALETTE[code % AVATAR_PALETTE.length];
 }
@@ -235,6 +242,15 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
   const statusPillClass = KINETIC_STATUS_PILLS[variant] || KINETIC_STATUS_PILLS.neutral;
   const initials = row.avatarText || extractInitials(row.title);
   const avatarBg = row.avatarColor || computeInitialsColor(row.title);
+  const avatarFg =
+    avatarBg.startsWith('var(--av-r') ||
+    avatarBg.startsWith('var(--m') ||
+    avatarBg === 'var(--tile)' ||
+    avatarBg === 'var(--chip)'
+      ? 'var(--ink)'
+      : avatarBg === 'var(--pri)'
+      ? 'var(--on-pri)'
+      : '#FFFFFF';
 
   return (
     <div
@@ -317,7 +333,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
           <span className="who c-who flex items-center gap-[var(--av-to-text,12px)] min-w-0 text-left rtl:text-right">
             <span
               className="av w-[var(--av-table,40px)] h-[var(--av-table,40px)] rounded-full grid place-items-center t-label font-semibold shrink-0 select-none"
-              style={{ backgroundColor: avatarBg, color: avatarBg === 'var(--pri)' ? 'var(--on-pri)' : '#FFFFFF' }}
+              style={{ backgroundColor: avatarBg, color: avatarFg }}
               aria-hidden="true"
             >
               {initials}
@@ -336,7 +352,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
                   {row.title}
                 </button>
                 {(isPinned || row.isPinned || row.vipBadge) && (
-                  <span className="inline-flex items-center h-[var(--badge-h,22px)] t-small text-amber-800 dark:text-amber-300 bg-amber-500/15 px-[var(--badge-px,6px)] rounded-full shrink-0">
+                  <span className="inline-flex items-center h-[var(--badge-h,22px)] t-small text-[var(--warn-fg)] bg-[var(--warn-bg)] px-[var(--badge-px,6px)] rounded-full shrink-0">
                     {row.vipBadge || 'VIP'}
                   </span>
                 )}

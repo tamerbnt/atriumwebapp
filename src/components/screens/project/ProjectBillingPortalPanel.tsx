@@ -260,7 +260,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
     return (
       <ScreenPod>
         <div className="sq-elev-card">
-          <div data-sq="card" data-sq-border="none" className="p-8 bg-white dark:bg-[#22201E]">
+          <div data-sq="card" data-sq-border="none" className="p-8 bg-[var(--card)]">
             <EmptyState
               variant="compact"
               tone="neutral"
@@ -282,16 +282,16 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-5 bg-white dark:bg-[#22201E] space-y-4"
+            className="p-5 bg-[var(--card)] space-y-4"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                <span className="t-small font-semibold text-[var(--brand-text)] block">
                   {subView === 'billing'
                     ? t('pm_depth_billing_badge')
                     : t('pm_depth_portal_badge')}
                 </span>
-                <h2 className="t-pod font-semibold text-black dark:text-white mt-0.5">
+                <h2 className="t-pod font-semibold text-[var(--ink)] mt-0.5">
                   {activeProject.title} · {activeProject.clientName}
                 </h2>
               </div>
@@ -318,7 +318,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   className={`px-3 py-2 t-small font-semibold cursor-pointer transition-colors ${
                     subView === 'billing'
                       ? 'bg-[#BF431F] text-white'
-                      : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-black/75 dark:text-white/80'
+                      : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   }`}
                 >
                   {t('pm_depth_tab_billing')} ({projectDocs.length})
@@ -330,7 +330,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                   className={`px-3 py-2 t-small font-semibold cursor-pointer transition-colors ${
                     subView === 'portal'
                       ? 'bg-[#BF431F] text-white'
-                      : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-black/75 dark:text-white/80'
+                      : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   }`}
                 >
                   {t('pm_depth_tab_portal')} ({projectDeliverables.length})
@@ -342,10 +342,10 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex flex-wrap items-end gap-3"
+              className="p-3 bg-[var(--pod)] flex flex-wrap items-end gap-3"
             >
-              <div className="flex items-center gap-2 t-cap font-semibold text-black dark:text-white mr-2 self-center">
-                <Globe className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <div className="flex items-center gap-2 t-cap font-semibold text-[var(--ink)] mr-2 self-center">
+                <Globe className="w-4 h-4 text-[var(--brand-text)]" />
                 <span>{t('pm_depth_currency_fx')}</span>
               </div>
               <div className="w-28">
@@ -417,13 +417,13 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-5 bg-white dark:bg-[#22201E] space-y-4"
+                className="p-5 bg-[var(--card)] space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="t-label font-semibold text-black dark:text-white">
+                  <h3 className="t-label font-semibold text-[var(--ink)]">
                     {t('pm_depth_milestones_billing_title')} ({projectMilestones.length})
                   </h3>
-                  <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                  <span className="t-cap text-[var(--muted)] tabular-nums">
                     {t('pm_depth_contract_cap')}: {formatProjectMoney(activeProject.budgetCapDzd)}
                   </span>
                 </div>
@@ -452,11 +452,11 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                           key={ms.id}
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="p-4 bg-[#F5F1EC] dark:bg-[#191716] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                          className="p-4 bg-[var(--pod)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                         >
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="t-small font-semibold text-black dark:text-white">
+                              <span className="t-small font-semibold text-[var(--ink)]">
                                 {ms.title}
                               </span>
                               <span
@@ -472,7 +472,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                 {isAr ? 'معتمد' : isEn ? 'approved' : 'validé'}
                               </span>
                             </div>
-                            <p className="t-cap text-black/60 dark:text-white/65 tabular-nums">
+                            <p className="t-cap text-[var(--muted)] tabular-nums">
                               {t('pm_depth_milestone_val')}:{' '}
                               {formatProjectMoney(invoiceability.milestoneTotalDzd)} ·{' '}
                               {t('pm_depth_already_billed')}:{' '}
@@ -497,7 +497,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                     [ms.id]: Math.max(0, Math.min(100, Number(e.target.value || 0))),
                                   }))
                                 }
-                                className="w-16 h-8 px-2 bg-white dark:bg-[#22201E] border border-[var(--atr-divider)] rounded-[var(--r-check,6px)] tabular-nums text-center"
+                                className="w-16 h-8 px-2 bg-[var(--card)] border border-[var(--atr-divider)] rounded-[var(--r-check,6px)] tabular-nums text-center"
                               />
                             </label>
                             <AtriumButton
@@ -533,10 +533,10 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-5 bg-white dark:bg-[#22201E] space-y-4"
+                className="p-5 bg-[var(--card)] space-y-4"
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="t-label font-semibold text-black dark:text-white">
+                  <h3 className="t-label font-semibold text-[var(--ink)]">
                     {t('pm_depth_unified_docs_title')} ({projectDocs.length})
                   </h3>
                 </div>
@@ -561,10 +561,10 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                         >
                           <div className="space-y-0.5 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="t-small font-semibold tabular-nums text-black dark:text-white">
+                              <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
                                 {doc.docNumber || doc.draftNumber}
                               </span>
-                              <span className="px-2 py-0.5 rounded-[var(--r-check,6px)] text-[11px] font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] uppercase">
+                              <span className="px-2 py-0.5 rounded-[var(--r-check,6px)] text-[11px] font-semibold bg-[var(--chip)] uppercase">
                                 {doc.docType}
                               </span>
                               <span
@@ -579,7 +579,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                                 {doc.status}
                               </span>
                             </div>
-                            <p className="t-cap text-black/60 dark:text-white/65 tabular-nums">
+                            <p className="t-cap text-[var(--muted)] tabular-nums">
                               {doc.docDate} · {totalAmt.toLocaleString('fr-FR')} {docCurrency}
                               {docCurrency !== 'DZD'
                                 ? ` (≈ ${formatMoney(Math.round(totalAmt * (doc.fxRate || 1)), 'DZD')})`
@@ -661,16 +661,16 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-5 bg-white dark:bg-[#22201E] flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+                className="p-5 bg-[var(--card)] flex flex-col sm:flex-row sm:items-end justify-between gap-4"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                    <h3 className="t-label font-semibold text-black dark:text-white">
+                    <ExternalLink className="w-4 h-4 text-[var(--brand-text)]" />
+                    <h3 className="t-label font-semibold text-[var(--ink)]">
                       {t('pm_depth_portal_heading')}
                     </h3>
                   </div>
-                  <p className="t-cap text-black/60 dark:text-white/65">
+                  <p className="t-cap text-[var(--muted)]">
                     {t('pm_depth_portal_desc')}
                   </p>
                 </div>
@@ -689,7 +689,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
 
             {projectDeliverables.length === 0 ? (
               <div className="sq-elev-card">
-                <div data-sq="card" data-sq-border="none" className="p-8 bg-white dark:bg-[#22201E]">
+                <div data-sq="card" data-sq-border="none" className="p-8 bg-[var(--card)]">
                   <EmptyState
                     variant="compact"
                     tone="neutral"
@@ -713,14 +713,14 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                       <div
                         data-sq="card"
                         data-sq-border="none"
-                        className="p-5 bg-white dark:bg-[#22201E] space-y-4"
+                        className="p-5 bg-[var(--card)] space-y-4"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h4 className="t-small font-semibold text-black dark:text-white">
+                            <h4 className="t-small font-semibold text-[var(--ink)]">
                               {bat.title} ({bat.versionCode})
                             </h4>
-                            <p className="t-cap text-black/55 dark:text-white/55">
+                            <p className="t-cap text-[var(--muted)]">
                               {bat.deliverableKind || 'print_bat'} · {bat.fileFormat.toUpperCase()}
                             </p>
                           </div>
@@ -728,7 +728,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                             className={`px-2.5 py-1 rounded-[var(--r-check,6px)] t-cap font-semibold tabular-nums ${
                               atLimit
                                 ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                                : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80'
+                                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                             }`}
                           >
                             {t('pm_depth_revision_counter', {
@@ -739,7 +739,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                         </div>
 
                         {bat.clientApprovedAt && (
-                          <div className="p-3 bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] rounded-[var(--r-check,6px)] t-cap font-semibold flex items-center gap-2">
+                          <div className="p-3 bg-[var(--ok-bg)] text-[var(--ok-fg)] rounded-[var(--r-check,6px)] t-cap font-semibold flex items-center gap-2">
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
                             <span>
                               {t('pm_depth_portal_signed_off', {
@@ -750,7 +750,7 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
                         )}
 
                         {blockedMsg && (
-                          <div className="p-3 bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A] rounded-[var(--r-check,6px)] t-cap font-semibold flex items-center gap-2">
+                          <div className="p-3 bg-[var(--danger-bg)] text-[var(--danger-fg)] rounded-[var(--r-check,6px)] t-cap font-semibold flex items-center gap-2">
                             <ShieldAlert className="w-4 h-4 shrink-0" />
                             <span>{blockedMsg}</span>
                           </div>
@@ -801,13 +801,13 @@ export const ProjectBillingPortalPanel: React.FC<ProjectBillingPortalPanelProps>
 
                         {history.length > 0 && (
                           <div className="pt-3 border-t border-[var(--atr-divider)] space-y-1.5">
-                            <span className="t-cap font-semibold text-black/55 dark:text-white/55 block">
+                            <span className="t-cap font-semibold text-[var(--muted)] block">
                               {t('pm_depth_portal_history')}
                             </span>
                             {history.slice(0, 4).map((h) => (
                               <div
                                 key={h.id}
-                                className="t-cap flex items-center justify-between text-black/70 dark:text-white/75"
+                                className="t-cap flex items-center justify-between text-[var(--atr-ink-2)]"
                               >
                                 <span className="truncate">
                                   <strong>{h.reviewerName}</strong> · {h.decision}

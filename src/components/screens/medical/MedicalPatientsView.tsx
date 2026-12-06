@@ -75,9 +75,9 @@ const getInitials2 = (name: string): string => {
 };
 
 const MEMBER_PILL_OK =
-  'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]';
+  'bg-[var(--ok-bg)] text-[var(--ok-fg)]';
 const MEMBER_PILL_DANGER =
-  'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]';
+  'bg-[var(--danger-bg)] text-[var(--danger-fg)]';
 
 export const MedicalPatientsView: React.FC<any> = () => {
   const { language, currentBranch, branches, crmCredentials, isSyncing, networkMode } = useAtriumSelector(
@@ -481,12 +481,12 @@ export const MedicalPatientsView: React.FC<any> = () => {
             (p.chronicConditions && p.chronicConditions.length > 0);
           return (
             <div className="flex items-center gap-3 min-w-0 pr-2">
-              <div className="w-9 h-9 rounded-full bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
                 {p.fullName.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="t-small font-semibold text-black dark:text-white capitalize truncate">
+                  <span className="t-small font-semibold text-[var(--ink)] capitalize truncate">
                     {p.fullName}
                   </span>
                   {isPinned && (
@@ -498,7 +498,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5 t-cap text-black/55 dark:text-white/55 tabular-nums">
+                <div className="flex items-center gap-2 mt-0.5 t-cap text-[var(--muted)] tabular-nums">
                   <span>
                     NSS: {p.nationalId ? `${p.nationalId.slice(0, 8)}...` : 'CHIFA-OK'}
                   </span>
@@ -520,7 +520,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
         renderCell: (p) => {
           const bName = resolveRecordBranch(p, branchesById, currentBranch, language).name;
           return (
-            <span className="t-small font-medium text-black/70 dark:text-white/75 truncate block max-w-[150px]">
+            <span className="t-small font-medium text-[var(--atr-ink-2)] truncate block max-w-[150px]">
               {bName}
             </span>
           );
@@ -532,9 +532,9 @@ export const MedicalPatientsView: React.FC<any> = () => {
         width: '2.1*',
         renderCell: (p) => (
           <div>
-            <div className="t-small tabular-nums font-medium text-black dark:text-white">{p.phone}</div>
+            <div className="t-small tabular-nums font-medium text-[var(--ink)]">{p.phone}</div>
             {p.emergencyContact && (
-              <div className="t-cap text-black/55 dark:text-white/55 truncate max-w-[170px] mt-0.5">
+              <div className="t-cap text-[var(--muted)] truncate max-w-[170px] mt-0.5">
                 {p.emergencyContact} ({p.emergencyPhone || '—'})
               </div>
             )}
@@ -562,7 +562,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                 )}
               </div>
               {p.chronicConditions && p.chronicConditions.length > 0 && (
-                <span className="t-cap text-black/55 dark:text-white/55 truncate max-w-[150px]">
+                <span className="t-cap text-[var(--muted)] truncate max-w-[150px]">
                   {p.chronicConditions.join(', ')}
                 </span>
               )}
@@ -1115,7 +1115,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                       <div
                         data-sq="ctl"
                         data-sq-border="solid"
-                        className="mt-2 px-3 py-2 bg-[#FDE4DF]/60 dark:bg-[#3D1E1A]/40 [--sq-stroke:#F5BDB3] dark:[--sq-stroke:#5C2B24] t-small font-semibold text-[#B8321C] dark:text-[#FF8D7A] flex items-center gap-2"
+                        className="mt-2 px-3 py-2 bg-[var(--danger-bg)] [--sq-stroke:var(--danger-bdr)] t-small font-semibold text-[var(--danger-fg)] flex items-center gap-2"
                       >
                         <ShieldAlert size={13} className="shrink-0" />
                         <span>
@@ -1199,12 +1199,12 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         <div
                           data-sq="card"
                           data-sq-border="solid"
-                          className="p-3 bg-white dark:bg-[#22201E]"
+                          className="p-3 bg-[var(--card)]"
                         >
                         <div className="flex items-center justify-between mb-2">
                           <div className="flex items-center gap-2">
-                            <Activity size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                            <span className="t-small font-semibold text-black dark:text-white">
+                            <Activity size={13} className="text-[var(--brand-text)]" />
+                            <span className="t-small font-semibold text-[var(--ink)]">
                               {isAr ? 'منحنى ضغط الدم (mmHg)' : 'Courbe Tension Artérielle (mmHg)'}
                             </span>
                           </div>
@@ -1222,7 +1222,7 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         <div
                           data-sq="ctl"
                           data-sq-border="solid"
-                          className="w-full h-32 relative bg-neutral-50/70 dark:bg-[#191716] p-2"
+                          className="w-full h-32 relative bg-[var(--panel)] p-2"
                         >
                           <svg viewBox="0 0 320 100" className="w-full h-full overflow-visible">
                             <rect x="0" y="30" width="320" height="45" fill="rgba(16, 185, 129, 0.08)" />
@@ -1305,14 +1305,14 @@ export const MedicalPatientsView: React.FC<any> = () => {
                                 key={i}
                                 className="flex items-center justify-between t-cap py-1 border-b border-[var(--atr-divider)] last:border-0 tabular-nums"
                               >
-                                <span className="text-black/55 dark:text-white/55">{h.date}</span>
-                                <span className="font-semibold text-black dark:text-white">
+                                <span className="text-[var(--muted)]">{h.date}</span>
+                                <span className="font-semibold text-[var(--ink)]">
                                   {h.systolicBp ?? h.systolic}/{h.diastolicBp ?? h.diastolic} mmHg
                                 </span>
-                                <span className="text-black/55 dark:text-white/55">
+                                <span className="text-[var(--muted)]">
                                   {h.heartRateBpm ?? h.pulseBpm} bpm
                                 </span>
-                                <span className="text-black/55 dark:text-white/55">
+                                <span className="text-[var(--muted)]">
                                   {h.bloodSugarMgDl ? `${h.bloodSugarMgDl} mg/dL` : '—'}
                                 </span>
                               </div>
@@ -1341,9 +1341,9 @@ export const MedicalPatientsView: React.FC<any> = () => {
                         <div
                           data-sq="card"
                           data-sq-border="solid"
-                          className="mt-3 p-3 bg-[#F3EDE7] dark:bg-[#191716] space-y-3"
+                          className="mt-3 p-3 bg-[var(--pod)] space-y-3"
                         >
-                          <div className="t-small font-semibold text-black/75 dark:text-white/80">
+                          <div className="t-small font-semibold text-[var(--atr-ink-2)]">
                             {isAr ? 'قياس العلامات الحيوية الجديدة' : 'Nouvelle Prise de Constantes'}
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

@@ -362,16 +362,16 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="min-w-0">
-            <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center gap-2">
+            <div className="tabular-nums font-semibold t-small text-[var(--brand-text)] flex items-center gap-2">
               <span>{m.mandateNumber}</span>
               {m.isExclusive && (
-                <span className="t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <span className="t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--pri)]/15 text-[var(--brand-text)]">
                   Exclusif
                 </span>
               )}
             </div>
-            <div className="t-small font-semibold text-black dark:text-white truncate mt-0.5">{m.propertyTitle}</div>
-            <div className="t-cap text-black/55 dark:text-white/75 truncate">{m.propertyAddress}</div>
+            <div className="t-small font-semibold text-[var(--ink)] truncate mt-0.5">{m.propertyTitle}</div>
+            <div className="t-cap text-[var(--muted)] truncate">{m.propertyAddress}</div>
           </div>
         ),
       },
@@ -381,9 +381,9 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         width: '2.0*',
         renderCell: (m) => (
           <div className="t-cap">
-            <div className="font-semibold text-black dark:text-white truncate">{m.ownerFullName}</div>
-            <div className="text-black/55 dark:text-white/75 tabular-nums">{m.ownerPhone}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">CNI: {m.ownerNationalId}</div>
+            <div className="font-semibold text-[var(--ink)] truncate">{m.ownerFullName}</div>
+            <div className="text-[var(--muted)] tabular-nums">{m.ownerPhone}</div>
+            <div className="t-cap text-[var(--muted)] tabular-nums">CNI: {m.ownerNationalId}</div>
           </div>
         ),
       },
@@ -395,8 +395,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         renderCell: (m) => {
           const b = resolveRecordBranch(m, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -409,8 +409,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-black dark:text-white">{formatMoney(m.askingPriceDzd, language)}</div>
-            <div className="t-cap text-black/55 dark:text-white/75 mt-0.5">
+            <div className="tabular-nums font-semibold text-[var(--ink)]">{formatMoney(m.askingPriceDzd, language)}</div>
+            <div className="t-cap text-[var(--muted)] mt-0.5">
               {m.mandateType.replace(/_/g, ' ')} · {m.listingType === 'Sale' ? 'Vente' : 'Location'}
             </div>
           </div>
@@ -423,8 +423,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (m) => (
           <div className="t-cap">
-            <div className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(m.commissionEstimatedTtcDzd, language)}</div>
-            <div className="t-cap text-black/55 dark:text-white/75">
+            <div className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(m.commissionEstimatedTtcDzd, language)}</div>
+            <div className="t-cap text-[var(--muted)]">
               {m.commissionCalculationMode === 'DecreeTranches' ? 'Décret 09-18' : `${m.commissionRatePercent}% Négocié`}
             </div>
           </div>
@@ -438,8 +438,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
           const exp = evaluateMandateExpiryStatus(m);
           return (
             <div className="t-cap">
-              <div className="text-black dark:text-white flex items-center gap-1 tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-black/55 dark:text-white/55" />
+              <div className="text-[var(--ink)] flex items-center gap-1 tabular-nums">
+                <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
                 <span>{m.endDate}</span>
               </div>
               {exp.derivedStatus === 'Expired' ? (
@@ -747,8 +747,8 @@ export const RealEstateMandatesView: React.FC<any> = () => {
         statusLabel={activeMandate?.status === 'Active' ? 'Actif & Conforme' : activeMandate?.status}
         statusClassName={
           activeMandate?.status === 'Expiring'
-            ? 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'mandat', label: isAr ? 'الوكالة' : 'Contrat & Bien' },

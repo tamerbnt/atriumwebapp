@@ -141,11 +141,11 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Wrench size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Wrench size={18} className="text-[var(--brand-text)]" />
               <span>{L('Maintenance Tickets & Owner Chargebacks', 'Sinistres, Travaux & Imputation Bailleur', 'تذاكر الصيانة والخصم على الملاك')}</span>
             </h2>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Owner-imputed repairs automatically debit the Landlord Ledger before payout.',
                 'Les travaux imputés au bailleur débitent automatiquement son grand livre avant reversement.',
@@ -159,18 +159,18 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Open / Active Tickets', 'Tickets Actifs', 'التذاكر النشطة')}</span>
-            <span className="t-card font-semibold text-black dark:text-white">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Open / Active Tickets', 'Tickets Actifs', 'التذاكر النشطة')}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">
               {tickets.filter((t) => t.status !== 'Resolved' && t.status !== 'Closed').length}
             </span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Total Tickets', 'Total Interventions', 'إجمالي التذاكر')}</span>
-            <span className="t-card font-semibold text-black dark:text-white">{tickets.length}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Total Tickets', 'Total Interventions', 'إجمالي التذاكر')}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">{tickets.length}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Owner Ledger Debits', 'Débits Imputés Bailleurs', 'خصومات حسابات الملاك')}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Owner Ledger Debits', 'Débits Imputés Bailleurs', 'خصومات حسابات الملاك')}</span>
             <span className="t-card font-semibold text-amber-700 dark:text-amber-400">{formatMoney(ownerDebitsTotal, language)}</span>
           </div>
         </div>
@@ -183,9 +183,9 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
             description={L('Log a repair ticket and assign cost responsibility.', 'Enregistrez une intervention technique et son imputation.', 'سجل طلباً للصيانة وحدد جهة التحمل.')}
           />
         ) : (
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
             <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+              <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                 <tr>
                   <th className="py-2 px-3">{L('Ticket', 'Ticket', 'التذكرة')}</th>
                   <th className="py-2 px-3">{L('Property / Owner', 'Bien / Bailleur', 'العقار / المالك')}</th>
@@ -197,16 +197,16 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
               </thead>
               <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                 {tickets.map((t) => (
-                  <tr key={t.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
+                  <tr key={t.id} className="hover:bg-[var(--hover)]">
                     <td className="py-2.5 px-3">
-                      <span className="font-semibold text-[#BF431F] dark:text-[#FF8F63] block">{t.ticketNumber}</span>
-                      <span className="text-black dark:text-white font-medium">{t.title}</span>
+                      <span className="font-semibold text-[var(--brand-text)] block">{t.ticketNumber}</span>
+                      <span className="text-[var(--ink)] font-medium">{t.title}</span>
                     </td>
                     <td className="py-2.5 px-3">
-                      <span className="text-black dark:text-white block">{t.propertyTitle}</span>
-                      <span className="text-black/55 dark:text-white/55">{t.ownerName}</span>
+                      <span className="text-[var(--ink)] block">{t.propertyTitle}</span>
+                      <span className="text-[var(--muted)]">{t.ownerName}</span>
                     </td>
-                    <td className="py-2.5 px-3 text-black/75 dark:text-white/75">{t.vendorName || '—'}</td>
+                    <td className="py-2.5 px-3 text-[var(--atr-ink-2)]">{t.vendorName || '—'}</td>
                     <td className="py-2.5 px-3">
                       <span className="px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 font-semibold">
                         {t.chargeTarget}
@@ -217,7 +217,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
                         </span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-right font-semibold text-black dark:text-white">
+                    <td className="py-2.5 px-3 text-right font-semibold text-[var(--ink)]">
                       {formatMoney(t.actualCostDzd || t.estimatedCostDzd, language)}
                     </td>
                     <td className="py-2.5 px-3">
@@ -241,10 +241,10 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
       </div>
 
       <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4 max-h-[92vh] overflow-y-auto">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">{L('Log Maintenance Ticket', 'Nouveau Ticket Travaux', 'تسجيل تذكرة صيانة')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <h2 className="t-card font-semibold text-[var(--ink)]">{L('Log Maintenance Ticket', 'Nouveau Ticket Travaux', 'تسجيل تذكرة صيانة')}</h2>
+            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>

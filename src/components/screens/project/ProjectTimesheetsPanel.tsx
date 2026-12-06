@@ -113,28 +113,28 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
         {/* Team Utilization KPI Summary */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="sq-elev-card">
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-black/55 dark:text-white/55 block">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">
                 {t('pm_depth_ts_logged_hours')}
               </span>
-              <span className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+              <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                 {utilization.totalLoggedHours} h
               </span>
             </div>
           </div>
           <div className="sq-elev-card">
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-black/55 dark:text-white/55 block">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">
                 {t('pm_depth_ts_utilization_rate')}
               </span>
-              <span className="t-dialog font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+              <span className="t-dialog font-semibold text-[var(--brand-text)] tabular-nums">
                 {utilization.overallUtilizationPct}%
               </span>
             </div>
           </div>
           <div className="sq-elev-card">
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-black/55 dark:text-white/55 block">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">
                 {t('pm_depth_ts_billable_ratio')}
               </span>
               <span className="t-dialog font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -143,11 +143,11 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
             </div>
           </div>
           <div className="sq-elev-card">
-            <div data-sq="card" data-sq-border="none" className="p-4 bg-white dark:bg-[#22201E]">
-              <span className="t-cap text-black/55 dark:text-white/55 block">
+            <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--card)]">
+              <span className="t-cap text-[var(--muted)] block">
                 {t('pm_depth_ts_labor_cost')}
               </span>
-              <span className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+              <span className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                 {formatMoney(utilization.totalLaborCostDzd, 'DZD')}
               </span>
             </div>
@@ -161,11 +161,11 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
               onSubmit={handleSubmit}
               data-sq="card"
               data-sq-border="none"
-              className="p-5 bg-white dark:bg-[#22201E] space-y-4"
+              className="p-5 bg-[var(--card)] space-y-4"
             >
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                <h3 className="t-label font-semibold text-black dark:text-white">
+                <Clock className="w-4 h-4 text-[var(--brand-text)]" />
+                <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('pm_depth_ts_log_title')}
                 </h3>
               </div>
@@ -287,9 +287,9 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
               <div
                 data-sq="ctl"
                 data-sq-border="none"
-                className="p-3 bg-[#F5F1EC] dark:bg-[#191716] flex items-center justify-between"
+                className="p-3 bg-[var(--pod)] flex items-center justify-between"
               >
-                <span className="t-cap font-semibold text-black dark:text-white">
+                <span className="t-cap font-semibold text-[var(--ink)]">
                   {t('pm_depth_ts_billable_toggle')}
                 </span>
                 <LiveSwitch
@@ -318,16 +318,16 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-5 bg-white dark:bg-[#22201E] space-y-3"
+                className="p-5 bg-[var(--card)] space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                    <h3 className="t-label font-semibold text-black dark:text-white">
+                    <Users className="w-4 h-4 text-[var(--brand-text)]" />
+                    <h3 className="t-label font-semibold text-[var(--ink)]">
                       {t('pm_depth_ts_utilization_board')}
                     </h3>
                   </div>
-                  <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                  <span className="t-cap text-[var(--muted)] tabular-nums">
                     {utilization.rows.length} {isAr ? 'أعضاء' : isEn ? 'members' : 'membres'}
                   </span>
                 </div>
@@ -345,18 +345,18 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                     {utilization.rows.map((row) => (
                       <div key={row.staffId} className="space-y-1.5 t-cap">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-black dark:text-white">
+                          <span className="font-semibold text-[var(--ink)]">
                             {row.staffName}
                           </span>
-                          <span className="tabular-nums text-black/65 dark:text-white/70">
+                          <span className="tabular-nums text-[var(--muted)]">
                             {row.loggedHours}h / {row.capacityHours}h ·{' '}
-                            <strong className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                            <strong className="text-[var(--brand-text)]">
                               {row.utilizationPct}%
                             </strong>{' '}
                             ({row.billabilityPct}% {isAr ? 'قابلة للفوترة' : isEn ? 'billable' : 'facturable'})
                           </span>
                         </div>
-                        <div className="w-full h-2 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden">
+                        <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                           <div
                             className={`h-full ${
                               row.utilizationPct >= 85
@@ -379,13 +379,13 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-5 bg-white dark:bg-[#22201E] space-y-3"
+                className="p-5 bg-[var(--card)] space-y-3"
               >
-                <h3 className="t-label font-semibold text-black dark:text-white">
+                <h3 className="t-label font-semibold text-[var(--ink)]">
                   {t('pm_depth_ts_entries_title')} ({timesheets.length})
                 </h3>
                 {timesheets.length === 0 ? (
-                  <p className="t-cap text-black/55 dark:text-white/55 py-4 text-center">
+                  <p className="t-cap text-[var(--muted)] py-4 text-center">
                     {t('pm_depth_ts_empty_desc')}
                   </p>
                 ) : (
@@ -397,17 +397,17 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="t-small font-semibold text-black dark:text-white">
+                            <span className="t-small font-semibold text-[var(--ink)]">
                               {ts.staffName}
                             </span>
-                            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                            <span className="t-cap text-[var(--muted)] tabular-nums">
                               {ts.workDate} · {ts.hoursWorked}h
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-[var(--r-check,6px)] text-[11px] font-semibold ${
                                 ts.billable
                                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                  : 'bg-[#F3EDE7] text-black/65 dark:bg-[#2B2825] dark:text-white/65'
+                                  : 'bg-[var(--chip)] text-[var(--muted)]'
                               }`}
                             >
                               {ts.billable
@@ -442,13 +442,13 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
                                 : 'Soumis'}
                             </span>
                           </div>
-                          <p className="t-cap text-black/65 dark:text-white/70 truncate">
+                          <p className="t-cap text-[var(--muted)] truncate">
                             {ts.projectTitle} — {ts.taskSummary}
                           </p>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="t-small tabular-nums font-semibold text-black dark:text-white">
+                          <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
                             {formatMoney(Math.round(ts.hoursWorked * ts.hourlyCostDzd), 'DZD')}
                           </span>
                           {ts.approvalStatus !== 'approved' && (

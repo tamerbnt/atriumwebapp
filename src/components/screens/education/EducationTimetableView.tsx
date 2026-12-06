@@ -679,7 +679,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'rollcall',
         label: isAr ? 'مناداة الحضور' : 'Émargement',
-        icon: <ClipboardList className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+        icon: <ClipboardList className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
         onClick: () => {
           setRollCallSession(s);
           setIsRollCallOpen(true);
@@ -688,7 +688,7 @@ export const EducationTimetableView: React.FC = () => {
       {
         id: 'del',
         label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-        icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+        icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
         onClick: () => {
           deleteEduSession(s.id);
           if (selectedSession?.id === s.id) setSelectedSession(null);
@@ -707,11 +707,11 @@ export const EducationTimetableView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <div className="space-y-0.5 tabular-nums">
-            <div className="font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center gap-2">
+            <div className="font-semibold t-small text-[var(--brand-text)] flex items-center gap-2">
               <CalendarIcon size={12} />
               <span>{s.date}</span>
             </div>
-            <div className="t-cap text-black/55 dark:text-white/55 flex items-center gap-1">
+            <div className="t-cap text-[var(--muted)] flex items-center gap-1">
               <Clock size={11} />
               <span>
                 {s.startTime} - {s.endTime}
@@ -727,9 +727,9 @@ export const EducationTimetableView: React.FC = () => {
         sortable: true,
         renderCell: (s) => (
           <div>
-            <span className="font-semibold t-small text-black dark:text-white block">{s.cohortName}</span>
+            <span className="font-semibold t-small text-[var(--ink)] block">{s.cohortName}</span>
             {s.topic && (
-              <span className="t-cap text-black/55 dark:text-white/55 line-clamp-1">{s.topic}</span>
+              <span className="t-cap text-[var(--muted)] line-clamp-1">{s.topic}</span>
             )}
           </div>
         ),
@@ -742,8 +742,8 @@ export const EducationTimetableView: React.FC = () => {
         renderCell: (s) => {
           const b = resolveRecordBranch(s, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -754,8 +754,8 @@ export const EducationTimetableView: React.FC = () => {
         header: isAr ? 'القاعة' : isEn ? 'Classroom' : 'Salle Campus',
         width: '140px',
         renderCell: (s) => (
-          <span className="t-small font-semibold text-black dark:text-white flex items-center gap-1">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+          <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1">
+            <MapPin size={12} className="text-[var(--brand-text)]" />
             <span>{s.classroomName || 'Non assignée'}</span>
           </span>
         ),
@@ -765,8 +765,8 @@ export const EducationTimetableView: React.FC = () => {
         header: isAr ? 'المدرب' : isEn ? 'Instructor' : 'Formateur / Enseignant',
         width: '165px',
         renderCell: (s) => (
-          <span className="t-small font-medium text-black/70 dark:text-white/75 flex items-center gap-1">
-            <User size={12} className="text-black/55 dark:text-white/55" />
+          <span className="t-small font-medium text-[var(--atr-ink-2)] flex items-center gap-1">
+            <User size={12} className="text-[var(--muted)]" />
             <span>{s.instructorName || 'Formateur'}</span>
           </span>
         ),
@@ -816,14 +816,14 @@ export const EducationTimetableView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="bg-white dark:bg-[#22201E] p-4 space-y-3 h-full"
+                className="bg-[var(--card)] p-4 space-y-3 h-full"
               >
               <div className="flex items-center justify-between pb-2 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-[#d4522f]" />
-                  <span className="tabular-nums t-small font-semibold text-black dark:text-white">{dateStr}</span>
+                  <div className="w-2 h-2 rounded-full bg-[var(--pri)]" />
+                  <span className="tabular-nums t-small font-semibold text-[var(--ink)]">{dateStr}</span>
                 </div>
-                <span className="t-small font-semibold text-black/55 dark:text-white/55 px-2 py-1 bg-neutral-100 dark:bg-[#2B2825] rounded-full">
+                <span className="t-small font-semibold text-[var(--muted)] px-2 py-1 bg-[var(--chip)] rounded-full">
                   {daySessions.length} {isAr ? 'حصص' : isEn ? 'sessions' : 'séances'}
                 </span>
               </div>
@@ -843,12 +843,12 @@ export const EducationTimetableView: React.FC = () => {
                       }}
                       className={`w-full text-left rtl:text-right p-3 transition-all cursor-pointer ${
                         isSelected
-                          ? '[--sq-stroke:#d4522f] bg-[#FCEEE8]/40 dark:bg-[#2B2825]'
-                          : 'hover:[--sq-stroke:rgba(212,82,47,0.6)] bg-neutral-50/50 dark:bg-[#191716]'
+                          ? '[--sq-stroke:var(--pri)] bg-[var(--atr-hl)]'
+                          : 'hover:[--sq-stroke:var(--pri)] bg-[var(--panel)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1 mb-2">
-                        <span className="tabular-nums t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center gap-1">
+                        <span className="tabular-nums t-small font-semibold text-[var(--brand-text)] flex items-center gap-1">
                           <Clock size={11} />
                           {s.startTime} - {s.endTime}
                         </span>
@@ -858,15 +858,15 @@ export const EducationTimetableView: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="font-semibold t-small text-black dark:text-white truncate">{s.cohortName}</div>
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">{s.cohortName}</div>
                       {s.topic && (
-                        <div className="t-cap text-black/55 dark:text-white/55 line-clamp-1 mt-0.5">
+                        <div className="t-cap text-[var(--muted)] line-clamp-1 mt-0.5">
                           {s.topic}
                         </div>
                       )}
-                      <div className="mt-2 pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-black/55 dark:text-white/55">
+                      <div className="mt-2 pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-[var(--muted)]">
                         <span className="flex items-center gap-1 truncate max-w-[110px]">
-                          <MapPin size={10} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                          <MapPin size={10} className="text-[var(--brand-text)]" />
                           {s.classroomName || 'Salle'}
                         </span>
                         <span className="flex items-center gap-1 truncate max-w-[110px]">
@@ -958,9 +958,9 @@ export const EducationTimetableView: React.FC = () => {
       {displayMode === 'driving' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-5 space-y-3 lg:col-span-1">
-              <div className="flex items-center gap-2 font-semibold text-black dark:text-white">
-                <Car size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">
+              <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
+                <Car size={18} className="text-[var(--brand-text)]" />
                 <span>{t('edu_tab_driving_school')}</span>
               </div>
               {drivingConflictPreview.hasConflict && (
@@ -1096,29 +1096,29 @@ export const EducationTimetableView: React.FC = () => {
               </form>
             </div>
 
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-5 space-y-4 lg:col-span-2">
-              <div className="font-semibold text-black dark:text-white">
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-4 lg:col-span-2">
+              <div className="font-semibold text-[var(--ink)]">
                 {isAr ? 'متابعة المترشحين والامتحانات (قانون / كرينو / طريق)' : isEn ? 'Candidate Progress & Exam Log' : 'Suivi Candidats & Examens (Code · Créneau · Conduite)'}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {eduStudents.slice(0, 6).map((st) => {
                   const prog = summarizeDrivingStudentProgress(eduDrivingLogs, st.id);
                   return (
-                    <div key={st.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[#FBF9F6] dark:bg-[#191716] space-y-1.5">
+                    <div key={st.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[var(--panel)] space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold t-small text-black dark:text-white truncate">{st.fullName}</span>
-                        <span className="tabular-nums t-cap font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                        <span className="font-semibold t-small text-[var(--ink)] truncate">{st.fullName}</span>
+                        <span className="tabular-nums t-cap font-semibold text-[var(--brand-text)]">
                           {prog.totalDrivingHours}h / 20h
                         </span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap t-cap">
-                        <span className={prog.codePassed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-black/50 dark:text-white/50'}>
+                        <span className={prog.codePassed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--muted)]'}>
                           Code: {prog.codePassed ? 'OK' : '—'}
                         </span>
-                        <span className={prog.circuitPassed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-black/50 dark:text-white/50'}>
+                        <span className={prog.circuitPassed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--muted)]'}>
                           {isAr ? 'الكرينو' : isEn ? 'Circuit' : 'Créneau'}: {prog.circuitPassed ? 'OK' : '—'}
                         </span>
-                        <span className={prog.roadPassed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-black/50 dark:text-white/50'}>
+                        <span className={prog.roadPassed ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-[var(--muted)]'}>
                           {isAr ? 'الطريق' : isEn ? 'Road' : 'Conduite'}: {prog.roadPassed ? 'OK' : '—'}
                         </span>
                         {prog.readyForRoadExam && (
@@ -1134,17 +1134,17 @@ export const EducationTimetableView: React.FC = () => {
 
               <div className="space-y-2 max-h-[340px] overflow-y-auto">
                 {eduDrivingLogs.length === 0 ? (
-                  <div className="p-6 text-center t-small text-black/55 dark:text-white/55">
+                  <div className="p-6 text-center t-small text-[var(--muted)]">
                     {isAr ? 'لا توجد سجلات سياقة مسجلة بعد.' : isEn ? 'No driving logs recorded yet.' : 'Aucune séance ou examen enregistré.'}
                   </div>
                 ) : (
                   eduDrivingLogs.map((log) => (
-                    <div key={log.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[#FBF9F6] dark:bg-[#191716] flex flex-wrap items-center justify-between gap-2">
+                    <div key={log.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="font-semibold t-small text-black dark:text-white">
-                          {log.studentName} · <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{log.logKind}</span>
+                        <div className="font-semibold t-small text-[var(--ink)]">
+                          {log.studentName} · <span className="text-[var(--brand-text)]">{log.logKind}</span>
                         </div>
-                        <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                        <div className="t-cap text-[var(--muted)] tabular-nums">
                           {log.scheduledDate} · {log.startTime}-{log.endTime} · {log.vehicleLabel || '—'} ({log.hoursLogged}h) · {log.instructorName}
                         </div>
                       </div>
@@ -1175,29 +1175,29 @@ export const EducationTimetableView: React.FC = () => {
       ) : displayMode === 'k12' ? (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-4">
-              <div className="t-cap text-black/55 dark:text-white/55">{isAr ? 'النقل المدرسي' : isEn ? 'Transport Plans' : 'Transport Scolaire'}</div>
-              <div className="text-xl font-bold text-black dark:text-white tabular-nums">{k12Summary.activeTransportCount}</div>
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
+              <div className="t-cap text-[var(--muted)]">{isAr ? 'النقل المدرسي' : isEn ? 'Transport Plans' : 'Transport Scolaire'}</div>
+              <div className="text-xl font-bold text-[var(--ink)] tabular-nums">{k12Summary.activeTransportCount}</div>
             </div>
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-4">
-              <div className="t-cap text-black/55 dark:text-white/55">{isAr ? 'الإطعام المدرسي' : isEn ? 'Canteen Plans' : 'Cantine & Demi-pension'}</div>
-              <div className="text-xl font-bold text-black dark:text-white tabular-nums">{k12Summary.activeCanteenCount}</div>
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
+              <div className="t-cap text-[var(--muted)]">{isAr ? 'الإطعام المدرسي' : isEn ? 'Canteen Plans' : 'Cantine & Demi-pension'}</div>
+              <div className="text-xl font-bold text-[var(--ink)] tabular-nums">{k12Summary.activeCanteenCount}</div>
             </div>
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-4">
-              <div className="t-cap text-black/55 dark:text-white/55">{isAr ? 'تسجيل الحضور اليوم' : isEn ? 'Checked In Today' : 'Pointages du Jour'}</div>
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
+              <div className="t-cap text-[var(--muted)]">{isAr ? 'تسجيل الحضور اليوم' : isEn ? 'Checked In Today' : 'Pointages du Jour'}</div>
               <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{k12Summary.checkedInTodayCount}</div>
             </div>
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-4">
-              <div className="t-cap text-black/55 dark:text-white/55">{isAr ? 'العائد الشهري' : isEn ? 'Monthly Recurring' : 'Mensuel K-12'}</div>
-              <div className="text-xl font-bold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
+              <div className="t-cap text-[var(--muted)]">{isAr ? 'العائد الشهري' : isEn ? 'Monthly Recurring' : 'Mensuel K-12'}</div>
+              <div className="text-xl font-bold text-[var(--brand-text)] tabular-nums">
                 {k12Summary.monthlyRecurringDzd.toLocaleString()} DZD
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-5 space-y-3 lg:col-span-1">
-              <div className="flex items-center gap-2 font-semibold text-black dark:text-white">
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-1">
+              <div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
                 {k12Form.serviceType === 'transport' ? <Bus size={18} /> : <Utensils size={18} />}
                 <span>{t('edu_tab_k12_services')}</span>
               </div>
@@ -1276,25 +1276,25 @@ export const EducationTimetableView: React.FC = () => {
               </form>
             </div>
 
-            <div data-sq="card" data-sq-border="solid" className="bg-white dark:bg-[#22201E] p-5 space-y-3 lg:col-span-2">
-              <div className="font-semibold text-black dark:text-white">
+            <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-5 space-y-3 lg:col-span-2">
+              <div className="font-semibold text-[var(--ink)]">
                 {isAr ? 'قوائم النقل والمطعم اليومية' : isEn ? 'Active K-12 Subscriptions & Daily Check-In' : 'Abonnements Cantine & Ramassage Scolaire'}
               </div>
               <div className="space-y-2 max-h-[380px] overflow-y-auto">
                 {eduK12Services.length === 0 ? (
-                  <div className="p-6 text-center t-small text-black/55 dark:text-white/55">
+                  <div className="p-6 text-center t-small text-[var(--muted)]">
                     {isAr ? 'لا توجد اشتراكات نقل أو مطعم حالياً.' : isEn ? 'No K-12 canteen or transport services yet.' : 'Aucun abonnement cantine ou transport enregistré.'}
                   </div>
                 ) : (
                   eduK12Services.map((svc) => (
-                    <div key={svc.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[#FBF9F6] dark:bg-[#191716] flex flex-wrap items-center justify-between gap-2">
+                    <div key={svc.id} data-sq="ctl" data-sq-border="solid" className="p-3 bg-[var(--panel)] flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2">
+                        <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                           {svc.serviceType === 'transport' ? <Bus size={14} /> : <Utensils size={14} />}
                           <span>{svc.studentName}</span>
-                          <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">· {svc.planName}</span>
+                          <span className="text-[var(--brand-text)]">· {svc.planName}</span>
                         </div>
-                        <div className="t-cap text-black/55 dark:text-white/55">
+                        <div className="t-cap text-[var(--muted)]">
                           {svc.routeOrDiet || '—'} {svc.pickupStop ? `· ${svc.pickupStop}` : ''} · {centimesToDzd(svc.monthlyFeeCentimes).toLocaleString()} DZD/mois
                         </div>
                       </div>
@@ -1558,8 +1558,8 @@ export const EducationTimetableView: React.FC = () => {
         statusLabel={activeSession && conflicts.has(activeSession.id) ? 'Conflit' : 'Planifiée'}
         statusClassName={
           activeSession && conflicts.has(activeSession.id)
-            ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'seance', label: isAr ? 'تفاصيل الحصة' : 'Séance & Cours' },
@@ -1683,17 +1683,17 @@ export const EducationTimetableView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2">
-                  <CalendarIcon size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                  <h3 className="font-semibold t-card text-black dark:text-white">{t('edu_btn_add_session')}</h3>
+                  <CalendarIcon size={20} className="text-[var(--brand-text)]" />
+                  <h3 className="font-semibold t-card text-[var(--ink)]">{t('edu_btn_add_session')}</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsAddSessionModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -1810,10 +1810,10 @@ export const EducationTimetableView: React.FC = () => {
               <div
                 data-sq="card"
                 data-sq-border="solid"
-                className="p-3 bg-[#F3EDE7] dark:bg-[#22201E] space-y-2"
+                className="p-3 bg-[var(--pod)] space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="t-small font-medium text-black dark:text-white">
+                  <span className="t-small font-medium text-[var(--ink)]">
                     {isAr ? 'تسجيل ساعات الأستاذ المتعاقد تلقائياً' : isEn ? 'Auto-log Vacataire Hourly Pay' : 'Enregistrer Vacation Horaire'}
                   </span>
                   <LiveSwitch

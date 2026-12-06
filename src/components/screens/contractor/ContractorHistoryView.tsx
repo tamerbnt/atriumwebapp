@@ -186,15 +186,15 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="min-w-0">
-            <span className="t-label font-semibold text-black dark:text-white truncate block">{it.refCode}</span>
-            <span className="t-cap text-black/62 dark:text-white/65 truncate block">{it.kindLabel} · {it.projectTitle}</span>
+            <span className="t-label font-semibold text-[var(--ink)] truncate block">{it.refCode}</span>
+            <span className="t-cap text-[var(--muted)] truncate block">{it.kindLabel} · {it.projectTitle}</span>
           </div>
         ),
       },
       {
         key: 'detail',
         header: l3('البيان', 'Désignation', 'Details'),
-        renderCell: (it) => <span className="t-small text-black/80 dark:text-white/80 truncate block">{it.detailText}</span>,
+        renderCell: (it) => <span className="t-small text-[var(--ink)] truncate block">{it.detailText}</span>,
       },
       {
         key: 'amount',
@@ -202,10 +202,10 @@ export const ContractorHistoryView: React.FC = React.memo(() => {
         sortable: true,
         renderCell: (it) => (
           <div className="tabular-nums">
-            <span className="t-label font-semibold text-black dark:text-white block">
+            <span className="t-label font-semibold text-[var(--ink)] block">
               {it.amountDzd > 0 ? formatMoney(it.amountDzd) : '—'}
             </span>
-            <span className="t-cap text-black/60 dark:text-white/60 block">{new Date(it.dateStr).toLocaleDateString()}</span>
+            <span className="t-cap text-[var(--muted)] block">{new Date(it.dateStr).toLocaleDateString()}</span>
           </div>
         ),
       },

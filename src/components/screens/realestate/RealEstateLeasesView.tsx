@@ -479,15 +479,15 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (l) => (
           <div className="flex items-center gap-2 min-w-0">
-            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0">
+            <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
               <Key size={16} />
             </div>
             <div className="min-w-0">
-              <div className="font-semibold t-small text-black dark:text-white flex items-center gap-2 truncate">
+              <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2 truncate">
                 <span className="truncate">{l.propertyTitle}</span>
-                {pinnedIds.has(l.id) && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+                {pinnedIds.has(l.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+              <div className="t-cap text-[var(--muted)] tabular-nums">
                 Du {l.startDate} au {l.endDate}
               </div>
             </div>
@@ -501,8 +501,8 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (l) => (
           <div>
-            <div className="font-semibold t-small text-black dark:text-white truncate">{l.tenantName}</div>
-            <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">{l.tenantPhone}</div>
+            <div className="font-semibold t-small text-[var(--ink)] truncate">{l.tenantName}</div>
+            <div className="t-cap text-[var(--muted)] tabular-nums">{l.tenantPhone}</div>
           </div>
         ),
       },
@@ -514,8 +514,8 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         renderCell: (l) => {
           const b = resolveRecordBranch(l, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -526,14 +526,14 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         header: isAr ? 'الإيجار الشهري' : 'Loyer Mensuel',
         width: '1.6*',
         sortable: true,
-        renderCell: (l) => <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(l.monthlyRentDzd, language)}</div>,
+        renderCell: (l) => <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{formatMoney(l.monthlyRentDzd, language)}</div>,
       },
       {
         key: 'securityDeposit',
         header: isAr ? 'الوديعة الضامنة' : 'Caution Déposée',
         width: '1.6*',
         sortable: true,
-        renderCell: (l) => <div className="tabular-nums t-cap text-black/70 dark:text-white/75">{formatMoney(l.securityDepositDzd, language)}</div>,
+        renderCell: (l) => <div className="tabular-nums t-cap text-[var(--atr-ink-2)]">{formatMoney(l.securityDepositDzd, language)}</div>,
       },
       {
         key: 'status',
@@ -545,7 +545,7 @@ export const RealEstateLeasesView: React.FC<any> = () => {
             className={`inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold ${
               l.status === 'Active'
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'bg-[#EFE9E2] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
             }`}
           >
             {l.status === 'Active' ? (isAr ? 'سارٍ' : 'Actif') : isAr ? 'منتهي' : 'Clôturé'}
@@ -820,8 +820,8 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         statusLabel={activeLease?.status === 'Active' ? (isAr ? 'سارٍ' : 'Actif') : (isAr ? 'مغلق' : 'Clôturé')}
         statusClassName={
           activeLease?.status === 'Active'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
         }
         tabs={[
           { id: 'bail', label: isAr ? 'العقد' : 'Dossier Bail' },
@@ -1054,18 +1054,18 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'مراجعة / تعديل الإيجار' : isEn ? 'Rent Indexation' : 'Révision / Indexation du Loyer'}
             </h2>
-            <button type="button" onClick={() => setLeaseForIndexation(null)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <button type="button" onClick={() => setLeaseForIndexation(null)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>
           {leaseForIndexation && (
             <form onSubmit={handleApplyIndexation} className="space-y-3 t-cap">
-              <p className="text-black/70 dark:text-white/75">
+              <p className="text-[var(--atr-ink-2)]">
                 {leaseForIndexation.propertyTitle} · {formatMoney(leaseForIndexation.monthlyRentDzd, language)}
               </p>
               <div className="grid grid-cols-2 gap-3">
@@ -1111,18 +1111,18 @@ export const RealEstateLeasesView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/60"
       >
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">
+            <h2 className="t-card font-semibold text-[var(--ink)]">
               {isAr ? 'تحصيل دفعة إيجار متبقية' : isEn ? 'Collect Partial Rent Balance' : 'Encaisser Reliquat de Loyer'}
             </h2>
-            <button type="button" onClick={() => setQuittanceForPartial(null)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <button type="button" onClick={() => setQuittanceForPartial(null)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>
           {quittanceForPartial && (
             <form onSubmit={handleSubmitPartialPay} className="space-y-3 t-cap">
-              <p className="text-black/70 dark:text-white/75">
+              <p className="text-[var(--atr-ink-2)]">
                 {quittanceForPartial.quittanceNumber} · {isAr ? 'المتبقي:' : 'Reste dû:'} {formatMoney(quittanceForPartial.remainingDueDzd || 0, language)}
               </p>
               <div className="grid grid-cols-2 gap-3">

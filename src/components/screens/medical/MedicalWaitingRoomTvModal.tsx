@@ -170,7 +170,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           style={{ '--sq-stroke': 'rgba(255, 255, 255, 0.12)' } as React.CSSProperties}
           className="flex items-center gap-3 px-5 py-2 bg-white/5"
         >
-          <Clock size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+          <Clock size={20} className="text-[var(--brand-text)]" />
           <div className="t-kpi-m uppercase tabular-nums text-white">
             {currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </div>
@@ -327,7 +327,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                   className="mt-8 p-6 bg-white/5 flex items-center justify-between backdrop-blur-md"
                 >
                   <div>
-                    <span className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold block mb-1">
+                    <span className="t-small text-[var(--brand-text)] font-semibold block mb-1">
                       Veuillez vous présenter au
                     </span>
                     <div className="t-kpi-m uppercase text-white tracking-wide tabular-nums">
@@ -336,7 +336,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                   </div>
 
                   <div className="flex items-center gap-4 text-right">
-                    <ArrowRight size={32} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] animate-pulse" />
+                    <ArrowRight size={32} className="text-[var(--brand-text)] animate-pulse" />
                     <div>
                       <span className="t-cap text-white/60 block">Médecin Praticien</span>
                       <div className="t-dialog font-semibold text-white">
@@ -417,7 +417,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                 <div
                   data-sq="ctl-sm"
                   data-sq-border="none"
-                  className="w-8 h-8 bg-[#d4522f]/20 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"
+                  className="w-8 h-8 bg-[var(--pri)]/20 text-[var(--brand-text)] flex items-center justify-center font-semibold"
                 >
                   <Clock size={18} />
                 </div>

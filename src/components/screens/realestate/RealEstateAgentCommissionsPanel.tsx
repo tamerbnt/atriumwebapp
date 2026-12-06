@@ -154,8 +154,8 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Award size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h3 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Award size={18} className="text-[var(--brand-text)]" />
               <span>
                 {L(
                   'Negotiator Commission Splits & Payroll Bridge',
@@ -164,7 +164,7 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
                 )}
               </span>
             </h3>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L(
                 'Sale and lease splits flow directly into monthly workforce payroll slips.',
                 'Les parts de vente et location s’intègrent directement dans les bulletins de paie mensuels.',
@@ -193,31 +193,31 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Pending Agent Shares', 'Parts en Attente', 'عمولات معلقة')}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Pending Agent Shares', 'Parts en Attente', 'عمولات معلقة')}</span>
             <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{formatMoney(pendingTotalDzd, language)}</span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5">{pendingCommissions.length} {L('entries', 'lignes', 'بنود')}</span>
+            <span className="t-cap text-[var(--muted)] block mt-0.5">{pendingCommissions.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}</span>
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Posted to Payroll', 'Transférées en Paie', 'مرحّلة للرواتب')}</span>
             <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{formatMoney(postedTotalDzd, language)}</span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5">{postedCommissions.length} {L('entries', 'lignes', 'بنود')}</span>
+            <span className="t-cap text-[var(--muted)] block mt-0.5">{postedCommissions.length} {L('entries', 'lignes', 'بنود')}</span>
           </div>
-          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-            <span className="t-cap text-black/55 dark:text-white/60 block">{L('Payroll Integration', 'Synchronisation Paie', 'ربط الرواتب')}</span>
-            <span className="t-card font-semibold text-black dark:text-white">
+          <div data-sq="card" data-sq-border="solid" className="p-3.5 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+            <span className="t-cap text-[var(--muted)] block">{L('Payroll Integration', 'Synchronisation Paie', 'ربط الرواتب')}</span>
+            <span className="t-card font-semibold text-[var(--ink)]">
               {activeDraftRun
                 ? `${activeDraftRun.periodYear}-${String(activeDraftRun.periodMonth).padStart(2, '0')}`
                 : L('Ready', 'Prêt', 'جاهز')}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/60 block mt-0.5">
+            <span className="t-cap text-[var(--muted)] block mt-0.5">
               {activeDraftRun ? L('Draft run attached', 'Brouillon de paie actif', 'مرتبط بمسودة الرواتب') : L('Attaches on next payroll run', 'Inclus à la prochaine paie', 'يرتبط بالدورة القادمة')}
             </span>
           </div>
         </div>
 
         {(realEstateAgentCommissions || []).length === 0 ? (
-          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-black/55 dark:text-white/60 t-cap bg-[#FAF7F4]/60 dark:bg-[#1E1C1A] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="card" data-sq-border="solid" className="p-6 text-center text-[var(--muted)] t-cap bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
             {L(
               'No negotiator commissions recorded yet. Finalize a sale deal or record a manual share above.',
               'Aucune commission négociateur enregistrée. Finalisez une vente ou saisissez une part ci-dessus.',
@@ -225,9 +225,9 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
             )}
           </div>
         ) : (
-          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
+          <div data-sq="table" data-sq-border="solid" className="overflow-x-auto bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]">
             <table className="w-full text-left rtl:text-right t-cap">
-              <thead className="bg-[#F5F1EC] dark:bg-[#191716] border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+              <thead className="bg-[var(--pod)] border-b border-[var(--atr-divider)] text-[var(--muted)]">
                 <tr>
                   <th className="py-2 px-3">{L('Negotiator', 'Négociateur', 'الوكيل')}</th>
                   <th className="py-2 px-3">{L('Reference', 'Référence', 'المرجع')}</th>
@@ -240,13 +240,13 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
               </thead>
               <tbody className="divide-y divide-[var(--atr-divider)] tabular-nums">
                 {(realEstateAgentCommissions || []).map((comm) => (
-                  <tr key={comm.id} className="hover:bg-[#FAF7F4] dark:hover:bg-[#282523]">
-                    <td className="py-2 px-3 font-semibold text-black dark:text-white">{comm.agentName}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{comm.referenceNumber}</td>
-                    <td className="py-2 px-3 text-black/70 dark:text-white/75">{comm.periodMonth}</td>
+                  <tr key={comm.id} className="hover:bg-[var(--hover)]">
+                    <td className="py-2 px-3 font-semibold text-[var(--ink)]">{comm.agentName}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.referenceNumber}</td>
+                    <td className="py-2 px-3 text-[var(--atr-ink-2)]">{comm.periodMonth}</td>
                     <td className="py-2 px-3 text-right">{formatMoney(centimesToDzd(comm.grossCommissionCentimes), language)}</td>
                     <td className="py-2 px-3 text-right">{(comm.splitBps / 100).toFixed(2)}%</td>
-                    <td className="py-2 px-3 text-right font-semibold text-black dark:text-white">{formatMoney(comm.agentShareDzd, language)}</td>
+                    <td className="py-2 px-3 text-right font-semibold text-[var(--ink)]">{formatMoney(comm.agentShareDzd, language)}</td>
                     <td className="py-2 px-3">
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${
@@ -272,10 +272,10 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
       </div>
 
       <KineticModalShell isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} maxWidthClass="max-w-md" zIndexClass="z-50" scrimClassName="bg-black/60">
-        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
+        <div data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 space-y-4">
           <div className="flex items-center justify-between border-b pb-3 border-[var(--atr-divider)]">
-            <h2 className="t-card font-semibold text-black dark:text-white">{L('Record Negotiator Commission', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}</h2>
-            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white cursor-pointer">
+            <h2 className="t-card font-semibold text-[var(--ink)]">{L('Record Negotiator Commission', 'Enregistrer Part Négociateur', 'تسجيل عمولة وكيل')}</h2>
+            <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-black/55 hover:text-[var(--ink)]/55 dark:hover:text-white cursor-pointer">
               <X size={18} />
             </button>
           </div>
@@ -328,9 +328,9 @@ export const RealEstateAgentCommissionsPanel: React.FC<RealEstateAgentCommission
               <LabelInput type="number" step={0.5} label={L('Agent Split (%) *', 'Part Agent (%) *', 'نسبة الوكيل (%) *')} value={splitPercent} onChange={setSplitPercent} required />
             </div>
             <LabelInput type="month" label={L('Period Month *', 'Mois Paie *', 'شهر الراتب *')} value={periodMonth} onChange={setPeriodMonth} required />
-            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex justify-between items-center tabular-nums">
-              <span className="text-black/60 dark:text-white/65">{L('Calculated Agent Share', 'Part Calculée', 'حصة الوكيل المحسوبة')}</span>
-              <span className="t-label font-semibold text-[#BF431F] dark:text-[#FF8F63]">{formatMoney(previewCalc.primaryShareDzd, language)}</span>
+            <div data-sq="ctl-sm" data-sq-border="none" className="p-3 bg-[var(--panel)] flex justify-between items-center tabular-nums">
+              <span className="text-[var(--muted)]">{L('Calculated Agent Share', 'Part Calculée', 'حصة الوكيل المحسوبة')}</span>
+              <span className="t-label font-semibold text-[var(--brand-text)]">{formatMoney(previewCalc.primaryShareDzd, language)}</span>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
               <AtriumButton type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>

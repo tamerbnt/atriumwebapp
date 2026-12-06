@@ -89,7 +89,7 @@ const getMissionStatusBadge = (
         label: isAr ? 'مباشر اليوم' : isEn ? 'Live Today' : 'En direct',
         variant: 'blocked',
         pillClass:
-          'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+          'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
       };
     case 'upcoming':
     case 'scheduled':
@@ -97,21 +97,21 @@ const getMissionStatusBadge = (
         label: isAr ? 'مجدولة' : isEn ? 'Scheduled' : 'Planifiée',
         variant: 'info',
         pillClass:
-          'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+          'bg-[var(--info-bg)] text-[var(--info-fg)]',
       };
     case 'completed':
       return {
         label: isAr ? 'منتهية' : isEn ? 'Completed' : 'Terminée',
         variant: 'active',
         pillClass:
-          'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+          'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
       };
     default:
       return {
         label: status,
         variant: 'neutral',
         pillClass:
-          'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80',
+          'bg-[var(--chip)] text-[var(--atr-ink-2)]',
       };
   }
 };
@@ -127,7 +127,7 @@ const getAttendanceBadge = (
       label: isAr ? 'حاضر' : isEn ? 'Present' : 'Présent',
       variant: 'active',
       pillClass:
-        'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+        'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
     };
   }
   if (status === 'late') {
@@ -135,14 +135,14 @@ const getAttendanceBadge = (
       label: isAr ? 'متأخر' : isEn ? 'Late' : 'Retard',
       variant: 'warning',
       pillClass:
-        'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+        'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
     };
   }
   return {
     label: isAr ? 'غائب' : isEn ? 'Absent' : 'Absent',
     variant: 'blocked',
     pillClass:
-      'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+      'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
   };
 };
 
@@ -615,18 +615,18 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 data-sq="ctl-sm"
                 className={`p-1 transition-colors cursor-pointer ${
                   isPinned
-                    ? 'text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] bg-[#d4522f]/10'
-                    : 'text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80'
+                    ? 'text-[var(--brand-text)] bg-[var(--pri)]/10'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 <Pin className={`w-3.5 h-3.5 ${isPinned ? 'fill-current' : ''}`} />
               </button>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{m.code}</span>
-                  <span className="font-semibold t-small text-black dark:text-white">{m.title}</span>
+                  <span className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{m.code}</span>
+                  <span className="font-semibold t-small text-[var(--ink)]">{m.title}</span>
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 truncate max-w-[200px]">
+                <div className="t-cap text-[var(--muted)] truncate max-w-[200px]">
                   {m.projectTitle}
                 </div>
               </div>
@@ -640,9 +640,9 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         width: '2*',
         minWidth: '180px',
         renderCell: (m) => (
-          <div className="t-cap text-black/70 dark:text-white/75">
+          <div className="t-cap text-[var(--atr-ink-2)]">
             <div className="font-semibold">{m.venueName}</div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {m.address} ({m.wilayaName})
             </div>
           </div>
@@ -654,9 +654,9 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         width: '1.5*',
         minWidth: '150px',
         renderCell: (m) => (
-          <div className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+          <div className="t-cap text-[var(--atr-ink-2)] tabular-nums">
             <div>{m.startDate}</div>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <div className="t-cap text-[var(--muted)]">
               {m.dailyStartHour} - {m.dailyEndHour}
             </div>
           </div>
@@ -669,7 +669,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         minWidth: '120px',
         align: 'center',
         renderCell: (m) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {m.requiredStaffCount} pers.
           </span>
         ),
@@ -724,12 +724,12 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         minWidth: '220px',
         renderCell: (att) => (
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-small text-[var(--brand-text)] shrink-0">
               {att.talentName.substring(0, 2).toUpperCase()}
             </div>
             <div>
-              <div className="font-semibold t-small text-black dark:text-white">{att.talentName}</div>
-              <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+              <div className="font-semibold t-small text-[var(--ink)]">{att.talentName}</div>
+              <div className="t-cap text-[var(--muted)] tabular-nums">
                 {isAr ? 'الوصول:' : 'Arrivée :'} {att.checkInTime || 'Non pointé'}
               </div>
             </div>
@@ -743,7 +743,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         minWidth: '140px',
         align: 'right',
         renderCell: (att) => (
-          <div className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <div className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatMoney(att.grossPayableDzd, 'DZD')}
           </div>
         ),
@@ -757,7 +757,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         renderCell: (att) => {
           if (isMissionLocked) {
             return (
-              <span className="font-semibold t-small text-black/70 dark:text-white/75 capitalize">
+              <span className="font-semibold t-small text-[var(--atr-ink-2)] capitalize">
                 {getAttendanceBadge(att.status, language).label} (Verrouillé)
               </span>
             );
@@ -771,7 +771,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 className={`px-2 py-1 t-small font-semibold cursor-pointer ${
                   att.status === 'present'
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-emerald-50 dark:hover:bg-[#143324]'
+                    : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--ok-bg)]'
                 }`}
               >
                 {isAr ? 'حاضر' : isEn ? 'Present' : 'Présent'}
@@ -783,7 +783,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 className={`px-2 py-1 t-small font-semibold cursor-pointer ${
                   att.status === 'late'
                     ? 'bg-amber-500 text-white'
-                    : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-amber-50 dark:hover:bg-[#3A2E14]'
+                    : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--warn-bg)]'
                 }`}
               >
                 {isAr ? 'متأخر' : isEn ? 'Late' : 'Retard'}
@@ -795,7 +795,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 className={`px-2 py-1 t-small font-semibold cursor-pointer ${
                   att.status === 'absent'
                     ? 'bg-red-600 text-white'
-                    : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-red-50 dark:hover:bg-[#3D1E1A]'
+                    : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--danger-bg)]'
                 }`}
               >
                 {isAr ? 'غائب' : isEn ? 'Absent' : 'Absent'}
@@ -826,16 +826,16 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-full object-cover shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825]"
+                className="w-9 h-9 rounded-full object-cover shrink-0 bg-[var(--chip)]"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+              <div className="w-9 h-9 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-small text-[var(--brand-text)] shrink-0">
                 {tal.fullName.slice(0, 2).toUpperCase()}
               </div>
             )}
             <div className="min-w-0">
-              <div className="font-semibold t-small text-black dark:text-white truncate">{tal.fullName}</div>
-              <div className="t-cap text-black/55 dark:text-white/55 truncate">
+              <div className="font-semibold t-small text-[var(--ink)] truncate">{tal.fullName}</div>
+              <div className="t-cap text-[var(--muted)] truncate">
                 {tal.wilayaName} · {tal.commune}
               </div>
             </div>
@@ -860,7 +860,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
         width: '1.2*',
         minWidth: '120px',
         renderCell: (tal) => (
-          <span className="t-cap text-black/70 dark:text-white/75">
+          <span className="t-cap text-[var(--atr-ink-2)]">
             {tal.isVehicleOwner
               ? isAr
                 ? 'سيارة خاصة'
@@ -958,8 +958,8 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
             data-sq-border="none"
             className={`h-10 px-4 t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               showPhoneSimulator
-                ? 'bg-[var(--brand-fill,#C9461F)] text-white'
-                : 'bg-[#F5F1EC] dark:bg-[#2B2825] text-black/70 dark:text-white/75 hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B]'
+                ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
             }`}
           >
             <Smartphone className="w-4 h-4" />
@@ -1050,7 +1050,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
       <ScreenPod>
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="t-label font-semibold text-black dark:text-white">
+            <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr
                 ? 'مركز العمليات الميدانية والتنقيط الحي'
                 : isEn
@@ -1207,17 +1207,17 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 renderCard={(mission) => (
                   <div className="flex flex-col justify-between h-full space-y-3">
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <div className="flex items-center justify-between t-small tabular-nums font-semibold text-[var(--brand-text)]">
                         <span>{mission.code}</span>
-                        <span className="text-black/55 dark:text-white/55 font-normal">
+                        <span className="text-[var(--muted)] font-normal">
                           {mission.activationType}
                         </span>
                       </div>
-                      <h4 className="t-label font-semibold text-black dark:text-white line-clamp-1">
+                      <h4 className="t-label font-semibold text-[var(--ink)] line-clamp-1">
                         {mission.title}
                       </h4>
-                      <div className="t-cap text-black/55 dark:text-white/55 space-y-0.5">
-                        <div className="font-semibold text-black/70 dark:text-white/75">
+                      <div className="t-cap text-[var(--muted)] space-y-0.5">
+                        <div className="font-semibold text-[var(--atr-ink-2)]">
                           {mission.venueName}
                         </div>
                         <div>
@@ -1226,7 +1226,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                       </div>
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex justify-between items-center t-cap">
-                      <span className="tabular-nums text-black/55 dark:text-white/55">
+                      <span className="tabular-nums text-[var(--muted)]">
                         {mission.startDate}
                       </span>
                       <button
@@ -1236,7 +1236,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                           setSelectedMissionId(mission.id);
                           setActiveTab('attendance');
                         }}
-                        className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold hover:underline cursor-pointer"
+                        className="text-[var(--brand-text)] font-semibold hover:underline cursor-pointer"
                       >
                         {isAr ? 'تنقيط ➔' : isEn ? 'Roll Call ➔' : 'Pointer ➔'}
                       </button>
@@ -1254,11 +1254,11 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 <div
                   data-sq="card"
                   data-sq-border="none"
-                  className="p-5 bg-white dark:bg-[#22201E] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="p-5 bg-[var(--card)] flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                      <span className="t-small font-semibold text-[var(--brand-text)]">
                         {isAr
                           ? 'ورقة الحضور والتنقيط الحي'
                           : isEn
@@ -1266,7 +1266,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                           : 'Feuille de Présence & Pointage'}
                       </span>
                       {isMissionLocked && (
-                        <span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-[#F3EDE7] dark:bg-[#2B2825] text-black/70 dark:text-white/75 flex items-center gap-1">
+                        <span className="px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-[var(--chip)] text-[var(--atr-ink-2)] flex items-center gap-1">
                           <Lock className="w-3 h-3" />
                           {isAr ? 'مغلق' : isEn ? 'Locked' : 'Verrouillé'}
                         </span>
@@ -1285,7 +1285,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         }))}
                       />
                     </div>
-                    <div className="t-cap text-black/55 dark:text-white/55">
+                    <div className="t-cap text-[var(--muted)]">
                       {selectedMission?.venueName} · {selectedMission?.startDate} (
                       {selectedMission?.dailyStartHour} - {selectedMission?.dailyEndHour})
                     </div>
@@ -1294,7 +1294,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                     <div
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="flex items-center gap-3 t-small font-semibold tabular-nums px-4 py-2 bg-[#F5F1EC] dark:bg-[#191716]"
+                      className="flex items-center gap-3 t-small font-semibold tabular-nums px-4 py-2 bg-[var(--pod)]"
                     >
                       <span className="text-emerald-600">
                         {presentCount} {isAr ? 'حاضر' : isEn ? 'Present' : 'Présents'}
@@ -1447,20 +1447,20 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 renderCard={(att) => (
                   <div className="flex flex-col justify-between h-full space-y-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-label text-[var(--brand-text)] shrink-0">
                         {att.talentName.substring(0, 2).toUpperCase()}
                       </div>
                       <div>
-                        <h4 className="t-label font-semibold text-black dark:text-white line-clamp-1">
+                        <h4 className="t-label font-semibold text-[var(--ink)] line-clamp-1">
                           {att.talentName}
                         </h4>
-                        <p className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                        <p className="t-cap text-[var(--muted)] tabular-nums">
                           Arrivée : {att.checkInTime || 'Non pointé'}
                         </p>
                       </div>
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] flex items-center justify-between">
-                      <span className="tabular-nums font-semibold t-label text-black dark:text-white">
+                      <span className="tabular-nums font-semibold t-label text-[var(--ink)]">
                         {formatMoney(att.grossPayableDzd, 'DZD')}
                       </span>
                       <span
@@ -1552,18 +1552,18 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                         loading="lazy"
                         decoding="async"
                         referrerPolicy="no-referrer"
-                        className="w-12 h-12 rounded-full object-cover shrink-0 bg-[#F3EDE7] dark:bg-[#2B2825]"
+                        className="w-12 h-12 rounded-full object-cover shrink-0 bg-[var(--chip)]"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] flex items-center justify-center font-semibold t-label text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0">
+                      <div className="w-12 h-12 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-label text-[var(--brand-text)] shrink-0">
                         {talent.fullName.slice(0, 2).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <div className="font-semibold t-small text-black dark:text-white truncate">
+                      <div className="font-semibold t-small text-[var(--ink)] truncate">
                         {talent.fullName}
                       </div>
-                      <div className="t-cap text-black/55 dark:text-white/55 truncate">
+                      <div className="t-cap text-[var(--muted)] truncate">
                         {talent.wilayaName} · {talent.commune}
                       </div>
                       <div className="flex items-center gap-1 tabular-nums t-small text-amber-500 font-semibold mt-1">
@@ -1583,13 +1583,13 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-6 bg-white dark:bg-[#22201E] space-y-4"
+                className="p-6 bg-[var(--card)] space-y-4"
               >
                 <div>
-                  <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                  <span className="t-small font-semibold text-[var(--brand-text)] block">
                     {isAr ? 'مصاريف الميدان الطارئة' : isEn ? 'Emergency Field Expense' : "Dépense d'Urgence Terrain"}
                   </span>
-                  <h3 className="t-pod font-semibold text-black dark:text-white mt-0.5">
+                  <h3 className="t-pod font-semibold text-[var(--ink)] mt-0.5">
                     {isAr ? 'مصاريف التسيير والمستهلكات' : isEn ? 'Site Petty Cash & Consumables' : 'Frais de Régie & Consommables'}
                   </h3>
                 </div>
@@ -1597,7 +1597,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-3 bg-[#DDF5E8] dark:bg-[#143324] t-cap text-[#0B7A45] dark:text-[#4ADE80] font-semibold"
+                    className="p-3 bg-[var(--ok-bg)] t-cap text-[var(--ok-fg)] font-semibold"
                   >
                     {isAr
                       ? 'تم إرسال النفقة إلى الإدارة للمصادقة!'
@@ -1648,7 +1648,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                   ]}
                 />
                 <div className="space-y-2">
-                  <label className="block t-small font-semibold text-black dark:text-white">
+                  <label className="block t-small font-semibold text-[var(--ink)]">
                     {isAr
                       ? 'صورة الوصل (JPG, PNG, WEBP, PDF - حد أقصى 5 MB)'
                       : isEn
@@ -1659,7 +1659,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                     type="file"
                     accept="image/jpeg,image/png,image/webp,application/pdf"
                     onChange={handleReceiptFileChange}
-                    className="block w-full t-cap text-black dark:text-white file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[#F5F1EC] dark:file:bg-[#2B2825] file:font-semibold file:cursor-pointer"
+                    className="block w-full t-cap text-[var(--ink)] file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-[var(--chip)] file:font-semibold file:cursor-pointer"
                   />
                   {expenseReceiptFile && (
                     <div className="t-cap text-emerald-700 dark:text-emerald-400">
@@ -1943,7 +1943,7 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
             <button
               type="button"
               onClick={() => setShowPhoneSimulator(false)}
-              className="absolute -top-10 right-0 text-white font-semibold t-small bg-[#262422] hover:bg-[#332F2B] px-3 py-2 rounded-full cursor-pointer flex items-center gap-2 transition-colors"
+              className="absolute -top-10 right-0 text-[var(--hero-t)] font-semibold t-small bg-[var(--hero)] hover:opacity-90 px-3 py-2 rounded-full cursor-pointer flex items-center gap-2 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
               <span>{isAr ? 'إغلاق المحاكي' : 'Fermer le Simulateur'}</span>
@@ -1953,20 +1953,20 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-3 bg-[#F5F1EC] dark:bg-[#22201E]"
+                  className="p-3 bg-[var(--panel)]"
                 >
-                  <div className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  <div className="t-small font-semibold text-[var(--brand-text)]">
                     {selectedMission?.code || 'MIS-104'}
                   </div>
-                  <div className="t-label font-semibold text-black dark:text-white">
+                  <div className="t-label font-semibold text-[var(--ink)]">
                     {selectedMission?.title || 'Activation Terrain'}
                   </div>
-                  <div className="t-cap text-black/55 dark:text-white/55">
+                  <div className="t-cap text-[var(--muted)]">
                     {selectedMission?.venueName} ({selectedMission?.wilayaName})
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <div className="t-small font-semibold text-black/70 dark:text-white/75">
+                  <div className="t-small font-semibold text-[var(--atr-ink-2)]">
                     Équipe Affectée ({missionAttendances.length} animateurs)
                   </div>
                   {missionAttendances.map((att) => (
@@ -1974,13 +1974,13 @@ export const ProjectSuperviseurView: React.FC<ProjectSuperviseurViewProps> = ({ 
                       key={att.id}
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] flex items-center justify-between t-cap"
+                      className="p-3 bg-[var(--panel)] flex items-center justify-between t-cap"
                     >
                       <div>
-                        <div className="font-semibold text-black dark:text-white">
+                        <div className="font-semibold text-[var(--ink)]">
                           {att.talentName}
                         </div>
-                        <div className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+                        <div className="t-cap text-[var(--muted)] tabular-nums">
                           {att.status.toUpperCase()} · {formatMoney(att.grossPayableDzd, 'DZD')}
                         </div>
                       </div>

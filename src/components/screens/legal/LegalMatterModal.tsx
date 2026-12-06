@@ -282,19 +282,19 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
+        className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
           <div className="flex items-center gap-2">
             <div
               data-sq="tile"
               data-sq-border="none"
-              className="w-9 h-9 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center"
+              className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
             >
               <Scale size={18} />
             </div>
             <div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {matterToEdit
                   ? isAr
                     ? 'تعديل ملف القضية'
@@ -310,7 +310,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             data-no-liquid="true"
             onClick={onClose}
             aria-label={isAr ? 'إغلاق' : 'Fermer'}
-            className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+            className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -360,7 +360,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
           <div
             data-sq="ctl"
             data-sq-border="none"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3"
+            className="p-4 bg-[var(--panel)] space-y-3"
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <LabelInput
@@ -432,10 +432,10 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
           <div
             data-sq="ctl"
             data-sq-border="none"
-            className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3"
+            className="p-4 bg-[var(--panel)] space-y-3"
           >
-            <div className="flex items-center gap-2 text-xs font-semibold text-black dark:text-white">
-              <Shield size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+              <Shield size={14} className="text-[var(--brand-text)]" />
               <span>{isAr ? 'السرية، التحكيم وبوابة الموكل' : 'Confidentialité, Arbitrage & Portail Client'}</span>
             </div>
 
@@ -454,7 +454,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
               />
 
               <div className="flex flex-col gap-2 pb-1">
-                <label className="inline-flex items-center gap-2 text-xs text-black/80 dark:text-white/85 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isArbitration}
@@ -464,7 +464,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                   <span>{isAr ? 'ملف تحكيم تجاري / دولي' : 'Procédure Arbitrale (CCI / CACI)'}</span>
                 </label>
 
-                <label className="inline-flex items-center gap-2 text-xs text-black/80 dark:text-white/85 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={portalEnabled}
@@ -481,14 +481,14 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
 
             {(confidentialityLevel === 'Restricted' || confidentialityLevel === 'SecretDefense') && (
               <div className="space-y-1.5 pt-1">
-                <div className="text-[11px] font-medium text-black/65 dark:text-white/65">
+                <div className="text-[11px] font-medium text-[var(--muted)]">
                   {isAr ? 'الأدوار المخولة بالاطلاع :' : 'Rôles autorisés à consulter ce dossier :'}
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {CABINET_ROLE_OPTIONS.map((roleOpt) => (
                     <label
                       key={roleOpt.id}
-                      className="inline-flex items-center gap-1.5 text-xs text-black/80 dark:text-white/80 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs text-[var(--ink)] cursor-pointer"
                     >
                       <input
                         type="checkbox"

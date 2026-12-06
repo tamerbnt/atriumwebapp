@@ -82,7 +82,7 @@ export const LogisticsClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'cod_audit',
         label: 'Synthèse COD',
-        icon: <Banknote className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <Banknote className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client, upsertClient) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const delivered = safeShipments.filter(
@@ -184,7 +184,7 @@ export const LogisticsClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
                   <Package className="w-4 h-4" />
                   Aucun colis rattaché à ce client.
                 </div>

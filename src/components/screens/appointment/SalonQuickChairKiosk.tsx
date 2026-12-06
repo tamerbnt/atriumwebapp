@@ -638,12 +638,12 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
 
       <ScreenPod>
         <div className="flex items-center justify-between gap-2 pb-1">
-          <h2 className="t-card font-semibold tracking-[-0.018em] rtl:tracking-normal text-black dark:text-white">
+          <h2 className="t-card font-semibold tracking-[-0.018em] rtl:tracking-normal text-[var(--ink)]">
             {isRtl ? 'محطات العمل والخدمة السريعة' : 'Postes de Coiffage & Cabines'}
           </h2>
           <div className="flex items-center gap-2 shrink-0">
-            <span className="t-small font-medium text-black/62 dark:text-white/65 flex items-center gap-2">
-              <Building2 size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <span className="t-small font-medium text-[var(--muted)] flex items-center gap-2">
+              <Building2 size={13} className="text-[var(--brand-text)]" />
               {resolveRecordBranch({}, branchesById, currentBranch, language).name}
             </span>
             <ListAdvancedMenuButton
@@ -674,17 +674,17 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                 }
                 className={`border-0 transition-colors duration-200 p-5 flex flex-col justify-between min-h-[290px] ${
                   !isOccupied
-                    ? 'bg-[#FBF8F5] dark:bg-[#191716]'
+                    ? 'bg-[var(--panel)]'
                     : active.stage === 'in_progress'
-                    ? 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] sq-elev-card sq-elev-card-hover'
+                    ? 'bg-[var(--card)] hover:bg-[var(--hover)] sq-elev-card sq-elev-card-hover'
                     : active.stage === 'completed'
                     ? 'bg-emerald-50/40 dark:bg-emerald-950/20 sq-elev-card sq-elev-card-hover'
-                    : 'bg-white dark:bg-[#22201E] hover:bg-[#FCF9F6] dark:hover:bg-[#282523] sq-elev-card sq-elev-card-hover'
+                    : 'bg-[var(--card)] hover:bg-[var(--hover)] sq-elev-card sq-elev-card-hover'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="t-small font-semibold text-black/62 dark:text-white/65 tabular-nums">
+                    <span className="t-small font-semibold text-[var(--muted)] tabular-nums">
                       {ws.id.toUpperCase()} · {branchName}
                     </span>
                     {isOccupied ? (
@@ -704,7 +704,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                           : isRtl ? 'مكتمل' : 'Terminé'}
                       </span>
                     ) : (
-                      <span className="t-small font-medium text-black/55 dark:text-white/55">
+                      <span className="t-small font-medium text-[var(--muted)]">
                         {isRtl ? 'شاغر' : 'Libre'}
                       </span>
                     )}
@@ -717,33 +717,33 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                     }}
                     className="w-full text-left rtl:text-right cursor-pointer"
                   >
-                    <h3 className="t-label font-semibold text-black dark:text-white mb-1 hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors">{ws.name}</h3>
+                    <h3 className="t-label font-semibold text-[var(--ink)] mb-1 hover:text-[var(--brand-text)] transition-colors">{ws.name}</h3>
                     {isOccupied ? (
                       <div className="mt-4 space-y-2 t-cap">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
                             <User size={14} />
                           </div>
-                          <span className="font-semibold text-black dark:text-white truncate">{active.clientName}</span>
+                          <span className="font-semibold text-[var(--ink)] truncate">{active.clientName}</span>
                         </div>
                         <div
                           data-sq="ctl"
                           data-sq-border="none"
-                          className="bg-[#F5F1EC] dark:bg-[#191716] p-3"
+                          className="bg-[var(--pod)] p-3"
                         >
-                          <span className="t-cap text-black/62 dark:text-white/65 block">
+                          <span className="t-cap text-[var(--muted)] block">
                             {isRtl ? 'الخدمة' : 'Prestation'}
                           </span>
-                          <span className="font-semibold text-black dark:text-white">{active.serviceName}</span>
+                          <span className="font-semibold text-[var(--ink)]">{active.serviceName}</span>
                         </div>
                         <div className="flex items-center justify-between pt-1 font-semibold">
                           <span>{isRtl ? 'السعر' : 'Tarif'} :</span>
-                          <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums t-body">
+                          <span className="text-[var(--brand-text)] tabular-nums t-body">
                             {formatMoney(getStationPriceDzd(active), 'DZD')}
                           </span>
                         </div>
                         {active.startTime && (
-                          <div className="flex items-center justify-between text-black/60 dark:text-white/65 tabular-nums">
+                          <div className="flex items-center justify-between text-[var(--muted)] tabular-nums">
                             <span className="flex items-center gap-1">
                               <Clock size={12} />
                               <span>{isRtl ? 'المدة' : 'Durée'}</span>
@@ -784,7 +784,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                           ? 'bg-blue-600 hover:bg-blue-700 text-white'
                           : active.stage === 'in_progress'
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                          : 'bg-[var(--brand-fill,#C9461F)] hover:bg-[#b03b1b] text-white'
+                          : 'bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)]'
                       }`}
                     >
                       {active.stage === 'waiting' ? (
@@ -813,7 +813,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
                       }}
                       data-sq="ctl"
                       data-sq-border="none"
-                      className="w-full py-2 px-3 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] t-small font-semibold text-black/75 dark:text-white/80 hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-all flex items-center justify-center gap-1 cursor-pointer"
+                      className="w-full py-2 px-3 bg-[var(--chip)] hover:bg-[var(--hover)] t-small font-semibold text-[var(--atr-ink-2)] hover:text-[var(--brand-text)] transition-all flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Plus size={14} />
                       <span>{isRtl ? 'إسناد زبون' : 'Assigner'}</span>
@@ -856,9 +856,9 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         statusClassName={
           inspectedStation && activeStations[inspectedStation.id]
             ? activeStations[inspectedStation.id].stage === 'completed'
-              ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-              : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
-            : 'bg-[#F3EDE7] dark:bg-[#2B2825] text-black dark:text-white'
+              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+            : 'bg-[var(--chip)] text-[var(--ink)]'
         }
         tabs={[
           { id: 'overview', label: isRtl ? 'المحطة' : 'Poste & Statut' },
@@ -966,25 +966,25 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         onClose={() => setCheckoutModalStationKey(null)}
         maxWidthClass="max-w-sm"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         {retainedCheckoutStation && (
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+            className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
           >
-            <h3 className="t-card font-semibold text-black dark:text-white">
+            <h3 className="t-card font-semibold text-[var(--ink)]">
               {isRtl ? 'تحصيل فاتورة الصالون' : 'Encaissement Express Salon'}
             </h3>
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] border-0 p-4 t-cap space-y-2"
+              className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
             >
-              <div className="flex justify-between font-medium text-black dark:text-white pb-2 border-b border-[var(--atr-divider)]">
+              <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
                 <span>{retainedCheckoutStation.clientName}</span>
-                <span className="text-black/62 dark:text-white/65">{retainedCheckoutStation.serviceName}</span>
+                <span className="text-[var(--muted)]">{retainedCheckoutStation.serviceName}</span>
               </div>
               <div className="flex justify-between">
                 <span>{isRtl ? 'سعر الخدمة' : 'Prestation'}</span>
@@ -1000,7 +1000,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
               )}
               <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
                 <span>{isRtl ? 'الإجمالي' : 'Total Net'}</span>
-                <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                <span className="text-[var(--brand-text)] tabular-nums">
                   {formatMoney(
                     getStationPriceDzd(retainedCheckoutStation) +
                       (paymentMethod === 'cash'
@@ -1070,22 +1070,22 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         onClose={() => setIsAddClientModalOpen(false)}
         maxWidthClass="max-w-md"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45"
+        scrimClassName="bg-black/45"
       >
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 max-h-[92vh] overflow-y-auto"
         >
               <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--atr-divider)]">
-                <h3 className="t-card font-semibold text-black dark:text-white">
+                <h3 className="t-card font-semibold text-[var(--ink)]">
                   {isRtl ? 'تسكين زبون' : 'Installer un Client au Fauteuil'}
                 </h3>
                 <button
                   type="button"
                   aria-label={isRtl ? 'إغلاق' : 'Fermer'}
                   onClick={() => setIsAddClientModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/62 dark:text-white/65 cursor-pointer hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] cursor-pointer hover:bg-[var(--hover)] transition-colors"
                 >
                   ✕
                 </button>
@@ -1173,13 +1173,13 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
         isPrintModal={true}
         maxWidthClass="max-w-sm print:max-w-none"
         zIndexClass="z-50"
-        scrimClassName="bg-[#1F1D1B]/45 print:bg-white print:p-0 print:static print:z-auto"
+        scrimClassName="bg-black/45 print:bg-white print:p-0 print:static print:z-auto"
       >
         {retainedReceipt && (
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="printable-document print-format-80mm bg-white dark:bg-[#262422] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center"
+            className="printable-document print-format-80mm bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 text-center"
           >
             <div
               data-sq="tile-lg"
@@ -1188,14 +1188,14 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
             >
               <CheckCircle2 size={24} />
             </div>
-            <h3 className="t-card font-semibold text-black dark:text-white mb-1">
+            <h3 className="t-card font-semibold text-[var(--ink)] mb-1">
               {isRtl ? 'وصل التحصيل جاهز' : 'Ticket de Caisse Validé'}
             </h3>
-            <p className="t-small mb-4 tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{retainedReceipt.receiptNumber}</p>
+            <p className="t-small mb-4 tabular-nums font-semibold text-[var(--brand-text)]">{retainedReceipt.receiptNumber}</p>
             <div
               data-sq="card"
               data-sq-border="none"
-              className="bg-[#F5F1EC] dark:bg-[#22201E] border-0 p-4 t-cap space-y-2 text-start mb-5"
+              className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2 text-start mb-5"
             >
               <div className="flex justify-between">
                 <span>Client :</span>
@@ -1207,7 +1207,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
               </div>
               <div className="flex justify-between font-semibold pt-2 border-t border-[var(--atr-divider)]">
                 <span>Total :</span>
-                <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                <span className="text-[var(--brand-text)] tabular-nums">
                   {formatMoney(retainedReceipt.amountDzd + retainedReceipt.timbreFiscalDzd, 'DZD')}
                 </span>
               </div>

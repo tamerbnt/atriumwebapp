@@ -509,13 +509,13 @@ export const ManufacturingBomView: React.FC<any> = () => {
           const locked = isBomLockedByOrders(b.id, orders);
           return (
           <div className="flex items-center gap-2 min-w-0">
-            <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0">
+            <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center tabular-nums font-semibold t-small shrink-0">
               <Layers size={16} />
             </div>
             <div className="min-w-0">
-              <div className="tabular-nums font-semibold t-small text-black dark:text-white flex items-center gap-1.5 flex-wrap">
+              <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-1.5 flex-wrap">
                 <span>{b.bomCode}</span>
-                <span className="px-1.5 py-0.5 rounded bg-[#EFE9E2] dark:bg-[#2B2825] text-[11px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[var(--chip)] text-[11px] font-semibold">
                   v{b.version || 1}
                 </span>
                 {locked && (
@@ -523,9 +523,9 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     <Lock size={11} />
                   </span>
                 )}
-                {pinnedIds.has(b.id) && <Pin size={10} className="fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />}
+                {pinnedIds.has(b.id) && <Pin size={10} className="fill-[var(--pri)] text-[var(--brand-text)]" />}
               </div>
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="t-cap text-[var(--muted)]">
                 Rendement: {b.batchYield} {b.unit}
               </div>
             </div>
@@ -540,8 +540,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
         sortable: true,
         renderCell: (b) => (
           <div className="min-w-0">
-            <div className="font-semibold t-small text-black dark:text-white truncate">{b.finishedProductName}</div>
-            <div className="t-cap text-black/55 dark:text-white/55">{b.components?.length || 0} composants intégrés</div>
+            <div className="font-semibold t-small text-[var(--ink)] truncate">{b.finishedProductName}</div>
+            <div className="t-cap text-[var(--muted)]">{b.components?.length || 0} composants intégrés</div>
           </div>
         ),
       },
@@ -553,8 +553,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
         renderCell: (bom) => {
           const b = resolveRecordBranch(bom, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -566,8 +566,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
         width: '1.3*',
         sortable: true,
         renderCell: (b) => (
-          <div className="flex items-center gap-1 t-cap text-black/70 dark:text-white/75">
-            <Clock size={13} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <div className="flex items-center gap-1 t-cap text-[var(--atr-ink-2)]">
+            <Clock size={13} className="text-[var(--brand-text)] shrink-0" />
             <span className="tabular-nums font-semibold">{b.standardLaborHours} h</span>
           </div>
         ),
@@ -578,7 +578,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (b) => (
-          <div className="tabular-nums font-semibold t-small text-black dark:text-white">{formatMoney(b.estimatedCostDzd, language)}</div>
+          <div className="tabular-nums font-semibold t-small text-[var(--ink)]">{formatMoney(b.estimatedCostDzd, language)}</div>
         ),
       },
       {
@@ -590,7 +590,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             className={`inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold ${
               b.isActive
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                : 'bg-[#F3EDE7] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
             }`}
           >
             {b.isActive ? 'Active' : 'Inactif'}
@@ -711,15 +711,15 @@ export const ManufacturingBomView: React.FC<any> = () => {
           <div className="space-y-4" data-testid="mfg-cutting-optimizer-pod">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-                  <Scissors size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+                <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+                  <Scissors size={18} className="text-[var(--brand-text)]" />
                   <span>
                     {isAr
                       ? 'محرك تحسين التقطيع والتسعير (خشب / ألمنيوم / رخام / نسيج)'
                       : 'Optimiseur Débit Barres (1D) & Panneaux/Dalles (2D) + Devis m²/ml'}
                   </span>
                 </h2>
-                <p className="t-cap text-black/55 dark:text-white/60">
+                <p className="t-cap text-[var(--muted)]">
                   {isAr
                     ? 'خوارزمية FFD مع احتساب سمك المنشار والفضلات القابلة لإعادة الاستعمال'
                     : 'Algorithme First-Fit Decreasing avec trait de scie (kerf), chutes réutilisables et génération Devis 6.1.'}
@@ -827,16 +827,16 @@ export const ManufacturingBomView: React.FC<any> = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-6 space-y-3">
-                <div data-sq="card" data-sq-border="solid" className="p-3 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
-                  <div className="t-small font-semibold text-black dark:text-white">
+                <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-2">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     {isAr ? 'القطع المطلوبة' : `Liste de Débit (${cutParts.length} repères)`}
                   </div>
                   <div className="space-y-1.5">
                     {cutParts.map((part) => (
-                      <div key={part.id} className="flex items-center justify-between gap-2 p-2 rounded bg-white dark:bg-[#191716] t-cap">
+                      <div key={part.id} className="flex items-center justify-between gap-2 p-2 rounded bg-[var(--card)] t-cap">
                         <div>
-                          <span className="font-semibold text-black dark:text-white">{part.label}</span>
-                          <span className="text-black/55 dark:text-white/55 tabular-nums ml-2">
+                          <span className="font-semibold text-[var(--ink)]">{part.label}</span>
+                          <span className="text-[var(--muted)] tabular-nums ml-2">
                             {part.lengthMm}mm{cutMode === '2d_sheet' ? ` × ${part.widthMm || 500}mm` : ''} × {part.quantity} pcs
                           </span>
                         </div>
@@ -883,34 +883,34 @@ export const ManufacturingBomView: React.FC<any> = () => {
 
               <div className="lg:col-span-6 space-y-3">
                 <div className="grid grid-cols-3 gap-2 tabular-nums">
-                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-                    <span className="t-cap text-black/55 dark:text-white/55 block">{cutMode === '1d_linear' ? 'Barres requises' : 'Plaques requises'}</span>
-                    <span className="t-card font-semibold text-black dark:text-white">{cuttingResult.stockUnitsRequired}</span>
+                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+                    <span className="t-cap text-[var(--muted)] block">{cutMode === '1d_linear' ? 'Barres requises' : 'Plaques requises'}</span>
+                    <span className="t-card font-semibold text-[var(--ink)]">{cuttingResult.stockUnitsRequired}</span>
                   </div>
-                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-                    <span className="t-cap text-black/55 dark:text-white/55 block">Taux Chutes</span>
+                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+                    <span className="t-cap text-[var(--muted)] block">Taux Chutes</span>
                     <span className="t-card font-semibold text-amber-600 dark:text-amber-400">{cuttingResult.wastePercent}%</span>
                   </div>
-                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)]">
-                    <span className="t-cap text-black/55 dark:text-white/55 block">Chutes réutilisables</span>
+                  <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)]">
+                    <span className="t-cap text-[var(--muted)] block">Chutes réutilisables</span>
                     <span className="t-card font-semibold text-emerald-600 dark:text-emerald-400">{cuttingResult.reusableOffcutsCount}</span>
                   </div>
                 </div>
-                <div data-sq="card" data-sq-border="solid" className="p-3 bg-white dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-2 max-h-60 overflow-y-auto">
-                  <div className="t-small font-semibold text-black dark:text-white">
+                <div data-sq="card" data-sq-border="solid" className="p-3 bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] space-y-2 max-h-60 overflow-y-auto">
+                  <div className="t-small font-semibold text-[var(--ink)]">
                     {isAr ? 'تفصيل التموضع' : `Calepinage (${cuttingResult.layouts.length} unités stock)`}
                   </div>
                   {cuttingResult.layouts.map((lay) => (
-                    <div key={lay.stockIndex} className="p-2 rounded bg-[#F5F1EC] dark:bg-[#191716] t-cap space-y-1">
+                    <div key={lay.stockIndex} className="p-2 rounded bg-[var(--pod)] t-cap space-y-1">
                       <div className="flex justify-between font-semibold">
                         <span>#{lay.stockIndex}</span>
-                        <span className="tabular-nums text-black/60 dark:text-white/60">
+                        <span className="tabular-nums text-[var(--muted)]">
                           {lay.cuts.length} pièces · reste {lay.offcutsMm.map((o) => (o.widthMm ? `${o.lengthMm}×${o.widthMm}mm` : `${o.lengthMm}mm`)).join(', ') || '0'}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {lay.cuts.map((c, idx) => (
-                          <span key={idx} className="px-2 py-0.5 rounded bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tabular-nums">
+                          <span key={idx} className="px-2 py-0.5 rounded bg-[var(--atr-hl)] text-[var(--brand-text)] tabular-nums">
                             {c.label}: {c.lengthMm}{c.widthMm ? `×${c.widthMm}` : ''}mm
                           </span>
                         ))}
@@ -923,15 +923,15 @@ export const ManufacturingBomView: React.FC<any> = () => {
 
             {cuttingPlans.length > 0 && (
               <div className="pt-2 border-t border-[var(--atr-divider)]">
-                <div className="t-small font-semibold text-black dark:text-white mb-2">
+                <div className="t-small font-semibold text-[var(--ink)] mb-2">
                   {isAr ? 'المخططات المحفوظة' : `Plans de Coupe Enregistrés (${cuttingPlans.length})`}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {cuttingPlans.map((cp) => (
-                    <div key={cp.id} data-sq="ctl" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap flex items-center justify-between">
+                    <div key={cp.id} data-sq="ctl" data-sq-border="none" className="p-3 bg-[var(--panel)] t-cap flex items-center justify-between">
                       <div className="min-w-0">
-                        <div className="font-semibold text-black dark:text-white truncate">{cp.planNumber} · {cp.title}</div>
-                        <div className="text-black/55 dark:text-white/55 tabular-nums">
+                        <div className="font-semibold text-[var(--ink)] truncate">{cp.planNumber} · {cp.title}</div>
+                        <div className="text-[var(--muted)] tabular-nums">
                           {cp.tradeCategory} · {cp.stockUnitsRequired} u · chute {cp.wastePercent}%
                         </div>
                       </div>
@@ -1108,7 +1108,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             {
               id: 'del',
               label: isAr ? 'حذف' : isEn ? 'Delete' : 'Supprimer',
-              icon: <Trash2 className="w-3.5 h-3.5 text-[#c0283d]" />,
+              icon: <Trash2 className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
               onClick: () => handleDelete(b),
             },
           ]}
@@ -1123,33 +1123,33 @@ export const ManufacturingBomView: React.FC<any> = () => {
           renderCard={(b) => (
             <div className="space-y-3 w-full">
               <div className="flex items-center justify-between">
-                <span className="tabular-nums font-semibold t-small bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] px-2.5 py-1 rounded-full">
+                <span className="tabular-nums font-semibold t-small bg-[var(--pri)]/10 text-[var(--brand-text)] px-2.5 py-1 rounded-full">
                   {b.bomCode}
                 </span>
                 <span
                   className={`t-small font-semibold px-2 py-1 rounded-full ${
                     b.isActive
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-[#F3EDE7] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+                      : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
                   }`}
                 >
                   {b.isActive ? 'Active' : 'Inactif'}
                 </span>
               </div>
               <div>
-                <h3 className="t-label font-semibold text-black dark:text-white line-clamp-1">{b.finishedProductName}</h3>
-                <div className="t-small text-black/55 dark:text-white/55 font-medium mt-0.5">
+                <h3 className="t-label font-semibold text-[var(--ink)] line-clamp-1">{b.finishedProductName}</h3>
+                <div className="t-small text-[var(--muted)] font-medium mt-0.5">
                   {b.components?.length || 0} matières & pièces associées
                 </div>
               </div>
               <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap">
                 <div>
-                  <div className="t-cap text-black/55 dark:text-white/55">Coût Estimé</div>
-                  <div className="tabular-nums font-semibold text-black dark:text-white mt-0.5">{formatMoney(b.estimatedCostDzd, language)}</div>
+                  <div className="t-cap text-[var(--muted)]">Coût Estimé</div>
+                  <div className="tabular-nums font-semibold text-[var(--ink)] mt-0.5">{formatMoney(b.estimatedCostDzd, language)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="t-cap text-black/55 dark:text-white/55">Gamme MO</div>
-                  <div className="tabular-nums font-semibold text-black/70 dark:text-white/75 mt-0.5">{b.standardLaborHours}h</div>
+                  <div className="t-cap text-[var(--muted)]">Gamme MO</div>
+                  <div className="tabular-nums font-semibold text-[var(--atr-ink-2)] mt-0.5">{b.standardLaborHours}h</div>
                 </div>
               </div>
             </div>
@@ -1200,7 +1200,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         statusClassName={
           activeBom?.isActive
             ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-            : 'bg-[#F3EDE7] text-black/70 dark:bg-[#2B2825] dark:text-white/75'
+            : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
         }
         tabs={[
           { id: 'fiche', label: isAr ? 'البطاقة' : 'Fiche BOM' },
@@ -1260,30 +1260,30 @@ export const ManufacturingBomView: React.FC<any> = () => {
 
             {tab === 'fiche' && (
               <div className="space-y-4 t-cap">
-                <div data-sq="card" data-sq-border="none" className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2">
+                <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-4 space-y-2">
                   <div className="flex justify-between items-center py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Code Formule:</span>
-                    <span className="tabular-nums font-semibold text-black dark:text-white">{bom.bomCode}</span>
+                    <span className="text-[var(--muted)]">Code Formule:</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">{bom.bomCode}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Produit Cible:</span>
-                    <span className="font-semibold text-black dark:text-white truncate max-w-[200px]">{bom.finishedProductName}</span>
+                    <span className="text-[var(--muted)]">Produit Cible:</span>
+                    <span className="font-semibold text-[var(--ink)] truncate max-w-[200px]">{bom.finishedProductName}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Rendement de lot:</span>
-                    <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <span className="text-[var(--muted)]">Rendement de lot:</span>
+                    <span className="tabular-nums font-semibold text-[var(--brand-text)]">
                       {bom.batchYield} {bom.unit}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1">
-                    <span className="text-black/55 dark:text-white/55">Gamme Opératoire:</span>
-                    <span className="tabular-nums text-black dark:text-white">{bom.standardLaborHours} heures MO</span>
+                    <span className="text-[var(--muted)]">Gamme Opératoire:</span>
+                    <span className="tabular-nums text-[var(--ink)]">{bom.standardLaborHours} heures MO</span>
                   </div>
                 </div>
-                <div data-sq="card" data-sq-border="none" className="p-4 bg-[#FCEEE8]/75 dark:bg-[#2B2825]">
+                <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--atr-hl)]">
                   <div className="flex justify-between items-center">
-                    <span className="text-black/70 dark:text-white/75">Coût Standard Unitaire:</span>
-                    <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(bom.estimatedCostDzd, language)}</span>
+                    <span className="text-[var(--atr-ink-2)]">Coût Standard Unitaire:</span>
+                    <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(bom.estimatedCostDzd, language)}</span>
                   </div>
                 </div>
               </div>
@@ -1296,15 +1296,15 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     key={i}
                     data-sq="card"
                     data-sq-border="none"
-                    className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-1"
+                    className="p-3 bg-[var(--panel)] space-y-1"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-black dark:text-white t-small">{c.rawProductName}</span>
-                      <span className="tabular-nums font-semibold text-black dark:text-white">
+                      <span className="font-semibold text-[var(--ink)] t-small">{c.rawProductName}</span>
+                      <span className="tabular-nums font-semibold text-[var(--ink)]">
                         {formatMoney(c.quantity * c.unitCostDzd, language)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between t-cap text-black/55 dark:text-white/55">
+                    <div className="flex items-center justify-between t-cap text-[var(--muted)]">
                       <span>
                         Dose: {c.quantity} {c.unit}
                       </span>
@@ -1317,10 +1317,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
 
             {tab === 'costs' && (
               <div className="space-y-4 t-cap">
-                <div data-sq="card" data-sq-border="none" className="bg-[#F5F1EC] dark:bg-[#22201E] p-4 space-y-2">
+                <div data-sq="card" data-sq-border="none" className="bg-[var(--panel)] p-4 space-y-2">
                   <div className="flex justify-between items-center py-1 border-b border-[var(--atr-divider)]">
-                    <span className="text-black/55 dark:text-white/55">Matières Premières:</span>
-                    <span className="tabular-nums font-semibold text-black dark:text-white">
+                    <span className="text-[var(--muted)]">Matières Premières:</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">
                       {formatMoney(
                         (bom.components || []).reduce((acc, c) => acc + c.quantity * c.unitCostDzd, 0),
                         language
@@ -1328,8 +1328,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1">
-                    <span className="text-black/55 dark:text-white/55">Main d'oeuvre estimée:</span>
-                    <span className="tabular-nums text-black dark:text-white">
+                    <span className="text-[var(--muted)]">Main d'oeuvre estimée:</span>
+                    <span className="tabular-nums text-[var(--ink)]">
                       {formatMoney(bom.standardLaborHours * 1500, language)}
                     </span>
                   </div>
@@ -1372,13 +1372,13 @@ export const ManufacturingBomView: React.FC<any> = () => {
         zIndexClass="z-50"
         scrimClassName="bg-black/50"
       >
-        <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto">
+        <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2.5">
-              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0">
+              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
                 <Layers size={20} />
               </div>
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {bomToEdit
                   ? isAr ? 'تعديل جدول المكونات (BOM)' : 'Modifier la Nomenclature'
                   : isAr ? 'إنشاء جدول مكونات جديد (BOM)' : 'Nouvelle Nomenclature Produit'}
@@ -1388,7 +1388,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
               type="button"
               aria-label={isAr ? 'إغلاق' : 'Fermer'}
               onClick={() => setIsModalOpen(false)}
-              className="p-2 rounded-full text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 rounded-full text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={18} />
             </button>

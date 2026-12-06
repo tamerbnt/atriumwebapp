@@ -79,38 +79,38 @@ export const PriceRevisionModal: React.FC<PriceRevisionModalProps> = ({ isOpen, 
 	return (
 <KineticModalShell isOpen={isOpen && Boolean(rawProject)} onClose={onClose} isPrintModal={true} maxWidthClass="max-w-2xl print:max-w-none" zIndexClass="z-[9990]" scrimClassName="bg-black/60 print:bg-white print:p-0 print:static print:z-auto">
 {project && (
-<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible">
+<div data-sq="panel" data-sq-border="solid" className="printable-document print-format-a4 bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 w-full space-y-5 max-h-[90vh] overflow-y-auto print:max-h-none print:overflow-visible">
 <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
 <div className="flex items-center gap-2">
-<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} /></div>
+<div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"><Calculator size={20} /></div>
 <div>
-<h2 className="t-card font-semibold text-black dark:text-white">
+<h2 className="t-card font-semibold text-[var(--ink)]">
 {isAr ? "حاسبة مراجعة الأسعار التعاقدية (CCAG المادة 54)" : "Calculateur de Révision des Prix (CCAG Art. 54)"}
 </h2>
 </div>
 </div>
-<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
+<button type="button" aria-label={isAr ? "إغلاق" : "Fermer"} onClick={onClose} className="print:hidden text-[var(--muted)] hover:text-[var(--ink)] p-2 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"><X size={18} /></button>
 </div>
-<div data-sq="card" data-sq-border="solid" className="p-4 bg-neutral-50 dark:bg-[#22201E] space-y-1">
-<div className="flex items-center gap-2 t-small font-semibold text-black dark:text-white">
-<Info size={14} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+<div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] space-y-1">
+<div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
+<Info size={14} className="text-[var(--brand-text)]" />
 <span>Formule Paramétrique Réglementaire Algérienne</span>
 </div>
-<p className="t-cap text-black/55 dark:text-white/55 tabular-nums">P = P0 × [a + b × (S / S0) + c × (M / M0)]</p>
-<p className="t-cap text-black/55 dark:text-white/55">
+<p className="t-cap text-[var(--muted)] tabular-nums">P = P0 × [a + b × (S / S0) + c × (M / M0)]</p>
+<p className="t-cap text-[var(--muted)]">
 Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du Ministère des Travaux Publics.
 </p>
 </div>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3">
-<span className="t-small font-semibold text-black dark:text-white block">Main d'Œuvre & Salaires (S)</span>
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
+<span className="t-small font-semibold text-[var(--ink)] block">Main d'Œuvre & Salaires (S)</span>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 <LabelInput field="baseLaborS0" width="100%" height={40} corner={12} label="Indice Base S0" type="number" value={baseLaborS0} onChange={setBaseLaborS0} />
 <LabelInput field="currentLaborS" width="100%" height={40} corner={12} label="Indice Actuel S" type="number" value={currentLaborS} onChange={setCurrentLaborS} />
 </div>
-<div className="flex justify-between items-center t-cap text-black/55 dark:text-white/55 pt-1">
+<div className="flex justify-between items-center t-cap text-[var(--muted)] pt-1">
 <span>Ratio S / S0:</span>
-<span className="tabular-nums font-semibold text-black dark:text-white">
+<span className="tabular-nums font-semibold text-[var(--ink)]">
 {calculation.laborRatio}
 {" (+"}
 {Math.round((calculation.laborRatio - 1) * 100)}
@@ -118,15 +118,15 @@ Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du
 </span>
 </div>
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-3">
-<span className="t-small font-semibold text-black dark:text-white block">Matériaux & Carburant (M)</span>
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-3">
+<span className="t-small font-semibold text-[var(--ink)] block">Matériaux & Carburant (M)</span>
 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 <LabelInput field="baseMaterialM0" width="100%" height={40} corner={12} label="Indice Base M0" type="number" value={baseMaterialM0} onChange={setBaseMaterialM0} />
 <LabelInput field="currentMaterialM" width="100%" height={40} corner={12} label="Indice Actuel M" type="number" value={currentMaterialM} onChange={setCurrentMaterialM} />
 </div>
-<div className="flex justify-between items-center t-cap text-black/55 dark:text-white/55 pt-1">
+<div className="flex justify-between items-center t-cap text-[var(--muted)] pt-1">
 <span>Ratio M / M0:</span>
-<span className="tabular-nums font-semibold text-black dark:text-white">
+<span className="tabular-nums font-semibold text-[var(--ink)]">
 {calculation.materialRatio}
 {" (+"}
 {Math.round((calculation.materialRatio - 1) * 100)}
@@ -135,10 +135,10 @@ Indices officiels de l’Office National des Statistiques (ONS) et mercuriale du
 </div>
 </div>
 </div>
-<div data-sq="card" data-sq-border="none" className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
+<div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--panel)] space-y-2">
 <div className="flex justify-between items-center t-cap">
-<span className="font-semibold text-black dark:text-white">Pondération Contractuelle du Marché</span>
-<span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+<span className="font-semibold text-[var(--ink)]">Pondération Contractuelle du Marché</span>
+<span className="t-cap text-[var(--muted)] tabular-nums">
 {"Total = "}
 {(parseFloat(coeffA) + parseFloat(coeffB) + parseFloat(coeffC)).toFixed(2)}
 </span>

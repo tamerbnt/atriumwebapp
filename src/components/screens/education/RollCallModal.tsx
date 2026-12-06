@@ -191,24 +191,24 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden"
+        className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[90vh] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[#F3EDE7] dark:bg-[#22201E]">
-          <h2 className="t-card font-semibold text-black dark:text-white">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--pod)]">
+          <h2 className="t-card font-semibold text-[var(--ink)]">
             {t('edu_roll_call_title')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Filters & Tally */}
-        <div className="px-6 py-3 border-b border-[var(--atr-divider)] bg-white dark:bg-[#22201E] flex flex-wrap items-center justify-between gap-3 t-cap">
+        <div className="px-6 py-3 border-b border-[var(--atr-divider)] bg-[var(--card)] flex flex-wrap items-center justify-between gap-3 t-cap">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 min-w-[260px]">
             <LabelSelect
               field="Cohort"
@@ -254,7 +254,7 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="text-black/70 dark:text-white/75">
+            <span className="text-[var(--atr-ink-2)]">
               {t('edu_present_tally', {
                 present: String(presentCount),
                 total: String(totalCount),
@@ -283,21 +283,21 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
                   key={student.id}
                   data-sq="card"
                   data-sq-border="solid"
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-white dark:bg-[#22201E] hover:[--sq-stroke:rgba(212,82,47,0.45)] transition-all"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 bg-[var(--card)] hover:[--sq-stroke:rgba(212,82,47,0.45)] transition-all"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       data-sq="ctl-sm"
                       data-sq-border="solid"
-                      className="w-8 h-8 bg-neutral-100 dark:bg-[#2B2825] text-black dark:text-white flex items-center justify-center font-semibold t-small shrink-0"
+                      className="w-8 h-8 bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center font-semibold t-small shrink-0"
                     >
                       {student.fullName.charAt(0)}
                     </div>
                     <div className="min-w-0">
-                      <div className="font-semibold text-black dark:text-white truncate">
+                      <div className="font-semibold text-[var(--ink)] truncate">
                         {student.fullName}
                       </div>
-                      <div className="t-cap text-black/55 dark:text-white/55 truncate">
+                      <div className="t-cap text-[var(--muted)] truncate">
                         {student.guardianName
                           ? t('edu_guardian_prefix', { name: student.guardianName })
                           : student.phone}
@@ -320,14 +320,14 @@ export const RollCallModal: React.FC<RollCallModalProps> = ({
             })}
 
             {studentsInCohort.length === 0 && (
-              <div className="py-12 text-center text-black/55 dark:text-white/55 italic">
+              <div className="py-12 text-center text-[var(--muted)] italic">
                 {t('edu_no_students_enrolled')}
               </div>
             )}
           </div>
 
           {/* Action Footer */}
-          <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5 bg-white dark:bg-[#262422]">
+          <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-end gap-2.5 bg-[var(--atr-pop)]">
             <Button
               tone="soft"
               size={40}

@@ -228,13 +228,13 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
       scrimClassName="bg-black/50"
       ariaLabel={language === 'ar' ? 'فحص واستشارة جديدة' : 'Nouvelle Consultation & Triage'}
     >
-      <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto">
+      <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-5 max-h-[90vh] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
             <div className="flex items-center gap-2">
-              <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold">
+              <div data-sq="ctl-sm" data-sq-border="none" className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold">
                 <Stethoscope size={16} />
               </div>
-              <h3 className="font-semibold t-label text-black dark:text-white">
+              <h3 className="font-semibold t-label text-[var(--ink)]">
                 {language === 'ar' ? 'فحص واستشارة جديدة' : 'Nouvelle Consultation & Triage'}
               </h3>
             </div>
@@ -242,7 +242,7 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
               type="button"
               aria-label={language === 'ar' ? 'إغلاق' : 'Fermer'}
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -317,8 +317,8 @@ export const MedicalConsultationModal: React.FC<MedicalConsultationModalProps> =
             </div>
 
             {/* Urgency Level Triage */}
-            <div data-sq="card" data-sq-border="none" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[#F5F1EC] dark:bg-[#22201E]">
-              <span className="t-small font-semibold text-black dark:text-white">
+            <div data-sq="card" data-sq-border="none" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[var(--panel)]">
+              <span className="t-small font-semibold text-[var(--ink)]">
                 {language === 'ar' ? 'درجة الإلحاح / الفرز' : 'Priorité Triage'}
               </span>
               <LiveSegmentedControl

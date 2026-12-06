@@ -266,10 +266,10 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
       scrimClassName="bg-black/60"
       ariaLabel="Bon de Visite Numérique Certifié"
     >
-      <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-black dark:text-white">
+      <div data-sq="panel" data-sq-border="solid" className="printable-document relative w-full max-h-[92vh] overflow-y-auto print:max-h-none print:overflow-visible bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 md:p-8 text-[var(--ink)]">
         <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] mb-5">
           <div className="flex items-center gap-3">
-            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#d4522f]/15 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold"><Shield className="w-5 h-5" /></div>
+            <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold"><Shield className="w-5 h-5" /></div>
             <div>
               <h2 className="t-dialog font-semibold">{isAr ? 'وصل زيارة رقمي موثق' : isEn ? 'Certified Digital Viewing Slip' : 'Bon de Visite Numérique Certifié'}</h2>
             </div>
@@ -311,22 +311,22 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             >
               {isAr ? 'طباعة' : isEn ? 'Print' : 'Imprimer'}
             </AtriumButton>
-            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-black/70 dark:text-white/75 hover:text-black dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
+            <button type="button" onClick={onClose} aria-label="Fermer" data-sq="ctl-sm" data-sq-border="none" className="p-2 text-[var(--atr-ink-2)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"><X className="w-5 h-5" /></button>
           </div>
         </div>
-        <div data-sq="card" data-sq-border="none" className="p-4 bg-[#F3EDE7] dark:bg-[#22201E] mb-5 space-y-3">
+        <div data-sq="card" data-sq-border="none" className="p-4 bg-[var(--pod)] mb-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="t-small text-black/70 dark:text-white/75 font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
-              <div className="t-label font-semibold text-black dark:text-white truncate max-w-md">{activeProp?.title}</div>
-              <div className="t-cap text-black/70 dark:text-white/75">
+              <div className="t-small text-[var(--atr-ink-2)] font-semibold">{isAr ? 'العقار المزار' : isEn ? 'Visited Property' : 'Bien Visité'}</div>
+              <div className="t-label font-semibold text-[var(--ink)] truncate max-w-md">{activeProp?.title}</div>
+              <div className="t-cap text-[var(--atr-ink-2)]">
                 {activeProp?.address} ({activeProp?.cityWilaya})
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <div className="text-right">
-                <div className="t-cap text-black/70 dark:text-white/75">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
-                <div className="t-label font-semibold tabular-nums text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                <div className="t-cap text-[var(--atr-ink-2)]">{isAr ? 'السعر المعلن' : isEn ? 'Asking Price' : 'Prix Annoncé'}</div>
+                <div className="t-label font-semibold tabular-nums text-[var(--brand-text)]">
                   {(activeProp?.priceDzd || 0).toLocaleString()} DZD
                 </div>
               </div>
@@ -354,13 +354,13 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
             <LabelInput label={isAr ? 'رقم الهاتف' : isEn ? 'Mobile Phone' : 'Téléphone Portable'} value={clientPhone} onChange={setClientPhone} placeholder="Ex: 0550 49 11 22" required />
             <LabelInput label={isAr ? 'رقم بطاقة التعريف الوطنية' : isEn ? 'National ID (CNI)' : 'N° CNI (18 Chiffres)'} value={clientNationalId} onChange={setClientNationalId} placeholder="Ex: 109823487192837461" required />
           </div>
-          <div data-sq="card" data-sq-border="none" className="p-3 bg-[#FDF4F0] dark:bg-[#2B2825] flex items-center justify-between gap-3">
+          <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--atr-hl)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+              <MapPin className="w-4 h-4 text-[var(--brand-text)] shrink-0" />
               <div className="t-cap">
-                <span className="font-semibold text-black dark:text-white">{isAr ? 'تحديد الموقع GPS:' : isEn ? 'Visit Geolocation:' : "Géolocalisation d'Intervention:"}</span>{' '}
+                <span className="font-semibold text-[var(--ink)]">{isAr ? 'تحديد الموقع GPS:' : isEn ? 'Visit Geolocation:' : "Géolocalisation d'Intervention:"}</span>{' '}
                 {isGpsLoading ? (
-                  <span className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] animate-pulse">
+                  <span className="text-[var(--brand-text)] animate-pulse">
                     {isAr ? 'جاري التقاط إشارة GPS...' : isEn ? 'Acquiring GPS signal...' : 'Recherche signal satellite GPS...'}
                   </span>
                 ) : gpsStatus === 'captured' ? (
@@ -372,19 +372,19 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
                 )}
               </div>
             </div>
-            <button type="button" onClick={handleCaptureGps} className="t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] hover:underline font-semibold cursor-pointer shrink-0">
+            <button type="button" onClick={handleCaptureGps} className="t-small text-[var(--brand-text)] hover:underline font-semibold cursor-pointer shrink-0">
               {isAr ? 'تحديث GPS' : isEn ? 'Refresh GPS' : 'Actualiser GPS'}
             </button>
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between t-cap">
-              <span className="font-semibold text-black dark:text-white">{isAr ? 'التوقيع الإلكتروني للزائر' : isEn ? 'Visitor Touch Signature' : "Signature Tactile de l'Acquéreur (Sur l'écran)"}</span>
-              <button type="button" onClick={clearSignature} className="flex items-center gap-1 text-black/70 dark:text-white/75 hover:text-[var(--brand-text,#BF431F)] dark:hover:text-[var(--brand-on-dark,#FF8F63)] transition-colors cursor-pointer">
+              <span className="font-semibold text-[var(--ink)]">{isAr ? 'التوقيع الإلكتروني للزائر' : isEn ? 'Visitor Touch Signature' : "Signature Tactile de l'Acquéreur (Sur l'écran)"}</span>
+              <button type="button" onClick={clearSignature} className="flex items-center gap-1 text-[var(--atr-ink-2)] hover:text-[var(--brand-text)] transition-colors cursor-pointer">
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{isAr ? 'مسح' : isEn ? 'Clear' : 'Effacer'}</span>
               </button>
             </div>
-            <div data-sq="card" data-sq-border="dashed" data-sq-stroke-w="2" className="relative bg-white dark:bg-[#22201E] overflow-hidden">
+            <div data-sq="card" data-sq-border="dashed" data-sq-stroke-w="2" className="relative bg-[var(--card)] overflow-hidden">
               <canvas
                 ref={canvasRef}
                 data-testid="bon-de-visite-signature-canvas"
@@ -400,12 +400,12 @@ export const BonDeVisiteModal: React.FC<BonDeVisiteModalProps> = ({ isOpen, onCl
                 onTouchEnd={stopDrawing}
               />
               {!hasSignature && (
-                <div className="absolute inset-0 pointer-events-none flex items-center justify-center t-cap text-black/55 dark:text-white/55">
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center t-cap text-[var(--muted)]">
                   {isAr ? 'وقّع بالأصبع أو القلم هنا' : isEn ? 'Sign with mouse, finger, or stylus here' : 'Signez avec le doigt ou le stylet ici'}
                 </div>
               )}
             </div>
-            <p className="t-cap text-black/70 dark:text-white/75 leading-relaxed">
+            <p className="t-cap text-[var(--atr-ink-2)] leading-relaxed">
               * En signant, le client reconnaît avoir visité le bien par l&apos;entremise de l&apos;agence et s&apos;interdit de traiter directement avec le vendeur pendant 12 mois.
             </p>
           </div>

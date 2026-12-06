@@ -385,7 +385,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         width: '1.4*',
         sortable: true,
         renderCell: (o) => (
-          <span className="tabular-nums font-semibold t-small bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] px-2 py-1 rounded-[var(--r-check,6px)]">
+          <span className="tabular-nums font-semibold t-small bg-[var(--pri)]/10 text-[var(--brand-text)] px-2 py-1 rounded-[var(--r-check,6px)]">
             {o.orderNumber}
           </span>
         ),
@@ -398,8 +398,8 @@ export const ManufacturingQcView: React.FC<any> = () => {
           const fg = fgByOrderId.get(o.id);
           return (
             <div className="min-w-0">
-              <span className="font-semibold t-small text-black dark:text-white block truncate">{o.productName}</span>
-              <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+              <span className="font-semibold t-small text-[var(--ink)] block truncate">{o.productName}</span>
+              <span className="t-cap text-[var(--muted)] tabular-nums">
                 Lot: {o.batchLotNumber || 'LOT-2026-STD'}
                 {fg ? ` · ${fg.lotNumber} (${fg.releaseStatus})` : ''}
               </span>
@@ -415,8 +415,8 @@ export const ManufacturingQcView: React.FC<any> = () => {
         renderCell: (o) => {
           const b = resolveRecordBranch(o, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -428,7 +428,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         width: '1.1*',
         sortable: true,
         renderCell: (o) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {o.actualQuantityProduced || o.targetQuantity} pcs
           </span>
         ),
@@ -440,7 +440,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
         sortable: true,
         renderCell: (o) => {
           const qty = o.actualQuantityProduced || o.targetQuantity || 1;
-          return <span className="tabular-nums t-small font-semibold text-black/70 dark:text-white/75">{formatMoney(Math.round(o.totalCostDzd / qty), language)}</span>;
+          return <span className="tabular-nums t-small font-semibold text-[var(--atr-ink-2)]">{formatMoney(Math.round(o.totalCostDzd / qty), language)}</span>;
         },
       },
       {
@@ -730,7 +730,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {
               id: 'scrap',
               label: isAr ? 'تسجيل تالف' : 'Rebut',
-              icon: <AlertCircle className="w-3.5 h-3.5 text-[#c0283d]" />,
+              icon: <AlertCircle className="w-3.5 h-3.5 text-[var(--atr-danger)]" />,
               onClick: () => openScrapModal(o),
             },
           ]}
@@ -763,7 +763,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             return (
               <div className="flex flex-col justify-between w-full space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="tabular-nums font-semibold t-small bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] px-2 py-1 rounded-[var(--r-check,6px)]">
+                  <span className="tabular-nums font-semibold t-small bg-[var(--pri)]/10 text-[var(--brand-text)] px-2 py-1 rounded-[var(--r-check,6px)]">
                     {o.orderNumber}
                   </span>
                   <span className="t-small font-semibold px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
@@ -771,15 +771,15 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   </span>
                 </div>
                 <div>
-                  <h4 className="font-semibold t-small text-black dark:text-white line-clamp-2">{o.productName}</h4>
-                  <p className="t-cap text-black/55 dark:text-white/55 tabular-nums mt-0.5">
+                  <h4 className="font-semibold t-small text-[var(--ink)] line-clamp-2">{o.productName}</h4>
+                  <p className="t-cap text-[var(--muted)] tabular-nums mt-0.5">
                     Lot: {o.batchLotNumber || 'LOT-2026-STD'} · {qty} pcs
                   </p>
                 </div>
                 <div className="pt-2 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap">
                   <div>
-                    <span className="t-cap text-black/55 dark:text-white/55 block">Coût Unitaire</span>
-                    <span className="tabular-nums font-semibold text-black/70 dark:text-white/75">{formatMoney(unitCost, language)}</span>
+                    <span className="t-cap text-[var(--muted)] block">Coût Unitaire</span>
+                    <span className="tabular-nums font-semibold text-[var(--atr-ink-2)]">{formatMoney(unitCost, language)}</span>
                   </div>
                   <span className="text-emerald-600 font-semibold t-small">
                     {o.status === 'Completed' ? 'Libéré ✓' : 'En contrôle'}
@@ -867,7 +867,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
             {tab === 'cq' && (
               <div className="space-y-4">
                 <div className="sq-elev-card">
-                  <div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[#191716] text-white space-y-2">
+                  <div data-sq="card" data-sq-border="none" data-surface="dark" className="p-4 bg-[var(--hero)] text-[var(--hero-t)] space-y-2">
                     <div className="flex items-center justify-between text-white/80 t-cap">
                       <span>Statut Libération du Lot</span>
                       <span className="bg-[#3D2817] text-[#FB923C] t-small font-semibold px-2 py-1 rounded-full">ISO 9001</span>
@@ -880,27 +880,27 @@ export const ManufacturingQcView: React.FC<any> = () => {
                     </p>
                   </div>
                 </div>
-                <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
-                  <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+                <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
+                  <span className="t-small text-[var(--muted)] font-semibold block">
                     Spécifications de Fabrication
                   </span>
                   <div className="flex items-center justify-between">
-                    <span className="text-black/55 dark:text-white/55">Désignation:</span>
-                    <span className="font-semibold text-black dark:text-white">{ord.productName}</span>
+                    <span className="text-[var(--muted)]">Désignation:</span>
+                    <span className="font-semibold text-[var(--ink)]">{ord.productName}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-black/55 dark:text-white/55">Taille du Lot:</span>
-                    <span className="tabular-nums font-semibold text-black dark:text-white">
+                    <span className="text-[var(--muted)]">Taille du Lot:</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink)]">
                       {ord.actualQuantityProduced || ord.targetQuantity} unités
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-black/55 dark:text-white/55">Inspecteur Responsable:</span>
-                    <span className="font-medium text-black dark:text-white">Ing. Sami Mansour (CQ)</span>
+                    <span className="text-[var(--muted)]">Inspecteur Responsable:</span>
+                    <span className="font-medium text-[var(--ink)]">Ing. Sami Mansour (CQ)</span>
                   </div>
                   {fgByOrderId.get(ord.id) && (
                     <div className="flex items-center justify-between pt-1 border-t border-[var(--atr-divider)]">
-                      <span className="text-black/55 dark:text-white/55">Lot Produit Fini (PFG):</span>
+                      <span className="text-[var(--muted)]">Lot Produit Fini (PFG):</span>
                       <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                         {fgByOrderId.get(ord.id)?.lotNumber} · {fgByOrderId.get(ord.id)?.releaseStatus}
                       </span>
@@ -911,20 +911,20 @@ export const ManufacturingQcView: React.FC<any> = () => {
             )}
 
             {tab === 'metrologie' && (
-              <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
-                <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+              <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
+                <span className="t-small text-[var(--muted)] font-semibold block">
                   Rapport Dimensionnel & Tolérances
                 </span>
                 <div className="space-y-2">
-                  <div data-sq="ctl" data-sq-border="none" className="flex justify-between p-2 bg-white dark:bg-[#191716]">
+                  <div data-sq="ctl" data-sq-border="none" className="flex justify-between p-2 bg-[var(--card)]">
                     <span>Cote Critique Longueur (±0.5mm):</span>
                     <span className="tabular-nums font-semibold text-emerald-600">+0.12mm (OK)</span>
                   </div>
-                  <div data-sq="ctl" data-sq-border="none" className="flex justify-between p-2 bg-white dark:bg-[#191716]">
+                  <div data-sq="ctl" data-sq-border="none" className="flex justify-between p-2 bg-[var(--card)]">
                     <span>Épaisseur & Planéité (±0.2mm):</span>
                     <span className="tabular-nums font-semibold text-emerald-600">-0.05mm (OK)</span>
                   </div>
-                  <div data-sq="ctl" data-sq-border="none" className="flex justify-between p-2 bg-white dark:bg-[#191716]">
+                  <div data-sq="ctl" data-sq-border="none" className="flex justify-between p-2 bg-[var(--card)]">
                     <span>Adhérence Finition / Revêtement:</span>
                     <span className="tabular-nums font-semibold text-emerald-600">Grade 5B (Parfait)</span>
                   </div>
@@ -933,25 +933,25 @@ export const ManufacturingQcView: React.FC<any> = () => {
             )}
 
             {tab === 'couts' && (
-              <div data-sq="card" data-sq-border="none" className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2">
-                <span className="t-small text-black/55 dark:text-white/55 font-semibold block">
+              <div data-sq="card" data-sq-border="none" className="p-3 bg-[var(--panel)] space-y-2">
+                <span className="t-small text-[var(--muted)] font-semibold block">
                   Décomposition Coût de Revient
                 </span>
                 <div className="flex items-center justify-between">
-                  <span className="text-black/55 dark:text-white/55">Matières Premières:</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">Matières Premières:</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {formatMoney(ord.totalMaterialCostDzd, language)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-black/55 dark:text-white/55">Main d'Œuvre Directe:</span>
-                  <span className="tabular-nums font-semibold text-black dark:text-white">
+                  <span className="text-[var(--muted)]">Main d'Œuvre Directe:</span>
+                  <span className="tabular-nums font-semibold text-[var(--ink)]">
                     {formatMoney(ord.totalLaborCostDzd, language)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-[var(--atr-divider)]">
-                  <span className="font-semibold text-black dark:text-white">Coût Total Lot:</span>
-                  <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(ord.totalCostDzd, language)}</span>
+                  <span className="font-semibold text-[var(--ink)]">Coût Total Lot:</span>
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(ord.totalCostDzd, language)}</span>
                 </div>
               </div>
             )}
@@ -968,13 +968,13 @@ export const ManufacturingQcView: React.FC<any> = () => {
         scrimClassName="bg-black/60"
       >
         {retainedOrderForCertificate && (
-          <div data-sq="panel" data-sq-border="solid" className="bg-white dark:bg-[#262422] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[90vh] overflow-y-auto">
+          <div data-sq="panel" data-sq-border="solid" className="bg-[var(--atr-pop)] w-full p-6 sm:p-8 [--sq-stroke:var(--sq-stroke-pop)] space-y-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
                 <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold shrink-0">
                   <ShieldCheck size={22} />
                 </div>
-                <h3 className="font-semibold t-card text-black dark:text-white">
+                <h3 className="font-semibold t-card text-[var(--ink)]">
                   {isAr ? 'شهادة المطابقة الصناعية IANOR / ISO' : 'Certificat de Conformité & Libération Lot'}
                 </h3>
               </div>
@@ -1001,7 +1001,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   type="button"
                   aria-label={isAr ? 'إغلاق' : 'Fermer'}
                   onClick={() => setOrderForCertificate(null)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white/80 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]/80 hover:bg-[var(--hover)] cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -1053,7 +1053,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-black/55">N° de Lot de Traçabilité :</span>
-                  <span className="tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                  <span className="tabular-nums font-semibold text-[var(--brand-text)]">
                     {retainedOrderForCertificate.batchLotNumber || 'LOT-202610-0089'}
                   </span>
                 </div>
@@ -1115,16 +1115,16 @@ export const ManufacturingQcView: React.FC<any> = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] w-full p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2.5">
-                <AlertCircle size={20} className="text-[#c0283d]" />
+                <AlertCircle size={20} className="text-[var(--atr-danger)]" />
                 <div>
-                  <h3 className="font-semibold t-card text-black dark:text-white">
+                  <h3 className="font-semibold t-card text-[var(--ink)]">
                     {t('step5_mfg_scrap_ncr_title', language)}
                   </h3>
-                  <p className="t-small text-black/55 dark:text-white/55">
+                  <p className="t-small text-[var(--muted)]">
                     {retainedScrapOrder.orderNumber} · {retainedScrapOrder.productName} ({ncrRecords.length} NCR)
                   </p>
                 </div>
@@ -1133,7 +1133,7 @@ export const ManufacturingQcView: React.FC<any> = () => {
                 type="button"
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 onClick={() => setScrapModalOrder(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1160,13 +1160,13 @@ export const ManufacturingQcView: React.FC<any> = () => {
                   corner={12}
                 />
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-black/70 dark:text-white/75">
+                  <label className="block text-xs font-semibold text-[var(--atr-ink-2)]">
                     {isAr ? 'الخطورة' : isEn ? 'Severity' : 'Gravité'}
                   </label>
                   <select
                     value={scrapSeverity}
                     onChange={(e) => setScrapSeverity(e.target.value as 'Minor' | 'Major' | 'Critical')}
-                    className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#191716] border border-black/15 dark:border-white/15 text-sm text-black dark:text-white"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-black/15 dark:border-white/15 text-sm text-[var(--ink)]"
                   >
                     <option value="Minor">{isAr ? 'طفيف' : isEn ? 'Minor' : 'Mineure'}</option>
                     <option value="Major">{isAr ? 'كبير' : isEn ? 'Major' : 'Majeure'}</option>

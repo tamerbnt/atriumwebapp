@@ -68,7 +68,7 @@ export const ContractorClientsView: React.FC = () => {
       domainQuickAction={{
         id: 'chantier_sync',
         label: 'Chantiers Liés',
-        icon: <Building className="w-[18px] h-[18px] text-[#096b40]" />,
+        icon: <Building className="w-[18px] h-[18px] text-[var(--ok-fg)]" />,
         onTrigger: (client) => {
           const nameLower = client.fullName.trim().toLowerCase();
           const linked = safeProjects.filter(
@@ -137,7 +137,7 @@ export const ContractorClientsView: React.FC = () => {
                   ))}
                 </InspectorCard>
               ) : (
-                <div className="t-small text-black/55 dark:text-white/55 py-2 flex items-center gap-2">
+                <div className="t-small text-[var(--muted)] py-2 flex items-center gap-2">
                   <FileCheck className="w-4 h-4" />
                   Aucun chantier rattaché à ce partenaire.
                 </div>

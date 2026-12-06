@@ -71,16 +71,16 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full overflow-hidden flex flex-col max-h-[90vh] print:max-h-none print:shadow-none"
         >
         {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[#FBF8F5] dark:bg-[#22201E] print:hidden">
+        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between bg-[var(--panel)] print:hidden">
           <div className="flex items-center gap-3">
-            <div data-sq="ctl-sm" className="w-8 h-8 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small">
+            <div data-sq="ctl-sm" className="w-8 h-8 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small">
               SFP01
             </div>
             <div>
-              <h3 className="font-semibold text-black dark:text-white t-label">
+              <h3 className="font-semibold text-[var(--ink)] t-label">
                 {t('pm_ccp_modal_title')}
               </h3>
             </div>
@@ -143,7 +143,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
             <button
               onClick={onClose}
               data-sq="ctl-sm"
-              className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+              className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -151,7 +151,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         </div>
 
         {/* Official Postal Slip Document Canvas */}
-        <div className="p-6 overflow-y-auto bg-[#F3EDE7]/70 dark:bg-[#131211] flex justify-center print:p-0 print:bg-white">
+        <div className="p-6 overflow-y-auto bg-[var(--pod)] flex justify-center print:p-0 print:bg-white">
           <div className="printable-document print-format-a4 sq-elev-card w-full max-w-2xl print:shadow-none">
             <div
               data-sq="card"
@@ -315,7 +315,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-black/55 dark:text-white/55 bg-[#FBF8F5] dark:bg-[#22201E] print:hidden">
+        <div className="px-6 py-3 border-t border-[var(--atr-divider)] flex items-center justify-between t-cap text-[var(--muted)] bg-[var(--panel)] print:hidden">
           <div className="flex items-center gap-2">
             <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
             <span>{t('pm_ccp_compliance_footer')}</span>
@@ -323,7 +323,7 @@ export const CcpSlipModal: React.FC<CcpSlipModalProps> = ({
           <button
             onClick={onClose}
             data-sq="ctl-sm"
-            className="px-4 py-2 t-small font-medium text-black/70 hover:text-black dark:text-white/75 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="px-4 py-2 t-small font-medium text-black/70 hover:text-[var(--ink)]/75 dark:hover:text-white hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             {t('common_close')}
           </button>

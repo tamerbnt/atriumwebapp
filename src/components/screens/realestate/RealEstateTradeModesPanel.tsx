@@ -349,11 +349,11 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
       <div className="space-y-5">
         <div className="space-y-3">
           <div>
-            <h2 className="t-pod font-semibold text-black dark:text-white flex items-center gap-2">
-              <Users size={18} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+            <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
+              <Users size={18} className="text-[var(--brand-text)]" />
               <span>{L('Specialized Real Estate Trade Modes', 'Modes Métiers Spécialisés', 'أنماط النشاط العقاري المتخصصة')}</span>
             </h2>
-            <p className="t-cap text-black/55 dark:text-white/60 mt-0.5">
+            <p className="t-cap text-[var(--muted)] mt-0.5">
               {L('Syndic tantièmes & AG quorum, VEFA 100% milestones, student beds, and overlap-safe vacation stays.', 'Tantièmes & AG Syndic, paliers VEFA 100%, lits étudiants et calendriers saisonniers anti-doublon.', 'السانديك، مراحل الترقية العقارية، الأسرة الطلابية والإيجار الموسمي.')}
             </p>
           </div>
@@ -378,8 +378,8 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
         >
         {displayTab === 'syndic' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <form onSubmit={handleCreateSyndicCall} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
-              <h3 className="t-label font-semibold text-black dark:text-white">{L('Issue Tantièmes Fund Call', 'Appel de Fonds par Tantièmes', 'إصدار استدعاء أموال')}</h3>
+            <form onSubmit={handleCreateSyndicCall} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
+              <h3 className="t-label font-semibold text-[var(--ink)]">{L('Issue Tantièmes Fund Call', 'Appel de Fonds par Tantièmes', 'إصدار استدعاء أموال')}</h3>
               <div className="grid grid-cols-3 gap-2">
                 <LabelInput label={L('Building', 'Immeuble', 'العمارة')} value={bldgName} onChange={setBldgName} placeholder="Résidence Jasmins" />
                 <LabelInput type="number" label={L('Total Tantièmes', 'Tantièmes', 'الأسهم')} value={bldgTotalTantiemes} onChange={setBldgTotalTantiemes} />
@@ -389,20 +389,20 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
                 {L('Generate Exact Centimes Allocation', 'Émettre Appel de Fonds', 'توزيع الميزانية')}
               </AtriumButton>
               {syndicFundCalls.slice(0, 2).map((c) => (
-                <div key={c.id} className="p-2.5 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)] tabular-nums">
+                <div key={c.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums">
                   <div className="flex justify-between font-semibold">
                     <span>{c.callNumber} · {c.buildingName}</span>
                     <span>{formatMoney(c.totalBudgetDzd, language)}</span>
                   </div>
-                  <div className="text-[11px] text-black/60 dark:text-white/60 mt-1">
+                  <div className="text-[11px] text-[var(--muted)] mt-1">
                     {c.allocations.map((a) => `${a.lotNumber}: ${formatMoney(a.amountDzd, language)}`).join(' · ')}
                   </div>
                 </div>
               ))}
             </form>
 
-            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
-              <h3 className="t-label font-semibold text-black dark:text-white">{L('AGO / AGE Quorum Check', 'Quorum Assemblée Générale', 'نصاب الجمعية العامة')}</h3>
+            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
+              <h3 className="t-label font-semibold text-[var(--ink)]">{L('AGO / AGE Quorum Check', 'Quorum Assemblée Générale', 'نصاب الجمعية العامة')}</h3>
               <div className="grid grid-cols-3 gap-2">
                 <LabelSelect
                   label={L('Type', 'Type AG', 'النوع')}
@@ -420,7 +420,7 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
                 {L('Validate & Record Assembly', 'Calculer Quorum & Enregistrer', 'التحقق من النصاب')}
               </AtriumButton>
               {syndicAssemblies.slice(0, 2).map((a) => (
-                <div key={a.id} className="p-2.5 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)] flex justify-between items-center tabular-nums">
+                <div key={a.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] flex justify-between items-center tabular-nums">
                   <span>{a.title} ({a.buildingName})</span>
                   <span className={a.quorumReached ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-amber-700 dark:text-amber-400 font-semibold'}>
                     {a.quorumPercent}% · {a.status}
@@ -432,8 +432,8 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
         )}
 
         {displayTab === 'vefa' && (
-          <form onSubmit={handleCreateVefaLot} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
-            <h3 className="t-label font-semibold text-black dark:text-white">{L('VEFA Program Lot & 100% Milestone Guard', 'Lot VEFA & Échéancier 100% Loi 11-04', 'وحدة VEFA ومراحل الدفع')}</h3>
+          <form onSubmit={handleCreateVefaLot} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
+            <h3 className="t-label font-semibold text-[var(--ink)]">{L('VEFA Program Lot & 100% Milestone Guard', 'Lot VEFA & Échéancier 100% Loi 11-04', 'وحدة VEFA ومراحل الدفع')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <LabelInput label={L('Program', 'Programme', 'المشروع')} value={progName} onChange={setProgName} placeholder="Résidence Horizon" />
               <LabelInput label={L('Lot Code', 'Code Lot', 'رمز الوحدة')} value={lotCode} onChange={setLotCode} />
@@ -446,12 +446,12 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
             {devLots.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2">
                 {devLots.slice(0, 4).map((lot) => (
-                  <div key={lot.id} className="p-3 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)] tabular-nums">
+                  <div key={lot.id} className="p-3 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums">
                     <div className="flex justify-between font-semibold">
                       <span>{lot.lotCode} · {lot.programName}</span>
                       <span>{formatMoney(lot.priceDzd, language)}</span>
                     </div>
-                    <div className="text-[11px] text-black/60 dark:text-white/60 mt-1">
+                    <div className="text-[11px] text-[var(--muted)] mt-1">
                       {lot.milestones.map((m) => `${m.label}: ${(m.percentBps / 100).toFixed(0)}%`).join(' · ')}
                     </div>
                   </div>
@@ -462,8 +462,8 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
         )}
 
         {displayTab === 'student' && (
-          <form onSubmit={handleSaveBed} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
-            <h3 className="t-label font-semibold text-black dark:text-white">{L('Student Housing Bed & Semester Deposit', 'Lit Résidence Étudiante & Caution Semestrielle', 'أسرة الإقامة الطلابية')}</h3>
+          <form onSubmit={handleSaveBed} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
+            <h3 className="t-label font-semibold text-[var(--ink)]">{L('Student Housing Bed & Semester Deposit', 'Lit Résidence Étudiante & Caution Semestrielle', 'أسرة الإقامة الطلابية')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <LabelInput label={L('Residence', 'Résidence', 'الإقامة')} value={resName} onChange={setResName} />
               <LabelInput label={L('Bed Code', 'Code Lit', 'رمز السرير')} value={bedCode} onChange={setBedCode} />
@@ -482,9 +482,9 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
             {studentBeds.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1">
                 {studentBeds.map((b) => (
-                  <div key={b.id} className="p-2.5 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)] tabular-nums">
+                  <div key={b.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums">
                     <div className="font-semibold">{b.bedCode} · {b.status}</div>
-                    <div className="text-black/60 dark:text-white/60">{b.studentName || L('Vacant', 'Libre', 'شاغر')} · {formatMoney(b.monthlyRateDzd, language)}</div>
+                    <div className="text-[var(--muted)]">{b.studentName || L('Vacant', 'Libre', 'شاغر')} · {formatMoney(b.monthlyRateDzd, language)}</div>
                   </div>
                 ))}
               </div>
@@ -493,8 +493,8 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
         )}
 
         {displayTab === 'vacation' && (
-          <form onSubmit={handleSaveVacation} data-sq="card" data-sq-border="solid" className="p-4 bg-[#FAF7F4] dark:bg-[#22201E] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
-            <h3 className="t-label font-semibold text-black dark:text-white">{L('Vacation Rental Booking (Overlap Guarded)', 'Réservation Saisonnière (Contrôle Chevauchement)', 'الحجز الموسمي (منع التداخل)')}</h3>
+          <form onSubmit={handleSaveVacation} data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--panel)] [--sq-stroke:var(--sq-stroke-card)] space-y-3 t-cap">
+            <h3 className="t-label font-semibold text-[var(--ink)]">{L('Vacation Rental Booking (Overlap Guarded)', 'Réservation Saisonnière (Contrôle Chevauchement)', 'الحجز الموسمي (منع التداخل)')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <LabelSelect
                 label={L('Unit *', 'Bien *', 'الوحدة *')}
@@ -516,10 +516,10 @@ export const RealEstateTradeModesPanel: React.FC<RealEstateTradeModesPanelProps>
             {vacationStays.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
                 {vacationStays.map((s) => (
-                  <div key={s.id} className="p-2.5 rounded bg-white dark:bg-[#191716] border border-[var(--atr-divider)] tabular-nums flex justify-between">
+                  <div key={s.id} className="p-2.5 rounded bg-[var(--card)] border border-[var(--atr-divider)] tabular-nums flex justify-between">
                     <div>
                       <span className="font-semibold block">{s.stayCode} · {s.guestName}</span>
-                      <span className="text-black/60 dark:text-white/60">{s.checkInDate} → {s.checkOutDate} ({s.nightsCount}n)</span>
+                      <span className="text-[var(--muted)]">{s.checkInDate} → {s.checkOutDate} ({s.nightsCount}n)</span>
                     </div>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">{formatMoney(s.totalAmountDzd, language)}</span>
                   </div>

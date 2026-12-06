@@ -554,7 +554,7 @@ export const EducationAttendanceView: React.FC = () => {
       {
         id: 'rollcall',
         label: t('edu_btn_roll_call'),
-        icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />,
+        icon: <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-text)]" />,
         onClick: () => setIsRollCallOpen(true),
       },
       {
@@ -589,13 +589,13 @@ export const EducationAttendanceView: React.FC = () => {
             <div
               data-sq="ctl-sm"
               data-sq-border="solid"
-              className="w-8 h-8 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
+              className="w-8 h-8 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0 [--sq-stroke:rgba(212,82,47,0.22)] dark:[--sq-stroke:rgba(255,143,99,0.22)]"
             >
               {st.fullName.charAt(0)}
             </div>
             <div>
-              <div className="font-semibold text-black dark:text-white">{st.fullName}</div>
-              <div className="t-cap text-black/55 dark:text-white/55">
+              <div className="font-semibold text-[var(--ink)]">{st.fullName}</div>
+              <div className="t-cap text-[var(--muted)]">
                 {st.phone || st.email || 'No contact'}
               </div>
             </div>
@@ -610,8 +610,8 @@ export const EducationAttendanceView: React.FC = () => {
         renderCell: (st) => {
           const b = resolveRecordBranch(st, branchesById, currentBranch, language);
           return (
-            <span className="inline-flex items-center gap-2 t-small font-medium text-black/75 dark:text-white/80 truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4522f] shrink-0" />
+            <span className="inline-flex items-center gap-2 t-small font-medium text-[var(--atr-ink-2)] truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--pri)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </span>
           );
@@ -625,9 +625,9 @@ export const EducationAttendanceView: React.FC = () => {
         sortable: true,
         renderCell: (st) => (
           <div className="space-y-0.5">
-            <span className="font-medium text-black dark:text-white">{st.schoolGrade || 'Standard'}</span>
+            <span className="font-medium text-[var(--ink)]">{st.schoolGrade || 'Standard'}</span>
             {st.rfidBadgeCode && (
-              <span className="block t-cap text-black/55 dark:text-white/55 tabular-nums">
+              <span className="block t-cap text-[var(--muted)] tabular-nums">
                 {st.rfidBadgeCode}
               </span>
             )}
@@ -647,7 +647,7 @@ export const EducationAttendanceView: React.FC = () => {
           const rate = total > 0 ? Math.round((presents / total) * 100) : st.attendanceRatePercent ?? 95;
           return (
             <div className="flex items-center gap-2">
-              <div className="w-20 h-2 rounded-full bg-neutral-100 dark:bg-[#2B2825] overflow-hidden">
+              <div className="w-20 h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
                     rate >= 85 ? 'bg-emerald-500' : rate >= 70 ? 'bg-amber-500' : 'bg-rose-500'
@@ -655,7 +655,7 @@ export const EducationAttendanceView: React.FC = () => {
                   style={{ width: `${rate}%` }}
                 />
               </div>
-              <span className="font-semibold text-black dark:text-white tabular-nums t-small">{rate}%</span>
+              <span className="font-semibold text-[var(--ink)] tabular-nums t-small">{rate}%</span>
             </div>
           );
         },
@@ -690,7 +690,7 @@ export const EducationAttendanceView: React.FC = () => {
                 </span>
               ))}
               {studentRecords.length === 0 && (
-                <span className="text-black/55 dark:text-white/55 italic t-cap">{t('edu_no_sessions')}</span>
+                <span className="text-[var(--muted)] italic t-cap">{t('edu_no_sessions')}</span>
               )}
             </div>
           );
@@ -710,7 +710,7 @@ export const EducationAttendanceView: React.FC = () => {
               e.stopPropagation();
               setIsRollCallOpen(true);
             }}
-            className="px-2.5 py-2 bg-neutral-100 dark:bg-[#2B2825] hover:bg-[#d4522f] hover:text-white text-black dark:text-white t-small font-semibold transition-colors cursor-pointer"
+            className="px-2.5 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
           >
             {t('edu_btn_roll_call')}
           </button>
@@ -807,13 +807,13 @@ export const EducationAttendanceView: React.FC = () => {
         <div
           data-sq="card"
           data-sq-border="solid"
-          className="p-3 px-4 bg-[#FCEEE8] dark:bg-[#22201E] [--sq-stroke:rgba(212,82,47,0.24)] dark:[--sq-stroke:rgba(255,143,99,0.22)] flex items-center justify-between gap-3 flex-wrap animate-in slide-in-from-top-2 duration-150"
+          className="p-3 px-4 bg-[var(--atr-hl)] [--sq-stroke:var(--pri)] flex items-center justify-between gap-3 flex-wrap animate-in slide-in-from-top-2 duration-150"
         >
           <div className="flex items-center gap-2">
-            <span className="w-6 h-6 rounded-full bg-[var(--brand-fill,#C9461F)] text-white t-small font-semibold flex items-center justify-center">
+            <span className="w-6 h-6 rounded-full bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold flex items-center justify-center">
               {selectedStudentIds.size}
             </span>
-            <span className="t-small font-semibold text-black dark:text-white">
+            <span className="t-small font-semibold text-[var(--ink)]">
               {selectedStudentIds.size} {selectedStudentIds.size === 1 ? 'student' : 'students'} selected
             </span>
           </div>
@@ -854,7 +854,7 @@ export const EducationAttendanceView: React.FC = () => {
               data-sq="ctl-sm"
               data-sq-border="solid"
               onClick={() => setSelectedStudentIds(new Set<string>())}
-              className="px-3 py-2 bg-neutral-100 dark:bg-[#2B2825] text-black dark:text-white t-small font-semibold hover:bg-neutral-200 dark:hover:bg-[#332F2B] transition-colors cursor-pointer"
+              className="px-3 py-2 bg-[var(--chip)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               Deselect All
             </button>
@@ -1004,8 +1004,8 @@ export const EducationAttendanceView: React.FC = () => {
                 sortable: true,
                 renderCell: (st) => (
                   <div>
-                    <div className="font-semibold t-small text-black dark:text-white">{st.fullName}</div>
-                    <div className="t-cap text-black/55 dark:text-white/55">
+                    <div className="font-semibold t-small text-[var(--ink)]">{st.fullName}</div>
+                    <div className="t-cap text-[var(--muted)]">
                       {st.schoolGrade || 'Standard'}
                     </div>
                   </div>
@@ -1020,11 +1020,11 @@ export const EducationAttendanceView: React.FC = () => {
                     (g) => g.studentId === st.id && g.assessmentTitle === title
                   );
                   return grade ? (
-                    <span className="font-semibold t-small tabular-nums text-black dark:text-white">
+                    <span className="font-semibold t-small tabular-nums text-[var(--ink)]">
                       {grade.score} / {grade.maxScore}
                     </span>
                   ) : (
-                    <span className="t-cap text-black/55 dark:text-white/55">—</span>
+                    <span className="t-cap text-[var(--muted)]">—</span>
                   );
                 },
               })),
@@ -1049,7 +1049,7 @@ export const EducationAttendanceView: React.FC = () => {
                       {avgOnScale} / {activeScale}
                     </span>
                   ) : (
-                    <span className="text-black/55 dark:text-white/55 italic t-cap">—</span>
+                    <span className="text-[var(--muted)] italic t-cap">—</span>
                   );
                 },
               },
@@ -1071,7 +1071,7 @@ export const EducationAttendanceView: React.FC = () => {
                       }}
                       data-sq="ctl-sm"
                       data-sq-border="none"
-                      className="px-2.5 py-2 bg-neutral-100 dark:bg-[#2B2825] hover:bg-[#d4522f] hover:text-white text-black dark:text-white t-small font-semibold transition-colors cursor-pointer"
+                      className="px-2.5 py-2 bg-[var(--chip)] hover:bg-[var(--pri)] hover:text-[var(--on-pri)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
                     >
                       {t('edu_btn_record_grade')}
                     </button>
@@ -1083,7 +1083,7 @@ export const EducationAttendanceView: React.FC = () => {
                       }}
                       data-sq="ctl-sm"
                       data-sq-border="solid"
-                      className="px-2.5 py-2 bg-white dark:bg-[#22201E] text-black dark:text-white t-small font-semibold transition-colors cursor-pointer"
+                      className="px-2.5 py-2 bg-[var(--card)] text-[var(--ink)] t-small font-semibold transition-colors cursor-pointer"
                     >
                       {t('edu_btn_report_card')}
                     </button>
@@ -1174,8 +1174,8 @@ export const EducationAttendanceView: React.FC = () => {
         statusLabel={activeStudent ? localizeStatus(activeStudent.status, language) : undefined}
         statusClassName={
           activeStudent?.status === 'Active'
-            ? 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
-            : 'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]'
+            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
         }
         tabs={[
           { id: 'overview', label: isAr ? 'الملخص' : isEn ? 'Summary' : 'Synthèse' },
@@ -1323,16 +1323,16 @@ export const EducationAttendanceView: React.FC = () => {
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="relative w-full bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
+          className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] p-6 max-h-[92vh] overflow-y-auto"
         >
             <div className="flex items-center justify-between pb-4 border-b border-[var(--atr-divider)]">
-              <h2 className="t-card font-semibold text-black dark:text-white">
+              <h2 className="t-card font-semibold text-[var(--ink)]">
                 {t('edu_grade_modal_title')}
               </h2>
               <button
                 type="button"
                 onClick={() => setIsGradeModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
               >
                 <X size={16} />
               </button>

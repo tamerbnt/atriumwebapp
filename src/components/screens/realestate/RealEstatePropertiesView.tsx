@@ -523,19 +523,19 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                   src={thumb}
                   alt={p.title}
                   data-sq="tile"
-                  className="w-10 h-10 object-cover shrink-0 bg-[#FAF7F4] dark:bg-[#2B2825]"
+                  className="w-10 h-10 object-cover shrink-0 bg-[var(--chip)]"
                 />
               ) : (
-                <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[#FCEEE8] dark:bg-[#2B2825] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] font-semibold t-small flex items-center justify-center shrink-0">
+                <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] font-semibold t-small flex items-center justify-center shrink-0">
                   <Building2 size={18} />
                 </div>
               )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="t-small font-semibold text-black dark:text-white truncate">{p.title}</span>
+                  <span className="t-small font-semibold text-[var(--ink)] truncate">{p.title}</span>
                   {isPinned && <span className="t-small text-amber-500 font-semibold">📌 VIP</span>}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5 t-cap text-black/55 dark:text-white/55 tabular-nums">
+                <div className="flex items-center gap-2 mt-0.5 t-cap text-[var(--muted)] tabular-nums">
                   <span>{p.cityWilaya}</span>
                   <span>·</span>
                   <span>{p.surfaceM2} m²</span>
@@ -561,8 +561,8 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         width: '2.2*',
         renderCell: (p) => (
           <div>
-            <div className="t-small font-semibold text-black dark:text-white truncate">{p.ownerName}</div>
-            <div className="t-cap tabular-nums text-black/55 dark:text-white/55 mt-0.5">{p.ownerPhone}</div>
+            <div className="t-small font-semibold text-[var(--ink)] truncate">{p.ownerName}</div>
+            <div className="t-cap tabular-nums text-[var(--muted)] mt-0.5">{p.ownerPhone}</div>
           </div>
         ),
       },
@@ -574,8 +574,8 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         renderCell: (p) => {
           const b = resolveRecordBranch(p, branchesById, currentBranch, language);
           return (
-            <div className="t-small font-medium text-black/75 dark:text-white/75 truncate flex items-center gap-2">
-              <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+            <div className="t-small font-medium text-[var(--atr-ink-2)] truncate flex items-center gap-2">
+              <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
               <span className="truncate">{b.name}</span>
             </div>
           );
@@ -588,8 +588,8 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         sortable: true,
         renderCell: (p) => (
           <div>
-            <span className="t-small tabular-nums font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{formatMoney(p.priceDzd, language)}</span>
-            <div className="t-cap text-black/55 dark:text-white/55">
+            <span className="t-small tabular-nums font-semibold text-[var(--brand-text)]">{formatMoney(p.priceDzd, language)}</span>
+            <div className="t-cap text-[var(--muted)]">
               {p.listingType === 'Rental' ? (isAr ? '/ شهر' : '/ mois') : (isAr ? 'بيع' : 'Vente')}
             </div>
           </div>
@@ -972,8 +972,8 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
         }
         statusClassName={
           activeProperty?.status === 'Rented'
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'fiche', label: isAr ? 'بيانات العقار' : 'Fiche & Cadastre' },
@@ -1067,7 +1067,7 @@ export const RealEstatePropertiesView: React.FC<any> = () => {
                             height={30}
                             className="w-full h-7"
                           />
-                          <div className="t-cap text-black/60 dark:text-white/60 truncate">
+                          <div className="t-cap text-[var(--muted)] truncate">
                             {prop.title}
                           </div>
                         </div>

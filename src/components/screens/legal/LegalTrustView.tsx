@@ -938,7 +938,7 @@ export const LegalTrustView: React.FC<any> = () => {
       {
         id: 'release',
         label: isAr ? 'إفراج عن الوديعة' : 'Débloquer Séquestre',
-        icon: <Unlock className="w-3.5 h-3.5 text-[#096b40]" />,
+        icon: <Unlock className="w-3.5 h-3.5 text-[var(--ok-fg)]" />,
         onClick: () => handleReleaseTrustFunds(m),
       },
       {
@@ -1103,7 +1103,7 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (a) => (
-          <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{a.matterReference}</div>
+          <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{a.matterReference}</div>
         ),
       },
       {
@@ -1112,10 +1112,10 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '2.6*',
         renderCell: (a) => (
           <div className="t-cap min-w-0">
-            <span className="font-semibold text-black dark:text-white block truncate">
+            <span className="font-semibold text-[var(--ink)] block truncate">
               {a.clientName}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 truncate block">
+            <span className="t-cap text-[var(--muted)] truncate block">
               ➔ {a.beneficiaryName}
             </span>
           </div>
@@ -1127,7 +1127,7 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.7*',
         sortable: true,
         renderCell: (a) => (
-          <div className="tabular-nums t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+          <div className="tabular-nums t-small font-semibold text-[var(--brand-text)]">
             {formatMoney(a.currentBalanceDzd, language)}
           </div>
         ),
@@ -1138,8 +1138,8 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.6*',
         sortable: true,
         renderCell: (a) => (
-          <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">
               {resolveRecordBranch(a, branchesById, currentBranch, language).name}
             </span>
@@ -1422,8 +1422,8 @@ export const LegalTrustView: React.FC<any> = () => {
           statusLabel={activeEscrow?.isLocked ? 'Verrouillé' : 'Libéré'}
           statusClassName={
             activeEscrow?.isLocked
-              ? 'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]'
-              : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
           }
           tabs={[
             { id: 'double_lock', label: isAr ? 'القفل المزدوج' : 'Double-Verrou' },
@@ -1539,7 +1539,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   title={isAr ? 'الشرط الأول: الإشهار العقاري' : 'Verrou 1 : Publicité Foncière'}
                   action={
                     esc.cadastralClearanceProof?.volume ? (
-                      <span className="t-small font-semibold text-[#096b40] dark:text-[#5BE3A3] flex items-center gap-1">
+                      <span className="t-small font-semibold text-[var(--ok-fg)] dark:text-[#5BE3A3] flex items-center gap-1">
                         <CheckCircle2 size={12} />
                         {isAr ? 'تم التحقق' : 'Conforme'}
                       </span>
@@ -1563,7 +1563,7 @@ export const LegalTrustView: React.FC<any> = () => {
                     <div
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
+                      className="p-4 bg-[var(--panel)] space-y-2"
                     >
                       <div className="grid grid-cols-2 gap-2">
                         <LabelInput
@@ -1592,7 +1592,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   <div
                     data-sq="card"
                     data-sq-border="none"
-                    className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2"
+                    className="p-4 bg-[var(--panel)] space-y-2"
                   >
                     {!esc.releasePinHash && (
                       <p className="text-[11px] text-amber-700 dark:text-amber-300">
@@ -1726,7 +1726,7 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (e) => (
-          <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{e.entryNumber}</div>
+          <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{e.entryNumber}</div>
         ),
       },
       {
@@ -1734,7 +1734,7 @@ export const LegalTrustView: React.FC<any> = () => {
         header: 'Jrn',
         width: '0.8*',
         renderCell: (e) => (
-          <span className="tabular-nums t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80">
+          <span className="tabular-nums t-small font-semibold px-2 py-1 rounded-[var(--r-check,6px)] bg-[var(--chip)] text-[var(--atr-ink-2)]">
             {e.journalCode}
           </span>
         ),
@@ -1745,10 +1745,10 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '2.8*',
         renderCell: (e) => (
           <div className="min-w-0">
-            <span className="font-semibold t-small text-black dark:text-white block truncate">
+            <span className="font-semibold t-small text-[var(--ink)] block truncate">
               {e.libelle}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 tabular-nums">
+            <span className="t-cap text-[var(--muted)] tabular-nums">
               Réf: {e.pieceJustificativeRef} · {e.date}
             </span>
           </div>
@@ -1760,7 +1760,7 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (e) => (
-          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
             {formatMoney(e.totalDebitDzd, language)}
           </span>
         ),
@@ -1771,8 +1771,8 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (e) => (
-          <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">
               {resolveRecordBranch(e, branchesById, currentBranch, language).name}
             </span>
@@ -2039,7 +2039,7 @@ export const LegalTrustView: React.FC<any> = () => {
               : ''
           }
           statusLabel="Équilibré"
-          statusClassName="bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]"
+          statusClassName="bg-[var(--ok-bg)] text-[var(--ok-fg)]"
           tabs={[
             { id: 'lignes', label: isAr ? 'تفصيل الأسطر' : 'Ventilation SCF' },
             { id: 'justif', label: isAr ? 'المرجع' : 'Justificatif' },
@@ -2122,12 +2122,12 @@ export const LegalTrustView: React.FC<any> = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+            className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
               <div className="flex items-center gap-2">
-                <Scale size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <Scale size={20} className="text-[var(--brand-text)]" />
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr
                     ? 'تسجيل قيد محاسبي مزدوج (SCF)'
                     : "Saisie d'une Écriture Comptable SCF"}
@@ -2138,7 +2138,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 data-no-liquid="true"
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 onClick={() => setIsSCFModalOpen(false)}
-                className="p-2 rounded-full hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                className="p-2 rounded-full hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -2199,7 +2199,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   <div
                     data-sq="card"
                     data-sq-border="none"
-                    className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-1 tabular-nums t-cap"
+                    className="p-3 bg-[var(--panel)] space-y-1 tabular-nums t-cap"
                   >
                     <div className="flex justify-between">
                       <span>Compte 706000 (Crédit HT):</span>
@@ -2211,7 +2211,7 @@ export const LegalTrustView: React.FC<any> = () => {
                         {formatMoney(scfTvaAmt, language)}
                       </span>
                     </div>
-                    <div className="flex justify-between border-t border-[var(--atr-divider)] pt-1 font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">
+                    <div className="flex justify-between border-t border-[var(--atr-divider)] pt-1 font-semibold text-[var(--brand-text)]">
                       <span>Compte 411000 (Débit TTC):</span>
                       <span>
                         {formatMoney(scfBase + scfTvaAmt, language)}
@@ -2313,7 +2313,7 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (r) => (
-          <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{r.receiptNumber}</div>
+          <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{r.receiptNumber}</div>
         ),
       },
       {
@@ -2322,10 +2322,10 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '2.6*',
         renderCell: (r) => (
           <div className="min-w-0">
-            <span className="font-semibold t-small text-black dark:text-white block truncate">
+            <span className="font-semibold t-small text-[var(--ink)] block truncate">
               {r.clientName}
             </span>
-            <span className="t-cap text-black/55 dark:text-white/55 truncate block">
+            <span className="t-cap text-[var(--muted)] truncate block">
               {r.matterTitle}
             </span>
           </div>
@@ -2347,8 +2347,8 @@ export const LegalTrustView: React.FC<any> = () => {
         width: '1.5*',
         sortable: true,
         renderCell: (r) => (
-          <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-            <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+          <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+            <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
             <span className="truncate">
               {resolveRecordBranch(r, branchesById, currentBranch, language).name}
             </span>
@@ -2560,7 +2560,7 @@ export const LegalTrustView: React.FC<any> = () => {
               : ''
           }
           statusLabel="Encaissé"
-          statusClassName="bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]"
+          statusClassName="bg-[var(--ok-bg)] text-[var(--ok-fg)]"
           tabs={[
             { id: 'quittance', label: isAr ? 'الوصل الرسمي' : 'Quittance' },
             { id: 'timbre', label: isAr ? 'طابع م 317' : 'Timbre Art. 317' },
@@ -2642,12 +2642,12 @@ export const LegalTrustView: React.FC<any> = () => {
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
+            className="bg-[var(--atr-pop)] w-full max-h-[92vh] overflow-y-auto p-6 [--sq-stroke:var(--sq-stroke-pop)] space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[var(--atr-divider)] pb-3">
               <div className="flex items-center gap-2">
-                <CreditCard size={20} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
-                <h2 className="t-card font-semibold text-black dark:text-white">
+                <CreditCard size={20} className="text-[var(--brand-text)]" />
+                <h2 className="t-card font-semibold text-[var(--ink)]">
                   {isAr
                     ? 'قبض مبلغ نقدي مع طابع المادة 317'
                     : 'Encaissement Espèces & Timbre Art. 317'}
@@ -2658,7 +2658,7 @@ export const LegalTrustView: React.FC<any> = () => {
                 data-no-liquid="true"
                 aria-label={isAr ? 'إغلاق' : 'Fermer'}
                 onClick={() => setIsNewReceiptModalOpen(false)}
-                className="p-2 rounded-full hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] cursor-pointer"
+                className="p-2 rounded-full hover:bg-[var(--hover)] cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -2695,7 +2695,7 @@ export const LegalTrustView: React.FC<any> = () => {
                   <div
                     data-sq="card"
                     data-sq-border="none"
-                    className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-1 tabular-nums t-cap"
+                    className="p-3 bg-[var(--panel)] space-y-1 tabular-nums t-cap"
                   >
                     <div className="flex justify-between">
                       <span>Montant HT:</span>
@@ -2713,7 +2713,7 @@ export const LegalTrustView: React.FC<any> = () => {
                       <span>Total Net à Encaisser en Espèces:</span>
                       <span>{formatMoney(netCollected, language)}</span>
                     </div>
-                    <p className="t-cap text-black/55 dark:text-white/55 font-sans mt-1">
+                    <p className="t-cap text-[var(--muted)] font-sans mt-1">
                       Droit de timbre gradué (Art. 317) : Exonéré &lt; 500 DA, 20-200 DA, puis 1% plafonné à 2 500 DA.
                     </p>
                   </div>
@@ -2816,7 +2816,7 @@ export const LegalTrustView: React.FC<any> = () => {
       width: '1.4*',
       sortable: true,
       renderCell: (m) => (
-        <div className="tabular-nums font-semibold t-small text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]">{m.matterNumber}</div>
+        <div className="tabular-nums font-semibold t-small text-[var(--brand-text)]">{m.matterNumber}</div>
       ),
     },
     {
@@ -2825,10 +2825,10 @@ export const LegalTrustView: React.FC<any> = () => {
       width: '2.6*',
       renderCell: (m) => (
         <div className="min-w-0">
-          <span className="font-semibold t-small text-black dark:text-white block truncate">
+          <span className="font-semibold t-small text-[var(--ink)] block truncate">
             {isAr && m.titleAr ? m.titleAr : m.title}
           </span>
-          <span className="t-cap text-black/55 dark:text-white/55 truncate block">
+          <span className="t-cap text-[var(--muted)] truncate block">
             {m.clientName} · {m.category}
           </span>
         </div>
@@ -2840,7 +2840,7 @@ export const LegalTrustView: React.FC<any> = () => {
       width: '1.4*',
       sortable: true,
       renderCell: (m) => (
-        <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+        <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
           {formatMoney(m.retainerAmountDzd, language)}
         </span>
       ),
@@ -2862,8 +2862,8 @@ export const LegalTrustView: React.FC<any> = () => {
       width: '1.5*',
       sortable: true,
       renderCell: (m) => (
-        <span className="inline-flex items-center gap-2 t-cap text-black/75 dark:text-white/80 truncate">
-          <MapPin size={12} className="text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />
+        <span className="inline-flex items-center gap-2 t-cap text-[var(--atr-ink-2)] truncate">
+          <MapPin size={12} className="text-[var(--brand-text)] shrink-0" />
           <span className="truncate">
             {resolveRecordBranch(m, branchesById, currentBranch, language).name}
           </span>
@@ -3129,8 +3129,8 @@ export const LegalTrustView: React.FC<any> = () => {
         statusLabel={(activeCarpaMatter?.trustEscrowBalanceDzd || 0) > 0 ? 'Sous Séquestre' : 'Soldé'}
         statusClassName={
           (activeCarpaMatter?.trustEscrowBalanceDzd || 0) > 0
-            ? 'bg-[#DBEAFE] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
-            : 'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]'
+            ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+            : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
         }
         tabs={[
           { id: 'sequestre', label: isAr ? 'الودائع Séquestre' : 'Séquestre' },

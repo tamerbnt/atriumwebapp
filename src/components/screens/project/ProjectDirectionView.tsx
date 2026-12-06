@@ -174,7 +174,7 @@ const getProjectStatusBadge = (
         label: isAr ? 'دفتر الشروط' : isEn ? 'Scoping' : 'Cahier des charges',
         variant: 'neutral',
         pillClass:
-          'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80',
+          'bg-[var(--chip)] text-[var(--atr-ink-2)]',
       };
     case 'creative_kv':
     case 'crea_active':
@@ -182,7 +182,7 @@ const getProjectStatusBadge = (
         label: isAr ? 'التصميم الإبداعي' : isEn ? 'Creative KV' : 'KV Créa',
         variant: 'warning',
         pillClass:
-          'bg-[#FCEFD2] dark:bg-[#3A2E14] text-[#8A5A06] dark:text-[#FFD166]',
+          'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
       };
     case 'client_validated':
     case 'print_ready':
@@ -190,14 +190,14 @@ const getProjectStatusBadge = (
         label: isAr ? 'مُصدّق من العميل' : isEn ? 'Client Validated' : 'Validé Client',
         variant: 'info',
         pillClass:
-          'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+          'bg-[var(--info-bg)] text-[var(--info-fg)]',
       };
     case 'production':
       return {
         label: isAr ? 'قيد الإنتاج' : isEn ? 'Production' : 'En Production',
         variant: 'info',
         pillClass:
-          'bg-[#E0F2FE] dark:bg-[#0C2D48] text-[#0369A1] dark:text-[#7DD3FC]',
+          'bg-[var(--info-bg)] text-[var(--info-fg)]',
       };
     case 'field_execution':
     case 'field_active':
@@ -205,7 +205,7 @@ const getProjectStatusBadge = (
         label: isAr ? 'الميدان الحي' : isEn ? 'Live Field' : 'Terrain Live',
         variant: 'blocked',
         pillClass:
-          'bg-[#FDE4DF] dark:bg-[#3D1E1A] text-[#B8321C] dark:text-[#FF8D7A]',
+          'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
       };
     case 'completed':
     case 'closed':
@@ -213,14 +213,14 @@ const getProjectStatusBadge = (
         label: isAr ? 'مغلق' : isEn ? 'Completed' : 'Clôturé',
         variant: 'active',
         pillClass:
-          'bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80]',
+          'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
       };
     default:
       return {
         label: status,
         variant: 'neutral',
         pillClass:
-          'bg-[#F3EDE7] dark:bg-[#2B2825] text-black/75 dark:text-white/80',
+          'bg-[var(--chip)] text-[var(--atr-ink-2)]',
       };
   }
 };
@@ -904,15 +904,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           const isPinned = pinnedProjectIds.has(proj.id);
           return (
             <div className="flex items-center gap-3">
-              <div data-sq="ctl" className="w-9 h-9 bg-[#d4522f]/10 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] flex items-center justify-center font-semibold t-small shrink-0">
+              <div data-sq="ctl" className="w-9 h-9 bg-[var(--pri)]/10 text-[var(--brand-text)] flex items-center justify-center font-semibold t-small shrink-0">
                 {proj.title.substring(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-black dark:text-white t-small truncate max-w-[200px] flex items-center gap-1">
+                <div className="font-semibold text-[var(--ink)] t-small truncate max-w-[200px] flex items-center gap-1">
                   {proj.title}
-                  {isPinned && <Pin className="w-3 h-3 fill-[#d4522f] text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] shrink-0" />}
+                  {isPinned && <Pin className="w-3 h-3 fill-[var(--pri)] text-[var(--brand-text)] shrink-0" />}
                 </div>
-                <div className="t-cap text-black/55 dark:text-white/55 truncate">
+                <div className="t-cap text-[var(--muted)] truncate">
                   {proj.clientName} · <span className="tabular-nums t-cap">{proj.id.slice(0, 8)}</span>
                 </div>
               </div>
@@ -931,7 +931,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           const prof = profitabilityByProjectId.get(proj.id);
           return (
             <div className="space-y-0.5 text-right rtl:text-left">
-              <div className="tabular-nums t-small font-semibold text-black dark:text-white flex items-center justify-end gap-1.5">
+              <div className="tabular-nums t-small font-semibold text-[var(--ink)] flex items-center justify-end gap-1.5">
                 {proj.currency && proj.currency !== 'DZD' && (
                   <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 t-cap font-semibold">
                     {proj.currency}
@@ -976,7 +976,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               >
                 {realMargin.toFixed(1)}%
               </span>
-              <span className="t-cap text-black/50 dark:text-white/50 tabular-nums">
+              <span className="t-cap text-[var(--muted)] tabular-nums">
                 {t('pm_depth_target_short')} {proj.targetGrossMarginPercent}%
               </span>
             </div>
@@ -990,7 +990,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         minWidth: '160px',
         sortable: true,
         renderCell: (proj) => (
-          <div className="t-cap text-black/70 dark:text-white/75 tabular-nums">
+          <div className="t-cap text-[var(--atr-ink-2)] tabular-nums">
             {proj.startDate} <span className="text-black/45 dark:text-white/45">→</span> {proj.endDate}
           </div>
         ),
@@ -1001,13 +1001,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         width: '1.5*',
         minWidth: '170px',
         renderCell: (proj) => (
-          <div className="t-cap text-black/70 dark:text-white/75 space-y-0.5">
+          <div className="t-cap text-[var(--atr-ink-2)] space-y-0.5">
             <div>
-              <span className="text-black/55 dark:text-white/55 font-medium">CDP:</span>{' '}
+              <span className="text-[var(--muted)] font-medium">CDP:</span>{' '}
               {proj.projectManagerName}
             </div>
             <div>
-              <span className="text-black/55 dark:text-white/55 font-medium">Créa:</span>{' '}
+              <span className="text-[var(--muted)] font-medium">Créa:</span>{' '}
               {proj.leadCreativeName}
             </div>
           </div>
@@ -1819,7 +1819,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <div className="flex flex-col justify-between h-full space-y-4">
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] truncate">
+                        <span className="t-small font-semibold text-[var(--brand-text)] truncate">
                           {proj.clientName}
                           {proj.currency && proj.currency !== 'DZD' ? ` · ${proj.currency}` : ''}
                         </span>
@@ -1835,10 +1835,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                           {prof ? `${prof.realMarginPct.toFixed(1)}%` : `${proj.targetGrossMarginPercent}%`}
                         </span>
                       </div>
-                      <h3 className="t-card font-semibold text-black dark:text-white line-clamp-1">
+                      <h3 className="t-card font-semibold text-[var(--ink)] line-clamp-1">
                         {proj.title}
                       </h3>
-                      <p className="t-cap text-black/55 dark:text-white/55 line-clamp-2">
+                      <p className="t-cap text-[var(--muted)] line-clamp-2">
                         {proj.scopeOfWork}
                       </p>
                       {prof && prof.alertLevel !== 'ok' && (
@@ -1861,13 +1861,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     </div>
                     <div className="pt-3 border-t border-[var(--atr-divider)] space-y-2 t-cap">
                       <div className="flex justify-between items-center">
-                        <span className="text-black/55 dark:text-white/55">Plafond Budget:</span>
-                        <span className="tabular-nums font-semibold text-black dark:text-white">
+                        <span className="text-[var(--muted)]">Plafond Budget:</span>
+                        <span className="tabular-nums font-semibold text-[var(--ink)]">
                           {formatMoney(proj.budgetCapDzd, 'DZD')}
                         </span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-black/55 dark:text-white/55">{t('pm_depth_real_profit')}:</span>
+                        <span className="text-[var(--muted)]">{t('pm_depth_real_profit')}:</span>
                         <span
                           className={`tabular-nums font-semibold ${
                             (prof?.realProfitDzd || 0) < 0
@@ -1878,7 +1878,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                           {formatMoney(prof?.realProfitDzd || 0, 'DZD')}
                         </span>
                       </div>
-                      <div className="flex justify-between items-center t-cap text-black/55 dark:text-white/55">
+                      <div className="flex justify-between items-center t-cap text-[var(--muted)]">
                         <span>CDP: {proj.projectManagerName.split(' ')[0]}</span>
                         <span>Créa: {proj.leadCreativeName.split(' ')[0]}</span>
                       </div>
@@ -2157,7 +2157,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
                   <InspectorSection index={3} title="Cahier des charges & Directives">
                     <InspectorCard className="mb-3">
-                      <p className="t-cap text-black/75 dark:text-white/80 py-2 leading-relaxed">
+                      <p className="t-cap text-[var(--atr-ink-2)] py-2 leading-relaxed">
                         {proj.scopeOfWork}
                       </p>
                     </InspectorCard>
@@ -2201,14 +2201,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-white dark:bg-[#22201E] space-y-6"
+              className="p-6 bg-[var(--card)] space-y-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tracking-wide">
+                  <span className="t-small font-semibold text-[var(--brand-text)] tracking-wide">
                     {t('pm_dir_screen_new_badge')}
                   </span>
-                  <h2 className="t-dialog font-semibold text-black dark:text-white mt-1">
+                  <h2 className="t-dialog font-semibold text-[var(--ink)] mt-1">
                     {t('pm_dir_screen_new_title')}
                   </h2>
                 </div>
@@ -2218,7 +2218,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-4 bg-[#DDF5E8] dark:bg-[#143324] text-[#0B7A45] dark:text-[#4ADE80] flex items-center gap-3 t-small font-semibold animate-in fade-in"
+                  className="p-4 bg-[var(--ok-bg)] text-[var(--ok-fg)] flex items-center gap-3 t-small font-semibold animate-in fade-in"
                 >
                   <CheckCircle className="w-5 h-5 text-emerald-600" />
                   {t('pm_dir_screen_new_success')}
@@ -2321,7 +2321,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     dateIso={newProjectStartDate || new Date().toISOString().slice(0, 10)}
                     compact
                   />
-                  <div className="mt-1 t-cap text-black/55 dark:text-white/55 tabular-nums">
+                  <div className="mt-1 t-cap text-[var(--muted)] tabular-nums">
                     {isAr ? 'المرجع التالي للمشروع:' : 'Prochaine référence projet :'}{' '}
                     <strong>{previewProjectCode('pm_project', newProjectStartDate || new Date().toISOString().slice(0, 10))}</strong>
                   </div>
@@ -2395,13 +2395,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="sm:col-span-2 p-4 bg-[#F5F1EC] dark:bg-[#191716] flex items-center justify-between gap-4"
+                  className="sm:col-span-2 p-4 bg-[var(--pod)] flex items-center justify-between gap-4"
                 >
                   <div>
-                    <span className="t-small font-semibold text-black dark:text-white block">
+                    <span className="t-small font-semibold text-[var(--ink)] block">
                       {t('pm_depth_non_print_preset')}
                     </span>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       {t('pm_depth_non_print_preset_desc')}
                     </span>
                   </div>
@@ -2419,7 +2419,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     setNewProjectTitle('');
                     setNewProjectScope('');
                   }}
-                  className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 hover:text-black cursor-pointer"
+                  className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:text-black cursor-pointer"
                 >
                   Réinitialiser
                 </button>
@@ -2445,13 +2445,13 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-white dark:bg-[#22201E]"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-[var(--card)]"
             >
               <div>
-                <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] tracking-wide">
+                <span className="t-small font-semibold text-[var(--brand-text)] tracking-wide">
                   {t('pm_dir_approvals_badge')}
                 </span>
-                <h2 className="t-dialog font-semibold text-black dark:text-white mt-0.5">
+                <h2 className="t-dialog font-semibold text-[var(--ink)] mt-0.5">
                   {t('pm_dir_approvals_title')}
                 </h2>
               </div>
@@ -2463,7 +2463,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   openWidth={260}
                   shutSize={38}
                 />
-                <div data-sq="ctl" className="flex items-center gap-2 p-1 bg-[#F3EDE7] dark:bg-[#191716] t-cap">
+                <div data-sq="ctl" className="flex items-center gap-2 p-1 bg-[var(--pod)] t-cap">
                   {(
                     [
                       { id: 'all', label: isAr ? 'الكل' : isEn ? 'All' : 'Tous' },
@@ -2478,8 +2478,8 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       data-sq="ctl-sm"
                       className={`px-3 py-2 font-semibold transition-colors cursor-pointer ${
                         approvalsTab === item.id
-                          ? 'bg-white dark:bg-[#2B2825] text-black dark:text-white'
-                          : 'text-black/55 dark:text-white/55 hover:text-black dark:hover:text-white'
+                          ? 'bg-[var(--card)] text-[var(--ink)]'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
                       }`}
                     >
                       {item.label}
@@ -2500,7 +2500,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
           {(approvalsTab === 'all' || approvalsTab === 'payroll') && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75 px-1">
+              <div className="flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)] px-1">
                 <span>Lots de Paie Terrain en Attente de Déblocage</span>
                 {pendingPayrollBatches.length > 0 && (
                   <button
@@ -2529,32 +2529,32 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     <div
                       data-sq="card"
                       data-sq-border="none"
-                      className="p-5 bg-white dark:bg-[#22201E] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className="p-5 bg-[var(--card)] flex flex-col md:flex-row md:items-center justify-between gap-4"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300">
                             Lot de Paie
                           </span>
-                          <span className="tabular-nums t-small font-semibold text-black dark:text-white">
+                          <span className="tabular-nums t-small font-semibold text-[var(--ink)]">
                             {batch.batchNumber}
                           </span>
-                          <span className="text-black/55 dark:text-white/55">·</span>
-                          <span className="t-small text-black/70 dark:text-white/75 font-medium">
+                          <span className="text-[var(--muted)]">·</span>
+                          <span className="t-small text-[var(--atr-ink-2)] font-medium">
                             {batch.projectTitle}
                           </span>
                         </div>
-                        <p className="t-cap text-black/55 dark:text-white/55">
+                        <p className="t-cap text-[var(--muted)]">
                           Mission <span className="tabular-nums font-semibold">{batch.missionCode}</span> ·{' '}
                           {batch.totalBeneficiaries} animateurs pointés et vérifiés par le Superviseur.
                         </p>
                       </div>
                       <div className="flex items-center gap-4 shrink-0">
                         <div className="text-right">
-                          <span className="t-small text-black/55 dark:text-white/55 block font-medium">
+                          <span className="t-small text-[var(--muted)] block font-medium">
                             {t('common_amount')}
                           </span>
-                          <span className="font-semibold t-pod text-black dark:text-white tabular-nums">
+                          <span className="font-semibold t-pod text-[var(--ink)] tabular-nums">
                             {formatMoney(batch.totalAmountDzd, 'DZD')}
                           </span>
                         </div>
@@ -2578,7 +2578,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
           {(approvalsTab === 'all' || approvalsTab === 'expenses') && (
             <div className="space-y-3 pt-2">
-              <div className="flex items-center justify-between t-small font-semibold text-black/70 dark:text-white/75 px-1">
+              <div className="flex items-center justify-between t-small font-semibold text-[var(--atr-ink-2)] px-1">
                 <span>Achats & Notes de Frais Terrain Déclarés</span>
                 {pendingExpenses.length > 0 && (
                   <button
@@ -2607,14 +2607,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       <div
                         data-sq="card"
                         data-sq-border="none"
-                        className="p-5 bg-white dark:bg-[#22201E] flex flex-col md:flex-row md:items-center justify-between gap-4"
+                        className="p-5 bg-[var(--card)] flex flex-col md:flex-row md:items-center justify-between gap-4"
                       >
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="px-2.5 py-1 rounded-[var(--r-check,6px)] t-small font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
                               {expense.category}
                             </span>
-                            <span className="t-small font-semibold text-black dark:text-white">
+                            <span className="t-small font-semibold text-[var(--ink)]">
                               {expense.title}
                             </span>
                             {expense.hasFiscalInvoice && (
@@ -2629,7 +2629,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <p className="t-cap text-black/55 dark:text-white/55">
+                          <p className="t-cap text-[var(--muted)]">
                             Déclaré par {expense.declaredByUserName} ({expense.declaredByRole}) ·{' '}
                             {expense.projectTitle}
                           </p>
@@ -2641,17 +2641,17 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                               onClick={() => setSelectedReceiptUrl(expense.receiptPhotoUrl || null)}
                               data-sq="ctl"
                               data-sq-border="none"
-                              className="px-3 py-2 t-cap text-black/70 dark:text-white/75 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] transition-colors flex items-center gap-2 cursor-pointer"
+                              className="px-3 py-2 t-cap text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] transition-colors flex items-center gap-2 cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               Justificatif
                             </button>
                           )}
                           <div className="text-right">
-                            <span className="t-small text-black/55 dark:text-white/55 block font-medium">
+                            <span className="t-small text-[var(--muted)] block font-medium">
                               {t('common_amount')}
                             </span>
-                            <span className="font-semibold t-card text-black dark:text-white tabular-nums">
+                            <span className="font-semibold t-card text-[var(--ink)] tabular-nums">
                               {formatMoney(expense.amountDzd, 'DZD')}
                             </span>
                           </div>
@@ -2679,7 +2679,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                             onClick={() => setRejectionModalId(expense.id)}
                             data-sq="ctl"
                             data-sq-border="none"
-                            className="px-3 py-2 t-small font-semibold text-red-600 dark:text-red-400 bg-[#FDE4DF]/70 dark:bg-[#3D1E1A]/80 hover:bg-[#FDE4DF] dark:hover:bg-[#3D1E1A] transition-colors cursor-pointer"
+                            className="px-3 py-2 t-small font-semibold text-red-600 dark:text-red-400 bg-[var(--danger-bg)] hover:bg-[var(--danger-bdr)]/30 transition-colors cursor-pointer"
                           >
                             Refuser
                           </button>
@@ -2700,11 +2700,11 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-white dark:bg-[#22201E] space-y-4"
+              className="p-6 bg-[var(--card)] space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                  <span className="t-small font-semibold text-[var(--brand-text)] block">
                     {localizeText(
                       language,
                       "Rapports d'Activité & Marges",
@@ -2712,7 +2712,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       'تقارير النشاط والهوامش'
                     )}
                   </span>
-                  <h2 className="t-dialog font-semibold text-black dark:text-white">
+                  <h2 className="t-dialog font-semibold text-[var(--ink)]">
                     {localizeText(
                       language,
                       `Audit Financier Consolidé — Année ${auditSummary.year}`,
@@ -2727,7 +2727,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                     value={auditSummary.year}
                     onChange={(e) => setSelectedAuditYear(Number(e.target.value))}
                     data-sq="ctl"
-                    className="h-10 px-3 bg-[#F5F1EC] dark:bg-[#2B2825] text-black dark:text-white t-small font-semibold tabular-nums cursor-pointer"
+                    className="h-10 px-3 bg-[var(--chip)] text-[var(--ink)] t-small font-semibold tabular-nums cursor-pointer"
                   >
                     {auditSummary.availableYears.map((yr) => (
                       <option key={yr} value={yr}>
@@ -2755,7 +2755,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 <div
                   data-sq="ctl"
                   data-sq-border="none"
-                  className="p-6 bg-[#F5F1EC] dark:bg-[#191716] text-center t-small text-black/60 dark:text-white/60"
+                  className="p-6 bg-[var(--pod)] text-center t-small text-[var(--muted)]"
                 >
                   {localizeText(
                     language,
@@ -2769,9 +2769,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-4 bg-[#F5F1EC] dark:bg-[#191716]"
+                    className="p-4 bg-[var(--pod)]"
                   >
-                    <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+                    <span className="t-small font-semibold text-[var(--muted)] block mb-1">
                       {localizeText(
                         language,
                         `CA ENGAGÉ ${auditSummary.year}`,
@@ -2779,10 +2779,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                         `الميزانيات المعتمدة ${auditSummary.year}`
                       )}
                     </span>
-                    <div className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+                    <div className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                       {formatMoney(auditSummary.totalRevenueDzd, 'DZD')}
                     </div>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       {localizeText(
                         language,
                         `${pmProjects.length} projets au total`,
@@ -2794,15 +2794,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-4 bg-[#F5F1EC] dark:bg-[#191716]"
+                    className="p-4 bg-[var(--pod)]"
                   >
-                    <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+                    <span className="t-small font-semibold text-[var(--muted)] block mb-1">
                       {t('pm_dir_kpi_avg_margin')}
                     </span>
                     <div className="t-dialog font-semibold text-emerald-600 tabular-nums">
                       {auditSummary.avgMarginPct.toFixed(1)} %
                     </div>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       {localizeText(
                         language,
                         `Coûts engagés: ${formatMoney(auditSummary.totalExpensesDzd + auditSummary.totalPayrollDzd, 'DZD')}`,
@@ -2814,15 +2814,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-4 bg-[#F5F1EC] dark:bg-[#191716]"
+                    className="p-4 bg-[var(--pod)]"
                   >
-                    <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+                    <span className="t-small font-semibold text-[var(--muted)] block mb-1">
                       {t('pm_dir_kpi_closed_missions')}
                     </span>
-                    <div className="t-dialog font-semibold text-black dark:text-white tabular-nums">
+                    <div className="t-dialog font-semibold text-[var(--ink)] tabular-nums">
                       {auditSummary.closedMissionsCount}
                     </div>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       {localizeText(
                         language,
                         `${auditSummary.activeWilayasCount} wilaya(s) actives`,
@@ -2834,15 +2834,15 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                   <div
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="p-4 bg-[#F5F1EC] dark:bg-[#191716]"
+                    className="p-4 bg-[var(--pod)]"
                   >
-                    <span className="t-small font-semibold text-black/55 dark:text-white/55 block mb-1">
+                    <span className="t-small font-semibold text-[var(--muted)] block mb-1">
                       {t('pm_dir_kpi_attendance_rate')}
                     </span>
                     <div className="t-dialog font-semibold text-blue-600 tabular-nums">
                       {auditSummary.attendanceCompliancePct.toFixed(1)} %
                     </div>
-                    <span className="t-cap text-black/55 dark:text-white/55">
+                    <span className="t-cap text-[var(--muted)]">
                       {auditSummary.avgMissionRating > 0
                         ? `${auditSummary.avgMissionRating.toFixed(1)}★`
                         : localizeText(language, 'Aucune note', 'No ratings yet', 'لا توجد تقييمات')}
@@ -2858,16 +2858,16 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-6 bg-white dark:bg-[#22201E] space-y-4"
+                className="p-6 bg-[var(--card)] space-y-4"
               >
-                <h3 className="t-label font-semibold text-black dark:text-white flex items-center justify-between">
+                <h3 className="t-label font-semibold text-[var(--ink)] flex items-center justify-between">
                   <span>{t('pm_dir_client_profitability')}</span>
-                  <span className="t-cap text-black/55 dark:text-white/55 font-normal">
+                  <span className="t-cap text-[var(--muted)] font-normal">
                     {t('pm_dir_turnover_share')}
                   </span>
                 </h3>
                 {auditSummary.clientProfitability.length === 0 ? (
-                  <div className="py-6 text-center t-small text-black/55 dark:text-white/55">
+                  <div className="py-6 text-center t-small text-[var(--muted)]">
                     {localizeText(
                       language,
                       'Aucun compte client enregistré pour cette période.',
@@ -2882,12 +2882,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       return (
                         <div key={cli.clientName} className="space-y-1 t-cap">
                           <div className="flex justify-between items-center">
-                            <span className="font-semibold text-black dark:text-white">{cli.clientName}</span>
-                            <span className="tabular-nums text-black/55 dark:text-white/55">
+                            <span className="font-semibold text-[var(--ink)]">{cli.clientName}</span>
+                            <span className="tabular-nums text-[var(--muted)]">
                               {formatMoney(cli.revenueDzd, 'DZD')} · {cli.marginPct}%
                             </span>
                           </div>
-                          <div className="w-full h-2 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden">
+                          <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                             <div
                               className={`h-full ${barColors[idx % barColors.length]}`}
                               style={{ width: `${Math.min(100, Math.max(0, cli.pctShare))}%` }}
@@ -2905,9 +2905,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-6 bg-white dark:bg-[#22201E] space-y-4"
+                className="p-6 bg-[var(--card)] space-y-4"
               >
-                <h3 className="t-label font-semibold text-black dark:text-white flex items-center justify-between">
+                <h3 className="t-label font-semibold text-[var(--ink)] flex items-center justify-between">
                   <span>
                     {localizeText(
                       language,
@@ -2916,12 +2916,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       'توزيع النفقات حسب البند'
                     )}
                   </span>
-                  <span className="t-cap text-black/55 dark:text-white/55 font-normal">
+                  <span className="t-cap text-[var(--muted)] font-normal">
                     {localizeText(language, 'Données agrégées', 'Live aggregated data', 'بيانات مجمعة')}
                   </span>
                 </h3>
                 {auditSummary.expenseBreakdown.length === 0 ? (
-                  <div className="py-6 text-center t-small text-black/55 dark:text-white/55">
+                  <div className="py-6 text-center t-small text-[var(--muted)]">
                     {localizeText(
                       language,
                       'Aucune dépense ni paie enregistrée pour cette période.',
@@ -2936,12 +2936,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       return (
                         <div key={item.categoryKey} className="space-y-1 t-cap">
                           <div className="flex justify-between items-center">
-                            <span className="font-semibold text-black dark:text-white">{item.categoryKey}</span>
-                            <span className="tabular-nums text-black/55 dark:text-white/55">
+                            <span className="font-semibold text-[var(--ink)]">{item.categoryKey}</span>
+                            <span className="tabular-nums text-[var(--muted)]">
                               {formatMoney(item.amountDzd, 'DZD')} ({item.pctShare}%)
                             </span>
                           </div>
-                          <div className="w-full h-2 rounded-full bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden">
+                          <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                             <div
                               className={`h-full ${barColors[idx % barColors.length]}`}
                               style={{ width: `${Math.min(100, Math.max(0, item.pctShare))}%` }}
@@ -2961,14 +2961,14 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-white dark:bg-[#22201E] space-y-4"
+              className="p-6 bg-[var(--card)] space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="t-small font-semibold text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)] block">
+                  <span className="t-small font-semibold text-[var(--brand-text)] block">
                     {t('pm_depth_pnl_badge')}
                   </span>
-                  <h3 className="t-label font-semibold text-black dark:text-white">
+                  <h3 className="t-label font-semibold text-[var(--ink)]">
                     {t('pm_depth_pnl_title')}
                   </h3>
                 </div>
@@ -2976,7 +2976,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left rtl:text-right border-collapse t-cap">
                   <thead>
-                    <tr className="border-b border-[var(--atr-divider)] text-black/55 dark:text-white/55">
+                    <tr className="border-b border-[var(--atr-divider)] text-[var(--muted)]">
                       <th className="py-2 pr-3 font-semibold">{t('pm_depth_project_label')}</th>
                       <th className="py-2 px-3 font-semibold">{t('pm_depth_currency_label')}</th>
                       <th className="py-2 px-3 font-semibold text-right">{t('pm_depth_invoiced_revenue')}</th>
@@ -2991,7 +2991,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       if (!prof) return null;
                       return (
                         <tr key={proj.id} className="border-b border-[var(--atr-divider)]/60">
-                          <td className="py-2.5 pr-3 font-semibold text-black dark:text-white">
+                          <td className="py-2.5 pr-3 font-semibold text-[var(--ink)]">
                             {proj.title}
                           </td>
                           <td className="py-2.5 px-3 tabular-nums">
@@ -3086,18 +3086,18 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           <div
             data-sq="panel"
             data-sq-border="solid"
-            className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+            className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
-              <h3 className="t-label font-semibold text-black dark:text-white flex items-center gap-2">
-                <Receipt className="w-4 h-4 text-[var(--brand-text,#BF431F)] dark:text-[var(--brand-on-dark,#FF8F63)]" />
+              <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[var(--brand-text)]" />
                 Justificatif Fiscal de Paiement
               </h3>
               <button
                 type="button"
                 onClick={() => setSelectedReceiptUrl(null)}
                 data-sq="ctl-sm"
-                className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-black/55 dark:text-white/55 hover:text-black/80 cursor-pointer"
+                className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3105,7 +3105,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div
               data-sq="ctl"
               data-sq-border="none"
-              className="w-full h-72 bg-[#F3EDE7] dark:bg-[#2B2825] overflow-hidden"
+              className="w-full h-72 bg-[var(--chip)] overflow-hidden"
             >
               <img
                 src={retainedReceiptUrl}
@@ -3123,7 +3123,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                 type="button"
                 onClick={() => setSelectedReceiptUrl(null)}
                 data-sq="ctl"
-                className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 bg-[#F5F1EC] dark:bg-[#2B2825] hover:bg-[#EFE9E2] dark:hover:bg-[#332F2B] cursor-pointer transition-colors"
+                className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] bg-[var(--chip)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
               >
                 Fermer
               </button>
@@ -3142,7 +3142,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between">
             <h3 className="t-label font-semibold text-red-600 flex items-center gap-2">
@@ -3153,12 +3153,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               type="button"
               onClick={() => setRejectionModalId(null)}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-black/55 dark:text-white/55 hover:text-black/80 cursor-pointer"
+              className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <p className="t-cap text-black/55 dark:text-white/55">
+          <p className="t-cap text-[var(--muted)]">
             Veuillez préciser la raison du refus (ex: justificatif illisible, montant hors barème APC, achat non approuvé).
           </p>
           <LabelTextarea
@@ -3173,7 +3173,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <button
               type="button"
               onClick={() => setRejectionModalId(null)}
-              className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 hover:text-black cursor-pointer"
+              className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:text-black cursor-pointer"
             >
               Annuler
             </button>
@@ -3199,7 +3199,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+          className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         >
           <div className="flex items-center justify-between">
             <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
@@ -3210,12 +3210,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               type="button"
               onClick={() => setOverrideExpenseId(null)}
               data-sq="ctl-sm"
-              className="p-1 hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] text-black/55 dark:text-white/55 hover:text-black/80 cursor-pointer"
+              className="p-1 hover:bg-[var(--hover)] text-[var(--muted)] hover:text-black/80 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <p className="t-cap text-black/60 dark:text-white/65">
+          <p className="t-cap text-[var(--muted)]">
             {t('pm_depth_override_modal_desc')}
           </p>
           <LabelTextarea
@@ -3230,7 +3230,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <button
               type="button"
               onClick={() => setOverrideExpenseId(null)}
-              className="px-4 py-2 t-small font-semibold text-black/70 dark:text-white/75 hover:text-black cursor-pointer"
+              className="px-4 py-2 t-small font-semibold text-[var(--atr-ink-2)] hover:text-black cursor-pointer"
             >
               {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
             </button>

@@ -527,11 +527,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       <div
         data-sq="panel"
         data-sq-border="solid"
-        className="bg-white dark:bg-[#262422] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[92vh] flex flex-col overflow-hidden"
       >
         <div className="px-6 py-5 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <h2 className="t-dialog font-semibold text-black dark:text-white">
+            <h2 className="t-dialog font-semibold text-[var(--ink)]">
               {bookingToEdit ? t('venue_modal_edit_title') : t('venue_modal_new_title')}
             </h2>
             {durationMeta.spansMultipleDays && (
@@ -546,7 +546,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             onClick={onClose}
             data-sq="ctl"
             data-sq-border="none"
-            className="p-2 text-black/55 dark:text-white/55 hover:text-black/80 dark:hover:text-white hover:bg-[#EFE9E2] dark:hover:bg-[#2B2825] transition-colors cursor-pointer"
+            className="p-2 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -579,7 +579,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           {/* Section 1: Space & Multi-Day Time Window */}
           <FiscalDateWarningBanner dateIso={startDate} compact />
           <div className="space-y-4">
-            <h3 className="t-small font-semibold text-black/55 dark:text-white/55">
+            <h3 className="t-small font-semibold text-[var(--muted)]">
               {t('venue_modal_sec_space')}
             </h3>
 
@@ -668,7 +668,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
           {/* Section 2: Renter & Event Details */}
           <div className="space-y-4 pt-4 border-t border-[var(--atr-divider)]">
-            <h3 className="t-small font-semibold text-black/55 dark:text-white/55">
+            <h3 className="t-small font-semibold text-[var(--muted)]">
               {t('venue_modal_sec_renter')}
             </h3>
 
@@ -833,7 +833,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
           {/* Section 3: Add-on Equipment & Services */}
           <div className="space-y-4 pt-4 border-t border-[var(--atr-divider)]">
-            <h3 className="t-small font-semibold text-black/55 dark:text-white/55">
+            <h3 className="t-small font-semibold text-[var(--muted)]">
               {t('venue_modal_sec_addons')}
             </h3>
 
@@ -844,22 +844,22 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     key={a.id}
                     data-sq="ctl"
                     data-sq-border="none"
-                    className="flex items-center justify-between p-3 bg-[#F5F1EC] dark:bg-[#22201E] t-cap"
+                    className="flex items-center justify-between p-3 bg-[var(--panel)] t-cap"
                   >
                     <div>
-                      <span className="font-medium text-black dark:text-white">{a.name}</span>
-                      <span className="text-black/55 dark:text-white/75 ml-2">
+                      <span className="font-medium text-[var(--ink)]">{a.name}</span>
+                      <span className="text-[var(--muted)] ml-2">
                         {formatCurrencyAmount(a.unitPrice, selectedUnit?.currency)} × {a.quantity}
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="font-semibold text-black dark:text-white tabular-nums">
+                      <span className="font-semibold text-[var(--ink)] tabular-nums">
                         {formatCurrencyAmount(a.totalPrice, selectedUnit?.currency)}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleRemoveAddon(a.id)}
-                        className="text-black/55 dark:text-white/55 hover:text-red-500 transition-colors cursor-pointer"
+                        className="text-[var(--muted)] hover:text-red-500 transition-colors cursor-pointer"
                       >
                         <Trash2 size={14} />
                       </button>
@@ -900,7 +900,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 onClick={handleAddAddon}
                 data-sq="ctl"
                 data-sq-border="none"
-                className="w-full sm:w-auto h-[40px] px-4 bg-[#F5F1EC] hover:bg-[#EFE9E2] dark:bg-[#2B2825] dark:hover:bg-[#332F2B] t-small font-medium text-black dark:text-white transition-colors flex items-center justify-center gap-2 shrink-0 mt-3 sm:mt-0 cursor-pointer"
+                className="w-full sm:w-auto h-[40px] px-4 bg-[var(--panel)] hover:bg-[var(--hover)] t-small font-medium text-[var(--ink)] transition-colors flex items-center justify-center gap-2 shrink-0 mt-3 sm:mt-0 cursor-pointer"
               >
                 <Plus size={14} /> {t('venue_modal_btn_add_addon').replace(/^\+\s*/, '')}
               </button>
@@ -909,7 +909,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
           {/* Section 4: Caution, Pricing Rules, Wedding Schedule & Signature */}
           <div className="space-y-4 pt-4 border-t border-[var(--atr-divider)]">
-            <h3 className="t-small font-semibold text-black/55 dark:text-white/55">
+            <h3 className="t-small font-semibold text-[var(--muted)]">
               {t('venue_modal_sec_financials')}
             </h3>
 
@@ -956,18 +956,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-4 bg-[#F5F1EC] dark:bg-[#22201E] space-y-2 t-cap"
+              className="p-4 bg-[var(--panel)] space-y-2 t-cap"
             >
-              <div className="flex justify-between text-black/70 dark:text-white/75">
+              <div className="flex justify-between text-[var(--atr-ink-2)]">
                 <span>{t('venue_modal_calc_space_base', { hours: durationHours })}</span>
-                <span className="font-medium text-black dark:text-white tabular-nums">
+                <span className="font-medium text-[var(--ink)] tabular-nums">
                   {formatCurrencyAmount(baseAmount, selectedUnit?.currency)}
                 </span>
               </div>
               {(pricingBreakdown.weekendMultiplier !== 1 ||
                 pricingBreakdown.seasonalMultiplier !== 1 ||
                 pricingBreakdown.appliedRuleName) && (
-                <div className="flex justify-between text-black/60 dark:text-white/65">
+                <div className="flex justify-between text-[var(--muted)]">
                   <span>
                     {pricingBreakdown.appliedRuleName || t('venue_depth_pricing_rule_label')} (
                     {t('venue_depth_weekend_mult')} ×{pricingBreakdown.weekendMultiplier} ·{' '}
@@ -979,20 +979,20 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 </div>
               )}
               {addonsTotal > 0 && (
-                <div className="flex justify-between text-black/70 dark:text-white/75">
+                <div className="flex justify-between text-[var(--atr-ink-2)]">
                   <span>{t('venue_modal_calc_addons')}</span>
-                  <span className="font-medium text-black dark:text-white tabular-nums">
+                  <span className="font-medium text-[var(--ink)] tabular-nums">
                     +{formatCurrencyAmount(addonsTotal, selectedUnit?.currency)}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between font-semibold text-black dark:text-white pt-2 border-t border-[var(--atr-divider)]">
+              <div className="flex justify-between font-semibold text-[var(--ink)] pt-2 border-t border-[var(--atr-divider)]">
                 <span>{t('venue_modal_calc_total')}</span>
                 <span className="t-body tabular-nums">
                   {formatCurrencyAmount(totalAmount, selectedUnit?.currency)}
                 </span>
               </div>
-              <div className="flex justify-between text-black/55 dark:text-white/75 t-cap">
+              <div className="flex justify-between text-[var(--muted)] t-cap">
                 <span>{t('venue_voucher_balance_due')}</span>
                 <span
                   className={`font-semibold tabular-nums ${
@@ -1006,11 +1006,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {/* Wedding Staged Schedule Toggle */}
             <div
-              className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]"
+              className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]"
               data-sq="ctl"
               data-sq-border="none"
             >
-              <span className="t-cap font-medium text-black/75 dark:text-white/80">
+              <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                 {t('venue_depth_wedding_schedule_toggle')}
               </span>
               <LiveSwitch
@@ -1024,15 +1024,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <div
                 data-sq="card"
                 data-sq-border="none"
-                className="p-3 bg-[#F5F1EC] dark:bg-[#22201E] space-y-1.5 t-cap"
+                className="p-3 bg-[var(--panel)] space-y-1.5 t-cap"
               >
-                <div className="font-semibold text-black dark:text-white">
+                <div className="font-semibold text-[var(--ink)]">
                   {t('venue_depth_wedding_schedule_title')}
                 </div>
                 {stagedSchedulePreview.map((stg) => (
                   <div
                     key={stg.id}
-                    className="flex justify-between text-black/75 dark:text-white/75 tabular-nums"
+                    className="flex justify-between text-[var(--atr-ink-2)] tabular-nums"
                   >
                     <span>
                       {stg.label} ({stg.dueDate})
@@ -1076,11 +1076,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </div>
 
               <div
-                className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,#F5F1EC)] dark:bg-[var(--lbi-bg,#292624)]"
+                className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[var(--lbi-bg,var(--panel))]"
                 data-sq="ctl"
                 data-sq-border="none"
               >
-                <span className="t-cap font-medium text-black/75 dark:text-white/80">
+                <span className="t-cap font-medium text-[var(--atr-ink-2)]">
                   {t('venue_modal_field_contract_signed')}
                 </span>
                 <LiveSwitch
@@ -1092,7 +1092,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
               {contractSigned && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between t-cap text-black/65 dark:text-white/65">
+                  <div className="flex items-center justify-between t-cap text-[var(--muted)]">
                     <span className="flex items-center gap-1.5 font-medium">
                       <PenTool size={13} /> {t('venue_depth_signature_pad')}
                     </span>
@@ -1111,7 +1111,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     onPointerMove={handleSigPointerMove}
                     onPointerUp={handleSigPointerUp}
                     onPointerLeave={handleSigPointerUp}
-                    className="w-full h-20 bg-[#F5F1EC] dark:bg-[#191716] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
+                    className="w-full h-20 bg-[var(--pod)] border border-[var(--atr-divider)] rounded-lg touch-none cursor-crosshair"
                   >
                     {contractSignatureData && (
                       <path
@@ -1137,7 +1137,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
           />
         </form>
 
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[#F5F1EC]/60 dark:bg-[#22201E]">
+        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between shrink-0 bg-[var(--panel)]">
           <AtriumButton type="button" variant="ghost" onClick={onClose}>
             {t('action_cancel')}
           </AtriumButton>
