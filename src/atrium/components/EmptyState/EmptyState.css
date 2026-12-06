@@ -2,20 +2,20 @@
 
 .es-root,
 .es-compact-root {
-  --panel: #FBF8F5;
-  --pod: #F3EDE7;
-  --card: #FFFFFF;
-  --border: transparent;
-  --ghost-border: rgba(23, 19, 15, 0.14);
-  --skeleton-1: #E9E1D9;
-  --skeleton-2: #EFE8E1;
-  --ink: var(--text-1, #17130F);
-  --muted: var(--text-2, #5A5047);
-  --accent: var(--brand-fill, #C9461F);
-  --on-accent: #FFFFFF;
-  --tone-positive: #0B7A45;
+  --es-panel: var(--panel);
+  --pod: var(--app);
+  --es-card: var(--card);
+  --border: var(--line);
+  --ghost-border: var(--line);
+  --skeleton-1: var(--sk1);
+  --skeleton-2: var(--sk2);
+  --es-ink: var(--ink);
+  --muted: var(--muted);
+  --accent: var(--pri);
+  --on-accent: var(--on-pri);
+  --tone-positive: var(--ok-fg);
   --tone-warning: #E8B33F;
-  --tone-error: #B8321C;
+  --tone-error: var(--atr-danger);
   --es-font-sans: var(--font-ui, 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif);
 
   box-sizing: border-box;
@@ -38,35 +38,26 @@
   min-height: 350px;
 }
 
-/* Neutral palette alternative (token-only swap) */
+/* Neutral palette alternative (inherits active root tokens when non-default) */
 .es-palette-neutral,
 [data-es-palette='neutral'] {
-  --panel: #FAFAFA;
-  --pod: #F1F1F1;
-  --card: #FFFFFF;
-  --border: rgba(23, 19, 15, 0.06);
-  --ghost-border: rgba(23, 19, 15, 0.16);
-  --skeleton-1: #E6E6E6;
-  --skeleton-2: #EEEEEE;
+  --pod: var(--app);
+  --border: var(--line);
+  --ghost-border: var(--line);
+  --skeleton-1: var(--sk1);
+  --skeleton-2: var(--sk2);
 }
 
 /* Dark theme adaptation for Atrium context */
 :where([data-theme='dark'], [data-atrium-theme='dark'], .dark) .es-root,
 :where([data-theme='dark'], [data-atrium-theme='dark'], .dark) .es-compact-root {
-  --panel: #131211;
-  --pod: #191716;
-  --card: #22201E;
-  --border: rgba(255, 255, 255, 0.07);
-  --ghost-border: rgba(255, 255, 255, 0.15);
-  --skeleton-1: #2E2B28;
-  --skeleton-2: #252220;
-  --ink: #FFFFFF;
-  --muted: var(--text-dark-2, #A99E92);
-  --accent: var(--brand-fill, #C9461F);
-  --on-accent: #FFFFFF;
-  --tone-positive: #10B981;
+  --border: var(--line);
+  --ghost-border: var(--line);
+  --skeleton-1: var(--sk1);
+  --skeleton-2: var(--sk2);
+  --tone-positive: var(--ok-fg);
   --tone-warning: #F59E0B;
-  --tone-error: #EF4444;
+  --tone-error: var(--atr-danger);
 }
 
 :where([dir='rtl']) .es-root,
@@ -339,13 +330,13 @@
 }
 
 .es-btn--secondary {
-  background: var(--pod);
+  background: var(--tile);
   color: var(--ink);
   --sq-stroke: var(--sq-css-ctl, var(--sq-stroke-ctl, transparent));
 }
 
 :where([data-theme='dark'], [data-atrium-theme='dark'], .dark) .es-btn--secondary {
-  background: #2B2825;
+  background: var(--tile);
 }
 
 .es-btn--compact {

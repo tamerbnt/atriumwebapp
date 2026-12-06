@@ -7,6 +7,8 @@ import {
   Appointment,
   AppointmentStatus,
   AppTheme,
+  AppThemeMode,
+  AppPalette,
   AppDensity,
   AppMotionTier,
   Business,
@@ -953,6 +955,8 @@ export interface AppState {
   currentBranchId: string;
   activeScreen: ActiveScreen;
   theme: AppTheme;
+  themeMode: AppThemeMode;
+  palette: AppPalette;
   density: AppDensity;
   motionTier: AppMotionTier;
   soundMuted: boolean;
@@ -1243,7 +1247,61 @@ const DEFAULT_USER: CurrentUser = {
   pinCode: '1234',
 };
 
+const normalizeAppPalette = (value: unknown): AppPalette => {
+  if (value === 'calm' || value === 'color' || value === 'pro' || value === 'default') {
+    return value;
+  }
+  return 'default';
+};
+
+const normalizeAppThemeMode = (value: unknown): AppThemeMode => {
+  if (value === 'light' || value === 'dark' || value === 'auto') {
+    return value;
+  }
+  return 'auto';
+};
+
+const getSystemPreferredTheme = (): AppTheme => {
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    ) {
+      return 'dark';
+    }
+  } catch (err) {
+    console.warn('[store] Failed to read system color scheme:', err);
+  }
+  return 'light';
+};
+
+const resolveEffectiveTheme = (mode: AppThemeMode): AppTheme =>
+  mode === 'auto' ? getSystemPreferredTheme() : mode;
+
+const getInitialAppearanceConfig = (): {
+  palette: AppPalette;
+  themeMode: AppThemeMode;
+  theme: AppTheme;
+} => {
+  try {
+    const rawPal = typeof localStorage !== 'undefined' ? localStorage.getItem('atrium_palette') : null;
+    const rawMode = typeof localStorage !== 'undefined' ? localStorage.getItem('atrium_theme_mode') : null;
+    const palette = normalizeAppPalette(rawPal);
+    const themeMode = normalizeAppThemeMode(rawMode);
+    return {
+      palette,
+      themeMode,
+      theme: resolveEffectiveTheme(themeMode),
+    };
+  } catch (err) {
+    console.warn('[store] Failed to read initial appearance config:', err);
+    return { palette: 'default', themeMode: 'auto', theme: getSystemPreferredTheme() };
+  }
+};
+
 const initialLangConfig = getInitialLanguageConfig();
+const initialAppearanceConfig = getInitialAppearanceConfig();
 
 const DEFAULT_STATE: AppState = {
   storageVersion: ATRIUM_STORAGE_VERSION,
@@ -1262,7 +1320,9 @@ const DEFAULT_STATE: AppState = {
   currentBusinessId: 'biz_gym',
   currentBranchId: 'branch_gym_main',
   activeScreen: 'home',
-  theme: 'light',
+  theme: initialAppearanceConfig.theme,
+  themeMode: initialAppearanceConfig.themeMode,
+  palette: initialAppearanceConfig.palette,
   density: (typeof localStorage !== 'undefined' && (localStorage.getItem('atrium_density') === 'compact' || localStorage.getItem('atrium_density') === 'comfortable')) ? (localStorage.getItem('atrium_density') as AppDensity) : 'default',
   motionTier: resolveEffectiveMotionTier({}),
   soundMuted: resolveEffectiveSoundPref({}).muted,
@@ -1698,12 +1758,28 @@ let globalState: AppState = backfillTraceability((() => {
           userId: parsed.currentUser?.id || parsed.account?.id || null,
         });
 
+        const resolvedAppearance = getInitialAppearanceConfig();
+        const storedPalFromCache =
+          typeof localStorage !== 'undefined' ? localStorage.getItem('atrium_palette') : null;
+        const storedModeFromCache =
+          typeof localStorage !== 'undefined' ? localStorage.getItem('atrium_theme_mode') : null;
+        const effectivePalette = storedPalFromCache
+          ? resolvedAppearance.palette
+          : normalizeAppPalette(parsed.palette);
+        const effectiveThemeMode = storedModeFromCache
+          ? resolvedAppearance.themeMode
+          : normalizeAppThemeMode(parsed.themeMode);
+        const effectiveTheme = resolveEffectiveTheme(effectiveThemeMode);
+
         return {
           ...DEFAULT_STATE,
           ...parsed,
           activeScreen:
             (parsed.activeScreen as string) === 'sound_demo' ? 'home' : parsed.activeScreen,
           storageVersion: ATRIUM_STORAGE_VERSION,
+          palette: effectivePalette,
+          themeMode: effectiveThemeMode,
+          theme: effectiveTheme,
           density: parsed.density === 'compact' || parsed.density === 'comfortable' ? parsed.density : DEFAULT_STATE.density,
           motionTier: resolvedMotionTier,
           soundMuted: resolvedSoundPref.muted,
@@ -3526,18 +3602,99 @@ export function setLanguageAction(language: SupportedLanguage, isAuto = false) {
   });
 }
 
-export function setThemeAction(theme: AppTheme) {
-  globalState = { ...globalState, theme };
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', theme);
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    const biz = selectCurrentBusinessFromState(globalState);
-    applyFacilityAccentCssVars(biz?.category, theme);
+function applyAppearanceToDom(
+  palette: AppPalette,
+  theme: AppTheme,
+  category?: BusinessCategory
+) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-pal', palette);
+  root.setAttribute('data-theme', theme);
+  root.setAttribute('data-atrium-theme', theme);
+  if (theme === 'dark') {
+    root.classList.add('dark');
+  } else {
+    root.classList.remove('dark');
   }
+  applyFacilityAccentCssVars(category, theme, palette);
+  try {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme && typeof getComputedStyle === 'function') {
+      const priVal = getComputedStyle(root).getPropertyValue('--pri').trim();
+      if (priVal) {
+        metaTheme.setAttribute('content', priVal);
+      }
+    }
+  } catch (err) {
+    console.warn('[store] Failed to sync theme-color meta:', err);
+  }
+}
+
+export function setThemeAction(theme: AppTheme) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('atrium_theme_mode', theme);
+      localStorage.setItem('atrium_theme', theme);
+    }
+  } catch (err) {
+    console.warn('[store] Failed to persist theme preference:', err);
+  }
+  const palette = normalizeAppPalette(globalState.palette);
+  globalState = { ...globalState, theme, themeMode: theme, palette };
+  const biz = selectCurrentBusinessFromState(globalState);
+  applyAppearanceToDom(palette, theme, biz?.category);
+  notify();
+}
+
+export function setThemeModeAction(mode: AppThemeMode) {
+  const normalizedMode = normalizeAppThemeMode(mode);
+  const effectiveTheme = resolveEffectiveTheme(normalizedMode);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('atrium_theme_mode', normalizedMode);
+      localStorage.setItem('atrium_theme', effectiveTheme);
+    }
+  } catch (err) {
+    console.warn('[store] Failed to persist theme mode preference:', err);
+  }
+  const palette = normalizeAppPalette(globalState.palette);
+  globalState = { ...globalState, themeMode: normalizedMode, theme: effectiveTheme, palette };
+  const biz = selectCurrentBusinessFromState(globalState);
+  applyAppearanceToDom(palette, effectiveTheme, biz?.category);
+  notify();
+}
+
+export function syncSystemThemeAction() {
+  if (globalState.themeMode !== 'auto') return;
+  const nextTheme = getSystemPreferredTheme();
+  if (nextTheme === globalState.theme) return;
+  const palette = normalizeAppPalette(globalState.palette);
+  globalState = { ...globalState, theme: nextTheme };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('atrium_theme', nextTheme);
+    }
+  } catch (err) {
+    console.warn('[store] Failed to cache resolved system theme:', err);
+  }
+  const biz = selectCurrentBusinessFromState(globalState);
+  applyAppearanceToDom(palette, nextTheme, biz?.category);
+  notify();
+}
+
+export function setPaletteAction(palette: AppPalette) {
+  const normalizedPalette = normalizeAppPalette(palette);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('atrium_palette', normalizedPalette);
+    }
+  } catch (err) {
+    console.warn('[store] Failed to persist palette preference:', err);
+  }
+  globalState = { ...globalState, palette: normalizedPalette };
+  const biz = selectCurrentBusinessFromState(globalState);
+  applyAppearanceToDom(normalizedPalette, globalState.theme, biz?.category);
   notify();
 }
 
@@ -4340,7 +4497,11 @@ export function switchFacilityAction(businessId: string, branchId?: string) {
     selectedMemberId: null,
     isDetailOpen: false,
   };
-  applyFacilityAccentCssVars(targetBusiness?.category, globalState.theme);
+  applyFacilityAccentCssVars(
+    targetBusiness?.category,
+    globalState.theme,
+    normalizeAppPalette(globalState.palette)
+  );
   syncResolvedMotionTierFromGlobalState();
   ensureBranchSubscription(targetBranchId);
   notify();
@@ -8270,9 +8431,10 @@ configureUndoToastBridge({
 });
 
 if (typeof document !== 'undefined') {
-  applyFacilityAccentCssVars(
-    selectCurrentBusinessFromState(globalState)?.category,
-    globalState.theme
+  applyAppearanceToDom(
+    normalizeAppPalette(globalState.palette),
+    globalState.theme,
+    selectCurrentBusinessFromState(globalState)?.category
   );
   syncResolvedMotionTierFromGlobalState();
   syncResolvedSoundPrefFromGlobalState();
@@ -8283,6 +8445,9 @@ function createAtriumActions() {
   // Actions
   const setScreen = setScreenAction;
   const setTheme = setThemeAction;
+  const setThemeMode = setThemeModeAction;
+  const syncSystemTheme = syncSystemThemeAction;
+  const setPalette = setPaletteAction;
   const setDensity = setDensityAction;
   const setMotionTier = setMotionTierAction;
   const clearPersonalMotionOverride = clearPersonalMotionOverrideAction;
@@ -24562,6 +24727,8 @@ function createAtriumActions() {
       storageVersion: ATRIUM_STORAGE_VERSION,
       language: globalState.language,
       theme: globalState.theme,
+      themeMode: globalState.themeMode,
+      palette: globalState.palette,
       density: globalState.density,
       motionTier: globalState.motionTier,
       soundMuted: globalState.soundMuted,
@@ -35436,6 +35603,9 @@ function createAtriumActions() {
   return {
     setScreen,
     setTheme,
+    setThemeMode,
+    syncSystemTheme,
+    setPalette,
     setDensity,
     setLanguage,
     setSystemDefaultLanguage,
@@ -36156,6 +36326,8 @@ export function useAtriumStore() {
     settingsBusinessSubTab: state.settingsBusinessSubTab || 'profile_ids',
     activeScreen: state.activeScreen,
     theme: state.theme,
+    themeMode: state.themeMode || 'auto',
+    palette: state.palette || 'default',
     density: state.density || 'default',
     motionTier: state.motionTier || 'full',
     workspaceDefaultMotionTier: getCurrentWorkspaceMotionDefaultFromState(state),

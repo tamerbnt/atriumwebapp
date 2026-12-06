@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AppPalette,
   BusinessCategory,
   SupportedLanguage,
   ToastType,
@@ -137,9 +138,15 @@ export function getFacilityAccentForCategory(
 
 export function applyFacilityAccentCssVars(
   category: BusinessCategory | undefined,
-  theme: 'light' | 'dark' = 'light'
+  theme: 'light' | 'dark' = 'light',
+  palette: AppPalette = 'default'
 ): void {
   if (typeof document === 'undefined') return;
+  if (palette !== 'default') {
+    document.documentElement.style.removeProperty('--facility-accent');
+    document.documentElement.style.removeProperty('--facility-accent-dim');
+    return;
+  }
   const { accent, accentDim } = getFacilityAccentForCategory(category, theme);
   document.documentElement.style.setProperty('--facility-accent', accent);
   document.documentElement.style.setProperty('--facility-accent-dim', accentDim);

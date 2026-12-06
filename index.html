@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-atrium-theme="light">
+<html lang="en" data-pal="default" data-theme="light" data-atrium-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,6 +17,32 @@
     <link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/BarlowCondensed-Medium.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/BarlowCondensed-Bold.woff2" as="font" type="font/woff2" crossorigin>
+    <script>
+      (function () {
+        try {
+          var p = localStorage.getItem('atrium_palette');
+          var pal = p === 'calm' || p === 'color' || p === 'pro' || p === 'default' ? p : 'default';
+          var m = localStorage.getItem('atrium_theme_mode');
+          var mode = m === 'light' || m === 'dark' || m === 'auto' ? m : 'auto';
+          var sysDark =
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = mode === 'auto' ? (sysDark ? 'dark' : 'light') : mode;
+          var root = document.documentElement;
+          root.setAttribute('data-pal', pal);
+          root.setAttribute('data-theme', theme);
+          root.setAttribute('data-atrium-theme', theme);
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+        } catch (err) {
+          console.warn('[boot-theme]', err);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

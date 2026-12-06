@@ -80,7 +80,7 @@
 :global([data-atrium-theme='dark']) .bar,
 :global([data-theme='dark']) .bar,
 :global(.dark) .bar {
-  background: #1D1B19;
+  background: var(--card);
   --sq-stroke: var(--sq-stroke-obsidian, url(#sq-spec-dark-card));
   filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.36));
 }
@@ -131,13 +131,13 @@
   padding: var(--s2, 8px) var(--s3, 12px);
   border: 0;
   border-radius: 999px;
-  background: var(--brand-fill, #C9461F);
-  color: #ffffff;
+  background: var(--pri);
+  color: var(--on-pri);
   font: var(--t-small);
   letter-spacing: var(--tr-12);
   cursor: pointer;
 }
-.reveal:focus-visible { transform: translate(-50%, 0); outline: 2px solid var(--atr-ink); outline-offset: 2px; }
+.reveal:focus-visible { transform: translate(-50%, 0); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .floatingOverlay {
   position: absolute;

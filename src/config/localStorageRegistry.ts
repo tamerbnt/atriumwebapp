@@ -98,6 +98,24 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     notes: 'UI layout density (compact|default|comfortable)',
   },
   {
+    key: 'atrium_palette',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Selected UI colour palette (default|calm|color|pro)',
+  },
+  {
+    key: 'atrium_theme',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Resolved UI colour scheme cache (light|dark)',
+  },
+  {
+    key: 'atrium_theme_mode',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'UI colour scheme preference mode (auto|light|dark)',
+  },
+  {
     key: 'atrium_list_pod_expanded',
     scope: 'ui_preference',
     preserveOnCacheReset: true,

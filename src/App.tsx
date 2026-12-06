@@ -268,6 +268,8 @@ export default function App() {
     currentBranchId,
     activeScreen,
     theme,
+    themeMode,
+    palette,
     density,
     language,
     isLanguageAuto,
@@ -283,6 +285,8 @@ export default function App() {
       currentBranchId: s.currentBranchId,
       activeScreen: s.activeScreen,
       theme: s.theme,
+      themeMode: s.themeMode || 'auto',
+      palette: s.palette || 'default',
       density: s.density || 'default',
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
@@ -600,8 +604,9 @@ export default function App() {
     currentBranchId,
   ]);
 
-  // Sync theme, density, facility accent & RTL on boot
+  // Sync palette, theme, density, facility accent & RTL on boot
   useEffect(() => {
+    document.documentElement.setAttribute('data-pal', palette);
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-atrium-theme', theme);
     document.documentElement.setAttribute('data-density', density);
@@ -612,8 +617,25 @@ export default function App() {
     }
     document.documentElement.setAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
     document.documentElement.setAttribute('lang', language);
-    applyFacilityAccentCssVars(currentBusiness?.category, theme);
-  }, [theme, density, language, currentBusiness?.category]);
+    applyFacilityAccentCssVars(currentBusiness?.category, theme, palette);
+  }, [palette, theme, density, language, currentBusiness?.category]);
+
+  // Follow OS prefers-color-scheme changes automatically when themeMode is 'auto'
+  useEffect(() => {
+    if (themeMode !== 'auto') return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemThemeChange = () => {
+      atriumActions.syncSystemTheme();
+    };
+    handleSystemThemeChange();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleSystemThemeChange);
+      return () => mq.removeEventListener('change', handleSystemThemeChange);
+    }
+    mq.addListener(handleSystemThemeChange);
+    return () => mq.removeListener(handleSystemThemeChange);
+  }, [themeMode]);
 
   // Natively follow system default language changes if auto mode is enabled
   useEffect(() => {

@@ -73,7 +73,7 @@
 }
 
 .root:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
@@ -85,39 +85,39 @@
 
 /* tones */
 .accent {
-  --b: var(--brand-fill, #C9461F);
-  --ob: #ffffff;
-  --q: var(--brand-accent, #D9532B);
+  --b: var(--pri);
+  --ob: var(--on-pri);
+  --q: var(--pri-h);
 }
 .outline {
   --b: transparent;
-  --ob: var(--atr-acc-text);
-  --q: var(--atr-hl);
-  border-color: var(--atr-acc-text);
-  --sq-stroke: var(--atr-acc-text);
+  --ob: var(--btn-outline-fg);
+  --q: var(--btn-outline-hover);
+  border-color: var(--btn-outline-bdr);
+  --sq-stroke: var(--btn-outline-bdr);
 }
 .soft {
   --b: var(--atr-soft);
-  --ob: var(--text-1, var(--atr-ink));
-  --q: var(--atr-hl);
-  border-color: var(--atr-line);
-  --sq-stroke: var(--atr-line);
+  --ob: var(--ink);
+  --q: var(--hover);
+  border-color: var(--line);
+  --sq-stroke: var(--line);
 }
 .root.ghost {
   --b: transparent;
-  --ob: var(--text-2, var(--atr-ink-3));
-  --q: var(--atr-ghost-hover, rgba(23, 19, 15, 0.055));
+  --ob: var(--muted);
+  --q: var(--hover);
   border-color: transparent;
   --sq-stroke: transparent;
   transition: color 160ms ease, background-color 160ms ease;
 }
 .root.ghost:hover,
 .root.ghost:focus-visible {
-  --ob: var(--text-1, var(--atr-ink));
+  --ob: var(--ink);
 }
 .success {
-  --b: var(--atr-okbg);
-  --ob: var(--atr-ok);
+  --b: var(--ok-bg);
+  --ob: var(--ok-fg);
   --q: var(--atr-okq);
 }
 

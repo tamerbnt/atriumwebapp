@@ -23,33 +23,33 @@
 
 .ax-scope,
 [data-atrium-theme='light'] .ax-card:not([data-surface='dark']) {
-  --ax-bg: #f7f4f1;
-  --ax-slab: #ffffff;
-  --ax-bdr: rgba(23, 19, 15, 0.045);
-  --ax-on: var(--text-1, #17130F);
-  --ax-sub: var(--text-2, #5A5047);
-  --ax-mut: var(--text-3, #766C62);
-  --ax-soft: rgba(23, 19, 15, 0.055);
-  --ax-acc: var(--brand-text, #BF431F);
-  --ax-c1: var(--brand-fill, #C9461F);
-  --ax-tc1: #ffffff;
-  --ax-c3: #e3a185;
-  --ax-c4: #766C62;
-  --ax-c5: #c9b8aa;
-  --ax-c6: #ae5c3a;
-  --ax-ok: #096b40;
-  --ax-okbg: rgba(11, 122, 74, 0.13);
-  --ax-badbg: rgba(191, 67, 31, 0.13);
-  --ax-waffle-off: #efe9e2;
-  --ax-th: #ffffff;
-  --ax-tick-off: #d4cbc2;
-  --ax-es-fg: #17130F;
-  --ax-es-bg: #ffffff;
+  --ax-bg: var(--panel);
+  --ax-slab: var(--card);
+  --ax-bdr: var(--line);
+  --ax-on: var(--ink);
+  --ax-sub: var(--muted);
+  --ax-mut: var(--muted);
+  --ax-soft: var(--hover);
+  --ax-acc: var(--brand-text);
+  --ax-c1: var(--pri);
+  --ax-tc1: var(--on-pri);
+  --ax-c3: color-mix(in srgb, var(--pri) 42%, var(--card));
+  --ax-c4: var(--muted);
+  --ax-c5: color-mix(in srgb, var(--muted) 45%, var(--card));
+  --ax-c6: var(--pri-h);
+  --ax-ok: var(--ok-fg);
+  --ax-okbg: var(--ok-bg);
+  --ax-badbg: var(--atr-hl);
+  --ax-waffle-off: var(--sk1);
+  --ax-th: var(--card);
+  --ax-tick-off: var(--sk3);
+  --ax-es-fg: var(--ink);
+  --ax-es-bg: var(--card);
   --ax-shadow-h: 0 12px 36px rgba(10, 10, 10, 0.07);
-  --ax-tip-bg: #17130F;
-  --ax-tip-on: #ffffff;
-  --ax-tip-acc: #FF8F63;
-  --ax-tip-ok: #5be3a3;
+  --ax-tip-bg: var(--tip-bg);
+  --ax-tip-on: var(--tip-fg);
+  --ax-tip-acc: var(--logo);
+  --ax-tip-ok: var(--ok-fg);
   color-scheme: light;
 }
 
@@ -58,74 +58,74 @@
 .ax-card[data-surface='dark'],
 .ax-scope[data-atrium-theme='dark']:not([data-surface='light']),
 [data-atrium-theme='dark'] .ax-scope:not([data-surface='light']) {
-  --ax-bg: #191716;
-  --ax-slab: #22201E;
-  --ax-bdr: rgba(255, 255, 255, 0.06);
-  --ax-on: #f4ede6;
-  --ax-sub: var(--text-dark-2, #A99E92);
-  --ax-mut: #9C9286;
-  --ax-soft: rgba(244, 237, 230, 0.08);
-  --ax-acc: var(--brand-on-dark, #FF8F63);
-  --ax-c1: #ee7452;
-  --ax-tc1: #151413;
-  --ax-c3: #e3a185;
-  --ax-c4: #A99E92;
-  --ax-c5: #8c7e73;
-  --ax-c6: #c76e49;
-  --ax-ok: #5be3a3;
-  --ax-okbg: rgba(91, 227, 163, 0.14);
-  --ax-badbg: rgba(238, 116, 82, 0.16);
-  --ax-waffle-off: #2C2926;
-  --ax-th: #2E2B28;
-  --ax-tick-off: #3A3632;
-  --ax-es-fg: #f4ede6;
-  --ax-es-bg: #22201E;
+  --ax-bg: var(--panel);
+  --ax-slab: var(--card);
+  --ax-bdr: var(--line);
+  --ax-on: var(--ink);
+  --ax-sub: var(--muted);
+  --ax-mut: var(--muted);
+  --ax-soft: var(--hover);
+  --ax-acc: var(--brand-text);
+  --ax-c1: var(--pri);
+  --ax-tc1: var(--on-pri);
+  --ax-c3: color-mix(in srgb, var(--pri) 45%, var(--card));
+  --ax-c4: var(--muted);
+  --ax-c5: color-mix(in srgb, var(--muted) 45%, var(--card));
+  --ax-c6: var(--pri-h);
+  --ax-ok: var(--ok-fg);
+  --ax-okbg: var(--ok-bg);
+  --ax-badbg: var(--atr-hl);
+  --ax-waffle-off: var(--sk1);
+  --ax-th: var(--chip);
+  --ax-tick-off: var(--sk3);
+  --ax-es-fg: var(--ink);
+  --ax-es-bg: var(--card);
   --ax-shadow-h: 0 14px 36px rgba(0, 0, 0, 0.45);
-  --ax-tip-bg: #f4ede6;
-  --ax-tip-on: #151413;
-  --ax-tip-acc: #BF431F;
-  --ax-tip-ok: #096b40;
-  --atr-line: rgba(255, 255, 255, 0.065);
-  --atr-ink: #f4ede6;
-  --atr-acc: #ee7452;
-  --atr-onacc: #000000;
-  --atr-acc-text: #FF8F63;
+  --ax-tip-bg: var(--tip-bg);
+  --ax-tip-on: var(--tip-fg);
+  --ax-tip-acc: var(--hero);
+  --ax-tip-ok: var(--ok-fg);
+  --atr-line: var(--line);
+  --atr-ink: var(--ink);
+  --atr-acc: var(--pri);
+  --atr-onacc: var(--on-pri);
+  --atr-acc-text: var(--brand-text);
   color-scheme: dark;
 }
 
 .ax-card[data-surface='light'] {
-  --ax-bg: #f7f4f1;
-  --ax-slab: #ffffff;
-  --ax-bdr: rgba(23, 19, 15, 0.045);
-  --ax-on: #17130F;
-  --ax-sub: #5A5047;
-  --ax-mut: #766C62;
-  --ax-soft: rgba(23, 19, 15, 0.055);
-  --ax-acc: #BF431F;
-  --ax-c1: #C9461F;
-  --ax-tc1: #ffffff;
-  --ax-c3: #e3a185;
-  --ax-c4: #766C62;
-  --ax-c5: #c9b8aa;
-  --ax-c6: #ae5c3a;
-  --ax-ok: #096b40;
-  --ax-okbg: rgba(11, 122, 74, 0.13);
-  --ax-badbg: rgba(191, 67, 31, 0.13);
-  --ax-waffle-off: #efe9e2;
-  --ax-th: #ffffff;
-  --ax-tick-off: #d4cbc2;
-  --ax-es-fg: #17130F;
-  --ax-es-bg: #ffffff;
+  --ax-bg: var(--panel);
+  --ax-slab: var(--card);
+  --ax-bdr: var(--line);
+  --ax-on: var(--ink);
+  --ax-sub: var(--muted);
+  --ax-mut: var(--muted);
+  --ax-soft: var(--hover);
+  --ax-acc: var(--brand-text);
+  --ax-c1: var(--pri);
+  --ax-tc1: var(--on-pri);
+  --ax-c3: color-mix(in srgb, var(--pri) 42%, var(--card));
+  --ax-c4: var(--muted);
+  --ax-c5: color-mix(in srgb, var(--muted) 45%, var(--card));
+  --ax-c6: var(--pri-h);
+  --ax-ok: var(--ok-fg);
+  --ax-okbg: var(--ok-bg);
+  --ax-badbg: var(--atr-hl);
+  --ax-waffle-off: var(--sk1);
+  --ax-th: var(--card);
+  --ax-tick-off: var(--sk3);
+  --ax-es-fg: var(--ink);
+  --ax-es-bg: var(--card);
   --ax-shadow-h: 0 12px 36px rgba(10, 10, 10, 0.07);
-  --ax-tip-bg: #17130F;
-  --ax-tip-on: #ffffff;
-  --ax-tip-acc: #FF8F63;
-  --ax-tip-ok: #5be3a3;
-  --atr-line: rgba(23, 19, 15, 0.055);
-  --atr-ink: #17130F;
-  --atr-acc: #d4522f;
-  --atr-onacc: #000000;
-  --atr-acc-text: #BF431F;
+  --ax-tip-bg: var(--tip-bg);
+  --ax-tip-on: var(--tip-fg);
+  --ax-tip-acc: var(--logo);
+  --ax-tip-ok: var(--ok-fg);
+  --atr-line: var(--line);
+  --atr-ink: var(--ink);
+  --atr-acc: var(--pri);
+  --atr-onacc: var(--on-pri);
+  --atr-acc-text: var(--brand-text);
   color-scheme: light;
 }
 
@@ -795,9 +795,9 @@
 }
 
 .ax-retry:hover {
-  background: var(--brand-fill, #C9461F);
-  border-color: var(--brand-fill, #C9461F);
-  color: #ffffff;
+  background: var(--pri);
+  border-color: var(--pri);
+  color: var(--on-pri);
 }
 
 .ax-skel-block {

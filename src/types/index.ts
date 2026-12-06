@@ -21,6 +21,8 @@ export type BusinessCategory =
 export type SupportedLanguage = 'en' | 'fr' | 'ar';
 export type BusinessSize = 'solo' | 'small' | 'mid' | 'large';
 export type AppTheme = 'light' | 'dark';
+export type AppThemeMode = 'auto' | 'light' | 'dark';
+export type AppPalette = 'default' | 'calm' | 'color' | 'pro';
 export type AppDensity = 'compact' | 'default' | 'comfortable';
 export type AppMotionTier = 'full' | 'lite' | 'off';
 

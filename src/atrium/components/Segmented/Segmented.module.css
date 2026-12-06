@@ -11,7 +11,7 @@
   padding: var(--seg-inset);
   border: 0;
   border-radius: var(--r);
-  background: #F4EFEA;
+  background: var(--chip);
 }
 
 .root[data-atr-size='sm'],
@@ -25,13 +25,13 @@
 :global([data-theme='dark']) .root,
 :global(.dark) .root,
 :global([data-surface='dark']) .root {
-  background: #242220;
+  background: var(--chip);
   --sq-stroke: var(--sq-css-ctl, rgba(255, 255, 255, 0.135));
 }
 
 :global([data-surface='light']) .root {
-  background: #F4EFEA;
-  --sq-stroke: rgba(23, 19, 15, 0.055);
+  background: var(--chip);
+  --sq-stroke: var(--line);
 }
 
 .bl {
@@ -39,7 +39,7 @@
   inset: var(--seg-inset, 4px);
   z-index: 0;
   border-radius: var(--r-thumb, 9px);
-  background: var(--atr-acc);
+  background: var(--pri);
   clip-path: inset(0 100% 0 0);
   transform: translateZ(0);
   pointer-events: none;
@@ -79,7 +79,7 @@
 }
 
 .so[aria-checked='true'] {
-  color: var(--atr-onacc);
+  color: var(--on-pri);
   font-weight: 500;
 }
 
@@ -99,7 +99,7 @@
 }
 
 .so:focus-visible {
-  outline: 2px solid var(--atr-acc-text);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -109,8 +109,8 @@
 }
 
 .root:not([data-live]) .so[aria-checked='true'] {
-  background: var(--atr-acc);
-  color: var(--atr-onacc);
+  background: var(--pri);
+  color: var(--on-pri);
 }
 
 @media (forced-colors: active) {
