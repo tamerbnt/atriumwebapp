@@ -6,7 +6,8 @@ import { MembershipFinanceView } from '../../components/screens/membership/Membe
 import { LegalVaultView } from '../../components/screens/legal/LegalVaultView';
 import { SettingsScreen } from '../../components/screens/SettingsScreen';
 import { TopBar } from '../../components/layout/TopBar';
-import { setLanguageAction, switchBusinessAction, useAtriumStore, atriumActions, getGlobalState, loginWithPinAction, useAtriumActions, showToast, dismissToast } from '../../services/store';
+import { setLanguageAction, switchBusinessAction, useAtriumStore, atriumActions, getGlobalState, loginWithPinAction, useAtriumActions, showToast, dismissToast, setScreenAction, setWorkspaceConceptPreviewAction, toggleWorkspaceConceptPreviewAction, requestFacilitySwitchAction, cancelFacilitySwitchAction, confirmFacilitySwitchAction } from '../../services/store';
+import { getLocalStorageItem } from '../../config/localStorageRegistry';
 import { setPhase2_5EnabledForTests } from '../../config/featureFlags';
 import { clearOfflineQueue, clearQuarantinedMutations } from '../../lib/supabase/offlineQueue';
 import type { AccountSubscription, Branch, Business, CrmParty, RegionalBranchAssignment, BusinessCategory, BusinessSiteRecord, RewardLedgerEntry, RewardProgram, RewardRule } from '../../types/index';
@@ -14,6 +15,10 @@ import { canAccessRoute } from '../../utils/routePermissions';
 import { buildIsolatedBusinessCustomerRows, computeWorkspaceMode, evaluateDynamicTenantEntitlement, resolveAuthorizedWorkspaceScope } from '../../utils/workspaceEngine';
 import { WorkspaceScreen } from '../../components/common/workspace/WorkspaceScreen';
 import { TenantLifecycleModal } from '../../components/modals/TenantLifecycleModal';
+import { GlobalFacilitySwitchModalHost } from '../../components/modals/GlobalFacilitySwitchModalHost';
+import en from '../../utils/locales/en.json';
+import fr from '../../utils/locales/fr.json';
+import ar from '../../utils/locales/ar.json';
 import { INITIAL_PLANS } from '../../services/seedData';
 import { GuideController, getGuidePersistedCompletion } from '../../guide/guideStore';
 import { evaluateAppOpenUpgradeTrigger, isGuideTourBlockingUpgrade, MEMBERSHIP_TIER_HEX, resolveMembershipUpgradeContext } from '../../utils/membershipUpgradeContext';
@@ -573,6 +578,180 @@ describe('Unified Workspace & In-App Tenant Lifecycle', () => {
     const modalEn = renderToStaticMarkup(<TenantLifecycleModal />);
     expect(modalEn).toContain('Create Business');
     actions.closeTenantLifecycleModal();
+  });
+
+  it('persists TopBar Concept Dev Preview toggle and switches Workspace between Current and Simplicity & Continuity Concept layout across EN/FR/AR without forced redirect', () => {
+    const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    const mem = new Map<string, string>();
+    (globalThis as { localStorage?: Storage }).localStorage = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        mem.set(k, String(v));
+      },
+      removeItem: (k: string) => {
+        mem.delete(k);
+      },
+      clear: () => {
+        mem.clear();
+      },
+      key: (i: number) => Array.from(mem.keys())[i] ?? null,
+      get length() {
+        return mem.size;
+      },
+    } as Storage;
+
+    try {
+      setScreenAction('home');
+      setWorkspaceConceptPreviewAction(false);
+      expect(getGlobalState().isWorkspaceConceptPreview).toBe(false);
+
+      const topBarOff = renderToStaticMarkup(<TopBar onOpenVoucherModal={() => {}} />);
+      expect(topBarOff).toContain('data-workspace-concept-toggle="true"');
+      expect(topBarOff).toContain('aria-pressed="false"');
+
+      const next = toggleWorkspaceConceptPreviewAction();
+      expect(next).toBe(true);
+      expect(getGlobalState().isWorkspaceConceptPreview).toBe(true);
+      expect(getLocalStorageItem('atrium_workspace_concept_preview_v1')).toBe('true');
+      // Toggling the TopBar control does not force-navigate away from current screen
+      expect(getGlobalState().activeScreen).toBe('home');
+
+      for (const [lang, dict] of [
+        ['en', en],
+        ['fr', fr],
+        ['ar', ar],
+      ] as const) {
+        setLanguageAction(lang);
+        const topBarOn = renderToStaticMarkup(<TopBar onOpenVoucherModal={() => {}} />);
+        expect(topBarOn).toContain('aria-pressed="true"');
+        expect(topBarOn).toContain(dict.topbar_workspace_concept_label);
+      }
+
+      // Current mode preserves existing nested Scope wrapper, separate New Business / New Branch buttons, & explanatory pod subtitles
+      setWorkspaceConceptPreviewAction(false);
+      setLanguageAction('en');
+      const currentHtml = renderToStaticMarkup(<WorkspaceScreen />);
+      expect(currentHtml).toContain('data-workspace-layout="current"');
+      expect(currentHtml).toContain('Scope, Period &amp; Sections');
+      expect(currentHtml).toContain('New Business');
+      expect(currentHtml).toContain('New Branch');
+      expect(currentHtml).not.toContain('data-workspace-quick-create="true"');
+      expect(currentHtml).not.toContain('data-workspace-kpi-rail="true"');
+      expect(currentHtml).toContain('Treasury &amp; Receivables Snapshot');
+      expect(currentHtml).toContain('Consolidated collections, open customer receivables, and period operating costs.');
+
+      // Concept mode (Simplicity & Continuity) uses combined Quick Actions dropdown, swippable Dashboard KPI cards rail, and Member-style Kinetic scorecards
+      setWorkspaceConceptPreviewAction(true);
+      const conceptEn = renderToStaticMarkup(<WorkspaceScreen />);
+      expect(conceptEn).toContain('data-workspace-layout="concept"');
+      expect(conceptEn).not.toContain('Scope, Period &amp; Sections');
+      expect(conceptEn).not.toContain('Consolidated collections, open customer receivables, and period operating costs.');
+      expect(conceptEn).toContain('data-workspace-quick-create="true"');
+      expect(conceptEn).toContain('Quick Actions');
+      expect(conceptEn).not.toContain('>New Business<');
+      expect(conceptEn).toContain('data-workspace-kpi-rail="true"');
+      expect(conceptEn).toContain('ax-card');
+      expect(conceptEn).toContain('Group Revenue');
+      expect(conceptEn).toContain('Cash Collections');
+      expect(conceptEn).toContain('Operating Margin');
+      expect(conceptEn).toContain('Open Receivables');
+      expect(conceptEn).toContain('Operating Expenses');
+      expect(conceptEn).toContain('Owner Attention');
+      expect(conceptEn).toContain('View Treasury');
+      expect(conceptEn).toContain('data-workspace-scorecards-kinetic="true"');
+      expect(conceptEn).toContain('Business Portfolio Scorecards');
+      expect(conceptEn).toContain('Accrual');
+      expect(conceptEn).toContain('DZD');
+      expect(conceptEn).toContain('Overview');
+      expect(conceptEn).toContain('Sales');
+      expect(conceptEn).toContain('Finance');
+      expect(conceptEn).toContain('Tasks');
+      expect(conceptEn).toContain('Reports');
+
+      setLanguageAction('fr');
+      const conceptFr = renderToStaticMarkup(<WorkspaceScreen />);
+      expect(conceptFr).toContain('Actions rapides');
+      expect(conceptFr).toContain('data-workspace-kpi-rail="true"');
+      expect(conceptFr).toContain('Tableaux de bord par activité');
+      expect(conceptFr).toContain('Vue d&#x27;ensemble &amp; Balance âgée');
+      expect(conceptFr).toContain('Ventes');
+      expect(conceptFr).toContain('Finance');
+      expect(conceptFr).toContain('Tâches');
+      expect(conceptFr).toContain('Rapports');
+      expect(conceptFr).toContain('Voir Trésorerie');
+
+      setLanguageAction('ar');
+      const conceptAr = renderToStaticMarkup(<WorkspaceScreen />);
+      expect(conceptAr).toContain('dir="rtl"');
+      expect(conceptAr).toContain('إجراءات سريعة');
+      expect(conceptAr).toContain('data-workspace-kpi-rail="true"');
+      expect(conceptAr).toContain(ar.phase2_bi_tab_overview);
+      expect(conceptAr).toContain('المبيعات');
+      expect(conceptAr).toContain('المالية');
+      expect(conceptAr).toContain('المهام');
+      expect(conceptAr).toContain('التقارير');
+      expect(conceptAr).toContain('عرض الخزينة');
+
+      setWorkspaceConceptPreviewAction(false);
+    } finally {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  });
+
+  it('requires confirmation via GlobalFacilitySwitchModalHost for global and workspace switches and skips modal when clicking active facility', () => {
+    setLanguageAction('en');
+    cancelFacilitySwitchAction();
+
+    const state = getGlobalState();
+    const activeBizId = state.currentBusinessId;
+    const activeBranchId = state.currentBranchId;
+    const otherBiz = state.businesses.find((b) => b.id !== activeBizId && b.isActive !== false);
+    expect(otherBiz).toBeTruthy();
+
+    // 1. Selecting already-active business & branch is a zero-modal no-op
+    const openedSame = requestFacilitySwitchAction({
+      businessId: activeBizId,
+      branchId: activeBranchId,
+      source: 'global',
+    });
+    expect(openedSame).toBe(false);
+    expect(getGlobalState().pendingFacilitySwitch).toBeNull();
+
+    // 2. Requesting switch from global Sidebar sets pendingFacilitySwitch and renders "Stay here" cancel copy
+    const openedGlobal = requestFacilitySwitchAction({
+      businessId: otherBiz!.id,
+      source: 'global',
+    });
+    expect(openedGlobal).toBe(true);
+    expect(getGlobalState().pendingFacilitySwitch?.businessId).toBe(otherBiz!.id);
+
+    const globalModalHtml = renderToStaticMarkup(<GlobalFacilitySwitchModalHost />);
+    expect(globalModalHtml).toContain('data-workspace-switch-modal="true"');
+    expect(globalModalHtml).toContain('data-switch-source="global"');
+    expect(globalModalHtml).toContain('Stay here');
+    expect(globalModalHtml).toContain('Confirm &amp; Switch');
+
+    // Cancel clears pending switch without changing business
+    cancelFacilitySwitchAction();
+    expect(getGlobalState().pendingFacilitySwitch).toBeNull();
+    expect(getGlobalState().currentBusinessId).toBe(activeBizId);
+
+    // 3. Requesting switch from Workspace drilldown shows "Stay in Workspace" and confirming updates active business/screen
+    const openedWs = requestFacilitySwitchAction({
+      businessId: otherBiz!.id,
+      screen: 'finance',
+      source: 'workspace',
+      contextTitle: 'Audit drilldown',
+    });
+    expect(openedWs).toBe(true);
+    const wsModalHtml = renderToStaticMarkup(<GlobalFacilitySwitchModalHost />);
+    expect(wsModalHtml).toContain('data-switch-source="workspace"');
+    expect(wsModalHtml).toContain('Stay in Workspace');
+
+    confirmFacilitySwitchAction();
+    expect(getGlobalState().pendingFacilitySwitch).toBeNull();
+    expect(getGlobalState().currentBusinessId).toBe(otherBiz!.id);
+    expect(getGlobalState().activeScreen).toBe('finance');
   });
 });
 });

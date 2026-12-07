@@ -4,7 +4,9 @@ import {
   Archive,
   BarChart2,
   BellRing,
+  Building2,
   Calendar,
+  ChevronDown,
   FileSpreadsheet,
   GitBranch,
   Layers,
@@ -21,7 +23,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { LiquidButton } from '@/atrium/core';
+import { LiquidButton, Menu, type MenuEntry } from '@/atrium/core';
+import type { SparkPoint } from '@/atrium';
 import {
   selectCurrentBiKpiDefinitionsFromState,
   selectCurrentBiReportSnapshotsFromState,
@@ -46,6 +49,7 @@ import {
   buildBiReportCsv,
   buildBiReportPrintHtml,
   evaluateBiKpiRegistry,
+  resolveBiPeriodBounds,
 } from '../../../utils/biKpiRegistry';
 import { t } from '../../../utils/i18n';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
@@ -78,7 +82,6 @@ import {
   type WorkspaceInspectRequest,
   type WorkspaceInspectorItem,
 } from './WorkspaceSlideOverInspector';
-import { WorkspaceSwitchConfirmModal } from '../../modals/WorkspaceSwitchConfirmModal';
 
 const loadOverviewAndBranches = () => import('./WorkspaceOverviewAndBranchesTabs');
 const loadOperationsTabs = () => import('./WorkspaceOperationsTabs');
@@ -210,6 +213,7 @@ export const WorkspaceScreen: React.FC = () => {
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       language: s.language,
+      theme: s.theme,
       motionTier: s.motionTier,
       businesses: s.businesses || [],
       branches: s.branches || [],
@@ -258,14 +262,13 @@ export const WorkspaceScreen: React.FC = () => {
       activeAppointmentRole: s.activeAppointmentRole,
       activePosRole: s.activePosRole,
       activeEducationRole: s.activeEducationRole,
+      isWorkspaceConceptPreview: Boolean(s.isWorkspaceConceptPreview),
     }),
     shallowEqualObjects
   );
 
   const {
-    switchFacility,
-    switchBusiness,
-    setScreen,
+    requestFacilitySwitch,
     openTenantLifecycleModal,
     openDesktopUpgradeModal,
     setWorkspacePinnedMode,
@@ -285,7 +288,8 @@ export const WorkspaceScreen: React.FC = () => {
     generateBiReportSnapshot,
   } = useAtriumActions();
 
-  const { language, businesses, branches, businessConfigs, subscription } = state;
+  const { language, businesses, branches, businessConfigs, subscription, isWorkspaceConceptPreview } =
+    state;
 
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>('overview');
   const [selectedBusinessFilter, setSelectedBusinessFilter] = useState<string>('all');
@@ -299,12 +303,6 @@ export const WorkspaceScreen: React.FC = () => {
   const [basis, setBasis] = useState<WorkspaceAccountingBasis>('accrual');
   const [displayCurrency, setDisplayCurrency] = useState<string>('DZD');
   const [inspectRequest, setInspectRequest] = useState<WorkspaceInspectRequest | null>(null);
-  const [pendingSwitch, setPendingSwitch] = useState<{
-    businessId: string;
-    branchId?: string;
-    screen: string;
-    contextTitle?: string;
-  } | null>(null);
 
   const tabTransition = useTabTransition(activeTab, { kind: 'bead' });
   const displayTab = (tabTransition.settledTab || activeTab) as WorkspaceTabId;
@@ -424,11 +422,31 @@ export const WorkspaceScreen: React.FC = () => {
   );
 
   const scopedTasks = useMemo(() => {
+    const branchesByBiz = new Map<string, typeof filteredBranches>();
+    for (const br of filteredBranches) {
+      const list = branchesByBiz.get(br.businessId);
+      if (list) list.push(br);
+      else branchesByBiz.set(br.businessId, [br]);
+    }
+
+    const globalStaff: typeof state.staff = [];
+    const staffByBiz = new Map<string, typeof state.staff>();
+    for (const member of state.staff) {
+      if (!member.businessId) {
+        globalStaff.push(member);
+      } else {
+        const list = staffByBiz.get(member.businessId);
+        if (list) list.push(member);
+        else staffByBiz.set(member.businessId, [member]);
+      }
+    }
+
     const out: AtriumTask[] = [];
     for (const biz of filteredBusinesses) {
-      const bizBranches = filteredBranches.filter((br) => br.businessId === biz.id);
-      const defaultBrId = bizBranches[0]?.id || biz.defaultBranchId || null;
-      const bizStaff = state.staff.filter((s) => !s.businessId || s.businessId === biz.id);
+      const bizBranches = branchesByBiz.get(biz.id);
+      const defaultBrId = bizBranches?.[0]?.id || biz.defaultBranchId || null;
+      const specificStaff = staffByBiz.get(biz.id);
+      const bizStaff = specificStaff ? [...globalStaff, ...specificStaff] : globalStaff;
       const bundle = tasksService.loadWorkspace({
         accountId: state.accountId || biz.accountId || '',
         businessId: biz.id,
@@ -571,28 +589,32 @@ export const WorkspaceScreen: React.FC = () => {
     return map;
   }, [businesses, businessConfigs]);
 
-  const evaluatedBi = useMemo(
-    () =>
-      evaluateBiKpiRegistry({
-        accountId: state.accountId,
-        businessId: selectedBusinessFilter !== 'all' ? selectedBusinessFilter : state.currentBusinessId || '',
-        branchIdFilter: selectedBranchFilter !== 'all' ? selectedBranchFilter : undefined,
-        branches: authorizedBranches,
-        definitions: state.biDefinitions,
-        unifiedDocuments: state.unifiedDocuments,
-        unifiedPayments: state.unifiedPayments,
-        sales: state.sales,
-        products: state.products,
-        wmsStockLots: state.wmsStockLots,
-        payrollRuns: state.payrollRuns,
-        purchaseDocs: state.purchaseDocs,
-        pmExpenses: state.pmExpenses,
-        freelanceExpenses: state.freelanceExpenses,
-        scfJournalEntries: state.scfJournalEntries,
-        preset,
-        customStart,
-        customEnd,
-      }),
+  const biBounds = useMemo(
+    () => resolveBiPeriodBounds({ preset, customStart, customEnd }),
+    [preset, customStart, customEnd]
+  );
+
+  const biEvalInput = useMemo(
+    () => ({
+      accountId: state.accountId,
+      businessId: selectedBusinessFilter !== 'all' ? selectedBusinessFilter : state.currentBusinessId || '',
+      branchIdFilter: selectedBranchFilter !== 'all' ? selectedBranchFilter : undefined,
+      branches: authorizedBranches,
+      definitions: state.biDefinitions,
+      unifiedDocuments: state.unifiedDocuments,
+      unifiedPayments: state.unifiedPayments,
+      sales: state.sales,
+      products: state.products,
+      wmsStockLots: state.wmsStockLots,
+      payrollRuns: state.payrollRuns,
+      purchaseDocs: state.purchaseDocs,
+      pmExpenses: state.pmExpenses,
+      freelanceExpenses: state.freelanceExpenses,
+      scfJournalEntries: state.scfJournalEntries,
+      preset,
+      customStart,
+      customEnd,
+    }),
     [
       state.accountId,
       selectedBusinessFilter,
@@ -616,6 +638,19 @@ export const WorkspaceScreen: React.FC = () => {
     ]
   );
 
+  const needsEagerBiEvaluation =
+    displayTab === 'reports' || Boolean(inspectRequest?.items.some((item) => item.kind === 'kpi'));
+
+  const evaluatedBi = useMemo(
+    () => (needsEagerBiEvaluation ? evaluateBiKpiRegistry(biEvalInput) : null),
+    [needsEagerBiEvaluation, biEvalInput]
+  );
+
+  const getEvaluatedBiNow = useCallback(
+    () => evaluatedBi ?? evaluateBiKpiRegistry(biEvalInput),
+    [evaluatedBi, biEvalInput]
+  );
+
   const activePrintTemplate = useMemo(
     () =>
       (state.printTemplates || []).find(
@@ -632,48 +667,27 @@ export const WorkspaceScreen: React.FC = () => {
       const targetBizId = businessId || state.currentBusinessId;
       const targetBiz = businesses.find((b) => b.id === targetBizId);
       const targetBranchId = branchId || targetBiz?.defaultBranchId || undefined;
-      const isBusinessChange = Boolean(targetBizId && targetBizId !== state.currentBusinessId);
-      const isBranchChange = Boolean(targetBranchId && targetBranchId !== state.currentBranchId);
-
-      if (isBusinessChange || isBranchChange) {
-        setPendingSwitch({
-          businessId: targetBizId,
-          branchId: targetBranchId,
-          screen: screen || 'home',
-          contextTitle,
-        });
-        return;
-      }
-
-      setInspectRequest(null);
-      if (screen) {
-        setScreen(screen as ActiveScreen);
+      const openedModal = requestFacilitySwitch({
+        businessId: targetBizId,
+        branchId: targetBranchId,
+        screen: (screen || 'home') as ActiveScreen,
+        contextTitle,
+        targetCurrency: businessCurrencies[targetBizId],
+        source: 'workspace',
+      });
+      if (!openedModal) {
+        setInspectRequest(null);
       }
     },
-    [state.currentBusinessId, state.currentBranchId, businesses, setScreen]
+    [state.currentBusinessId, businesses, requestFacilitySwitch, businessCurrencies]
   );
-
-  const handleConfirmSwitch = useCallback(() => {
-    if (!pendingSwitch) return;
-    const { businessId, branchId, screen } = pendingSwitch;
-    setPendingSwitch(null);
-    setInspectRequest(null);
-    if (businessId && branchId) {
-      switchFacility(businessId, branchId);
-    } else if (businessId) {
-      switchBusiness(businessId);
-    }
-    if (screen) {
-      setScreen(screen as ActiveScreen);
-    }
-  }, [pendingSwitch, switchFacility, switchBusiness, setScreen]);
 
   const syncedInspectItems = useMemo<WorkspaceInspectorItem[]>(() => {
     if (!inspectRequest) return [];
     const goalsById = new Map(state.workspaceGoals.filter((g) => !g.deletedAt).map((g) => [g.id, g]));
     const alertsById = new Map(state.workspaceAlerts.filter((a) => !a.deletedAt).map((a) => [a.id, a]));
     const defsByCode = new Map(state.biDefinitions.map((d) => [d.kpiCode, d]));
-    const evalsByCode = new Map(evaluatedBi.evaluations.map((e) => [e.kpiCode, e]));
+    const evalsByCode = new Map((evaluatedBi?.evaluations || []).map((e) => [e.kpiCode, e]));
     const reportsById = new Map(state.biSavedReports.map((r) => [r.id, r]));
     const transfersById = new Map(state.wmsStockTransfers.map((t) => [t.id, t]));
     const assignmentsById = new Map(state.regionalBranchAssignments.filter((a) => !a.deletedAt).map((a) => [a.id, a]));
@@ -724,7 +738,7 @@ export const WorkspaceScreen: React.FC = () => {
     state.workspaceGoals,
     state.workspaceAlerts,
     state.biDefinitions,
-    evaluatedBi.evaluations,
+    evaluatedBi,
     state.biSavedReports,
     state.wmsStockTransfers,
     state.regionalBranchAssignments,
@@ -744,6 +758,7 @@ export const WorkspaceScreen: React.FC = () => {
 
   const handleDownloadSnapshotHtml = useCallback(
     (snap: BiReportSnapshot) => {
+      const biData = getEvaluatedBiNow();
       const html = buildBiReportPrintHtml({
         businessName: state.currentBusiness?.displayName || state.currentBusiness?.name || 'Atrium ERP',
         reportTitle: snap.title,
@@ -757,40 +772,42 @@ export const WorkspaceScreen: React.FC = () => {
           prevStartMs: Date.parse(snap.previousPeriodStart),
           prevEndMs: Date.parse(snap.previousPeriodEnd),
         },
-        evaluations: evaluatedBi.evaluations.map((ev) => ({
+        evaluations: biData.evaluations.map((ev) => ({
           ...ev,
           currentValue: snap.metricsJson[ev.kpiCode] ?? ev.currentValue,
         })),
-        agingBuckets: snap.agingBucketsJson.length > 0 ? snap.agingBucketsJson : evaluatedBi.agingBuckets,
+        agingBuckets: snap.agingBucketsJson.length > 0 ? snap.agingBucketsJson : biData.agingBuckets,
         branchComparison:
-          snap.branchBreakdownJson.length > 0 ? snap.branchBreakdownJson : evaluatedBi.branchComparison,
+          snap.branchBreakdownJson.length > 0 ? snap.branchBreakdownJson : biData.branchComparison,
         printTemplate: activePrintTemplate,
         language,
       });
       triggerClientDownload(html, 'text/html;charset=utf-8', `atrium-workspace-${snap.id}.html`);
     },
-    [state.currentBusiness, evaluatedBi, activePrintTemplate, language]
+    [state.currentBusiness, getEvaluatedBiNow, activePrintTemplate, language]
   );
 
   const handleExportCsv = useCallback(() => {
+    const biData = getEvaluatedBiNow();
     const csv = buildBiReportCsv({
       title: `${state.currentBusiness?.name || 'Atrium'} Workspace Report`,
-      bounds: evaluatedBi.bounds,
-      evaluations: evaluatedBi.evaluations,
-      agingBuckets: evaluatedBi.agingBuckets,
-      branchComparison: evaluatedBi.branchComparison,
+      bounds: biData.bounds,
+      evaluations: biData.evaluations,
+      agingBuckets: biData.agingBuckets,
+      branchComparison: biData.branchComparison,
       language,
     });
-    triggerClientDownload(csv, 'text/csv;charset=utf-8', `atrium-workspace-${evaluatedBi.bounds.periodEnd}.csv`);
+    triggerClientDownload(csv, 'text/csv;charset=utf-8', `atrium-workspace-${biData.bounds.periodEnd}.csv`);
     showToast({
       type: 'success',
       title: t('phase2_bi_export_csv', language),
       message: t('phase2_bi_csv_downloaded', language),
     });
-  }, [state.currentBusiness?.name, evaluatedBi, language]);
+  }, [state.currentBusiness?.name, getEvaluatedBiNow, language]);
 
   const handleGenerateSnapshotAndA4 = useCallback(
     (linkedReportId?: string, customTitle?: string) => {
+      const biData = getEvaluatedBiNow();
       const snapshot = generateBiReportSnapshot({
         reportId: linkedReportId,
         title: customTitle,
@@ -802,10 +819,10 @@ export const WorkspaceScreen: React.FC = () => {
       const html = buildBiReportPrintHtml({
         businessName: state.currentBusiness?.name || 'Atrium ERP',
         reportTitle: snapshot.title,
-        bounds: evaluatedBi.bounds,
-        evaluations: evaluatedBi.evaluations,
-        agingBuckets: evaluatedBi.agingBuckets,
-        branchComparison: evaluatedBi.branchComparison,
+        bounds: biData.bounds,
+        evaluations: biData.evaluations,
+        agingBuckets: biData.agingBuckets,
+        branchComparison: biData.branchComparison,
         printTemplate: activePrintTemplate,
         language,
       });
@@ -823,7 +840,7 @@ export const WorkspaceScreen: React.FC = () => {
       customEnd,
       selectedBranchFilter,
       state.currentBusiness?.name,
-      evaluatedBi,
+      getEvaluatedBiNow,
       activePrintTemplate,
       language,
     ]
@@ -961,18 +978,452 @@ export const WorkspaceScreen: React.FC = () => {
     handleExportCsv();
   }, [handleExportCsv]);
 
-  const workspaceSubtitle = `${t('phase2_bi_title', language)} · ${modeBadgeLabel[modeInfo.effectiveMode]} (${modeInfo.activeBusinessCount} ${wtxt(
+  const workspaceSubtitle = isWorkspaceConceptPreview
+    ? `${modeBadgeLabel[modeInfo.effectiveMode]} · ${modeInfo.activeBusinessCount} ${wtxt(
+        language,
+        'biz',
+        'ens.',
+        'منشأة'
+      )} · ${modeInfo.activeBranchCount} ${wtxt(language, 'branches', 'sites', 'فرع')} · ${
+        biBounds.periodStart
+      } → ${biBounds.periodEnd}`
+    : `${t('phase2_bi_title', language)} · ${modeBadgeLabel[modeInfo.effectiveMode]} (${modeInfo.activeBusinessCount} ${wtxt(
+        language,
+        'biz',
+        'ens.',
+        'منشأة'
+      )} · ${modeInfo.activeBranchCount} ${wtxt(language, 'branches', 'sites', 'فرع')}) · ${biBounds.periodStart} → ${
+        biBounds.periodEnd
+      }`;
+
+  const quickCreateMenuItems = useMemo<MenuEntry[]>(() => {
+    if (!authScope.isOwnerOrExecutive) return [];
+    const items: MenuEntry[] = [
+      {
+        id: 'new-business',
+        label: wtxt(language, 'New Business', 'Nouvel établissement', 'منشأة جديدة'),
+        description: wtxt(
+          language,
+          'Add an activity or company',
+          'Ajouter une nouvelle activité',
+          'إضافة منشأة أو نشاط جديد'
+        ),
+        icon: <Building2 size={15} strokeWidth={1.75} />,
+        onSelect: () => openTenantLifecycleModal({ mode: 'create_business' }),
+      },
+      {
+        id: 'new-branch',
+        label: wtxt(language, 'New Branch', 'Nouvelle succursale', 'فرع جديد'),
+        description: wtxt(
+          language,
+          'Open a site or agency',
+          'Créer une nouvelle succursale',
+          'إضافة فرع أو موقع جديد'
+        ),
+        icon: <GitBranch size={15} strokeWidth={1.75} />,
+        onSelect: () =>
+          openTenantLifecycleModal({
+            mode: 'create_branch',
+            businessId:
+              selectedBusinessFilter !== 'all' ? selectedBusinessFilter : state.currentBusinessId,
+          }),
+      },
+    ];
+    if (archivedCount > 0) {
+      items.push({
+        id: 'restore-archived',
+        label: `${wtxt(language, 'Restore Archived', 'Restaurer archives', 'استعادة المؤرشف')} (${archivedCount})`,
+        icon: <Archive size={15} strokeWidth={1.75} />,
+        onSelect: () => openTenantLifecycleModal({ mode: 'restore_archived' }),
+      });
+    }
+    return items;
+  }, [
+    authScope.isOwnerOrExecutive,
     language,
-    'biz',
-    'ens.',
-    'منشأة'
-  )} · ${modeInfo.activeBranchCount} ${wtxt(language, 'branches', 'sites', 'فرع')}) · ${evaluatedBi.bounds.periodStart} → ${
-    evaluatedBi.bounds.periodEnd
-  }`;
+    openTenantLifecycleModal,
+    selectedBusinessFilter,
+    state.currentBusinessId,
+    archivedCount,
+  ]);
+
+  const overviewKpiTrends = useMemo(() => {
+    if (!isWorkspaceConceptPreview || displayTab !== 'overview') {
+      return undefined;
+    }
+    const BUCKETS = 6;
+    const spanMs = Math.max(1, biBounds.endMs - biBounds.startMs + 1);
+    const rev = new Array<number>(BUCKETS).fill(0);
+    const col = new Array<number>(BUCKETS).fill(0);
+    const exp = new Array<number>(BUCKETS).fill(0);
+    const rec = new Array<number>(BUCKETS).fill(0);
+
+    const scopedBizIds = new Set(portfolio.scopedBusinesses.map((b) => b.id));
+    const scopedBranchIds = new Set(portfolio.scopedBranches.map((br) => br.id));
+    const bucketFor = (iso?: string): number => {
+      if (!iso) return -1;
+      const ms = Date.parse(iso);
+      if (!Number.isFinite(ms) || ms < biBounds.startMs || ms > biBounds.endMs) return -1;
+      return Math.min(BUCKETS - 1, Math.max(0, Math.floor(((ms - biBounds.startMs) / spanMs) * BUCKETS)));
+    };
+
+    const bridgedSaleIds = new Set<string>();
+    for (const doc of state.unifiedDocuments) {
+      if (doc.sourceEntityType === 'sale' && doc.sourceEntityId) {
+        bridgedSaleIds.add(doc.sourceEntityId);
+      }
+      if (!scopedBizIds.has(doc.businessId)) continue;
+      if (doc.branchId && !scopedBranchIds.has(doc.branchId)) continue;
+      if (doc.status === 'Draft' || doc.status === 'Voided' || doc.status === 'Canceled') continue;
+      const idx = bucketFor(doc.docDate || doc.createdAt);
+      if (idx < 0) continue;
+      const sign = doc.docType === 'avoir' ? -1 : doc.docType === 'facture' ? 1 : 0;
+      if (sign !== 0) {
+        rev[idx] += sign * Math.round((doc.totalTtcCentimes || 0) / 100);
+        if (doc.docType === 'facture' && doc.status !== 'Paid') {
+          rec[idx] += Math.round((doc.balanceDueCentimes || 0) / 100);
+        }
+      }
+    }
+
+    for (const sale of state.sales) {
+      if (bridgedSaleIds.has(sale.id)) continue;
+      if (sale.businessId && !scopedBizIds.has(sale.businessId)) continue;
+      if (sale.branchId && !scopedBranchIds.has(sale.branchId)) continue;
+      if (sale.status === 'Voided' || sale.status === 'Refunded') continue;
+      const idx = bucketFor(sale.createdAt);
+      if (idx < 0) continue;
+      const amt = Math.round(sale.totalAmount || 0);
+      rev[idx] += amt;
+      if (sale.paymentMethod !== 'Credit') {
+        col[idx] += amt;
+      }
+    }
+
+    for (const pay of state.unifiedPayments) {
+      if (!scopedBizIds.has(pay.businessId)) continue;
+      if (pay.branchId && !scopedBranchIds.has(pay.branchId)) continue;
+      if (pay.direction !== 'inflow') continue;
+      if (pay.status === 'bounced' || pay.status === 'reversed' || pay.status === 'pending_clearance') continue;
+      const idx = bucketFor(pay.paymentDate || pay.createdAt);
+      if (idx < 0) continue;
+      col[idx] += Math.round((pay.amountCentimes || 0) / 100);
+    }
+
+    for (const po of state.purchaseDocs) {
+      if (po.businessId && !scopedBizIds.has(po.businessId)) continue;
+      if (po.branchId && !scopedBranchIds.has(po.branchId)) continue;
+      if (po.status === 'Draft' || po.status === 'Canceled') continue;
+      const idx = bucketFor(po.orderDate || po.createdAt);
+      if (idx < 0) continue;
+      exp[idx] += Math.round(po.totalTtc || 0);
+    }
+
+    const labels = Array.from({ length: BUCKETS }, (_, i) => {
+      const d = new Date(biBounds.startMs + Math.round(((i + 0.5) / BUCKETS) * spanMs));
+      return d.toISOString().slice(5, 10);
+    });
+
+    const toPts = (arr: number[]): SparkPoint[] =>
+      arr.map((value, i) => ({ label: labels[i], value }));
+
+    const marginPts: SparkPoint[] = labels.map((label, i) => {
+      const r = rev[i];
+      const e = exp[i];
+      const pct = r > 0 ? Math.round(((r - e) / r) * 1000) / 10 : portfolio.totals.marginPct;
+      return { label, value: pct };
+    });
+
+    return {
+      revenue: toPts(rev),
+      collections: toPts(col),
+      expenses: toPts(exp),
+      receivables: toPts(rec),
+      margin: marginPts,
+    };
+  }, [
+    isWorkspaceConceptPreview,
+    displayTab,
+    biBounds.startMs,
+    biBounds.endMs,
+    portfolio.scopedBusinesses,
+    portfolio.scopedBranches,
+    portfolio.totals.marginPct,
+    state.unifiedDocuments,
+    state.sales,
+    state.unifiedPayments,
+    state.purchaseDocs,
+  ]);
+
+  const renderTabPanelById = (tabToRender: WorkspaceTabId, conceptModeFlag: boolean) => {
+    if (tabToRender === 'overview') {
+      return (
+        <WorkspaceOverviewTab
+          language={language}
+          theme={state.theme}
+          mode={modeInfo.effectiveMode}
+          displayCurrency={displayCurrency}
+          conceptMode={conceptModeFlag}
+          totals={{
+            ...portfolio.totals,
+            openAlertsCount: effectiveOpenAlerts.length,
+          }}
+          kpiTrends={overviewKpiTrends}
+          businessScorecards={portfolio.businessScorecards}
+          branchRows={portfolio.branchRows}
+          openAlerts={effectiveOpenAlerts}
+          tasks={scopedTasks}
+          isOwnerOrExecutive={authScope.isOwnerOrExecutive}
+          openItemId={openItemId}
+          onInspectItem={setInspectRequest}
+          onDrilldown={handleDrilldown}
+          onAddBranch={(bizId) =>
+            openTenantLifecycleModal({ mode: 'create_branch', businessId: bizId })
+          }
+          onOpenTab={(tab) => setActiveTab(tab)}
+        />
+      );
+    }
+
+    return (
+      <React.Suspense fallback={<BiAnalyticsTabSkeleton subTab="overview" />}>
+        {tabToRender === 'branches' && (
+          <WorkspaceBranchesTab
+            language={language}
+            branchRows={portfolio.branchRows}
+            businesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            isOwnerOrExecutive={authScope.isOwnerOrExecutive}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+            onOpenLifecycleModal={(params) => openTenantLifecycleModal(params)}
+            onLogVisit={() => setActiveTab('control')}
+          />
+        )}
+
+        {tabToRender === 'customers' && (
+          <WorkspaceCustomersTab
+            language={language}
+            scopedBusinesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            crmParties={state.crmParties}
+            members={state.members}
+            leads={state.leads}
+            staff={state.staff}
+            displayCurrency={displayCurrency}
+            businessCurrencies={businessCurrencies}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+          />
+        )}
+
+        {tabToRender === 'sales' && (
+          <WorkspaceSalesTab
+            language={language}
+            businesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            unifiedDocuments={state.unifiedDocuments}
+            sales={state.sales}
+            displayCurrency={displayCurrency}
+            businessCurrencies={businessCurrencies}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+          />
+        )}
+
+        {tabToRender === 'finance' && (
+          <WorkspaceFinanceTab
+            language={language}
+            businesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            unifiedDocuments={state.unifiedDocuments}
+            unifiedPayments={state.unifiedPayments}
+            purchaseDocs={state.purchaseDocs}
+            displayCurrency={displayCurrency}
+            businessCurrencies={businessCurrencies}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+          />
+        )}
+
+        {tabToRender === 'stock' && (
+          <WorkspaceStockTab
+            language={language}
+            scopedBusinesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            products={state.products}
+            wmsStockLots={state.wmsStockLots}
+            wmsStockTransfers={state.wmsStockTransfers}
+            displayCurrency={displayCurrency}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onCreateInterBranchTransfer={(p) => {
+              createInterBranchStockTransfer(p);
+              showToast({
+                type: 'success',
+                title: wtxt(language, 'Transfer created', 'Transfert créé', 'تم إنشاء التحويل'),
+                message: `${p.items.length} SKU`,
+              });
+            }}
+            onTransitionTransfer={(id, action) => {
+              transitionWmsStockTransfer(id, action);
+            }}
+          />
+        )}
+
+        {tabToRender === 'staff' && (
+          <WorkspaceStaffTab
+            language={language}
+            businesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            staff={state.staff}
+            payrollRuns={state.payrollRuns}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+          />
+        )}
+
+        {tabToRender === 'tasks' && (
+          <WorkspaceTasksTab
+            language={language}
+            accountId={state.accountId}
+            scopedBusinesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            staff={state.staff}
+            crmFollowUpTasks={state.crmFollowUpTasks}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+          />
+        )}
+
+        {tabToRender === 'marketing' && (
+          <WorkspaceMarketingTab
+            language={language}
+            scopedBusinesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            leads={state.leads}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onDrilldown={handleDrilldown}
+          />
+        )}
+
+        {tabToRender === 'goals' && (
+          <WorkspaceGoalsTab
+            language={language}
+            scopedBusinesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            workspaceGoals={state.workspaceGoals}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onUpsertGoal={(input) => upsertWorkspaceGoal(input)}
+            onDeleteGoal={(goalId) => deleteWorkspaceGoal(goalId)}
+          />
+        )}
+
+        {tabToRender === 'alerts' && (
+          <WorkspaceAlertsTab
+            language={language}
+            scopedBusinesses={portfolio.scopedBusinesses}
+            branches={portfolio.scopedBranches}
+            allowedBranchIds={authScope.allowedBranchIds}
+            workspaceAlerts={state.workspaceAlerts}
+            products={state.products}
+            unifiedDocuments={state.unifiedDocuments}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onUpsertAlert={(input) => upsertWorkspaceAlert(input)}
+            onUpdateAlertStatus={(id, status, note) =>
+              updateWorkspaceAlertStatus(id, status, note)
+            }
+          />
+        )}
+
+        {tabToRender === 'reports' && evaluatedBi && (
+          <WorkspaceReportsTab
+            language={language}
+            currentBusiness={state.currentBusiness}
+            biDefinitions={state.biDefinitions}
+            savedReports={state.biSavedReports}
+            snapshots={state.biReportSnapshots}
+            bounds={evaluatedBi.bounds}
+            evaluations={evaluatedBi.evaluations}
+            agingBuckets={evaluatedBi.agingBuckets}
+            branchComparison={evaluatedBi.branchComparison}
+            activePrintTemplate={activePrintTemplate}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onExportCsv={handleExportCsv}
+            onGenerateSnapshotAndA4={handleGenerateSnapshotAndA4}
+            onUpsertKpiTarget={(kpiCode, targetValue) =>
+              upsertBiKpiDefinition({ kpiCode, targetValue })
+            }
+            onSaveScheduledReport={(input) => saveBiReportConfig(input)}
+            onDeleteScheduledReport={(id) => deleteBiSavedReport(id)}
+          />
+        )}
+
+        {tabToRender === 'control' && (
+          <WorkspaceControlTab
+            language={language}
+            businesses={businesses}
+            branches={branches}
+            staff={state.staff}
+            regionalBranchAssignments={state.regionalBranchAssignments}
+            platformApprovalRequests={state.platformApprovalRequests}
+            workspaceBranchVisits={state.workspaceBranchVisits}
+            conceptMode={conceptModeFlag}
+            openItemId={openItemId}
+            onInspectItem={setInspectRequest}
+            onUpsertRegionalAssignment={(input) => upsertRegionalBranchAssignment(input)}
+            onRemoveRegionalAssignment={(id) => removeRegionalBranchAssignment(id)}
+            onDecideApproval={(input) => decidePlatformApprovalRequest(input)}
+            onAddBranchVisit={(input) => addWorkspaceBranchVisit(input)}
+            onOpenLifecycleModal={(opts) => {
+              if (opts.isOpen && opts.mode) {
+                openTenantLifecycleModal({
+                  mode: opts.mode,
+                  businessId: opts.businessId,
+                  branchId: opts.branchId,
+                  entityType: opts.entityType,
+                });
+              }
+            }}
+          />
+        )}
+      </React.Suspense>
+    );
+  };
 
   return (
     <div
-      className="space-y-6 animate-in fade-in duration-200 relative text-[var(--ink)]"
+      key={isWorkspaceConceptPreview ? 'concept' : 'current'}
+      data-workspace-layout={isWorkspaceConceptPreview ? 'concept' : 'current'}
+      className="space-y-5 animate-in fade-in duration-200 relative text-[var(--ink)]"
       dir={language === 'ar' ? 'rtl' : 'ltr'}
     >
       <ScreenHeaderBar
@@ -981,44 +1432,66 @@ export const WorkspaceScreen: React.FC = () => {
         subtitle={workspaceSubtitle}
         secondaryActions={
           <>
-            {authScope.isOwnerOrExecutive && (
-              <>
-                <AtriumButton
-                  variant="outline"
-                  size="md"
-                  icon={<Plus size={15} />}
-                  onClick={() => openTenantLifecycleModal({ mode: 'create_business' })}
-                >
-                  {wtxt(language, 'New Business', 'Nouvel établissement', 'منشأة جديدة')}
-                </AtriumButton>
-                <AtriumButton
-                  variant="outline"
-                  size="md"
-                  icon={<GitBranch size={15} />}
-                  onClick={() =>
-                    openTenantLifecycleModal({
-                      mode: 'create_branch',
-                      businessId:
-                        selectedBusinessFilter !== 'all'
-                          ? selectedBusinessFilter
-                          : state.currentBusinessId,
-                    })
-                  }
-                >
-                  {wtxt(language, 'New Branch', 'Nouvelle succursale', 'فرع جديد')}
-                </AtriumButton>
-                {archivedCount > 0 && (
+            {authScope.isOwnerOrExecutive &&
+              (isWorkspaceConceptPreview ? (
+                <Menu
+                  aria-label={wtxt(language, 'Quick Actions', 'Actions rapides', 'إجراءات سريعة')}
+                  placement={language === 'ar' ? 'bottom-start' : 'bottom-end'}
+                  items={quickCreateMenuItems}
+                  trigger={(triggerProps) => (
+                    <AtriumButton
+                      {...triggerProps}
+                      variant="outline"
+                      size="md"
+                      icon={<Plus size={16} strokeWidth={1.5} />}
+                      className="whitespace-nowrap shrink-0"
+                      data-workspace-quick-create="true"
+                    >
+                      <span className="inline-flex items-center gap-[var(--btn-icon-gap,8px)] whitespace-nowrap">
+                        {wtxt(language, 'Quick Actions', 'Actions rapides', 'إجراءات سريعة')}
+                        <ChevronDown size={16} strokeWidth={1.5} className="opacity-70" />
+                      </span>
+                    </AtriumButton>
+                  )}
+                />
+              ) : (
+                <>
                   <AtriumButton
-                    variant="ghost"
+                    variant="outline"
                     size="md"
-                    icon={<Archive size={15} />}
-                    onClick={() => openTenantLifecycleModal({ mode: 'restore_archived' })}
+                    icon={<Plus size={15} />}
+                    onClick={() => openTenantLifecycleModal({ mode: 'create_business' })}
                   >
-                    {archivedCount}
+                    {wtxt(language, 'New Business', 'Nouvel établissement', 'منشأة جديدة')}
                   </AtriumButton>
-                )}
-              </>
-            )}
+                  <AtriumButton
+                    variant="outline"
+                    size="md"
+                    icon={<GitBranch size={15} />}
+                    onClick={() =>
+                      openTenantLifecycleModal({
+                        mode: 'create_branch',
+                        businessId:
+                          selectedBusinessFilter !== 'all'
+                            ? selectedBusinessFilter
+                            : state.currentBusinessId,
+                      })
+                    }
+                  >
+                    {wtxt(language, 'New Branch', 'Nouvelle succursale', 'فرع جديد')}
+                  </AtriumButton>
+                  {archivedCount > 0 && (
+                    <AtriumButton
+                      variant="ghost"
+                      size="md"
+                      icon={<Archive size={15} />}
+                      onClick={() => openTenantLifecycleModal({ mode: 'restore_archived' })}
+                    >
+                      {archivedCount}
+                    </AtriumButton>
+                  )}
+                </>
+              ))}
             <LiquidButton
               kind="export"
               size={40}
@@ -1039,38 +1512,24 @@ export const WorkspaceScreen: React.FC = () => {
         }}
       />
 
-      {/* Pod 1: Consolidated Scope Filters + 13-Tab Bead Strip */}
-      <section
-        data-sq="panel"
-        data-sq-border="solid"
-        className="relative bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              data-sq="tile"
-              className="w-8 h-8 bg-[var(--tile)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
-            >
-              <Sliders size={16} />
-            </div>
-            <h2 className="t-pod dark:font-medium text-[var(--ink)] truncate">
-              {wtxt(language, 'Scope, Period & Sections', 'Périmètre, Période & Sections', 'النطاق والفترة والأقسام')}
-            </h2>
-            <span className="h-[var(--badge-h,22px)] px-2.5 rounded-full t-small font-semibold inline-flex items-center bg-[var(--atr-hl)] text-[var(--brand-text)] shrink-0">
-              {modeBadgeLabel[modeInfo.effectiveMode]}
-            </span>
-          </div>
-          <span className="t-small text-[var(--muted)] tabular-nums shrink-0">
-            {displayCurrency} · {basis === 'cash' ? wtxt(language, 'Cash', 'Trésorerie', 'نقدي') : wtxt(language, 'Accrual', 'Engagement', 'استحقاق')}
-          </span>
-        </div>
+      {isWorkspaceConceptPreview ? (
+        <>
+          {/* Concept Mode (Simplicity & Continuity): Direct Flat BeadTabs + Single Un-Nested Filter Strip */}
+          <BeadTabs
+            aria-label="Workspace Tabs"
+            value={activeTab}
+            onValueChange={(val) => setActiveTab(val as WorkspaceTabId)}
+            onTabHover={handleTabHover}
+            onTransitionSettle={tabTransition.notifySettled}
+            options={beadTabOptions}
+          />
 
-        <div
-          data-sq="card"
-          data-sq-border="solid"
-          className="sq-elev-card bg-[var(--card)] p-[var(--card-pad,16px)] flex flex-col gap-3.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <section
+            data-sq="panel"
+            data-sq-border="solid"
+            aria-label={wtxt(language, 'Workspace scope filters', 'Filtres de portée', 'فلاتر نطاق العمل')}
+            className="bg-[var(--pod)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <div
                 data-sq="ctl-sm"
@@ -1196,276 +1655,204 @@ export const WorkspaceScreen: React.FC = () => {
                 />
               )}
             </div>
-          </div>
+          </section>
 
-          <div className="pt-2 border-t border-[var(--atr-divider)]">
-            <BeadTabs
-              aria-label="Workspace Tabs"
-              value={activeTab}
-              onValueChange={(val) => setActiveTab(val as WorkspaceTabId)}
-              onTabHover={handleTabHover}
-              onTransitionSettle={tabTransition.notifySettled}
-              options={beadTabOptions}
-            />
-          </div>
-        </div>
-      </section>
+          <TabTransitionPanel
+            isSwitching={tabTransition.isSwitching}
+            revealKey={displayTab}
+            skeleton={<BiAnalyticsTabSkeleton subTab="overview" />}
+          >
+            {currentTabDescriptor?.lockedByPlan
+              ? renderPlanLockedNotice()
+              : renderTabPanelById(displayTab, true)}
+          </TabTransitionPanel>
+        </>
+      ) : (
+        <>
+          {/* Current Mode: Consolidated Scope Filters + 13-Tab Bead Strip */}
+          <section
+            data-sq="panel"
+            data-sq-border="solid"
+            className="relative bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  data-sq="tile"
+                  className="w-8 h-8 bg-[var(--tile)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+                >
+                  <Sliders size={16} />
+                </div>
+                <h2 className="t-pod dark:font-medium text-[var(--ink)] truncate">
+                  {wtxt(language, 'Scope, Period & Sections', 'Périmètre, Période & Sections', 'النطاق والفترة والأقسام')}
+                </h2>
+                <span className="h-[var(--badge-h,22px)] px-2.5 rounded-full t-small font-semibold inline-flex items-center bg-[var(--atr-hl)] text-[var(--brand-text)] shrink-0">
+                  {modeBadgeLabel[modeInfo.effectiveMode]}
+                </span>
+              </div>
+              <span className="t-small text-[var(--muted)] tabular-nums shrink-0">
+                {displayCurrency} · {basis === 'cash' ? wtxt(language, 'Cash', 'Trésorerie', 'نقدي') : wtxt(language, 'Accrual', 'Engagement', 'استحقاق')}
+              </span>
+            </div>
 
-      {/* Tab Content */}
-      <TabTransitionPanel
-        isSwitching={tabTransition.isSwitching}
-        revealKey={displayTab}
-        skeleton={<BiAnalyticsTabSkeleton subTab="overview" />}
-      >
-        {currentTabDescriptor?.lockedByPlan ? (
-          renderPlanLockedNotice()
-        ) : (
-          <>
-            {displayTab === 'overview' && (
-              <WorkspaceOverviewTab
-                language={language}
-                mode={modeInfo.effectiveMode}
-                displayCurrency={displayCurrency}
-                totals={{
-                  ...portfolio.totals,
-                  openAlertsCount: effectiveOpenAlerts.length,
-                }}
-                businessScorecards={portfolio.businessScorecards}
-                branchRows={portfolio.branchRows}
-                openAlerts={effectiveOpenAlerts}
-                tasks={scopedTasks}
-                isOwnerOrExecutive={authScope.isOwnerOrExecutive}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-                onAddBranch={(bizId) =>
-                  openTenantLifecycleModal({ mode: 'create_branch', businessId: bizId })
-                }
-                onOpenTab={(tab) => setActiveTab(tab)}
-              />
-            )}
+            <div
+              data-sq="card"
+              data-sq-border="solid"
+              className="sq-elev-card bg-[var(--card)] p-[var(--card-pad,16px)] flex flex-col gap-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    data-sq="ctl-sm"
+                    className="w-8 h-8 bg-[var(--tile)] flex items-center justify-center text-[var(--brand-text)] shrink-0"
+                  >
+                    <Calendar size={15} />
+                  </div>
+                  <LiveSegmentedControl
+                    size="sm"
+                    aria-label={wtxt(language, 'Reporting period', 'Période', 'الفترة')}
+                    value={preset}
+                    onValueChange={(v) => setPreset(v as BiDateRangePreset)}
+                    options={PERIOD_PRESETS.map((p) => ({
+                      value: p.id,
+                      label: t(p.key, language),
+                    }))}
+                  />
+                  {preset === 'custom' && (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="date"
+                        data-sq="ctl-sm"
+                        aria-label="Custom period start"
+                        value={customStart}
+                        onChange={(e) => setCustomStart(e.target.value)}
+                        className="h-8 px-2.5 t-small bg-[var(--tile)] border border-[var(--line)] text-[var(--ink)] tabular-nums"
+                      />
+                      <span className="t-small text-[var(--muted)]">→</span>
+                      <input
+                        type="date"
+                        data-sq="ctl-sm"
+                        aria-label="Custom period end"
+                        value={customEnd}
+                        onChange={(e) => setCustomEnd(e.target.value)}
+                        className="h-8 px-2.5 t-small bg-[var(--tile)] border border-[var(--line)] text-[var(--ink)] tabular-nums"
+                      />
+                    </div>
+                  )}
+                </div>
 
-            <React.Suspense fallback={<BiAnalyticsTabSkeleton subTab="overview" />}>
-              {displayTab === 'branches' && (
-              <WorkspaceBranchesTab
-                language={language}
-                branchRows={portfolio.branchRows}
-                businesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                isOwnerOrExecutive={authScope.isOwnerOrExecutive}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-                onOpenLifecycleModal={(params) => openTenantLifecycleModal(params)}
-                onLogVisit={() => setActiveTab('control')}
-              />
-            )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {authorizedBusinesses.length > 1 && (
+                    <LiveSelect
+                      tone="soft"
+                      size="sm"
+                      aria-label={wtxt(language, 'Filter business', 'Filtrer établissement', 'تصفية المنشأة')}
+                      value={selectedBusinessFilter}
+                      onValueChange={(val) => {
+                        setSelectedBusinessFilter(val);
+                        setSelectedBranchFilter('all');
+                      }}
+                      options={[
+                        {
+                          value: 'all',
+                          label: wtxt(language, 'All businesses', 'Tous les commerces', 'كل المنشآت'),
+                        },
+                        ...authorizedBusinesses.map((biz) => ({
+                          value: biz.id,
+                          label: biz.displayName || biz.name,
+                        })),
+                      ]}
+                    />
+                  )}
 
-            {displayTab === 'customers' && (
-              <WorkspaceCustomersTab
-                language={language}
-                scopedBusinesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                crmParties={state.crmParties}
-                members={state.members}
-                leads={state.leads}
-                staff={state.staff}
-                displayCurrency={displayCurrency}
-                businessCurrencies={businessCurrencies}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-              />
-            )}
+                  <LiveSelect
+                    tone="soft"
+                    size="sm"
+                    aria-label={t('phase2_bi_branch_col', language)}
+                    value={selectedBranchFilter}
+                    onValueChange={setSelectedBranchFilter}
+                    options={[
+                      {
+                        value: 'all',
+                        label: t('phase2_bi_all_branches', language),
+                      },
+                      ...visibleBranchOptions.map((br) => ({
+                        value: br.id,
+                        label: `${br.name} (${br.code || 'BR'})`,
+                      })),
+                    ]}
+                  />
 
-            {displayTab === 'sales' && (
-              <WorkspaceSalesTab
-                language={language}
-                businesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                unifiedDocuments={state.unifiedDocuments}
-                sales={state.sales}
-                displayCurrency={displayCurrency}
-                businessCurrencies={businessCurrencies}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-              />
-            )}
+                  <LiveSegmentedControl
+                    size="sm"
+                    aria-label={wtxt(language, 'Accounting basis', 'Base comptable', 'الأساس المحاسبي')}
+                    value={basis}
+                    onValueChange={(v) => setBasis(v as WorkspaceAccountingBasis)}
+                    options={[
+                      { value: 'accrual', label: wtxt(language, 'Accrual', 'Engagement', 'استحقاق') },
+                      { value: 'cash', label: wtxt(language, 'Cash', 'Trésorerie', 'نقدي') },
+                    ]}
+                  />
 
-            {displayTab === 'finance' && (
-              <WorkspaceFinanceTab
-                language={language}
-                businesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                unifiedDocuments={state.unifiedDocuments}
-                unifiedPayments={state.unifiedPayments}
-                purchaseDocs={state.purchaseDocs}
-                displayCurrency={displayCurrency}
-                businessCurrencies={businessCurrencies}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-              />
-            )}
+                  <LiveSelect
+                    tone="soft"
+                    size="sm"
+                    aria-label={wtxt(language, 'Display currency', 'Devise d’affichage', 'عملة العرض')}
+                    value={displayCurrency}
+                    onValueChange={setDisplayCurrency}
+                    options={[
+                      { value: 'DZD', label: 'DZD' },
+                      { value: 'EUR', label: 'EUR' },
+                      { value: 'USD', label: 'USD' },
+                    ]}
+                  />
 
-            {displayTab === 'stock' && (
-              <WorkspaceStockTab
-                language={language}
-                scopedBusinesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                products={state.products}
-                wmsStockLots={state.wmsStockLots}
-                wmsStockTransfers={state.wmsStockTransfers}
-                displayCurrency={displayCurrency}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onCreateInterBranchTransfer={(p) => {
-                  createInterBranchStockTransfer(p);
-                  showToast({
-                    type: 'success',
-                    title: wtxt(language, 'Transfer created', 'Transfert créé', 'تم إنشاء التحويل'),
-                    message: `${p.items.length} SKU`,
-                  });
-                }}
-                onTransitionTransfer={(id, action) => {
-                  transitionWmsStockTransfer(id, action);
-                }}
-              />
-            )}
+                  {authScope.isOwnerOrExecutive && (
+                    <LiveSelect
+                      tone="soft"
+                      size="sm"
+                      aria-label={wtxt(language, 'Workspace mode', 'Mode espace', 'وضع العرض')}
+                      value={state.workspacePinnedMode || 'auto'}
+                      onValueChange={(val) => {
+                        setWorkspacePinnedMode(val === 'auto' ? null : (val as WorkspaceMode));
+                      }}
+                      options={[
+                        { value: 'auto', label: wtxt(language, 'Mode: Auto', 'Mode : Auto', 'الوضع: تلقائي') },
+                        { value: 'S', label: 'S · Single' },
+                        { value: 'B', label: 'B · Branches' },
+                        { value: 'M', label: 'M · Portfolio' },
+                        { value: 'G', label: 'G · Group' },
+                      ]}
+                    />
+                  )}
+                </div>
+              </div>
 
-            {displayTab === 'staff' && (
-              <WorkspaceStaffTab
-                language={language}
-                businesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                staff={state.staff}
-                payrollRuns={state.payrollRuns}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-              />
-            )}
+              <div className="pt-2 border-t border-[var(--atr-divider)]">
+                <BeadTabs
+                  aria-label="Workspace Tabs"
+                  value={activeTab}
+                  onValueChange={(val) => setActiveTab(val as WorkspaceTabId)}
+                  onTabHover={handleTabHover}
+                  onTransitionSettle={tabTransition.notifySettled}
+                  options={beadTabOptions}
+                />
+              </div>
+            </div>
+          </section>
 
-            {displayTab === 'tasks' && (
-              <WorkspaceTasksTab
-                language={language}
-                accountId={state.accountId}
-                scopedBusinesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                staff={state.staff}
-                crmFollowUpTasks={state.crmFollowUpTasks}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-              />
-            )}
-
-            {displayTab === 'marketing' && (
-              <WorkspaceMarketingTab
-                language={language}
-                scopedBusinesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                leads={state.leads}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onDrilldown={handleDrilldown}
-              />
-            )}
-
-            {displayTab === 'goals' && (
-              <WorkspaceGoalsTab
-                language={language}
-                scopedBusinesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                workspaceGoals={state.workspaceGoals}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onUpsertGoal={(input) => upsertWorkspaceGoal(input)}
-                onDeleteGoal={(goalId) => deleteWorkspaceGoal(goalId)}
-              />
-            )}
-
-            {displayTab === 'alerts' && (
-              <WorkspaceAlertsTab
-                language={language}
-                scopedBusinesses={portfolio.scopedBusinesses}
-                branches={portfolio.scopedBranches}
-                allowedBranchIds={authScope.allowedBranchIds}
-                workspaceAlerts={state.workspaceAlerts}
-                products={state.products}
-                unifiedDocuments={state.unifiedDocuments}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onUpsertAlert={(input) => upsertWorkspaceAlert(input)}
-                onUpdateAlertStatus={(id, status, note) =>
-                  updateWorkspaceAlertStatus(id, status, note)
-                }
-              />
-            )}
-
-            {displayTab === 'reports' && (
-              <WorkspaceReportsTab
-                language={language}
-                currentBusiness={state.currentBusiness}
-                biDefinitions={state.biDefinitions}
-                savedReports={state.biSavedReports}
-                snapshots={state.biReportSnapshots}
-                bounds={evaluatedBi.bounds}
-                evaluations={evaluatedBi.evaluations}
-                agingBuckets={evaluatedBi.agingBuckets}
-                branchComparison={evaluatedBi.branchComparison}
-                activePrintTemplate={activePrintTemplate}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onExportCsv={handleExportCsv}
-                onGenerateSnapshotAndA4={handleGenerateSnapshotAndA4}
-                onUpsertKpiTarget={(kpiCode, targetValue) =>
-                  upsertBiKpiDefinition({ kpiCode, targetValue })
-                }
-                onSaveScheduledReport={(input) => saveBiReportConfig(input)}
-                onDeleteScheduledReport={(id) => deleteBiSavedReport(id)}
-              />
-            )}
-
-            {displayTab === 'control' && (
-              <WorkspaceControlTab
-                language={language}
-                businesses={businesses}
-                branches={branches}
-                staff={state.staff}
-                regionalBranchAssignments={state.regionalBranchAssignments}
-                platformApprovalRequests={state.platformApprovalRequests}
-                workspaceBranchVisits={state.workspaceBranchVisits}
-                openItemId={openItemId}
-                onInspectItem={setInspectRequest}
-                onUpsertRegionalAssignment={(input) => upsertRegionalBranchAssignment(input)}
-                onRemoveRegionalAssignment={(id) => removeRegionalBranchAssignment(id)}
-                onDecideApproval={(input) => decidePlatformApprovalRequest(input)}
-                onAddBranchVisit={(input) => addWorkspaceBranchVisit(input)}
-                onOpenLifecycleModal={(opts) => {
-                  if (opts.isOpen && opts.mode) {
-                    openTenantLifecycleModal({
-                      mode: opts.mode,
-                      businessId: opts.businessId,
-                      branchId: opts.branchId,
-                      entityType: opts.entityType,
-                    });
-                  }
-                }}
-              />
-            )}
-            </React.Suspense>
-          </>
-        )}
-      </TabTransitionPanel>
+          {/* Current Tab Content */}
+          <TabTransitionPanel
+            isSwitching={tabTransition.isSwitching}
+            revealKey={displayTab}
+            skeleton={<BiAnalyticsTabSkeleton subTab="overview" />}
+          >
+            {currentTabDescriptor?.lockedByPlan
+              ? renderPlanLockedNotice()
+              : renderTabPanelById(displayTab, false)}
+          </TabTransitionPanel>
+        </>
+      )}
 
       <WorkspaceSlideOverInspector
         isOpen={Boolean(activeInspectItem)}
@@ -1511,31 +1898,6 @@ export const WorkspaceScreen: React.FC = () => {
         }
         onRemoveRegionalAssignment={(id) => removeRegionalBranchAssignment(id)}
         onDecideApproval={(input) => decidePlatformApprovalRequest(input)}
-      />
-
-      <WorkspaceSwitchConfirmModal
-        isOpen={Boolean(pendingSwitch)}
-        onClose={() => setPendingSwitch(null)}
-        onConfirm={handleConfirmSwitch}
-        language={language}
-        motionTier={state.motionTier}
-        fromBusiness={state.currentBusiness}
-        fromBranch={branches.find((b) => b.id === state.currentBranchId) || null}
-        targetBusiness={
-          pendingSwitch
-            ? businesses.find((b) => b.id === pendingSwitch.businessId) || state.currentBusiness
-            : null
-        }
-        targetBranch={
-          pendingSwitch?.branchId
-            ? branches.find((b) => b.id === pendingSwitch.branchId) || null
-            : null
-        }
-        targetScreen={pendingSwitch?.screen}
-        contextTitle={pendingSwitch?.contextTitle}
-        targetCurrency={
-          pendingSwitch ? businessCurrencies[pendingSwitch.businessId] : displayCurrency
-        }
       />
     </div>
   );

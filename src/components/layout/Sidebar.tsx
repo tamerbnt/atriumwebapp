@@ -73,8 +73,7 @@ import {
   selectCurrentStaffFromState,
   setScreenAction as setScreen,
   openSettingsTabAction as openSettingsTab,
-  switchBusinessAction as switchBusiness,
-  switchFacilityAction as switchFacility,
+  requestFacilitySwitchAction as requestFacilitySwitch,
   openTenantLifecycleModalAction as openTenantLifecycleModal,
   ActiveScreen,
 } from '../../services/store';
@@ -3016,7 +3015,22 @@ const SidebarInner: React.FC<SidebarProps> = ({
                   data-atr-item=""
                   tabIndex={-1}
                   onClick={() => {
-                    switchBusiness(biz.id);
+                    const targetBranchId =
+                      singleBranch?.id ||
+                      bizBranches.find((b) => b.isMainBranch)?.id ||
+                      bizBranches[0]?.id;
+                    if (
+                      biz.id === currentBusinessId &&
+                      (!targetBranchId || targetBranchId === currentBranchId)
+                    ) {
+                      setClientMenuOpen(false);
+                      return;
+                    }
+                    requestFacilitySwitch({
+                      businessId: biz.id,
+                      branchId: targetBranchId,
+                      source: 'global',
+                    });
                     setClientMenuOpen(false);
                   }}
                   className={`${popoverClasses.item} flex-1 min-w-0 ${
@@ -3089,7 +3103,15 @@ const SidebarInner: React.FC<SidebarProps> = ({
                           data-atr-item=""
                           tabIndex={-1}
                           onClick={() => {
-                            switchFacility(biz.id, br.id);
+                            if (biz.id === currentBusinessId && br.id === currentBranchId) {
+                              setClientMenuOpen(false);
+                              return;
+                            }
+                            requestFacilitySwitch({
+                              businessId: biz.id,
+                              branchId: br.id,
+                              source: 'global',
+                            });
                             setClientMenuOpen(false);
                           }}
                           className={`${popoverClasses.item} flex-1 min-w-0 !py-1.5 ${

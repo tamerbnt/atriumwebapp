@@ -19,6 +19,7 @@ export interface WorkspaceSwitchConfirmModalProps {
   targetScreen?: string;
   contextTitle?: string;
   targetCurrency?: string;
+  source?: 'workspace' | 'global';
 }
 
 function mtxt(lang: SupportedLanguage, en: string, fr: string, ar: string): string {
@@ -63,6 +64,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
   targetScreen,
   contextTitle,
   targetCurrency,
+  source = 'workspace',
 }) => {
   const titleId = useId();
   const isRtl = language === 'ar';
@@ -91,6 +93,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
   const isSwitchingBranch = Boolean(
     targetBranch && fromBranch && targetBranch.id !== fromBranch.id
   );
+  const isGlobalSwitch = source === 'global';
 
   const headlinePrefix = isSwitchingBusiness
     ? mtxt(language, 'Switch to', 'Basculer vers', 'الانتقال إلى')
@@ -100,34 +103,58 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
     ? targetBusinessName
     : targetBranchName;
 
-  const subtitleSentence = isSwitchingBusiness
+  const subtitleSentence = isGlobalSwitch
+    ? isSwitchingBusiness
+      ? mtxt(
+          language,
+          `Leave your current context and open ${targetBusinessName}${
+            targetBranch ? ` (${targetBranchName})` : ''
+          }.`,
+          `Quittez votre contexte actuel pour ouvrir ${targetBusinessName}${
+            targetBranch ? ` (${targetBranchName})` : ''
+          }.`,
+          `ستغادر السياق الحالي للانتقال إلى ${targetBusinessName}${
+            targetBranch ? ` (${targetBranchName})` : ''
+          }.`
+        )
+      : mtxt(
+          language,
+          `Switch your active facility to ${targetBranchName} inside ${targetBusinessName}.`,
+          `Basculez votre établissement actif vers ${targetBranchName} (${targetBusinessName}).`,
+          `تبديل الفرع النشط إلى ${targetBranchName} ضمن ${targetBusinessName}.`
+        )
+    : isSwitchingBusiness
     ? mtxt(
         language,
-        `You are leaving your active workspace context to open ${targetBusinessName}${
+        `Switch to ${targetBusinessName}${
           targetBranch ? ` (${targetBranchName})` : ''
         } on ${formatScreenLabel(targetScreen, language)}.`,
-        `Vous allez quitter votre contexte actif pour ouvrir ${targetBusinessName}${
+        `Basculer vers ${targetBusinessName}${
           targetBranch ? ` (${targetBranchName})` : ''
         } sur ${formatScreenLabel(targetScreen, language)}.`,
-        `أنت على وشك مغادرة السياق الحالي والانتقال إلى ${targetBusinessName}${
+        `الانتقال إلى ${targetBusinessName}${
           targetBranch ? ` (${targetBranchName})` : ''
-        } في شاشة ${formatScreenLabel(targetScreen, language)}.`
+        } في ${formatScreenLabel(targetScreen, language)}.`
       )
     : mtxt(
         language,
-        `Confirm switching your active facility to ${targetBranchName} inside ${targetBusinessName} and opening ${formatScreenLabel(
+        `Switch active facility to ${targetBranchName} and open ${formatScreenLabel(
           targetScreen,
           language
         )}.`,
-        `Confirmez le basculement vers la succursale ${targetBranchName} (${targetBusinessName}) et l’ouverture de ${formatScreenLabel(
+        `Basculer vers ${targetBranchName} et ouvrir ${formatScreenLabel(
           targetScreen,
           language
         )}.`,
-        `يرجى تأكيد تبديل الفرع النشط إلى ${targetBranchName} ضمن ${targetBusinessName} وفتح ${formatScreenLabel(
+        `تبديل الفرع إلى ${targetBranchName} وفتح ${formatScreenLabel(
           targetScreen,
           language
         )}.`
       );
+
+  const cancelLabel = isGlobalSwitch
+    ? mtxt(language, 'Stay here', 'Rester ici', 'البقاء هنا')
+    : mtxt(language, 'Stay in Workspace', 'Rester dans l’espace', 'البقاء في مساحة العمل');
 
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -145,6 +172,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
         data-sq="panel"
         data-sq-border="solid"
         data-workspace-switch-modal="true"
+        data-switch-source={source}
         style={
           {
             backgroundColor: '#100D0B',
@@ -185,7 +213,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
                   ? mtxt(language, 'Business Switch', 'Changement d’activité', 'تبديل المنشأة')
                   : isSwitchingBranch
                   ? mtxt(language, 'Branch Switch', 'Changement de succursale', 'تبديل الفرع')
-                  : mtxt(language, 'Workspace Navigation', 'Navigation Espace', 'الانتقال من مساحة العمل')}
+                  : mtxt(language, 'Context Switch', 'Changement de contexte', 'تبديل السياق')}
               </span>
             </span>
 
@@ -251,18 +279,24 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
                 </div>
               </div>
 
-              <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#B9AFA4]">
-                <span>
-                  {mtxt(language, 'Target view', 'Écran cible', 'الشاشة المستهدفة')}:{' '}
-                  <strong className="text-[#FBF8F5] font-semibold">
-                    {formatScreenLabel(targetScreen, language)}
-                  </strong>
-                </span>
-                <span className="tabular-nums text-[#CFC6BC]">
-                  {targetCategory.replace(/_/g, ' ')}
-                  {targetCurrency ? ` · ${targetCurrency}` : ''}
-                </span>
-              </div>
+              {(targetScreen || targetCurrency) && (
+                <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#B9AFA4]">
+                  {targetScreen ? (
+                    <span>
+                      {mtxt(language, 'Target view', 'Écran cible', 'الشاشة المستهدفة')}:{' '}
+                      <strong className="text-[#FBF8F5] font-semibold">
+                        {formatScreenLabel(targetScreen, language)}
+                      </strong>
+                    </span>
+                  ) : (
+                    <span>{mtxt(language, 'Target workspace', 'Espace cible', 'مساحة العمل')}</span>
+                  )}
+                  <span className="tabular-nums text-[#CFC6BC]">
+                    {targetCategory.replace(/_/g, ' ')}
+                    {targetCurrency ? ` · ${targetCurrency}` : ''}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Soft Glow Primary Confirm Pill + Quiet Cancel Action */}
@@ -291,7 +325,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
                 onClick={onClose}
                 className="min-h-[40px] px-3 inline-flex items-center justify-center text-[13px] font-medium text-[#B9AFA4] hover:text-[#FBF8F5] transition-colors cursor-pointer"
               >
-                {mtxt(language, 'Stay in Workspace', 'Rester dans l’espace', 'البقاء في مساحة العمل')}
+                {cancelLabel}
               </button>
             </div>
           </div>
@@ -300,3 +334,5 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
     </KineticModalShell>
   );
 };
+
+export { GlobalFacilitySwitchModalHost } from './GlobalFacilitySwitchModalHost';

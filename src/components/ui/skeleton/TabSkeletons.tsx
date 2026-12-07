@@ -535,6 +535,38 @@ export const BiAnalyticsTabSkeleton: React.FC<{ subTab: string }> = ({ subTab })
       </div>
     );
   }
+  if (subTab === 'finance') {
+    return (
+      <div role="status" aria-label="Loading workspace finance" className="flex flex-col gap-4">
+        <span className="sr-only">Loading finance...</span>
+        <div className="flex items-center justify-between gap-2">
+          <SkeletonBox width={260} height={34} rounded="rounded-full" />
+        </div>
+        <SkeletonKpiGrid count={3} columns="grid-cols-1 sm:grid-cols-3" />
+        <SkeletonTable rowCount={6} />
+      </div>
+    );
+  }
+  if (subTab === 'operations') {
+    return (
+      <div role="status" aria-label="Loading workspace operations" className="flex flex-col gap-4">
+        <span className="sr-only">Loading operations...</span>
+        <SkeletonBox width={340} height={34} rounded="rounded-full" />
+        <SkeletonKpiGrid count={3} columns="grid-cols-1 sm:grid-cols-3" />
+        <SkeletonTable rowCount={6} />
+      </div>
+    );
+  }
+  if (subTab === 'strategy') {
+    return (
+      <div role="status" aria-label="Loading workspace strategy" className="flex flex-col gap-4">
+        <span className="sr-only">Loading strategy...</span>
+        <SkeletonBox width={240} height={34} rounded="rounded-full" />
+        <SkeletonCardGrid count={3} />
+        <SkeletonTable rowCount={4} showHeaderControls={false} />
+      </div>
+    );
+  }
   if (subTab === 'registry') {
     return (
       <div role="status" aria-label="Loading metric registry" className="flex flex-col gap-4">

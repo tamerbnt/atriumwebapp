@@ -1,10 +1,13 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   Archive,
   ArrowUpRight,
+  BarChart2,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Edit3,
   GitBranch,
@@ -13,7 +16,13 @@ import {
   Plus,
   Wallet,
 } from 'lucide-react';
+import {
+  KpiMetricInverseCard,
+  KpiSparkCard,
+  type SparkPoint,
+} from '@/atrium';
 import type {
+  AppTheme,
   AtriumTask,
   Branch,
   Business,
@@ -31,6 +40,7 @@ import {
 } from '../../../utils/workspaceEngine';
 import { centimesToDzd } from '../../../utils/money';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { getSurfaceProps, toChartLocale } from '../dashboard';
 import { DashboardPod } from '../dashboard/DashboardPod';
 import { DashboardMetricCard } from '../dashboard/DashboardMetricCard';
 import { DarkEspressoCard } from '../dashboard/DarkEspressoCard';
@@ -71,8 +81,17 @@ function fmtMoneyCentimes(centimes: number, currency: string): string {
   return `${val.toLocaleString(undefined, { maximumFractionDigits: 0 })} ${currency}`;
 }
 
+export interface WorkspaceOverviewKpiTrends {
+  revenue: SparkPoint[];
+  collections: SparkPoint[];
+  expenses: SparkPoint[];
+  receivables: SparkPoint[];
+  margin: SparkPoint[];
+}
+
 export interface WorkspaceOverviewTabProps {
   language: SupportedLanguage;
+  theme?: AppTheme;
   mode: WorkspaceMode;
   displayCurrency: string;
   totals: {
@@ -86,6 +105,7 @@ export interface WorkspaceOverviewTabProps {
     openAlertsCount: number;
     overdueTasksCount: number;
   };
+  kpiTrends?: WorkspaceOverviewKpiTrends;
   businessScorecards: WorkspaceBusinessScorecardRow[];
   branchRows: WorkspaceBranchMetricsRow[];
   openAlerts: WorkspaceAlert[];
@@ -95,14 +115,17 @@ export interface WorkspaceOverviewTabProps {
   onInspectItem: (req: WorkspaceInspectRequest) => void;
   onDrilldown: (businessId: string, branchId: string | undefined, screen: string, contextTitle?: string) => void;
   onAddBranch: (businessId: string) => void;
-  onOpenTab: (tab: 'branches' | 'alerts' | 'tasks' | 'goals') => void;
+  onOpenTab: (tab: 'branches' | 'finance' | 'alerts' | 'tasks' | 'goals') => void;
+  conceptMode?: boolean;
 }
 
-export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
+export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = React.memo(({
   language,
+  theme = 'light',
   mode,
   displayCurrency,
   totals,
+  kpiTrends,
   businessScorecards,
   branchRows,
   openAlerts,
@@ -113,8 +136,23 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
   onDrilldown,
   onAddBranch,
   onOpenTab,
+  conceptMode = false,
 }) => {
-  const [scorecardView, setScorecardView] = useState<'grid' | 'list'>('grid');
+  const [scorecardView, setScorecardView] = useState<'grid' | 'list'>(() =>
+    conceptMode ? 'list' : 'grid'
+  );
+  const [scorecardSearch, setScorecardSearch] = useState('');
+  const deferredScorecardSearch = useDeferredValue(scorecardSearch);
+  const [scorecardHealthFilter, setScorecardHealthFilter] = useState<'all' | 'healthy' | 'attention'>('all');
+  const [scorecardCurrencyFilter, setScorecardCurrencyFilter] = useState<string>('all');
+  const [scorecardSortBy, setScorecardSortBy] = useState<string>('revenue');
+  const [scorecardSortDir, setScorecardSortDir] = useState<'asc' | 'desc'>('desc');
+  const [scorecardExpandedIds, setScorecardExpandedIds] = useState<Set<string>>(() => new Set());
+  const [scorecardSelectedIds, setScorecardSelectedIds] = useState<Set<string>>(() => new Set());
+  const [isScorecardFilterOpen, setIsScorecardFilterOpen] = useState(false);
+  const scorecardFilterBtnRef = useRef<HTMLButtonElement | null>(null);
+  const kpiRailRef = useRef<HTMLDivElement | null>(null);
+
   const [alertsView, setAlertsView] = useState<'list' | 'grid'>('list');
   const [tasksView, setTasksView] = useState<'list' | 'grid'>('list');
 
@@ -184,169 +222,872 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
   );
 
   const revenueDzd = Math.round(centimesToDzd(totals.revenueCentimes));
+  const collectionsDzd = Math.round(centimesToDzd(totals.collectionsCentimes));
+  const receivablesDzd = Math.round(centimesToDzd(totals.receivablesCentimes));
+  const expensesDzd = Math.round(centimesToDzd(totals.expensesCentimes));
   const collectionPctRounded = Math.round(totals.collectionRatePct);
   const marginPctRounded = Math.round(totals.marginPct * 10) / 10;
 
-  return (
-    <div className="space-y-6">
-      {/* Primary Executive KPI Pod */}
-      <ScreenKpiBanner
-        heading={
-          mode === 'M' || mode === 'G'
-            ? wtxt(language, 'Group Performance Overview', 'Synthèse Performance Groupe', 'ملخص أداء المجموعة')
-            : wtxt(language, 'Executive Performance Overview', 'Synthèse Performance', 'ملخص الأداء التنفيذي')
-        }
-        language={language}
-        primaryCard={{
-          label: wtxt(language, 'Group Revenue', 'Chiffre d’affaires', 'إجمالي الإيرادات'),
-          badgeText: `↗ ${branchRows.length} ${wtxt(
-            language,
-            'active branches',
-            'succursales actives',
-            'فروع نشطة'
-          )}`,
-          count: revenueDzd,
-          tone: 'emerald',
-          formatValue: (n) => `${Math.round(n).toLocaleString()} ${displayCurrency}`,
-          onToggle: () => onOpenTab('branches'),
-          title: wtxt(language, 'Inspect branches performance', 'Comparer les succursales', 'مقارنة الفروع'),
-        }}
-        secondaryCard={{
-          label: wtxt(language, 'Owner Attention', 'Points d’attention', 'تتطلب الانتباه'),
-          badgeText: `${totals.overdueTasksCount} ${wtxt(
-            language,
-            'overdue tasks',
-            'tâches en retard',
-            'مهام متأخرة'
-          )}`,
-          count: openAlerts.length,
-          tone: 'terracotta',
-          onToggle: () => onOpenTab('alerts'),
-          title: wtxt(language, 'Start weekly review', 'Démarrer la revue hebdo', 'بدء المراجعة الأسبوعية'),
-        }}
-        darkCard={{
-          label: wtxt(language, 'Operating Margin', 'Marge opérationnelle', 'هامش التشغيل'),
-          badgePrefix: '',
-          badgeCount: collectionPctRounded,
-          badgeSuffix: `% ${wtxt(language, 'collected', 'recouvré', 'محصل')}`,
-          valuePrefix: '',
-          valueCount: marginPctRounded,
-          valueSuffix: '%',
-          formatValue: (v) => `${v.toFixed(1)}%`,
-          caption: `${wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات')}: ${fmtMoneyCentimes(
-            totals.collectionsCentimes,
+  const isRtl = language === 'ar';
+  const chartLocale = toChartLocale(language);
+  const standardSurface = getSurfaceProps(theme, false);
+  const featuredSurface = getSurfaceProps(theme, true);
+
+  const scrollKpiRail = useCallback(
+    (direction: -1 | 1) => {
+      const el = kpiRailRef.current;
+      if (!el || typeof el.scrollBy !== 'function') return;
+      const step = Math.max(280, Math.round(el.clientWidth * 0.75));
+      const signedDelta = isRtl ? -direction * step : direction * step;
+      el.scrollBy({ left: signedDelta, behavior: 'smooth' });
+    },
+    [isRtl]
+  );
+
+  // Concept mode: Member-screen collection pipeline for Business Portfolio Scorecards
+  const healthyScorecardsCount = useMemo(
+    () =>
+      businessScorecards.filter(
+        (sc) => sc.openAlertsCount === 0 && sc.overdueTasksCount === 0
+      ).length,
+    [businessScorecards]
+  );
+  const attentionScorecardsCount = businessScorecards.length - healthyScorecardsCount;
+
+  const uniqueScorecardCurrencies = useMemo(
+    () => Array.from(new Set(businessScorecards.map((sc) => sc.currency))),
+    [businessScorecards]
+  );
+
+  const filteredScorecards = useMemo(() => {
+    const q = deferredScorecardSearch.trim().toLowerCase();
+    return businessScorecards.filter((sc) => {
+      const hasIssues = sc.openAlertsCount > 0 || sc.overdueTasksCount > 0;
+      if (scorecardHealthFilter === 'healthy' && hasIssues) return false;
+      if (scorecardHealthFilter === 'attention' && !hasIssues) return false;
+      if (scorecardCurrencyFilter !== 'all' && sc.currency !== scorecardCurrencyFilter) return false;
+      if (q) {
+        const hay = `${sc.businessName} ${sc.currency} ${sc.category}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [businessScorecards, deferredScorecardSearch, scorecardHealthFilter, scorecardCurrencyFilter]);
+
+  const sortedScorecards = useMemo(() => {
+    const list = [...filteredScorecards];
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (scorecardSortBy === 'business') cmp = a.businessName.localeCompare(b.businessName);
+      else if (scorecardSortBy === 'category') cmp = a.category.localeCompare(b.category);
+      else if (scorecardSortBy === 'status') {
+        const aScore = a.openAlertsCount + a.overdueTasksCount;
+        const bScore = b.openAlertsCount + b.overdueTasksCount;
+        cmp = aScore - bScore;
+      } else if (scorecardSortBy === 'branches') cmp = a.branchCount - b.branchCount;
+      else cmp = a.revenueNormalizedCentimes - b.revenueNormalizedCentimes;
+      return scorecardSortDir === 'asc' ? cmp : -cmp;
+    });
+    return list;
+  }, [filteredScorecards, scorecardSortBy, scorecardSortDir]);
+
+  const sortedScorecardsRef = useRef(sortedScorecards);
+  sortedScorecardsRef.current = sortedScorecards;
+  const scorecardInspectorItemsRef = useRef(scorecardInspectorItems);
+  scorecardInspectorItemsRef.current = scorecardInspectorItems;
+  const scorecardSelectedIdsRef = useRef(scorecardSelectedIds);
+  scorecardSelectedIdsRef.current = scorecardSelectedIds;
+  const onInspectItemRef = useRef(onInspectItem);
+  onInspectItemRef.current = onInspectItem;
+  const onDrilldownRef = useRef(onDrilldown);
+  onDrilldownRef.current = onDrilldown;
+  const onAddBranchRef = useRef(onAddBranch);
+  onAddBranchRef.current = onAddBranch;
+
+  const handleToggleScorecardSort = useCallback(
+    (colKey: string) => {
+      if (scorecardSortBy === colKey) {
+        setScorecardSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+      } else {
+        setScorecardSortBy(colKey);
+        setScorecardSortDir(colKey === 'business' || colKey === 'category' ? 'asc' : 'desc');
+      }
+    },
+    [scorecardSortBy]
+  );
+
+  const handleToggleSelectAllScorecards = useCallback(() => {
+    const rows = sortedScorecardsRef.current;
+    setScorecardSelectedIds((prev) => {
+      if (prev.size === rows.length && rows.length > 0) return new Set();
+      return new Set(rows.map((r) => r.businessId));
+    });
+  }, []);
+
+  const handleSelectScorecardRow = useCallback((id: string) => {
+    setScorecardSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleToggleScorecardExpand = useCallback((id: string) => {
+    setScorecardExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handlePruneScorecardSelection = useCallback((hiddenIds: string[]) => {
+    if (hiddenIds.length === 0) return;
+    setScorecardSelectedIds((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const id of hiddenIds) {
+        if (next.delete(id)) changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const handleResetScorecardFilters = useCallback(() => {
+    setScorecardSearch('');
+    setScorecardHealthFilter('all');
+    setScorecardCurrencyFilter('all');
+  }, []);
+
+  const handleExportScorecardsCsv = useCallback(
+    (onlySelected = false) => {
+      const rows = sortedScorecardsRef.current;
+      const sel = scorecardSelectedIdsRef.current;
+      const sourceList = onlySelected ? rows.filter((r) => sel.has(r.businessId)) : rows;
+      downloadCsvSafe(
+        `atrium-workspace-scorecards-${new Date().toISOString().slice(0, 10)}.csv`,
+        [
+          wtxt(language, 'Business', 'Activité', 'النشاط'),
+          wtxt(language, 'Sector', 'Secteur', 'القطاع'),
+          wtxt(language, 'Revenue', 'CA', 'الإيرادات'),
+          wtxt(language, 'Margin %', 'Marge %', 'الهامش %'),
+          wtxt(language, 'Goals %', 'Objectifs %', 'الأهداف %'),
+          wtxt(language, 'Branches', 'Succursales', 'الفروع'),
+        ],
+        sourceList.map((sc) => [
+          sc.businessName,
+          getCategoryCapacityMeta(sc.category, language).label,
+          fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency),
+          `${sc.marginPct.toFixed(1)}%`,
+          `${sc.goalsOnTrackPct}%`,
+          String(sc.branchCount),
+        ])
+      );
+      showToast({
+        type: 'success',
+        title: wtxt(language, 'Scorecards exported', 'Tableaux exportés', 'تم التصدير'),
+        message: `${sourceList.length}`,
+      });
+    },
+    [language, displayCurrency]
+  );
+
+  const scorecardColumns = useMemo<KineticColumnHeader[]>(
+    () => [
+      { key: 'business', label: wtxt(language, 'Business', 'Activité', 'النشاط'), sortable: true },
+      { key: 'category', label: wtxt(language, 'Sector', 'Secteur', 'القطاع'), sortable: true },
+      { key: 'status', label: wtxt(language, 'Health', 'Santé', 'الحالة'), sortable: true },
+      { key: 'revenue', label: wtxt(language, 'Revenue & Goals', 'CA & Objectifs', 'الإيراد والأهداف'), sortable: true },
+      { key: 'branches', label: wtxt(language, 'Sites', 'Succursales', 'الفروع'), sortable: true },
+    ],
+    [language]
+  );
+
+  const getScorecardRowData = useCallback(
+    (sc: WorkspaceBusinessScorecardRow): KineticRowData => {
+      const hasIssues = sc.openAlertsCount > 0 || sc.overdueTasksCount > 0;
+      const capMeta = getCategoryCapacityMeta(sc.category, language);
+      return {
+        id: sc.businessId,
+        title: sc.businessName,
+        subline: `${sc.marginPct.toFixed(1)}% ${wtxt(language, 'margin', 'marge', 'هامش')} · ${sc.collectionEfficiencyPct.toFixed(0)}% ${wtxt(
+          language,
+          'collected',
+          'recouvré',
+          'محصل'
+        )}`,
+        categoryLabel: capMeta.label,
+        statusLabel: hasIssues
+          ? `${sc.openAlertsCount + sc.overdueTasksCount} ${wtxt(language, 'attention', 'à suivre', 'تنبيه')}`
+          : wtxt(language, 'On Track', 'Conforme', 'منتظم'),
+        statusVariant: hasIssues ? 'warning' : 'active',
+        metricPrimary: fmtMoneyCentimes(sc.revenueNormalizedCentimes, displayCurrency),
+        metricSecondary: `${wtxt(language, 'Goals', 'Objectifs', 'الأهداف')}: ${sc.goalsOnTrackPct}%`,
+        branchName: `${sc.branchCount} ${wtxt(language, 'branch(es)', 'site(s)', 'فروع')} · ${sc.currency}`,
+        detailCol1: {
+          heading: wtxt(language, 'Financials', 'Finances', 'المالية'),
+          primaryText: `${wtxt(language, 'Revenue', 'CA', 'الإيرادات')}: ${fmtMoneyCentimes(
+            sc.revenueNormalizedCentimes,
             displayCurrency
           )}`,
-        }}
-      />
+          secondaryText: `${wtxt(language, 'Expenses', 'Charges', 'المصاريف')}: ${fmtMoneyCentimes(
+            sc.expensesNormalizedCentimes,
+            displayCurrency
+          )}`,
+          tertiaryText: `${wtxt(language, 'Margin', 'Marge', 'الهامش')}: ${sc.marginPct.toFixed(1)}%`,
+        },
+        detailCol2: {
+          heading: wtxt(language, 'Receivables & Goals', 'Créances & Objectifs', 'الذمم والأهداف'),
+          primaryText: `${wtxt(language, 'Receivables', 'Créances', 'الذمم')}: ${fmtMoneyCentimes(
+            sc.receivablesNormalizedCentimes,
+            displayCurrency
+          )}`,
+          secondaryText: `${wtxt(language, 'Collections', 'Recouvrement', 'التحصيل')}: ${sc.collectionEfficiencyPct.toFixed(0)}%`,
+          tertiaryText: `${wtxt(language, 'Goals achieved', 'Objectifs atteints', 'تحقيق الأهداف')}: ${sc.goalsOnTrackPct}%`,
+        },
+        detailCol3: {
+          heading: wtxt(language, 'Operations & Sites', 'Opérations & Sites', 'العمليات والفروع'),
+          primaryText: `${sc.branchCount} ${wtxt(language, 'branch(es)', 'succursale(s)', 'فروع')} · ${sc.currency}`,
+          secondaryText: `${sc.openAlertsCount} ${wtxt(language, 'open alerts', 'alertes ouvertes', 'تنبيهات مفتوحة')}`,
+          tertiaryText: `${sc.overdueTasksCount} ${wtxt(language, 'overdue tasks', 'tâches en retard', 'مهام متأخرة')}`,
+        },
+      };
+    },
+    [language, displayCurrency]
+  );
 
-      {/* Treasury & Receivables Pod */}
-      <DashboardPod
-        title={wtxt(language, 'Treasury & Receivables Snapshot', 'Trésorerie & Créances', 'الخزينة والذمم')}
-        subtitle={wtxt(
-          language,
-          'Consolidated collections, open customer receivables, and period operating costs.',
-          'Encaissements consolidés, créances clients ouvertes et charges d’exploitation.',
-          'ملخص التحصيلات والذمم المدينة ومصاريف التشغيل عبر الفروع.'
-        )}
-        icon={<Wallet size={16} />}
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
-          <DashboardMetricCard
-            label={wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات النقدية')}
-            value={fmtMoneyCentimes(totals.collectionsCentimes, displayCurrency)}
-            badgeText={`${totals.collectionRatePct.toFixed(1)}% ${wtxt(
-              language,
-              'collected',
-              'recouvré',
-              'محصل'
-            )}`}
-            badgeVariant="green"
-            subtext={wtxt(
-              language,
-              'Realized inflows in selected period',
-              'Flux encaissés sur la période',
-              'التدفقات المحصلة خلال الفترة'
-            )}
-          />
-          <DashboardMetricCard
-            label={wtxt(language, 'Open Receivables', 'Créances clients', 'الذمم المدينة')}
-            value={fmtMoneyCentimes(totals.receivablesCentimes, displayCurrency)}
-            badgeText={`${totals.activeCustomersCount} ${wtxt(
-              language,
-              'active accounts',
-              'comptes actifs',
-              'عميل نشط'
-            )}`}
-            badgeVariant={totals.receivablesCentimes > 0 ? 'amber' : 'neutral'}
-            subtext={wtxt(
-              language,
-              'Pending customer settlements across sites',
-              'Règlements clients en attente',
-              'مستحقات العملاء قيد التحصيل'
-            )}
-          />
-          <DarkEspressoCard
-            label={wtxt(language, 'Operating Expenses', 'Charges d’exploitation', 'مصاريف التشغيل')}
-            value={fmtMoneyCentimes(totals.expensesCentimes, displayCurrency)}
-            badgeText={`${totals.overdueTasksCount} ${wtxt(
-              language,
-              'overdue tasks',
-              'tâches en retard',
-              'مهام متأخرة'
-            )}`}
-            badgeVariant="orange"
-            subtext={wtxt(
-              language,
-              'Normalized group expense baseline',
-              'Total consolidé des charges',
-              'إجمالي المصاريف الموحد'
-            )}
-          />
-        </div>
-      </DashboardPod>
+  const getScorecardFanActions = useCallback(
+    (sc: WorkspaceBusinessScorecardRow): KineticRowFanAction[] => {
+      const acts: KineticRowFanAction[] = [
+        {
+          id: 'open',
+          label: wtxt(language, 'Open Business', 'Ouvrir', 'فتح'),
+          icon: <ArrowUpRight className="w-4 h-4" />,
+          onClick: () => onDrilldownRef.current(sc.businessId, undefined, 'home', sc.businessName),
+        },
+      ];
+      if (isOwnerOrExecutive) {
+        acts.push({
+          id: 'add-branch',
+          label: wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع'),
+          icon: <Plus className="w-4 h-4" />,
+          onClick: () => onAddBranchRef.current(sc.businessId),
+        });
+      }
+      return acts;
+    },
+    [language, isOwnerOrExecutive]
+  );
 
-      {/* Portfolio / Business Scorecards Pod */}
-      <DashboardPod
-        title={
-          mode === 'M' || mode === 'G'
-            ? wtxt(language, 'Business Portfolio Scorecards', 'Tableaux de bord par activité', 'بطاقات أداء الأنشطة')
-            : wtxt(language, 'Business Scorecard', 'Tableau de bord de l’activité', 'بطاقة أداء النشاط')
-        }
-        subtitle={wtxt(
-          language,
-          'Cross-category comparisons normalize financial values and measure goal achievement (%).',
-          'Les comparaisons inter-activités normalisent la devise et les objectifs atteints (%).',
-          'تتم مقارنة الأنشطة المختلفة بتوحيد العملة ونسب تحقيق الأهداف (%).'
-        )}
-        icon={<Building2 size={16} />}
-        rightControls={
-          <div className="flex items-center gap-2 flex-wrap">
-            <LiveSegmentedControl
-              size="sm"
-              className="seg-surface-white"
-              value={scorecardView}
-              onValueChange={(v) => setScorecardView(v === 'list' ? 'list' : 'grid')}
-              onTransitionSettle={scorecardTransition.notifySettled}
-              aria-label={wtxt(language, 'Scorecards View', 'Vue tableaux de bord', 'طريقة العرض')}
-              options={[
-                { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': 'List View' },
-                { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': 'Grid View' },
-              ]}
-            />
-            {(mode === 'B' || mode === 'G') && (
+  const getScorecardDetailActions = useCallback(
+    (sc: WorkspaceBusinessScorecardRow): KineticDetailAction[] => {
+      const acts: KineticDetailAction[] = [
+        {
+          id: 'open',
+          label: wtxt(language, 'Open Business', 'Ouvrir', 'فتح'),
+          icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+          onClick: () => onDrilldownRef.current(sc.businessId, undefined, 'home', sc.businessName),
+        },
+        {
+          id: 'inspect',
+          label: wtxt(language, 'Inspect', 'Inspecter', 'معاينة'),
+          icon: <BarChart2 className="w-3.5 h-3.5" />,
+          onClick: () =>
+            onInspectItemRef.current({
+              items: scorecardInspectorItemsRef.current,
+              activeId: sc.businessId,
+            }),
+        },
+      ];
+      if (isOwnerOrExecutive) {
+        acts.push({
+          id: 'add-branch',
+          label: wtxt(language, 'Add branch', 'Ajouter succursale', 'إضافة فرع'),
+          icon: <Plus className="w-3.5 h-3.5" />,
+          onClick: () => onAddBranchRef.current(sc.businessId),
+        });
+      }
+      return acts;
+    },
+    [language, isOwnerOrExecutive]
+  );
+
+  const handleOpenScorecardInspector = useCallback((id: string, opener?: HTMLElement | null) => {
+    onInspectItemRef.current({
+      items: scorecardInspectorItemsRef.current,
+      activeId: id,
+      opener,
+    });
+  }, []);
+
+  const scorecardFilterSections = useMemo<KineticFilterSection[]>(() => {
+    const sections: KineticFilterSection[] = [
+      {
+        id: 'health',
+        label: wtxt(language, 'Operational Health', 'Santé opérationnelle', 'الحالة التشغيلية'),
+        value: scorecardHealthFilter,
+        onChange: (val) => setScorecardHealthFilter(val as 'all' | 'healthy' | 'attention'),
+        resetValue: 'all',
+        kind: 'segmented',
+        options: [
+          { value: 'all', label: wtxt(language, 'All', 'Tous', 'الكل') },
+          { value: 'healthy', label: wtxt(language, 'On Track', 'Conformes', 'منتظم') },
+          { value: 'attention', label: wtxt(language, 'Attention', 'À suivre', 'تنبيه') },
+        ],
+      },
+    ];
+    if (uniqueScorecardCurrencies.length > 1) {
+      sections.push({
+        id: 'currency',
+        label: wtxt(language, 'Base Currency', 'Devise', 'العملة'),
+        value: scorecardCurrencyFilter,
+        onChange: setScorecardCurrencyFilter,
+        resetValue: 'all',
+        kind: 'tiles',
+        options: [
+          { value: 'all', label: wtxt(language, 'All', 'Toutes', 'الكل'), count: businessScorecards.length },
+          ...uniqueScorecardCurrencies.map((cur) => ({
+            value: cur,
+            label: cur,
+            count: businessScorecards.filter((b) => b.currency === cur).length,
+          })),
+        ],
+      });
+    }
+    return sections;
+  }, [language, scorecardHealthFilter, scorecardCurrencyFilter, uniqueScorecardCurrencies, businessScorecards]);
+
+  const scorecardActiveChips = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (scorecardHealthFilter !== 'all') {
+      chips.push({
+        key: 'health',
+        label:
+          scorecardHealthFilter === 'healthy'
+            ? wtxt(language, 'On Track', 'Conformes', 'منتظم')
+            : wtxt(language, 'Attention', 'À suivre', 'تنبيه'),
+        onRemove: () => setScorecardHealthFilter('all'),
+      });
+    }
+    if (scorecardCurrencyFilter !== 'all') {
+      chips.push({
+        key: 'currency',
+        label: scorecardCurrencyFilter,
+        onRemove: () => setScorecardCurrencyFilter('all'),
+      });
+    }
+    return chips;
+  }, [scorecardHealthFilter, scorecardCurrencyFilter, language]);
+
+  const displayScorecardMode = (scorecardTransition.settledTab === 'grid' ? 'grid' : 'list') as
+    | 'list'
+    | 'grid';
+
+  return (
+    <div className="space-y-6">
+      {conceptMode ? (
+        <section
+          data-atrium-theme={theme === 'dark' ? 'dark' : 'light'}
+          data-workspace-kpi-rail="true"
+          aria-label={wtxt(
+            language,
+            'Executive & Treasury KPIs',
+            'Indicateurs clés & Trésorerie',
+            'مؤشرات الأداء والخزينة'
+          )}
+          className="ax-scope space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="t-pod dark:font-medium text-[var(--ink)] truncate">
+                {mode === 'M' || mode === 'G'
+                  ? wtxt(language, 'Group Performance Overview', 'Synthèse Performance Groupe', 'ملخص أداء المجموعة')
+                  : wtxt(language, 'Executive Performance Overview', 'Synthèse Performance', 'ملخص الأداء التنفيذي')}
+              </h2>
+              <span className="h-[var(--badge-h,22px)] px-2 rounded-full t-small inline-flex items-center bg-[var(--atr-hl)] text-[var(--brand-text)] tabular-nums shrink-0">
+                6 KPIs
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <AtriumButton
+                variant="ghost"
+                size="xs"
+                icon={<Wallet size={13} />}
+                onClick={() => onOpenTab('finance')}
+              >
+                {wtxt(language, 'View Treasury', 'Voir Trésorerie', 'عرض الخزينة')}
+              </AtriumButton>
               <AtriumButton
                 variant="outline"
-                size="sm"
-                onClick={() => onOpenTab('branches')}
-                icon={<GitBranch size={14} />}
-              >
-                {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
-              </AtriumButton>
-            )}
+                size="xs"
+                icon={isRtl ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+                onClick={() => scrollKpiRail(-1)}
+                aria-label={wtxt(language, 'Previous KPIs', 'KPIs précédents', 'المؤشرات السابقة')}
+              />
+              <AtriumButton
+                variant="outline"
+                size="xs"
+                icon={isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+                onClick={() => scrollKpiRail(1)}
+                aria-label={wtxt(language, 'Next KPIs', 'KPIs suivants', 'المؤشرات التالية')}
+              />
+            </div>
           </div>
-        }
-      >
+
+          <div
+            ref={kpiRailRef}
+            data-no-scrollbar="true"
+            role="region"
+            aria-label={wtxt(language, 'Swippable KPI cards', 'Cartes KPI défilantes', 'بطاقات المؤشرات')}
+            className="flex gap-[var(--card-gap,12px)] overflow-x-auto snap-x snap-mandatory no-scrollbar py-2 -my-2 px-0.5 touch-pan-x"
+          >
+            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <KpiSparkCard
+                title={wtxt(language, 'Group Revenue', 'Chiffre d’affaires', 'إجمالي الإيرادات')}
+                subtitle={wtxt(
+                  language,
+                  'Invoiced & settled sales',
+                  'CA facturé & encaissé',
+                  'الإيرادات المفوترة والمحصلة'
+                )}
+                locale={chartLocale}
+                surface={standardSurface.surface}
+                inlineDark={standardSurface.inlineDark}
+                value={revenueDzd}
+                format="currency"
+                currency={displayCurrency}
+                rangeLabel={`${branchRows.length} ${wtxt(
+                  language,
+                  'active branches',
+                  'succursales actives',
+                  'فروع نشطة'
+                )}`}
+                series={kpiTrends?.revenue || []}
+                className="h-full"
+                data-testid="ws-kpi-revenue"
+              />
+            </div>
+
+            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <KpiSparkCard
+                title={wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات النقدية')}
+                subtitle={wtxt(
+                  language,
+                  'Treasury & Receivables Snapshot',
+                  'Trésorerie & Créances',
+                  'الخزينة والذمم'
+                )}
+                locale={chartLocale}
+                surface={standardSurface.surface}
+                inlineDark={standardSurface.inlineDark}
+                value={collectionsDzd}
+                deltaPercent={totals.collectionRatePct}
+                deltaLabel={wtxt(language, 'collected', 'recouvré', 'محصل')}
+                format="currency"
+                currency={displayCurrency}
+                series={kpiTrends?.collections || []}
+                className="h-full"
+                data-testid="ws-kpi-collections"
+              />
+            </div>
+
+            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <KpiSparkCard
+                title={wtxt(language, 'Operating Margin', 'Marge opérationnelle', 'هامش التشغيل')}
+                subtitle={`${wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات')}: ${fmtMoneyCentimes(
+                  totals.collectionsCentimes,
+                  displayCurrency
+                )}`}
+                locale={chartLocale}
+                surface={featuredSurface.surface}
+                inlineDark={featuredSurface.inlineDark}
+                value={marginPctRounded}
+                format="percent"
+                rangeLabel={`${collectionPctRounded}% ${wtxt(language, 'collected', 'recouvré', 'محصل')}`}
+                series={kpiTrends?.margin || []}
+                className="h-full"
+                data-testid="ws-kpi-margin"
+              />
+            </div>
+
+            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <KpiMetricInverseCard
+                title={wtxt(language, 'Open Receivables', 'Créances clients', 'الذمم المدينة')}
+                subtitle={`${totals.activeCustomersCount} ${wtxt(
+                  language,
+                  'active accounts',
+                  'comptes actifs',
+                  'عميل نشط'
+                )}`}
+                locale={chartLocale}
+                surface={standardSurface.surface}
+                inlineDark={standardSurface.inlineDark}
+                higherIsBetter={false}
+                value={receivablesDzd}
+                format="currency"
+                currency={displayCurrency}
+                series={kpiTrends?.receivables || []}
+                className="h-full"
+                data-testid="ws-kpi-receivables"
+              />
+            </div>
+
+            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <KpiMetricInverseCard
+                title={wtxt(language, 'Operating Expenses', 'Charges d’exploitation', 'مصاريف التشغيل')}
+                subtitle={wtxt(
+                  language,
+                  'Consolidated spend baseline',
+                  'Total consolidé des charges',
+                  'إجمالي المصاريف الموحد'
+                )}
+                locale={chartLocale}
+                surface={featuredSurface.surface}
+                inlineDark={featuredSurface.inlineDark}
+                higherIsBetter={false}
+                value={expensesDzd}
+                format="currency"
+                currency={displayCurrency}
+                series={kpiTrends?.expenses || []}
+                className="h-full"
+                data-testid="ws-kpi-expenses"
+              />
+            </div>
+
+            <div className="shrink-0 snap-start w-[85%] sm:w-[48%] lg:w-[32.5%] min-w-[260px]">
+              <KpiMetricInverseCard
+                title={wtxt(language, 'Owner Attention', 'Points d’attention', 'تتطلب الانتباه')}
+                subtitle={`${totals.overdueTasksCount} ${wtxt(
+                  language,
+                  'overdue tasks',
+                  'tâches en retard',
+                  'مهام متأخرة'
+                )}`}
+                locale={chartLocale}
+                surface={standardSurface.surface}
+                inlineDark={standardSurface.inlineDark}
+                higherIsBetter={false}
+                value={openAlerts.length}
+                format="number"
+                series={[
+                  {
+                    label: wtxt(language, 'Alerts', 'Alertes', 'تنبيهات'),
+                    value: openAlerts.length,
+                  },
+                  {
+                    label: wtxt(language, 'Tasks', 'Tâches', 'مهام'),
+                    value: totals.overdueTasksCount,
+                  },
+                ]}
+                className="h-full"
+                data-testid="ws-kpi-attention"
+              />
+            </div>
+          </div>
+        </section>
+      ) : (
+        <>
+          {/* Primary Executive KPI Pod */}
+          <ScreenKpiBanner
+            heading={
+              mode === 'M' || mode === 'G'
+                ? wtxt(language, 'Group Performance Overview', 'Synthèse Performance Groupe', 'ملخص أداء المجموعة')
+                : wtxt(language, 'Executive Performance Overview', 'Synthèse Performance', 'ملخص الأداء التنفيذي')
+            }
+            language={language}
+            primaryCard={{
+              label: wtxt(language, 'Group Revenue', 'Chiffre d’affaires', 'إجمالي الإيرادات'),
+              badgeText: `↗ ${branchRows.length} ${wtxt(
+                language,
+                'active branches',
+                'succursales actives',
+                'فروع نشطة'
+              )}`,
+              count: revenueDzd,
+              tone: 'emerald',
+              formatValue: (n) => `${Math.round(n).toLocaleString()} ${displayCurrency}`,
+              onToggle: () => onOpenTab('branches'),
+              title: wtxt(language, 'Inspect branches performance', 'Comparer les succursales', 'مقارنة الفروع'),
+            }}
+            secondaryCard={{
+              label: wtxt(language, 'Owner Attention', 'Points d’attention', 'تتطلب الانتباه'),
+              badgeText: `${totals.overdueTasksCount} ${wtxt(
+                language,
+                'overdue tasks',
+                'tâches en retard',
+                'مهام متأخرة'
+              )}`,
+              count: openAlerts.length,
+              tone: 'terracotta',
+              onToggle: () => onOpenTab('alerts'),
+              title: wtxt(language, 'Start weekly review', 'Démarrer la revue hebdo', 'بدء المراجعة الأسبوعية'),
+            }}
+            darkCard={{
+              label: wtxt(language, 'Operating Margin', 'Marge opérationnelle', 'هامش التشغيل'),
+              badgePrefix: '',
+              badgeCount: collectionPctRounded,
+              badgeSuffix: `% ${wtxt(language, 'collected', 'recouvré', 'محصل')}`,
+              valuePrefix: '',
+              valueCount: marginPctRounded,
+              valueSuffix: '%',
+              formatValue: (v) => `${v.toFixed(1)}%`,
+              caption: `${wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات')}: ${fmtMoneyCentimes(
+                totals.collectionsCentimes,
+                displayCurrency
+              )}`,
+            }}
+          />
+
+          {/* Treasury & Receivables Pod */}
+          <DashboardPod
+            title={wtxt(language, 'Treasury & Receivables Snapshot', 'Trésorerie & Créances', 'الخزينة والذمم')}
+            subtitle={wtxt(
+              language,
+              'Consolidated collections, open customer receivables, and period operating costs.',
+              'Encaissements consolidés, créances clients ouvertes et charges d’exploitation.',
+              'ملخص التحصيلات والذمم المدينة ومصاريف التشغيل عبر الفروع.'
+            )}
+            icon={<Wallet size={16} />}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
+              <DashboardMetricCard
+                label={wtxt(language, 'Cash Collections', 'Encaissements', 'التحصيلات النقدية')}
+                value={fmtMoneyCentimes(totals.collectionsCentimes, displayCurrency)}
+                badgeText={`${totals.collectionRatePct.toFixed(1)}% ${wtxt(
+                  language,
+                  'collected',
+                  'recouvré',
+                  'محصل'
+                )}`}
+                badgeVariant="green"
+                subtext={wtxt(
+                  language,
+                  'Realized inflows in selected period',
+                  'Flux encaissés sur la période',
+                  'التدفقات المحصلة خلال الفترة'
+                )}
+              />
+              <DashboardMetricCard
+                label={wtxt(language, 'Open Receivables', 'Créances clients', 'الذمم المدينة')}
+                value={fmtMoneyCentimes(totals.receivablesCentimes, displayCurrency)}
+                badgeText={`${totals.activeCustomersCount} ${wtxt(
+                  language,
+                  'active accounts',
+                  'comptes actifs',
+                  'عميل نشط'
+                )}`}
+                badgeVariant={totals.receivablesCentimes > 0 ? 'amber' : 'neutral'}
+                subtext={wtxt(
+                  language,
+                  'Pending customer settlements across sites',
+                  'Règlements clients en attente',
+                  'مستحقات العملاء قيد التحصيل'
+                )}
+              />
+              <DarkEspressoCard
+                label={wtxt(language, 'Operating Expenses', 'Charges d’exploitation', 'مصاريف التشغيل')}
+                value={fmtMoneyCentimes(totals.expensesCentimes, displayCurrency)}
+                badgeText={`${totals.overdueTasksCount} ${wtxt(
+                  language,
+                  'overdue tasks',
+                  'tâches en retard',
+                  'مهام متأخرة'
+                )}`}
+                badgeVariant="orange"
+                subtext={wtxt(
+                  language,
+                  'Normalized group expense baseline',
+                  'Total consolidé des charges',
+                  'إجمالي المصاريف الموحد'
+                )}
+              />
+            </div>
+          </DashboardPod>
+        </>
+      )}
+
+      {/* Portfolio / Business Scorecards Pod */}
+      {conceptMode ? (
+        <div data-workspace-scorecards-kinetic="true">
+          <ScreenPod>
+            <ScreenCollectionToolbar
+              title={
+                mode === 'M' || mode === 'G'
+                  ? wtxt(language, 'Business Portfolio Scorecards', 'Tableaux de bord par activité', 'بطاقات أداء الأنشطة')
+                  : wtxt(language, 'Business Scorecard', 'Tableau de bord de l’activité', 'بطاقة أداء النشاط')
+              }
+              liveRegionText={`${sortedScorecards.length} ${wtxt(language, 'activities', 'activités', 'أنشطة')}`}
+              language={language}
+              searchQuery={scorecardSearch}
+              onSearchChange={setScorecardSearch}
+              searchPlaceholder={wtxt(
+                language,
+                'Search business, sector or currency...',
+                'Rechercher activité, secteur, devise...',
+                'بحث عن نشاط أو قطاع...'
+              )}
+              statusOptions={[
+                { value: 'all', label: wtxt(language, 'All', 'Tous', 'الكل'), count: businessScorecards.length },
+                {
+                  value: 'healthy',
+                  label: wtxt(language, 'On Track', 'Conformes', 'منتظم'),
+                  count: healthyScorecardsCount,
+                },
+                {
+                  value: 'attention',
+                  label: wtxt(language, 'Attention', 'À suivre', 'تنبيه'),
+                  count: attentionScorecardsCount,
+                },
+              ]}
+              statusValue={scorecardHealthFilter}
+              onStatusChange={(v) => setScorecardHealthFilter(v as 'all' | 'healthy' | 'attention')}
+              hasActiveAdvancedFilters={scorecardCurrencyFilter !== 'all'}
+              activeFiltersCount={scorecardCurrencyFilter !== 'all' ? 1 : 0}
+              isFilterModalOpen={isScorecardFilterOpen}
+              filterButtonRef={scorecardFilterBtnRef}
+              onToggleFilterModal={() => setIsScorecardFilterOpen((p) => !p)}
+              viewMode={scorecardView}
+              onViewModeChange={(m) => setScorecardView(m === 'grid' ? 'grid' : 'list')}
+              onViewTransitionSettle={scorecardTransition.notifySettled}
+              onExport={() => handleExportScorecardsCsv(false)}
+              extraTrailingControls={
+                mode === 'B' || mode === 'G' ? (
+                  <AtriumButton
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onOpenTab('branches')}
+                    icon={<GitBranch size={14} />}
+                  >
+                    {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
+                  </AtriumButton>
+                ) : undefined
+              }
+              activeChips={scorecardActiveChips}
+              onResetAllFilters={handleResetScorecardFilters}
+            />
+
+            <TabTransitionPanel
+              isSwitching={scorecardTransition.isSwitching}
+              revealKey={scorecardTransition.revealKey}
+              skeleton={
+                <VerticalTabSkeleton
+                  preset={scorecardView === 'grid' ? 'collection_grid' : 'collection_table'}
+                />
+              }
+            >
+              <KineticCollectionStage<WorkspaceBusinessScorecardRow>
+                items={sortedScorecards}
+                keyExtractor={(sc) => sc.businessId}
+                columns={scorecardColumns}
+                getRowData={getScorecardRowData}
+                viewMode={displayScorecardMode}
+                filterKey={`${scorecardHealthFilter}|${scorecardCurrencyFilter}|${deferredScorecardSearch}`}
+                expandedIds={scorecardExpandedIds}
+                selectedIds={scorecardSelectedIds}
+                openItemId={openItemId}
+                sortBy={scorecardSortBy}
+                sortDir={scorecardSortDir}
+                language={language}
+                ariaLabel={wtxt(
+                  language,
+                  'Business portfolio scorecards',
+                  'Tableaux de bord par activité',
+                  'بطاقات أداء الأنشطة'
+                )}
+                emptyState={{
+                  variant: 'island',
+                  tone: 'neutral',
+                  icon: <EMPTY_STATE_ICONS.Funnel />,
+                  title: wtxt(
+                    language,
+                    'No businesses match current filters',
+                    'Aucun établissement dans ce périmètre',
+                    'لا توجد منشآت في النطاق المحدد'
+                  ),
+                  primaryAction:
+                    scorecardHealthFilter !== 'all' ||
+                    scorecardCurrencyFilter !== 'all' ||
+                    scorecardSearch
+                      ? {
+                          label: wtxt(language, 'Reset Filters', 'Réinitialiser', 'إعادة ضبط'),
+                          onClick: handleResetScorecardFilters,
+                        }
+                      : undefined,
+                }}
+                onPruneSelection={handlePruneScorecardSelection}
+                onToggleSelectAll={handleToggleSelectAllScorecards}
+                onToggleSort={handleToggleScorecardSort}
+                onSelectRow={handleSelectScorecardRow}
+                onToggleExpand={handleToggleScorecardExpand}
+                onOpenDetails={handleOpenScorecardInspector}
+                getFanActions={getScorecardFanActions}
+                getDetailActions={getScorecardDetailActions}
+              />
+            </TabTransitionPanel>
+          </ScreenPod>
+
+          <KineticFilterModal
+            isOpen={isScorecardFilterOpen}
+            onClose={() => setIsScorecardFilterOpen(false)}
+            triggerRef={scorecardFilterBtnRef}
+            language={language}
+            displayCount={sortedScorecards.length}
+            entityPluralLabel={wtxt(language, 'activities', 'activités', 'أنشطة')}
+            hasActiveFilters={scorecardHealthFilter !== 'all' || scorecardCurrencyFilter !== 'all'}
+            onResetFilters={handleResetScorecardFilters}
+            sections={scorecardFilterSections}
+          />
+
+          <KineticFloatingBulkBar
+            selectedCount={scorecardSelectedIds.size}
+            language={language}
+            onExport={() => handleExportScorecardsCsv(true)}
+            onClear={() => setScorecardSelectedIds(new Set())}
+          />
+        </div>
+      ) : (
+        <DashboardPod
+          title={
+            mode === 'M' || mode === 'G'
+              ? wtxt(language, 'Business Portfolio Scorecards', 'Tableaux de bord par activité', 'بطاقات أداء الأنشطة')
+              : wtxt(language, 'Business Scorecard', 'Tableau de bord de l’activité', 'بطاقة أداء النشاط')
+          }
+          subtitle={wtxt(
+            language,
+            'Cross-category comparisons normalize financial values and measure goal achievement (%).',
+            'Les comparaisons inter-activités normalisent la devise et les objectifs atteints (%).',
+            'تتم مقارنة الأنشطة المختلفة بتوحيد العملة ونسب تحقيق الأهداف (%).'
+          )}
+          icon={<Building2 size={16} />}
+          rightControls={
+            <div className="flex items-center gap-2 flex-wrap">
+              <LiveSegmentedControl
+                size="sm"
+                className="seg-surface-white"
+                value={scorecardView}
+                onValueChange={(v) => setScorecardView(v === 'list' ? 'list' : 'grid')}
+                onTransitionSettle={scorecardTransition.notifySettled}
+                aria-label={wtxt(language, 'Scorecards View', 'Vue tableaux de bord', 'طريقة العرض')}
+                options={[
+                  { value: 'list', icon: <List className="w-4 h-4" />, 'aria-label': 'List View' },
+                  { value: 'grid', icon: <LayoutGrid className="w-4 h-4" />, 'aria-label': 'Grid View' },
+                ]}
+              />
+              {(mode === 'B' || mode === 'G') && (
+                <AtriumButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onOpenTab('branches')}
+                  icon={<GitBranch size={14} />}
+                >
+                  {wtxt(language, 'Compare Branches', 'Comparer succursales', 'مقارنة الفروع')}
+                </AtriumButton>
+              )}
+            </div>
+          }
+        >
         {businessScorecards.length === 0 ? (
           <EmptyState
             variant="compact"
@@ -594,7 +1335,8 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
             )}
           </TabTransitionPanel>
         )}
-      </DashboardPod>
+        </DashboardPod>
+      )}
 
       {/* Exceptions & Active Cross-Branch Tasks Pods */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--card-gap,12px)]">
@@ -860,7 +1602,9 @@ export const WorkspaceOverviewTab: React.FC<WorkspaceOverviewTabProps> = ({
       </div>
     </div>
   );
-};
+});
+
+WorkspaceOverviewTab.displayName = 'WorkspaceOverviewTab';
 
 export interface WorkspaceBranchesTabProps {
   language: SupportedLanguage;
@@ -878,6 +1622,7 @@ export interface WorkspaceBranchesTabProps {
     entityType?: 'business' | 'branch';
   }) => void;
   onLogVisit: (businessId: string, branchId: string) => void;
+  conceptMode?: boolean;
 }
 
 export const WorkspaceBranchesTab: React.FC<WorkspaceBranchesTabProps> = ({

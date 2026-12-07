@@ -9271,6 +9271,95 @@ export type WorkspaceTabId =
   | 'reports'
   | 'control';
 
+export type WorkspaceCoreTabId =
+  | 'overview'
+  | 'branches'
+  | 'finance'
+  | 'operations'
+  | 'strategy';
+
+export type WorkspaceFinanceSubView = 'sales' | 'treasury' | 'reports';
+export type WorkspaceOperationsSubView = 'customers' | 'stock' | 'team' | 'tasks' | 'marketing';
+export type WorkspaceStrategySubView = 'goals' | 'alerts' | 'control';
+
+export type ActiveScreen =
+  | 'home'
+  | 'dashboard'
+  | 'analytics'
+  | 'members'
+  | 'clients'
+  | 'staff'
+  | 'registrations'
+  | 'shop'
+  | 'scheduler'
+  | 'agenda'
+  | 'finance'
+  | 'history'
+  | 'settings'
+  | 'preferences'
+  | 'qc'
+  | 'orders'
+  | 'attendance'
+  // PM Direction Screens
+  | 'pm_dir_dashboard'
+  | 'pm_dir_new_project'
+  | 'pm_dir_projects'
+  | 'pm_dir_approvals'
+  | 'pm_dir_reports'
+  // PM Chef de Projet Screens
+  | 'pm_cp_projects'
+  | 'pm_cp_catalog'
+  | 'pm_cp_orders'
+  | 'pm_cp_files'
+  | 'pm_cp_deliverables'
+  | 'pm_cp_expenses'
+  // PM Créa Screens
+  | 'pm_crea_kanban'
+  | 'pm_crea_production'
+  | 'pm_crea_upload'
+  | 'pm_crea_briefs'
+  // PM Superviseur Screens
+  | 'pm_sup_missions'
+  | 'pm_sup_attendance'
+  | 'pm_sup_staffing'
+  | 'pm_sup_expenses'
+  // PM RH Screens
+  | 'pm_rh_talents'
+  | 'pm_rh_dossier'
+  | 'pm_rh_walkin'
+  // PM Compta Screens
+  | 'pm_compta_payroll'
+  | 'pm_compta_ccp'
+  | 'pm_compta_expenses'
+  | 'pm_compta_stock'
+  // B2B Trading & Commercial Management (Category 8: trading_commercial)
+  | 'trading_dashboard'
+  | 'trading_sales'
+  | 'trading_purchases'
+  | 'trading_inventory'
+  | 'trading_directory'
+  | 'trading_catalog'
+  | 'trading_finance'
+  // Category 11: Real Estate & Property Management (Algeria)
+  | 'realestate_mandates'
+  // Phase 2 Section 6.10 Unified BI & Executive Multi-Branch Workspace
+  | 'bi_reports'
+  | 'workspace'
+  // Atrium Tasks & Team Work + Category-Native Business Websites
+  | 'tasks'
+  | 'website'
+  // Dev-only Phase 1 Component Catalog
+  | 'chart_catalog';
+
+export interface PendingFacilitySwitchRequest {
+  businessId: string;
+  branchId?: string;
+  screen?: ActiveScreen;
+  contextTitle?: string;
+  targetCurrency?: string;
+  source?: 'workspace' | 'global';
+}
+
 export type WorkspaceAccountingBasis = 'accrual' | 'cash';
 
 export interface RegionalBranchAssignment {

@@ -89,6 +89,11 @@ const TenantLifecycleModal = React.lazy(() =>
     default: m.TenantLifecycleModal,
   }))
 );
+const GlobalFacilitySwitchModalHost = React.lazy(() =>
+  import('./components/modals/GlobalFacilitySwitchModalHost').then((m) => ({
+    default: m.GlobalFacilitySwitchModalHost,
+  }))
+);
 const PublicVerifyScreen = React.lazy(() =>
   import('./components/common/autoid/PublicVerifyScreen').then((m) => ({
     default: m.PublicVerifyScreen,
@@ -311,6 +316,7 @@ export default function App() {
     isDesktopUpgradeModalOpen,
     desktopUpgradeReason,
     isTenantLifecycleModalOpen,
+    hasPendingFacilitySwitch,
     hasConcurrencyConflicts,
     subscription,
   } = useAtriumSelector(
@@ -320,6 +326,7 @@ export default function App() {
       isDesktopUpgradeModalOpen: s.isDesktopUpgradeModalOpen,
       desktopUpgradeReason: s.desktopUpgradeReason,
       isTenantLifecycleModalOpen: Boolean(s.tenantLifecycleModal?.isOpen),
+      hasPendingFacilitySwitch: Boolean(s.pendingFacilitySwitch),
       hasConcurrencyConflicts: (s.concurrencyConflicts?.length || 0) > 0,
       subscription: s.subscription,
     }),
@@ -452,6 +459,7 @@ export default function App() {
     desktopUpgrade: false,
     concurrency: false,
     tenantLifecycle: false,
+    facilitySwitch: false,
   });
   const [memberToEdit, setMemberToEdit] = useState<Member | null>(null);
   const [memberPrefillName, setMemberPrefillName] = useState<string>('');
@@ -504,6 +512,7 @@ export default function App() {
         desktopUpgrade: prev.desktopUpgrade || isDesktopUpgradeModalOpen,
         concurrency: prev.concurrency || hasConcurrencyConflicts,
         tenantLifecycle: prev.tenantLifecycle || isTenantLifecycleModalOpen,
+        facilitySwitch: prev.facilitySwitch || hasPendingFacilitySwitch,
       };
       if (
         next.cmd === prev.cmd &&
@@ -512,7 +521,8 @@ export default function App() {
         next.fastSwitch === prev.fastSwitch &&
         next.desktopUpgrade === prev.desktopUpgrade &&
         next.concurrency === prev.concurrency &&
-        next.tenantLifecycle === prev.tenantLifecycle
+        next.tenantLifecycle === prev.tenantLifecycle &&
+        next.facilitySwitch === prev.facilitySwitch
       ) {
         return prev;
       }
@@ -526,6 +536,7 @@ export default function App() {
     isDesktopUpgradeModalOpen,
     hasConcurrencyConflicts,
     isTenantLifecycleModalOpen,
+    hasPendingFacilitySwitch,
   ]);
 
   // Global keyboard shortcuts (Ctrl+K, Cmd+K, Ctrl+Z/Cmd+Z, '/')
@@ -576,6 +587,7 @@ export default function App() {
           isOnboardingOpen ||
           isDesktopUpgradeModalOpen ||
           isTenantLifecycleModalOpen ||
+          hasPendingFacilitySwitch ||
           isMobileSidebarOpen ||
           (typeof document !== 'undefined' &&
             (Boolean(document.fullscreenElement) ||
@@ -2551,6 +2563,13 @@ export default function App() {
         </React.Suspense>
       )}
 
+      {/* Global Facility / Business Switch Confirmation Modal */}
+      {(activatedModals.facilitySwitch || hasPendingFacilitySwitch) && (
+        <React.Suspense fallback={null}>
+          <GlobalFacilitySwitchModalHost />
+        </React.Suspense>
+      )}
+
       {/* Global Quick Task Modal */}
       {isTasksModuleEnabled(accountId) && <QuickTaskModal />}
 
@@ -2569,6 +2588,7 @@ export default function App() {
           isFastSwitchOpen ||
           isDesktopUpgradeModalOpen ||
           isTenantLifecycleModalOpen ||
+          hasPendingFacilitySwitch ||
           hasConcurrencyConflicts
         }
       />
