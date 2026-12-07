@@ -39,12 +39,21 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { CardCanvasPreview, type CardCanvasPreviewHandle } from '../../common/cards/CardCanvasPreview';
+import { SettingsAccordionRow } from './SettingsAccordionRow';
 
 interface CardBrandingDefaultsPodProps {
   canEdit: boolean;
+  isExpanded?: boolean;
+  onToggle?: (id: string) => void;
+  isHighlighted?: boolean;
 }
 
-export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = ({ canEdit }) => {
+export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = ({
+  canEdit,
+  isExpanded = true,
+  onToggle,
+  isHighlighted = false,
+}) => {
   const { currentBusiness, branding, language } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -210,54 +219,44 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
   };
 
   return (
-    <div className="sq-elev-card">
-      <div
-        data-sq="panel"
-        className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-          <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-              className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-            >
-              <CreditCard size={20} strokeWidth={1.5} />
-            </div>
-            <div className="flex flex-col gap-[var(--s1,4px)]">
-              <h3 className="t-pod text-[var(--ink)]">
-                {L(
-                  'Client Card Studio · 80 Branded Templates',
-                  'Cartes Clients · 80 Modèles & Charte par défaut',
-                  'بطاقات العملاء · 80 قالباً والهوية الافتراضية'
-                )}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">
-                {L(
-                  `Suggested for ${currentBusiness.category}: ${suggestedTpl.name}. You may freely choose any of the 80 templates.`,
-                  `Suggestion pour votre activité : ${suggestedTpl.nameFr}. Tous les 80 modèles restent librement sélectionnables.`,
-                  `المقترح لنشاطك: ${suggestedTpl.nameAr}. يمكنك اختيار أي من الـ 80 قالباً بحرية.`
-                )}
-              </p>
-            </div>
-          </div>
-          {canEdit && (
-            <AtriumButton
-              type="button"
-              size="sm"
-              onClick={handleSaveDefaults}
-              icon={<Save size={15} strokeWidth={1.5} />}
-            >
-              {L('Save Card Defaults', 'Enregistrer charte', 'حفظ التصميم')}
-            </AtriumButton>
-          )}
-        </div>
-
-        <div
-          data-sq="card"
-          className="p-[var(--card-pad,20px)] bg-[var(--card)] grid grid-cols-1 xl:grid-cols-12 gap-5"
-        >
+    <SettingsAccordionRow
+      id="card_branding"
+      icon={<CreditCard size={18} strokeWidth={1.6} />}
+      title={L(
+        'Client Card Studio · 80 Branded Templates',
+        'Studio Cartes Clients · 80 Modèles',
+        'استوديو بطاقات العملاء · 80 قالباً'
+      )}
+      summary={
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="w-2.5 h-2.5 rounded-[3px] inline-block shrink-0 border border-black/15"
+            style={{ backgroundColor: contrastEval.brandEffectiveHex }}
+          />
+          <span>
+            {isAr ? activeTemplate.nameAr : isEn ? activeTemplate.name : activeTemplate.nameFr} ·{' '}
+            {contrastEval.brandEffectiveHex}
+          </span>
+        </span>
+      }
+      isExpanded={isExpanded}
+      isHighlighted={isHighlighted}
+      onToggle={onToggle || (() => {})}
+      keepMounted={false}
+      inlineControl={
+        canEdit && isExpanded ? (
+          <AtriumButton
+            type="button"
+            size="sm"
+            onClick={handleSaveDefaults}
+            icon={<Save size={15} strokeWidth={1.5} />}
+          >
+            {L('Save Card Defaults', 'Enregistrer charte', 'حفظ التصميم')}
+          </AtriumButton>
+        ) : undefined
+      }
+    >
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
           {/* Left column: Template Picker + Color + Logo + Display Info */}
           <div className="xl:col-span-7 space-y-5">
             {/* Series Switch & 80-Card Lazy Gallery */}
@@ -778,8 +777,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
               </p>
             </div>
           </div>
-        </div>
       </div>
-    </div>
+    </SettingsAccordionRow>
   );
 };

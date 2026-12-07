@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
-  BellOff,
-  CheckCircle2,
   Clock,
+  FileText,
   Moon,
   Play,
   RefreshCw,
@@ -12,6 +11,7 @@ import {
   Send,
   ShieldBan,
   AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   shallowEqualObjects,
@@ -35,6 +35,10 @@ import { t } from '../../../utils/i18n';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { Button } from '@/atrium/core';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from '../../screens/settings/SettingsAccordionRow';
 
 const CHANNELS: Array<{ id: ReminderChannel; label: string }> = [
   { id: 'in_app', label: 'In-app' },
@@ -45,7 +49,15 @@ const CHANNELS: Array<{ id: ReminderChannel; label: string }> = [
 
 type LogStatusFilter = 'all' | 'sent' | 'deferred_quiet_hours' | 'blocked_opt_out' | 'failed';
 
-export const ReminderEngineWorkspace: React.FC = () => {
+export interface ReminderEngineWorkspaceProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const { language, quietHours, rules, logs, templates } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -69,6 +81,13 @@ export const ReminderEngineWorkspace: React.FC = () => {
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+
+  const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
+    defaultExpandedId: 'reminder_rules',
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
 
   // Quiet Hours Draft
   const [qhEnabled, setQhEnabled] = useState(quietHours.enabled);
@@ -201,94 +220,112 @@ export const ReminderEngineWorkspace: React.FC = () => {
     }
   };
 
+  const activeRuleCount = orderedRules.filter((x) => x.rule?.isEnabled).length;
+
   return (
     <div
       data-testid="reminder-engine-workspace"
-      className="flex flex-col gap-[var(--pod-gap,16px)] select-text"
+      className="flex flex-col gap-[var(--card-gap,12px)] select-text"
     >
-      {/* 1. Header + Quiet Hours Panel */}
+      {/* Compact Header Action Strip */}
       <div
         data-sq="panel"
-        data-testid="reminder-quiet-hours-panel"
-        className="bg-[var(--panel)] border border-[var(--atr-divider)] p-[var(--card-pad,20px)] flex flex-col gap-4"
+        className="bg-[var(--panel)] p-[var(--pod-pad,14px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-              className="w-10 h-10 flex items-center justify-center shrink-0"
-            >
-              <Bell size={20} strokeWidth={1.5} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <h2 className="t-pod text-[var(--ink)]">
-                {t('phase2_reminder_title', language)}
-              </h2>
-              <p className="t-cap text-[var(--muted)]">
-                {t('phase2_reminder_desc', language)}
-              </p>
-            </div>
+        <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
+          <div
+            data-sq="tile"
+            data-sq-border="none"
+            style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
+            className="w-10 h-10 flex items-center justify-center shrink-0"
+          >
+            <Bell size={20} strokeWidth={1.5} />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <AtriumButton
-              type="button"
-              size="md"
-              data-testid="reminder-run-scan-btn"
-              onClick={() => runReminderEngineScan()}
-            >
-              <Play size={15} strokeWidth={1.75} />
-              <span>{t('phase2_reminder_run_scan', language)}</span>
-            </AtriumButton>
-
-            <Button
-              type="button"
-              tone="soft"
-              size={40}
-              data-testid="reminder-flush-deferred-btn"
-              onClick={() => flushDeferredReminders()}
-            >
-              <Send size={15} strokeWidth={1.5} />
-              <span className="tabular-nums">
-                {t('phase2_reminder_flush_deferred', language)} ({deferredCount})
-              </span>
-            </Button>
-
-            <Button
-              type="button"
-              tone="soft"
-              size={40}
-              data-testid="reminder-reset-rules-btn"
-              onClick={() => resetReminderSeedForBusiness()}
-            >
-              <RotateCcw size={15} strokeWidth={1.5} />
-              <span>{L('Reset', 'Réinitialiser', 'إعادة ضبط')}</span>
-            </Button>
+          <div className="min-w-0">
+            <h2 className="t-pod text-[var(--ink)] truncate">
+              {t('phase2_reminder_title', language)}
+            </h2>
+            <p className="t-cap text-[var(--muted)] truncate">
+              {activeRuleCount}/{orderedRules.length} {L('rules active', 'règles actives', 'قواعد نشطة')} ·{' '}
+              {quietHours.timezone || 'Africa/Algiers'}
+            </p>
           </div>
         </div>
 
-        {/* Quiet Hours Controls */}
-        <div className="pt-4 border-t border-[var(--atr-divider)] grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 items-center">
-          <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--atr-divider)]">
-            <div className="flex items-center gap-2 min-w-0">
-              {qhEnabled ? (
-                <Moon size={16} strokeWidth={1.5} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] shrink-0" />
-              ) : (
-                <BellOff size={16} strokeWidth={1.5} className="text-[var(--muted)] shrink-0" />
-              )}
-              <span className="t-small font-medium text-[var(--ink)] truncate">
-                {t('phase2_reminder_quiet_hours', language)}
-              </span>
-            </div>
-            <LiveSwitch
-              checked={qhEnabled}
-              aria-label={t('phase2_reminder_quiet_hours', language)}
-              onCheckedChange={(v) => setQhEnabled(v)}
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <AtriumButton
+            type="button"
+            size="sm"
+            data-testid="reminder-run-scan-btn"
+            onClick={() => runReminderEngineScan()}
+          >
+            <Play size={14} strokeWidth={1.75} />
+            <span>{t('phase2_reminder_run_scan', language)}</span>
+          </AtriumButton>
 
+          <Button
+            type="button"
+            tone="soft"
+            size={36}
+            data-testid="reminder-flush-deferred-btn"
+            onClick={() => flushDeferredReminders()}
+          >
+            <Send size={14} strokeWidth={1.5} />
+            <span className="tabular-nums">
+              {t('phase2_reminder_flush_deferred', language)} ({deferredCount})
+            </span>
+          </Button>
+
+          <Button
+            type="button"
+            tone="soft"
+            size={36}
+            data-testid="reminder-reset-rules-btn"
+            onClick={() => resetReminderSeedForBusiness()}
+          >
+            <RotateCcw size={14} strokeWidth={1.5} />
+            <span>{L('Reset', 'Réinitialiser', 'إعادة ضبط')}</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Row 1: Quiet Hours Schedule (collapsed by default) */}
+      <SettingsAccordionRow
+        id="reminder_quiet_hours"
+        testId="reminder-quiet-hours-panel"
+        icon={<Moon size={18} strokeWidth={1.5} />}
+        title={t('phase2_reminder_quiet_hours', language)}
+        summary={
+          qhEnabled
+            ? `${qhStart} → ${qhEnd} · ${
+                quietNowActive
+                  ? L('Quiet now', 'Actif', 'نشط الآن')
+                  : L('Open window', 'Ouvert', 'متاح')
+              }`
+            : L('Disabled — notifications dispatch immediately', 'Désactivé — envoi immédiat', 'معطل — إرسال فوري')
+        }
+        inlineControl={
+          <LiveSwitch
+            checked={qhEnabled}
+            aria-label={t('phase2_reminder_quiet_hours', language)}
+            onCheckedChange={(v) => {
+              setQhEnabled(v);
+              saveReminderQuietHours({
+                enabled: v,
+                startTime: qhStart,
+                endTime: qhEnd,
+                timezone: quietHours.timezone || 'Africa/Algiers',
+                allowInAppDuringQuiet: qhAllowInApp,
+              });
+            }}
+          />
+        }
+        isExpanded={isExpanded('reminder_quiet_hours')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'reminder_quiet_hours'}
+        keepMounted
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 items-center">
           <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--card)] border border-[var(--atr-divider)]">
             <span className="t-cap text-[var(--muted)] whitespace-nowrap">
               {L('Start', 'Début', 'البداية')}
@@ -326,12 +363,9 @@ export const ReminderEngineWorkspace: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center justify-between xl:justify-end gap-3">
+          <div className="flex items-center justify-end gap-3">
             <span className="t-cap text-[var(--muted)] tabular-nums">
-              {quietHours.timezone || 'Africa/Algiers'} ·{' '}
-              {quietNowActive
-                ? L('Quiet now', 'Actif', 'نشط الآن')
-                : L('Open window', 'Ouvert', 'متاح')}
+              {quietHours.timezone || 'Africa/Algiers'}
             </span>
             <AtriumButton
               type="button"
@@ -352,34 +386,26 @@ export const ReminderEngineWorkspace: React.FC = () => {
             </AtriumButton>
           </div>
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* 2. 13-Event Rules Table */}
-      <div
-        data-sq="panel"
-        data-testid="reminder-rules-list"
-        className="bg-[var(--card)] border border-[var(--atr-divider)] overflow-hidden"
+      {/* Row 2: 13-Event Trigger Rules */}
+      <SettingsAccordionRow
+        id="reminder_rules"
+        testId="reminder-rules-list"
+        icon={<Clock size={18} strokeWidth={1.5} />}
+        title={t('phase2_reminder_rules_title', language)}
+        summary={L(
+          'Per-event lead days, WhatsApp / SMS / Email / In-App channels & templates',
+          'Préavis (jours), canaux WhatsApp / SMS / Email et modèles',
+          'المهلة بالأيام وقنوات الإرسال والقوالب'
+        )}
+        meta={`${activeRuleCount}/${orderedRules.length} ${L('active', 'actives', 'نشطة')}`}
+        isExpanded={isExpanded('reminder_rules')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'reminder_rules'}
+        keepMounted
       >
-        <div className="px-5 py-3.5 border-b border-[var(--atr-divider)] flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h3 className="t-card font-semibold text-[var(--ink)]">
-              {t('phase2_reminder_rules_title', language)}
-            </h3>
-            <span className="t-cap text-[var(--muted)] tabular-nums">
-              · {orderedRules.filter((x) => x.rule?.isEnabled).length}/{orderedRules.length}{' '}
-              {L('active', 'actives', 'نشطة')}
-            </span>
-          </div>
-          <span className="t-cap text-[var(--muted)]">
-            {L(
-              'Idempotent per entity + due date + channel',
-              'Idempotent par entité + échéance + canal',
-              'إرسال آمن بدون تكرار لكل كيان وقناة'
-            )}
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
+        <div data-sq="card" className="bg-[var(--card)] overflow-x-auto">
           <table className="w-full text-start border-collapse">
             <thead>
               <tr className="border-b border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--muted)]">
@@ -505,136 +531,139 @@ export const ReminderEngineWorkspace: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* 3. Delivery Log & Idempotency Audit */}
-      <div
-        data-sq="panel"
-        data-testid="reminder-delivery-log-panel"
-        className="bg-[var(--card)] border border-[var(--atr-divider)] overflow-hidden"
+      {/* Row 3: Delivery Log & Idempotency Audit (collapsed by default) */}
+      <SettingsAccordionRow
+        id="reminder_logs"
+        testId="reminder-delivery-log-panel"
+        icon={<FileText size={18} strokeWidth={1.5} />}
+        title={L('Delivery Log & Idempotency Audit', 'Journal de livraison', 'سجل إرسال التذكيرات')}
+        summary={`${logCounts.sent} ${L('sent', 'envoyés', 'مرسل')} · ${deferredCount} ${L('deferred', 'différés', 'مؤجل')} · ${logCounts.failed} ${L('failed', 'échecs', 'فشل')}`}
+        meta={`${logCounts.all}`}
+        isExpanded={isExpanded('reminder_logs')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'reminder_logs'}
+        keepMounted
       >
-        <div className="px-5 py-3.5 border-b border-[var(--atr-divider)] flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--panel)] rounded-lg">
-            {(
-              [
-                { id: 'all', label: L('All', 'Tous', 'الكل'), count: logCounts.all },
-                { id: 'sent', label: L('Sent', 'Envoyés', 'مرسل'), count: logCounts.sent },
-                {
-                  id: 'deferred_quiet_hours',
-                  label: L('Deferred', 'Différés', 'مؤجل'),
-                  count: logCounts.deferred_quiet_hours,
-                },
-                {
-                  id: 'blocked_opt_out',
-                  label: L('Opt-out', 'Opt-out', 'محظور'),
-                  count: logCounts.blocked_opt_out,
-                },
-                { id: 'failed', label: L('Failed', 'Échecs', 'فشل'), count: logCounts.failed },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
-                  statusFilter === tab.id
-                    ? 'bg-[var(--card)] text-[var(--ink)] shadow-sm'
-                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            ))}
+        <div data-sq="card" className="bg-[var(--card)] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[var(--atr-divider)] flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--panel)] rounded-lg">
+              {(
+                [
+                  { id: 'all', label: L('All', 'Tous', 'الكل'), count: logCounts.all },
+                  { id: 'sent', label: L('Sent', 'Envoyés', 'مرسل'), count: logCounts.sent },
+                  {
+                    id: 'deferred_quiet_hours',
+                    label: L('Deferred', 'Différés', 'مؤجل'),
+                    count: logCounts.deferred_quiet_hours,
+                  },
+                  {
+                    id: 'blocked_opt_out',
+                    label: L('Opt-out', 'Opt-out', 'محظور'),
+                    count: logCounts.blocked_opt_out,
+                  },
+                  { id: 'failed', label: L('Failed', 'Échecs', 'فشل'), count: logCounts.failed },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer tabular-nums ${
+                    statusFilter === tab.id
+                      ? 'bg-[var(--card)] text-[var(--ink)] shadow-sm'
+                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full md:w-64">
+              <Search
+                size={14}
+                strokeWidth={1.5}
+                className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
+              />
+              <input
+                type="text"
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+                placeholder={L('Filter entity or key…', 'Filtrer entité ou clé…', 'تصفية السجل…')}
+                aria-label={L('Search delivery log', 'Rechercher dans le journal', 'بحث في سجل التذكيرات')}
+                className="w-full ps-8 pe-3 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] text-xs text-[var(--ink)] outline-none"
+              />
+            </div>
           </div>
 
-          <div className="relative w-full md:w-64">
-            <Search
-              size={14}
-              strokeWidth={1.5}
-              className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
-            />
-            <input
-              type="text"
-              value={logSearch}
-              onChange={(e) => setLogSearch(e.target.value)}
-              placeholder={L('Filter entity or key…', 'Filtrer entité ou clé…', 'تصفية السجل…')}
-              aria-label={L('Search delivery log', 'Rechercher dans le journal', 'بحث في سجل التذكيرات')}
-              className="w-full ps-8 pe-3 py-1.5 rounded-lg border border-[var(--atr-divider)] bg-[var(--panel)] text-xs text-[var(--ink)] outline-none"
-            />
-          </div>
-        </div>
-
-        {filteredLogs.length === 0 ? (
-          <div className="p-8 text-center flex flex-col items-center gap-2">
-            <RefreshCw size={20} strokeWidth={1.5} className="text-[var(--muted)]" />
-            <p className="t-small font-medium text-[var(--ink)]">
-              {L(
-                'No reminder dispatches recorded yet.',
-                'Aucun rappel journalisé pour le moment.',
-                'لا توجد عمليات إرسال مسجلة بعد.'
-              )}
-            </p>
-            <p className="t-cap text-[var(--muted)]">
-              {L(
-                'Run a reminder scan to inspect due items across all enabled rules.',
-                'Lancez une analyse pour détecter les échéances et notifications actives.',
-                'قم بتشغيل فحص التذكيرات لاكتشاف العناصر المستحقة.'
-              )}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--muted)]">
-                  <th className="py-2.5 px-4 text-start font-medium">
-                    {L('Reminder', 'Rappel', 'التذكير')}
-                  </th>
-                  <th className="py-2.5 px-3 text-start font-medium">
-                    {L('Channel', 'Canal', 'القناة')}
-                  </th>
-                  <th className="py-2.5 px-3 text-start font-medium">
-                    {L('Status', 'Statut', 'الحالة')}
-                  </th>
-                  <th className="py-2.5 px-3 text-start font-medium">
-                    {L('Idempotency Key', 'Clé d’idempotence', 'مفتاح عدم التكرار')}
-                  </th>
-                  <th className="py-2.5 px-4 text-end font-medium">
-                    {L('Time', 'Horodatage', 'التوقيت')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--atr-divider)]">
-                {filteredLogs.slice(0, 60).map((log) => (
-                  <tr
-                    key={log.id}
-                    className="hover:bg-[var(--hover)] transition-colors"
-                  >
-                    <td className="py-2.5 px-4">
-                      <div className="t-small font-medium text-[var(--ink)]">
-                        {log.title}
-                      </div>
-                      <div className="t-cap text-[var(--muted)] truncate max-w-[360px]">
-                        {log.message}
-                      </div>
-                    </td>
-                    <td className="py-2.5 px-3 t-cap font-medium uppercase whitespace-nowrap text-[var(--ink)]">
-                      {log.channel}
-                    </td>
-                    <td className="py-2.5 px-3">{renderLogStatus(log.status)}</td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--muted)] max-w-[220px] truncate">
-                      {log.idempotencyKey}
-                    </td>
-                    <td className="py-2.5 px-4 text-end t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">
-                      {(log.deliveredAt || log.scheduledFor || log.createdAt).slice(0, 16).replace('T', ' ')}
-                    </td>
+          {filteredLogs.length === 0 ? (
+            <div className="p-6 text-center flex flex-col items-center gap-2">
+              <RefreshCw size={18} strokeWidth={1.5} className="text-[var(--muted)]" />
+              <p className="t-small font-medium text-[var(--ink)]">
+                {L(
+                  'No reminder dispatches recorded yet.',
+                  'Aucun rappel journalisé pour le moment.',
+                  'لا توجد عمليات إرسال مسجلة بعد.'
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-start border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--atr-divider)] bg-[var(--panel)] t-cap text-[var(--muted)]">
+                    <th className="py-2.5 px-4 text-start font-medium">
+                      {L('Reminder', 'Rappel', 'التذكير')}
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      {L('Channel', 'Canal', 'القناة')}
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      {L('Status', 'Statut', 'الحالة')}
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      {L('Idempotency Key', 'Clé d’idempotence', 'مفتاح عدم التكرار')}
+                    </th>
+                    <th className="py-2.5 px-4 text-end font-medium">
+                      {L('Time', 'Horodatage', 'التوقيت')}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                </thead>
+                <tbody className="divide-y divide-[var(--atr-divider)]">
+                  {filteredLogs.slice(0, 60).map((log) => (
+                    <tr
+                      key={log.id}
+                      className="hover:bg-[var(--hover)] transition-colors"
+                    >
+                      <td className="py-2.5 px-4">
+                        <div className="t-small font-medium text-[var(--ink)]">
+                          {log.title}
+                        </div>
+                        <div className="t-cap text-[var(--muted)] truncate max-w-[360px]">
+                          {log.message}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 t-cap font-medium uppercase whitespace-nowrap text-[var(--ink)]">
+                        {log.channel}
+                      </td>
+                      <td className="py-2.5 px-3">{renderLogStatus(log.status)}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--muted)] max-w-[220px] truncate">
+                        {log.idempotencyKey}
+                      </td>
+                      <td className="py-2.5 px-4 text-end t-cap text-[var(--muted)] tabular-nums whitespace-nowrap">
+                        {(log.deliveredAt || log.scheduledFor || log.createdAt).slice(0, 16).replace('T', ' ')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </SettingsAccordionRow>
     </div>
   );
 };
+

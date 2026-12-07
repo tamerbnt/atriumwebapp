@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -12,6 +12,10 @@ import { BeadTabs } from '../../ui/live';
 import { preloadTabModule, useTabTransition } from '../../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { PlatformGovernanceTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from '../../screens/settings/SettingsAccordionRow';
 import {
   selectCurrentBusinessFromState,
   shallowEqualObjects,
@@ -31,7 +35,15 @@ const PlatformGovernanceSecondaryTabs = React.lazy(() =>
 
 type PlatformSubTab = 'approvals' | 'attachments' | 'api_keys' | 'webhooks';
 
-export const PlatformGovernanceWorkspace: React.FC = () => {
+export interface PlatformGovernanceWorkspaceProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const PlatformGovernanceWorkspace: React.FC<PlatformGovernanceWorkspaceProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const {
     currentBusiness,
     currentBusinessId,
@@ -55,9 +67,28 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
     decidePlatformApprovalRequest,
   } = useAtriumActions();
 
-  const [subTab, setSubTab] = useState<PlatformSubTab>('approvals');
+  const [subTab, setSubTab] = useState<PlatformSubTab>(() =>
+    focusSection === 'plat_api_keys' ? 'api_keys' : 'approvals'
+  );
   const tabTransition = useTabTransition(subTab, { kind: 'bead' });
   const displaySubTab = tabTransition.settledTab;
+
+  const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
+    defaultExpandedId: 'plat_approvals',
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
+
+  useEffect(() => {
+    if (!focusSection) return;
+    if (focusSection === 'plat_api_keys') {
+      preloadTabModule(loadPlatformSecondaryTabs);
+      setSubTab('api_keys');
+    } else if (focusSection === 'plat_approvals') {
+      setSubTab('approvals');
+    }
+  }, [focusSection]);
 
   const rules = useMemo(
     () => (rulesRaw || []).filter((r) => r.businessId === currentBusinessId && !r.deletedAt),
@@ -224,33 +255,37 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
       >
       {/* Sub-Tab 1: Approvals & Maker-Checker */}
       {displaySubTab === 'approvals' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,16px)]">
-          <div className="sq-elev-card">
-            <div
-              data-sq="panel"
-              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {t('phase2_plat_rules_heading', language)}
-                </h3>
-                <label className="inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={soleOwnerOverride}
-                    onChange={(e) => setSoleOwnerOverride(e.target.checked)}
-                  />
-                  <span>{t('phase2_plat_sole_owner_override', language)}</span>
-                </label>
-              </div>
-
+        <div className="flex flex-col gap-[var(--card-gap,12px)]">
+          {/* Row 1: Approval Threshold Rules */}
+          <SettingsAccordionRow
+            id="plat_approvals"
+            icon={<Sliders size={18} strokeWidth={1.5} />}
+            title={t('phase2_plat_rules_heading', language)}
+            summary={t('phase2_plat_dual_control_label', language)}
+            meta={`${rules.length}`}
+            inlineControl={
+              <label className="inline-flex items-center gap-2 t-cap text-[var(--muted)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={soleOwnerOverride}
+                  onChange={(e) => setSoleOwnerOverride(e.target.checked)}
+                />
+                <span>{t('phase2_plat_sole_owner_override', language)}</span>
+              </label>
+            }
+            isExpanded={isExpanded('plat_approvals')}
+            onToggle={toggle}
+            isHighlighted={highlightedId === 'plat_approvals'}
+            keepMounted
+          >
+            <div className="flex flex-col gap-[var(--s4,16px)]">
               <form onSubmit={handleSaveRule} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <select
                   aria-label="Rule action scope"
                   value={editScope}
                   onChange={(e) => setEditScope(e.target.value as ApprovalActionScope)}
                   data-sq="ctl"
-                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
+                  className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small"
                 >
                   {APPROVAL_ACTION_SCOPES.map((sc) => (
                     <option key={sc} value={sc}>
@@ -266,7 +301,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                   placeholder="10000"
                   aria-label="Rule threshold DZD"
                   data-sq="ctl"
-                  className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
+                  className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small tabular-nums"
                 />
                 <button
                   type="submit"
@@ -291,7 +326,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                   <div
                     key={r.id}
                     data-sq="card"
-                    className="atr-cv-auto p-3 bg-[var(--panel)] flex items-center justify-between gap-2 t-small"
+                    className="atr-cv-auto p-3 bg-[var(--card)] flex items-center justify-between gap-2 t-small"
                   >
                     <div>
                       <div className="font-semibold text-[var(--ink)]">
@@ -309,17 +344,25 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                 ))}
               </div>
             </div>
-          </div>
+          </SettingsAccordionRow>
 
-          <div className="sq-elev-card">
-            <div
-              data-sq="panel"
-              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)]"
-            >
-              <h3 className="t-pod text-[var(--ink)]">
-                {t('phase2_plat_requests_heading', language)}
-              </h3>
-
+          {/* Row 2: Approval Requests Queue & Sandbox (collapsed by default) */}
+          <SettingsAccordionRow
+            id="plat_requests"
+            icon={<ClipboardCheck size={18} strokeWidth={1.5} />}
+            title={t('phase2_plat_requests_heading', language)}
+            summary={
+              requests.length === 0
+                ? t('phase2_plat_no_requests', language)
+                : `${requests.filter((r) => r.status === 'pending').length} pending · ${requests.length} total`
+            }
+            meta={`${requests.length}`}
+            isExpanded={isExpanded('plat_requests')}
+            onToggle={toggle}
+            isHighlighted={highlightedId === 'plat_requests'}
+            keepMounted
+          >
+            <div className="flex flex-col gap-[var(--s4,16px)]">
               <form onSubmit={handleSubmitRequest} className="flex flex-col gap-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <select
@@ -327,7 +370,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     value={reqScope}
                     onChange={(e) => setReqScope(e.target.value as ApprovalActionScope)}
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
+                    className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small"
                   >
                     {APPROVAL_ACTION_SCOPES.map((sc) => (
                       <option key={sc} value={sc}>
@@ -341,7 +384,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqEntityLabel(e.target.value)}
                     placeholder={t('phase2_plat_req_entity_ph', language)}
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
+                    className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small"
                   />
                   <input
                     type="number"
@@ -350,7 +393,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqAmountDzd(e.target.value)}
                     placeholder="Amount DZD"
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
+                    className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small tabular-nums"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -362,7 +405,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqPercent(e.target.value)}
                     placeholder="% delta"
                     data-sq="ctl"
-                    className="h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small tabular-nums"
+                    className="h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small tabular-nums"
                   />
                   <input
                     type="text"
@@ -370,7 +413,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     onChange={(e) => setReqReason(e.target.value)}
                     placeholder={t('phase2_plat_req_reason_ph', language)}
                     data-sq="ctl"
-                    className="sm:col-span-2 h-[38px] px-3 bg-[var(--panel)] text-[var(--ink)] t-small"
+                    className="sm:col-span-2 h-[38px] px-3 bg-[var(--card)] text-[var(--ink)] t-small"
                   />
                 </div>
                 <button
@@ -390,7 +433,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                     <div
                       key={r.id}
                       data-sq="card"
-                      className="atr-cv-auto p-3 bg-[var(--panel)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="atr-cv-auto p-3 bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="t-small">
                         <div className="font-semibold text-[var(--ink)]">
@@ -427,7 +470,7 @@ export const PlatformGovernanceWorkspace: React.FC = () => {
                 )}
               </div>
             </div>
-          </div>
+          </SettingsAccordionRow>
         </div>
       )}
 

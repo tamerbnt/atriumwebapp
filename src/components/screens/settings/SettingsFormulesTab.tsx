@@ -56,8 +56,17 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { CollectionEmptyState } from '../../ui/collection/CollectionEmptyState';
 import { RewardsStudioView } from './rewards/RewardsStudioView';
+import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
-export const SettingsFormulesTab: React.FC = () => {
+interface SettingsFormulesTabProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const SettingsFormulesTab: React.FC<SettingsFormulesTabProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const {
     account,
     currentBusiness,
@@ -126,6 +135,13 @@ export const SettingsFormulesTab: React.FC = () => {
   useEffect(() => {
     setSelectedPresetId(activeTradeId);
   }, [activeTradeId]);
+
+  const expandGroup = useSettingsExpandGroup({
+    defaultExpandedId: 'formules_plans',
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'archived'>('all');
@@ -500,128 +516,123 @@ export const SettingsFormulesTab: React.FC = () => {
         </div>
       )}
 
-      {/* Active Trade Preset & Modules Panel */}
+      {/* Active Trade Preset & Modules Accordion */}
       {isPhase2_5Enabled() && (
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]"
+        <SettingsAccordionRow
+          id="trade_presets"
+          icon={<Sparkles size={18} strokeWidth={1.6} />}
+          title={L('Trade Preset & Active Modules', 'Préréglage Métier & Modules Actifs', 'الإعداد المهني والوحدات المفعّلة')}
+          summary={
+            <span className="tabular-nums">
+              {activePreset.terminologyOverrides[language]?.facility || activePreset.tradeId} ·{' '}
+              {(currentBusinessConfig.enabledModules || activePreset.enabledModules).length}{' '}
+              {L('active', 'actifs', 'مفعّلة')} /{' '}
+              {(currentBusinessConfig.disabledModules || activePreset.disabledModules).length}{' '}
+              {L('hidden', 'masqués', 'مخفية')}
+            </span>
+          }
+          isExpanded={expandGroup.isExpanded('trade_presets')}
+          isHighlighted={expandGroup.highlightedId === 'trade_presets'}
+          onToggle={expandGroup.toggle}
+          keepMounted={true}
         >
-          <div className="flex items-start gap-[var(--card-head-gap,12px)] px-[var(--s2,8px)] min-w-0">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-              className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-            >
-              <Sparkles size={18} strokeWidth={1.5} />
-            </div>
-            <div className="flex flex-col gap-[2px] min-w-0">
-              <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                <span className="t-card font-semibold text-[var(--ink)]">
-                  {L('Trade Preset & Active Modules', 'Préréglage Métier & Modules Actifs', 'الإعداد المهني والوحدات المفعّلة')}
-                </span>
-                <span className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
-                  {activePreset.terminologyOverrides[language]?.facility || activePreset.tradeId}
-                </span>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                {activePreset.terminologyOverrides[language]?.facility || activePreset.tradeId}
               </div>
-              <p className="t-cap text-[var(--text-2)] tabular-nums">
+              <p className="t-cap text-[var(--muted)] tabular-nums">
                 {activePreset.terminologyOverrides[language]?.members || 'Clients'} ·{' '}
                 {activePreset.defaultDocumentTemplates.docTitle[language] || 'Facture'} ·{' '}
-                {activePreset.defaultDocumentTemplates.prefix} ({activePreset.defaultDocumentTemplates.paperSize}) ·{' '}
-                {(currentBusinessConfig.enabledModules || activePreset.enabledModules).length}{' '}
-                {L('active', 'actifs', 'مفعّلة')} /{' '}
-                {(currentBusinessConfig.disabledModules || activePreset.disabledModules).length}{' '}
-                {L('hidden', 'masqués', 'مخفية')}
+                {activePreset.defaultDocumentTemplates.prefix} ({activePreset.defaultDocumentTemplates.paperSize})
               </p>
             </div>
-          </div>
 
-          {canEdit && categoryTrades.length > 0 && (
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)] px-[var(--s2,8px)] shrink-0">
-              <select
-                aria-label={L('Trade preset selector', 'Sélecteur de préréglage métier', 'اختيار الإعداد المهني')}
-                value={selectedPresetId}
-                onChange={(e) => setSelectedPresetId(e.target.value)}
-                data-sq="ctl-sm"
-                className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] rounded-[var(--r-ctl-sm,10px)]"
-              >
-                {categoryTrades.map((t) => (
-                  <option
-                    key={t.tradeId}
-                    value={t.tradeId}
-                    disabled={t.availability === 'coming_soon'}
-                  >
-                    {(t.terminologyOverrides[language]?.facility || t.tradeId) +
-                      (t.availability === 'coming_soon'
-                        ? L(' (Coming soon)', ' (Bientôt)', ' (قريباً)')
-                        : '')}
-                  </option>
-                ))}
-              </select>
-              <AtriumButton
-                size="sm"
-                onClick={() => applyTradePreset(selectedPresetId, { replaceStarterFormules: true })}
-                disabled={!selectedPresetId || selectedPresetId === activeTradeId}
-              >
-                {L('Apply Preset', 'Appliquer', 'تطبيق الإعداد')}
-              </AtriumButton>
-            </div>
-          )}
-        </div>
-      </div>
+            {canEdit && categoryTrades.length > 0 && (
+              <div className="flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0">
+                <select
+                  aria-label={L('Trade preset selector', 'Sélecteur de préréglage métier', 'اختيار الإعداد المهني')}
+                  value={selectedPresetId}
+                  onChange={(e) => setSelectedPresetId(e.target.value)}
+                  data-sq="ctl-sm"
+                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] rounded-[var(--r-ctl-sm,10px)]"
+                >
+                  {categoryTrades.map((t) => (
+                    <option
+                      key={t.tradeId}
+                      value={t.tradeId}
+                      disabled={t.availability === 'coming_soon'}
+                    >
+                      {(t.terminologyOverrides[language]?.facility || t.tradeId) +
+                        (t.availability === 'coming_soon'
+                          ? L(' (Coming soon)', ' (Bientôt)', ' (قريباً)')
+                          : '')}
+                    </option>
+                  ))}
+                </select>
+                <AtriumButton
+                  size="sm"
+                  onClick={() => applyTradePreset(selectedPresetId, { replaceStarterFormules: true })}
+                  disabled={!selectedPresetId || selectedPresetId === activeTradeId}
+                >
+                  {L('Apply Preset', 'Appliquer', 'تطبيق الإعداد')}
+                </AtriumButton>
+              </div>
+            )}
+          </div>
+        </SettingsAccordionRow>
       )}
 
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          {/* Pod Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
+      <SettingsAccordionRow
+        id="formules_plans"
+        icon={<Layers size={18} strokeWidth={1.6} />}
+        title={titleText}
+        summary={
+          <span className="tabular-nums">
+            {descriptor.mode === 'gym_plans'
+              ? `${plans.length} ${L('plans', 'formules', 'باقات')}`
+              : descriptor.mode === 'salon_services'
+              ? `${servicesCatalog.length} ${L('services', 'prestations', 'خدمات')}`
+              : `${currentCategoryFormules.length} ${L('items', 'formules', 'صيغ')}`}{' '}
+            · {currency}
+          </span>
+        }
+        isExpanded={expandGroup.isExpanded('formules_plans')}
+        isHighlighted={expandGroup.highlightedId === 'formules_plans'}
+        onToggle={expandGroup.toggle}
+        keepMounted={true}
+        inlineControl={
+          <div className="flex items-center gap-[var(--s2,8px)]">
+            {descriptor.mode === 'rental_units' && (
+              <button
+                type="button"
+                data-sq="ctl-sm"
+                onClick={() => setScreen('shop')}
+                className="hidden sm:inline-flex items-center h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
               >
-                <Layers size={20} strokeWidth={1.5} />
-              </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--ink)]">{titleText}</h3>
-                <p className="t-cap text-[var(--muted)]">{subtitleText}</p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              {descriptor.mode === 'rental_units' && (
-                <button
-                  type="button"
-                  data-sq="ctl-sm"
-                  onClick={() => setScreen('shop')}
-                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
-                >
-                  {L(`Spaces (${rentableUnits.length})`, `Gérer Salles (${rentableUnits.length})`, `القاعات (${rentableUnits.length})`)}
-                </button>
-              )}
-              {descriptor.mode === 'edu_courses' && (
-                <button
-                  type="button"
-                  data-sq="ctl-sm"
-                  onClick={() => setScreen('shop')}
-                  className="h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
-                >
-                  {L(`Courses (${eduCourses.length})`, `Catalogue Cours (${eduCourses.length})`, `البرامج (${eduCourses.length})`)}
-                </button>
-              )}
-              {canEdit && (
-                <AtriumButton size="sm" onClick={openCreateModal} icon={<Plus size={16} strokeWidth={1.5} />}>
-                  {L('New Formule', 'Nouvelle Formule', 'صيغة جديدة')}
-                </AtriumButton>
-              )}
-            </div>
+                {L(`Spaces (${rentableUnits.length})`, `Salles (${rentableUnits.length})`, `القاعات (${rentableUnits.length})`)}
+              </button>
+            )}
+            {descriptor.mode === 'edu_courses' && (
+              <button
+                type="button"
+                data-sq="ctl-sm"
+                onClick={() => setScreen('shop')}
+                className="hidden sm:inline-flex items-center h-[var(--btn-sm-h,34px)] px-[var(--s3,12px)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-medium cursor-pointer transition-colors"
+              >
+                {L(`Courses (${eduCourses.length})`, `Cours (${eduCourses.length})`, `البرامج (${eduCourses.length})`)}
+              </button>
+            )}
+            {canEdit && (
+              <AtriumButton size="sm" onClick={openCreateModal} icon={<Plus size={16} strokeWidth={1.5} />}>
+                {L('New Formule', 'Nouvelle Formule', 'صيغة جديدة')}
+              </AtriumButton>
+            )}
           </div>
+        }
+      >
+        <div className="flex flex-col gap-[var(--card-gap,12px)]">
+          <p className="t-cap text-[var(--muted)]">{subtitleText}</p>
 
           {/* Search & Status Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)] px-[var(--s3,12px)]">
@@ -938,7 +949,7 @@ export const SettingsFormulesTab: React.FC = () => {
           </div>
           </TabTransitionPanel>
         </div>
-      </div>
+      </SettingsAccordionRow>
         </>
       )}
 

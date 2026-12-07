@@ -61,6 +61,15 @@ import { BeadTabs } from '../../ui/live';
 import { motion } from '../../../atrium/motion/env';
 import { getCategoryGovernanceBlueprint } from '../../../utils/organizationGovernanceEngine';
 import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
+import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
+
+const BUSINESS_SECTION_ALIASES: Record<string, string> = {
+  business_identity: 'biz_identity',
+  fiscal_calendar: 'fiscal_closure',
+  doc_numbering: 'numbering',
+  doc_templates: 'templates',
+  org_attachments: 'attachments',
+};
 
 const CardBrandingDefaultsPod = React.lazy(() =>
   import('./CardBrandingDefaultsPod').then((m) => ({ default: m.CardBrandingDefaultsPod }))
@@ -220,37 +229,62 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     setErrors({});
   }, [currentBusiness.id, currentBusinessConfig.updatedAt, cardBranding.brandHex, cardBranding.logoUrl, cardBranding.logoHasTransparency]);
 
+  const expandGroup = useSettingsExpandGroup({
+    defaultExpandedId: null,
+    focusSection,
+    sectionAliases: BUSINESS_SECTION_ALIASES,
+    onClearFocus,
+    allowMultiple: true,
+  });
+
   useEffect(() => {
     if (!focusSection) return;
-    if (
-      focusSection === 'fiscal_closure' ||
-      focusSection === 'numbering' ||
-      focusSection === 'templates' ||
-      focusSection === 'template_defaults' ||
-      focusSection === 'attachments' ||
-      focusSection === 'category_rules'
+    if (focusSection === 'fiscal_calendar' || focusSection === 'fiscal_closure') {
+      setSettingsBusinessSubTab('fiscal_closure');
+    } else if (focusSection === 'doc_numbering' || focusSection === 'numbering') {
+      setSettingsBusinessSubTab('numbering');
+    } else if (focusSection === 'doc_templates' || focusSection === 'templates') {
+      setSettingsBusinessSubTab('templates');
+    } else if (focusSection === 'template_defaults') {
+      setSettingsBusinessSubTab('template_defaults');
+    } else if (focusSection === 'org_attachments' || focusSection === 'attachments') {
+      setSettingsBusinessSubTab('attachments');
+    } else if (focusSection === 'category_rules') {
+      setSettingsBusinessSubTab('category_rules');
+    } else if (
+      focusSection === 'biz_identity' ||
+      focusSection === 'business_identity' ||
+      focusSection === 'card_branding' ||
+      focusSection === 'fiscal_profile'
     ) {
-      setSettingsBusinessSubTab(focusSection);
-    } else if (focusSection === 'business_identity' || focusSection === 'fiscal_profile') {
       setSettingsBusinessSubTab('profile_ids');
     }
-    const targetRef =
-      focusSection === 'business_identity'
-        ? identityRef
-        : focusSection === 'fiscal_profile'
-        ? fiscalRef
-        : rulesRef;
-    setHighlighted(focusSection);
-    targetRef.current?.scrollIntoView?.({
-      behavior: motion.instant ? 'auto' : 'smooth',
-      block: 'start',
-    });
-    const timer = setTimeout(() => {
-      setHighlighted(null);
-      onClearFocus?.();
-    }, 2400);
-    return () => clearTimeout(timer);
-  }, [focusSection, onClearFocus]);
+
+    if (
+      focusSection === 'fiscal_calendar' ||
+      focusSection === 'fiscal_closure' ||
+      focusSection === 'doc_numbering' ||
+      focusSection === 'numbering' ||
+      focusSection === 'doc_templates' ||
+      focusSection === 'templates' ||
+      focusSection === 'template_defaults' ||
+      focusSection === 'org_attachments' ||
+      focusSection === 'attachments'
+    ) {
+      setHighlighted(BUSINESS_SECTION_ALIASES[focusSection] || focusSection);
+      const timer = setTimeout(() => {
+        setHighlighted(null);
+        onClearFocus?.();
+      }, 2400);
+      return () => clearTimeout(timer);
+    }
+  }, [focusSection, onClearFocus, setSettingsBusinessSubTab]);
+
+  useEffect(() => {
+    if (settingsBusinessSubTab === 'category_rules') {
+      expandGroup.expand('category_rules');
+    }
+  }, [settingsBusinessSubTab, expandGroup.expand]);
 
   const commitAccentHex = (rawHex: string, persist = true) => {
     const clean = normalizeHex(rawHex, accentHex);
@@ -462,18 +496,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       {/* Mon Entreprise Organization Governance Sub-navigation (Always visible for all 16 categories) */}
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div>
-            <h2 className="t-pod text-[var(--text-1)]">
-              {L('My Organization', 'Mon entreprise', 'مؤسستي')} · {previewBrandName}
-            </h2>
-            <p className="t-cap text-[var(--text-3)]">
-              {L(
-                'Manage your organization profile, legal identifiers, document numbering, templates, attachments, and fiscal year.',
-                'Gérez le profil de votre entreprise, les identifiants légaux, la numérotation, les modèles, les pièces jointes et l’exercice.',
-                'إدارة ملف المؤسسة، المعرفات القانونية، ترقيم المستندات، النماذج، المرفقات والسنة المالية.'
-              )}
-            </p>
-          </div>
+          <h2 className="t-pod text-[var(--text-1)]">
+            {L('My Organization', 'Mon entreprise', 'مؤسستي')} · {previewBrandName}
+          </h2>
           <span className="t-cap font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
             {isAr ? blueprint.labelAr : isFr ? blueprint.labelFr : blueprint.labelEn}
           </span>
@@ -538,58 +563,41 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       )}
 
       {activeSubTab === 'profile_ids' && (
-      <>
-      {/* Card 1: Business Identity, Logo & Document Accent */}
+      <div className="flex flex-col gap-[var(--row-gap,10px)]">
+      {/* Row 1: Business Identity, Logo & Document Accent */}
       <form
         ref={identityRef}
         onSubmit={handleSaveIdentity}
         data-guide-target="settings-business-fiscal"
-        className="sq-elev-card"
       >
-        <div
-          data-sq="panel"
-          className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-            highlighted === 'business_identity' ? 'ring-2 ring-[var(--pri)]' : ''
-          }`}
-        >
-          <div
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]"
-          >
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-              >
-                <Building2 size={20} strokeWidth={1.5} />
-              </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {L('Business Identity & Logo', 'Identité du Commerce & Logo', 'هوية المنشأة والشعار')}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {L(
-                    'Displayed in the navigation shell, invoices, quittances, ordonnances, and receipts.',
-                    'Affichée dans la barre latérale, le sélecteur, vos factures, quittances et tickets.',
-                    'تظهر في الشريط الجانبي والعلوي، والفواتير والوصولات والتذاكر.'
-                  )}
-                </p>
-              </div>
-            </div>
-            {canEdit && (
+        <SettingsAccordionRow
+          id="biz_identity"
+          icon={<Building2 size={18} strokeWidth={1.6} />}
+          title={L('Business Identity & Logo', 'Identité du Commerce & Logo', 'هوية المنشأة والشعار')}
+          summary={
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="w-2.5 h-2.5 rounded-[3px] inline-block shrink-0 border border-black/15"
+                style={{ backgroundColor: accentHex }}
+              />
+              <span className="truncate">
+                {previewBrandName} · {businessSizeMeta.headcountRange[langKey]} · {accentHex}
+              </span>
+            </span>
+          }
+          isExpanded={expandGroup.isExpanded('biz_identity')}
+          isHighlighted={expandGroup.highlightedId === 'biz_identity'}
+          onToggle={expandGroup.toggle}
+          keepMounted={true}
+          inlineControl={
+            canEdit && expandGroup.isExpanded('biz_identity') ? (
               <AtriumButton type="submit" size="sm" icon={<Save size={15} strokeWidth={1.5} />}>
                 {L('Save Identity', 'Enregistrer identité', 'حفظ الهوية')}
               </AtriumButton>
-            )}
-          </div>
-
-          <div
-            data-sq="card"
-            className="p-[var(--card-pad,20px)] bg-[var(--card)] grid grid-cols-1 xl:grid-cols-12 gap-5"
-          >
-            {/* Left column: Dashed Logo Dropzone + Monogram + Inputs + Accent Swatches + Size */}
-            <div className="xl:col-span-8 flex flex-col gap-[var(--s4,16px)]">
+            ) : undefined
+          }
+        >
+          <div className="flex flex-col gap-[var(--s4,16px)]">
               {/* Dashed Logo Upload Dropzone */}
               <div
                 onDragOver={(e) => {
@@ -688,21 +696,38 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 )}
               </div>
 
-              {/* Automatic 2-letter Monogram Fallback Preview */}
-              <div className="flex items-center gap-3 px-1">
-                <BusinessBrandTile
-                  size="md"
-                  forceMonogram
-                  name={previewBrandName}
-                  accentHex={accentHex}
-                />
-                <span className="t-cap text-[var(--text-2)]">
-                  {L(
-                    `Without a logo: a "${monogramPreview}" monogram is generated automatically from the business name.`,
-                    `Sans logo : un monogramme (« ${monogramPreview} ») est généré à partir du nom.`,
-                    `بدون شعار: يتم إنشاء أحرف مختصرة (« ${monogramPreview} ») تلقائياً من الاسم.`
-                  )}
-                </span>
+              {/* Compact Rail Preview + Monogram strip */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-3">
+                  <BusinessBrandTile
+                    size="md"
+                    forceMonogram
+                    name={previewBrandName}
+                    accentHex={accentHex}
+                  />
+                  <span className="t-cap text-[var(--muted)]">
+                    {L(
+                      `Monogram fallback: "${monogramPreview}"`,
+                      `Monogramme auto : « ${monogramPreview} »`,
+                      `الأحرف المختصرة: « ${monogramPreview} »`
+                    )}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-[var(--hero)] text-[var(--hero-t)] px-3 py-2 flex items-center gap-2.5 border border-[var(--hero-line)]">
+                  <BusinessBrandTile
+                    size="sm"
+                    name={previewBrandName}
+                    logoUrl={bizLogoUrl}
+                    accentHex={accentHex}
+                    logoHasTransparency={logoHasTransparency}
+                  />
+                  <div className="min-w-0 flex flex-col">
+                    <span className="t-cap font-semibold truncate text-[var(--hero-t)]">{previewBrandName}</span>
+                    <span className="text-[10px] text-[var(--hero-m)] truncate">
+                      {L('Rail & switcher preview', 'Aperçu rail', 'معاينة الشريط')}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* Core Identity Inputs */}
@@ -892,171 +917,56 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                     }))}
                   />
                 </div>
-                <p className="t-cap text-[var(--text-2)]">
-                  {businessSizeMeta.subtitle[langKey]}{' '}
-                  {L(
-                    'Existing custom RBAC overrides and assigned staff roles are always preserved.',
-                    'Vos permissions RBAC personnalisées et rôles déjà attribués sont toujours conservés.',
-                    'يتم الاحتفاظ بجميع التعديلات المخصصة للصلاحيات وأدوار الموظفين الحاليين.'
-                  )}
-                </p>
               </div>
-            </div>
-
-            {/* Right column: Identity Rules Summary */}
-            <div className="xl:col-span-4 rounded-2xl bg-[var(--panel)] border border-[var(--line)] p-4 flex flex-col justify-between gap-4">
-              <div className="flex flex-col gap-3">
-                <div className="t-cap font-bold tracking-[0.08em] uppercase text-[var(--muted)]">
-                  {L('Identity Rules', "Règles d'identité", 'قواعد الهوية')}
-                </div>
-                <ul className="m-0 p-0 list-none flex flex-col gap-2.5 t-cap text-[var(--muted)] leading-relaxed">
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
-                    <span>
-                      <strong className="text-[var(--ink)] font-semibold">
-                        {L('Atrium = the platform.', 'Atrium = la plateforme.', 'أتريوم = المنصة.')}
-                      </strong>{' '}
-                      {L(
-                        'The Atrium mark stays at the top of the rail and in a discreet footer line on documents.',
-                        'Le cadre reste en haut du rail, et en une ligne discrète au pied des documents.',
-                        'يبقى شعار أتريوم أعلى الشريط وفي سطر هادئ أسفل المستندات.'
-                      )}
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
-                    <span>
-                      <strong className="text-[var(--ink)] font-semibold">
-                        {L('Business = top-left.', 'Le commerce = en haut à gauche.', 'المنشأة = أعلى اليسار.')}
-                      </strong>{' '}
-                      {L(
-                        'Tile + name appear beneath Atrium in the rail and switcher, never larger than the Atrium mark.',
-                        'Tuile + nom dans le rail et le sélecteur, jamais plus grande que le cadre Atrium dans le shell.',
-                        'الشارة والاسم يظهران تحت شعار المنصة ولا يتجاوزان حجمه.'
-                      )}
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
-                    <span>
-                      <strong className="text-[var(--ink)] font-semibold">
-                        {L('Business accent', "L'accent du commerce", 'لون تمييز المنشأة')}
-                      </strong>{' '}
-                      {L(
-                        'is used for rules, stamps, and total frames—never for body copy.',
-                        'sert aux filets, tampons et cadre du total, jamais au texte courant.',
-                        'يُستخدم للخطوط والأختام وإطار الإجمالي، وليس للنصوص العادية.'
-                      )}
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
-                    <span>
-                      <strong className="text-[var(--ink)] font-semibold">
-                        {L('Verified contrast:', 'Contraste vérifié :', 'تباين مضمون:')}
-                      </strong>{' '}
-                      {L(
-                        'a too-light accent is flagged, and text over the accent tile adapts automatically.',
-                        'un accent trop clair est signalé, et le texte sur l’accent s’adapte.',
-                        'يُنبَّه إلى اللون الفاتح جداً ويتكيف نص الشارة تلقائياً.'
-                      )}
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-2 h-2 rounded-[2px] bg-[var(--pri)] mt-1.5 shrink-0" />
-                    <span>
-                      <strong className="text-[var(--ink)] font-semibold">
-                        {L('Without a logo:', 'Sans logo :', 'بدون شعار:')}
-                      </strong>{' '}
-                      {L(
-                        'two-letter monogram rendered on the accent tile.',
-                        'monogramme (initiales) sur l’accent.',
-                        'أحرف مختصرة على خلفية لون التمييز.'
-                      )}
-                    </span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl bg-[var(--hero)] text-[var(--hero-t)] p-3 flex items-center gap-2.5 border border-[var(--hero-line)]">
-                <BusinessBrandTile
-                  size="sm"
-                  name={previewBrandName}
-                  logoUrl={bizLogoUrl}
-                  accentHex={accentHex}
-                  logoHasTransparency={logoHasTransparency}
-                />
-                <div className="min-w-0 flex flex-col">
-                  <span className="t-small font-semibold truncate text-[var(--hero-t)]">{previewBrandName}</span>
-                  <span className="text-[11px] text-[var(--hero-m)] truncate">
-                    {L('Rail & switcher preview', 'Aperçu rail & sélecteur', 'معاينة الشريط الجانبي والعلوي')}
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
-        </div>
+        </SettingsAccordionRow>
       </form>
 
-      {/* Card 1B: Default Branded Client Card Studio (Lazy-loaded 32 templates) */}
+      {/* Row 2: Default Branded Client Card Studio (Lazy-loaded 80 templates) */}
       <React.Suspense
         fallback={
-          <div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">
-            Chargement du studio cartes clients…
+          <div className="p-4 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">
+            {L('Loading client card studio…', 'Chargement du studio cartes clients…', 'جارٍ تحميل استوديو البطاقات…')}
           </div>
         }
       >
-        <CardBrandingDefaultsPod canEdit={canEdit} />
+        <CardBrandingDefaultsPod
+          canEdit={canEdit}
+          isExpanded={expandGroup.isExpanded('card_branding')}
+          isHighlighted={expandGroup.highlightedId === 'card_branding'}
+          onToggle={expandGroup.toggle}
+        />
       </React.Suspense>
-
-      {/* Card 2 & 3 Combined Save Form: Fiscal IDs + Category Operational Parameters */}
-      </>
+      </div>
       )}
 
       {(activeSubTab === 'profile_ids' || activeSubTab === 'category_rules') && (
-      <form onSubmit={handleSaveFiscalAndRules} className="flex flex-col gap-[var(--pod-gap,16px)]">
+      <form onSubmit={handleSaveFiscalAndRules} className="flex flex-col gap-[var(--row-gap,10px)]">
         {activeSubTab === 'profile_ids' && (
-        <div ref={fiscalRef} className="sq-elev-card">
-          <div
-            data-sq="panel"
-            className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-              highlighted === 'fiscal_profile' ? 'ring-2 ring-[var(--pri)]' : ''
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-              <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-                <div
-                  data-sq="tile"
-                  data-sq-border="none"
-                  style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                  className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-                >
-                  <Receipt size={20} strokeWidth={1.5} />
-                </div>
-                <div className="flex flex-col gap-[var(--s1,4px)]">
-                  <h3 className="t-pod text-[var(--ink)]">
-                    {L('Profile Type, Tax Regime & Legal Identifiers', 'Régime Fiscal & Identifiants Légaux', 'النظام الضريبي والمعرفات القانونية')}
-                  </h3>
-                  <p className="t-cap text-[var(--muted)]">
-                    {L(
-                      'Applied automatically across billing, quotes, POS tickets, and printed headers.',
-                      'Appliqués automatiquement aux devis, factures, caisses POS et entêtes de documents.',
-                      'تُطبق تلقائياً في الفواتير والعروض ونقاط البيع وترويسة المستندات.'
-                    )}
-                  </p>
-                </div>
-              </div>
-              {canEdit && (
+        <div ref={fiscalRef}>
+          <SettingsAccordionRow
+            id="fiscal_profile"
+            icon={<Receipt size={18} strokeWidth={1.6} />}
+            title={L('Tax Regime, Currency & Legal Identifiers', 'Régime Fiscal, Devise & Identifiants', 'النظام الضريبي والعملة والمعرفات')}
+            summary={
+              <span className="tabular-nums">
+                {activeTaxRegime.toUpperCase()} · {currency} · TVA {activeTaxRegime === 'ifu' || activeTaxRegime === 'exonere' ? 0 : defaultTvaRate}%
+                {fiscal.nif ? ` · NIF ${fiscal.nif}` : ''}
+              </span>
+            }
+            isExpanded={expandGroup.isExpanded('fiscal_profile')}
+            isHighlighted={expandGroup.highlightedId === 'fiscal_profile'}
+            onToggle={expandGroup.toggle}
+            keepMounted={true}
+            inlineControl={
+              canEdit && expandGroup.isExpanded('fiscal_profile') ? (
                 <AtriumButton type="submit" size="sm" icon={<Save size={15} strokeWidth={1.5} />}>
-                  {L('Save Changes', 'Enregistrer les modifications', 'حفظ التعديلات')}
+                  {L('Save Changes', 'Enregistrer', 'حفظ التعديلات')}
                 </AtriumButton>
-              )}
-            </div>
-
-            <div
-              data-sq="card"
-              className="p-[var(--card-pad,20px)] bg-[var(--card)] flex flex-col gap-[var(--s4,16px)]"
-            >
+              ) : undefined
+            }
+          >
+            <div className="flex flex-col gap-[var(--s4,16px)]">
               {/* Type de profil & Régime fiscal */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--s3,12px)]">
                 <div className="flex flex-col gap-1">
@@ -1074,13 +984,6 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                       { value: 'exploitation_agricole', label: L('Agricultural Estate', 'Exploitation Agricole', 'مستثمرة فلاحية') },
                     ]}
                   />
-                  <span className="t-cap text-[var(--text-3)]">
-                    {L(
-                      'Determines which legal identifiers are requested and printed on documents.',
-                      'Détermine les identifiants légaux à renseigner et ceux imprimés sur vos documents.',
-                      'يحدد المعرفات القانونية المطلوبة والمطبوعة على المستندات.'
-                    )}
-                  </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
@@ -1336,52 +1239,30 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 </div>
               </div>
             </div>
-          </div>
+          </SettingsAccordionRow>
         </div>
         )}
 
         {activeSubTab === 'category_rules' && (
-        <div ref={rulesRef} className="sq-elev-card">
-          <div
-            data-sq="panel"
-            className={`bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)] transition-all ${
-              highlighted === 'category_rules' ? 'ring-2 ring-[var(--pri)]' : ''
-            }`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-              <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-                <div
-                  data-sq="tile"
-                  data-sq-border="none"
-                  style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                  className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-                >
-                  <Sliders size={20} strokeWidth={1.5} />
-                </div>
-                <div className="flex flex-col gap-[var(--s1,4px)]">
-                  <h3 className="t-pod text-[var(--ink)]">
-                    {L('Category Operational Parameters', 'Paramètres Métier Spécifiques', 'معايير التشغيل الخاصة بالفئة')}
-                  </h3>
-                  <p className="t-cap text-[var(--muted)]">
-                    {L(
-                      'Calibrated exclusively for your active business category.',
-                      'Options calibrées spécifiquement pour votre secteur d’activité.',
-                      'إعدادات مخصصة بدقة لطبيعة نشاط منشأتك.'
-                    )}
-                  </p>
-                </div>
-              </div>
-              {canEdit && (
+        <div ref={rulesRef}>
+          <SettingsAccordionRow
+            id="category_rules"
+            icon={<Sliders size={18} strokeWidth={1.6} />}
+            title={L('Category Operational Parameters', 'Paramètres Métier Spécifiques', 'معايير التشغيل الخاصة بالفئة')}
+            summary={isAr ? blueprint.labelAr : isFr ? blueprint.labelFr : blueprint.labelEn}
+            isExpanded={expandGroup.isExpanded('category_rules')}
+            isHighlighted={expandGroup.highlightedId === 'category_rules'}
+            onToggle={expandGroup.toggle}
+            keepMounted={true}
+            inlineControl={
+              canEdit ? (
                 <AtriumButton type="submit" size="sm" variant="primary" icon={<CheckCircle2 size={15} strokeWidth={1.5} />}>
                   {L('Apply Category Settings', 'Appliquer les règles', 'تطبيق القواعد')}
                 </AtriumButton>
-              )}
-            </div>
-
-            <div
-              data-sq="card"
-              className="p-[var(--card-pad,20px)] bg-[var(--card)] grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)] items-end"
-            >
+              ) : undefined
+            }
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--s3,12px)] items-end">
               {category === 'membership_session' && (
                 <>
                   <LabelInput
@@ -1971,7 +1852,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
                 <span>{Object.values(errors)[0]}</span>
               </div>
             )}
-          </div>
+          </SettingsAccordionRow>
         </div>
         )}
       </form>

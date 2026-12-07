@@ -33,10 +33,26 @@ import {
 } from '../../../lib/supabase/services/referenceDataService';
 import { DEFAULT_TARIFF_RULES, type TariffRule, type WilayaZone } from '../../../utils/logisticsRules';
 import { WilayaTariffModal } from '../logistics/WilayaTariffModal';
+import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 
-export const SettingsReferenceRatesTab: React.FC = () => {
+interface SettingsReferenceRatesTabProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const SettingsReferenceRatesTab: React.FC<SettingsReferenceRatesTabProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const language = useAtriumSelector((s) => s.language);
   const currentBranchId = useAtriumSelector((s) => s.currentBranchId);
+
+  const expandGroup = useSettingsExpandGroup({
+    defaultExpandedId: null,
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
 
   const [adminStatus, setAdminStatus] = useState<PlatformAdminStatus>({
     isAdmin: false,
@@ -216,117 +232,114 @@ export const SettingsReferenceRatesTab: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+    <div className="flex flex-col gap-[var(--row-gap,10px)]">
       {/* 1. Tenant Per-Branch Wilaya Tariff Zones (Tenant + Branch RLS) */}
-      <div className="sq-elev-card">
-        <div data-sq="panel" className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
-              >
-                <MapPin size={20} strokeWidth={1.5} />
+      <SettingsAccordionRow
+        id="wilaya_tariffs"
+        icon={<MapPin size={18} strokeWidth={1.6} />}
+        title={t('ref_tenant_tariffs_title', language)}
+        summary={
+          <span className="tabular-nums">
+            {Object.keys(tariffRules).length}{' '}
+            {language === 'ar' ? 'مناطق توصيل' : language === 'en' ? 'delivery zones' : 'zones tarifaires'}
+          </span>
+        }
+        isExpanded={expandGroup.isExpanded('wilaya_tariffs')}
+        isHighlighted={expandGroup.highlightedId === 'wilaya_tariffs'}
+        onToggle={expandGroup.toggle}
+        keepMounted={true}
+        inlineControl={
+          <AtriumButton
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => setIsTariffModalOpen(true)}
+            icon={<MapPin size={15} />}
+          >
+            {t('ref_tenant_tariffs_edit_btn', language)}
+          </AtriumButton>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--card-gap,12px)]">
+          {(Object.values(tariffRules) as TariffRule[]).map((rule) => (
+            <div
+              key={rule.zone}
+              data-sq="card"
+              className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="t-label font-semibold text-[var(--ink)]">
+                  {rule.zone.replace('_', ' · ')}
+                </span>
+                <span className="t-small tabular-nums text-[var(--muted)]">
+                  {rule.baseWeightKg} kg
+                </span>
               </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {t('ref_tenant_tariffs_title', language)}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {t('ref_tenant_tariffs_desc', language)}
-                </p>
+              <div className="t-cap tabular-nums text-[var(--muted)]">
+                {rule.homeBasePriceDzd} DZD / {rule.stopDeskBasePriceDzd} DZD (+{rule.overweightPerKgDzd}/kg)
               </div>
             </div>
-            <AtriumButton
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={() => setIsTariffModalOpen(true)}
-              icon={<MapPin size={15} />}
-            >
-              {t('ref_tenant_tariffs_edit_btn', language)}
-            </AtriumButton>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--card-gap,12px)]">
-            {(Object.values(tariffRules) as TariffRule[]).map((rule) => (
-              <div
-                key={rule.zone}
-                data-sq="card"
-                className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="t-label font-semibold text-[var(--ink)]">
-                    {rule.zone.replace('_', ' · ')}
-                  </span>
-                  <span className="t-small tabular-nums text-[var(--muted)]">
-                    {rule.baseWeightKg} kg
-                  </span>
-                </div>
-                <div className="t-cap tabular-nums text-[var(--muted)]">
-                  {rule.homeBasePriceDzd} DZD / {rule.stopDeskBasePriceDzd} DZD (+{rule.overweightPerKgDzd}/kg)
-                </div>
-              </div>
-            ))}
-          </div>
+          ))}
         </div>
-      </div>
+      </SettingsAccordionRow>
 
       {/* 2. Global Statutory Rates (Effective-Dated + Platform Admin Verification) */}
-      <div className="sq-elev-card">
-        <div data-sq="panel" className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] flex items-center justify-center shrink-0"
-              >
-                <Scale size={20} strokeWidth={1.5} />
-              </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                  <h3 className="t-pod text-[var(--ink)]">
-                    {t('ref_statutory_title', language)}
-                  </h3>
-                  {adminStatus.isAdmin && (
-                    <span className="px-[var(--pill-px,10px)] h-[var(--pill-h,24px)] inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 t-small font-semibold">
-                      <ShieldCheck size={13} />
-                      {t('ref_admin_badge', language)}
-                    </span>
-                  )}
-                </div>
-                <p className="t-cap text-[var(--text-2)] dark:text-[var(--text-dark-2)]">
-                  {t('ref_statutory_desc', language)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+      <SettingsAccordionRow
+        id="statutory_rates"
+        icon={<Scale size={18} strokeWidth={1.6} />}
+        title={
+          <span className="inline-flex items-center gap-2 flex-wrap">
+            <span>{t('ref_statutory_title', language)}</span>
+            {adminStatus.isAdmin && (
+              <span className="inline-flex items-center gap-1 t-cap font-semibold text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck size={13} />
+                {t('ref_admin_badge', language)}
+              </span>
+            )}
+          </span>
+        }
+        summary={
+          <span className="tabular-nums">
+            {activeRate.versionCode} · CNAS{' '}
+            {activeRate.cnasSalarialRate != null ? `${(activeRate.cnasSalarialRate * 100).toFixed(0)}%` : '—'}/
+            {activeRate.cnasPatronalRate != null ? `${(activeRate.cnasPatronalRate * 100).toFixed(0)}%` : '—'} ·{' '}
+            {activeRate.snmgDzd != null ? `SNMG ${activeRate.snmgDzd.toLocaleString()} DZD` : t('ref_snmg_not_set', language)}
+          </span>
+        }
+        isExpanded={expandGroup.isExpanded('statutory_rates')}
+        isHighlighted={expandGroup.highlightedId === 'statutory_rates'}
+        onToggle={expandGroup.toggle}
+        keepMounted={true}
+        inlineControl={
+          <div className="flex items-center gap-[var(--s2,8px)]">
+            <AtriumButton
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadReferenceData()}
+              disabled={isLoading}
+              icon={<RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />}
+            >
+              {t('ref_refresh_btn', language)}
+            </AtriumButton>
+            {adminStatus.isAdmin && (
               <AtriumButton
                 type="button"
-                variant="outline"
+                variant="primary"
                 size="sm"
-                onClick={() => void loadReferenceData()}
-                disabled={isLoading}
-                icon={<RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />}
+                onClick={() => {
+                  expandGroup.expand('statutory_rates');
+                  setShowNewVersionForm((v) => !v);
+                }}
+                icon={<Plus size={14} />}
               >
-                {t('ref_refresh_btn', language)}
+                {t('ref_new_version_title', language)}
               </AtriumButton>
-              {adminStatus.isAdmin && (
-                <AtriumButton
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setShowNewVersionForm((v) => !v)}
-                  icon={<Plus size={14} />}
-                >
-                  {t('ref_new_version_title', language)}
-                </AtriumButton>
-              )}
-            </div>
+            )}
           </div>
+        }
+      >
+        <div className="flex flex-col gap-[var(--card-gap,12px)]">
 
           {!adminStatus.isAdmin && (
             <div
@@ -540,35 +553,35 @@ export const SettingsReferenceRatesTab: React.FC = () => {
             ))}
           </div>
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* 3. Wilaya Reference List (unverified) */}
-      <div className="sq-elev-card">
-        <div data-sq="panel" className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-            <div className="flex flex-col gap-[var(--s1,4px)]">
-              <div className="flex items-center gap-2">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {t('ref_wilayas_title', language)}
-                </h3>
-                <span className="px-[var(--pill-px,10px)] h-[var(--badge-h,22px)] inline-flex items-center rounded-full bg-[var(--chip)] text-[var(--muted)] t-small">
-                  {t('ref_wilayas_legacy_badge', language)}
-                </span>
-              </div>
-              <p className="t-cap text-[var(--muted)]">
-                {t('ref_wilayas_desc', language)}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+      {/* 3. Wilaya Reference List (collapsed by default to keep tab clean) */}
+      <SettingsAccordionRow
+        id="wilaya_directory"
+        icon={<MapPin size={18} strokeWidth={1.6} />}
+        title={t('ref_wilayas_title', language)}
+        summary={
+          <span className="tabular-nums">
+            {wilayas.length} wilayas · {t('ref_wilayas_legacy_badge', language)}
+          </span>
+        }
+        isExpanded={expandGroup.isExpanded('wilaya_directory')}
+        isHighlighted={expandGroup.highlightedId === 'wilaya_directory'}
+        onToggle={expandGroup.toggle}
+        keepMounted={true}
+      >
+        <div className="flex flex-col gap-[var(--card-gap,12px)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="t-cap text-[var(--muted)]">{t('ref_wilayas_desc', language)}</p>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+                <Search size={14} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
                 <input
                   type="text"
                   value={wilayaSearch}
                   onChange={(e) => setWilayaSearch(e.target.value)}
                   placeholder={t('ref_wilayas_search_ph', language)}
-                  className="h-[34px] pl-8 pr-3 rounded-[var(--ctl-r,10px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] focus:outline-none"
+                  className="h-[34px] ps-8 pe-3 rounded-[var(--ctl-r,10px)] bg-[var(--card)] text-[var(--ink)] t-small border border-[var(--line)] focus:outline-none"
                 />
               </div>
               {adminStatus.isAdmin && wilayas.some((w) => w.verificationStatus === 'unverified') && (
@@ -646,7 +659,7 @@ export const SettingsReferenceRatesTab: React.FC = () => {
             </table>
           </div>
         </div>
-      </div>
+      </SettingsAccordionRow>
 
       <WilayaTariffModal
         isOpen={isTariffModalOpen}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -21,6 +21,10 @@ import { shouldRedactExternalNotificationText } from '../../../utils/categoryCon
 import { AtriumButton } from '../../ui/AtriumButton';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { PWAInstallButton } from '../../pwa/PWAInstallButton';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from './SettingsAccordionRow';
 import type {
   NotificationChannel,
   NotificationKind,
@@ -44,7 +48,15 @@ const KIND_LABELS: Record<
   reward_expiry_notice: { en: 'Reward Expiry Notice', fr: 'Rappel expiration fidélité', ar: 'تنبيه انتهاء صلاحية المكافآت' },
 };
 
-export const NotificationsPwaTab: React.FC = () => {
+export interface NotificationsPwaTabProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const NotificationsPwaTab: React.FC<NotificationsPwaTabProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const { currentBusiness, currentUser, language } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -70,6 +82,13 @@ export const NotificationsPwaTab: React.FC = () => {
   const [pushMessage, setPushMessage] = useState<string>('');
   const [deadLetters, setDeadLetters] = useState<DeadLetterAlertView[]>([]);
 
+  const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
+    defaultExpandedId: 'pwa_push',
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
+
   useEffect(() => {
     setPrefs(notificationsService.loadPrefsForStaff(currentBusiness.id, staffId));
     void notificationsService
@@ -81,6 +100,19 @@ export const NotificationsPwaTab: React.FC = () => {
     prefs[0]?.preset === 'minimal' || prefs[0]?.preset === 'recommended'
       ? prefs[0].preset
       : 'custom';
+
+  const enabledChannelsCount = useMemo(
+    () =>
+      prefs.reduce(
+        (acc, p) =>
+          acc +
+          (p.inAppEnabled ? 1 : 0) +
+          (p.emailEnabled ? 1 : 0) +
+          (p.webPushEnabled ? 1 : 0),
+        0
+      ),
+    [prefs]
+  );
 
   const handleApplyPreset = (preset: 'recommended' | 'minimal') => {
     const next = notificationsService.applyPreset(
@@ -139,70 +171,69 @@ export const NotificationsPwaTab: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
+    <div
+      data-guide-target="settings-notifications"
+      className="flex flex-col gap-[var(--card-gap,12px)]"
+    >
       {isRegulatedRedaction && (
         <div
           data-sq="card"
           style={{ '--sq-stroke': 'rgba(13,148,136,0.35)' } as React.CSSProperties}
-          className="p-[var(--s3,12px)] bg-teal-50/70 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200 t-small flex items-start gap-[var(--s2,8px)]"
+          className="p-[var(--s3,12px)] bg-teal-50/70 dark:bg-teal-950/30 text-teal-900 dark:text-teal-200 t-cap flex items-center gap-[var(--s2,8px)]"
         >
-          <ShieldAlert size={18} strokeWidth={1.5} className="shrink-0 mt-0.5" />
+          <ShieldAlert size={16} strokeWidth={1.5} className="shrink-0" />
           <span>
             {L(
-              'Confidentiality Guard: For medical clinics and legal/accounting cabinets, external emails and Web Push payloads are automatically redacted to generic prompts.',
-              'Protection confidentialité : pour les cabinets médicaux et juridiques/comptables, le contenu des e-mails et notifications push externes est automatiquement anonymisé.',
-              'حماية السرية: بالنسبة للعيادات والمكاتب القانونية والمحاسبية، يتم إخفاء التفاصيل الحساسة تلقائياً في رسائل البريد وإشعارات المتصفح.'
+              'Confidentiality Guard: External emails & Web Push payloads are automatically redacted.',
+              'Protection confidentialité : le contenu externe (e-mails & push) est automatiquement anonymisé.',
+              'حماية السرية: يتم إخفاء التفاصيل الحساسة تلقائياً في الإشعارات الخارجية.'
             )}
           </span>
         </div>
       )}
 
-      {/* PWA Install & Web Push Activation Card */}
-      <div data-guide-target="settings-notifications" className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div
-            className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]"
-          >
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-              >
-                <Smartphone size={20} strokeWidth={1.5} />
-              </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {L('Mobile App (PWA) & Web Push Notifications', 'Application Installable (PWA) & Push Web', 'تثبيت التطبيق وإشعارات المتصفح')}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {L(
-                    'Install Atrium on desktop or Android/iOS home screen and receive background Web Push alerts.',
-                    'Installez Atrium sur bureau, Android ou iOS et activez les alertes Push en arrière-plan.',
-                    'ثبّت Atrium على الهاتف أو الحاسوب واستقبل تنبيهات الدفع الفورية.'
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <PWAInstallButton language={language} />
-              <AtriumButton
-                type="button"
-                size="sm"
-                icon={<Bell size={15} strokeWidth={1.5} />}
-                onClick={() => void handleEnableWebPush()}
-              >
-                {pushStatus === 'subscribed'
-                  ? L('Push Active', 'Push actif', 'الإشعارات مفعلة')
-                  : L('Enable Web Push', 'Activer Push Web', 'تفعيل إشعارات الدفع')}
-              </AtriumButton>
-            </div>
+      {/* Row 1: PWA Install & Web Push Activation */}
+      <SettingsAccordionRow
+        id="pwa_push"
+        icon={<Smartphone size={18} strokeWidth={1.5} />}
+        title={L(
+          'Mobile App (PWA) & Web Push',
+          'Application (PWA) & Push Web',
+          'تثبيت التطبيق وإشعارات المتصفح'
+        )}
+        summary={
+          pushStatus === 'subscribed'
+            ? L('Push alerts active on this device', 'Alertes Push actives sur cet appareil', 'الإشعارات مفعلة على هذا الجهاز')
+            : L('Desktop, Android & iOS home-screen install', 'Installation bureau, Android & iOS', 'تثبيت التطبيق على الحاسوب والهاتف')
+        }
+        inlineControl={
+          <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+            <PWAInstallButton language={language} />
+            <AtriumButton
+              type="button"
+              size="sm"
+              icon={<Bell size={14} strokeWidth={1.5} />}
+              onClick={() => void handleEnableWebPush()}
+            >
+              {pushStatus === 'subscribed'
+                ? L('Push Active', 'Push actif', 'مفعل')
+                : L('Enable Web Push', 'Activer Push', 'تفعيل الدفع')}
+            </AtriumButton>
           </div>
-
+        }
+        isExpanded={isExpanded('pwa_push')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'pwa_push'}
+        keepMounted
+      >
+        <div className="flex flex-col gap-[var(--s3,12px)]">
+          <p className="t-small text-[var(--muted)]">
+            {L(
+              'Install Atrium on desktop or Android/iOS home screen and receive background Web Push alerts.',
+              'Installez Atrium sur bureau, Android ou iOS et activez les alertes Push en arrière-plan.',
+              'ثبّت Atrium على الهاتف أو الحاسوب واستقبل تنبيهات الدفع الفورية.'
+            )}
+          </p>
           {pushMessage && (
             <div
               data-sq="card"
@@ -212,139 +243,137 @@ export const NotificationsPwaTab: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* Presets & Per-Kind Notification Matrix */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-              >
-                <Sparkles size={20} strokeWidth={1.5} />
-              </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {L('Alert Presets & Channel Matrix', 'Préréglages & Canaux par événement', 'تفضيلات وقنوات الإشعارات')}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {L('Active profile:', 'Profil actif :', 'الوضع الحالي:')}{' '}
-                  <strong className="font-semibold text-[var(--ink)]">{activePreset}</strong>
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-[var(--s2,8px)]">
-              <AtriumButton
-                type="button"
-                size="sm"
-                variant={activePreset === 'recommended' ? 'primary' : 'secondary'}
-                onClick={() => handleApplyPreset('recommended')}
-              >
-                {L('Recommended', 'Recommandé', 'موصى به')}
-              </AtriumButton>
-              <AtriumButton
-                type="button"
-                size="sm"
-                variant={activePreset === 'minimal' ? 'primary' : 'secondary'}
-                onClick={() => handleApplyPreset('minimal')}
-              >
-                {L('Minimal', 'Minimal', 'الحد الأدنى')}
-              </AtriumButton>
-            </div>
+      {/* Row 2: Alert Presets & Channel Matrix */}
+      <SettingsAccordionRow
+        id="notif_matrix"
+        icon={<Sparkles size={18} strokeWidth={1.5} />}
+        title={L(
+          'Alert Presets & Channel Matrix',
+          'Préréglages & Canaux par événement',
+          'تفضيلات وقنوات الإشعارات'
+        )}
+        summary={`${L('Active profile:', 'Profil actif :', 'الوضع الحالي:')} ${activePreset}`}
+        meta={`${enabledChannelsCount} ${L('channels on', 'canaux actifs', 'قنوات مفعلة')}`}
+        inlineControl={
+          <div className="flex items-center gap-[var(--s2,6px)]">
+            <AtriumButton
+              type="button"
+              size="sm"
+              variant={activePreset === 'recommended' ? 'primary' : 'secondary'}
+              onClick={() => handleApplyPreset('recommended')}
+            >
+              {L('Recommended', 'Recommandé', 'موصى به')}
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              size="sm"
+              variant={activePreset === 'minimal' ? 'primary' : 'secondary'}
+              onClick={() => handleApplyPreset('minimal')}
+            >
+              {L('Minimal', 'Minimal', 'الحد الأدنى')}
+            </AtriumButton>
           </div>
-
-          <div data-sq="card" className="bg-[var(--card)] overflow-x-auto">
-            <table className="w-full text-left rtl:text-right border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--atr-divider)] t-cap text-[var(--muted)]">
-                  <th className="py-3 px-4 font-semibold">{L('Notification Type', 'Événement', 'نوع التنبيه')}</th>
-                  <th className="py-3 px-4 font-semibold text-center">{L('In-App', 'Interne', 'داخل التطبيق')}</th>
-                  <th className="py-3 px-4 font-semibold text-center">
-                    <span className="inline-flex items-center gap-1"><Mail size={13} /> Email</span>
-                  </th>
-                  <th className="py-3 px-4 font-semibold text-center">
-                    <span className="inline-flex items-center gap-1"><Bell size={13} /> Web Push</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {prefs.map((row) => {
-                  const meta = KIND_LABELS[row.kind];
-                  return (
-                    <tr
-                      key={row.kind}
-                      className="border-b last:border-b-0 border-[var(--atr-divider)] t-small"
-                    >
-                      <td className="py-3 px-4 font-medium text-[var(--ink)]">
-                        {isAr ? meta.ar : isFr ? meta.fr : meta.en}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <LiveSwitch
-                          checked={row.inAppEnabled}
-                          onCheckedChange={(v) => handleToggleChannel(row.kind, 'in_app', v)}
-                          aria-label={`${meta.en} in-app`}
-                        />
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <LiveSwitch
-                          checked={row.emailEnabled}
-                          onCheckedChange={(v) => handleToggleChannel(row.kind, 'email', v)}
-                          aria-label={`${meta.en} email`}
-                        />
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <LiveSwitch
-                          checked={row.webPushEnabled}
-                          onCheckedChange={(v) => handleToggleChannel(row.kind, 'web_push', v)}
-                          aria-label={`${meta.en} web push`}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        }
+        isExpanded={isExpanded('notif_matrix')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'notif_matrix'}
+        keepMounted
+      >
+        <div data-sq="card" className="bg-[var(--card)] overflow-x-auto">
+          <table className="w-full text-left rtl:text-right border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--atr-divider)] t-cap text-[var(--muted)]">
+                <th className="py-3 px-4 font-semibold">{L('Notification Type', 'Événement', 'نوع التنبيه')}</th>
+                <th className="py-3 px-4 font-semibold text-center">{L('In-App', 'Interne', 'داخل التطبيق')}</th>
+                <th className="py-3 px-4 font-semibold text-center">
+                  <span className="inline-flex items-center gap-1"><Mail size={13} /> Email</span>
+                </th>
+                <th className="py-3 px-4 font-semibold text-center">
+                  <span className="inline-flex items-center gap-1"><Bell size={13} /> Web Push</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {prefs.map((row) => {
+                const meta = KIND_LABELS[row.kind];
+                return (
+                  <tr
+                    key={row.kind}
+                    className="border-b last:border-b-0 border-[var(--atr-divider)] t-small"
+                  >
+                    <td className="py-2.5 px-4 font-medium text-[var(--ink)]">
+                      {isAr ? meta.ar : isFr ? meta.fr : meta.en}
+                    </td>
+                    <td className="py-2.5 px-4 text-center">
+                      <LiveSwitch
+                        checked={row.inAppEnabled}
+                        onCheckedChange={(v) => handleToggleChannel(row.kind, 'in_app', v)}
+                        aria-label={`${meta.en} in-app`}
+                      />
+                    </td>
+                    <td className="py-2.5 px-4 text-center">
+                      <LiveSwitch
+                        checked={row.emailEnabled}
+                        onCheckedChange={(v) => handleToggleChannel(row.kind, 'email', v)}
+                        aria-label={`${meta.en} email`}
+                      />
+                    </td>
+                    <td className="py-2.5 px-4 text-center">
+                      <LiveSwitch
+                        checked={row.webPushEnabled}
+                        onCheckedChange={(v) => handleToggleChannel(row.kind, 'web_push', v)}
+                        aria-label={`${meta.en} web push`}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* Dead-Letter Delivery Failure Queue */}
+      {/* Row 3: Dead-Letter Delivery Failure Queue (collapsible) */}
       {deadLetters.length > 0 && (
-        <div className="sq-elev-card">
-          <div
-            data-sq="panel"
-            className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-          >
-            <div className="flex items-center gap-2 px-[var(--s2,8px)] text-[var(--atr-danger)]">
-              <AlertTriangle size={18} strokeWidth={1.5} />
-              <h3 className="t-pod">
-                {L('Failed External Deliveries (Dead Letters)', 'Échecs de livraison externes', 'تنبيهات فشل الإرسال')}
-              </h3>
-            </div>
-            <div data-sq="card" className="bg-[var(--card)] divide-y divide-[var(--atr-divider)]">
-              {deadLetters.map((dl) => (
-                <div key={dl.id} className="p-3 flex items-center justify-between gap-3 t-cap">
-                  <div>
-                    <span className="font-semibold text-[var(--ink)]">{dl.channel}</span>
-                    <span className="mx-1.5 text-[var(--muted)]">·</span>
-                    <span className="text-[var(--atr-danger)]">{dl.error}</span>
-                  </div>
-                  <time className="text-[var(--muted)] tabular-nums">
-                    {new Date(dl.createdAt).toLocaleString()}
-                  </time>
+        <SettingsAccordionRow
+          id="dead_letters"
+          tone="danger"
+          icon={<AlertTriangle size={18} strokeWidth={1.5} />}
+          title={L(
+            'Failed External Deliveries (Dead Letters)',
+            'Échecs de livraison externes',
+            'تنبيهات فشل الإرسال'
+          )}
+          summary={L(
+            'External email or Web Push attempts that could not be delivered',
+            'Tentatives e-mail ou push en échec',
+            'محاولات الإرسال الفاشلة'
+          )}
+          meta={`${deadLetters.length}`}
+          isExpanded={isExpanded('dead_letters')}
+          onToggle={toggle}
+          isHighlighted={highlightedId === 'dead_letters'}
+          keepMounted
+        >
+          <div data-sq="card" className="bg-[var(--card)] divide-y divide-[var(--atr-divider)]">
+            {deadLetters.map((dl) => (
+              <div key={dl.id} className="p-3 flex items-center justify-between gap-3 t-cap">
+                <div>
+                  <span className="font-semibold text-[var(--ink)]">{dl.channel}</span>
+                  <span className="mx-1.5 text-[var(--muted)]">·</span>
+                  <span className="text-[var(--atr-danger)]">{dl.error}</span>
                 </div>
-              ))}
-            </div>
+                <time className="text-[var(--muted)] tabular-nums">
+                  {new Date(dl.createdAt).toLocaleString()}
+                </time>
+              </div>
+            ))}
           </div>
-        </div>
+        </SettingsAccordionRow>
       )}
     </div>
   );
 };
+

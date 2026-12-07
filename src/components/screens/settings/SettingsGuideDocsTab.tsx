@@ -34,6 +34,10 @@ import type { CategoryGuidePack } from '../../../guide/guideTypes';
 import { getGuideUiStrings, SHARED_TOUR_STEPS } from '../../../guide/tour/sharedTour';
 import { V7NativeEmblem } from '../../../guide/emblems/V7NativeEmblem';
 import { GuideAtriumMark, type GuideAtriumMarkHandle } from '../../../guide/components/GuideAtriumMark';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from './SettingsAccordionRow';
 
 const DOC_CARDS = {
   fr: [
@@ -140,9 +144,24 @@ const DOC_CARDS = {
   ],
 } as const;
 
-export const SettingsGuideDocsTab: React.FC = () => {
+export interface SettingsGuideDocsTabProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const SettingsGuideDocsTab: React.FC<SettingsGuideDocsTabProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const snap = useGuideSnapshot();
   const markRef = useRef<GuideAtriumMarkHandle | null>(null);
+
+  const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
+    defaultExpandedId: 'guide_missions',
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
 
   const {
     accountId,
@@ -353,177 +372,145 @@ export const SettingsGuideDocsTab: React.FC = () => {
         };
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
-      {/* Pod 1: Category Guide Overview & Interactive Tour Controls */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s4,16px)] pt-[var(--s1,4px)] px-[var(--s3,12px)] pb-[var(--s2,8px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                style={{ backgroundColor: 'var(--atr-hl)', color: 'var(--brand-text)' }}
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] flex items-center justify-center shrink-0"
-              >
-                <BookOpen size={20} strokeWidth={1.6} />
-              </div>
-              <div>
-                <h2 className="t-pod text-[var(--ink)]">{headingCopy.title}</h2>
-                <p className="t-cap text-[var(--muted)]">{headingCopy.subtitle}</p>
-              </div>
+    <div className="flex flex-col gap-[var(--card-gap,12px)]">
+      {/* Compact Guide Header + Progress + Replay CTA + Mission Dots Switch */}
+      <div
+        data-sq="panel"
+        className="bg-[var(--panel)] p-[var(--pod-pad,14px)] flex flex-col gap-[var(--s3,12px)]"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-[var(--s3,12px)]">
+          <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
+            <div className="w-12 h-12 rounded-[12px] bg-[var(--hero)] text-[var(--hero-t)] p-1.5 flex items-center justify-center shrink-0">
+              <V7NativeEmblem
+                emblemKey={pack?.emblemKey || `cat_${canonicalCategory}`}
+                category={canonicalCategory}
+              />
             </div>
-
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[var(--card)]">
-                <GuideAtriumMark markRef={markRef} size={32} />
-                <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
-                  {Math.round(overallRatio * 100)}%
-                </span>
-              </div>
-
-              <AtriumButton
-                variant="primary"
-                size="md"
-                icon={<RotateCcw size={15} strokeWidth={1.7} />}
-                onClick={() => guideController.replayTourFull()}
-              >
-                {snap.hasCompletedTour ? headingCopy.replay : headingCopy.resume}
-              </AtriumButton>
+            <div className="min-w-0">
+              <h2 className="t-pod text-[var(--ink)] truncate">
+                {pack?.overviewTitle[language] || headingCopy.title}
+              </h2>
+              <p className="t-cap text-[var(--muted)] line-clamp-2">
+                {pack?.overviewSummary[language] || headingCopy.subtitle}
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-[var(--card-gap,12px)]">
-            {/* Static v7 Native Emblem Showcase Card */}
-            <div
-              data-sq="card"
-              className="bg-[var(--hero)] text-[var(--hero-t)] p-4 flex flex-col items-center justify-center gap-2 min-h-[190px]"
-            >
-              <div className="w-[144px] h-[144px] flex items-center justify-center">
-                <V7NativeEmblem
-                  emblemKey={pack?.emblemKey || `cat_${canonicalCategory}`}
-                  category={canonicalCategory}
-                />
-              </div>
-              <span className="t-cap text-[var(--hero-b)] text-center">
-                {pack?.overviewTitle[language] || canonicalCategory}
+          <div className="flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-[var(--card)]">
+              <GuideAtriumMark markRef={markRef} size={28} />
+              <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
+                {Math.round(overallRatio * 100)}%
               </span>
             </div>
 
-            {/* Category Context + Mission Dots Preference */}
-            <div
-              data-sq="card"
-              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s4,16px)]"
+            <AtriumButton
+              variant="primary"
+              size="sm"
+              icon={<RotateCcw size={14} strokeWidth={1.7} />}
+              onClick={() => guideController.replayTourFull()}
             >
-              <div className="flex flex-col gap-[var(--s2,8px)]">
-                <h3 className="t-card text-[var(--ink)]">
-                  {pack?.overviewTitle[language] || canonicalCategory}
-                </h3>
-                <p className="t-body text-[var(--muted)]">
-                  {pack?.overviewSummary[language] || ''}
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] pt-[var(--s3,12px)] border-t border-[var(--atr-divider)]">
-                <div className="min-w-0">
-                  <div className="t-small font-semibold text-[var(--ink)]">
-                    {headingCopy.dotsLabel}
-                  </div>
-                  <div className="t-cap text-[var(--muted)]">{headingCopy.dotsDesc}</div>
-                </div>
-                <Toggle
-                  checked={snap.missionDotsEnabled}
-                  onCheckedChange={(checked) => guideController.setMissionDotsEnabled(checked)}
-                  aria-label={headingCopy.dotsLabel}
-                />
-              </div>
-            </div>
+              {snap.hasCompletedTour ? headingCopy.replay : headingCopy.resume}
+            </AtriumButton>
           </div>
+        </div>
+
+        <div
+          data-sq="card"
+          className="bg-[var(--card)] px-[var(--s4,14px)] py-[var(--s2,10px)] flex items-center justify-between gap-[var(--s3,12px)]"
+        >
+          <div className="min-w-0">
+            <div className="t-small font-semibold text-[var(--ink)] truncate">
+              {headingCopy.dotsLabel}
+            </div>
+            <div className="t-cap text-[var(--muted)] truncate">{headingCopy.dotsDesc}</div>
+          </div>
+          <Toggle
+            checked={snap.missionDotsEnabled}
+            onCheckedChange={(checked) => guideController.setMissionDotsEnabled(checked)}
+            aria-label={headingCopy.dotsLabel}
+          />
         </div>
       </div>
 
-      {/* Pod 2: Role-Permitted Category Missions */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="flex items-center justify-between px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-            <div>
-              <h3 className="t-pod text-[var(--ink)]">
-                {headingCopy.missionsTitle}
-              </h3>
-              <p className="t-cap text-[var(--muted)]">{headingCopy.missionsSub}</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
-            {roleMissions.map((mission) => {
-              const isDone = Boolean(snap.completedModules[mission.moduleId]);
-              return (
-                <div
-                  key={mission.moduleId}
-                  data-sq="card"
-                  className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s3,12px)]"
-                >
-                  <div className="flex flex-col gap-[var(--s2,8px)]">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] uppercase tracking-wide">
-                        {mission.moduleLabel[language] || mission.moduleLabel.fr}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
-                          isDone
-                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                            : 'bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
-                        }`}
-                      >
-                        {isDone ? <CheckCircle2 size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
-                        <span>{isDone ? headingCopy.completedBadge : headingCopy.pendingBadge}</span>
-                      </span>
-                    </div>
-
-                    <div className="t-card text-[var(--ink)]">
-                      {mission.title[language] || mission.title.fr}
-                    </div>
-                    <p className="t-cap text-[var(--muted)]">
-                      {mission.body[language] || mission.body.fr}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
-                    <span className="t-cap text-[var(--muted)]">
-                      {mission.effortLabel[language] || mission.effortLabel.fr}
+      {/* Row 1: Role-Permitted Category Missions */}
+      <SettingsAccordionRow
+        id="guide_missions"
+        icon={<Compass size={18} strokeWidth={1.5} />}
+        title={headingCopy.missionsTitle}
+        summary={headingCopy.missionsSub}
+        meta={`${doneCount}/${roleMissions.length}`}
+        isExpanded={isExpanded('guide_missions')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'guide_missions'}
+        keepMounted
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[var(--card-gap,12px)]">
+          {roleMissions.map((mission) => {
+            const isDone = Boolean(snap.completedModules[mission.moduleId]);
+            return (
+              <div
+                key={mission.moduleId}
+                data-sq="card"
+                className="bg-[var(--card)] p-[var(--card-pad,18px)] flex flex-col justify-between gap-[var(--s3,12px)]"
+              >
+                <div className="flex flex-col gap-[var(--s2,8px)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="t-small font-semibold text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] uppercase tracking-wide">
+                      {mission.moduleLabel[language] || mission.moduleLabel.fr}
                     </span>
-                    <AtriumButton
-                      variant={isDone ? 'outline' : 'secondary'}
-                      size="sm"
-                      icon={<Play size={13} strokeWidth={1.8} />}
-                      onClick={() => guideController.startMission(mission.moduleId)}
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
+                        isDone
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : 'bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]'
+                      }`}
                     >
-                      {headingCopy.startMission}
-                    </AtriumButton>
+                      {isDone ? <CheckCircle2 size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
+                      <span>{isDone ? headingCopy.completedBadge : headingCopy.pendingBadge}</span>
+                    </span>
                   </div>
+
+                  <div className="t-card text-[var(--ink)]">
+                    {mission.title[language] || mission.title.fr}
+                  </div>
+                  <p className="t-cap text-[var(--muted)]">
+                    {mission.body[language] || mission.body.fr}
+                  </p>
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--atr-divider)]">
+                  <span className="t-cap text-[var(--muted)]">
+                    {mission.effortLabel[language] || mission.effortLabel.fr}
+                  </span>
+                  <AtriumButton
+                    variant={isDone ? 'outline' : 'secondary'}
+                    size="sm"
+                    icon={<Play size={13} strokeWidth={1.8} />}
+                    onClick={() => guideController.startMission(mission.moduleId)}
+                  >
+                    {headingCopy.startMission}
+                  </AtriumButton>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* Pod 3: Workspace Documentation & Tour Steps Reference */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-            <h3 className="t-pod text-[var(--ink)]">{headingCopy.docsTitle}</h3>
-            <p className="t-cap text-[var(--muted)]">{headingCopy.docsSub}</p>
-          </div>
-
+      {/* Row 2: Workspace Documentation & Tour Steps Reference (collapsed by default) */}
+      <SettingsAccordionRow
+        id="guide_docs"
+        icon={<BookOpen size={18} strokeWidth={1.5} />}
+        title={headingCopy.docsTitle}
+        summary={headingCopy.docsSub}
+        meta={`${docs.length} · ${SHARED_TOUR_STEPS.length}`}
+        isExpanded={isExpanded('guide_docs')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'guide_docs'}
+        keepMounted
+      >
+        <div className="flex flex-col gap-[var(--card-gap,12px)]">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)]">
             {docs.map((doc) => {
               const Icon = doc.icon;
@@ -531,7 +518,7 @@ export const SettingsGuideDocsTab: React.FC = () => {
                 <div
                   key={doc.id}
                   data-sq="card"
-                  className="bg-[var(--card)] p-[var(--card-pad,20px)] flex items-start gap-[var(--s3,12px)]"
+                  className="bg-[var(--card)] p-[var(--card-pad,18px)] flex items-start gap-[var(--s3,12px)]"
                 >
                   <div
                     data-sq="tile"
@@ -553,10 +540,9 @@ export const SettingsGuideDocsTab: React.FC = () => {
             })}
           </div>
 
-          {/* Compact Shared Shell Tour Jump Pills */}
           <div
             data-sq="card"
-            className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s2,8px)]"
+            className="bg-[var(--card)] p-[var(--card-pad,18px)] flex flex-col gap-[var(--s2,8px)]"
           >
             <div className="t-small font-semibold text-[var(--ink)]">
               {headingCopy.tourStepsTitle}
@@ -576,94 +562,85 @@ export const SettingsGuideDocsTab: React.FC = () => {
             </div>
           </div>
         </div>
-      </div>
+      </SettingsAccordionRow>
 
-      {/* Developer Mode Controls & 16-Category Emblem Inspector */}
+      {/* Row 3: Developer Mode Controls & 16-Category Emblem Inspector (DEV only, collapsed by default) */}
       {import.meta.env.DEV && (
-        <div className="sq-elev-card">
-          <div
-            data-sq="panel"
-            className="bg-[var(--panel)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--card-gap,12px)]"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-              <div className="flex items-center gap-[var(--s2,8px)]">
-                <Wrench size={17} className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]" />
-                <div>
-                  <div className="t-pod text-[var(--ink)]">
-                    Guide Developer Inspector (DEV)
-                  </div>
-                  <div className="t-cap text-[var(--muted)]">
-                    Replay tour state, preview end modal, and inspect v7 Native Emblems across all 16 categories
-                  </div>
-                </div>
+        <SettingsAccordionRow
+          id="guide_dev"
+          icon={<Wrench size={18} strokeWidth={1.5} />}
+          title="Guide Developer Inspector (DEV)"
+          summary="Replay tour state, preview end modal & inspect v7 Native Emblems"
+          inlineControl={
+            <div className="flex items-center gap-1.5">
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                icon={<RotateCcw size={13} />}
+                onClick={() => guideController.replayTourFull()}
+              >
+                Reset Tour
+              </AtriumButton>
+              <AtriumButton
+                variant="outline"
+                size="sm"
+                icon={<Sparkles size={13} />}
+                onClick={() => guideController.completeAllMissionsDemo()}
+              >
+                {ui.endLabel}
+              </AtriumButton>
+            </div>
+          }
+          isExpanded={isExpanded('guide_dev')}
+          onToggle={toggle}
+          isHighlighted={highlightedId === 'guide_dev'}
+          keepMounted={false}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-[var(--card-gap,12px)]">
+            <div
+              data-sq="card"
+              className="bg-[var(--hero)] text-[var(--hero-t)] p-3 flex flex-col items-center justify-center gap-2 min-h-[180px]"
+            >
+              <div className="w-[132px] h-[132px]">
+                <V7NativeEmblem
+                  emblemKey={devPreviewPack?.emblemKey || `cat_${devPreviewCategory}`}
+                  category={devPreviewCategory}
+                />
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <AtriumButton
-                  variant="outline"
-                  size="sm"
-                  icon={<RotateCcw size={14} />}
-                  onClick={() => guideController.replayTourFull()}
-                >
-                  Reset & Replay Tour
-                </AtriumButton>
-                <AtriumButton
-                  variant="outline"
-                  size="sm"
-                  icon={<Sparkles size={14} />}
-                  onClick={() => guideController.completeAllMissionsDemo()}
-                >
-                  Preview Finale ({ui.endLabel})
-                </AtriumButton>
-              </div>
+              <span className="t-cap text-[var(--hero-b)]">
+                {devPreviewPack?.emblemFamily} · {devPreviewPack?.emblemGenerator}
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-[var(--card-gap,12px)]">
-              <div
-                data-sq="card"
-                className="bg-[var(--hero)] text-[var(--hero-t)] p-3 flex flex-col items-center justify-center gap-2 min-h-[180px]"
-              >
-                <div className="w-[132px] h-[132px]">
-                  <V7NativeEmblem
-                    emblemKey={devPreviewPack?.emblemKey || `cat_${devPreviewCategory}`}
-                    category={devPreviewCategory}
-                  />
-                </div>
-                <span className="t-cap text-[var(--hero-b)]">
-                  {devPreviewPack?.emblemFamily} · {devPreviewPack?.emblemGenerator}
-                </span>
+            <div
+              data-sq="card"
+              className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_16_GUIDE_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setDevPreviewCategory(cat)}
+                    className={`px-2.5 py-1 rounded-[8px] t-small cursor-pointer transition-colors ${
+                      devPreviewCategory === cat
+                        ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+                        : 'bg-[var(--chip)] text-[var(--ink)]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
               </div>
-
-              <div
-                data-sq="card"
-                className="bg-[var(--card)] p-[var(--card-pad,20px)] flex flex-col gap-3"
-              >
-                <div className="flex flex-wrap gap-1.5">
-                  {ALL_16_GUIDE_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setDevPreviewCategory(cat)}
-                      className={`px-2.5 py-1 rounded-[8px] t-small cursor-pointer transition-colors ${
-                        devPreviewCategory === cat
-                          ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                          : 'bg-[var(--chip)] text-[var(--ink)]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
+              {devPreviewPack && (
+                <div className="t-cap text-[var(--muted)] pt-1 border-t border-[var(--atr-divider)]">
+                  <strong>{devPreviewPack.overviewTitle[language]}:</strong>{' '}
+                  {devPreviewPack.overviewSummary[language]} ({devPreviewPack.missions.length} missions)
                 </div>
-                {devPreviewPack && (
-                  <div className="t-cap text-[var(--muted)] pt-1 border-t border-[var(--atr-divider)]">
-                    <strong>{devPreviewPack.overviewTitle[language]}:</strong>{' '}
-                    {devPreviewPack.overviewSummary[language]} ({devPreviewPack.missions.length} missions)
-                  </div>
-                )}
-              </div>
+              )}
             </div>
           </div>
-        </div>
+        </SettingsAccordionRow>
       )}
     </div>
   );

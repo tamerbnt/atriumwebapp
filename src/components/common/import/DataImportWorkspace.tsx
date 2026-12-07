@@ -6,6 +6,7 @@ import {
   Download,
   FileSpreadsheet,
   FileWarning,
+  History,
   Play,
   RotateCcw,
   Save,
@@ -13,6 +14,10 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import {
+  SettingsAccordionRow,
+  useSettingsExpandGroup,
+} from '../../screens/settings/SettingsAccordionRow';
 import {
   shallowEqualObjects,
   showToast,
@@ -66,7 +71,15 @@ function triggerCsvDownload(filename: string, csvContent: string) {
   URL.revokeObjectURL(url);
 }
 
-export const DataImportWorkspace: React.FC = () => {
+export interface DataImportWorkspaceProps {
+  focusSection?: string | null;
+  onClearFocus?: () => void;
+}
+
+export const DataImportWorkspace: React.FC<DataImportWorkspaceProps> = ({
+  focusSection,
+  onClearFocus,
+}) => {
   const { language, mappings, jobs, existingByEntity } = useAtriumSelector(
     (s) => ({
       language: s.language,
@@ -100,6 +113,13 @@ export const DataImportWorkspace: React.FC = () => {
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { highlightedId, isExpanded, toggle } = useSettingsExpandGroup({
+    defaultExpandedId: 'import_source',
+    focusSection,
+    onClearFocus,
+    allowMultiple: true,
+  });
 
   // Step 1: Source & Config
   const [entityType, setEntityType] = useState<ImportEntityType>('products');
@@ -290,74 +310,70 @@ export const DataImportWorkspace: React.FC = () => {
   const previewRows = useMemo(() => (parsedTable?.rows || []).slice(0, 25), [parsedTable]);
 
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)]">
-      {/* Header Banner */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
-            <div className="flex items-center gap-[var(--card-head-gap,12px)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
-              >
-                <FileSpreadsheet size={20} strokeWidth={1.5} />
-              </div>
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h3 className="t-pod text-[var(--ink)]">
-                  {t('phase2_import_title', language)}
-                </h3>
-                <p className="t-cap text-[var(--muted)]">
-                  {t('phase2_import_subtitle', language)}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-              <Button
-                type="button"
-                tone="soft"
-                size={36}
-                onClick={() => {
-                  const csv = buildSampleCsvForEntity(entityType);
-                  triggerCsvDownload(`atrium_template_${entityType}.csv`, csv);
-                }}
-              >
-                <Download size={14} strokeWidth={1.5} />
-                <span>{t('phase2_import_download_sample', language)}</span>
-              </Button>
-              <Button
-                type="button"
-                tone="soft"
-                size={36}
-                onClick={handleLoadSampleData}
-              >
-                <Sparkles size={14} strokeWidth={1.5} />
-                <span>{t('phase2_import_load_sample', language)}</span>
-              </Button>
-            </div>
+    <div className="flex flex-col gap-[var(--card-gap,12px)]">
+      {/* Compact Header Strip */}
+      <div
+        data-sq="panel"
+        className="bg-[var(--panel)] p-[var(--pod-pad,14px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+      >
+        <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0">
+          <div
+            data-sq="tile"
+            data-sq-border="none"
+            className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0"
+          >
+            <FileSpreadsheet size={20} strokeWidth={1.5} />
           </div>
+          <div className="flex flex-col gap-[2px] min-w-0">
+            <h3 className="t-pod text-[var(--ink)] truncate">
+              {t('phase2_import_title', language)}
+            </h3>
+            <p className="t-cap text-[var(--muted)] truncate">
+              {t('phase2_import_subtitle', language)}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-[var(--s2,8px)] shrink-0">
+          <Button
+            type="button"
+            tone="soft"
+            size={36}
+            onClick={() => {
+              const csv = buildSampleCsvForEntity(entityType);
+              triggerCsvDownload(`atrium_template_${entityType}.csv`, csv);
+            }}
+          >
+            <Download size={14} strokeWidth={1.5} />
+            <span>{t('phase2_import_download_sample', language)}</span>
+          </Button>
+          <Button
+            type="button"
+            tone="soft"
+            size={36}
+            onClick={handleLoadSampleData}
+          >
+            <Sparkles size={14} strokeWidth={1.5} />
+            <span>{t('phase2_import_load_sample', language)}</span>
+          </Button>
         </div>
       </div>
 
       {/* Step 1: Target Entity & File Upload */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-            <h4 className="t-card text-[var(--ink)]">
-              {t('phase2_import_step_1', language)}
-            </h4>
-            <span className="t-cap text-[var(--muted)] tabular-nums">
-              {L('Existing records:', 'Enregistrements existants :', 'السجلات الحالية:')}{' '}
-              <strong className="text-[var(--ink)]">{existingItems.length}</strong>
-            </span>
-          </div>
+      <SettingsAccordionRow
+        id="import_source"
+        icon={<Upload size={18} strokeWidth={1.5} />}
+        title={t('phase2_import_step_1', language)}
+        summary={`${getEntityLabel(entityType)} · ${
+          fileName || L('CSV, .xlsx or Excel XML', 'CSV, .xlsx ou Excel XML', 'ملف CSV أو Excel')
+        }`}
+        meta={`${existingItems.length} ${L('existing', 'existants', 'حالي')}`}
+        isExpanded={isExpanded('import_source')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'import_source'}
+        keepMounted
+      >
+        <div className="flex flex-col gap-[var(--card-gap,12px)]">
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--card-gap,12px)]">
             <div data-sq="card" className="p-[var(--s3,12px)] bg-[var(--card)] flex flex-col gap-[var(--s1,4px)]">
@@ -510,7 +526,7 @@ export const DataImportWorkspace: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
+      </SettingsAccordionRow>
 
       {/* Step 2 & Step 3 & Step 4: Shown when a file/sample is loaded */}
       {parsedTable && (
@@ -820,105 +836,105 @@ export const DataImportWorkspace: React.FC = () => {
         </>
       )}
 
-      {/* Step 5: Job History & Rollback */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--card-gap,12px)]"
-        >
-          <div className="flex items-center justify-between">
-            <h4 className="t-card text-[var(--ink)]">
-              {t('phase2_import_step_5', language)}
-            </h4>
-            <span className="t-cap text-[var(--muted)] tabular-nums">
-              {jobs.length} {L('jobs', 'imports', 'عمليات')}
+      {/* Step 5: Job History & Rollback (collapsed by default) */}
+      <SettingsAccordionRow
+        id="import_history"
+        icon={<History size={18} strokeWidth={1.5} />}
+        title={t('phase2_import_step_5', language)}
+        summary={
+          jobs.length === 0
+            ? L('No import batches yet', 'Aucune importation effectuée', 'لا توجد عمليات استيراد بعد')
+            : `${jobs.length} ${L('import jobs · rollback supported', 'imports · annulation possible', 'عمليات · إمكانية التراجع')}`
+        }
+        meta={`${jobs.length}`}
+        isExpanded={isExpanded('import_history')}
+        onToggle={toggle}
+        isHighlighted={highlightedId === 'import_history'}
+        keepMounted
+      >
+        {jobs.length === 0 ? (
+          <div data-sq="card" className="p-[var(--card-pad,20px)] bg-[var(--card)] flex items-center gap-[var(--s3,12px)] text-[var(--muted)] t-small">
+            <Database size={18} strokeWidth={1.5} className="shrink-0" />
+            <span>
+              {L(
+                'No imports executed yet for this business. Load sample data or upload a spreadsheet above.',
+                'Aucune importation exécutée pour cette entité.',
+                'لم يتم تنفيذ أي استيراد بعد لهذه المؤسسة.'
+              )}
             </span>
           </div>
-
-          {jobs.length === 0 ? (
-            <div data-sq="card" className="p-[var(--card-pad,20px)] bg-[var(--card)] flex items-center gap-[var(--s3,12px)] text-[var(--muted)] t-small">
-              <Database size={18} strokeWidth={1.5} className="shrink-0" />
-              <span>
-                {L(
-                  'No imports executed yet for this business. Load sample data or upload a spreadsheet above.',
-                  'Aucune importation exécutée pour cette entité.',
-                  'لم يتم تنفيذ أي استيراد بعد لهذه المؤسسة.'
-                )}
-              </span>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-[var(--s2,8px)]">
-              {jobs.map((job) => (
-                <div
-                  key={job.id}
-                  data-sq="card"
-                  className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
-                >
-                  <div className="flex flex-col gap-[4px]">
-                    <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                      <span className="t-label font-semibold text-[var(--ink)]">
-                        {job.fileName}
-                      </span>
-                      <span className="px-[8px] h-[22px] inline-flex items-center rounded-full bg-[var(--chip)] t-cap font-semibold text-[var(--ink)]">
-                        {getEntityLabel(job.entityType)}
-                      </span>
-                      <span
-                        className={`px-[8px] h-[22px] inline-flex items-center rounded-full t-cap font-semibold ${
-                          job.status === 'committed'
-                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                            : job.status === 'rolled_back'
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : 'bg-rose-500/15 text-[var(--atr-danger)]'
-                        }`}
-                      >
-                        {job.status}
-                      </span>
-                    </div>
-                    <div className="t-cap text-[var(--muted)] tabular-nums">
-                      +{job.insertedRows} {L('inserted', 'créés', 'مضاف')} · ~{job.updatedRows}{' '}
-                      {L('updated', 'maj', 'محدّث')} · ={job.mergedRows}{' '}
-                      {L('merged', 'fusionnés', 'مدمج')} · {job.skippedRows}{' '}
-                      {L('skipped', 'ignorés', 'متخطى')} · {job.errorRows}{' '}
-                      {L('errors', 'erreurs', 'أخطاء')}
-                    </div>
-                  </div>
-
+        ) : (
+          <div className="flex flex-col gap-[var(--s2,8px)]">
+            {jobs.map((job) => (
+              <div
+                key={job.id}
+                data-sq="card"
+                className="p-[var(--card-pad,16px)] bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+              >
+                <div className="flex flex-col gap-[4px]">
                   <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                    {job.errorSummary && job.errorSummary.length > 0 && (
-                      <Button
-                        type="button"
-                        tone="soft"
-                        size={32}
-                        onClick={() =>
-                          triggerCsvDownload(
-                            `job_errors_${job.id.slice(0, 8)}.csv`,
-                            buildImportErrorsReportCsv(job.errorSummary)
-                          )
-                        }
-                      >
-                        <FileWarning size={14} strokeWidth={1.5} />
-                        <span>{t('phase2_import_export_errors', language)}</span>
-                      </Button>
-                    )}
-
-                    {job.status === 'committed' && (
-                      <Button
-                        type="button"
-                        tone="soft"
-                        size={32}
-                        onClick={() => rollbackDataImportJob(job.id, 'UI rollback')}
-                      >
-                        <RotateCcw size={14} strokeWidth={1.5} />
-                        <span>{t('phase2_import_rollback_btn', language)}</span>
-                      </Button>
-                    )}
+                    <span className="t-label font-semibold text-[var(--ink)]">
+                      {job.fileName}
+                    </span>
+                    <span className="px-[8px] h-[22px] inline-flex items-center rounded-full bg-[var(--chip)] t-cap font-semibold text-[var(--ink)]">
+                      {getEntityLabel(job.entityType)}
+                    </span>
+                    <span
+                      className={`px-[8px] h-[22px] inline-flex items-center rounded-full t-cap font-semibold ${
+                        job.status === 'committed'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : job.status === 'rolled_back'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'bg-rose-500/15 text-[var(--atr-danger)]'
+                      }`}
+                    >
+                      {job.status}
+                    </span>
+                  </div>
+                  <div className="t-cap text-[var(--muted)] tabular-nums">
+                    +{job.insertedRows} {L('inserted', 'créés', 'مضاف')} · ~{job.updatedRows}{' '}
+                    {L('updated', 'maj', 'محدّث')} · ={job.mergedRows}{' '}
+                    {L('merged', 'fusionnés', 'مدمج')} · {job.skippedRows}{' '}
+                    {L('skipped', 'ignorés', 'متخطى')} · {job.errorRows}{' '}
+                    {L('errors', 'erreurs', 'أخطاء')}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+
+                <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+                  {job.errorSummary && job.errorSummary.length > 0 && (
+                    <Button
+                      type="button"
+                      tone="soft"
+                      size={32}
+                      onClick={() =>
+                        triggerCsvDownload(
+                          `job_errors_${job.id.slice(0, 8)}.csv`,
+                          buildImportErrorsReportCsv(job.errorSummary)
+                        )
+                      }
+                    >
+                      <FileWarning size={14} strokeWidth={1.5} />
+                      <span>{t('phase2_import_export_errors', language)}</span>
+                    </Button>
+                  )}
+
+                  {job.status === 'committed' && (
+                    <Button
+                      type="button"
+                      tone="soft"
+                      size={32}
+                      onClick={() => rollbackDataImportJob(job.id, 'UI rollback')}
+                    >
+                      <RotateCcw size={14} strokeWidth={1.5} />
+                      <span>{t('phase2_import_rollback_btn', language)}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingsAccordionRow>
     </div>
   );
 };

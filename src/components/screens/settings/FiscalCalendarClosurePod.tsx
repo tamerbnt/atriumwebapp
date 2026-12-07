@@ -221,13 +221,6 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
                   },
                 ]}
               />
-              <span className="t-cap text-[var(--muted)]">
-                {L(
-                  'Determines the year label when a fiscal year spans two calendar years.',
-                  'L’année sous laquelle un exercice à cheval sur deux années civiles est désigné.',
-                  'تحدد السنة المعتمدة عندما تمتد السنة المالية على عامين ميلاديين.'
-                )}
-              </span>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -252,13 +245,6 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
                   </AtriumButton>
                 )}
               </div>
-              <span className="t-cap text-[var(--muted)]">
-                {L(
-                  'Documents dated on or before this date display a non-blocking audit warning banner. Leave empty to keep all periods open.',
-                  'Les documents datés de ce jour ou avant affichent un avertissement non bloquant. Laissez vide pour laisser toutes les périodes ouvertes.',
-                  'المستندات المؤرخة في هذا اليوم أو قبله تُظهر تنبيهاً غير مانع للحفظ.'
-                )}
-              </span>
             </div>
           </div>
 
@@ -278,13 +264,6 @@ export const FiscalCalendarClosurePod: React.FC<{ highlighted?: boolean }> = ({
                 onChange={(val) => setMaxFutureDaysText(val)}
                 placeholder="365"
               />
-              <span className="t-cap text-[var(--muted)]">
-                {L(
-                  'How far ahead a document can be dated without triggering a warning. Leave empty for unlimited.',
-                  "Jusqu'où un document peut être daté dans le futur sans alerte. Laissez vide pour ne pas limiter.",
-                  'أقصى مدى مستقبلي لتاريخ المستند دون تنبيه.'
-                )}
-              </span>
             </div>
 
             {initialCal.hardClosedUntil && (
