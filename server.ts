@@ -49,6 +49,7 @@ import {
   resolveCardScanOnServer,
   resolvePublicCardRewardSnapshot,
   revokeServerCard,
+  setServerCardRewardSnapshot,
   syncServerCardRecord,
   updateServerCard,
   type PublicCardRewardSnapshot,
@@ -1178,6 +1179,9 @@ async function createApp() {
       baseTypography: typeof body.baseTypography === 'string' ? (body.baseTypography as any) : undefined,
       baseUppercase: typeof body.baseUppercase === 'boolean' ? body.baseUppercase : undefined,
     });
+    if (body.rewardsSummary && typeof body.rewardsSummary === 'object') {
+      setServerCardRewardSnapshot(issued.card.id, body.rewardsSummary as PublicCardRewardSnapshot);
+    }
     const { tokenHash: _omitHash, ...safeCard } = issued.card;
     res.status(issued.deduplicated ? 200 : 201).json({
       ok: true,

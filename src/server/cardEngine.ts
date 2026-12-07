@@ -708,9 +708,10 @@ export async function resolvePublicCardRewardSnapshot(token: string): Promise<Pu
     const [{ data: policyRow }, { data: linkRow }] = await Promise.all([
       admin
         .from('reward_policies')
-        .select('qr_public_visibility, rewards_enabled')
+        .select('qr_public_visibility, is_enabled')
         .eq('business_id', card.businessId)
         .is('deleted_at', null)
+        .is('branch_id', null)
         .maybeSingle(),
       admin
         .from('crm_party_links')
@@ -721,14 +722,18 @@ export async function resolvePublicCardRewardSnapshot(token: string): Promise<Pu
         .maybeSingle(),
     ]);
 
+    const policyVisibility =
+      policyRow?.is_enabled === false
+        ? 'hidden'
+        : (policyRow?.qr_public_visibility as PublicCardRewardSnapshot['qrPublicVisibility']) ||
+          cached?.qrPublicVisibility ||
+          'hidden';
+
     const partyId = linkRow?.party_id ? String(linkRow.party_id) : null;
     if (!partyId) {
       return {
         ...cached,
-        qrPublicVisibility:
-          (policyRow?.qr_public_visibility as PublicCardRewardSnapshot['qrPublicVisibility']) ||
-          cached?.qrPublicVisibility ||
-          'hidden',
+        qrPublicVisibility: policyVisibility,
       };
     }
 
@@ -736,7 +741,7 @@ export async function resolvePublicCardRewardSnapshot(token: string): Promise<Pu
       admin.from('crm_parties').select('phone_norm, phone_raw').eq('id', partyId).maybeSingle(),
       admin
         .from('reward_wallets')
-        .select('points_balance, stamps_count, reward_credit_centimes, tier_id')
+        .select('points_balance, stamps_by_program, reward_credit_centimes, current_tier_id')
         .eq('party_id', partyId)
         .is('deleted_at', null)
         .order('updated_at', { ascending: false })
@@ -750,18 +755,37 @@ export async function resolvePublicCardRewardSnapshot(token: string): Promise<Pu
         .is('deleted_at', null),
     ]);
 
+    let tierName: string | null = cached?.tierName || null;
+    if (walletRow?.current_tier_id && UUID_RE.test(String(walletRow.current_tier_id))) {
+      const { data: tierRow } = await admin
+        .from('reward_tiers')
+        .select('name')
+        .eq('id', String(walletRow.current_tier_id))
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (tierRow?.name) {
+        tierName = String(tierRow.name);
+      }
+    }
+
+    const stampsObj =
+      walletRow?.stamps_by_program && typeof walletRow.stamps_by_program === 'object'
+        ? (walletRow.stamps_by_program as Record<string, unknown>)
+        : null;
+    const summedStamps = stampsObj
+      ? Object.values(stampsObj).reduce<number>((sum, val) => sum + Math.max(0, Number(val || 0)), 0)
+      : null;
+
     const phoneDigits = String(partyRow?.phone_norm || partyRow?.phone_raw || '').replace(/\D/g, '');
     return {
-      qrPublicVisibility:
-        policyRow?.rewards_enabled === false
-          ? 'hidden'
-          : (policyRow?.qr_public_visibility as PublicCardRewardSnapshot['qrPublicVisibility']) ||
-            cached?.qrPublicVisibility ||
-            'hidden',
+      qrPublicVisibility: policyVisibility,
       pointsBalance: Number(walletRow?.points_balance ?? cached?.pointsBalance ?? 0),
-      stampsCount: Number(walletRow?.stamps_count ?? cached?.stampsCount ?? 0),
-      rewardCreditDzd: Math.round(Number(walletRow?.reward_credit_centimes ?? 0) / 100),
-      tierName: cached?.tierName || null,
+      stampsCount: summedStamps !== null ? summedStamps : Number(cached?.stampsCount ?? 0),
+      rewardCreditDzd:
+        walletRow?.reward_credit_centimes !== undefined && walletRow?.reward_credit_centimes !== null
+          ? Math.round(Number(walletRow.reward_credit_centimes) / 100)
+          : Number(cached?.rewardCreditDzd ?? 0),
+      tierName,
       activeVouchersCount: typeof vouchersCount === 'number' ? vouchersCount : cached?.activeVouchersCount ?? 0,
       expiringSoonText: cached?.expiringSoonText || null,
       phoneLast4: phoneDigits.length >= 4 ? phoneDigits.slice(-4) : cached?.phoneLast4 || null,

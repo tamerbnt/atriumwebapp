@@ -9078,6 +9078,114 @@ function createAtriumActions() {
     });
   };
 
+  const buildPublicCardRewardSnapshot = (
+    clientId: string,
+    businessId?: string
+  ): {
+    qrPublicVisibility: 'hidden' | 'points_stamps_only' | 'phone_last4_unlock';
+    pointsBalance: number;
+    stampsCount: number;
+    rewardCreditDzd: number;
+    tierName: string | null;
+    activeVouchersCount: number;
+    expiringSoonText: string | null;
+    phoneLast4: string | null;
+  } => {
+    const bizId = businessId || globalState.currentBusinessId || '';
+    const policy = getRewardsPolicyForContext(bizId);
+    const qrPublicVisibility =
+      policy.isEnabled === false ? 'hidden' : policy.qrPublicVisibility || 'hidden';
+
+    const link = (globalState.crmPartyLinks || []).find(
+      (l) => l.businessId === bizId && l.entityId === clientId && !l.deletedAt
+    );
+    const party =
+      (link ? resolveActivePartyRecord(link.partyId) : null) ||
+      (globalState.crmParties || []).find(
+        (p) => p.businessId === bizId && p.id === clientId && !p.deletedAt
+      ) ||
+      null;
+
+    if (!party) {
+      return {
+        qrPublicVisibility,
+        pointsBalance: 0,
+        stampsCount: 0,
+        rewardCreditDzd: 0,
+        tierName: null,
+        activeVouchersCount: 0,
+        expiringSoonText: null,
+        phoneLast4: null,
+      };
+    }
+
+    const wallet = (globalState.rewardWallets || []).find(
+      (w) => w.businessId === bizId && w.partyId === party.id && !w.deletedAt
+    );
+    const stampsCount = wallet?.stampsByProgram
+      ? Object.values(wallet.stampsByProgram).reduce<number>(
+          (sum, val) => sum + Math.max(0, Number(val || 0)),
+          0
+        )
+      : 0;
+    const tier = wallet?.currentTierId
+      ? (globalState.rewardTiers || []).find((t) => t.id === wallet.currentTierId && !t.deletedAt)
+      : undefined;
+    const activeVouchersCount = (globalState.rewardVouchers || []).filter(
+      (v) =>
+        v.businessId === bizId &&
+        v.partyId === party.id &&
+        v.status === 'active' &&
+        !v.deletedAt &&
+        v.usedCount < v.maxUses
+    ).length;
+
+    const horizonMs = Date.now() + Math.max(1, Number(policy.expiryNoticeDays || 14)) * 86_400_000;
+    const soonestExpiring = (globalState.rewardLedgerEntries || [])
+      .filter(
+        (l) =>
+          l.businessId === bizId &&
+          l.partyId === party.id &&
+          l.remainingUnits > 0 &&
+          Boolean(l.expiresAt) &&
+          new Date(l.expiresAt!).getTime() <= horizonMs
+      )
+      .sort((a, b) => (a.expiresAt || '').localeCompare(b.expiresAt || ''))[0];
+
+    const phoneDigits = String(party.phoneE164 || party.phoneRaw || '').replace(/\D/g, '');
+    return {
+      qrPublicVisibility,
+      pointsBalance: wallet?.pointsBalance ?? party.loyaltyPoints ?? 0,
+      stampsCount,
+      rewardCreditDzd: Math.round((wallet?.rewardCreditCentimes ?? 0) / 100),
+      tierName: tier?.name || null,
+      activeVouchersCount,
+      expiringSoonText: soonestExpiring?.expiresAt
+        ? `Expire le ${soonestExpiring.expiresAt.slice(0, 10)}`
+        : null,
+      phoneLast4: phoneDigits.length >= 4 ? phoneDigits.slice(-4) : null,
+    };
+  };
+
+  const syncClientCardsForPartyBackground = (partyId: string, businessId?: string) => {
+    if (!partyId) return;
+    const bizId = businessId || globalState.currentBusinessId || '';
+    const linkedIds = new Set<string>([partyId]);
+    for (const link of globalState.crmPartyLinks || []) {
+      if (link.partyId === partyId && (!bizId || link.businessId === bizId) && !link.deletedAt) {
+        linkedIds.add(link.entityId);
+      }
+    }
+    const cards = (globalState.clientCards || []).filter(
+      (c) => (!bizId || c.businessId === bizId) && linkedIds.has(c.clientId) && c.status === 'active'
+    );
+    for (const card of cards) {
+      void syncCardWithServerBackground(card);
+    for (const pid of partyUpdates.keys()) {
+      syncClientCardsForPartyBackground(pid);
+    }
+  };
+
   const upsertRewardPolicy = (
     policyPatch: Partial<RewardsPolicyConfig>,
     branchId?: string
@@ -9149,6 +9257,12 @@ function createAtriumActions() {
       configService
         .upsertBusinessConfig(nextCfg)
         .catch((err) => console.warn('[rewards] upsertBusinessConfig policy mirror failed:', err));
+    }
+    const bizCards = (globalState.clientCards || []).filter(
+      (c) => c.businessId === ctx.businessId && c.status === 'active'
+    );
+    for (const card of bizCards) {
+      void syncCardWithServerBackground(card);
     }
     return nextPolicy;
   };
@@ -9245,6 +9359,7 @@ function createAtriumActions() {
         .upsertProgram(deleted)
         .catch((err) => console.warn('[rewards] deleteRewardProgram failed:', err));
     }
+    syncClientCardsForPartyBackground(red.partyId, red.businessId);
     return true;
   };
 
@@ -9623,6 +9738,9 @@ function createAtriumActions() {
       }
     }
 
+    if (party?.id) {
+      syncClientCardsForPartyBackground(party.id, businessId);
+    }
     return result.eventRecord;
   };
 
@@ -10037,6 +10155,7 @@ function createAtriumActions() {
       }
     }
 
+    syncClientCardsForPartyBackground(red.partyId, red.businessId);
     return committedRed;
   };
 
@@ -10591,6 +10710,7 @@ function createAtriumActions() {
       redo: () => restoreStoreSlices(after),
     });
 
+    syncClientCardsForPartyBackground(party.id, ctx.businessId);
     return { ok: true, status: 'granted', entry };
   };
 
@@ -15675,6 +15795,21 @@ function createAtriumActions() {
       alreadyDeducted: Boolean(apt.consumablesDeducted),
     });
 
+    const bizId = globalState.currentBusinessId;
+    const hasActiveUnifiedPrograms = (globalState.rewardPrograms || []).some(
+      (p) => p.businessId === bizId && !p.deletedAt && p.status === 'active'
+    );
+    const skipLegacySalonLoyalty =
+      Boolean(options?.rewardRedemptionId || options?.partyId) ||
+      (hasActiveUnifiedPrograms && !options?.loyaltyPointsToRedeem);
+
+    const reservedRewardRed = options?.rewardRedemptionId
+      ? (globalState.rewardRedemptions || []).find((r) => r.id === options.rewardRedemptionId)
+      : undefined;
+    const rewardDiscountDzd = reservedRewardRed
+      ? centimesToDzd(reservedRewardRed.discountCentimes || 0)
+      : 0;
+
     const before = captureStoreSlices([
       'appointments',
       'sales',
@@ -15688,7 +15823,7 @@ function createAtriumActions() {
 
     const nowIso = new Date().toISOString();
     const trace = getTraceContext();
-    const saleAmountDzd = settlement.netPayableDzd;
+    const saleAmountDzd = Math.max(0, settlement.netPayableDzd - rewardDiscountDzd);
     const sale: Sale = {
       ...trace,
       id: `sale_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -15697,6 +15832,7 @@ function createAtriumActions() {
       memberId: apt.clientId,
       memberName: apt.clientName,
       totalAmount: saleAmountDzd,
+      discountAmount: rewardDiscountDzd > 0 ? rewardDiscountDzd : undefined,
       paymentMethod,
       items: [
         {
@@ -15707,7 +15843,7 @@ function createAtriumActions() {
           totalPrice: saleAmountDzd,
         },
       ],
-      notes: `Salon Appointment Checkout — Stylist: ${apt.staffName}${prepaidPackage ? ` · Pack: ${prepaidPackage.packageName}` : ''}${giftCard ? ` · GiftCard: ${giftCard.code}` : ''}`,
+      notes: `Salon Appointment Checkout — Stylist: ${apt.staffName}${prepaidPackage ? ` · Pack: ${prepaidPackage.packageName}` : ''}${giftCard ? ` · GiftCard: ${giftCard.code}` : ''}${rewardDiscountDzd > 0 ? ` · Rewards: -${rewardDiscountDzd} DZD` : ''}`,
       createdAt: nowIso,
     };
 
@@ -15766,40 +15902,42 @@ function createAtriumActions() {
           })
         : globalState.salonGiftCards || [];
 
-    // 4. Update loyalty ledger & client profile
+    // 4. Update loyalty ledger & client profile (skipped when unified rewards handles loyalty)
     const newLoyaltyEntries: SalonLoyaltyEntry[] = [];
     let runningBalance = currentClientPoints;
-    if (client && requestedLoyalty > 0) {
-      runningBalance = Math.max(0, runningBalance - requestedLoyalty);
-      newLoyaltyEntries.push({
-        id: `loy_red_${Date.now()}`,
-        accountId: globalState.account.id,
-        businessId: globalState.currentBusinessId,
-        branchId: globalState.currentBranchId,
-        clientId: client.id,
-        clientName: client.fullName,
-        appointmentId: apt.id,
-        pointsDelta: -requestedLoyalty,
-        balanceAfter: runningBalance,
-        reason: `Redeemed at checkout (${apt.serviceName})`,
-        recordedAt: nowIso,
-      });
-    }
-    if (client && settlement.loyaltyPointsEarned > 0) {
-      runningBalance += settlement.loyaltyPointsEarned;
-      newLoyaltyEntries.push({
-        id: `loy_earn_${Date.now() + 1}`,
-        accountId: globalState.account.id,
-        businessId: globalState.currentBusinessId,
-        branchId: globalState.currentBranchId,
-        clientId: client.id,
-        clientName: client.fullName,
-        appointmentId: apt.id,
-        pointsDelta: settlement.loyaltyPointsEarned,
-        balanceAfter: runningBalance,
-        reason: `Earned on ${apt.serviceName}`,
-        recordedAt: nowIso,
-      });
+    if (!skipLegacySalonLoyalty) {
+      if (client && requestedLoyalty > 0) {
+        runningBalance = Math.max(0, runningBalance - requestedLoyalty);
+        newLoyaltyEntries.push({
+          id: `loy_red_${Date.now()}`,
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          clientId: client.id,
+          clientName: client.fullName,
+          appointmentId: apt.id,
+          pointsDelta: -requestedLoyalty,
+          balanceAfter: runningBalance,
+          reason: `Redeemed at checkout (${apt.serviceName})`,
+          recordedAt: nowIso,
+        });
+      }
+      if (client && settlement.loyaltyPointsEarned > 0) {
+        runningBalance += settlement.loyaltyPointsEarned;
+        newLoyaltyEntries.push({
+          id: `loy_earn_${Date.now() + 1}`,
+          accountId: globalState.account.id,
+          businessId: globalState.currentBusinessId,
+          branchId: globalState.currentBranchId,
+          clientId: client.id,
+          clientName: client.fullName,
+          appointmentId: apt.id,
+          pointsDelta: settlement.loyaltyPointsEarned,
+          balanceAfter: runningBalance,
+          reason: `Earned on ${apt.serviceName}`,
+          recordedAt: nowIso,
+        });
+      }
     }
 
     const nextMembers = client
@@ -15811,7 +15949,7 @@ function createAtriumActions() {
             ...m,
             segmentData: {
               ...prevSeg,
-              loyaltyPoints: runningBalance,
+              loyaltyPoints: skipLegacySalonLoyalty ? prevSeg.loyaltyPoints : runningBalance,
               totalVisits: Number(prevSeg.totalVisits || 0) + 1,
               lifetimeSpent: nextSpent,
               isVip: prevSeg.isVip || nextSpent >= 50000,
@@ -15836,7 +15974,9 @@ function createAtriumActions() {
               packageId: prepaidPackage ? prepaidPackage.id : a.packageId,
               giftCardCode: giftCard ? giftCard.code : a.giftCardCode,
               loyaltyPointsUsed: requestedLoyalty || a.loyaltyPointsUsed,
-              loyaltyPointsEarned: settlement.loyaltyPointsEarned || a.loyaltyPointsEarned,
+              loyaltyPointsEarned: skipLegacySalonLoyalty
+                ? a.loyaltyPointsEarned
+                : settlement.loyaltyPointsEarned || a.loyaltyPointsEarned,
               retailProductsTotal: options?.retailTotalDzd ?? a.retailProductsTotal,
               tipAmount: options?.tipAmountDzd ?? a.tipAmount,
               allergyOverrideConfirmed: options?.allergyOverrideConfirmed ?? a.allergyOverrideConfirmed,
@@ -24968,11 +25108,13 @@ function createAtriumActions() {
   };
 
   const syncCardWithServerBackground = async (card: CardRecord) => {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return;
     try {
+      const rewardsSummary = buildPublicCardRewardSnapshot(card.clientId, card.businessId);
       await fetch('/api/cards/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ card }),
+        body: JSON.stringify({ card, rewardsSummary }),
       });
     } catch {
       // Offline / non-server test mode safe
@@ -25007,6 +25149,7 @@ function createAtriumActions() {
     const displayName = (input.displayName ?? branding.displayName ?? 'Atrium').trim().slice(0, 40);
     const vertical = input.vertical || selectCurrentBusinessFromState(globalState).category;
     const cardNumber = normalizeCardNumber(input.cardNumber, `${ctx.businessId}:${input.clientId}:${Date.now()}`);
+    const rewardsSummary = buildPublicCardRewardSnapshot(input.clientId, ctx.businessId);
 
     // Prefer server-side HMAC-SHA256 token issuance when running on Express server
     let serverCard: Partial<CardRecord> | null = null;
@@ -25036,6 +25179,7 @@ function createAtriumActions() {
           baseLogoStyle: input.baseLogoStyle ?? branding.baseLogoStyle ?? 'square_mono',
           baseTypography: input.baseTypography ?? branding.baseTypography ?? 'atrium',
           baseUppercase: (input.baseUppercase ?? branding.baseUppercase) !== false,
+          rewardsSummary,
         }),
       });
       if (res.ok) {
@@ -34270,6 +34414,7 @@ function createAtriumActions() {
     address?: string;
     wilayaCode?: string;
     preferredLanguage?: 'en' | 'fr' | 'ar';
+    notes?: string;
   }): {
     party: CrmParty;
     link: CrmPartyLink;

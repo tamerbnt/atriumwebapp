@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import { createClient as createClient2 } from "@supabase/supabase-js";
+import { createClient as createClient4 } from "@supabase/supabase-js";
 
 // src/server/actingStaffAuth.ts
 import crypto from "node:crypto";
@@ -3080,12 +3080,288 @@ Open: ${env.linkUrl}` : ""}`
 
 // src/server/publicSiteEngine.ts
 import crypto3 from "node:crypto";
+import { createClient as createClient2 } from "@supabase/supabase-js";
 var publicSiteStore = /* @__PURE__ */ new Map();
 var slugToSiteId = /* @__PURE__ */ new Map();
 var domainToSiteId = /* @__PURE__ */ new Map();
 var submissionStore = /* @__PURE__ */ new Map();
 var submissionIdempotency = /* @__PURE__ */ new Map();
 var parcelLookupStore = /* @__PURE__ */ new Map();
+var publicVoucherStore = /* @__PURE__ */ new Map();
+var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function getSiteAdminSupabase() {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!url || !key || !url.startsWith("http")) return null;
+  return createClient2(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+async function persistPublicSiteToSupabase(site) {
+  const admin = getSiteAdminSupabase();
+  if (!admin || !UUID_RE.test(site.id) || !UUID_RE.test(site.accountId) || !UUID_RE.test(site.businessId)) {
+    return;
+  }
+  try {
+    await admin.from("sites").upsert(
+      {
+        id: site.id,
+        account_id: site.accountId,
+        business_id: site.businessId,
+        branch_id: site.branchId && UUID_RE.test(site.branchId) ? site.branchId : null,
+        context: site.context,
+        slug: site.slug,
+        slug_history: site.slugHistory || [],
+        status: site.status,
+        suspension_reason: site.suspensionReason || null,
+        suspended_at: site.suspendedAt || null,
+        template_key: site.templateKey,
+        trade_variant: site.tradeVariant || null,
+        default_lang: site.defaultLang,
+        published_version_id: site.publishedVersionId && UUID_RE.test(site.publishedVersionId) ? site.publishedVersionId : null,
+        draft_content: site.draftContent || {},
+        draft_updated_at: site.draftUpdatedAt || site.updatedAt,
+        published_at: site.publishedAt || null,
+        plan_flags: site.planFlags || {},
+        updated_at: site.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+      },
+      { onConflict: "id" }
+    );
+    if (site.settings) {
+      await admin.from("site_settings").upsert(
+        {
+          account_id: site.accountId,
+          business_id: site.businessId,
+          site_id: site.id,
+          languages: site.settings.languages || ["fr", "ar"],
+          whatsapp: site.settings.whatsapp || null,
+          phone: site.settings.phone || null,
+          email: site.settings.email || null,
+          address_fr: site.settings.addressFr || null,
+          address_ar: site.settings.addressAr || null,
+          wilaya_code: site.settings.wilayaCode ?? null,
+          payment_options: site.settings.paymentOptions || {},
+          shipping_options: site.settings.shippingOptions || {},
+          wilaya_delivery_fees: site.settings.wilayaDeliveryFees || {},
+          hours: site.settings.hours || {},
+          after_submit_message: {
+            fr: site.settings.afterSubmitMessageFr,
+            ar: site.settings.afterSubmitMessageAr
+          },
+          privacy_notice_fr: site.settings.privacyNoticeFr || null,
+          privacy_notice_ar: site.settings.privacyNoticeAr || null,
+          updated_at: (/* @__PURE__ */ new Date()).toISOString()
+        },
+        { onConflict: "site_id" }
+      );
+    }
+  } catch (err) {
+    console.warn("[publicSiteEngine] supabase site upsert failed:", err);
+  }
+}
+async function persistSiteSubmissionToSupabase(sub) {
+  const admin = getSiteAdminSupabase();
+  if (!admin || !UUID_RE.test(sub.accountId) || !UUID_RE.test(sub.businessId) || !UUID_RE.test(sub.siteId)) {
+    return;
+  }
+  try {
+    await admin.from("site_submissions").upsert(
+      {
+        id: UUID_RE.test(sub.id) ? sub.id : crypto3.randomUUID(),
+        account_id: sub.accountId,
+        business_id: sub.businessId,
+        branch_id: sub.branchId && UUID_RE.test(sub.branchId) ? sub.branchId : null,
+        site_id: sub.siteId,
+        reference_code: sub.referenceCode,
+        kind: sub.kind,
+        status: sub.status,
+        customer_name: sub.customerName,
+        customer_phone: sub.customerPhone,
+        customer_email: sub.customerEmail || null,
+        wilaya_code: sub.wilayaCode ?? null,
+        commune: sub.commune || null,
+        delivery_mode: sub.deliveryMode || "pickup",
+        payment_method: sub.paymentMethod || "cod",
+        payload: {
+          ...sub.payload,
+          items: sub.items,
+          clientSubmissionId: sub.id
+        },
+        computed_subtotal_centimes: sub.computedSubtotalCentimes,
+        delivery_fee_centimes: sub.deliveryFeeCentimes,
+        computed_total_centimes: sub.computedTotalCentimes,
+        price_rechecked_at: sub.priceRecheckedAt,
+        stock_deducted_at: sub.stockDeductedAt || null,
+        converted_link_type: sub.convertedLinkType || null,
+        converted_link_id: sub.convertedLinkId || null,
+        utm_source: sub.utmSource || null,
+        utm_medium: sub.utmMedium || null,
+        utm_campaign: sub.utmCampaign || null,
+        updated_at: sub.updatedAt
+      },
+      { onConflict: "site_id,reference_code" }
+    );
+  } catch (err) {
+    console.warn("[publicSiteEngine] supabase submission upsert failed:", err);
+  }
+}
+async function hydratePublicSitesFromSupabase() {
+  const admin = getSiteAdminSupabase();
+  if (!admin) return 0;
+  try {
+    const { data: siteRows } = await admin.from("sites").select(
+      "id, account_id, business_id, branch_id, context, slug, slug_history, status, suspension_reason, suspended_at, template_key, trade_variant, default_lang, published_version_id, draft_content, draft_updated_at, published_at, plan_flags, created_at, updated_at"
+    ).is("deleted_at", null).limit(1e3);
+    if (!Array.isArray(siteRows) || siteRows.length === 0) return 0;
+    const [{ data: settingsRows }, { data: catalogRows }, { data: subRows }] = await Promise.all([
+      admin.from("site_settings").select("*").is("deleted_at", null),
+      admin.from("site_catalog_items").select("*").is("deleted_at", null),
+      admin.from("site_submissions").select("*").is("deleted_at", null).order("created_at", { ascending: false }).limit(2e3)
+    ]);
+    const settingsBySite = /* @__PURE__ */ new Map();
+    for (const s of settingsRows || []) {
+      settingsBySite.set(String(s.site_id), s);
+    }
+    const catalogBySite = /* @__PURE__ */ new Map();
+    for (const c of catalogRows || []) {
+      const sid = String(c.site_id);
+      const arr = catalogBySite.get(sid) || [];
+      arr.push(c);
+      catalogBySite.set(sid, arr);
+    }
+    for (const r of siteRows) {
+      const siteId = String(r.id);
+      const st = settingsBySite.get(siteId);
+      const msg = st?.after_submit_message || {};
+      const record = {
+        id: siteId,
+        accountId: String(r.account_id),
+        businessId: String(r.business_id),
+        branchId: r.branch_id ? String(r.branch_id) : void 0,
+        context: r.context,
+        slug: String(r.slug),
+        slugHistory: Array.isArray(r.slug_history) ? r.slug_history : [],
+        status: r.status,
+        suspensionReason: r.suspension_reason || void 0,
+        suspendedAt: r.suspended_at || void 0,
+        templateKey: String(r.template_key || "modern"),
+        tradeVariant: r.trade_variant || void 0,
+        defaultLang: r.default_lang || "fr",
+        publishedVersionId: r.published_version_id || void 0,
+        draftContent: r.draft_content || {},
+        draftUpdatedAt: String(r.draft_updated_at || r.updated_at),
+        publishedAt: r.published_at || void 0,
+        planFlags: r.plan_flags || { allowCustomDomain: false, maxShowcaseItems: 12 },
+        catalogItems: (catalogBySite.get(siteId) || []).map((c) => ({
+          id: String(c.id),
+          siteId,
+          businessId: String(c.business_id),
+          sourceTable: String(c.source_table || "products"),
+          sourceId: String(c.source_id || ""),
+          itemKind: String(c.item_kind || "product"),
+          titleFr: String(c.title_fr || ""),
+          titleAr: String(c.title_ar || ""),
+          descFr: c.desc_fr || void 0,
+          descAr: c.desc_ar || void 0,
+          priceCentimes: Number(c.price_centimes || 0),
+          priceOnRequest: Boolean(c.price_on_request),
+          currency: String(c.currency || "DZD"),
+          stockQty: c.stock_qty != null ? Number(c.stock_qty) : null,
+          available: Boolean(c.available),
+          isVisible: Boolean(c.is_visible),
+          photoUrl: c.photo_url || void 0,
+          badgeFr: c.badge_fr || void 0,
+          badgeAr: c.badge_ar || void 0,
+          sortOrder: Number(c.sort_order || 0),
+          updatedAt: String(c.updated_at || (/* @__PURE__ */ new Date()).toISOString())
+        })),
+        showcaseItems: [],
+        settings: {
+          languages: Array.isArray(st?.languages) ? st.languages : ["fr", "ar"],
+          whatsapp: st?.whatsapp || "",
+          phone: st?.phone || "",
+          email: st?.email || "",
+          addressFr: st?.address_fr || "",
+          addressAr: st?.address_ar || "",
+          wilayaCode: st?.wilaya_code != null ? Number(st.wilaya_code) : void 0,
+          paymentOptions: st?.payment_options || { cod: true, pickupCash: true, ccpBaridimobInfo: false },
+          shippingOptions: st?.shipping_options || { pickup: true, localDelivery: true, wilayaCourier: true },
+          wilayaDeliveryFees: st?.wilaya_delivery_fees || {},
+          hours: st?.hours || {},
+          afterSubmitMessageFr: msg.fr || "Merci ! Votre demande est enregistr\xE9e.",
+          afterSubmitMessageAr: msg.ar || "\u0634\u0643\u0631\u0627\u064B \u0644\u0643\u0645! \u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0637\u0644\u0628\u0643\u0645 \u0628\u0646\u062C\u0627\u062D.",
+          privacyNoticeFr: st?.privacy_notice_fr || void 0,
+          privacyNoticeAr: st?.privacy_notice_ar || void 0
+        },
+        analytics: {
+          views: 0,
+          shares: 0,
+          whatsappClicks: 0,
+          callClicks: 0,
+          submissions: 0,
+          utmSources: {}
+        },
+        createdAt: String(r.created_at || (/* @__PURE__ */ new Date()).toISOString()),
+        updatedAt: String(r.updated_at || (/* @__PURE__ */ new Date()).toISOString())
+      };
+      publicSiteStore.set(record.id, record);
+      slugToSiteId.set(record.slug.toLowerCase(), record.id);
+      for (const prevSlug of record.slugHistory || []) {
+        if (!slugToSiteId.has(prevSlug.toLowerCase())) {
+          slugToSiteId.set(prevSlug.toLowerCase(), record.id);
+        }
+      }
+    }
+    for (const s of subRows || []) {
+      const sid = String(s.site_id);
+      const payload = s.payload || {};
+      const rec = {
+        id: typeof payload.clientSubmissionId === "string" ? payload.clientSubmissionId : String(s.id),
+        accountId: String(s.account_id),
+        businessId: String(s.business_id),
+        branchId: s.branch_id ? String(s.branch_id) : void 0,
+        siteId: sid,
+        referenceCode: String(s.reference_code),
+        kind: s.kind,
+        status: s.status,
+        customerName: String(s.customer_name || ""),
+        customerPhone: String(s.customer_phone || ""),
+        customerEmail: s.customer_email || void 0,
+        wilayaCode: s.wilaya_code != null ? Number(s.wilaya_code) : void 0,
+        commune: s.commune || void 0,
+        deliveryMode: s.delivery_mode || "pickup",
+        paymentMethod: s.payment_method || "cod",
+        items: Array.isArray(payload.items) ? payload.items : [],
+        payload: {
+          notes: typeof payload.notes === "string" ? payload.notes : "",
+          preferredDate: typeof payload.preferredDate === "string" ? payload.preferredDate : void 0,
+          regulatedLightMode: Boolean(payload.regulatedLightMode),
+          signupType: payload.signupType === "client_brief" || payload.signupType === "talent" ? payload.signupType : void 0,
+          voucherId: typeof payload.voucherId === "string" ? payload.voucherId : void 0,
+          voucherCode: typeof payload.voucherCode === "string" ? payload.voucherCode : void 0,
+          voucherDiscountCentimes: typeof payload.voucherDiscountCentimes === "number" ? payload.voucherDiscountCentimes : void 0
+        },
+        computedSubtotalCentimes: Number(s.computed_subtotal_centimes || 0),
+        deliveryFeeCentimes: Number(s.delivery_fee_centimes || 0),
+        computedTotalCentimes: Number(s.computed_total_centimes || 0),
+        priceRecheckedAt: String(s.price_rechecked_at || s.created_at),
+        stockDeductedAt: s.stock_deducted_at || null,
+        convertedLinkType: s.converted_link_type || void 0,
+        convertedLinkId: s.converted_link_id || void 0,
+        utmSource: s.utm_source || void 0,
+        utmMedium: s.utm_medium || void 0,
+        utmCampaign: s.utm_campaign || void 0,
+        createdAt: String(s.created_at || (/* @__PURE__ */ new Date()).toISOString()),
+        updatedAt: String(s.updated_at || (/* @__PURE__ */ new Date()).toISOString())
+      };
+      const arr = submissionStore.get(sid) || [];
+      arr.push(rec);
+      submissionStore.set(sid, arr);
+    }
+    return siteRows.length;
+  } catch (err) {
+    console.warn("[publicSiteEngine] supabase hydration failed:", err);
+    return 0;
+  }
+}
 var rateBuckets = /* @__PURE__ */ new Map();
 function syncPublicSiteSnapshotToServer(site) {
   publicSiteStore.set(site.id, structuredClone(site));
@@ -3095,6 +3371,7 @@ function syncPublicSiteSnapshotToServer(site) {
       slugToSiteId.set(prevSlug.toLowerCase(), site.id);
     }
   }
+  void persistPublicSiteToSupabase(site);
   return site;
 }
 function registerCustomDomainHost(hostname, siteId) {
@@ -3115,6 +3392,49 @@ function resolveSiteBySlugOrHost(slug, hostHeader) {
 }
 function listAllPublicSites() {
   return Array.from(publicSiteStore.values());
+}
+function syncPublicVouchersForBusiness(businessId, vouchers) {
+  const byCode = /* @__PURE__ */ new Map();
+  for (const v of vouchers) {
+    if (!v || v.businessId !== businessId || v.deletedAt) continue;
+    const key = String(v.codeDisplay || "").trim().toUpperCase();
+    if (!key) continue;
+    byCode.set(key, structuredClone(v));
+  }
+  publicVoucherStore.set(businessId, byCode);
+  return byCode.size;
+}
+function validatePublicSiteVoucher(slug, rawCode, subtotalCentimes = 0) {
+  const site = resolveSiteBySlugOrHost(slug);
+  if (!site) return { ok: false, error: "SITE_NOT_FOUND" };
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) return { ok: false, error: "VOUCHER_CODE_REQUIRED" };
+  const bizMap = publicVoucherStore.get(site.businessId);
+  const v = bizMap?.get(code);
+  if (!v || v.deletedAt) return { ok: false, error: "VOUCHER_NOT_FOUND" };
+  if (v.status !== "active" || v.usedCount >= v.maxUses) {
+    return { ok: false, error: "VOUCHER_ALREADY_USED" };
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  if (v.expiresAt && v.expiresAt < nowIso) {
+    return { ok: false, error: "VOUCHER_EXPIRED" };
+  }
+  const safeSub = Math.max(0, Math.round(Number(subtotalCentimes || 0)));
+  let discountCentimes = 0;
+  if (v.rewardKind === "credit_centimes" || v.rewardKind === "discount_fixed_centimes") {
+    discountCentimes = Math.min(safeSub, Math.max(0, Math.round(Number(v.rewardValue || 0))));
+  } else if (v.rewardKind === "discount_percent") {
+    const pct = Math.min(100, Math.max(0, Number(v.rewardValue || 0)));
+    discountCentimes = Math.min(safeSub, Math.round(safeSub * pct / 100));
+  }
+  return {
+    ok: true,
+    voucherId: v.id,
+    codeDisplay: v.codeDisplay,
+    rewardKind: v.rewardKind,
+    rewardValue: v.rewardValue,
+    discountCentimes
+  };
 }
 function checkCgnatRateLimit(params) {
   const nowMs = params.nowMs ?? Date.now();
@@ -3218,7 +3538,33 @@ function createPublicSiteSubmission(slug, input) {
       Math.round(Number(site.settings.wilayaDeliveryFees[localCode] ?? 3e4))
     );
   }
-  const totalCentimes = subtotalCentimes + deliveryFeeCentimes;
+  let voucherId;
+  let voucherCodeApplied;
+  let voucherDiscountCentimes = 0;
+  const rawVoucherCode = (input.voucherCode || "").trim();
+  if (rawVoucherCode) {
+    const vRes = validatePublicSiteVoucher(slug, rawVoucherCode, subtotalCentimes);
+    if (!vRes.ok) {
+      const errMsg = "error" in vRes ? vRes.error : "VOUCHER_INVALID";
+      return { ok: false, statusCode: 400, error: errMsg };
+    }
+    voucherId = vRes.voucherId;
+    voucherCodeApplied = vRes.codeDisplay;
+    voucherDiscountCentimes = vRes.discountCentimes;
+    const bizMap = publicVoucherStore.get(site.businessId);
+    const vEntry = bizMap?.get(vRes.codeDisplay.trim().toUpperCase());
+    if (vEntry) {
+      const nextUsed = vEntry.usedCount + 1;
+      bizMap.set(vRes.codeDisplay.trim().toUpperCase(), {
+        ...vEntry,
+        usedCount: nextUsed,
+        status: nextUsed >= vEntry.maxUses ? "reserved" : "active",
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+    }
+  }
+  const netSubtotalCentimes = Math.max(0, subtotalCentimes - voucherDiscountCentimes);
+  const totalCentimes = netSubtotalCentimes + deliveryFeeCentimes;
   const list = submissionStore.get(site.id) || [];
   const seq = list.length + 1;
   const year = (/* @__PURE__ */ new Date()).getUTCFullYear();
@@ -3245,7 +3591,10 @@ function createPublicSiteSubmission(slug, input) {
       notes: tpl.isRegulatedLight ? "" : (input.notes || "").trim().slice(0, 600),
       preferredDate: input.preferredDate || void 0,
       regulatedLightMode: tpl.isRegulatedLight,
-      signupType: input.signupType || void 0
+      signupType: input.signupType || void 0,
+      voucherId,
+      voucherCode: voucherCodeApplied,
+      voucherDiscountCentimes
     },
     computedSubtotalCentimes: subtotalCentimes,
     deliveryFeeCentimes,
@@ -3266,6 +3615,7 @@ function createPublicSiteSubmission(slug, input) {
   }
   site.analytics.submissions += 1;
   publicSiteStore.set(site.id, site);
+  void persistSiteSubmissionToSupabase(submission);
   return { ok: true, submission, deduplicated: false };
 }
 function listSubmissionsForSite(siteId) {
@@ -3286,6 +3636,7 @@ function updateSiteSubmissionStatus(siteId, submissionId, status, extra) {
   };
   list[idx] = updated;
   submissionStore.set(siteId, list);
+  void persistSiteSubmissionToSupabase(updated);
   return updated;
 }
 function lookupCustomerTrackingStatus(slug, referenceOrParcel) {
@@ -3766,6 +4117,14 @@ function renderPublishedPublicSiteHtml(params) {
         ${!tpl.isRegulatedLight ? `<label class="field">${isAr ? "\u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629" : "Pr\xE9cisions / Message"}
                 <textarea name="notes" id="pubNotesInput" rows="3"></textarea>
               </label>` : ""}
+        ${!tpl.isRegulatedLight && tpl.supportsDirectOrder ? `<div style="display:grid;gap:6px">
+                <label class="field" for="voucherCodeInput">${isAr ? "\u0631\u0645\u0632 \u0627\u0644\u0642\u0633\u064A\u0645\u0629 \u0623\u0648 \u0627\u0644\u0645\u0643\u0627\u0641\u0623\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)" : "Code promo / Bon fid\xE9lit\xE9 (optionnel)"}</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <input id="voucherCodeInput" name="voucherCode" placeholder="${isAr ? "\u0645\u062B\u0627\u0644: ATR-1234" : "Ex: ATR-1234"}" style="flex:1 1 180px;text-transform:uppercase" />
+                  <button type="button" id="applyVoucherBtn" class="btn btn-outline">${isAr ? "\u062A\u0637\u0628\u064A\u0642" : "Appliquer"}</button>
+                </div>
+                <div id="voucherStatusMsg" class="notice"></div>
+              </div>` : ""}
         <label style="display:flex;gap:8px;align-items:flex-start;font-size:.84rem">
           <input type="checkbox" name="consentGiven" required checked style="min-height:auto;margin-top:3px" />
           <span>${escapeHtml(getNeutralPrivacyNotice(lang))}</span>
@@ -3825,6 +4184,7 @@ function renderPublishedPublicSiteHtml(params) {
       var activeCat = 'all';
       var modal = document.getElementById('itemDetailModal');
       var modalTargetItem = null;
+      var appliedVoucher = null;
 
       function showToastMsg(msg){
         if (!toastEl || !msg) return;
@@ -3834,7 +4194,7 @@ function renderPublishedPublicSiteHtml(params) {
         toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
       }
 
-      function updateSummary(){
+      function computeCartSubtotalCentimes(){
         var inputs = document.querySelectorAll('input[data-catalog-id]');
         var sub = 0;
         var totalQty = 0;
@@ -3844,15 +4204,27 @@ function renderPublishedPublicSiteHtml(params) {
           totalQty += q;
           sub += q * p;
         });
+        return { sub: sub, totalQty: totalQty };
+      }
+
+      function updateSummary(){
+        var cart = computeCartSubtotalCentimes();
+        var sub = cart.sub;
+        var totalQty = cart.totalQty;
+        var discount = appliedVoucher ? Math.min(sub, Number(appliedVoucher.discountCentimes || 0)) : 0;
+        var netSub = Math.max(0, sub - discount);
         var modeEl = document.getElementById('deliveryModeSelect');
         var wEl = document.getElementById('wilayaSelect');
         var fee = 0;
         if (modeEl && modeEl.value === 'wilaya_courier' && wEl && wEl.value) {
           fee = Number(fees[String(wEl.value)] || 60000);
         }
-        var totalTxt = Math.round((sub + fee) / 100).toLocaleString('fr-FR') + ' DZD';
+        var totalTxt = Math.round((netSub + fee) / 100).toLocaleString('fr-FR') + ' DZD';
         if (sub > 0 || fee > 0) {
-          sumLine.textContent = (isAr ? '\u0627\u0644\u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u062A\u0642\u062F\u064A\u0631\u064A: ' : 'Total estim\xE9 : ') + totalTxt;
+          var discLabel = discount > 0
+            ? (' \xB7 -' + Math.round(discount / 100).toLocaleString('fr-FR') + ' DZD')
+            : '';
+          sumLine.textContent = (isAr ? '\u0627\u0644\u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u062A\u0642\u062F\u064A\u0631\u064A: ' : 'Total estim\xE9 : ') + totalTxt + discLabel;
         } else {
           sumLine.textContent = '';
         }
@@ -4075,6 +4447,46 @@ function renderPublishedPublicSiteHtml(params) {
         });
       }
 
+      var applyVoucherBtn = document.getElementById('applyVoucherBtn');
+      var voucherInp = document.getElementById('voucherCodeInput');
+      var voucherOut = document.getElementById('voucherStatusMsg');
+      if (applyVoucherBtn && voucherInp && voucherOut) {
+        applyVoucherBtn.addEventListener('click', function(){
+          var code = (voucherInp.value || '').trim();
+          if (!code) {
+            appliedVoucher = null;
+            voucherOut.textContent = '';
+            updateSummary();
+            return;
+          }
+          var cart = computeCartSubtotalCentimes();
+          fetch('/api/public/sites/${escapeHtml(site.slug)}/validate-voucher', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: code, subtotalCentimes: cart.sub })
+          })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              if (d && d.ok) {
+                appliedVoucher = d;
+                voucherOut.style.color = '#065F46';
+                voucherOut.textContent = (isAr ? '\u062A\u0645 \u062A\u0637\u0628\u064A\u0642 \u0627\u0644\u0642\u0633\u064A\u0645\u0629: ' : 'Bon appliqu\xE9 : ') + d.codeDisplay + (d.discountCentimes > 0 ? (' (-' + Math.round(d.discountCentimes / 100).toLocaleString('fr-FR') + ' DZD)') : '');
+              } else {
+                appliedVoucher = null;
+                voucherOut.style.color = '#991B1B';
+                voucherOut.textContent = (d && d.error) ? d.error : (isAr ? '\u0631\u0645\u0632 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D' : 'Code invalide');
+              }
+              updateSummary();
+            })
+            .catch(function(){
+              appliedVoucher = null;
+              voucherOut.style.color = '#991B1B';
+              voucherOut.textContent = isAr ? '\u062A\u0639\u0630\u0631 \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0627\u0644\u0631\u0645\u0632' : 'Erreur de validation';
+              updateSummary();
+            });
+        });
+      }
+
       document.addEventListener('input', updateSummary);
       document.addEventListener('change', updateSummary);
       if (navigator.sendBeacon) {
@@ -4099,6 +4511,7 @@ function renderPublishedPublicSiteHtml(params) {
             preferredDate: fd.get('preferredDate') || undefined,
             notes: fd.get('notes') || '',
             signupType: fd.get('signupType') || undefined,
+            voucherCode: appliedVoucher ? appliedVoucher.codeDisplay : (fd.get('voucherCode') ? String(fd.get('voucherCode')).trim() : undefined),
             honeypot: fd.get('website_hp') || '',
             consentGiven: Boolean(fd.get('consentGiven')),
             items: items,
@@ -4110,6 +4523,8 @@ function renderPublishedPublicSiteHtml(params) {
             resBox.className = 'status-box';
             resBox.textContent = (data.submission && data.submission.referenceCode ? ('Ref: ' + data.submission.referenceCode + ' \u2014 ') : '') + '${escapeHtml(isAr ? settings.afterSubmitMessageAr : settings.afterSubmitMessageFr)}';
             form.reset();
+            appliedVoucher = null;
+            if (voucherOut) voucherOut.textContent = '';
             updateSummary();
             showToastMsg(isAr ? '\u062A\u0645 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0637\u0644\u0628 \u0628\u0646\u062C\u0627\u062D' : 'Demande enregistr\xE9e');
           } else {
@@ -4170,6 +4585,7 @@ function renderPublicTrackPageHtml(params) {
 
 // src/server/cardEngine.ts
 import crypto4 from "node:crypto";
+import { createClient as createClient3 } from "@supabase/supabase-js";
 
 // src/lib/cards/colorEngine.ts
 var DEFAULT_ATRIUM_BRAND_HEX = "#E8643F";
@@ -7172,7 +7588,27 @@ var BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 var EPHEMERAL_CARD_SECRET = crypto4.randomBytes(32).toString("hex");
 function getCardTokenSecret() {
   const configured = process.env.CARD_TOKEN_SECRET?.trim() || process.env.AUTOID_SIGNING_SECRET?.trim();
-  return configured && configured.length >= 16 ? configured : EPHEMERAL_CARD_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "CARD_TOKEN_SECRET or AUTOID_SIGNING_SECRET (>= 16 characters) must be set in production."
+    );
+  }
+  return EPHEMERAL_CARD_SECRET;
+}
+var UUID_RE2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function getCardAdminSupabase() {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!url || !key || !url.startsWith("http")) return null;
+  return createClient3(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+var cardPublicRewardsStore = /* @__PURE__ */ new Map();
+function setServerCardRewardSnapshot(cardId, snapshot) {
+  if (!cardId) return;
+  cardPublicRewardsStore.set(cardId, snapshot);
 }
 function encodeBase32Bytes(bytes) {
   let bits = 0;
@@ -7233,7 +7669,125 @@ function appendServerCardEvent(cardId, tenantId, type, actorId, meta = {}) {
   if (cardEventsStore.length > 5e3) {
     cardEventsStore.length = 5e3;
   }
+  const card = cardStore.get(cardId);
+  if (card) {
+    void persistCardEventToSupabase(ev, card.businessId);
+  }
   return ev;
+}
+async function persistCardToSupabase(card) {
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE2.test(card.id) || !UUID_RE2.test(card.tenantId) || !UUID_RE2.test(card.businessId)) {
+    return;
+  }
+  try {
+    await admin.from("card").upsert(
+      {
+        id: card.id,
+        account_id: card.tenantId,
+        business_id: card.businessId,
+        client_id: card.clientId,
+        client_name: card.clientName,
+        vertical: card.vertical,
+        template_key: card.templateKey,
+        template_version: card.templateVersion || 1,
+        brand_hex: card.brandHex,
+        brand_effective_hex: card.brandEffectiveHex,
+        logo_asset_id: card.logoAssetId || null,
+        logo_url: card.logoUrl || null,
+        logo_has_transparency: Boolean(card.logoHasTransparency),
+        logo_engraved: Boolean(card.logoEngraved),
+        display_name: card.displayName,
+        kind_label: card.kindLabel || null,
+        card_number: card.cardNumber,
+        token_hash: card.tokenHash,
+        rotation: card.rotation || 1,
+        nfc_uid: card.nfcUid || null,
+        nfc_fitted: Boolean(card.nfcFitted),
+        nfc_ndef_written_at: card.nfcNdefWrittenAt || null,
+        status: card.status,
+        valid_until: card.validUntil || null,
+        print_batch_id: card.printBatchId || null,
+        created_at: card.createdAt,
+        activated_at: card.activatedAt || null,
+        revoked_at: card.revokedAt || null
+      },
+      { onConflict: "id" }
+    );
+  } catch (err) {
+    console.warn("[cardEngine] supabase card upsert failed:", err);
+  }
+}
+async function persistCardEventToSupabase(ev, businessId) {
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE2.test(ev.id) || !UUID_RE2.test(ev.cardId) || !UUID_RE2.test(ev.tenantId) || !UUID_RE2.test(businessId)) {
+    return;
+  }
+  try {
+    await admin.from("card_event").upsert(
+      {
+        id: ev.id,
+        account_id: ev.tenantId,
+        business_id: businessId,
+        card_id: ev.cardId,
+        type: ev.type,
+        actor_id: ev.actorId || null,
+        meta: ev.meta || {},
+        at: ev.at
+      },
+      { onConflict: "id" }
+    );
+  } catch (err) {
+    console.warn("[cardEngine] supabase card_event upsert failed:", err);
+  }
+}
+async function hydrateServerCardsFromSupabase() {
+  const admin = getCardAdminSupabase();
+  if (!admin) return 0;
+  try {
+    const { data: rows } = await admin.from("card").select(
+      "id, account_id, business_id, client_id, client_name, vertical, template_key, template_version, brand_hex, brand_effective_hex, logo_asset_id, logo_url, logo_has_transparency, logo_engraved, display_name, kind_label, card_number, token_hash, rotation, nfc_uid, nfc_fitted, nfc_ndef_written_at, status, valid_until, print_batch_id, created_at, activated_at, revoked_at"
+    ).is("deleted_at", null).limit(5e3);
+    if (!Array.isArray(rows)) return 0;
+    for (const r of rows) {
+      const card = {
+        id: String(r.id),
+        tenantId: String(r.account_id),
+        businessId: String(r.business_id),
+        clientId: String(r.client_id || ""),
+        clientName: String(r.client_name || "Client"),
+        vertical: String(r.vertical || "membership_session"),
+        templateKey: String(r.template_key || "s1-roman"),
+        templateVersion: Number(r.template_version || 1),
+        brandHex: String(r.brand_hex || DEFAULT_ATRIUM_BRAND_HEX),
+        brandEffectiveHex: String(r.brand_effective_hex || r.brand_hex || DEFAULT_ATRIUM_BRAND_HEX),
+        logoAssetId: r.logo_asset_id || null,
+        logoUrl: r.logo_url || null,
+        logoHasTransparency: Boolean(r.logo_has_transparency),
+        logoEngraved: Boolean(r.logo_engraved),
+        displayName: String(r.display_name || ""),
+        kindLabel: r.kind_label || void 0,
+        cardNumber: String(r.card_number || ""),
+        tokenHash: String(r.token_hash || ""),
+        rotation: Number(r.rotation || 1),
+        nfcUid: r.nfc_uid || null,
+        nfcFitted: Boolean(r.nfc_fitted),
+        nfcNdefWrittenAt: r.nfc_ndef_written_at || null,
+        status: r.status || "active",
+        validUntil: r.valid_until || null,
+        printBatchId: r.print_batch_id || null,
+        createdAt: String(r.created_at || (/* @__PURE__ */ new Date()).toISOString()),
+        activatedAt: r.activated_at || null,
+        revokedAt: r.revoked_at || null
+      };
+      cardStore.set(card.id, card);
+      if (card.tokenHash) cardTokenIndex.set(card.tokenHash, card.id);
+    }
+    return rows.length;
+  } catch (err) {
+    console.warn("[cardEngine] supabase card hydration failed:", err);
+    return 0;
+  }
 }
 function issueOrGetServerCard(params) {
   const tpl = getCardTemplateByKey(params.templateKey);
@@ -7299,6 +7853,7 @@ function issueOrGetServerCard(params) {
   if (idemKey) {
     idempotencyCardIndex.set(idemKey, card.id);
   }
+  void persistCardToSupabase(card);
   appendServerCardEvent(card.id, card.tenantId, "issued", params.actorId, {
     templateKey: card.templateKey,
     rotation: card.rotation,
@@ -7314,11 +7869,15 @@ function issueOrGetServerCard(params) {
 function getServerCardById(cardId) {
   return cardStore.get(cardId) || null;
 }
-function syncServerCardRecord(record) {
+function syncServerCardRecord(record, rewardsSnapshot) {
   cardStore.set(record.id, record);
   if (record.tokenHash) {
     cardTokenIndex.set(record.tokenHash, record.id);
   }
+  if (rewardsSnapshot) {
+    setServerCardRewardSnapshot(record.id, rewardsSnapshot);
+  }
+  void persistCardToSupabase(record);
   return record;
 }
 function updateServerCard(cardId, patch) {
@@ -7352,6 +7911,7 @@ function updateServerCard(cardId, patch) {
     baseUppercase: patch.baseUppercase !== void 0 ? patch.baseUppercase : existing.baseUppercase
   };
   cardStore.set(updated.id, updated);
+  void persistCardToSupabase(updated);
   return updated;
 }
 function revokeServerCard(cardId, reason, actorId) {
@@ -7364,6 +7924,7 @@ function revokeServerCard(cardId, reason, actorId) {
     revokedAt: nowIso
   };
   cardStore.set(updated.id, updated);
+  void persistCardToSupabase(updated);
   appendServerCardEvent(updated.id, updated.tenantId, "revoked", actorId, {
     reason: reason || "manual_revoke"
   });
@@ -7390,6 +7951,7 @@ function reissueServerCard(cardId, actorId, origin) {
   };
   cardStore.set(updated.id, updated);
   cardTokenIndex.set(updated.tokenHash, updated.id);
+  void persistCardToSupabase(updated);
   appendServerCardEvent(updated.id, updated.tenantId, "reissued", actorId, {
     rotation: nextRotation
   });
@@ -7501,7 +8063,48 @@ function renderCardFragmentOnServer(params) {
   });
   return result.html;
 }
-function renderPublicCardTokenLandingHtml(token, origin) {
+async function resolvePublicCardRewardSnapshot(token) {
+  const tokenHash = hashCardPlainToken(token);
+  const cardId = cardTokenIndex.get(tokenHash);
+  const cached = cardId ? cardPublicRewardsStore.get(cardId) || null : null;
+  const card = cardId ? cardStore.get(cardId) : null;
+  if (!card) return cached;
+  const admin = getCardAdminSupabase();
+  if (!admin || !UUID_RE2.test(card.businessId)) return cached;
+  try {
+    const [{ data: policyRow }, { data: linkRow }] = await Promise.all([
+      admin.from("reward_policies").select("qr_public_visibility, rewards_enabled").eq("business_id", card.businessId).is("deleted_at", null).maybeSingle(),
+      admin.from("crm_party_links").select("party_id").eq("business_id", card.businessId).eq("entity_id", card.clientId).is("deleted_at", null).maybeSingle()
+    ]);
+    const partyId = linkRow?.party_id ? String(linkRow.party_id) : null;
+    if (!partyId) {
+      return {
+        ...cached,
+        qrPublicVisibility: policyRow?.qr_public_visibility || cached?.qrPublicVisibility || "hidden"
+      };
+    }
+    const [{ data: partyRow }, { data: walletRow }, { count: vouchersCount }] = await Promise.all([
+      admin.from("crm_parties").select("phone_norm, phone_raw").eq("id", partyId).maybeSingle(),
+      admin.from("reward_wallets").select("points_balance, stamps_count, reward_credit_centimes, tier_id").eq("party_id", partyId).is("deleted_at", null).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+      admin.from("reward_vouchers").select("id", { count: "exact", head: true }).eq("party_id", partyId).eq("status", "active").is("deleted_at", null)
+    ]);
+    const phoneDigits = String(partyRow?.phone_norm || partyRow?.phone_raw || "").replace(/\D/g, "");
+    return {
+      qrPublicVisibility: policyRow?.rewards_enabled === false ? "hidden" : policyRow?.qr_public_visibility || cached?.qrPublicVisibility || "hidden",
+      pointsBalance: Number(walletRow?.points_balance ?? cached?.pointsBalance ?? 0),
+      stampsCount: Number(walletRow?.stamps_count ?? cached?.stampsCount ?? 0),
+      rewardCreditDzd: Math.round(Number(walletRow?.reward_credit_centimes ?? 0) / 100),
+      tierName: cached?.tierName || null,
+      activeVouchersCount: typeof vouchersCount === "number" ? vouchersCount : cached?.activeVouchersCount ?? 0,
+      expiringSoonText: cached?.expiringSoonText || null,
+      phoneLast4: phoneDigits.length >= 4 ? phoneDigits.slice(-4) : cached?.phoneLast4 || null
+    };
+  } catch (err) {
+    void err;
+    return cached;
+  }
+}
+function renderPublicCardTokenLandingHtml(token, origin, options) {
   const tokenHash = hashCardPlainToken(token);
   const cardId = cardTokenIndex.get(tokenHash);
   const card = cardId ? cardStore.get(cardId) : null;
@@ -7519,6 +8122,51 @@ function renderPublicCardTokenLandingHtml(token, origin) {
   const staffDeepLink = `${(origin || "").replace(/\/+$/, "")}/?verify=${encodeURIComponent(
     `/c/${token}`
   )}`;
+  const snap = options?.rewardSnapshot ?? cardPublicRewardsStore.get(card.id) ?? null;
+  const visibility = snap?.qrPublicVisibility || "hidden";
+  const inputLast4 = (options?.phoneLast4Input || "").replace(/\D/g, "").slice(-4);
+  const storedLast4 = (snap?.phoneLast4 || "").replace(/\D/g, "").slice(-4);
+  const isUnlockedByPhone = visibility === "phone_last4_unlock" && inputLast4.length === 4 && storedLast4.length === 4 && inputLast4 === storedLast4;
+  let rewardsBlockHtml = "";
+  if (snap && effectiveStatus === "active" && visibility === "points_stamps_only") {
+    rewardsBlockHtml = `<section style="border:1px solid #E7DFD7;border-radius:12px;padding:12px;margin-bottom:16px;background:#FBF8F5">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#6E665E;margin-bottom:6px">Fid\xE9lit\xE9</div>
+      <div style="display:flex;gap:14px;font-variant-numeric:tabular-nums;font-size:14px;font-weight:600">
+        <span>${Number(snap.pointsBalance || 0)} pts</span>
+        <span>\xB7</span>
+        <span>${Number(snap.stampsCount || 0)} tampons</span>
+        <span>\xB7</span>
+        <span>${Number(snap.activeVouchersCount || 0)} bons</span>
+      </div>
+      ${snap.tierName ? `<div style="font-size:12px;color:#5C564F;margin-top:4px">Niveau : ${esc(snap.tierName)}</div>` : ""}
+    </section>`;
+  } else if (snap && effectiveStatus === "active" && visibility === "phone_last4_unlock") {
+    if (isUnlockedByPhone) {
+      rewardsBlockHtml = `<section style="border:1px solid #166534;border-radius:12px;padding:12px;margin-bottom:16px;background:#F0FDF4">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#166534;margin-bottom:6px">Portefeuille Fid\xE9lit\xE9 D\xE9verrouill\xE9</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;font-variant-numeric:tabular-nums;font-size:14px;font-weight:700;color:#14532D">
+          <span>${Number(snap.pointsBalance || 0)} pts</span>
+          <span>\xB7</span>
+          <span>${Number(snap.stampsCount || 0)} tampons</span>
+          <span>\xB7</span>
+          <span>${Number(snap.rewardCreditDzd || 0).toLocaleString("fr-DZ")} DZD</span>
+          <span>\xB7</span>
+          <span>${Number(snap.activeVouchersCount || 0)} bons</span>
+        </div>
+        ${snap.tierName ? `<div style="font-size:12px;color:#166534;margin-top:4px">Niveau : ${esc(snap.tierName)}</div>` : ""}
+        ${snap.expiringSoonText ? `<div style="font-size:12px;color:#92400E;margin-top:4px">${esc(snap.expiringSoonText)}</div>` : ""}
+      </section>`;
+    } else {
+      rewardsBlockHtml = `<form method="GET" style="border:1px solid #E7DFD7;border-radius:12px;padding:12px;margin-bottom:16px;background:#FBF8F5">
+        <div style="font-size:12px;font-weight:600;color:#1E1B18;margin-bottom:6px">Consulter le solde fid\xE9lit\xE9</div>
+        <div style="display:flex;gap:8px">
+          <input name="unlock" inputmode="numeric" maxlength="4" pattern="\\d{4}" placeholder="4 derniers chiffres t\xE9l." style="flex:1;padding:8px 10px;border:1px solid #D8CFC6;border-radius:8px;font-size:13px" required />
+          <button type="submit" style="padding:8px 12px;border:none;border-radius:8px;background:#1E1B18;color:#fff;font-size:12px;font-weight:600;cursor:pointer">Voir</button>
+        </div>
+        ${inputLast4 ? '<div style="font-size:11px;color:#991B1B;margin-top:6px">Code incorrect.</div>' : ""}
+      </form>`;
+    }
+  }
   return {
     statusCode: effectiveStatus === "active" ? 200 : 410,
     html: `<!doctype html><html lang="fr"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(
@@ -7529,7 +8177,7 @@ function renderPublicCardTokenLandingHtml(token, origin) {
       tpl.nameFr
     )} \xB7 Rotation #${card.rotation}</p><div class="num">N\xB0 Carte : ${esc(
       card.cardNumber.slice(0, 4) + " \u2022\u2022\u2022\u2022 " + card.cardNumber.slice(-4)
-    )}</div><a class="btn" href="${esc(staffDeepLink)}">V\xE9rification terminal Atrium</a></main></body></html>`
+    )}</div>${rewardsBlockHtml}<a class="btn" href="${esc(staffDeepLink)}">V\xE9rification terminal Atrium</a></main></body></html>`
   };
 }
 function listAllServerCardTemplates() {
@@ -7551,7 +8199,7 @@ function getSupabaseAuthVerifier() {
   const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "").trim();
   const key = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "").trim();
   if (!url || !key || !url.startsWith("http")) return null;
-  return createClient2(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient4(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 function isSafeHttpsUrl(rawUrl) {
   try {
@@ -8090,7 +8738,7 @@ async function createApp() {
     const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
     if (supabaseUrl2 && serviceRoleKey && staffId) {
       try {
-        const adminClient = createClient2(supabaseUrl2, serviceRoleKey, {
+        const adminClient = createClient4(supabaseUrl2, serviceRoleKey, {
           auth: { persistSession: false, autoRefreshToken: false }
         });
         const { data: staffRow, error: staffErr } = await adminClient.from("staff").select("id, full_name, role, role_rank, pin_code, status, is_active, account_id, business_id").eq("id", staffId).eq("business_id", businessId).is("deleted_at", null).maybeSingle();
@@ -8252,6 +8900,15 @@ async function createApp() {
     }
     res.json({ ok: true, siteId: saved.id, slug: saved.slug, status: saved.status });
   });
+  app.post("/api/sites/:siteId/vouchers/sync", requireValidUserIfConfigured, (req, res) => {
+    const body = req.body || {};
+    if (!body.businessId || !Array.isArray(body.vouchers)) {
+      res.status(400).json({ ok: false, error: "Missing businessId or vouchers array" });
+      return;
+    }
+    const syncedCount = syncPublicVouchersForBusiness(String(body.businessId), body.vouchers);
+    res.json({ ok: true, siteId: String(req.params.siteId || ""), syncedCount });
+  });
   app.get("/api/sites/:siteId/submissions", requireValidUserIfConfigured, (req, res) => {
     res.json({ ok: true, submissions: listSubmissionsForSite(String(req.params.siteId || "")) });
   });
@@ -8311,6 +8968,28 @@ async function createApp() {
       deduplicated: result.deduplicated,
       submission: result.submission
     });
+  });
+  app.post("/api/public/sites/:slug/validate-voucher", (req, res) => {
+    const slug = String(req.params.slug || "");
+    const ip = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.socket.remoteAddress || "127.0.0.1";
+    const userAgent = String(req.headers["user-agent"] || "");
+    const rl = checkCgnatRateLimit({ ip, userAgent, slug: `${slug}_voucher`, maxRequests: 25 });
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: "Too many requests" });
+      return;
+    }
+    const body = req.body || {};
+    const result = validatePublicSiteVoucher(
+      slug,
+      String(body.code || ""),
+      Number(body.subtotalCentimes || 0)
+    );
+    if (!result.ok) {
+      res.status(400).json(result);
+      return;
+    }
+    res.json(result);
   });
   app.get("/api/public/sites/:slug/track", (req, res) => {
     const slug = String(req.params.slug || "");
@@ -8430,7 +9109,7 @@ async function createApp() {
       res.status(400).json({ ok: false, error: "Invalid card snapshot" });
       return;
     }
-    const saved = syncServerCardRecord(body.card);
+    const saved = syncServerCardRecord(body.card, body.rewardsSummary);
     const { tokenHash: _omitHash, ...safeCard } = saved;
     res.json({ ok: true, card: safeCard });
   });
@@ -8552,10 +9231,15 @@ async function createApp() {
     res.setHeader("Cache-Control", "private, no-store");
     res.json({ ok: true, ...result });
   });
-  app.get("/c/:token", (req, res) => {
+  app.get("/c/:token", async (req, res) => {
     const token = String(req.params.token || "").trim();
     const origin = process.env.PUBLIC_SITE_ORIGIN?.trim() || `${req.protocol}://${req.get("host")}`;
-    const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin);
+    const phoneLast4Input = typeof req.query.unlock === "string" ? req.query.unlock : "";
+    const rewardSnapshot = await resolvePublicCardRewardSnapshot(token);
+    const { statusCode, html } = renderPublicCardTokenLandingHtml(token, origin, {
+      phoneLast4Input,
+      rewardSnapshot
+    });
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     res.status(statusCode).type("html").send(html);
@@ -8589,6 +9273,11 @@ async function createApp() {
       res.sendFile(path.join(distDir, "index.html"));
     });
   }
+  void Promise.all([hydrateServerCardsFromSupabase(), hydratePublicSitesFromSupabase()]).catch(
+    (err) => {
+      console.warn("[Atrium Server] Initial Supabase bridge hydration skipped:", err);
+    }
+  );
   app.listen(PORT, HOST, () => {
     console.log(`[Atrium Server] Listening on http://${HOST}:${PORT} (${IS_PROD ? "prod" : "dev"})`);
   });

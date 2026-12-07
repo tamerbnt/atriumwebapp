@@ -25,6 +25,10 @@ import {
   selectCurrentStaffFromState,
   selectCurrentBranchFromState,
   selectCurrentStylistSchedulesFromState,
+  selectCurrentMembersFromState,
+  selectCurrentCrmPartiesFromState,
+  selectCurrentCrmPartyLinksFromState,
+  selectCurrentRewardWalletsFromState,
   showToast,
 } from '../../../services/store';
 import { Appointment } from '../../../types/index';
@@ -32,10 +36,18 @@ import { AppointmentModal } from '../../modals/AppointmentModal';
 import { StylistScheduleModal } from './StylistScheduleModal';
 import { SalonHammamPanel } from './SalonHammamPanel';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { Button } from '@/atrium/core';
 import { formatMoney, localizeStatus } from '../../../utils/rules';
 import { t, getLocalizedServiceName } from '../../../utils/i18n';
-import { centimesToDzd } from '../../../utils/money';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
+import { computeWalletAvailableBalances } from '../../../utils/rewardsEngine';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
 import {
   buildOnlineBookingLink,
   buildWhatsappBookingUrl,
@@ -56,6 +68,8 @@ import {
   KineticFilterModal,
   KineticFilterSection,
   KineticSlideOverInspector,
+  KineticModalShell,
+  useRetainedModalValue,
   InspectorSection,
   InspectorQuickActions,
   InspectorCard,
@@ -105,6 +119,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
     stylistSchedules,
     branches,
     currentBranch,
+    members,
+    crmParties,
+    crmPartyLinks,
+    rewardWallets,
     language,
     isSyncing,
     networkMode,
@@ -119,6 +137,10 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
       stylistSchedules: selectCurrentStylistSchedulesFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
+      members: selectCurrentMembersFromState(s),
+      crmParties: selectCurrentCrmPartiesFromState(s),
+      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
+      rewardWallets: selectCurrentRewardWalletsFromState(s),
       language: s.language,
       isSyncing: s.isSyncing,
       networkMode: s.networkMode || 'online',
@@ -134,6 +156,8 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
     deleteAppointment,
     batchDeleteAppointments,
     batchUpdateAppointmentStatus,
+    reserveRewardRedemption,
+    ensurePartyForEntity,
     retryCloudSync,
   } = useAtriumActions();
 
@@ -271,12 +295,101 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
     setSelectedDate(new Date().toISOString().split('T')[0]);
   }, []);
 
-  const handleOneClickCheckout = useCallback(
-    (apt: Appointment) => {
-      checkoutAppointment(apt.id, 'Cash');
-    },
-    [checkoutAppointment]
+  const [checkoutModalApt, setCheckoutModalApt] = useState<Appointment | null>(null);
+  const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState<'Cash' | 'Card' | 'MemberBalance'>('Cash');
+  const [checkoutRewardsDraft, setCheckoutRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
   );
+  const retainedCheckoutApt = useRetainedModalValue(checkoutModalApt);
+
+  const resolveAppointmentPartyAndWallet = useCallback(
+    (apt: Appointment) => {
+      const link = apt.clientId
+        ? crmPartyLinks.find((l) => l.entityId === apt.clientId && !l.deletedAt)
+        : undefined;
+      const member = apt.clientId ? members.find((m) => m.id === apt.clientId) : undefined;
+      let party =
+        (link ? crmParties.find((p) => p.id === link.partyId && !p.deletedAt) : null) ||
+        (apt.clientId ? crmParties.find((p) => p.id === apt.clientId && !p.deletedAt) : null) ||
+        null;
+      const phone = apt.clientPhone || member?.phoneNumber;
+      if (!party && phone) {
+        const norm = normalizeAlgerianPhoneForCrm(phone);
+        if (norm.e164) {
+          party = crmParties.find((p) => p.phoneE164 === norm.e164 && !p.deletedAt) || null;
+        }
+      }
+      const wallet = party
+        ? rewardWallets.find((w) => w.partyId === party!.id && !w.deletedAt)
+        : null;
+      const avail = computeWalletAvailableBalances(wallet);
+      const walletDzd = wallet
+        ? centimesToDzd(avail.availableAvoirCentimes)
+        : Math.round((party?.walletBalanceCentimes || 0) / 100);
+      return { party, member, walletDzd };
+    },
+    [crmPartyLinks, crmParties, members, rewardWallets]
+  );
+
+  const handleOneClickCheckout = useCallback((apt: Appointment) => {
+    setCheckoutModalApt(apt);
+    setCheckoutPaymentMethod('Cash');
+    setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+  }, []);
+
+  const handleConfirmAppointmentCheckout = useCallback(() => {
+    if (!checkoutModalApt) return;
+    const { party, member } = resolveAppointmentPartyAndWallet(checkoutModalApt);
+    let targetPartyId = checkoutRewardsDraft.resolvedPartyId || party?.id;
+    let reservedRedemptionId: string | undefined;
+
+    if (checkoutRewardsDraft.totalDiscountDzd > 0 || checkoutRewardsDraft.voucherId) {
+      if (!targetPartyId) {
+        targetPartyId = ensurePartyForEntity({
+          sourceVertical: 'appointment_service',
+          entityType: 'member',
+          entityId: checkoutModalApt.clientId || `salon_cli_${checkoutModalApt.id}`,
+          displayName: checkoutModalApt.clientName,
+          phone: checkoutModalApt.clientPhone || member?.phoneNumber,
+          email: member?.email,
+        }).party.id;
+      }
+      const res = reserveRewardRedemption({
+        partyId: targetPartyId,
+        sourceDocType: 'salon_appointment',
+        sourceDocId: checkoutModalApt.id,
+        avoirCentimes: dzdToCentimes(checkoutRewardsDraft.avoirDzd),
+        creditCentimes: dzdToCentimes(checkoutRewardsDraft.creditDzd),
+        points: checkoutRewardsDraft.pointsSpent,
+        voucherId: checkoutRewardsDraft.voucherId,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'warning',
+          title: isAr ? 'تعذر تطبيق المكافأة' : 'Déduction fidélité refusée',
+          message: res.errorMessage,
+        });
+        return;
+      }
+      reservedRedemptionId = res.redemption.id;
+    }
+
+    checkoutAppointment(checkoutModalApt.id, checkoutPaymentMethod, {
+      partyId: targetPartyId,
+      rewardRedemptionId: reservedRedemptionId,
+    });
+    setCheckoutModalApt(null);
+    setCheckoutRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+  }, [
+    checkoutModalApt,
+    checkoutPaymentMethod,
+    checkoutRewardsDraft,
+    checkoutAppointment,
+    resolveAppointmentPartyAndWallet,
+    ensurePartyForEntity,
+    reserveRewardRedemption,
+    isAr,
+  ]);
 
   const handleOpenAddModal = useCallback(
     (time?: string, staffId?: string) => {
@@ -1302,6 +1415,120 @@ export const AppointmentScheduleView: React.FC = React.memo(() => {
         isOpen={isScheduleModalOpen}
         onClose={() => setIsScheduleModalOpen(false)}
       />
+
+      <KineticModalShell
+        isOpen={Boolean(checkoutModalApt)}
+        onClose={() => setCheckoutModalApt(null)}
+        maxWidthClass="max-w-sm"
+        zIndexClass="z-50"
+        scrimClassName="bg-black/45"
+      >
+        {retainedCheckoutApt &&
+          (() => {
+            const depositAppliedDzd =
+              retainedCheckoutApt.depositStatus === 'held'
+                ? centimesToDzd(retainedCheckoutApt.depositCentimes || 0)
+                : 0;
+            const grossAfterDeposit = Math.max(0, retainedCheckoutApt.price - depositAppliedDzd);
+            const netAfterRewards = Math.max(
+              0,
+              grossAfterDeposit - checkoutRewardsDraft.totalDiscountDzd
+            );
+            const { party, member, walletDzd } =
+              resolveAppointmentPartyAndWallet(retainedCheckoutApt);
+            return (
+              <div
+                data-sq="panel"
+                data-sq-border="solid"
+                className="bg-[var(--atr-pop)] border-0 [--sq-stroke:var(--sq-stroke-pop)] w-full p-6 space-y-4"
+              >
+                <h3 className="t-card font-semibold text-[var(--ink)]">
+                  {isAr ? 'تحصيل الموعد' : isEn ? 'Appointment Checkout' : 'Encaissement Rendez-vous'}
+                </h3>
+                <div
+                  data-sq="card"
+                  data-sq-border="none"
+                  className="bg-[var(--panel)] border-0 p-4 t-cap space-y-2"
+                >
+                  <div className="flex justify-between font-medium text-[var(--ink)] pb-2 border-b border-[var(--atr-divider)]">
+                    <span>{retainedCheckoutApt.clientName}</span>
+                    <span className="text-[var(--muted)]">{retainedCheckoutApt.serviceName}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{isAr ? 'السعر' : 'Prestation'}</span>
+                    <span className="tabular-nums font-semibold">
+                      {formatMoney(retainedCheckoutApt.price)}
+                    </span>
+                  </div>
+                  {depositAppliedDzd > 0 && (
+                    <div className="flex justify-between text-[var(--ok-fg)]">
+                      <span>{isAr ? 'عربون مدفوع' : 'Acompte déduit'}</span>
+                      <span className="tabular-nums">-{formatMoney(depositAppliedDzd)}</span>
+                    </div>
+                  )}
+                  {checkoutRewardsDraft.totalDiscountDzd > 0 && (
+                    <div className="flex justify-between text-[var(--ok-fg)] font-medium">
+                      <span>{isAr ? 'خصم المكافآت' : 'Déduction Fidélité / Avoir'}</span>
+                      <span className="tabular-nums">
+                        -{formatMoney(checkoutRewardsDraft.totalDiscountDzd)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t border-[var(--atr-divider)] font-semibold t-label">
+                    <span>{isAr ? 'الصافي للدفع' : 'Net à encaisser'}</span>
+                    <span className="text-[var(--brand-text)] tabular-nums">
+                      {formatMoney(netAfterRewards)}
+                    </span>
+                  </div>
+                </div>
+
+                <CheckoutRewardsWidget
+                  partyId={party?.id}
+                  phone={retainedCheckoutApt.clientPhone || member?.phoneNumber}
+                  grossPayableDzd={grossAfterDeposit}
+                  value={checkoutRewardsDraft}
+                  onChange={setCheckoutRewardsDraft}
+                  compact
+                />
+
+                <LiveSegmentedControl
+                  size="md"
+                  fullWidth
+                  value={checkoutPaymentMethod}
+                  onChange={(v) =>
+                    setCheckoutPaymentMethod(v as 'Cash' | 'Card' | 'MemberBalance')
+                  }
+                  options={[
+                    { value: 'Cash', label: isAr ? 'نقداً' : 'Espèces' },
+                    { value: 'Card', label: isAr ? 'بطاقة' : 'Carte / CIB' },
+                    ...(party && walletDzd > 0
+                      ? [{ value: 'MemberBalance', label: isAr ? 'رصيد' : 'Avoir' }]
+                      : []),
+                  ]}
+                />
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--atr-divider)]">
+                  <Button
+                    type="button"
+                    tone="soft"
+                    size={40}
+                    onClick={() => setCheckoutModalApt(null)}
+                  >
+                    {isAr ? 'إلغاء' : isEn ? 'Cancel' : 'Annuler'}
+                  </Button>
+                  <Button
+                    type="button"
+                    tone="accent"
+                    size={40}
+                    onClick={handleConfirmAppointmentCheckout}
+                  >
+                    {isAr ? 'تأكيد التحصيل' : isEn ? 'Confirm' : 'Valider'}
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
+      </KineticModalShell>
     </div>
   );
 });

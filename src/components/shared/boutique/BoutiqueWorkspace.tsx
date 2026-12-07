@@ -19,10 +19,13 @@ import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
   selectCurrentBusinessFromState,
+  selectCurrentCrmPartiesFromState,
+  selectCurrentCrmPartyLinksFromState,
   selectCurrentMembersFromState,
   selectCurrentParkedOrdersFromState,
   selectCurrentPosCashSessionsFromState,
   selectCurrentRbacPermissionsFromState,
+  selectCurrentRewardWalletsFromState,
   selectCurrentRewardsPolicyFromState,
   selectCurrentWmsNegativeStockPolicyFromState,
   shallowEqualObjects,
@@ -35,7 +38,18 @@ import type { RefundLineRequest } from '../../../utils/step6Persistence';
 import { registerScanLookupEntries, subscribeScanBus } from '../../../services/scanBus';
 import { extractAutoIdTokenFromInput } from '../../../utils/autoIdEngine';
 import { buildPosLineKey, parseScaleBarcodeOrPlu } from '../../../utils/posDepth';
-import { computeTicketTotalsWithRewards } from '../../../utils/rewardsEngine';
+import {
+  computeTicketTotalsWithRewards,
+  computeWalletAvailableBalances,
+  isRewardsActiveForBusiness,
+} from '../../../utils/rewardsEngine';
+import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
+import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
+import {
+  CheckoutRewardsWidget,
+  EMPTY_CHECKOUT_REWARDS_DRAFT,
+  type CheckoutRewardRedemptionDraft,
+} from '../../common/rewards/CheckoutRewardsWidget';
 import type {
   BusinessCategory,
   ParkedOrder,
@@ -185,6 +199,9 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     activeTradingRole,
     activeEducationRole,
     rbacMatrix,
+    crmParties,
+    crmPartyLinks,
+    rewardWallets,
     rewardsPolicy,
     wmsNegativeStockPolicy,
     language,
@@ -210,6 +227,9 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       activeTradingRole: s.activeTradingRole,
       activeEducationRole: s.activeEducationRole,
       rbacMatrix: selectCurrentRbacPermissionsFromState(s),
+      crmParties: selectCurrentCrmPartiesFromState(s),
+      crmPartyLinks: selectCurrentCrmPartyLinksFromState(s),
+      rewardWallets: selectCurrentRewardWalletsFromState(s),
       rewardsPolicy: selectCurrentRewardsPolicyFromState(s),
       wmsNegativeStockPolicy: selectCurrentWmsNegativeStockPolicyFromState(s),
       language: s.language,
@@ -226,6 +246,8 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     deleteParkedOrder,
     clearPendingShopMember,
     openPosCashSession,
+    reserveRewardRedemption,
+    ensurePartyForEntity,
   } = useAtriumActions();
   const { isSyncing, networkMode, isSyncTimeout, lastSyncedAt, retryCloudSync } =
     useDashboardShellState();
@@ -468,6 +490,9 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<BoutiqueReceiptSnapshot | null>(null);
   const [externalInspectItem, setExternalInspectItem] = useState<BoutiqueCatalogItem | null>(null);
+  const [rewardsDraft, setRewardsDraft] = useState<CheckoutRewardRedemptionDraft>(
+    EMPTY_CHECKOUT_REWARDS_DRAFT
+  );
 
   // PIN verification gate for frontline cashiers
   const [pendingPinAction, setPendingPinAction] = useState<(() => void) | null>(null);
@@ -534,6 +559,34 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     [members]
   );
 
+  useEffect(() => {
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
+  }, [selectedCustomerId]);
+
+  const { resolvedCustomerParty, resolvedCustomerWalletDzd } = useMemo(() => {
+    if (!selectedCustomerId) {
+      return { resolvedCustomerParty: null, resolvedCustomerWalletDzd: 0 };
+    }
+    const member = members.find((m) => m.id === selectedCustomerId);
+    const link = crmPartyLinks.find((l) => l.entityId === selectedCustomerId && !l.deletedAt);
+    let party =
+      (link ? crmParties.find((p) => p.id === link.partyId && !p.deletedAt) : null) ||
+      crmParties.find((p) => p.id === selectedCustomerId && !p.deletedAt) ||
+      null;
+    if (!party && member?.phoneNumber) {
+      const norm = normalizeAlgerianPhoneForCrm(member.phoneNumber);
+      if (norm.e164) {
+        party = crmParties.find((p) => p.phoneE164 === norm.e164 && !p.deletedAt) || null;
+      }
+    }
+    const wallet = party ? rewardWallets.find((w) => w.partyId === party!.id && !w.deletedAt) : null;
+    const avail = computeWalletAvailableBalances(wallet);
+    const walletDzd = wallet
+      ? centimesToDzd(avail.availableAvoirCentimes)
+      : Math.round((party?.walletBalanceCentimes || 0) / 100);
+    return { resolvedCustomerParty: party, resolvedCustomerWalletDzd: walletDzd };
+  }, [selectedCustomerId, members, crmPartyLinks, crmParties, rewardWallets]);
+
   // Quantities per product ID for tile xN badges
   const cartQuantitiesByItemId = useMemo(() => {
     const m = new Map<string, number>();
@@ -549,7 +602,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
   }, [ticketLines, selectedLineKey]);
 
   // Totals Calculation (TVA computed after line and ticket discounts)
-  const { grossSubtotal, allDiscountAmount, taxAmount, totalToPay } = useMemo(() => {
+  const { grossSubtotal, allDiscountAmount, taxAmount, totalToPay, grossBeforeRewards } = useMemo(() => {
     const lineInputs = ticketLines.map((l) => {
       const unitP =
         l.unitPriceOverride ??
@@ -564,10 +617,17 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       };
     });
 
-    const totals = computeTicketTotalsWithRewards({
+    const beforeRewards = computeTicketTotalsWithRewards({
       lines: lineInputs,
       ticketDiscountPct: ticketDiscountPct || 0,
       rewardDiscountDzd: 0,
+      taxDiscountMode: rewardsPolicy.taxDiscountMode,
+    });
+
+    const totals = computeTicketTotalsWithRewards({
+      lines: lineInputs,
+      ticketDiscountPct: ticketDiscountPct || 0,
+      rewardDiscountDzd: rewardsDraft.totalDiscountDzd || 0,
       taxDiscountMode: rewardsPolicy.taxDiscountMode,
     });
 
@@ -576,8 +636,15 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       allDiscountAmount: totals.lineDiscountsDzd + totals.ticketDiscountDzd + totals.rewardDiscountDzd,
       taxAmount: totals.taxAmountDzd,
       totalToPay: totals.totalToPayDzd,
+      grossBeforeRewards: beforeRewards.totalToPayDzd,
     };
-  }, [ticketLines, ticketDiscountPct, defaultTvaRate, rewardsPolicy.taxDiscountMode]);
+  }, [
+    ticketLines,
+    ticketDiscountPct,
+    defaultTvaRate,
+    rewardsDraft.totalDiscountDzd,
+    rewardsPolicy.taxDiscountMode,
+  ]);
 
   // Add item helper
   const appendTicketLine = useCallback(
@@ -709,6 +776,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
     setSelectedLineKey(null);
     setTicketDiscountPct(0);
     setTicketNote('');
+    setRewardsDraft(EMPTY_CHECKOUT_REWARDS_DRAFT);
   }, []);
 
   const handleStepLineQty = useCallback(
@@ -1075,11 +1143,53 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
         };
       });
 
+      let targetPartyId = rewardsDraft.resolvedPartyId || resolvedCustomerParty?.id;
+      let reservedRedemptionId: string | undefined;
+
+      if (rewardsDraft.totalDiscountDzd > 0 || rewardsDraft.voucherId) {
+        if (!targetPartyId && cust) {
+          targetPartyId = ensurePartyForEntity({
+            sourceVertical: (category as BusinessCategory) || 'pos_inventory',
+            entityType: 'member',
+            entityId: cust.id,
+            displayName: cust.name,
+            phone: cust.phone,
+          }).party.id;
+        }
+        if (targetPartyId) {
+          const res = reserveRewardRedemption({
+            partyId: targetPartyId,
+            sourceDocType: 'pos_sale',
+            sourceDocId: `boutique_${Date.now()}`,
+            avoirCentimes: dzdToCentimes(rewardsDraft.avoirDzd),
+            creditCentimes: dzdToCentimes(rewardsDraft.creditDzd),
+            points: rewardsDraft.pointsSpent,
+            voucherId: rewardsDraft.voucherId,
+          });
+          if (!res.ok) {
+            showToast({
+              type: 'warning',
+              title: language === 'ar' ? 'تعذر خصم المكافأة' : 'Déduction fidélité refusée',
+              message: res.errorMessage,
+            });
+            return;
+          }
+          reservedRedemptionId = res.redemption.id;
+        }
+      }
+
       const sale = processSale(
         saleItems,
         paymentMode,
         selectedCustomerId || undefined,
-        ticketNote || undefined,
+        [
+          ticketNote?.trim(),
+          rewardsDraft.totalDiscountDzd > 0
+            ? `Rewards/Avoir: -${rewardsDraft.totalDiscountDzd} DA${rewardsDraft.voucherCode ? ` (${rewardsDraft.voucherCode})` : ''}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined,
         {
           subtotal: grossSubtotal,
           discount: allDiscountAmount,
@@ -1094,6 +1204,8 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
           orderChannel,
           tableId,
           tableLabel,
+          partyId: targetPartyId,
+          rewardRedemptionId: reservedRedemptionId,
         }
       );
 
@@ -1130,6 +1242,12 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
       buildSnapshotFromDraft,
       clearTicket,
       onSaleCompleted,
+      rewardsDraft,
+      resolvedCustomerParty?.id,
+      category,
+      ensurePartyForEntity,
+      reserveRewardRedemption,
+      language,
     ]
   );
 
@@ -1285,6 +1403,21 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                   totalToPay={totalToPay}
                   ticketNote={ticketNote}
                   extraTicketHeaderSlot={extraTicketHeaderSlot}
+                  rewardsSlot={
+                    ticketLines.length > 0 &&
+                    perms.canSettleCash &&
+                    (Boolean(resolvedCustomerParty?.id) ||
+                      isRewardsActiveForBusiness(category as BusinessCategory, rewardsPolicy)) ? (
+                      <CheckoutRewardsWidget
+                        partyId={resolvedCustomerParty?.id}
+                        phone={customerOptions.find((c) => c.id === selectedCustomerId)?.phone}
+                        grossPayableDzd={grossBeforeRewards}
+                        value={rewardsDraft}
+                        onChange={setRewardsDraft}
+                        compact
+                      />
+                    ) : undefined
+                  }
                   strings={strings}
                 />
 
@@ -1327,6 +1460,7 @@ export const BoutiqueWorkspace: React.FC<BoutiqueWorkspaceProps> = ({
                     onChangePaymentMode={setPaymentMode}
                     supportExtendedMethods={supportExtendedMethods}
                     hasBoundCustomer={Boolean(selectedCustomerId)}
+                    customerWalletDzd={resolvedCustomerWalletDzd}
                     onOpenSplitModal={
                       onOpenSplitModal
                         ? () =>

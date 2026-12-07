@@ -3211,6 +3211,8 @@ export interface ChifaClaimRecord {
   isTransmitted?: boolean;
   status?: 'Pending' | 'Submitted' | 'Reimbursed' | 'Rejected' | string;
   batchNumber?: string;
+  branchId?: string;
+  facilityId?: string;
   version?: number;
 }
 
@@ -5595,6 +5597,7 @@ export interface SiteMaterialStockRecord {
   branchId: string;
   staffId: string;
   projectId: string;
+  crmPartyId?: string;
   name: string;
   unit: string;
   stockQuantity: number;
@@ -9191,6 +9194,7 @@ export interface BusinessSiteRecord {
   draftContent: SiteDraftContent;
   draftUpdatedAt: string;
   publishedAt?: string | null;
+  planFlags?: { allowCustomDomain?: boolean; maxShowcaseItems?: number } & Record<string, unknown>;
   settings: SiteSettingsRecord;
   catalogItems: SiteCatalogItem[];
   showcaseItems: SiteShowcaseItem[];
@@ -9203,6 +9207,7 @@ export interface BusinessSiteRecord {
     callClicks: number;
     utmSources: Record<string, number>;
   };
+  createdAt?: string;
   updatedAt: string;
 }
 

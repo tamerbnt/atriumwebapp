@@ -197,6 +197,7 @@ export interface TicketPanelProps {
   totalToPay: number;
   ticketNote?: string;
   extraTicketHeaderSlot?: React.ReactNode;
+  rewardsSlot?: React.ReactNode;
   strings: BoutiqueStrings;
 }
 
@@ -220,6 +221,7 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
     totalToPay,
     ticketNote,
     extraTicketHeaderSlot,
+    rewardsSlot,
     strings,
   }) => {
     const [customerModalOpen, setCustomerModalOpen] = useState(false);
@@ -356,6 +358,10 @@ export const TicketPanel: React.FC<TicketPanelProps> = React.memo(
             ))
           )}
         </div>
+
+        {rewardsSlot && (
+          <div className="shrink-0 px-3 pb-2">{rewardsSlot}</div>
+        )}
 
         {/* Summary Footer */}
         <div className="shrink-0 px-4 pt-3 pb-4 border-t border-[var(--atr-line)] flex flex-col gap-1.5">

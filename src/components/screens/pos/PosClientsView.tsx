@@ -64,6 +64,7 @@ export const PosClientsView: React.FC = () => {
     pinVerified: boolean
   ) => {
     const ensured = ensurePartyForEntity({
+      sourceVertical: 'pos_inventory',
       entityType: 'member',
       entityId: client.id,
       displayName: client.fullName,
