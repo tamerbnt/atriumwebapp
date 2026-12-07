@@ -1,0 +1,296 @@
+{
+  "generatedAt": "2026-12-07T21:40:18.172Z",
+  "fileCount": 1,
+  "summary": {
+    "interactive": 0,
+    "containersAndData": 41,
+    "handlers": 1,
+    "tableHeaders": 0,
+    "optionArrays": 0,
+    "tCalls": 0,
+    "uniqueTKeys": 0,
+    "missingLocaleKeys": 0,
+    "hardcodedStrings": 0
+  },
+  "files": [
+    {
+      "file": "src/components/screens/home/CoreBusinessHomeViews.tsx",
+      "lines": 1823,
+      "counts": {
+        "interactive": 0,
+        "containersAndData": 41,
+        "handlers": 1,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 0
+      },
+      "interactive": [],
+      "containers": [
+        {
+          "tag": "HomeShell",
+          "line": 963,
+          "title": "{roleConfig.primaryCards.map((card, idx) => ( <HomePreviewCard key={card.id} config={{ ....}",
+          "handlers": [
+            "onNavigateDashboard=roleConfig.dashboardTarget ? () => { setScreenAction('pm_dir_dashboard'); setActivePmSubScreenAction('dashboard'); } : undefined"
+          ]
+        },
+        {
+          "tag": "HomeHeroRow",
+          "line": 977,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeAnchorCard",
+          "line": 980,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 991,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeOperationalRow",
+          "line": 995,
+          "title": "l3(language, 'Espaces Opérationnels', 'Agency Spaces', 'أقسام الوكالة')",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 997,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeLiveHistoryPod",
+          "line": 1007,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeSetupPod",
+          "line": 1009,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeShell",
+          "line": 1113,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeHeroRow",
+          "line": 1119,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeAnchorCard",
+          "line": 1122,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1169,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeOperationalRow",
+          "line": 1187,
+          "title": "l3(language, 'Espaces & Locations', 'Venue Spaces', 'مساحات التأجير')",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1188,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1204,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1220,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1236,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeLiveHistoryPod",
+          "line": 1253,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeSetupPod",
+          "line": 1255,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeShell",
+          "line": 1392,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeHeroRow",
+          "line": 1398,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeAnchorCard",
+          "line": 1401,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1465,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeOperationalRow",
+          "line": 1489,
+          "title": "l3(language, 'Espaces Studio Solo', 'Studio Spaces', 'أقسام المكتب')",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1490,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1506,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1522,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1538,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeLiveHistoryPod",
+          "line": 1555,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeSetupPod",
+          "line": 1557,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeShell",
+          "line": 1678,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeHeroRow",
+          "line": 1684,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeAnchorCard",
+          "line": 1687,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1733,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeOperationalRow",
+          "line": 1751,
+          "title": "l3(language, 'Cycle Commercial B2B', 'Commercial Modules', 'أقسام التجارة والجملة')",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1752,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1768,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1784,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomePreviewCard",
+          "line": 1800,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeLiveHistoryPod",
+          "line": 1817,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "HomeSetupPod",
+          "line": 1819,
+          "title": "",
+          "handlers": []
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "HomeShell",
+          "line": 967,
+          "attr": "onNavigateDashboard",
+          "expr": "roleConfig.dashboardTarget ? () => { setScreenAction('pm_dir_dashboard'); setActivePmSubScreenAction('dashboard'); } : undefined"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": []
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "csvPath": "inventory/elements.csv",
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/g0_staff.json",
+      "defaultFileMeta": { "prefix": "G0-STF", "category": "shared", "role": "staff_manager|owner", "screen": "staff", "region": "staff" },
+      "files": {
+        "src/components/common/staff/StaffActionToolbar.tsx": { "prefix": "G0-STF", "category": "shared", "role": "staff_manager|owner", "screen": "staff", "region": "toolbar" },
+        "src/components/common/staff/StaffAttendanceSubView.tsx": { "prefix": "G0-STF", "category": "shared", "role": "membership_owner|manager", "screen": "staff", "region": "attendance_subview" },
+        "src/components/common/staff/StaffPayrollSubView.tsx": { "prefix": "G0-STF", "category": "shared", "role": "membership_owner|manager", "screen": "staff", "region": "payroll_subview" },
+        "src/components/common/staff/StaffHistorySubView.tsx": { "prefix": "G0-STF", "category": "shared", "role": "membership_owner|manager", "screen": "staff", "region": "history_subview" },
+        "src/components/common/StaffInspectorDrawer.tsx": { "prefix": "G0-STF", "category": "shared", "role": "staff_manager|owner", "screen": "staff", "region": "inspector_drawer" },
+        "src/components/common/staff/QuickPointageModal.tsx": { "prefix": "G0-STF", "category": "shared", "role": "all_staff_access", "screen": "staff", "region": "quick_pointage_modal" },
+        "src/components/common/staff/SalaryAdvanceModal.tsx": { "prefix": "G0-STF", "category": "shared", "role": "membership_owner|manager", "screen": "staff", "region": "salary_advance_modal" },
+        "src/components/common/staff/PayslipPrintModal.tsx": { "prefix": "G0-STF", "category": "shared", "role": "membership_owner|manager", "screen": "staff", "region": "payslip_print_modal" },
+        "src/components/modals/StaffModal.tsx": { "prefix": "G0-STF", "category": "shared", "role": "staff_manager|owner", "screen": "staff", "region": "staff_modal" }
+      }
+    }
+  ]
+}

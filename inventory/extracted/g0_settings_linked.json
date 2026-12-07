@@ -1,0 +1,4641 @@
+{
+  "generatedAt": "2026-12-07T21:33:25.973Z",
+  "fileCount": 10,
+  "summary": {
+    "interactive": 249,
+    "containersAndData": 62,
+    "handlers": 171,
+    "tableHeaders": 40,
+    "optionArrays": 4,
+    "tCalls": 173,
+    "uniqueTKeys": 141,
+    "missingLocaleKeys": 0,
+    "hardcodedStrings": 132
+  },
+  "files": [
+    {
+      "file": "src/components/modals/AuditLogViewerModal.tsx",
+      "lines": 333,
+      "counts": {
+        "interactive": 6,
+        "containersAndData": 1,
+        "handlers": 7,
+        "tableHeaders": 0,
+        "optionArrays": 1,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 0
+      },
+      "interactive": [
+        {
+          "tag": "LabelInput",
+          "line": 113,
+          "label": "isAr ? 'الجدول' : isFr ? 'Table' : 'Table'",
+          "handlers": [
+            "onChange=setTableFilter"
+          ]
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 123,
+          "label": "isAr ? 'العملية' : isFr ? 'Action' : 'Action'",
+          "handlers": [
+            "onChange=setActionFilter"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 134,
+          "type": "button",
+          "label": "{isAr ? 'تحديث' : isFr ? 'Actualiser' : 'Refresh'}",
+          "handlers": [
+            "onClick=() => loadPage(false)"
+          ],
+          "disabled": "isLoading"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 170,
+          "type": "button",
+          "label": "{isAr ? 'إعادة المحاولة' : isFr ? 'Réessayer' : 'Retry'}",
+          "handlers": [
+            "onClick=() => loadPage(logs.length > 0)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 232,
+          "type": "button",
+          "label": "{isExpanded ? ( <ChevronDown size={16} strokeWidth={1.5} className=\"text-[var(--atr-ink-...} {entry.tableName} · {entry.action} {entry.recordId && ( <> <span aria-hidden=\"true\" className=\"text-[var(--",
+          "handlers": [
+            "onClick=() => setExpandedId(isExpanded ? null : entry.id)"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 308,
+          "type": "button",
+          "label": "{isLoadingMore ? isAr ? 'جاري التحميل...' : isFr ? 'Chargement...' : 'Loading...' : isAr...}",
+          "handlers": [
+            "onClick=() => loadPage(true)"
+          ],
+          "disabled": "isLoadingMore"
+        }
+      ],
+      "containers": [
+        {
+          "tag": "Modal",
+          "line": 109,
+          "title": "title",
+          "handlers": [
+            "onClose=onClose"
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "Modal",
+          "line": 109,
+          "attr": "onClose",
+          "expr": "onClose"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 116,
+          "attr": "onChange",
+          "expr": "setTableFilter"
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 126,
+          "attr": "onChange",
+          "expr": "setActionFilter"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 139,
+          "attr": "onClick",
+          "expr": "() => loadPage(false)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 174,
+          "attr": "onClick",
+          "expr": "() => loadPage(logs.length > 0)"
+        },
+        {
+          "tag": "button",
+          "line": 234,
+          "attr": "onClick",
+          "expr": "() => setExpandedId(isExpanded ? null : entry.id)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 313,
+          "attr": "onClick",
+          "expr": "() => loadPage(true)"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [
+        {
+          "prop": "options",
+          "line": 127,
+          "expr": "ACTION_OPTIONS.map((act) => ({ value: act, label: act === 'ALL' ? (isAr ? 'الكل' : isFr ? 'Tout' : 'All') : act, }))"
+        }
+      ],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": []
+    },
+    {
+      "file": "src/components/common/reminders/ReminderEngineWorkspace.tsx",
+      "lines": 670,
+      "counts": {
+        "interactive": 20,
+        "containersAndData": 15,
+        "handlers": 18,
+        "tableHeaders": 11,
+        "optionArrays": 0,
+        "tCalls": 6,
+        "uniqueTKeys": 5,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 0
+      },
+      "interactive": [
+        {
+          "tag": "AtriumButton",
+          "line": 256,
+          "type": "button",
+          "label": "{t('phase2_reminder_run_scan', language)}",
+          "handlers": [
+            "onClick=() => runReminderEngineScan()"
+          ],
+          "testId": "reminder-run-scan-btn"
+        },
+        {
+          "tag": "Button",
+          "line": 266,
+          "type": "button",
+          "label": "{t('phase2_reminder_flush_deferred', language)} ( {deferredCount} )",
+          "handlers": [
+            "onClick=() => flushDeferredReminders()"
+          ],
+          "testId": "reminder-flush-deferred-btn"
+        },
+        {
+          "tag": "Button",
+          "line": 279,
+          "type": "button",
+          "label": "{L('Reset', 'Réinitialiser', 'إعادة ضبط')}",
+          "handlers": [
+            "onClick=() => resetReminderSeedForBusiness()"
+          ],
+          "testId": "reminder-reset-rules-btn"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 293,
+          "label": "t('phase2_reminder_quiet_hours', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 308,
+          "label": "t('phase2_reminder_quiet_hours', language)",
+          "handlers": [
+            "onCheckedChange=(v) => { setQhEnabled(v); saveReminderQuietHours({ enabled: v, startTime: qhStart, endTime: qhEnd, timezone: quietHours.timezone || 'Africa/Algiers', allowInAppDuringQuiet: qhAl..."
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 333,
+          "type": "time",
+          "label": "L('Quiet hours start time', 'Début heures calmes', 'بداية ساعات الهدوء')",
+          "handlers": [
+            "onChange=(e) => setQhStart(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 346,
+          "type": "time",
+          "label": "L('Quiet hours end time', 'Fin heures calmes', 'نهاية ساعات الهدوء')",
+          "handlers": [
+            "onChange=(e) => setQhEnd(e.target.value)"
+          ]
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 359,
+          "label": "L('Allow in-app during quiet hours', 'Autoriser in-app pendant heures calmes', 'السماح بالإشعارات الداخلية')",
+          "handlers": [
+            "onCheckedChange=(v) => setQhAllowInApp(v)"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 370,
+          "type": "button",
+          "label": "{L('Save', 'Enregistrer', 'حفظ')}",
+          "handlers": [
+            "onClick=() => saveReminderQuietHours({ enabled: qhEnabled, startTime: qhStart, endTime: qhEnd, timezone: quietHours.timezone || 'Africa/Algiers', allowInAppDuringQuiet: qhAllowInApp, })"
+          ],
+          "testId": "reminder-save-quiet-hours-btn"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 392,
+          "label": "t('phase2_reminder_rules_title', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 452,
+          "label": "`${eventLabel} enabled`",
+          "handlers": [
+            "onCheckedChange=(v) => toggleReminderRule(rule.eventType, v)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 460,
+          "type": "number",
+          "label": "`${eventLabel} lead days`",
+          "handlers": [
+            "onChange=(e) => { const val = Math.max(0, Math.min(90, Number(e.target.value) || 0)); upsertReminderRule({ eventType: rule.eventType, leadDays: val }); }"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 478,
+          "type": "button",
+          "label": "{ch.label}",
+          "handlers": [
+            "onClick=() => handleToggleChannel(rule.eventType, rule.channels, ch.id)"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 498,
+          "label": "`${eventLabel} template`",
+          "handlers": [
+            "onChange=(e) => upsertReminderRule({ eventType: rule.eventType, templateId: e.target.value || '', })"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 509,
+          "label": "{L('Auto / Default', 'Auto / Défaut', 'تلقائي')}",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 511,
+          "label": "{tpl.code} · {tpl.channel}",
+          "handlers": []
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 519,
+          "label": "`${eventLabel} quiet hours`",
+          "handlers": [
+            "onCheckedChange=(v) => upsertReminderRule({ eventType: rule.eventType, respectQuietHours: v })"
+          ]
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 537,
+          "label": "L('Delivery Log & Idempotency Audit', 'Journal de livraison', 'سجل إرسال التذكيرات')",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 569,
+          "type": "button",
+          "label": "{tab.label} ( {tab.count} )",
+          "handlers": [
+            "onClick=() => setStatusFilter(tab.id)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 590,
+          "type": "text",
+          "label": "L('Search delivery log', 'Rechercher dans le journal', 'بحث في سجل التذكيرات')",
+          "handlers": [
+            "onChange=(e) => setLogSearch(e.target.value)"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "table",
+          "line": 409,
+          "title": "{L('Trigger Event', 'Événement déclencheur', 'الحدث')} {L('Active', 'Actif', 'مفعّل')} {L('Lead (days)', 'Préavis (j)', 'المهلة (أيام)')} {L('Channels', 'Canaux', 'القنوات')} {L('CRM Template', 'Modèl",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 410,
+          "title": "{L('Trigger Event', 'Événement déclencheur', 'الحدث')} {L('Active', 'Actif', 'مفعّل')} {L('Lead (days)', 'Préavis (j)', 'المهلة (أيام)')} {L('Channels', 'Canaux', 'القنوات')} {L('CRM Template', 'Modèl",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 412,
+          "title": "{L('Trigger Event', 'Événement déclencheur', 'الحدث')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 415,
+          "title": "{L('Active', 'Actif', 'مفعّل')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 418,
+          "title": "{L('Lead (days)', 'Préavis (j)', 'المهلة (أيام)')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 421,
+          "title": "{L('Channels', 'Canaux', 'القنوات')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 424,
+          "title": "{L('CRM Template', 'Modèle CRM', 'القالب')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 427,
+          "title": "{L('Quiet Respect', 'Heures calmes', 'احترام الهدوء')}",
+          "handlers": []
+        },
+        {
+          "tag": "table",
+          "line": 614,
+          "title": "{L('Reminder', 'Rappel', 'التذكير')} {L('Channel', 'Canal', 'القناة')} {L('Status', 'Statut', 'الحالة')} {L('Idempotency Key', 'Clé d’idempotence', 'مفتاح عدم التكرار')} {L('Time', 'Horodatage', 'التو",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 615,
+          "title": "{L('Reminder', 'Rappel', 'التذكير')} {L('Channel', 'Canal', 'القناة')} {L('Status', 'Statut', 'الحالة')} {L('Idempotency Key', 'Clé d’idempotence', 'مفتاح عدم التكرار')} {L('Time', 'Horodatage', 'التو",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 617,
+          "title": "{L('Reminder', 'Rappel', 'التذكير')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 620,
+          "title": "{L('Channel', 'Canal', 'القناة')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 623,
+          "title": "{L('Status', 'Statut', 'الحالة')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 626,
+          "title": "{L('Idempotency Key', 'Clé d’idempotence', 'مفتاح عدم التكرار')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 629,
+          "title": "{L('Time', 'Horodatage', 'التوقيت')}",
+          "handlers": []
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "AtriumButton",
+          "line": 260,
+          "attr": "onClick",
+          "expr": "() => runReminderEngineScan()"
+        },
+        {
+          "tag": "Button",
+          "line": 271,
+          "attr": "onClick",
+          "expr": "() => flushDeferredReminders()"
+        },
+        {
+          "tag": "Button",
+          "line": 284,
+          "attr": "onClick",
+          "expr": "() => resetReminderSeedForBusiness()"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 324,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 311,
+          "attr": "onCheckedChange",
+          "expr": "(v) => { setQhEnabled(v); saveReminderQuietHours({ enabled: v, startTime: qhStart, endTime: qhEnd, timezone: quietHours.timezone || 'Africa/Algiers', allowInAppDuringQuiet: qhAl..."
+        },
+        {
+          "tag": "input",
+          "line": 337,
+          "attr": "onChange",
+          "expr": "(e) => setQhStart(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 350,
+          "attr": "onChange",
+          "expr": "(e) => setQhEnd(e.target.value)"
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 362,
+          "attr": "onCheckedChange",
+          "expr": "(v) => setQhAllowInApp(v)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 375,
+          "attr": "onClick",
+          "expr": "() => saveReminderQuietHours({ enabled: qhEnabled, startTime: qhStart, endTime: qhEnd, timezone: quietHours.timezone || 'Africa/Algiers', allowInAppDuringQuiet: qhAllowInApp, })"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 404,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 455,
+          "attr": "onCheckedChange",
+          "expr": "(v) => toggleReminderRule(rule.eventType, v)"
+        },
+        {
+          "tag": "input",
+          "line": 466,
+          "attr": "onChange",
+          "expr": "(e) => { const val = Math.max(0, Math.min(90, Number(e.target.value) || 0)); upsertReminderRule({ eventType: rule.eventType, leadDays: val }); }"
+        },
+        {
+          "tag": "button",
+          "line": 482,
+          "attr": "onClick",
+          "expr": "() => handleToggleChannel(rule.eventType, rule.channels, ch.id)"
+        },
+        {
+          "tag": "select",
+          "line": 501,
+          "attr": "onChange",
+          "expr": "(e) => upsertReminderRule({ eventType: rule.eventType, templateId: e.target.value || '', })"
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 522,
+          "attr": "onCheckedChange",
+          "expr": "(v) => upsertReminderRule({ eventType: rule.eventType, respectQuietHours: v })"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 545,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "button",
+          "line": 572,
+          "attr": "onClick",
+          "expr": "() => setStatusFilter(tab.id)"
+        },
+        {
+          "tag": "input",
+          "line": 593,
+          "attr": "onChange",
+          "expr": "(e) => setLogSearch(e.target.value)"
+        }
+      ],
+      "tableHeaders": [
+        {
+          "line": 412,
+          "text": "{L('Trigger Event', 'Événement déclencheur', 'الحدث')}"
+        },
+        {
+          "line": 415,
+          "text": "{L('Active', 'Actif', 'مفعّل')}"
+        },
+        {
+          "line": 418,
+          "text": "{L('Lead (days)', 'Préavis (j)', 'المهلة (أيام)')}"
+        },
+        {
+          "line": 421,
+          "text": "{L('Channels', 'Canaux', 'القنوات')}"
+        },
+        {
+          "line": 424,
+          "text": "{L('CRM Template', 'Modèle CRM', 'القالب')}"
+        },
+        {
+          "line": 427,
+          "text": "{L('Quiet Respect', 'Heures calmes', 'احترام الهدوء')}"
+        },
+        {
+          "line": 617,
+          "text": "{L('Reminder', 'Rappel', 'التذكير')}"
+        },
+        {
+          "line": 620,
+          "text": "{L('Channel', 'Canal', 'القناة')}"
+        },
+        {
+          "line": 623,
+          "text": "{L('Status', 'Statut', 'الحالة')}"
+        },
+        {
+          "line": 626,
+          "text": "{L('Idempotency Key', 'Clé d’idempotence', 'مفتاح عدم التكرار')}"
+        },
+        {
+          "line": 629,
+          "text": "{L('Time', 'Horodatage', 'التوقيت')}"
+        }
+      ],
+      "optionArrays": [],
+      "uniqueTKeys": [
+        "phase2_reminder_title",
+        "phase2_reminder_run_scan",
+        "phase2_reminder_flush_deferred",
+        "phase2_reminder_quiet_hours",
+        "phase2_reminder_rules_title"
+      ],
+      "missingKeys": [],
+      "hardcodedStrings": []
+    },
+    {
+      "file": "src/components/common/import/DataImportWorkspace.tsx",
+      "lines": 941,
+      "counts": {
+        "interactive": 45,
+        "containersAndData": 10,
+        "handlers": 24,
+        "tableHeaders": 6,
+        "optionArrays": 0,
+        "tCalls": 20,
+        "uniqueTKeys": 17,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 13
+      },
+      "interactive": [
+        {
+          "tag": "Button",
+          "line": 338,
+          "type": "button",
+          "label": "{t('phase2_import_download_sample', language)}",
+          "handlers": [
+            "onClick=() => { const csv = buildSampleCsvForEntity(entityType); triggerCsvDownload(`atrium_template_${entityType}.csv`, csv); }"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 350,
+          "type": "button",
+          "label": "{t('phase2_import_load_sample', language)}",
+          "handlers": [
+            "onClick=handleLoadSampleData"
+          ]
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 363,
+          "label": "t('phase2_import_step_1', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 383,
+          "label": "{ENTITY_ORDER.map((et) => ( <option key={et} value={et} className=\"bg-[var(--card)] text...}",
+          "handlers": [
+            "onChange=(e) => handleEntityChange(e.target.value as ImportEntityType)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 390,
+          "label": "{getEntityLabel(et)}",
+          "handlers": []
+        },
+        {
+          "tag": "select",
+          "line": 401,
+          "label": "Auto (UTF-8 / Win-1256 / Latin1) UTF-8 UTF-16LE (Excel Unicode) Windows-1256 (Arabic) ISO-8859-1 (French Latin)",
+          "handlers": [
+            "onChange=(e) => handleEncodingChange(e.target.value as ImportEncoding)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 407,
+          "label": "Auto (UTF-8 / Win-1256 / Latin1)",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 408,
+          "label": "UTF-8",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 409,
+          "label": "UTF-16LE (Excel Unicode)",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 410,
+          "label": "Windows-1256 (Arabic)",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 411,
+          "label": "ISO-8859-1 (French Latin)",
+          "handlers": []
+        },
+        {
+          "tag": "select",
+          "line": 419,
+          "label": "Auto (, / ; / Tab) Semicolon (;) Comma (,) Tab (\\t)",
+          "handlers": [
+            "onChange=(e) => handleDelimiterChange(e.target.value as ImportDelimiter)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 425,
+          "label": "Auto (, / ; / Tab)",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 426,
+          "label": "Semicolon (;)",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 427,
+          "label": "Comma (,)",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 428,
+          "label": "Tab (\\t)",
+          "handlers": []
+        },
+        {
+          "tag": "select",
+          "line": 436,
+          "label": "{L('Skip duplicates', 'Ignorer doublons', 'تخطي المكرر')} {L('Update matching records', 'Mettre à jour', 'تحديث السجلات المطابقة')} {L('Merge non-empty fields', 'Fusionner champs', 'دمج الحقول غير الف",
+          "handlers": [
+            "onChange=(e) => setDuplicatePolicy(e.target.value as ImportDuplicatePolicy)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 442,
+          "label": "{L('Skip duplicates', 'Ignorer doublons', 'تخطي المكرر')}",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 445,
+          "label": "{L('Update matching records', 'Mettre à jour', 'تحديث السجلات المطابقة')}",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 448,
+          "label": "{L('Merge non-empty fields', 'Fusionner champs', 'دمج الحقول غير الفارغة')}",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 480,
+          "type": "file",
+          "label": "t('phase2_import_upload_file', language)",
+          "handlers": [
+            "onChange=handleFileSelected"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 488,
+          "type": "button",
+          "label": "{showPasteBox ? L('Hide Paste', 'Masquer texte', 'إخفاء اللصق') : L('Paste CSV / Excel',...}",
+          "handlers": [
+            "onClick=() => setShowPasteBox((v) => !v)"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 496,
+          "type": "button",
+          "label": "{t('phase2_import_upload_file', language)}",
+          "handlers": [
+            "onClick=() => fileInputRef.current?.click()"
+          ]
+        },
+        {
+          "tag": "textarea",
+          "line": 512,
+          "label": "'name,priceAmount,stockQuantity\\nWhey Isolate,12500,15'",
+          "handlers": [
+            "onChange=(e) => setPasteText(e.target.value)"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 521,
+          "type": "button",
+          "label": "{L('Parse Pasted Data', 'Analyser le texte', 'تحليل النص')}",
+          "handlers": [
+            "onClick=handleParsePasted"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 548,
+          "label": "L('Saved mapping templates', 'Modèles enregistrés', 'القوالب المحفوظة')",
+          "handlers": [
+            "onChange=(e) => handleApplySavedTemplate(e.target.value)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 554,
+          "label": "{L('Saved templates...', 'Modèles enregistrés...', 'اختر قالباً...')}",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 556,
+          "label": "{m.templateName}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 562,
+          "type": "button",
+          "label": "L('Delete selected template', 'Supprimer modèle', 'حذف القالب')",
+          "handlers": [
+            "onClick=() => { deleteImportColumnMapping(selectedMappingId); setSelectedMappingId(''); }"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 577,
+          "type": "button",
+          "label": "{L('Auto-Map', 'Mappage auto', 'ربط تلقائي')}",
+          "handlers": [
+            "onClick=() => setColumnMap(suggestColumnMapping(parsedTable.headers, entityType))"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 617,
+          "label": "{L('-- Ignore Column --', '-- Ignorer --', '-- تجاهل العمود --')} {schema.fields.map((f) => ( <option key={f.key} value={f.key} className=\"bg-[var(--card)...}",
+          "handlers": [
+            "onChange=(e) => setColumnMap((prev) => ({ ...prev, [header]: e.target.value }))"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 625,
+          "label": "{L('-- Ignore Column --', '-- Ignorer --', '-- تجاهل العمود --')}",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 629,
+          "label": "{getFieldLabel(f)} {f.required ? ' *' : ''}",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 641,
+          "type": "text",
+          "label": "L('Template name', 'Nom du modèle', 'اسم القالب')",
+          "handlers": [
+            "onChange=(e) => setTemplateNameInput(e.target.value)"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 649,
+          "type": "button",
+          "label": "{L('Save Mapping Template', 'Enregistrer le modèle', 'حفظ قالب الربط')}",
+          "handlers": [
+            "onClick=handleSaveTemplate"
+          ],
+          "disabled": "!templateNameInput.trim()"
+        },
+        {
+          "tag": "Button",
+          "line": 722,
+          "type": "button",
+          "label": "{t('phase2_import_export_errors', language)}",
+          "handlers": [
+            "onClick=() => triggerCsvDownload( `import_errors_${entityType}.csv`, buildImportErrorsReportCsv(dryRun.errors) )"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 808,
+          "label": "100 rows / chunk 250 rows / chunk 500 rows / chunk 1000 rows / chunk",
+          "handlers": [
+            "onChange=(e) => setChunkSize(Number(e.target.value))"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 814,
+          "label": "100 rows / chunk",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 815,
+          "label": "250 rows / chunk",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 816,
+          "label": "500 rows / chunk",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 817,
+          "label": "1000 rows / chunk",
+          "handlers": []
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 821,
+          "type": "button",
+          "label": "{t('phase2_import_commit_btn', language)} ( {dryRun.toInsert + dryRun.toUpdate + dryRun.toMerge} )",
+          "handlers": [
+            "onClick=handleCommitImport"
+          ],
+          "disabled": "dryRun.toInsert + dryRun.toUpdate + dryRun.toMerge === 0"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 840,
+          "label": "t('phase2_import_step_5', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 905,
+          "type": "button",
+          "label": "{t('phase2_import_export_errors', language)}",
+          "handlers": [
+            "onClick=() => triggerCsvDownload( `job_errors_${job.id.slice(0, 8)}.csv`, buildImportErrorsReportCsv(job.errorSummary) )"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 922,
+          "type": "button",
+          "label": "{t('phase2_import_rollback_btn', language)}",
+          "handlers": [
+            "onClick=() => rollbackDataImportJob(job.id, 'UI rollback')"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "table",
+          "line": 679,
+          "title": "# {parsedTable.headers.map((h) => ( <th key={h} className=\"py-[var(--s2,8px)] px-[var(--s3...} {previewRows.map((row, rIdx) => ( <tr key={rIdx} className=\"border-b border-[var(--line)...}",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 680,
+          "title": "# {parsedTable.headers.map((h) => ( <th key={h} className=\"py-[var(--s2,8px)] px-[var(--s3...}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 682,
+          "title": "#",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 684,
+          "title": "{h}",
+          "handlers": []
+        },
+        {
+          "tag": "table",
+          "line": 768,
+          "title": "{L('Row', 'Ligne', 'الصف')} {L('Column', 'Colonne', 'العمود')} {L('Error', 'Erreur', 'الخطأ')} {L('Raw Value', 'Valeur', 'القيمة')} {dryRun.errors.slice(0, 100).map((err, idx) => ( <tr key={idx} class",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 769,
+          "title": "{L('Row', 'Ligne', 'الصف')} {L('Column', 'Colonne', 'العمود')} {L('Error', 'Erreur', 'الخطأ')} {L('Raw Value', 'Valeur', 'القيمة')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 771,
+          "title": "{L('Row', 'Ligne', 'الصف')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 772,
+          "title": "{L('Column', 'Colonne', 'العمود')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 773,
+          "title": "{L('Error', 'Erreur', 'الخطأ')}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 774,
+          "title": "{L('Raw Value', 'Valeur', 'القيمة')}",
+          "handlers": []
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "Button",
+          "line": 342,
+          "attr": "onClick",
+          "expr": "() => { const csv = buildSampleCsvForEntity(entityType); triggerCsvDownload(`atrium_template_${entityType}.csv`, csv); }"
+        },
+        {
+          "tag": "Button",
+          "line": 354,
+          "attr": "onClick",
+          "expr": "handleLoadSampleData"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 372,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "select",
+          "line": 386,
+          "attr": "onChange",
+          "expr": "(e) => handleEntityChange(e.target.value as ImportEntityType)"
+        },
+        {
+          "tag": "select",
+          "line": 404,
+          "attr": "onChange",
+          "expr": "(e) => handleEncodingChange(e.target.value as ImportEncoding)"
+        },
+        {
+          "tag": "select",
+          "line": 422,
+          "attr": "onChange",
+          "expr": "(e) => handleDelimiterChange(e.target.value as ImportDelimiter)"
+        },
+        {
+          "tag": "select",
+          "line": 439,
+          "attr": "onChange",
+          "expr": "(e) => setDuplicatePolicy(e.target.value as ImportDuplicatePolicy)"
+        },
+        {
+          "tag": "input",
+          "line": 484,
+          "attr": "onChange",
+          "expr": "handleFileSelected"
+        },
+        {
+          "tag": "Button",
+          "line": 492,
+          "attr": "onClick",
+          "expr": "() => setShowPasteBox((v) => !v)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 499,
+          "attr": "onClick",
+          "expr": "() => fileInputRef.current?.click()"
+        },
+        {
+          "tag": "textarea",
+          "line": 516,
+          "attr": "onChange",
+          "expr": "(e) => setPasteText(e.target.value)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 521,
+          "attr": "onClick",
+          "expr": "handleParsePasted"
+        },
+        {
+          "tag": "select",
+          "line": 551,
+          "attr": "onChange",
+          "expr": "(e) => handleApplySavedTemplate(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 564,
+          "attr": "onClick",
+          "expr": "() => { deleteImportColumnMapping(selectedMappingId); setSelectedMappingId(''); }"
+        },
+        {
+          "tag": "Button",
+          "line": 581,
+          "attr": "onClick",
+          "expr": "() => setColumnMap(suggestColumnMapping(parsedTable.headers, entityType))"
+        },
+        {
+          "tag": "select",
+          "line": 620,
+          "attr": "onChange",
+          "expr": "(e) => setColumnMap((prev) => ({ ...prev, [header]: e.target.value }))"
+        },
+        {
+          "tag": "input",
+          "line": 645,
+          "attr": "onChange",
+          "expr": "(e) => setTemplateNameInput(e.target.value)"
+        },
+        {
+          "tag": "Button",
+          "line": 654,
+          "attr": "onClick",
+          "expr": "handleSaveTemplate"
+        },
+        {
+          "tag": "Button",
+          "line": 726,
+          "attr": "onClick",
+          "expr": "() => triggerCsvDownload( `import_errors_${entityType}.csv`, buildImportErrorsReportCsv(dryRun.errors) )"
+        },
+        {
+          "tag": "select",
+          "line": 811,
+          "attr": "onChange",
+          "expr": "(e) => setChunkSize(Number(e.target.value))"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 825,
+          "attr": "onClick",
+          "expr": "handleCommitImport"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 851,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "Button",
+          "line": 909,
+          "attr": "onClick",
+          "expr": "() => triggerCsvDownload( `job_errors_${job.id.slice(0, 8)}.csv`, buildImportErrorsReportCsv(job.errorSummary) )"
+        },
+        {
+          "tag": "Button",
+          "line": 926,
+          "attr": "onClick",
+          "expr": "() => rollbackDataImportJob(job.id, 'UI rollback')"
+        }
+      ],
+      "tableHeaders": [
+        {
+          "line": 682,
+          "text": "#"
+        },
+        {
+          "line": 684,
+          "text": "{h}"
+        },
+        {
+          "line": 771,
+          "text": "{L('Row', 'Ligne', 'الصف')}"
+        },
+        {
+          "line": 772,
+          "text": "{L('Column', 'Colonne', 'العمود')}"
+        },
+        {
+          "line": 773,
+          "text": "{L('Error', 'Erreur', 'الخطأ')}"
+        },
+        {
+          "line": 774,
+          "text": "{L('Raw Value', 'Valeur', 'القيمة')}"
+        }
+      ],
+      "optionArrays": [],
+      "uniqueTKeys": [
+        "phase2_import_title",
+        "phase2_import_subtitle",
+        "phase2_import_download_sample",
+        "phase2_import_load_sample",
+        "phase2_import_step_1",
+        "phase2_import_entity_label",
+        "phase2_import_encoding_label",
+        "phase2_import_delimiter_label",
+        "phase2_import_dup_policy_label",
+        "phase2_import_upload_file",
+        "phase2_import_step_2",
+        "phase2_import_step_3",
+        "phase2_import_step_4",
+        "phase2_import_export_errors",
+        "phase2_import_commit_btn",
+        "phase2_import_step_5",
+        "phase2_import_rollback_btn"
+      ],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "jsx_text",
+          "text": "Auto (UTF-8 / Win-1256 / Latin1)",
+          "line": 407
+        },
+        {
+          "kind": "jsx_text",
+          "text": "UTF-8",
+          "line": 408
+        },
+        {
+          "kind": "jsx_text",
+          "text": "UTF-16LE (Excel Unicode)",
+          "line": 409
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Windows-1256 (Arabic)",
+          "line": 410
+        },
+        {
+          "kind": "jsx_text",
+          "text": "ISO-8859-1 (French Latin)",
+          "line": 411
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Auto (, / ; / Tab)",
+          "line": 425
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Semicolon (;)",
+          "line": 426
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Comma (,)",
+          "line": 427
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Tab (\\t)",
+          "line": 428
+        },
+        {
+          "kind": "jsx_text",
+          "text": "100 rows / chunk",
+          "line": 814
+        },
+        {
+          "kind": "jsx_text",
+          "text": "250 rows / chunk",
+          "line": 815
+        },
+        {
+          "kind": "jsx_text",
+          "text": "500 rows / chunk",
+          "line": 816
+        },
+        {
+          "kind": "jsx_text",
+          "text": "1000 rows / chunk",
+          "line": 817
+        }
+      ]
+    },
+    {
+      "file": "src/components/common/security/SecurityRbacWorkspace.tsx",
+      "lines": 692,
+      "counts": {
+        "interactive": 13,
+        "containersAndData": 4,
+        "handlers": 14,
+        "tableHeaders": 2,
+        "optionArrays": 1,
+        "tCalls": 20,
+        "uniqueTKeys": 15,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 0
+      },
+      "interactive": [
+        {
+          "tag": "BeadTabs",
+          "line": 391,
+          "label": "t('phase2_sec_title', language)",
+          "handlers": [
+            "onValueChange=handleSubTabChange",
+            "onTabHover=handleTabHover",
+            "onTransitionSettle=tabTransition.notifySettled"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 418,
+          "label": "{visibleRoleDefs.map((def) => ( <option key={def.key} value={def.key}> {def.label[langKe...}",
+          "handlers": [
+            "onChange=(e) => setSelectedRole(e.target.value)"
+          ],
+          "testId": "rbac-role-select"
+        },
+        {
+          "tag": "option",
+          "line": 425,
+          "label": "{def.label[langKey]}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 432,
+          "type": "button",
+          "label": "{showAllRoles ? langKey === 'ar' ? `حسب الحجم (${filterRbacRolesForSize(category, busine...}",
+          "handlers": [
+            "onClick=() => setShowAllRoles((prev) => !prev)"
+          ],
+          "testId": "rbac-toggle-all-roles"
+        },
+        {
+          "tag": "button",
+          "line": 469,
+          "type": "button",
+          "label": "{tier.id === 'solo' ? 'Solo' : tier.id === 'small' ? '2–5' : tier.id === 'mid' ? '6–20' ...}",
+          "handlers": [
+            "onClick=() => updateBusinessSize(tier.id as BusinessSize)"
+          ],
+          "testId": "`rbac-size-${tier.id}`"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 495,
+          "label": "langKey === 'ar' ? 'الشاشات المصرح بها لهذا الدور' : langKey === 'fr' ? 'Écrans autorisés pour ce rôle' : 'Allowed Screens for Selected Role'",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 533,
+          "label": "t('phase2_sec_rbac_title', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 541,
+          "type": "button",
+          "label": "{t('phase2_sec_reset_matrix', language)}",
+          "handlers": [
+            "onClick=handleResetMatrix"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 559,
+          "type": "button",
+          "label": "{t('phase2_sec_preset_defaults', language)}",
+          "handlers": [
+            "onClick=() => handleApplyPreset('defaults')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 567,
+          "type": "button",
+          "label": "{t('phase2_sec_preset_operational', language)}",
+          "handlers": [
+            "onClick=() => handleApplyPreset('operational')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 575,
+          "type": "button",
+          "label": "{t('phase2_sec_preset_readonly', language)}",
+          "handlers": [
+            "onClick=() => handleApplyPreset('readonly')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 583,
+          "type": "button",
+          "label": "{t('phase2_sec_preset_full', language)}",
+          "handlers": [
+            "onClick=() => handleApplyPreset('full')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 654,
+          "type": "button",
+          "label": "{allowed ? <Check size={14} /> : <X size={14} />}",
+          "handlers": [
+            "onClick=() => handleToggleCell(resource, action, allowed)"
+          ],
+          "testId": "`rbac-cell-${normalizedSelectedRole}-${resource}-${action}`",
+          "disabled": "isOwnerLocked"
+        }
+      ],
+      "containers": [
+        {
+          "tag": "table",
+          "line": 600,
+          "title": "{t('phase2_sec_col_resource', language)} {RBAC_ACTIONS.map((act) => ( <th key={act} className=\"py-2.5 px-2 text-center t-cap font...} {RBAC_RESOURCES.map((resource) => { const isOwnerLocked = isExecut",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 601,
+          "title": "{t('phase2_sec_col_resource', language)} {RBAC_ACTIONS.map((act) => ( <th key={act} className=\"py-2.5 px-2 text-center t-cap font...}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 603,
+          "title": "{t('phase2_sec_col_resource', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 607,
+          "title": "{ACTION_LABEL_MAP[act][langKey]}",
+          "handlers": []
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "BeadTabs",
+          "line": 393,
+          "attr": "onValueChange",
+          "expr": "handleSubTabChange"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 394,
+          "attr": "onTabHover",
+          "expr": "handleTabHover"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 395,
+          "attr": "onTransitionSettle",
+          "expr": "tabTransition.notifySettled"
+        },
+        {
+          "tag": "select",
+          "line": 421,
+          "attr": "onChange",
+          "expr": "(e) => setSelectedRole(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 436,
+          "attr": "onClick",
+          "expr": "() => setShowAllRoles((prev) => !prev)"
+        },
+        {
+          "tag": "button",
+          "line": 473,
+          "attr": "onClick",
+          "expr": "() => updateBusinessSize(tier.id as BusinessSize)"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 510,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 552,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "button",
+          "line": 544,
+          "attr": "onClick",
+          "expr": "handleResetMatrix"
+        },
+        {
+          "tag": "button",
+          "line": 562,
+          "attr": "onClick",
+          "expr": "() => handleApplyPreset('defaults')"
+        },
+        {
+          "tag": "button",
+          "line": 570,
+          "attr": "onClick",
+          "expr": "() => handleApplyPreset('operational')"
+        },
+        {
+          "tag": "button",
+          "line": 578,
+          "attr": "onClick",
+          "expr": "() => handleApplyPreset('readonly')"
+        },
+        {
+          "tag": "button",
+          "line": 586,
+          "attr": "onClick",
+          "expr": "() => handleApplyPreset('full')"
+        },
+        {
+          "tag": "button",
+          "line": 659,
+          "attr": "onClick",
+          "expr": "() => handleToggleCell(resource, action, allowed)"
+        }
+      ],
+      "tableHeaders": [
+        {
+          "line": 603,
+          "text": "{t('phase2_sec_col_resource', language)}"
+        },
+        {
+          "line": 607,
+          "text": "{ACTION_LABEL_MAP[act][langKey]}"
+        }
+      ],
+      "optionArrays": [
+        {
+          "prop": "options",
+          "line": 397,
+          "expr": "beadTabOptions"
+        }
+      ],
+      "uniqueTKeys": [
+        "phase2_sec_rbac_title",
+        "phase2_sec_owner_protected_note",
+        "phase2_sec_matrix_reset_done",
+        "phase2_sec_rbac_tab",
+        "phase2_sec_policy_tab",
+        "phase2_sec_law1807_tab",
+        "phase2_sec_title",
+        "phase2_sec_subtitle",
+        "phase2_sec_role_label",
+        "phase2_sec_reset_matrix",
+        "phase2_sec_preset_defaults",
+        "phase2_sec_preset_operational",
+        "phase2_sec_preset_readonly",
+        "phase2_sec_preset_full",
+        "phase2_sec_col_resource"
+      ],
+      "missingKeys": [],
+      "hardcodedStrings": []
+    },
+    {
+      "file": "src/components/common/security/SecuritySecondaryTabs.tsx",
+      "lines": 1026,
+      "counts": {
+        "interactive": 65,
+        "containersAndData": 7,
+        "handlers": 34,
+        "tableHeaders": 5,
+        "optionArrays": 0,
+        "tCalls": 64,
+        "uniqueTKeys": 51,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 34
+      },
+      "interactive": [
+        {
+          "tag": "form",
+          "line": 168,
+          "label": "{t('phase2_sec_session_policy_title', language)} {t('phase2_sec_lock_now', language)} {t('phase2_sec_idle_minutes', language)} {t('phase2_sec_pin_max_attempts', language)} {t('phase2_sec_pin_lock_seco",
+          "handlers": [
+            "onSubmit=handleSaveSecurityPolicy"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 180,
+          "type": "button",
+          "label": "{t('phase2_sec_lock_now', language)}",
+          "handlers": [
+            "onClick=() => lockActiveSession('manual_lock')"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 196,
+          "type": "number",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setTimeoutMin(Number(e.target.value) || 15)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 210,
+          "type": "number",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setMaxAttempts(Number(e.target.value) || 5)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 224,
+          "type": "number",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setLockSeconds(Number(e.target.value) || 300)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 240,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setRequirePinOnIdle(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 252,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setLogSensitiveReads(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 262,
+          "type": "submit",
+          "label": "{t('phase2_sec_save_policy', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 304,
+          "type": "button",
+          "label": "{t('phase2_sec_2fa_begin_btn', language)}",
+          "handlers": [
+            "onClick=handleBegin2fa"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 315,
+          "label": "{t('phase2_sec_2fa_secret_label', language)} : {' '} {enrollment.maskedSecret} URI {enrollment.otpAuthUri} {t('phase2_sec_2fa_recovery_codes', language)} {enrollment.recoveryCodes.map((code) => ( <cod",
+          "handlers": [
+            "onSubmit=handleConfirm2fa"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 324,
+          "type": "button",
+          "label": "URI",
+          "handlers": [
+            "onClick=handleCopyOtpUri"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 353,
+          "type": "text",
+          "label": "6-digit TOTP (e.g. 123456)",
+          "handlers": [
+            "onChange=(e) => { setTotpVerifyInput(e.target.value); setTwoFaFeedback(null); }"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 363,
+          "type": "submit",
+          "label": "{t('phase2_sec_2fa_confirm_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "form",
+          "line": 378,
+          "label": "{t('phase2_sec_2fa_secret_label', language)} : {' '} {policy.owner2faSecretMasked || '••••••••'} {t('phase2_sec_2fa_recovery_remaining', language)} : {' '} {policy.owner2faRecoveryHashes?.length ?? 0}",
+          "handlers": [
+            "onSubmit=handleDisable2fa"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 395,
+          "type": "text",
+          "label": "t('phase2_sec_2fa_enter_code', language)",
+          "handlers": [
+            "onChange=(e) => { setTwoFaDisableCode(e.target.value); setTwoFaFeedback(null); }"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 405,
+          "type": "submit",
+          "label": "{t('phase2_sec_2fa_disable_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "form",
+          "line": 622,
+          "label": "{t('phase2_sec_counsel_card_title', language)} {counselStatus === 'counsel_reviewed' ? t('phase2_sec_counsel_reviewed', language) : t('...} {t('phase2_sec_counsel_status_label', language)} {t('phase2_",
+          "handlers": [
+            "onSubmit=handleSaveLaw1807Notes"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 646,
+          "label": "{t('phase2_sec_counsel_pending', language)} {t('phase2_sec_counsel_reviewed', language)}",
+          "handlers": [
+            "onChange=(e) => setCounselStatus( e.target.value as 'pending_counsel_review' | 'counsel_reviewed' )"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 655,
+          "label": "{t('phase2_sec_counsel_pending', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 658,
+          "label": "{t('phase2_sec_counsel_reviewed', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 668,
+          "type": "number",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setRetentionDays(Number(e.target.value) || 1825)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 682,
+          "type": "text",
+          "label": "Ref. ANPDP / internal DPO review...",
+          "handlers": [
+            "onChange=(e) => setCounselNotes(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 693,
+          "type": "submit",
+          "label": "{t('phase2_sec_save_policy', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "form",
+          "line": 717,
+          "label": "Customer Member Patient Legal Client Student Staff Party consent contract legal_obligation digital_pin signed_paper portal_checkbox {t('phase2_sec_capture_consent_btn', language)}",
+          "handlers": [
+            "onSubmit=handleCreateConsent"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 718,
+          "label": "Customer Member Patient Legal Client Student Staff Party",
+          "handlers": [
+            "onChange=(e) => setConsentSubjectType(e.target.value as DataConsentSubjectType)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 723,
+          "label": "Customer",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 724,
+          "label": "Member",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 725,
+          "label": "Patient",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 726,
+          "label": "Legal Client",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 727,
+          "label": "Student",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 728,
+          "label": "Staff",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 729,
+          "label": "Party",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 731,
+          "type": "text",
+          "label": "ID (optional)",
+          "handlers": [
+            "onChange=(e) => setConsentSubjectId(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 738,
+          "type": "text",
+          "label": "t('phase2_sec_subject_name_ph', language)",
+          "handlers": [
+            "onChange=(e) => setConsentSubjectName(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 746,
+          "type": "text",
+          "label": "t('phase2_sec_consent_purpose_ph', language)",
+          "handlers": [
+            "onChange=(e) => setConsentPurpose(e.target.value)"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 754,
+          "label": "consent contract legal_obligation",
+          "handlers": [
+            "onChange=(e) => setConsentBasis(e.target.value as any)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 759,
+          "label": "consent",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 760,
+          "label": "contract",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 761,
+          "label": "legal_obligation",
+          "handlers": []
+        },
+        {
+          "tag": "select",
+          "line": 763,
+          "label": "digital_pin signed_paper portal_checkbox",
+          "handlers": [
+            "onChange=(e) => setConsentMethod(e.target.value as any)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 768,
+          "label": "digital_pin",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 769,
+          "label": "signed_paper",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 770,
+          "label": "portal_checkbox",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 772,
+          "type": "submit",
+          "label": "{t('phase2_sec_capture_consent_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 811,
+          "type": "button",
+          "label": "{t('phase2_sec_withdraw_btn', language)}",
+          "handlers": [
+            "onClick=() => withdrawDataConsent(c.id)"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 838,
+          "label": "Customer Member Patient Legal Client Student Staff Party export erase rectify {t('phase2_sec_create_dsr_btn', language)}",
+          "handlers": [
+            "onSubmit=handleCreateDsr"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 839,
+          "label": "Customer Member Patient Legal Client Student Staff Party",
+          "handlers": [
+            "onChange=(e) => setDsrSubjectType(e.target.value as DataConsentSubjectType)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 844,
+          "label": "Customer",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 845,
+          "label": "Member",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 846,
+          "label": "Patient",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 847,
+          "label": "Legal Client",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 848,
+          "label": "Student",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 849,
+          "label": "Staff",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 850,
+          "label": "Party",
+          "handlers": []
+        },
+        {
+          "tag": "select",
+          "line": 852,
+          "label": "export erase rectify",
+          "handlers": [
+            "onChange=(e) => setDsrType(e.target.value as DataSubjectRequestType)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 857,
+          "label": "export",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 858,
+          "label": "erase",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 859,
+          "label": "rectify",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 861,
+          "type": "text",
+          "label": "Subject ID (optional)",
+          "handlers": [
+            "onChange=(e) => setDsrSubjectId(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 868,
+          "type": "text",
+          "label": "t('phase2_sec_subject_name_ph', language)",
+          "handlers": [
+            "onChange=(e) => setDsrSubjectName(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 876,
+          "type": "text",
+          "label": "t('phase2_sec_dsr_reason_ph', language)",
+          "handlers": [
+            "onChange=(e) => setDsrReason(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 883,
+          "type": "submit",
+          "label": "{t('phase2_sec_create_dsr_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 912,
+          "type": "button",
+          "label": "JSON",
+          "handlers": [
+            "onClick=() => handleProcessDsr(r.id, 'export')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 922,
+          "type": "button",
+          "label": "{t('phase2_sec_erase_btn', language)}",
+          "handlers": [
+            "onClick=() => handleProcessDsr(r.id, 'erase')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 930,
+          "type": "button",
+          "label": "{t('phase2_sec_reject_btn', language)}",
+          "handlers": [
+            "onClick=() => handleProcessDsr(r.id, 'reject')"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "table",
+          "line": 970,
+          "title": "Time Vertical Table Scope Role {sensitiveReads.slice(0, 25).map((ev) => ( <tr key={ev.id} className=\"atr-cv-auto\"> <td ...}",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 971,
+          "title": "Time Vertical Table Scope Role",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 973,
+          "title": "Time",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 976,
+          "title": "Vertical",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 979,
+          "title": "Table",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 982,
+          "title": "Scope",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 985,
+          "title": "Role",
+          "handlers": []
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "form",
+          "line": 169,
+          "attr": "onSubmit",
+          "expr": "handleSaveSecurityPolicy"
+        },
+        {
+          "tag": "button",
+          "line": 183,
+          "attr": "onClick",
+          "expr": "() => lockActiveSession('manual_lock')"
+        },
+        {
+          "tag": "input",
+          "line": 201,
+          "attr": "onChange",
+          "expr": "(e) => setTimeoutMin(Number(e.target.value) || 15)"
+        },
+        {
+          "tag": "input",
+          "line": 215,
+          "attr": "onChange",
+          "expr": "(e) => setMaxAttempts(Number(e.target.value) || 5)"
+        },
+        {
+          "tag": "input",
+          "line": 229,
+          "attr": "onChange",
+          "expr": "(e) => setLockSeconds(Number(e.target.value) || 300)"
+        },
+        {
+          "tag": "input",
+          "line": 243,
+          "attr": "onChange",
+          "expr": "(e) => setRequirePinOnIdle(e.target.checked)"
+        },
+        {
+          "tag": "input",
+          "line": 255,
+          "attr": "onChange",
+          "expr": "(e) => setLogSensitiveReads(e.target.checked)"
+        },
+        {
+          "tag": "button",
+          "line": 307,
+          "attr": "onClick",
+          "expr": "handleBegin2fa"
+        },
+        {
+          "tag": "form",
+          "line": 315,
+          "attr": "onSubmit",
+          "expr": "handleConfirm2fa"
+        },
+        {
+          "tag": "button",
+          "line": 326,
+          "attr": "onClick",
+          "expr": "handleCopyOtpUri"
+        },
+        {
+          "tag": "input",
+          "line": 356,
+          "attr": "onChange",
+          "expr": "(e) => { setTotpVerifyInput(e.target.value); setTwoFaFeedback(null); }"
+        },
+        {
+          "tag": "form",
+          "line": 378,
+          "attr": "onSubmit",
+          "expr": "handleDisable2fa"
+        },
+        {
+          "tag": "input",
+          "line": 398,
+          "attr": "onChange",
+          "expr": "(e) => { setTwoFaDisableCode(e.target.value); setTwoFaFeedback(null); }"
+        },
+        {
+          "tag": "form",
+          "line": 623,
+          "attr": "onSubmit",
+          "expr": "handleSaveLaw1807Notes"
+        },
+        {
+          "tag": "select",
+          "line": 648,
+          "attr": "onChange",
+          "expr": "(e) => setCounselStatus( e.target.value as 'pending_counsel_review' | 'counsel_reviewed' )"
+        },
+        {
+          "tag": "input",
+          "line": 673,
+          "attr": "onChange",
+          "expr": "(e) => setRetentionDays(Number(e.target.value) || 1825)"
+        },
+        {
+          "tag": "input",
+          "line": 685,
+          "attr": "onChange",
+          "expr": "(e) => setCounselNotes(e.target.value)"
+        },
+        {
+          "tag": "form",
+          "line": 717,
+          "attr": "onSubmit",
+          "expr": "handleCreateConsent"
+        },
+        {
+          "tag": "select",
+          "line": 720,
+          "attr": "onChange",
+          "expr": "(e) => setConsentSubjectType(e.target.value as DataConsentSubjectType)"
+        },
+        {
+          "tag": "input",
+          "line": 734,
+          "attr": "onChange",
+          "expr": "(e) => setConsentSubjectId(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 742,
+          "attr": "onChange",
+          "expr": "(e) => setConsentSubjectName(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 750,
+          "attr": "onChange",
+          "expr": "(e) => setConsentPurpose(e.target.value)"
+        },
+        {
+          "tag": "select",
+          "line": 756,
+          "attr": "onChange",
+          "expr": "(e) => setConsentBasis(e.target.value as any)"
+        },
+        {
+          "tag": "select",
+          "line": 765,
+          "attr": "onChange",
+          "expr": "(e) => setConsentMethod(e.target.value as any)"
+        },
+        {
+          "tag": "button",
+          "line": 813,
+          "attr": "onClick",
+          "expr": "() => withdrawDataConsent(c.id)"
+        },
+        {
+          "tag": "form",
+          "line": 838,
+          "attr": "onSubmit",
+          "expr": "handleCreateDsr"
+        },
+        {
+          "tag": "select",
+          "line": 841,
+          "attr": "onChange",
+          "expr": "(e) => setDsrSubjectType(e.target.value as DataConsentSubjectType)"
+        },
+        {
+          "tag": "select",
+          "line": 854,
+          "attr": "onChange",
+          "expr": "(e) => setDsrType(e.target.value as DataSubjectRequestType)"
+        },
+        {
+          "tag": "input",
+          "line": 864,
+          "attr": "onChange",
+          "expr": "(e) => setDsrSubjectId(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 872,
+          "attr": "onChange",
+          "expr": "(e) => setDsrSubjectName(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 879,
+          "attr": "onChange",
+          "expr": "(e) => setDsrReason(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 914,
+          "attr": "onClick",
+          "expr": "() => handleProcessDsr(r.id, 'export')"
+        },
+        {
+          "tag": "button",
+          "line": 924,
+          "attr": "onClick",
+          "expr": "() => handleProcessDsr(r.id, 'erase')"
+        },
+        {
+          "tag": "button",
+          "line": 932,
+          "attr": "onClick",
+          "expr": "() => handleProcessDsr(r.id, 'reject')"
+        }
+      ],
+      "tableHeaders": [
+        {
+          "line": 973,
+          "text": "Time"
+        },
+        {
+          "line": 976,
+          "text": "Vertical"
+        },
+        {
+          "line": 979,
+          "text": "Table"
+        },
+        {
+          "line": 982,
+          "text": "Scope"
+        },
+        {
+          "line": 985,
+          "text": "Role"
+        }
+      ],
+      "optionArrays": [],
+      "uniqueTKeys": [
+        "phase2_sec_policy_tab",
+        "phase2_sec_policy_saved",
+        "phase2_sec_2fa_title",
+        "phase2_sec_2fa_enabled_msg",
+        "phase2_sec_2fa_invalid_code",
+        "phase2_sec_2fa_disabled_msg",
+        "phase2_sec_copied_clipboard",
+        "phase2_sec_session_policy_title",
+        "phase2_sec_lock_now",
+        "phase2_sec_idle_minutes",
+        "phase2_sec_pin_max_attempts",
+        "phase2_sec_pin_lock_seconds",
+        "phase2_sec_require_pin_idle",
+        "phase2_sec_log_sensitive_reads",
+        "phase2_sec_save_policy",
+        "phase2_sec_2fa_status_on",
+        "phase2_sec_2fa_status_off",
+        "phase2_sec_2fa_desc",
+        "phase2_sec_2fa_begin_btn",
+        "phase2_sec_2fa_secret_label",
+        "phase2_sec_2fa_recovery_codes",
+        "phase2_sec_2fa_confirm_btn",
+        "phase2_sec_2fa_recovery_remaining",
+        "phase2_sec_2fa_enter_code",
+        "phase2_sec_2fa_disable_btn",
+        "phase2_sec_law1807_tab",
+        "phase2_sec_consents_title",
+        "phase2_sec_consent_saved",
+        "phase2_sec_dsr_title",
+        "phase2_sec_dsr_created",
+        "phase2_sec_dsr_processed",
+        "phase2_sec_law1807_disclaimer_title",
+        "phase2_sec_law1807_disclaimer",
+        "phase2_sec_counsel_card_title",
+        "phase2_sec_counsel_reviewed",
+        "phase2_sec_counsel_pending",
+        "phase2_sec_counsel_status_label",
+        "phase2_sec_retention_days",
+        "phase2_sec_counsel_notes_label",
+        "phase2_sec_subject_name_ph",
+        "phase2_sec_consent_purpose_ph",
+        "phase2_sec_capture_consent_btn",
+        "phase2_sec_no_consents",
+        "phase2_sec_withdraw_btn",
+        "phase2_sec_dsr_reason_ph",
+        "phase2_sec_create_dsr_btn",
+        "phase2_sec_no_dsr",
+        "phase2_sec_erase_btn",
+        "phase2_sec_reject_btn",
+        "phase2_sec_sensitive_reads_title",
+        "phase2_sec_no_sensitive_reads"
+      ],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "jsx_text",
+          "text": "URI",
+          "line": 330
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "6-digit TOTP (e.g. 123456)",
+          "line": 360
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "Ref. ANPDP / internal DPO review...",
+          "line": 686
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Customer",
+          "line": 723
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Member",
+          "line": 724
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Patient",
+          "line": 725
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Legal Client",
+          "line": 726
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Student",
+          "line": 727
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Staff",
+          "line": 728
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Party",
+          "line": 729
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "ID (optional)",
+          "line": 735
+        },
+        {
+          "kind": "jsx_text",
+          "text": "consent",
+          "line": 759
+        },
+        {
+          "kind": "jsx_text",
+          "text": "contract",
+          "line": 760
+        },
+        {
+          "kind": "jsx_text",
+          "text": "legal_obligation",
+          "line": 761
+        },
+        {
+          "kind": "jsx_text",
+          "text": "digital_pin",
+          "line": 768
+        },
+        {
+          "kind": "jsx_text",
+          "text": "signed_paper",
+          "line": 769
+        },
+        {
+          "kind": "jsx_text",
+          "text": "portal_checkbox",
+          "line": 770
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Customer",
+          "line": 844
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Member",
+          "line": 845
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Patient",
+          "line": 846
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Legal Client",
+          "line": 847
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Student",
+          "line": 848
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Staff",
+          "line": 849
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Party",
+          "line": 850
+        },
+        {
+          "kind": "jsx_text",
+          "text": "export",
+          "line": 857
+        },
+        {
+          "kind": "jsx_text",
+          "text": "erase",
+          "line": 858
+        },
+        {
+          "kind": "jsx_text",
+          "text": "rectify",
+          "line": 859
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "Subject ID (optional)",
+          "line": 865
+        },
+        {
+          "kind": "jsx_text",
+          "text": "JSON",
+          "line": 918
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Time",
+          "line": 973
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Vertical",
+          "line": 976
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Table",
+          "line": 979
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Scope",
+          "line": 982
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Role",
+          "line": 985
+        }
+      ]
+    },
+    {
+      "file": "src/components/common/platform/PlatformGovernanceWorkspace.tsx",
+      "lines": 485,
+      "counts": {
+        "interactive": 20,
+        "containersAndData": 0,
+        "handlers": 18,
+        "tableHeaders": 0,
+        "optionArrays": 1,
+        "tCalls": 26,
+        "uniqueTKeys": 21,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 7
+      },
+      "interactive": [
+        {
+          "tag": "BeadTabs",
+          "line": 240,
+          "label": "t('phase2_plat_title', language)",
+          "handlers": [
+            "onValueChange=handleSubTabChange",
+            "onTabHover=handleTabHover",
+            "onTransitionSettle=tabTransition.notifySettled"
+          ]
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 260,
+          "label": "t('phase2_plat_rules_heading', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 268,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setSoleOwnerOverride(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 282,
+          "label": "{APPROVAL_ACTION_SCOPES.map((sc) => ( <option key={sc} value={sc}> {sc} </option> ))} {t('phase2_plat_save_rule_btn', language)}",
+          "handlers": [
+            "onSubmit=handleSaveRule"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 283,
+          "label": "Rule action scope",
+          "handlers": [
+            "onChange=(e) => setEditScope(e.target.value as ApprovalActionScope)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 291,
+          "label": "{sc}",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 296,
+          "type": "number",
+          "label": "Rule threshold DZD",
+          "handlers": [
+            "onChange=(e) => setEditThresholdDzd(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 306,
+          "type": "submit",
+          "label": "{t('phase2_plat_save_rule_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 316,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setEditDualControl(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 350,
+          "label": "t('phase2_plat_requests_heading', language)",
+          "handlers": [
+            "onToggle=toggle"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 366,
+          "label": "{APPROVAL_ACTION_SCOPES.map((sc) => ( <option key={sc} value={sc}> {sc} </option> ))} {t('phase2_plat_submit_req_btn', language)}",
+          "handlers": [
+            "onSubmit=handleSubmitRequest"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 368,
+          "label": "Request scope",
+          "handlers": [
+            "onChange=(e) => setReqScope(e.target.value as ApprovalActionScope)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 376,
+          "label": "{sc}",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 381,
+          "type": "text",
+          "label": "t('phase2_plat_req_entity_ph', language)",
+          "handlers": [
+            "onChange=(e) => setReqEntityLabel(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 389,
+          "type": "number",
+          "label": "Amount DZD",
+          "handlers": [
+            "onChange=(e) => setReqAmountDzd(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 400,
+          "type": "number",
+          "label": "% delta",
+          "handlers": [
+            "onChange=(e) => setReqPercent(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 410,
+          "type": "text",
+          "label": "t('phase2_plat_req_reason_ph', language)",
+          "handlers": [
+            "onChange=(e) => setReqReason(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 419,
+          "type": "submit",
+          "label": "{t('phase2_plat_submit_req_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 448,
+          "type": "button",
+          "label": "{t('phase2_plat_approve_btn', language)}",
+          "handlers": [
+            "onClick=() => handleDecideRequest(r.id, 'approved')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 457,
+          "type": "button",
+          "label": "{t('phase2_sec_reject_btn', language)}",
+          "handlers": [
+            "onClick=() => handleDecideRequest(r.id, 'rejected')"
+          ]
+        }
+      ],
+      "containers": [],
+      "handlers": [
+        {
+          "tag": "BeadTabs",
+          "line": 242,
+          "attr": "onValueChange",
+          "expr": "handleSubTabChange"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 243,
+          "attr": "onTabHover",
+          "expr": "handleTabHover"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 244,
+          "attr": "onTransitionSettle",
+          "expr": "tabTransition.notifySettled"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 277,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "input",
+          "line": 271,
+          "attr": "onChange",
+          "expr": "(e) => setSoleOwnerOverride(e.target.checked)"
+        },
+        {
+          "tag": "form",
+          "line": 282,
+          "attr": "onSubmit",
+          "expr": "handleSaveRule"
+        },
+        {
+          "tag": "select",
+          "line": 286,
+          "attr": "onChange",
+          "expr": "(e) => setEditScope(e.target.value as ApprovalActionScope)"
+        },
+        {
+          "tag": "input",
+          "line": 300,
+          "attr": "onChange",
+          "expr": "(e) => setEditThresholdDzd(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 319,
+          "attr": "onChange",
+          "expr": "(e) => setEditDualControl(e.target.checked)"
+        },
+        {
+          "tag": "SettingsAccordionRow",
+          "line": 361,
+          "attr": "onToggle",
+          "expr": "toggle"
+        },
+        {
+          "tag": "form",
+          "line": 366,
+          "attr": "onSubmit",
+          "expr": "handleSubmitRequest"
+        },
+        {
+          "tag": "select",
+          "line": 371,
+          "attr": "onChange",
+          "expr": "(e) => setReqScope(e.target.value as ApprovalActionScope)"
+        },
+        {
+          "tag": "input",
+          "line": 384,
+          "attr": "onChange",
+          "expr": "(e) => setReqEntityLabel(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 393,
+          "attr": "onChange",
+          "expr": "(e) => setReqAmountDzd(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 405,
+          "attr": "onChange",
+          "expr": "(e) => setReqPercent(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 413,
+          "attr": "onChange",
+          "expr": "(e) => setReqReason(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 451,
+          "attr": "onClick",
+          "expr": "() => handleDecideRequest(r.id, 'approved')"
+        },
+        {
+          "tag": "button",
+          "line": 460,
+          "attr": "onClick",
+          "expr": "() => handleDecideRequest(r.id, 'rejected')"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [
+        {
+          "prop": "options",
+          "line": 246,
+          "expr": "beadTabOptions"
+        }
+      ],
+      "uniqueTKeys": [
+        "phase2_plat_approvals_tab",
+        "phase2_plat_rule_saved",
+        "phase2_plat_request_submitted",
+        "phase2_plat_self_approve_blocked",
+        "phase2_plat_decision_recorded",
+        "phase2_plat_attachments_tab",
+        "phase2_plat_api_keys_tab",
+        "phase2_plat_webhooks_tab",
+        "phase2_plat_title",
+        "phase2_plat_subtitle",
+        "phase2_plat_rules_heading",
+        "phase2_plat_dual_control_label",
+        "phase2_plat_sole_owner_override",
+        "phase2_plat_save_rule_btn",
+        "phase2_plat_requests_heading",
+        "phase2_plat_no_requests",
+        "phase2_plat_req_entity_ph",
+        "phase2_plat_req_reason_ph",
+        "phase2_plat_submit_req_btn",
+        "phase2_plat_approve_btn",
+        "phase2_sec_reject_btn"
+      ],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "attr:aria-label",
+          "text": "Rule action scope",
+          "line": 284
+        },
+        {
+          "kind": "attr:aria-label",
+          "text": "Rule threshold DZD",
+          "line": 302
+        },
+        {
+          "kind": "jsx_text",
+          "text": "DZD ·",
+          "line": 336
+        },
+        {
+          "kind": "attr:aria-label",
+          "text": "Request scope",
+          "line": 369
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "Amount DZD",
+          "line": 394
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "% delta",
+          "line": 406
+        },
+        {
+          "kind": "jsx_text",
+          "text": "DZD",
+          "line": 440
+        }
+      ]
+    },
+    {
+      "file": "src/components/common/platform/PlatformGovernanceSecondaryTabs.tsx",
+      "lines": 969,
+      "counts": {
+        "interactive": 64,
+        "containersAndData": 0,
+        "handlers": 38,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 37,
+        "uniqueTKeys": 32,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 43
+      },
+      "interactive": [
+        {
+          "tag": "form",
+          "line": 213,
+          "label": "invoice expense contract patient application/pdf image/png image/jpeg text/csv {t('phase2_plat_legal_hold_label', language)} {t('phase2_plat_register_att_btn', language)}",
+          "handlers": [
+            "onSubmit=handleRegisterAttachment"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 214,
+          "label": "Attachment entity type",
+          "handlers": [
+            "onChange=(e) => setAttEntityType(e.target.value)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 221,
+          "label": "invoice",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 222,
+          "label": "expense",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 223,
+          "label": "contract",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 224,
+          "label": "patient",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 226,
+          "type": "text",
+          "label": "FAC-2026-001",
+          "handlers": [
+            "onChange=(e) => setAttEntityId(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 234,
+          "type": "text",
+          "label": "contract.pdf",
+          "handlers": [
+            "onChange=(e) => setAttFileName(e.target.value)"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 242,
+          "label": "Attachment MIME type",
+          "handlers": [
+            "onChange=(e) => setAttMimeType(e.target.value)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 249,
+          "label": "application/pdf",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 250,
+          "label": "image/png",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 251,
+          "label": "image/jpeg",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 252,
+          "label": "text/csv",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 254,
+          "type": "number",
+          "label": "Size bytes",
+          "handlers": [
+            "onChange=(e) => setAttSizeBytes(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 263,
+          "type": "number",
+          "label": "Retention days",
+          "handlers": [
+            "onChange=(e) => setAttRetentionDays(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 273,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setAttLegalHold(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 280,
+          "type": "submit",
+          "label": "{t('phase2_plat_register_att_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 295,
+          "type": "button",
+          "label": "",
+          "handlers": [
+            "onClick=() => copyText(lastSignedUrl, language)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 324,
+          "type": "button",
+          "label": "{t('phase2_plat_signed_url_btn', language)}",
+          "handlers": [
+            "onClick=() => { const signed = issueAttachmentSignedUrl({ attachmentId: att.id }); if (signed.ok) { setLastSignedUrl(signed.signedUrl); } }"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 338,
+          "type": "button",
+          "label": "{att.legalHold ? <Lock size={12} /> : <Unlock size={12} />} Hold",
+          "handlers": [
+            "onClick=() => toggleAttachmentLegalHold(att.id)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 351,
+          "type": "button",
+          "label": "`Purge ${att.fileName}`",
+          "handlers": [
+            "onClick=() => { const res = purgePlatformAttachment(att.id); if (!res.ok) { showToast({ type: 'error', title: att.fileName, message: res.reasonCode === 'LEGAL_HOLD_ACTIVE' ? t('phase2_p..."
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 389,
+          "label": "invoice member customer product text number date boolean {t('phase2_plat_add_custom_field_btn', language)}",
+          "handlers": [
+            "onSubmit=handleSaveCustomField"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 390,
+          "label": "Custom field entity",
+          "handlers": [
+            "onChange=(e) => setCfEntityType(e.target.value)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 397,
+          "label": "invoice",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 398,
+          "label": "member",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 399,
+          "label": "customer",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 400,
+          "label": "product",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 402,
+          "type": "text",
+          "label": "po_number",
+          "handlers": [
+            "onChange=(e) => setCfKey(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 410,
+          "type": "text",
+          "label": "PO Reference",
+          "handlers": [
+            "onChange=(e) => setCfLabel(e.target.value)"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 418,
+          "label": "Custom field type",
+          "handlers": [
+            "onChange=(e) => setCfType(e.target.value as PlatformCustomFieldType)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 425,
+          "label": "text",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 426,
+          "label": "number",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 427,
+          "label": "date",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 428,
+          "label": "boolean",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 430,
+          "type": "submit",
+          "label": "{t('phase2_plat_add_custom_field_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "form",
+          "line": 463,
+          "label": "invoice quote receipt payslip report QR Code Stamp & Signature {t('phase2_plat_save_tpl_btn', language)}",
+          "handlers": [
+            "onSubmit=handleSaveTemplate"
+          ]
+        },
+        {
+          "tag": "select",
+          "line": 465,
+          "label": "Print template document type",
+          "handlers": [
+            "onChange=(e) => setTplDocType(e.target.value as PrintTemplateDocType)"
+          ]
+        },
+        {
+          "tag": "option",
+          "line": 472,
+          "label": "invoice",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 473,
+          "label": "quote",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 474,
+          "label": "receipt",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 475,
+          "label": "payslip",
+          "handlers": []
+        },
+        {
+          "tag": "option",
+          "line": 476,
+          "label": "report",
+          "handlers": []
+        },
+        {
+          "tag": "input",
+          "line": 478,
+          "type": "text",
+          "label": "#D4522F",
+          "handlers": [
+            "onChange=(e) => setTplAccent(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 487,
+          "type": "text",
+          "label": "t('phase2_plat_tpl_footer_ph', language)",
+          "handlers": [
+            "onChange=(e) => setTplFooter(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 497,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setTplShowQr(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 505,
+          "type": "checkbox",
+          "label": "",
+          "handlers": [
+            "onChange=(e) => setTplShowStamp(e.target.checked)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 513,
+          "type": "submit",
+          "label": "{t('phase2_plat_save_tpl_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 596,
+          "type": "button",
+          "label": "Copy",
+          "handlers": [
+            "onClick=() => copyText(revealedToken, language)"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 608,
+          "label": "{t('phase2_plat_create_api_key_btn', language)} {PLATFORM_API_SCOPES.map((sc) => { const active = apiKeyScopes.includes(sc); return ( <b...}",
+          "handlers": [
+            "onSubmit=handleCreateApiKey"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 610,
+          "type": "text",
+          "label": "t('phase2_plat_api_label_ph', language)",
+          "handlers": [
+            "onChange=(e) => setApiKeyLabel(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 618,
+          "type": "number",
+          "label": "RPM (e.g. 120)",
+          "handlers": [
+            "onChange=(e) => setApiKeyRate(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 628,
+          "type": "submit",
+          "label": "{t('phase2_plat_create_api_key_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 641,
+          "type": "button",
+          "label": "{sc}",
+          "handlers": [
+            "onClick=() => toggleScope(sc)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 681,
+          "type": "button",
+          "label": "{t('phase2_plat_revoke_btn', language)}",
+          "handlers": [
+            "onClick=() => revokePlatformApiKey(k.id)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 782,
+          "type": "button",
+          "label": "",
+          "handlers": [
+            "onClick=() => copyText(revealedWebhookSecret, language)"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 793,
+          "label": "{PLATFORM_WEBHOOK_EVENTS.map((ev) => { const active = whEvents.includes(ev); return ( <b...} {t('phase2_plat_add_webhook_btn', language)}",
+          "handlers": [
+            "onSubmit=handleCreateWebhook"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 794,
+          "type": "text",
+          "label": "t('phase2_plat_wh_label_ph', language)",
+          "handlers": [
+            "onChange=(e) => setWhLabel(e.target.value)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 802,
+          "type": "url",
+          "label": "https://hooks.partner.dz/atrium",
+          "handlers": [
+            "onChange=(e) => setWhUrl(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 814,
+          "type": "button",
+          "label": "{ev}",
+          "handlers": [
+            "onClick=() => toggleWhEvent(ev)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 831,
+          "type": "submit",
+          "label": "{t('phase2_plat_add_webhook_btn', language)}",
+          "handlers": []
+        },
+        {
+          "tag": "button",
+          "line": 856,
+          "type": "button",
+          "label": "{w.status === 'active' ? 'Pause' : 'Resume'}",
+          "handlers": [
+            "onClick=() => togglePlatformWebhookStatus(w.id)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 866,
+          "type": "button",
+          "label": "{t('phase2_plat_send_test_btn', language)}",
+          "handlers": [
+            "onClick=() => triggerWebhookDelivery({ webhookId: w.id, eventType: w.subscribedEvents[0] || 'invoice.issued', simulateHttpStatus: 200, })"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 881,
+          "type": "button",
+          "label": "{t('phase2_plat_sim_fail_btn', language)}",
+          "handlers": [
+            "onClick=() => triggerWebhookDelivery({ webhookId: w.id, eventType: w.subscribedEvents[0] || 'invoice.issued', simulateHttpStatus: 502, })"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 930,
+          "type": "button",
+          "label": "{t('phase2_plat_retry_btn', language)}",
+          "handlers": [
+            "onClick=() => retryWebhookDelivery({ deliveryId: d.id, simulateHttpStatus: 200 })"
+          ]
+        }
+      ],
+      "containers": [],
+      "handlers": [
+        {
+          "tag": "form",
+          "line": 213,
+          "attr": "onSubmit",
+          "expr": "handleRegisterAttachment"
+        },
+        {
+          "tag": "select",
+          "line": 217,
+          "attr": "onChange",
+          "expr": "(e) => setAttEntityType(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 229,
+          "attr": "onChange",
+          "expr": "(e) => setAttEntityId(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 237,
+          "attr": "onChange",
+          "expr": "(e) => setAttFileName(e.target.value)"
+        },
+        {
+          "tag": "select",
+          "line": 245,
+          "attr": "onChange",
+          "expr": "(e) => setAttMimeType(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 258,
+          "attr": "onChange",
+          "expr": "(e) => setAttSizeBytes(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 267,
+          "attr": "onChange",
+          "expr": "(e) => setAttRetentionDays(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 276,
+          "attr": "onChange",
+          "expr": "(e) => setAttLegalHold(e.target.checked)"
+        },
+        {
+          "tag": "button",
+          "line": 298,
+          "attr": "onClick",
+          "expr": "() => copyText(lastSignedUrl, language)"
+        },
+        {
+          "tag": "button",
+          "line": 327,
+          "attr": "onClick",
+          "expr": "() => { const signed = issueAttachmentSignedUrl({ attachmentId: att.id }); if (signed.ok) { setLastSignedUrl(signed.signedUrl); } }"
+        },
+        {
+          "tag": "button",
+          "line": 341,
+          "attr": "onClick",
+          "expr": "() => toggleAttachmentLegalHold(att.id)"
+        },
+        {
+          "tag": "button",
+          "line": 355,
+          "attr": "onClick",
+          "expr": "() => { const res = purgePlatformAttachment(att.id); if (!res.ok) { showToast({ type: 'error', title: att.fileName, message: res.reasonCode === 'LEGAL_HOLD_ACTIVE' ? t('phase2_p..."
+        },
+        {
+          "tag": "form",
+          "line": 389,
+          "attr": "onSubmit",
+          "expr": "handleSaveCustomField"
+        },
+        {
+          "tag": "select",
+          "line": 393,
+          "attr": "onChange",
+          "expr": "(e) => setCfEntityType(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 405,
+          "attr": "onChange",
+          "expr": "(e) => setCfKey(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 413,
+          "attr": "onChange",
+          "expr": "(e) => setCfLabel(e.target.value)"
+        },
+        {
+          "tag": "select",
+          "line": 421,
+          "attr": "onChange",
+          "expr": "(e) => setCfType(e.target.value as PlatformCustomFieldType)"
+        },
+        {
+          "tag": "form",
+          "line": 463,
+          "attr": "onSubmit",
+          "expr": "handleSaveTemplate"
+        },
+        {
+          "tag": "select",
+          "line": 468,
+          "attr": "onChange",
+          "expr": "(e) => setTplDocType(e.target.value as PrintTemplateDocType)"
+        },
+        {
+          "tag": "input",
+          "line": 481,
+          "attr": "onChange",
+          "expr": "(e) => setTplAccent(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 490,
+          "attr": "onChange",
+          "expr": "(e) => setTplFooter(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 500,
+          "attr": "onChange",
+          "expr": "(e) => setTplShowQr(e.target.checked)"
+        },
+        {
+          "tag": "input",
+          "line": 508,
+          "attr": "onChange",
+          "expr": "(e) => setTplShowStamp(e.target.checked)"
+        },
+        {
+          "tag": "button",
+          "line": 599,
+          "attr": "onClick",
+          "expr": "() => copyText(revealedToken, language)"
+        },
+        {
+          "tag": "form",
+          "line": 608,
+          "attr": "onSubmit",
+          "expr": "handleCreateApiKey"
+        },
+        {
+          "tag": "input",
+          "line": 613,
+          "attr": "onChange",
+          "expr": "(e) => setApiKeyLabel(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 623,
+          "attr": "onChange",
+          "expr": "(e) => setApiKeyRate(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 646,
+          "attr": "onClick",
+          "expr": "() => toggleScope(sc)"
+        },
+        {
+          "tag": "button",
+          "line": 684,
+          "attr": "onClick",
+          "expr": "() => revokePlatformApiKey(k.id)"
+        },
+        {
+          "tag": "button",
+          "line": 785,
+          "attr": "onClick",
+          "expr": "() => copyText(revealedWebhookSecret, language)"
+        },
+        {
+          "tag": "form",
+          "line": 793,
+          "attr": "onSubmit",
+          "expr": "handleCreateWebhook"
+        },
+        {
+          "tag": "input",
+          "line": 797,
+          "attr": "onChange",
+          "expr": "(e) => setWhLabel(e.target.value)"
+        },
+        {
+          "tag": "input",
+          "line": 805,
+          "attr": "onChange",
+          "expr": "(e) => setWhUrl(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 819,
+          "attr": "onClick",
+          "expr": "() => toggleWhEvent(ev)"
+        },
+        {
+          "tag": "button",
+          "line": 859,
+          "attr": "onClick",
+          "expr": "() => togglePlatformWebhookStatus(w.id)"
+        },
+        {
+          "tag": "button",
+          "line": 869,
+          "attr": "onClick",
+          "expr": "() => triggerWebhookDelivery({ webhookId: w.id, eventType: w.subscribedEvents[0] || 'invoice.issued', simulateHttpStatus: 200, })"
+        },
+        {
+          "tag": "button",
+          "line": 884,
+          "attr": "onClick",
+          "expr": "() => triggerWebhookDelivery({ webhookId: w.id, eventType: w.subscribedEvents[0] || 'invoice.issued', simulateHttpStatus: 502, })"
+        },
+        {
+          "tag": "button",
+          "line": 933,
+          "attr": "onClick",
+          "expr": "() => retryWebhookDelivery({ deliveryId: d.id, simulateHttpStatus: 200 })"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [
+        "phase2_plat_title",
+        "phase2_sec_copied_clipboard",
+        "phase2_plat_attachments_tab",
+        "phase2_plat_attachment_rejected",
+        "phase2_plat_attachment_saved",
+        "phase2_plat_custom_fields_title",
+        "phase2_plat_custom_field_saved",
+        "phase2_plat_print_templates_title",
+        "phase2_plat_template_saved",
+        "phase2_plat_legal_hold_label",
+        "phase2_plat_register_att_btn",
+        "phase2_plat_signed_url_btn",
+        "phase2_plat_purge_blocked_hold",
+        "phase2_plat_add_custom_field_btn",
+        "phase2_plat_tpl_footer_ph",
+        "phase2_plat_save_tpl_btn",
+        "phase2_plat_api_key_created",
+        "phase2_plat_api_keys_tab",
+        "phase2_plat_one_time_secret",
+        "phase2_plat_api_label_ph",
+        "phase2_plat_create_api_key_btn",
+        "phase2_plat_no_api_keys",
+        "phase2_plat_revoke_btn",
+        "phase2_plat_webhooks_tab",
+        "phase2_plat_webhook_created",
+        "phase2_plat_wh_label_ph",
+        "phase2_plat_add_webhook_btn",
+        "phase2_plat_send_test_btn",
+        "phase2_plat_sim_fail_btn",
+        "phase2_plat_deliveries_heading",
+        "phase2_plat_no_deliveries",
+        "phase2_plat_retry_btn"
+      ],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "attr:aria-label",
+          "text": "Attachment entity type",
+          "line": 215
+        },
+        {
+          "kind": "jsx_text",
+          "text": "invoice",
+          "line": 221
+        },
+        {
+          "kind": "jsx_text",
+          "text": "expense",
+          "line": 222
+        },
+        {
+          "kind": "jsx_text",
+          "text": "contract",
+          "line": 223
+        },
+        {
+          "kind": "jsx_text",
+          "text": "patient",
+          "line": 224
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "FAC-2026-001",
+          "line": 230
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "contract.pdf",
+          "line": 238
+        },
+        {
+          "kind": "attr:aria-label",
+          "text": "Attachment MIME type",
+          "line": 243
+        },
+        {
+          "kind": "jsx_text",
+          "text": "application/pdf",
+          "line": 249
+        },
+        {
+          "kind": "jsx_text",
+          "text": "image/png",
+          "line": 250
+        },
+        {
+          "kind": "jsx_text",
+          "text": "image/jpeg",
+          "line": 251
+        },
+        {
+          "kind": "jsx_text",
+          "text": "text/csv",
+          "line": 252
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "Size bytes",
+          "line": 259
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "Retention days",
+          "line": 268
+        },
+        {
+          "kind": "jsx_text",
+          "text": "KB)",
+          "line": 316
+        },
+        {
+          "kind": "jsx_text",
+          "text": "· scan:",
+          "line": 319
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Hold",
+          "line": 349
+        },
+        {
+          "kind": "attr:aria-label",
+          "text": "Custom field entity",
+          "line": 391
+        },
+        {
+          "kind": "jsx_text",
+          "text": "invoice",
+          "line": 397
+        },
+        {
+          "kind": "jsx_text",
+          "text": "member",
+          "line": 398
+        },
+        {
+          "kind": "jsx_text",
+          "text": "customer",
+          "line": 399
+        },
+        {
+          "kind": "jsx_text",
+          "text": "product",
+          "line": 400
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "po_number",
+          "line": 406
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "PO Reference",
+          "line": 414
+        },
+        {
+          "kind": "attr:aria-label",
+          "text": "Custom field type",
+          "line": 419
+        },
+        {
+          "kind": "jsx_text",
+          "text": "text",
+          "line": 425
+        },
+        {
+          "kind": "jsx_text",
+          "text": "number",
+          "line": 426
+        },
+        {
+          "kind": "jsx_text",
+          "text": "date",
+          "line": 427
+        },
+        {
+          "kind": "jsx_text",
+          "text": "boolean",
+          "line": 428
+        },
+        {
+          "kind": "attr:aria-label",
+          "text": "Print template document type",
+          "line": 466
+        },
+        {
+          "kind": "jsx_text",
+          "text": "invoice",
+          "line": 472
+        },
+        {
+          "kind": "jsx_text",
+          "text": "quote",
+          "line": 473
+        },
+        {
+          "kind": "jsx_text",
+          "text": "receipt",
+          "line": 474
+        },
+        {
+          "kind": "jsx_text",
+          "text": "payslip",
+          "line": 475
+        },
+        {
+          "kind": "jsx_text",
+          "text": "report",
+          "line": 476
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "#D4522F",
+          "line": 482
+        },
+        {
+          "kind": "jsx_text",
+          "text": "QR Code",
+          "line": 502
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Stamp & Signature",
+          "line": 510
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Copy",
+          "line": 603
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "RPM (e.g. 120)",
+          "line": 624
+        },
+        {
+          "kind": "jsx_text",
+          "text": "SHA-256:",
+          "line": 675
+        },
+        {
+          "kind": "jsx_text",
+          "text": "req/min ·",
+          "line": 676
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "https://hooks.partner.dz/atrium",
+          "line": 806
+        }
+      ]
+    },
+    {
+      "file": "src/components/common/staff/PayrollMigrationDryRunPanel.tsx",
+      "lines": 588,
+      "counts": {
+        "interactive": 5,
+        "containersAndData": 24,
+        "handlers": 6,
+        "tableHeaders": 16,
+        "optionArrays": 1,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 32
+      },
+      "interactive": [
+        {
+          "tag": "Button",
+          "line": 231,
+          "type": "button",
+          "label": "{isAr ? 'تحديث الفحص' : isEn ? 'Re-scan' : 'Réanalyser'}",
+          "handlers": [
+            "onClick=handleRefresh"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 240,
+          "type": "button",
+          "label": "CSV",
+          "handlers": [
+            "onClick=handleExportCsv"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 249,
+          "type": "button",
+          "label": "JSON",
+          "handlers": [
+            "onClick=handleExportJson"
+          ]
+        },
+        {
+          "tag": "Button",
+          "line": 258,
+          "type": "button",
+          "label": "!gate4BackfillApproved ? isAr ? 'بانتظار موافقة المالك (البوابة 4)' : isEn ? 'Pending owner Gate 4 sign-off (read-only Step 7a active)' : 'En attente de validation Gate 4 (inspe...",
+          "handlers": [
+            "onClick=() => void handleRunBackfill()"
+          ],
+          "testId": "step7b-execute-backfill-btn",
+          "disabled": "!gate4BackfillApproved || !supabaseReady || isBackfilling || Boolean(completionMarker)"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 417,
+          "label": "isEn ? 'Migration diagnostics tabs' : isAr ? 'أقسام التشخيص' : 'Onglets diagnostic'",
+          "handlers": [
+            "onValueChange=(val) => setActiveTab(val as DiagnosticTab)",
+            "onTransitionSettle=tabTransition.notifySettled"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "table",
+          "line": 352,
+          "title": "Key State Records {report.scannedKeys.map((sk) => ( <tr key={sk.key}> <td className=\"py-1.5 font-mono text...}",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 353,
+          "title": "Key State Records",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 355,
+          "title": "Key",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 356,
+          "title": "State",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 357,
+          "title": "Records",
+          "handlers": []
+        },
+        {
+          "tag": "table",
+          "line": 383,
+          "title": "Entity Cached New Diffs Remote {report.entitySummaries.map((sum) => ( <tr key={sum.entityKind}> <td className=\"py-1.5 f...}",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 384,
+          "title": "Entity Cached New Diffs Remote",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 386,
+          "title": "Entity",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 387,
+          "title": "Cached",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 388,
+          "title": "New",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 389,
+          "title": "Diffs",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 390,
+          "title": "Remote",
+          "handlers": []
+        },
+        {
+          "tag": "table",
+          "line": 465,
+          "title": "Entity Legacy ID Target UUID Label {report.uuidMappings.map((m) => ( <tr key={`${m.entityKind}-${m.legacyId}`}> <td classNa...}",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 466,
+          "title": "Entity Legacy ID Target UUID Label",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 468,
+          "title": "Entity",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 469,
+          "title": "Legacy ID",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 470,
+          "title": "Target UUID",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 471,
+          "title": "Label",
+          "handlers": []
+        },
+        {
+          "tag": "table",
+          "line": 557,
+          "title": "Source Staff Method Missing Fields {report.missingAccountWarnings.map((w) => ( <tr key={`${w.source}-${w.entityId}`}> <td c...}",
+          "handlers": []
+        },
+        {
+          "tag": "thead",
+          "line": 558,
+          "title": "Source Staff Method Missing Fields",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 560,
+          "title": "Source",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 561,
+          "title": "Staff",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 562,
+          "title": "Method",
+          "handlers": []
+        },
+        {
+          "tag": "th",
+          "line": 563,
+          "title": "Missing Fields",
+          "handlers": []
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "Button",
+          "line": 236,
+          "attr": "onClick",
+          "expr": "handleRefresh"
+        },
+        {
+          "tag": "Button",
+          "line": 245,
+          "attr": "onClick",
+          "expr": "handleExportCsv"
+        },
+        {
+          "tag": "Button",
+          "line": 254,
+          "attr": "onClick",
+          "expr": "handleExportJson"
+        },
+        {
+          "tag": "Button",
+          "line": 274,
+          "attr": "onClick",
+          "expr": "() => void handleRunBackfill()"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 420,
+          "attr": "onValueChange",
+          "expr": "(val) => setActiveTab(val as DiagnosticTab)"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 421,
+          "attr": "onTransitionSettle",
+          "expr": "tabTransition.notifySettled"
+        }
+      ],
+      "tableHeaders": [
+        {
+          "line": 355,
+          "text": "Key"
+        },
+        {
+          "line": 356,
+          "text": "State"
+        },
+        {
+          "line": 357,
+          "text": "Records"
+        },
+        {
+          "line": 386,
+          "text": "Entity"
+        },
+        {
+          "line": 387,
+          "text": "Cached"
+        },
+        {
+          "line": 388,
+          "text": "New"
+        },
+        {
+          "line": 389,
+          "text": "Diffs"
+        },
+        {
+          "line": 390,
+          "text": "Remote"
+        },
+        {
+          "line": 468,
+          "text": "Entity"
+        },
+        {
+          "line": 469,
+          "text": "Legacy ID"
+        },
+        {
+          "line": 470,
+          "text": "Target UUID"
+        },
+        {
+          "line": 471,
+          "text": "Label"
+        },
+        {
+          "line": 560,
+          "text": "Source"
+        },
+        {
+          "line": 561,
+          "text": "Staff"
+        },
+        {
+          "line": 562,
+          "text": "Method"
+        },
+        {
+          "line": 563,
+          "text": "Missing Fields"
+        }
+      ],
+      "optionArrays": [
+        {
+          "prop": "options",
+          "line": 423,
+          "expr": "[ { value: 'mappings', label: isEn ? 'UUID Mappings' : isAr ? 'تعيين UUID' : 'Mappings UUID', count: report.uuidMappings.length, icon: <KeyRound size={13} />, }, { value: 'diffs', label: isEn ? 'Field Diffs' : isAr ? 'اختلافات الحقول' : ..."
+        }
+      ],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "jsx_text",
+          "text": "CSV",
+          "line": 246
+        },
+        {
+          "kind": "jsx_text",
+          "text": "JSON",
+          "line": 255
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Step 7b backfill completed (",
+          "line": 293
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Inserted:",
+          "line": 296
+        },
+        {
+          "kind": "jsx_text",
+          "text": "runs ·",
+          "line": 297
+        },
+        {
+          "kind": "jsx_text",
+          "text": "slips ·",
+          "line": 297
+        },
+        {
+          "kind": "jsx_text",
+          "text": "advances ·",
+          "line": 297
+        },
+        {
+          "kind": "jsx_text",
+          "text": "punches ·",
+          "line": 297
+        },
+        {
+          "kind": "jsx_text",
+          "text": "collisions skipped · Legacy localStorage backup preserved",
+          "line": 297
+        },
+        {
+          "kind": "jsx_text",
+          "text": "dry-run writes · Existing DB rows never overwritten · localStorage preserved for 1 release",
+          "line": 325
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Scanned",
+          "line": 337
+        },
+        {
+          "kind": "jsx_text",
+          "text": "keys ·",
+          "line": 338
+        },
+        {
+          "kind": "jsx_text",
+          "text": "cached ·",
+          "line": 338
+        },
+        {
+          "kind": "jsx_text",
+          "text": "new",
+          "line": 338
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Key",
+          "line": 355
+        },
+        {
+          "kind": "jsx_text",
+          "text": "State",
+          "line": 356
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Records",
+          "line": 357
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Entity",
+          "line": 386
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Cached",
+          "line": 387
+        },
+        {
+          "kind": "jsx_text",
+          "text": "New",
+          "line": 388
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Diffs",
+          "line": 389
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Remote",
+          "line": 390
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Entity",
+          "line": 468
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Legacy ID",
+          "line": 469
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Target UUID",
+          "line": 470
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Label",
+          "line": 471
+        },
+        {
+          "kind": "jsx_text",
+          "text": ": local",
+          "line": 509
+        },
+        {
+          "kind": "jsx_text",
+          "text": "vs remote",
+          "line": 510
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Source",
+          "line": 560
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Staff",
+          "line": 561
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Method",
+          "line": 562
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Missing Fields",
+          "line": 563
+        }
+      ]
+    },
+    {
+      "file": "src/components/screens/logistics/WilayaTariffModal.tsx",
+      "lines": 369,
+      "counts": {
+        "interactive": 8,
+        "containersAndData": 1,
+        "handlers": 9,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 2
+      },
+      "interactive": [
+        {
+          "tag": "button",
+          "line": 273,
+          "type": "button",
+          "label": "isAr ? 'إغلاق' : 'Fermer'",
+          "handlers": [
+            "onClick=onClose"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 309,
+          "type": "number",
+          "label": "isAr ? 'توصيل للمنزل (DZD)' : 'Domicile (DZD)'",
+          "handlers": [
+            "onChange=(val) => handleUpdate(z.id, 'homeBasePriceDzd', parseFloat(val) || 0)"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 318,
+          "type": "number",
+          "label": "isAr ? 'استلام مكتب Stop-Desk' : 'Stop-Desk (DZD)'",
+          "handlers": [
+            "onChange=(val) => handleUpdate(z.id, 'stopDeskBasePriceDzd', parseFloat(val) || 0)"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 327,
+          "type": "number",
+          "label": "isAr ? 'زيادة الكيلوغرام (+DZD/kg)' : '+ Par Kg supp.'",
+          "handlers": [
+            "onChange=(val) => handleUpdate(z.id, 'overweightPerKgDzd', parseFloat(val) || 0)"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 336,
+          "type": "number",
+          "label": "isAr ? 'عناية هشة (+DZD)' : 'Fragile (+DZD)'",
+          "handlers": [
+            "onChange=(val) => handleUpdate(z.id, 'fragileHandlingSurchargeDzd', parseFloat(val) || 0)"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 352,
+          "label": "{isAr ? 'إعادة ضبط افتراضي' : 'Réinitialiser'}",
+          "handlers": [
+            "onClick=handleReset"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 357,
+          "label": "{isAr ? 'إلغاء' : 'Fermer'}",
+          "handlers": [
+            "onClick=onClose"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 360,
+          "label": "{isAr ? 'حفظ التسعيرات' : 'Enregistrer la Grille'}",
+          "handlers": [
+            "onClick=handleSave"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "KineticModalShell",
+          "line": 245,
+          "title": "{isAr ? 'شبكة تسعير التوصيل عبر الولايات' : 'Grille Tarifaire des Wilayas & Zones'} {zones.map((z) => { const rule = tariffRules[z.id]; return ( <div key={z.id} data-sq=\"ca...} {isAr ? 'إعادة ضبط افتر",
+          "handlers": [
+            "onClose=onClose"
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "KineticModalShell",
+          "line": 247,
+          "attr": "onClose",
+          "expr": "onClose"
+        },
+        {
+          "tag": "button",
+          "line": 276,
+          "attr": "onClick",
+          "expr": "onClose"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 313,
+          "attr": "onChange",
+          "expr": "(val) => handleUpdate(z.id, 'homeBasePriceDzd', parseFloat(val) || 0)"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 322,
+          "attr": "onChange",
+          "expr": "(val) => handleUpdate(z.id, 'stopDeskBasePriceDzd', parseFloat(val) || 0)"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 331,
+          "attr": "onChange",
+          "expr": "(val) => handleUpdate(z.id, 'overweightPerKgDzd', parseFloat(val) || 0)"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 340,
+          "attr": "onChange",
+          "expr": "(val) => handleUpdate(z.id, 'fragileHandlingSurchargeDzd', parseFloat(val) || 0)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 352,
+          "attr": "onClick",
+          "expr": "handleReset"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 357,
+          "attr": "onClick",
+          "expr": "onClose"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 360,
+          "attr": "onClick",
+          "expr": "handleSave"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "jsx_text",
+          "text": "Franchise:",
+          "line": 303
+        },
+        {
+          "kind": "jsx_text",
+          "text": "kg",
+          "line": 304
+        }
+      ]
+    },
+    {
+      "file": "src/components/pwa/PWAInstallButton.tsx",
+      "lines": 120,
+      "counts": {
+        "interactive": 3,
+        "containersAndData": 0,
+        "handlers": 3,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 1
+      },
+      "interactive": [
+        {
+          "tag": "button",
+          "line": 52,
+          "type": "button",
+          "label": "{L('Install Atrium App', 'Installer l’app Atrium', 'تثبيت تطبيق Atrium')}",
+          "handlers": [
+            "onClick=handleInstallClick"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 79,
+          "type": "button",
+          "label": "Close",
+          "handlers": [
+            "onClick=() => setShowIosGuide(false)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 106,
+          "type": "button",
+          "label": "{L('Got it', 'Compris', 'فهمت')}",
+          "handlers": [
+            "onClick=() => setShowIosGuide(false)"
+          ]
+        }
+      ],
+      "containers": [],
+      "handlers": [
+        {
+          "tag": "button",
+          "line": 54,
+          "attr": "onClick",
+          "expr": "handleInstallClick"
+        },
+        {
+          "tag": "button",
+          "line": 81,
+          "attr": "onClick",
+          "expr": "() => setShowIosGuide(false)"
+        },
+        {
+          "tag": "button",
+          "line": 108,
+          "attr": "onClick",
+          "expr": "() => setShowIosGuide(false)"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "attr:aria-label",
+          "text": "Close",
+          "line": 83
+        }
+      ]
+    }
+  ]
+}

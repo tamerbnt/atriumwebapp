@@ -1,0 +1,1426 @@
+{
+  "generatedAt": "2026-12-07T21:34:42.562Z",
+  "fileCount": 5,
+  "summary": {
+    "interactive": 70,
+    "containersAndData": 9,
+    "handlers": 87,
+    "tableHeaders": 0,
+    "optionArrays": 10,
+    "tCalls": 0,
+    "uniqueTKeys": 0,
+    "missingLocaleKeys": 0,
+    "hardcodedStrings": 7
+  },
+  "files": [
+    {
+      "file": "src/components/common/history/VerticalHistoryScaffold.tsx",
+      "lines": 402,
+      "counts": {
+        "interactive": 1,
+        "containersAndData": 7,
+        "handlers": 21,
+        "tableHeaders": 0,
+        "optionArrays": 5,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 0
+      },
+      "interactive": [
+        {
+          "tag": "BeadTabs",
+          "line": 202,
+          "label": "title",
+          "handlers": [
+            "onValueChange=(val) => { const next = val as 'history' | 'annulations'; setSectionTab(next); if (next === 'history' && statusValue === 'annulations') { onStatusChange(String(statusOptions[0]?...",
+            "onTransitionSettle=tabTransition.notifySettled"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "ScreenHeaderBar",
+          "line": 200,
+          "title": "title",
+          "handlers": []
+        },
+        {
+          "tag": "ScreenKpiBanner",
+          "line": 246,
+          "title": "",
+          "handlers": []
+        },
+        {
+          "tag": "ScreenPod",
+          "line": 255,
+          "title": "{displayHistoryTab === 'annulations' ? ( <EmbeddedUndoHistoryPanel businessId={businessI...}",
+          "handlers": []
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 257,
+          "title": "podTitle",
+          "handlers": [
+            "onSearchChange=onSearchChange",
+            "onStatusChange=onStatusChange",
+            "onToggleFilterModal=!isSettledAnnulationsTab && filterSections.length > 0 ? () => setIsFilterModalOpen((p) => !p) : undefined",
+            "onViewModeChange=(m) => setViewMode(m === 'grid' ? 'grid' : 'list')",
+            "onViewTransitionSettle=viewTransition.notifySettled",
+            "onExport=!isSettledAnnulationsTab ? onExportCsv : undefined",
+            "onResetAllFilters=isSettledAnnulationsTab ? undefined : () => { onResetFilters(); setIsFilterModalOpen(false); }"
+          ]
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 313,
+          "title": "",
+          "handlers": [
+            "onRetrySync=onRetrySync",
+            "onSortChange=onSortChange",
+            "onPinToggle=onPinToggle",
+            "onItemClick=(item, opener) => { setDrawerOpenerEl(opener || null); onSelectItem(item); }",
+            "onViewDetails=(item, opener) => { setDrawerOpenerEl(opener || null); onSelectItem(item); }",
+            "onResetFilters=() => { onResetFilters(); setIsFilterModalOpen(false); }"
+          ]
+        },
+        {
+          "tag": "KineticFilterModal",
+          "line": 361,
+          "title": "",
+          "handlers": [
+            "onClose=() => setIsFilterModalOpen(false)",
+            "onResetFilters=() => { onResetFilters(); setIsFilterModalOpen(false); }"
+          ]
+        },
+        {
+          "tag": "KineticSlideOverInspector",
+          "line": 377,
+          "title": "selectedItem ? inspectorConfig.title(selectedItem) : ''",
+          "handlers": [
+            "onClose=() => onSelectItem(null)",
+            "onSelectItem=(it) => onSelectItem(it)"
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "SkeletonCollectionScreen",
+          "line": 193,
+          "attr": "onRetry",
+          "expr": "onRetrySync || retry"
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 204,
+          "attr": "onValueChange",
+          "expr": "(val) => { const next = val as 'history' | 'annulations'; setSectionTab(next); if (next === 'history' && statusValue === 'annulations') { onStatusChange(String(statusOptions[0]?..."
+        },
+        {
+          "tag": "BeadTabs",
+          "line": 211,
+          "attr": "onTransitionSettle",
+          "expr": "tabTransition.notifySettled"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 262,
+          "attr": "onSearchChange",
+          "expr": "onSearchChange"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 266,
+          "attr": "onStatusChange",
+          "expr": "onStatusChange"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 271,
+          "attr": "onToggleFilterModal",
+          "expr": "!isSettledAnnulationsTab && filterSections.length > 0 ? () => setIsFilterModalOpen((p) => !p) : undefined"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 277,
+          "attr": "onViewModeChange",
+          "expr": "(m) => setViewMode(m === 'grid' ? 'grid' : 'list')"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 278,
+          "attr": "onViewTransitionSettle",
+          "expr": "viewTransition.notifySettled"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 280,
+          "attr": "onExport",
+          "expr": "!isSettledAnnulationsTab ? onExportCsv : undefined"
+        },
+        {
+          "tag": "ScreenCollectionToolbar",
+          "line": 282,
+          "attr": "onResetAllFilters",
+          "expr": "isSettledAnnulationsTab ? undefined : () => { onResetFilters(); setIsFilterModalOpen(false); }"
+        },
+        {
+          "tag": "EmbeddedUndoHistoryPanel",
+          "line": 310,
+          "attr": "onExternalSearchChange",
+          "expr": "onSearchChange"
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 324,
+          "attr": "onRetrySync",
+          "expr": "onRetrySync"
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 328,
+          "attr": "onSortChange",
+          "expr": "onSortChange"
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 330,
+          "attr": "onPinToggle",
+          "expr": "onPinToggle"
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 331,
+          "attr": "onItemClick",
+          "expr": "(item, opener) => { setDrawerOpenerEl(opener || null); onSelectItem(item); }"
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 335,
+          "attr": "onViewDetails",
+          "expr": "(item, opener) => { setDrawerOpenerEl(opener || null); onSelectItem(item); }"
+        },
+        {
+          "tag": "UniversalDataCollection",
+          "line": 344,
+          "attr": "onResetFilters",
+          "expr": "() => { onResetFilters(); setIsFilterModalOpen(false); }"
+        },
+        {
+          "tag": "KineticFilterModal",
+          "line": 363,
+          "attr": "onClose",
+          "expr": "() => setIsFilterModalOpen(false)"
+        },
+        {
+          "tag": "KineticFilterModal",
+          "line": 369,
+          "attr": "onResetFilters",
+          "expr": "() => { onResetFilters(); setIsFilterModalOpen(false); }"
+        },
+        {
+          "tag": "KineticSlideOverInspector",
+          "line": 393,
+          "attr": "onClose",
+          "expr": "() => onSelectItem(null)"
+        },
+        {
+          "tag": "KineticSlideOverInspector",
+          "line": 394,
+          "attr": "onSelectItem",
+          "expr": "(it) => onSelectItem(it)"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [
+        {
+          "prop": "columns",
+          "line": 181,
+          "expr": "skeletonColumns || [ { width: '2.4*', minWidth: '180px' }, { width: '1.5*', minWidth: '120px' }, { width: '1.3*', minWidth: '110px' }, { width: '1.3*', minWidth: '110px' }, { width: '1.1*', minWidth: '100px' }, ]"
+        },
+        {
+          "prop": "options",
+          "line": 213,
+          "expr": "[ { value: 'history', label: isAr ? 'سجل العمليات' : isEn ? 'Records' : 'Registre', count: totalItemCount ?? items.length, }, { value: 'annulations', label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations', count: moduleUndoAvailableC..."
+        },
+        {
+          "prop": "items",
+          "line": 314,
+          "expr": "items"
+        },
+        {
+          "prop": "columns",
+          "line": 325,
+          "expr": "columns"
+        },
+        {
+          "prop": "tabs",
+          "line": 391,
+          "expr": "inspectorConfig.tabs"
+        }
+      ],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": []
+    },
+    {
+      "file": "src/components/ui/EmbeddedUndoHistoryPanel.tsx",
+      "lines": 432,
+      "counts": {
+        "interactive": 9,
+        "containersAndData": 0,
+        "handlers": 9,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 1
+      },
+      "interactive": [
+        {
+          "tag": "button",
+          "line": 162,
+          "type": "button",
+          "label": "{l3('هذا القسم', 'Ce module', 'This module')}",
+          "handlers": [
+            "onClick=() => setScopeMode('vertical')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 173,
+          "type": "button",
+          "label": "{l3('كامل المؤسسة', \"Tout l'établissement\", 'Whole facility')}",
+          "handlers": [
+            "onClick=() => setScopeMode('facility')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 189,
+          "type": "button",
+          "label": "l3('مسح السجل', \"Vider l'historique\", 'Clear history')",
+          "handlers": [
+            "onClick=() => clearHistory()"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 209,
+          "type": "button",
+          "label": "{getOpLabel(op)}",
+          "handlers": [
+            "onClick=() => setOpFilter(op)"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 233,
+          "type": "text",
+          "label": "l3('بحث في الإلغاءات...', 'Filtrer les annulations...', 'Filter undo entries...')",
+          "handlers": [
+            "onChange=(e) => setEffectiveSearch(e.target.value)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 241,
+          "type": "button",
+          "label": "Clear filter search",
+          "handlers": [
+            "onClick=() => setEffectiveSearch('')"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 258,
+          "type": "button",
+          "label": "{getStatusLabel(st)}",
+          "handlers": [
+            "onClick=() => setStatusFilter(st)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 383,
+          "type": "button",
+          "label": "{getUndoButtonLabel(language)}",
+          "handlers": [
+            "onClick=async () => { setBusyId(entry.id); try { await undoById(entry.id); } finally { setBusyId(null); } }"
+          ],
+          "disabled": "isBusy"
+        },
+        {
+          "tag": "button",
+          "line": 404,
+          "type": "button",
+          "label": "{getRedoButtonLabel(language)}",
+          "handlers": [
+            "onClick=async () => { setBusyId(entry.id); try { await redoById(entry.id); } finally { setBusyId(null); } }"
+          ],
+          "disabled": "isBusy"
+        }
+      ],
+      "containers": [],
+      "handlers": [
+        {
+          "tag": "button",
+          "line": 164,
+          "attr": "onClick",
+          "expr": "() => setScopeMode('vertical')"
+        },
+        {
+          "tag": "button",
+          "line": 175,
+          "attr": "onClick",
+          "expr": "() => setScopeMode('facility')"
+        },
+        {
+          "tag": "button",
+          "line": 191,
+          "attr": "onClick",
+          "expr": "() => clearHistory()"
+        },
+        {
+          "tag": "button",
+          "line": 212,
+          "attr": "onClick",
+          "expr": "() => setOpFilter(op)"
+        },
+        {
+          "tag": "input",
+          "line": 236,
+          "attr": "onChange",
+          "expr": "(e) => setEffectiveSearch(e.target.value)"
+        },
+        {
+          "tag": "button",
+          "line": 243,
+          "attr": "onClick",
+          "expr": "() => setEffectiveSearch('')"
+        },
+        {
+          "tag": "button",
+          "line": 261,
+          "attr": "onClick",
+          "expr": "() => setStatusFilter(st)"
+        },
+        {
+          "tag": "button",
+          "line": 386,
+          "attr": "onClick",
+          "expr": "async () => { setBusyId(entry.id); try { await undoById(entry.id); } finally { setBusyId(null); } }"
+        },
+        {
+          "tag": "button",
+          "line": 407,
+          "attr": "onClick",
+          "expr": "async () => { setBusyId(entry.id); try { await redoById(entry.id); } finally { setBusyId(null); } }"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "attr:aria-label",
+          "text": "Clear filter search",
+          "line": 245
+        }
+      ]
+    },
+    {
+      "file": "src/components/modals/DesktopUpgradeModal.tsx",
+      "lines": 748,
+      "counts": {
+        "interactive": 13,
+        "containersAndData": 1,
+        "handlers": 13,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 2
+      },
+      "interactive": [
+        {
+          "tag": "button",
+          "line": 313,
+          "type": "button",
+          "label": "closeLabel",
+          "handlers": [
+            "onClick=onClose"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 368,
+          "type": "button",
+          "label": "{ctx.primaryCtaLabel}",
+          "handlers": [
+            "onClick=handlePrimaryCtaClick"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 385,
+          "type": "button",
+          "label": "{ctx.secondaryLinkLabel}",
+          "handlers": [
+            "onClick=() => setIsDrawerOpen((prev) => !prev)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 454,
+          "role": "tab",
+          "type": "button",
+          "label": "{spec.name} {isCurrentExact ? language === 'ar' ? 'الحالية' : language === 'fr' ? 'Actuel' : 'Curren...}",
+          "handlers": [
+            "onClick=() => setSelectedTier(tierKey)"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 532,
+          "label": "{language === 'ar' ? 'تفعيل قسيمة الترخيص (20 خانة)' : language === 'fr' ? 'Activer une ...} {onOpenVoucherModal && ( <button type=\"button\" onClick={() => { onClose(); onOpenVoucher...} {language === ",
+          "handlers": [
+            "onSubmit=handleRedeemSubmit"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 548,
+          "type": "button",
+          "label": "{language === 'ar' ? 'النافذة الكاملة' : language === 'fr' ? 'Vue dédiée' : 'Full window'}",
+          "handlers": [
+            "onClick=() => { onClose(); onOpenVoucherModal(); }"
+          ]
+        },
+        {
+          "tag": "input",
+          "line": 566,
+          "type": "text",
+          "label": "activeTierSpec.sampleVoucher",
+          "handlers": [
+            "onChange=(e) => { setVoucherCode(e.target.value.toUpperCase()); if (voucherStatus) setVoucherStatus(null); }"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 580,
+          "type": "submit",
+          "label": "{language === 'ar' ? 'تفعيل' : language === 'fr' ? 'Activer' : 'Activate'}",
+          "handlers": [],
+          "disabled": "!voucherCode.trim()"
+        },
+        {
+          "tag": "button",
+          "line": 611,
+          "type": "button",
+          "label": "{spec.name}",
+          "handlers": [
+            "onClick=() => { setSelectedTier(tierKey); setVoucherCode(spec.sampleVoucher); setVoucherStatus(null); }"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 648,
+          "type": "button",
+          "label": "{language === 'ar' ? 'تطبيق سطح المكتب والنسخ الاحتياطي السحابي' : language === 'fr' ? '...}",
+          "handlers": [
+            "onClick=() => setShowDesktopTools((prev) => !prev)"
+          ]
+        },
+        {
+          "tag": "button",
+          "line": 674,
+          "type": "button",
+          "label": "{downloadingPlatform === 'windows' ? language === 'ar' ? 'جاري التجهيز...' : language ==...}",
+          "handlers": [
+            "onClick=() => handleDownload('windows')"
+          ],
+          "disabled": "downloadingPlatform !== null"
+        },
+        {
+          "tag": "button",
+          "line": 692,
+          "type": "button",
+          "label": "{downloadingPlatform === 'mac' ? language === 'ar' ? 'جاري التجهيز...' : language === 'f...}",
+          "handlers": [
+            "onClick=() => handleDownload('mac')"
+          ],
+          "disabled": "downloadingPlatform !== null"
+        },
+        {
+          "tag": "button",
+          "line": 719,
+          "type": "button",
+          "label": "JSON",
+          "handlers": [
+            "onClick=handleExportDataBackup"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "KineticModalShell",
+          "line": 289,
+          "title": "{networkMode === 'force_skeleton' ? ( <div className=\"p-8 flex flex-col items-center gap...}",
+          "handlers": [
+            "onClose=onClose"
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "KineticModalShell",
+          "line": 291,
+          "attr": "onClose",
+          "expr": "onClose"
+        },
+        {
+          "tag": "button",
+          "line": 316,
+          "attr": "onClick",
+          "expr": "onClose"
+        },
+        {
+          "tag": "button",
+          "line": 372,
+          "attr": "onClick",
+          "expr": "handlePrimaryCtaClick"
+        },
+        {
+          "tag": "button",
+          "line": 388,
+          "attr": "onClick",
+          "expr": "() => setIsDrawerOpen((prev) => !prev)"
+        },
+        {
+          "tag": "button",
+          "line": 459,
+          "attr": "onClick",
+          "expr": "() => setSelectedTier(tierKey)"
+        },
+        {
+          "tag": "form",
+          "line": 532,
+          "attr": "onSubmit",
+          "expr": "handleRedeemSubmit"
+        },
+        {
+          "tag": "button",
+          "line": 550,
+          "attr": "onClick",
+          "expr": "() => { onClose(); onOpenVoucherModal(); }"
+        },
+        {
+          "tag": "input",
+          "line": 570,
+          "attr": "onChange",
+          "expr": "(e) => { setVoucherCode(e.target.value.toUpperCase()); if (voucherStatus) setVoucherStatus(null); }"
+        },
+        {
+          "tag": "button",
+          "line": 613,
+          "attr": "onClick",
+          "expr": "() => { setSelectedTier(tierKey); setVoucherCode(spec.sampleVoucher); setVoucherStatus(null); }"
+        },
+        {
+          "tag": "button",
+          "line": 650,
+          "attr": "onClick",
+          "expr": "() => setShowDesktopTools((prev) => !prev)"
+        },
+        {
+          "tag": "button",
+          "line": 676,
+          "attr": "onClick",
+          "expr": "() => handleDownload('windows')"
+        },
+        {
+          "tag": "button",
+          "line": 694,
+          "attr": "onClick",
+          "expr": "() => handleDownload('mac')"
+        },
+        {
+          "tag": "button",
+          "line": 721,
+          "attr": "onClick",
+          "expr": "handleExportDataBackup"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "inline_i18n_attr:aria-label",
+          "text": "language === 'ar' ? 'اختر الباقة' : language === 'fr' ? 'Comparer les formules' : 'Compare plans'",
+          "line": 439
+        },
+        {
+          "kind": "jsx_text",
+          "text": "JSON",
+          "line": 726
+        }
+      ]
+    },
+    {
+      "file": "src/components/modals/TenantLifecycleModal.tsx",
+      "lines": 991,
+      "counts": {
+        "interactive": 46,
+        "containersAndData": 1,
+        "handlers": 43,
+        "tableHeaders": 0,
+        "optionArrays": 5,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 2
+      },
+      "interactive": [
+        {
+          "tag": "AtriumButton",
+          "line": 477,
+          "label": "{txt(language, 'Upgrade', 'Améliorer', 'ترقية')}",
+          "handlers": [
+            "onClick=() => { closeTenantLifecycleModal(); openDesktopUpgradeModal(kind === 'businesses' ? 'business_limit' : 'branch_limit'); }"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 517,
+          "label": "{txt(language, 'Stay in current workspace', 'Rester sur l’espace actuel', 'البقاء في الم...}",
+          "handlers": [
+            "onClick=closeTenantLifecycleModal"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 523,
+          "label": "{createdPrompt.entityType === 'business' ? txt(language, 'Switch to new business', 'Basc...}",
+          "handlers": [
+            "onClick=() => { switchFacility(createdPrompt.businessId, createdPrompt.branchId); closeTenantLifecycleModal(); }"
+          ]
+        },
+        {
+          "tag": "form",
+          "line": 538,
+          "label": "{renderPlanQuotaBanner(bizEntitlement, 'businesses')} {txt(language, 'Default Currency:', 'Devise par défaut :', 'العملة الافتراضية:')} {' '} {selectedFiscalDefaults.currency} · TVA {' '} {selectedFis",
+          "handlers": [
+            "onSubmit=handleSubmitCreateBusiness"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 542,
+          "label": "txt(language, 'Business Name *', 'Nom de l’établissement *', 'اسم المنشأة *')",
+          "handlers": [
+            "onChange=setBizName"
+          ]
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 549,
+          "label": "txt(language, 'Activity Category *', 'Catégorie d’activité *', 'نشاط المنشأة *')",
+          "handlers": [
+            "onChange=(val) => setBizCategory(val as BusinessCategory)"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 577,
+          "label": "txt(language, 'Main Branch Name', 'Nom de la succursale principale', 'اسم الفرع الرئيسي')",
+          "handlers": [
+            "onChange=setMainBranchName"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 583,
+          "label": "txt(language, 'Main Branch Code', 'Code succursale principale', 'رمز الفرع الرئيسي')",
+          "handlers": [
+            "onChange=setMainBranchCode"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 592,
+          "label": "txt(language, 'City / Address', 'Adresse / Ville', 'العنوان / المدينة')",
+          "handlers": [
+            "onChange=setBizAddress"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 597,
+          "label": "txt(language, 'Phone', 'Téléphone', 'رقم الهاتف')",
+          "handlers": [
+            "onChange=setBizPhone"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 611,
+          "label": "{txt(language, 'Cancel', 'Annuler', 'إلغاء')}",
+          "handlers": [
+            "onClick=closeTenantLifecycleModal"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 614,
+          "type": "submit",
+          "label": "{txt(language, 'Create Business', 'Créer l’établissement', 'إنشاء المنشأة')}",
+          "handlers": [],
+          "disabled": "!bizEntitlement.allowed || !brEntitlement.allowed"
+        },
+        {
+          "tag": "form",
+          "line": 625,
+          "label": "{formError && <p className=\"text-xs text-[var(--atr-danger)]\">{formError}</p>} {txt(language, 'Cancel', 'Annuler', 'إلغاء')} {txt(language, 'Save Changes', 'Enregistrer', 'حفظ التغييرات')}",
+          "handlers": [
+            "onSubmit=handleSubmitEditBusiness"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 627,
+          "label": "txt(language, 'Legal / Business Name *', 'Nom légal *', 'الاسم الرسمي *')",
+          "handlers": [
+            "onChange=setBizName"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 633,
+          "label": "txt(language, 'Display Name', 'Nom d’affichage', 'اسم العرض')",
+          "handlers": [
+            "onChange=setBizDisplayName"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 640,
+          "label": "txt(language, 'Address', 'Adresse', 'العنوان')",
+          "handlers": [
+            "onChange=setBizAddress"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 645,
+          "label": "txt(language, 'Phone', 'Téléphone', 'الهاتف')",
+          "handlers": [
+            "onChange=setBizPhone"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 654,
+          "label": "{txt(language, 'Cancel', 'Annuler', 'إلغاء')}",
+          "handlers": [
+            "onClick=closeTenantLifecycleModal"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 657,
+          "type": "submit",
+          "label": "{txt(language, 'Save Changes', 'Enregistrer', 'حفظ التغييرات')}",
+          "handlers": []
+        },
+        {
+          "tag": "form",
+          "line": 664,
+          "label": "{renderPlanQuotaBanner(brEntitlement, 'branches')} {getActiveBranches(branches, targetBizId).length > 0 && ( <LabelSelect label={txt(langua...} {formError && ( <p className=\"text-xs font-medium text-[",
+          "handlers": [
+            "onSubmit=handleSubmitCreateBranch"
+          ]
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 668,
+          "label": "txt(language, 'Parent Business *', 'Établissement parent *', 'المنشأة الأم *')",
+          "handlers": [
+            "onChange=setTargetBizId"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 677,
+          "label": "txt(language, 'Branch Name *', 'Nom de la succursale *', 'اسم الفرع *')",
+          "handlers": [
+            "onChange=setBranchName"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 687,
+          "label": "txt(language, 'Branch Code *', 'Code unique *', 'رمز الفرع *')",
+          "handlers": [
+            "onChange=setBranchCode"
+          ]
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 693,
+          "label": "txt(language, 'Operational Status', 'Statut', 'الحالة التشغيلية')",
+          "handlers": [
+            "onChange=(v) => setOperationalStatus(v as BranchOperationalStatus)"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 703,
+          "type": "number",
+          "label": "`${selectedCapacityMeta.label}`",
+          "handlers": [
+            "onChange=setCapacityCount"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 713,
+          "label": "txt(language, 'Address', 'Adresse', 'العنوان')",
+          "handlers": [
+            "onChange=setBranchAddress"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 718,
+          "label": "txt(language, 'Phone', 'Téléphone', 'الهاتف')",
+          "handlers": [
+            "onChange=setBranchPhone"
+          ]
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 726,
+          "label": "txt(language, 'Clone Plans / Settings From', 'Cloner la configuration depuis', 'نسخ الإعدادات من')",
+          "handlers": [
+            "onChange=setCloneFromBranchId"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 747,
+          "label": "{txt(language, 'Cancel', 'Annuler', 'إلغاء')}",
+          "handlers": [
+            "onClick=closeTenantLifecycleModal"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 750,
+          "type": "submit",
+          "label": "{txt(language, 'Add Branch', 'Ajouter la succursale', 'إضافة الفرع')}",
+          "handlers": [],
+          "disabled": "!brEntitlement.allowed"
+        },
+        {
+          "tag": "form",
+          "line": 761,
+          "label": "{!editBranch.isMainBranch && ( <div className=\"flex items-center justify-between px-3 py...} {formError && <p className=\"text-xs text-[var(--atr-danger)]\">{formError}</p>} {txt(language, 'Cancel', 'An",
+          "handlers": [
+            "onSubmit=handleSubmitEditBranch"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 763,
+          "label": "txt(language, 'Branch Name *', 'Nom de la succursale *', 'اسم الفرع *')",
+          "handlers": [
+            "onChange=setBranchName"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 769,
+          "label": "txt(language, 'Branch Code *', 'Code succursale *', 'رمز الفرع *')",
+          "handlers": [
+            "onChange=setBranchCode"
+          ]
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 777,
+          "label": "txt(language, 'Operational Status', 'Statut', 'الحالة التشغيلية')",
+          "handlers": [
+            "onChange=(v) => setOperationalStatus(v as BranchOperationalStatus)"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 787,
+          "type": "number",
+          "label": "selectedCapacityMeta.label",
+          "handlers": [
+            "onChange=setCapacityCount"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 794,
+          "label": "txt(language, 'Phone', 'Téléphone', 'الهاتف')",
+          "handlers": [
+            "onChange=setBranchPhone"
+          ]
+        },
+        {
+          "tag": "LabelInput",
+          "line": 800,
+          "label": "txt(language, 'Address', 'Adresse', 'العنوان')",
+          "handlers": [
+            "onChange=setBranchAddress"
+          ]
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 810,
+          "label": "",
+          "handlers": [
+            "onCheckedChange=setSetMainBranch"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 815,
+          "label": "{txt(language, 'Cancel', 'Annuler', 'إلغاء')}",
+          "handlers": [
+            "onClick=closeTenantLifecycleModal"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 818,
+          "type": "submit",
+          "label": "{txt(language, 'Save Branch', 'Enregistrer', 'حفظ الفرع')}",
+          "handlers": []
+        },
+        {
+          "tag": "LabelInput",
+          "line": 894,
+          "label": "txt(language, 'Confirmation name', 'Nom de confirmation', 'تأكيد الاسم')",
+          "handlers": [
+            "onChange=setConfirmNameText"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 905,
+          "label": "{txt(language, 'Cancel', 'Annuler', 'إلغاء')}",
+          "handlers": [
+            "onClick=closeTenantLifecycleModal"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 909,
+          "label": "{txt(language, 'Soft-Archive', 'Archiver (réversible)', 'أرشفة آمنة')}",
+          "handlers": [
+            "onClick=() => handleArchiveOrDelete('archive')"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 918,
+          "label": "{txt(language, 'Delete Permanently', 'Supprimer définitivement', 'حذف نهائي')}",
+          "handlers": [
+            "onClick=() => handleArchiveOrDelete('delete')"
+          ],
+          "disabled": "confirmNameText.trim() !== deletionTargetName.trim()"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 949,
+          "label": "{txt(language, 'Restore', 'Restaurer', 'استعادة')}",
+          "handlers": [
+            "onClick=() => restoreTenantEntity('business', biz.id)"
+          ]
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 973,
+          "label": "{txt(language, 'Restore', 'Restaurer', 'استعادة')}",
+          "handlers": [
+            "onClick=() => restoreTenantEntity('branch', br.id)"
+          ]
+        }
+      ],
+      "containers": [
+        {
+          "tag": "Modal",
+          "line": 494,
+          "title": "modalTitle",
+          "handlers": [
+            "onClose=closeTenantLifecycleModal"
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "tag": "AtriumButton",
+          "line": 481,
+          "attr": "onClick",
+          "expr": "() => { closeTenantLifecycleModal(); openDesktopUpgradeModal(kind === 'businesses' ? 'business_limit' : 'branch_limit'); }"
+        },
+        {
+          "tag": "Modal",
+          "line": 494,
+          "attr": "onClose",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 519,
+          "attr": "onClick",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 526,
+          "attr": "onClick",
+          "expr": "() => { switchFacility(createdPrompt.businessId, createdPrompt.branchId); closeTenantLifecycleModal(); }"
+        },
+        {
+          "tag": "form",
+          "line": 538,
+          "attr": "onSubmit",
+          "expr": "handleSubmitCreateBusiness"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 545,
+          "attr": "onChange",
+          "expr": "setBizName"
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 552,
+          "attr": "onChange",
+          "expr": "(val) => setBizCategory(val as BusinessCategory)"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 580,
+          "attr": "onChange",
+          "expr": "setMainBranchName"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 586,
+          "attr": "onChange",
+          "expr": "setMainBranchCode"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 595,
+          "attr": "onChange",
+          "expr": "setBizAddress"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 600,
+          "attr": "onChange",
+          "expr": "setBizPhone"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 611,
+          "attr": "onClick",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "form",
+          "line": 625,
+          "attr": "onSubmit",
+          "expr": "handleSubmitEditBusiness"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 630,
+          "attr": "onChange",
+          "expr": "setBizName"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 636,
+          "attr": "onChange",
+          "expr": "setBizDisplayName"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 643,
+          "attr": "onChange",
+          "expr": "setBizAddress"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 648,
+          "attr": "onChange",
+          "expr": "setBizPhone"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 654,
+          "attr": "onClick",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "form",
+          "line": 664,
+          "attr": "onSubmit",
+          "expr": "handleSubmitCreateBranch"
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 671,
+          "attr": "onChange",
+          "expr": "setTargetBizId"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 680,
+          "attr": "onChange",
+          "expr": "setBranchName"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 690,
+          "attr": "onChange",
+          "expr": "setBranchCode"
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 696,
+          "attr": "onChange",
+          "expr": "(v) => setOperationalStatus(v as BranchOperationalStatus)"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 708,
+          "attr": "onChange",
+          "expr": "setCapacityCount"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 716,
+          "attr": "onChange",
+          "expr": "setBranchAddress"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 721,
+          "attr": "onChange",
+          "expr": "setBranchPhone"
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 729,
+          "attr": "onChange",
+          "expr": "setCloneFromBranchId"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 747,
+          "attr": "onClick",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "form",
+          "line": 761,
+          "attr": "onSubmit",
+          "expr": "handleSubmitEditBranch"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 766,
+          "attr": "onChange",
+          "expr": "setBranchName"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 772,
+          "attr": "onChange",
+          "expr": "setBranchCode"
+        },
+        {
+          "tag": "LabelSelect",
+          "line": 780,
+          "attr": "onChange",
+          "expr": "(v) => setOperationalStatus(v as BranchOperationalStatus)"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 792,
+          "attr": "onChange",
+          "expr": "setCapacityCount"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 797,
+          "attr": "onChange",
+          "expr": "setBranchPhone"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 803,
+          "attr": "onChange",
+          "expr": "setBranchAddress"
+        },
+        {
+          "tag": "LiveSwitch",
+          "line": 810,
+          "attr": "onCheckedChange",
+          "expr": "setSetMainBranch"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 815,
+          "attr": "onClick",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "LabelInput",
+          "line": 897,
+          "attr": "onChange",
+          "expr": "setConfirmNameText"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 905,
+          "attr": "onClick",
+          "expr": "closeTenantLifecycleModal"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 912,
+          "attr": "onClick",
+          "expr": "() => handleArchiveOrDelete('archive')"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 922,
+          "attr": "onClick",
+          "expr": "() => handleArchiveOrDelete('delete')"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 953,
+          "attr": "onClick",
+          "expr": "() => restoreTenantEntity('business', biz.id)"
+        },
+        {
+          "tag": "AtriumButton",
+          "line": 977,
+          "attr": "onClick",
+          "expr": "() => restoreTenantEntity('branch', br.id)"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [
+        {
+          "prop": "options",
+          "line": 554,
+          "expr": "CATEGORY_ORDER.map((cat) => ({ value: cat, label: CATEGORY_LABELS[cat][language] || TERMINOLOGY_STORE[cat]?.facility?.[language] || cat, }))"
+        },
+        {
+          "prop": "options",
+          "line": 672,
+          "expr": "activeBusinesses.map((b) => ({ value: b.id, label: b.displayName || b.name, }))"
+        },
+        {
+          "prop": "options",
+          "line": 697,
+          "expr": "[ { value: 'active', label: txt(language, 'Active', 'Actif', 'نشط') }, { value: 'ramping', label: txt(language, 'Ramping up', 'Montée en charge', 'افتتاح جديد') }, { value: 'paused', label: txt(language, 'Paused', 'En pause', 'متوقف مؤقت..."
+        },
+        {
+          "prop": "options",
+          "line": 730,
+          "expr": "[ { value: '', label: txt(language, 'Start clean', 'Démarrer à vide', 'بدء جديد') }, ...getActiveBranches(branches, targetBizId).map((br) => ({ value: br.id, label: `${br.name} (${br.code || '—'})`, })), ]"
+        },
+        {
+          "prop": "options",
+          "line": 781,
+          "expr": "[ { value: 'active', label: txt(language, 'Active', 'Actif', 'نشط') }, { value: 'ramping', label: txt(language, 'Ramping up', 'Montée en charge', 'افتتاح جديد') }, { value: 'paused', label: txt(language, 'Paused', 'En pause', 'متوقف مؤقت..."
+        }
+      ],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "jsx_text",
+          "text": "· TVA",
+          "line": 567
+        },
+        {
+          "kind": "attr:placeholder",
+          "text": "HQ-01",
+          "line": 587
+        }
+      ]
+    },
+    {
+      "file": "src/components/common/OfflineRetryBanner.tsx",
+      "lines": 88,
+      "counts": {
+        "interactive": 1,
+        "containersAndData": 0,
+        "handlers": 1,
+        "tableHeaders": 0,
+        "optionArrays": 0,
+        "tCalls": 0,
+        "uniqueTKeys": 0,
+        "missingLocaleKeys": 0,
+        "hardcodedStrings": 2
+      },
+      "interactive": [
+        {
+          "tag": "button",
+          "line": 73,
+          "type": "button",
+          "label": "{isRetrying ? 'Syncing...' : 'Retry Now'}",
+          "handlers": [
+            "onClick=handleRetry"
+          ],
+          "disabled": "isRetrying"
+        }
+      ],
+      "containers": [],
+      "handlers": [
+        {
+          "tag": "button",
+          "line": 77,
+          "attr": "onClick",
+          "expr": "handleRetry"
+        }
+      ],
+      "tableHeaders": [],
+      "optionArrays": [],
+      "uniqueTKeys": [],
+      "missingKeys": [],
+      "hardcodedStrings": [
+        {
+          "kind": "jsx_text",
+          "text": "— Displaying cached local data",
+          "line": 60
+        },
+        {
+          "kind": "jsx_text",
+          "text": "Cached at",
+          "line": 65
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/cat_freelance.json",
+      "files": {
+        "src/components/screens/freelance/FreelanceClientsView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,lead_consultant",
+          "screen": "members",
+          "region": "clients_crm_workspace",
+          "prefix": "FRE-CLI"
+        },
+        "src/components/screens/freelance/FreelanceDashboardView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,lead_consultant",
+          "screen": "dashboard",
+          "region": "dashboard_workspace",
+          "prefix": "FRE-DSH"
+        },
+        "src/components/screens/freelance/FreelanceDeliverablesView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,subcontractor,lead_consultant",
+          "screen": "scheduler",
+          "region": "deliverables_studio",
+          "prefix": "FRE-DEL"
+        },
+        "src/components/screens/freelance/FreelanceFinanceView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,external_accountant",
+          "screen": "finance",
+          "region": "finance_ae_workspace",
+          "prefix": "FRE-FIN"
+        },
+        "src/components/screens/freelance/FreelanceHistoryView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,external_accountant",
+          "screen": "history",
+          "region": "history_workspace",
+          "prefix": "FRE-HST"
+        },
+        "src/components/screens/freelance/FreelanceInvoicesView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,external_accountant",
+          "screen": "shop",
+          "region": "invoices_workspace",
+          "prefix": "FRE-INV"
+        },
+        "src/components/screens/freelance/FreelanceProposalsView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,lead_consultant",
+          "screen": "registrations",
+          "region": "proposals_contracts_workspace",
+          "prefix": "FRE-PRP"
+        },
+        "src/components/screens/freelance/FreelanceStaffView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner",
+          "screen": "staff",
+          "region": "staff_workspace",
+          "prefix": "FRE-STF"
+        },
+        "src/components/screens/freelance/FreelanceTimeTrackerView.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,subcontractor,lead_consultant",
+          "screen": "analytics",
+          "region": "time_tracker_workspace",
+          "prefix": "FRE-TMR"
+        },
+        "src/components/screens/freelance/InvoicePreviewModal.tsx": {
+          "category": "freelance_solo",
+          "role": "owner,external_accountant",
+          "screen": "modals",
+          "region": "invoice_preview_modal",
+          "prefix": "FRE-MOD"
+        }
+      }
+    }
+  ]
+}

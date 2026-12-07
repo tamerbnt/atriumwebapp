@@ -4,9 +4,9 @@ import path from 'node:path';
 
 const WORKSPACE = process.cwd();
 const LOCALES = {
-  en: JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'src/locales/en.json'), 'utf8')),
-  fr: JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'src/locales/fr.json'), 'utf8')),
-  ar: JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'src/locales/ar.json'), 'utf8')),
+  en: JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'src/utils/locales/en.json'), 'utf8')),
+  fr: JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'src/utils/locales/fr.json'), 'utf8')),
+  ar: JSON.parse(fs.readFileSync(path.join(WORKSPACE, 'src/utils/locales/ar.json'), 'utf8')),
 };
 
 function parseCsvLine(line) {

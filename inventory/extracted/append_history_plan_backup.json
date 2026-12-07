@@ -1,0 +1,16 @@
+{
+  "csvPath": "inventory/elements.csv",
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/g0_history_plan_backup.json",
+      "defaultFileMeta": { "prefix": "G0-HPB", "category": "shared", "role": "all", "screen": "shared", "region": "shared" },
+      "files": {
+        "src/components/common/history/VerticalHistoryScaffold.tsx": { "prefix": "G0-HIS", "category": "shared", "role": "history_access", "screen": "history", "region": "history_scaffold" },
+        "src/components/ui/EmbeddedUndoHistoryPanel.tsx": { "prefix": "G0-HIS", "category": "shared", "role": "history_access", "screen": "history", "region": "embedded_undo_panel" },
+        "src/components/modals/DesktopUpgradeModal.tsx": { "prefix": "G0-UPG", "category": "shared", "role": "all_roles", "screen": "plan_upgrade", "region": "desktop_upgrade_modal" },
+        "src/components/modals/TenantLifecycleModal.tsx": { "prefix": "G0-TEN", "category": "shared", "role": "owner|admin", "screen": "plan_upgrade", "region": "tenant_lifecycle_modal" },
+        "src/components/common/OfflineRetryBanner.tsx": { "prefix": "G0-BCK", "category": "shared", "role": "all_roles", "screen": "backup_restore", "region": "offline_retry_banner" }
+      }
+    }
+  ]
+}
