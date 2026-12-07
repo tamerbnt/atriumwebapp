@@ -1161,11 +1161,11 @@ export const AgricultureCyclesView: React.FC = () => {
           <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            activeTabMode === 'cycles'
+            displayTabMode === 'cycles'
               ? isAr
                 ? 'دورات المحاصيل والمواسم الفلاحية'
                 : 'Cycles de Culture & Assolement'
-              : activeTabMode === 'treatments'
+              : displayTabMode === 'treatments'
               ? isAr
                 ? 'السجل الصحي وفترة الأمان DAR'
                 : 'Carnet Phyto & Délais DAR'
@@ -1176,9 +1176,9 @@ export const AgricultureCyclesView: React.FC = () => {
               : 'Allocations Intrants & P&L Cycles'
           }
           liveRegionText={`${
-            activeTabMode === 'cycles'
+            displayTabMode === 'cycles'
               ? sortedCycles.length
-              : activeTabMode === 'treatments'
+              : displayTabMode === 'treatments'
               ? sortedTreatments.length
               : cycleProfitabilities.length
           } ${isAr ? 'عنصر' : 'éléments'}`}
@@ -1186,7 +1186,7 @@ export const AgricultureCyclesView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={
-            activeTabMode === 'cycles'
+            displayTabMode === 'cycles'
               ? isAr
                 ? 'بحث بالمحصول، الصنف، القطعة...'
                 : 'Rechercher culture, variété, parcelle...'
@@ -1195,7 +1195,7 @@ export const AgricultureCyclesView: React.FC = () => {
               : 'Rechercher produit, substance, cible...'
           }
           statusOptions={
-            activeTabMode === 'cycles'
+            displayTabMode === 'cycles'
               ? [
                   { value: 'All', label: isAr ? 'الكل' : 'Tous', count: cropCycles.length },
                   { value: 'ready_harvest', label: isAr ? 'جاهز للحصاد' : 'Prêt Récolte', count: readyHarvestCount },
@@ -1203,8 +1203,8 @@ export const AgricultureCyclesView: React.FC = () => {
                 ]
               : undefined
           }
-          statusValue={activeTabMode === 'cycles' ? phaseFilter : undefined}
-          onStatusChange={activeTabMode === 'cycles' ? setPhaseFilter : undefined}
+          statusValue={displayTabMode === 'cycles' ? phaseFilter : undefined}
+          onStatusChange={displayTabMode === 'cycles' ? setPhaseFilter : undefined}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -1213,7 +1213,7 @@ export const AgricultureCyclesView: React.FC = () => {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={activeTabMode !== 'pnl'}
+          showViewToggle={displayTabMode !== 'pnl'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}

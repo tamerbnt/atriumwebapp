@@ -848,44 +848,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'الطاقم النشط والمتاح' : isEn ? 'Active Profiles' : 'Profils Actifs & Disponibles',
-          badgeText: isAr ? 'موثق إدارياً' : 'Certifiés RH',
-          count: activeCount,
-          tone: 'emerald',
-          isActive: statusFilter === 'active' && activeTab === 'talents',
-          onToggle: () => {
-            setActiveTab('talents');
-            setStatusFilter((prev) => (prev === 'active' ? 'All' : 'active'));
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'إجمالي المسجلين' : isEn ? 'Total Enrolled' : 'Total Enrôlé',
-          badgeText: isAr ? 'متوقف' : 'en pause',
-          count: pmTalents.filter((x) => x.status === 'paused').length,
-          formatValue: () => String(pmTalents.length),
-          tone: 'terracotta',
-          isActive: statusFilter === 'paused' && activeTab === 'talents',
-          onToggle: () => {
-            setActiveTab('talents');
-            setStatusFilter((prev) => (prev === 'paused' ? 'All' : 'paused'));
-          },
-        }}
-        darkCard={{
-          label: isAr ? 'شبكة الأجور CCP' : isEn ? 'Banked Payroll Grid' : 'Grille Paie Bancarisée CCP',
-          badgeCount: 1,
-          badgePrefix: 'PTT SFP 0',
-          badgeSuffix: '',
-          valueCount: 100,
-          valuePrefix: '',
-          valueSuffix: '%',
-          caption: isAr ? 'حسابات ومفاتيح CCP موثقة' : 'Comptes CCP & Clés RIP vérifiés',
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
@@ -903,6 +865,37 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       >
       {displayTab === 'talents' && (
         <>
+          <ScreenKpiBanner
+            heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}
+            language={language}
+            primaryCard={{
+              label: isAr ? 'الطاقم النشط والمتاح' : isEn ? 'Active Profiles' : 'Profils Actifs & Disponibles',
+              badgeText: isAr ? 'موثق إدارياً' : 'Certifiés RH',
+              count: activeCount,
+              tone: 'emerald',
+              isActive: statusFilter === 'active',
+              onToggle: () => setStatusFilter((prev) => (prev === 'active' ? 'All' : 'active')),
+            }}
+            secondaryCard={{
+              label: isAr ? 'إجمالي المسجلين' : isEn ? 'Total Enrolled' : 'Total Enrôlé',
+              badgeText: isAr ? 'متوقف' : 'en pause',
+              count: pmTalents.filter((x) => x.status === 'paused').length,
+              formatValue: () => String(pmTalents.length),
+              tone: 'terracotta',
+              isActive: statusFilter === 'paused',
+              onToggle: () => setStatusFilter((prev) => (prev === 'paused' ? 'All' : 'paused')),
+            }}
+            darkCard={{
+              label: isAr ? 'شبكة الأجور CCP' : isEn ? 'Banked Payroll Grid' : 'Grille Paie Bancarisée CCP',
+              badgeCount: 1,
+              badgePrefix: 'PTT SFP 0',
+              badgeSuffix: '',
+              valueCount: 100,
+              valuePrefix: '',
+              valueSuffix: '%',
+              caption: isAr ? 'حسابات ومفاتيح CCP موثقة' : 'Comptes CCP & Clés RIP vérifiés',
+            }}
+          />
           <ScreenPod>
             <ScreenCollectionToolbar
               title={isAr ? 'قاعدة بيانات المنشطين والمضيفين' : isEn ? 'Talent Directory' : 'Répertoire des Animateurs & Hôtesses'}

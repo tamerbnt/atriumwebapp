@@ -649,7 +649,7 @@ export const TradingDirectoryView: React.FC = () => {
             badgeText: `${b2bClients.length} comptes`,
             tone: 'emerald',
             title: `Plafond global: ${formatMoney(metrics.totalCreditLimit)}`,
-            isActive: mode === 'clients',
+            isActive: displayMode === 'clients',
             onToggle: () => {
               setMode('clients');
               setSelectedEntity(null);
@@ -663,26 +663,47 @@ export const TradingDirectoryView: React.FC = () => {
             badgeText: `(${b2bSuppliers.length} fournisseurs)`,
             tone: 'terracotta',
             title: 'Dettes fournisseurs exigibles sous 30/60j',
-            isActive: mode === 'suppliers',
+            isActive: displayMode === 'suppliers',
             onToggle: () => {
               setMode('suppliers');
               setSelectedEntity(null);
               setSelectedEntityIds(new Set<string>());
             },
           }}
-          darkCard={{
-            label: isAr ? 'إجمالي الديون التجارية للعملاء' : 'Encours B2B & Risque Crédit',
-            valueCount: metrics.totalClientDebt,
-            valuePrefix: '',
-            formatValue: (v) => formatMoney(v),
-            badgeCount: Math.round(metrics.creditUtilization),
-            badgePrefix: '',
-            badgeSuffix: '% Plafond',
-            caption:
-              metrics.overLimitClients > 0
-                ? `${metrics.overLimitClients} dépassement(s) de plafond`
-                : 'Tous les encours dans les limites',
-          }}
+          darkCard={
+            displayMode === 'suppliers'
+              ? {
+                  label: isAr
+                    ? 'إجمالي مستحقات الموردين'
+                    : isEn
+                    ? 'Supplier Payables & Terms'
+                    : 'Dettes Fournisseurs & Échéances',
+                  valueCount: metrics.totalSupplierDebt,
+                  valuePrefix: '',
+                  formatValue: (v) => formatMoney(v),
+                  badgeCount: b2bSuppliers.length,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? ' مورد' : isEn ? ' suppliers' : ' fourn.',
+                  caption: isAr
+                    ? 'التزامات الدفع المستحقة خلال 30/60 يوماً'
+                    : isEn
+                    ? 'Active trade payables due in 30/60d'
+                    : 'Échéances fournisseurs actives sous 30/60j',
+                }
+              : {
+                  label: isAr ? 'إجمالي الديون التجارية للعملاء' : 'Encours B2B & Risque Crédit',
+                  valueCount: metrics.totalClientDebt,
+                  valuePrefix: '',
+                  formatValue: (v) => formatMoney(v),
+                  badgeCount: Math.round(metrics.creditUtilization),
+                  badgePrefix: '',
+                  badgeSuffix: '% Plafond',
+                  caption:
+                    metrics.overLimitClients > 0
+                      ? `${metrics.overLimitClients} dépassement(s) de plafond`
+                      : 'Tous les encours dans les limites',
+                }
+          }
         />
 
         <ScreenPod>

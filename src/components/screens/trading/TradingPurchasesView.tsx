@@ -595,8 +595,11 @@ export const TradingPurchasesView: React.FC = () => {
               badgeText: `(${metrics.pendingPoCount} ${isAr ? 'جارية' : 'en cours'})`,
               tone: 'terracotta',
               title: isAr ? 'في انتظار الاستلام بالمستودع' : 'En attente de livraison quai fournisseur',
-              isActive: statusFilter === 'Ordered',
-              onToggle: () => setStatusFilter((prev) => (prev === 'Ordered' ? 'all' : 'Ordered')),
+              isActive: tabTransition.settledTab !== 'br' && statusFilter === 'Ordered',
+              onToggle:
+                tabTransition.settledTab !== 'br'
+                  ? () => setStatusFilter((prev) => (prev === 'Ordered' ? 'all' : 'Ordered'))
+                  : undefined,
             }}
             secondaryCard={{
               label: isAr ? 'الاستلامات الفعلية بالمستودع' : 'Bons de Réception à Quai (BR)',
@@ -605,8 +608,11 @@ export const TradingPurchasesView: React.FC = () => {
               badgeText: `${metrics.receivedBrCount} ${isAr ? 'استلامات' : 'réceptions'}`,
               tone: 'emerald',
               title: isAr ? 'تمت إضافة المخزون' : 'Stock incrémenté dans les dépôts désignés',
-              isActive: statusFilter === 'Received',
-              onToggle: () => setStatusFilter((prev) => (prev === 'Received' ? 'all' : 'Received')),
+              isActive: tabTransition.settledTab !== 'po' && statusFilter === 'Received',
+              onToggle:
+                tabTransition.settledTab !== 'po'
+                  ? () => setStatusFilter((prev) => (prev === 'Received' ? 'all' : 'Received'))
+                  : undefined,
             }}
             darkCard={{
               label: isAr ? 'إجمالي تعهدات الشراء TTC' : 'Total Engagements Achats',

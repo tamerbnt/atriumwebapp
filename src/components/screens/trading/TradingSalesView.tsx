@@ -1067,59 +1067,66 @@ export const TradingSalesView: React.FC = () => {
       ) : (
         <>
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات دورة المبيعات' : isEn ? 'Sales Pipeline Metrics' : 'Indicateurs Cycle de Vente'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'إجمالي المبيعات المفوترة HT' : 'Facturation Nette H.T.',
-          count: metrics.totalInvoicedHt,
-          formatValue: (v) => formatMoney(v),
-          badgeText: `${metrics.invoicesCount} ${isAr ? 'فاتورة' : 'factures'} · ${metrics.recoveryRate.toFixed(0)}%`,
-          tone: 'emerald',
-          title: isAr ? 'تصفية حسب الفواتير' : 'Filtrer sur les factures',
-          isActive: activeTab === 'facture',
-          onToggle: () => setActiveTab((prev) => (prev === 'facture' ? 'all' : 'facture')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'سندات التسليم غير المفوترة' : 'BLs Livrés Non Facturés',
-          count: metrics.unbilledBlAmount,
-          formatValue: (v) => formatMoney(v),
-          badgeText: `(${metrics.unbilledBlCount} ${isAr ? 'في الانتظار' : 'en attente'})`,
-          tone: 'terracotta',
-          title: isAr ? 'تصفية حسب سندات التسليم' : 'Filtrer sur les BLs',
-          isActive: activeTab === 'bl',
-          onToggle: () => setActiveTab((prev) => (prev === 'bl' ? 'all' : 'bl')),
-        }}
-        darkCard={{
-          label: isAr ? 'الفواتير المستحقة غير المسددة' : 'Créances Clients Exigibles',
-          valueCount: metrics.totalUnpaidAmount,
-          valuePrefix: '',
-          formatValue: (v) => formatMoney(v),
-          badgeCount: metrics.unpaidInvoicesCount,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'مفتوحة' : 'en attente',
-          caption: isAr ? 'مستحقات تجارية مفتوحة (TTC)' : 'Échéances commerciales ouvertes (TTC)',
-        }}
+      <BeadTabs
+        value={activeTab}
+        onValueChange={(val) => setActiveTab(val as TabKey)}
+        onTransitionSettle={docTabTransition.notifySettled}
+        aria-label={t('trading_sales_docs_register', 'Registre des Ventes')}
+        options={[
+          { value: 'all', label: t('trading_doc_all', 'Toutes'), count: tabCounts.all },
+          { value: 'devis', label: t('trading_doc_devis', 'Devis'), count: tabCounts.devis },
+          { value: 'commande', label: t('trading_doc_commande', 'Commandes'), count: tabCounts.commande },
+          { value: 'bl', label: t('trading_doc_bl', 'BLs'), count: tabCounts.bl },
+          { value: 'facture', label: t('trading_doc_facture', 'Factures'), count: tabCounts.facture },
+          { value: 'avoir', label: t('trading_doc_avoir', 'Avoirs'), count: tabCounts.avoir },
+        ]}
       />
 
-      <ScreenPod>
-        <div className="mb-4">
-          <BeadTabs
-            value={activeTab}
-            onValueChange={(val) => setActiveTab(val as TabKey)}
-            onTransitionSettle={docTabTransition.notifySettled}
-            aria-label={t('trading_sales_docs_register', 'Registre des Ventes')}
-            options={[
-              { value: 'all', label: t('trading_doc_all', 'Toutes'), count: tabCounts.all },
-              { value: 'devis', label: t('trading_doc_devis', 'Devis'), count: tabCounts.devis },
-              { value: 'commande', label: t('trading_doc_commande', 'Commandes'), count: tabCounts.commande },
-              { value: 'bl', label: t('trading_doc_bl', 'BLs'), count: tabCounts.bl },
-              { value: 'facture', label: t('trading_doc_facture', 'Factures'), count: tabCounts.facture },
-              { value: 'avoir', label: t('trading_doc_avoir', 'Avoirs'), count: tabCounts.avoir },
-            ]}
-          />
-        </div>
+      <TabTransitionPanel
+        isSwitching={docTabTransition.isSwitching}
+        revealKey={docTabTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+      >
+      {(docTabTransition.settledTab === 'all' ||
+        docTabTransition.settledTab === 'facture' ||
+        docTabTransition.settledTab === 'bl') && (
+        <ScreenKpiBanner
+          heading={isAr ? 'مؤشرات دورة المبيعات' : isEn ? 'Sales Pipeline Metrics' : 'Indicateurs Cycle de Vente'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'إجمالي المبيعات المفوترة HT' : 'Facturation Nette H.T.',
+            count: metrics.totalInvoicedHt,
+            formatValue: (v) => formatMoney(v),
+            badgeText: `${metrics.invoicesCount} ${isAr ? 'فاتورة' : 'factures'} · ${metrics.recoveryRate.toFixed(0)}%`,
+            tone: 'emerald',
+            title: isAr ? 'تصفية حسب الفواتير' : 'Filtrer sur les factures',
+            isActive: docTabTransition.settledTab === 'facture',
+            onToggle: () => setActiveTab((prev) => (prev === 'facture' ? 'all' : 'facture')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'سندات التسليم غير المفوترة' : 'BLs Livrés Non Facturés',
+            count: metrics.unbilledBlAmount,
+            formatValue: (v) => formatMoney(v),
+            badgeText: `(${metrics.unbilledBlCount} ${isAr ? 'في الانتظار' : 'en attente'})`,
+            tone: 'terracotta',
+            title: isAr ? 'تصفية حسب سندات التسليم' : 'Filtrer sur les BLs',
+            isActive: docTabTransition.settledTab === 'bl',
+            onToggle: () => setActiveTab((prev) => (prev === 'bl' ? 'all' : 'bl')),
+          }}
+          darkCard={{
+            label: isAr ? 'الفواتير المستحقة غير المسددة' : 'Créances Clients Exigibles',
+            valueCount: metrics.totalUnpaidAmount,
+            valuePrefix: '',
+            formatValue: (v) => formatMoney(v),
+            badgeCount: metrics.unpaidInvoicesCount,
+            badgePrefix: '',
+            badgeSuffix: isAr ? 'مفتوحة' : 'en attente',
+            caption: isAr ? 'مستحقات تجارية مفتوحة (TTC)' : 'Échéances commerciales ouvertes (TTC)',
+          }}
+        />
+      )}
 
+      <ScreenPod>
         <ScreenCollectionToolbar
           title={t('trading_sales_docs_register', 'Registre des Ventes')}
           liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
@@ -1146,8 +1153,8 @@ export const TradingSalesView: React.FC = () => {
         />
 
         <TabTransitionPanel
-          isSwitching={docTabTransition.isSwitching || viewTransition.isSwitching}
-          revealKey={`${docTabTransition.revealKey}-${viewTransition.revealKey}`}
+          isSwitching={viewTransition.isSwitching}
+          revealKey={viewTransition.revealKey}
           skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
         >
         <UniversalDataCollection<CommercialDocument>
@@ -1391,6 +1398,7 @@ export const TradingSalesView: React.FC = () => {
         />
         </TabTransitionPanel>
       </ScreenPod>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

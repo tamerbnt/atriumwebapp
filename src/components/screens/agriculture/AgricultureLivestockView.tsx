@@ -1549,28 +1549,28 @@ export const AgricultureLivestockView: React.FC = () => {
           <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            activeTabMode === 'cheptel'
+            displayTabMode === 'cheptel'
               ? isAr
                 ? 'سجل القطيع والترقيم (DZ-16)'
                 : 'Cheptel & Identification (DZ-16)'
-              : activeTabMode === 'milking'
+              : displayTabMode === 'milking'
               ? isAr
                 ? 'جلسات الحلب وخزان التبريد'
                 : 'Sessions de Traite & Tank à Lait'
-              : activeTabMode === 'health'
+              : displayTabMode === 'health'
               ? t('agri_depth_tab_herd_health', language)
-              : activeTabMode === 'cold_storage'
+              : displayTabMode === 'cold_storage'
               ? t('agri_depth_tab_cold_storage', language)
               : t('agri_depth_tab_multi_trade', language)
           }
           liveRegionText={`${
-            activeTabMode === 'cheptel'
+            displayTabMode === 'cheptel'
               ? sortedAnimals.length
-              : activeTabMode === 'milking'
+              : displayTabMode === 'milking'
               ? sortedMilking.length
-              : activeTabMode === 'health'
+              : displayTabMode === 'health'
               ? herdHealthEvents.length
-              : activeTabMode === 'cold_storage'
+              : displayTabMode === 'cold_storage'
               ? coldStorageChambers.length
               : tradeBatches.filter((b) => b.tradeMode === activeTradeMode).length
           } ${isAr ? 'سجل' : 'entrées'}`}
@@ -1578,7 +1578,7 @@ export const AgricultureLivestockView: React.FC = () => {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={
-            activeTabMode === 'cheptel'
+            displayTabMode === 'cheptel'
               ? isAr
                 ? 'بحث برقم الحلقة، السلالة...'
                 : 'Rechercher N° boucle, race, nom...'
@@ -1587,7 +1587,7 @@ export const AgricultureLivestockView: React.FC = () => {
               : 'Rechercher laiterie, N° BL, date...'
           }
           statusOptions={
-            activeTabMode === 'cheptel'
+            displayTabMode === 'cheptel'
               ? [
                   { value: 'All', label: isAr ? 'الكل' : 'Tous', count: livestock.length },
                   {
@@ -1603,8 +1603,8 @@ export const AgricultureLivestockView: React.FC = () => {
                 ]
               : undefined
           }
-          statusValue={activeTabMode === 'cheptel' ? healthFilter : undefined}
-          onStatusChange={activeTabMode === 'cheptel' ? setHealthFilter : undefined}
+          statusValue={displayTabMode === 'cheptel' ? healthFilter : undefined}
+          onStatusChange={displayTabMode === 'cheptel' ? setHealthFilter : undefined}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}

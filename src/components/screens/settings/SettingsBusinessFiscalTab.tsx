@@ -59,6 +59,9 @@ import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { BeadTabs } from '../../ui/live';
 import { motion } from '../../../atrium/motion/env';
+import { useTabTransition } from '../../../hooks/useTabTransition';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { getCategoryGovernanceBlueprint } from '../../../utils/organizationGovernanceEngine';
 import type { BusinessProfileType, BusinessTaxRegime } from '../../../types/index';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
@@ -488,6 +491,9 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
     | 'attachments'
     | 'category_rules';
 
+  const subTabTransition = useTabTransition(activeSubTab, { kind: 'bead' });
+  const displaySubTab = subTabTransition.settledTab;
+
   const isCurrencyLocked = Boolean(currentBusinessConfig.currencyLocked);
   const activeTaxRegime = fiscal.taxRegime || 'reel';
 
@@ -506,6 +512,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         <BeadTabs
           value={activeSubTab}
           onValueChange={(val) => setSettingsBusinessSubTab(val)}
+          onTransitionSettle={subTabTransition.notifySettled}
           aria-label={L('Organization governance sections', "Sections Mon entreprise", 'أقسام المؤسسة')}
           options={[
             { value: 'profile_ids', label: L('Profile & Legal IDs', 'Profil & Identifiants', 'الملف والمعرفات') },
@@ -519,6 +526,22 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         />
       </div>
 
+      <TabTransitionPanel
+        isSwitching={subTabTransition.isSwitching}
+        revealKey={subTabTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              activeSubTab === 'numbering' || activeSubTab === 'attachments'
+                ? 'collection_table'
+                : activeSubTab === 'templates' || activeSubTab === 'template_defaults'
+                ? 'collection_grid'
+                : 'form_cards'
+            }
+          />
+        }
+      >
+      <div className="flex flex-col gap-[var(--pod-gap,16px)]">
       {!canEdit && (
         <div
           data-sq="card"
@@ -536,33 +559,33 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </div>
       )}
 
-      {activeSubTab === 'fiscal_closure' && (
+      {displaySubTab === 'fiscal_closure' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <FiscalCalendarClosurePod highlighted={highlighted === 'fiscal_closure'} />
         </React.Suspense>
       )}
-      {activeSubTab === 'numbering' && (
+      {displaySubTab === 'numbering' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <DocumentNumberingPod />
         </React.Suspense>
       )}
-      {activeSubTab === 'templates' && (
+      {displaySubTab === 'templates' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <DocumentTemplatesStudioPod key="studio_templates" initialView="templates" />
         </React.Suspense>
       )}
-      {activeSubTab === 'template_defaults' && (
+      {displaySubTab === 'template_defaults' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <DocumentTemplatesStudioPod key="studio_defaults" initialView="defaults" />
         </React.Suspense>
       )}
-      {activeSubTab === 'attachments' && (
+      {displaySubTab === 'attachments' && (
         <React.Suspense fallback={<div className="p-6 rounded-2xl bg-[var(--panel)] t-small text-[var(--muted)]">Chargement…</div>}>
           <OrganizationAttachmentsPod />
         </React.Suspense>
       )}
 
-      {activeSubTab === 'profile_ids' && (
+      {displaySubTab === 'profile_ids' && (
       <div className="flex flex-col gap-[var(--row-gap,10px)]">
       {/* Row 1: Business Identity, Logo & Document Accent */}
       <form
@@ -1243,7 +1266,7 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         </div>
         )}
 
-        {activeSubTab === 'category_rules' && (
+        {displaySubTab === 'category_rules' && (
         <div ref={rulesRef}>
           <SettingsAccordionRow
             id="category_rules"
@@ -1857,6 +1880,8 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
         )}
       </form>
       )}
+      </div>
+      </TabTransitionPanel>
     </div>
   );
 };

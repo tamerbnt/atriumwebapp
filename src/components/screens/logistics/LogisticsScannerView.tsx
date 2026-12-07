@@ -734,44 +734,45 @@ export const LogisticsScannerView: React.FC = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الفرز والأكياس' : isEn ? 'Hub Sorting & Bags Overview' : 'Indicateurs Tri Quai & Sacs-Navette'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'طرود مفرزة' : isEn ? 'Sorted Shipments' : 'Colis Triés Quai',
-          badgeText: isAr ? 'مفرز' : isEn ? 'Sorted' : 'Triés',
-          count: shipments.filter((s) => s.status === 'Sorted').length,
-          tone: 'emerald',
-          isActive: statusFilter === 'Sorted',
-          onToggle: () => setStatusFilter((prev) => (prev === 'Sorted' ? 'All' : 'Sorted')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'طرود قيد الانتظار' : isEn ? 'Pending Hub Intake' : 'En Attente de Tri',
-          badgeText: isAr ? 'بالمستودع' : isEn ? 'At Hub' : 'Au Hub',
-          count: shipments.filter((s) => s.status === 'ReceivedAtHub').length,
-          tone: 'terracotta',
-          isActive: statusFilter === 'ReceivedAtHub',
-          onToggle: () => setStatusFilter((prev) => (prev === 'ReceivedAtHub' ? 'All' : 'ReceivedAtHub')),
-        }}
-        darkCard={{
-          label: isAr ? 'الأكياس المختومة' : isEn ? 'Sealed Bags' : 'Sacs-Navette Scellés',
-          badgeCount: activeBag ? Math.round(activeBag.totalWeightKg) : 0,
-          badgeSuffix: ' kg',
-          valueCount: bags.filter((b) => b.status === 'Sealed').length,
-          formatValue: (v) => `${Math.round(v)} / ${bags.length}`,
-          caption: isAr ? 'نسبة إحكام الأكياس الأمنية' : isEn ? 'Sealed shuttle bags ratio' : 'Scellés de sécurité apposés',
-        }}
-      />
+      <TabTransitionPanel
+        isSwitching={scanModeTransition.isSwitching}
+        revealKey={scanModeTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="scanner_intake" />}
+      >
+      {displayScanMode === 'Bagging' && (
+        <ScreenKpiBanner
+          heading={isAr ? 'مؤشرات الفرز والأكياس' : isEn ? 'Hub Sorting & Bags Overview' : 'Indicateurs Tri Quai & Sacs-Navette'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'طرود مفرزة' : isEn ? 'Sorted Shipments' : 'Colis Triés Quai',
+            badgeText: isAr ? 'مفرز' : isEn ? 'Sorted' : 'Triés',
+            count: shipments.filter((s) => s.status === 'Sorted').length,
+            tone: 'emerald',
+            isActive: statusFilter === 'Sorted',
+            onToggle: () => setStatusFilter((prev) => (prev === 'Sorted' ? 'All' : 'Sorted')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'طرود قيد الانتظار' : isEn ? 'Pending Hub Intake' : 'En Attente de Tri',
+            badgeText: isAr ? 'بالمستودع' : isEn ? 'At Hub' : 'Au Hub',
+            count: shipments.filter((s) => s.status === 'ReceivedAtHub').length,
+            tone: 'terracotta',
+            isActive: statusFilter === 'ReceivedAtHub',
+            onToggle: () => setStatusFilter((prev) => (prev === 'ReceivedAtHub' ? 'All' : 'ReceivedAtHub')),
+          }}
+          darkCard={{
+            label: isAr ? 'الأكياس المختومة' : isEn ? 'Sealed Bags' : 'Sacs-Navette Scellés',
+            badgeCount: activeBag ? Math.round(activeBag.totalWeightKg) : 0,
+            badgeSuffix: ' kg',
+            valueCount: bags.filter((b) => b.status === 'Sealed').length,
+            formatValue: (v) => `${Math.round(v)} / ${bags.length}`,
+            caption: isAr ? 'نسبة إحكام الأكياس الأمنية' : isEn ? 'Sealed shuttle bags ratio' : 'Scellés de sécurité apposés',
+          }}
+        />
+      )}
 
       <ScreenPod>
         <div className="space-y-4">
-          {(scanMode === 'Bagging' || displayScanMode === 'Bagging') && activeBag && (
-            <TabTransitionPanel
-              isSwitching={scanModeTransition.isSwitching}
-              revealKey={scanModeTransition.revealKey}
-              skeleton={<VerticalTabSkeleton preset="scanner_intake" />}
-            >
-            {displayScanMode === 'Bagging' && (
+          {displayScanMode === 'Bagging' && activeBag && (
             <div className="sq-elev-card">
             <div
               data-sq="card"
@@ -834,8 +835,6 @@ export const LogisticsScannerView: React.FC = () => {
               </div>
             </div>
             </div>
-            )}
-            </TabTransitionPanel>
           )}
 
           <form onSubmit={handleScanSubmit} className="space-y-2">
@@ -1060,6 +1059,7 @@ export const LogisticsScannerView: React.FC = () => {
           </ScreenPod>
         </div>
       </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

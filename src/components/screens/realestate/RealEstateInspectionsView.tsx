@@ -677,42 +677,81 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'إحصائيات المعاينة وسلامة العقارات' : 'Registre des Constats & Visites Certifiées'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'محاضر المعاينة' : 'États des Lieux',
-          badgeText: isAr ? 'موقعة حضورياً' : `${entryCount} entrées · ${exitCount} sorties`,
-          count: inspections.length,
-          tone: 'emerald',
-          isActive: mainTab === 'inspections',
-          onToggle: () => setMainTab('inspections'),
-        }}
-        secondaryCard={{
-          label: isAr ? 'وصولات المعاينة GPS' : 'Bons de Visite GPS',
-          badgeText: isAr ? 'موثقة بالخريطة' : 'Signature tactile',
-          count: visits.length,
-          tone: 'terracotta',
-          isActive: mainTab === 'visits',
-          onToggle: () => setMainTab('visits'),
-        }}
-        darkCard={{
-          label: isAr ? 'الامتثال القانوني للمعاينة' : 'Conformité Réglementaire',
-          badgeCount: inspections.length + visits.length,
-          badgePrefix: '',
-          badgeSuffix: isAr ? ' ملف' : ' actes',
-          valueCount: 100,
-          valuePrefix: '',
-          valueSuffix: '%',
-          caption: isAr ? 'محاضر وبيانات عدادات مؤرشفة' : 'Procès-verbaux & GPS archivés légalement',
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
         skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
       >
+      <ScreenKpiBanner
+        heading={
+          displayMainTab === 'inspections'
+            ? isAr ? 'إحصائيات محاضر المعاينة' : 'Registre des États des Lieux'
+            : isAr ? 'إحصائيات وصولات المعاينة GPS' : 'Bons de Visite GPS Certifiés'
+        }
+        language={language}
+        primaryCard={
+          displayMainTab === 'inspections'
+            ? {
+                label: isAr ? 'معاينات الدخول' : isEn ? 'Move-In Reports' : "États d'Entrée",
+                badgeText: isAr ? 'دخول' : isEn ? 'Entry' : 'Entrant',
+                count: entryCount,
+                tone: 'emerald',
+                isActive: filterType === 'entry',
+                onToggle: () => setFilterType((prev) => (prev === 'entry' ? 'all' : 'entry')),
+              }
+            : {
+                label: isAr ? 'عملاء مهتمون' : isEn ? 'Interested Clients' : 'Clients Intéressés',
+                badgeText: isAr ? 'إيجابي' : isEn ? 'Qualified' : 'Qualifiés',
+                count: visits.filter((v) => v.clientImpression === 'Interested').length,
+                tone: 'emerald',
+                isActive: impressionFilter === 'Interested',
+                onToggle: () => setImpressionFilter((prev) => (prev === 'Interested' ? 'All' : 'Interested')),
+              }
+        }
+        secondaryCard={
+          displayMainTab === 'inspections'
+            ? {
+                label: isAr ? 'معاينات الخروج' : isEn ? 'Move-Out Reports' : 'États de Sortie',
+                badgeText: isAr ? 'خروج' : isEn ? 'Exit' : 'Sortant',
+                count: exitCount,
+                tone: 'terracotta',
+                isActive: filterType === 'exit',
+                onToggle: () => setFilterType((prev) => (prev === 'exit' ? 'all' : 'exit')),
+              }
+            : {
+                label: isAr ? 'قيد التفاوض' : isEn ? 'Needs Negotiation' : 'À Négocier',
+                badgeText: isAr ? 'متابعة' : isEn ? 'Follow-up' : 'Suivi',
+                count: visits.filter((v) => v.clientImpression === 'NeedsNegotiation').length,
+                tone: 'terracotta',
+                isActive: impressionFilter === 'NeedsNegotiation',
+                onToggle: () => setImpressionFilter((prev) => (prev === 'NeedsNegotiation' ? 'All' : 'NeedsNegotiation')),
+              }
+        }
+        darkCard={
+          displayMainTab === 'inspections'
+            ? {
+                label: isAr ? 'الامتثال القانوني للمعاينة' : 'Conformité États des Lieux',
+                badgeCount: inspections.length,
+                badgePrefix: '',
+                badgeSuffix: isAr ? ' محضر' : ' constats',
+                valueCount: 100,
+                valuePrefix: '',
+                valueSuffix: '%',
+                caption: isAr ? 'محاضر وبيانات عدادات مؤرشفة' : 'Procès-verbaux & compteurs archivés',
+              }
+            : {
+                label: isAr ? 'توثيق وصولات المعاينة' : 'Traçabilité Visites GPS',
+                badgeCount: visits.length,
+                badgePrefix: '',
+                badgeSuffix: isAr ? ' زيارة' : ' visites',
+                valueCount: 100,
+                valuePrefix: '',
+                valueSuffix: '%',
+                caption: isAr ? 'توقيع رقمي وموقع GPS محفوظ' : 'Signature tactile & GPS archivés',
+              }
+        }
+      />
+
       <ScreenPod>
         <ScreenCollectionToolbar
           title={

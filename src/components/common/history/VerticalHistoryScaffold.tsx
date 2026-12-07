@@ -165,6 +165,7 @@ export function VerticalHistoryScaffold<T>({
   const activeHistoryTab: 'history' | 'annulations' = isAnnulationsTab ? 'annulations' : 'history';
   const tabTransition = useTabTransition(activeHistoryTab, { kind: 'bead' });
   const displayHistoryTab = tabTransition.settledTab;
+  const isSettledAnnulationsTab = displayHistoryTab === 'annulations';
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
@@ -260,26 +261,26 @@ export function VerticalHistoryScaffold<T>({
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
           searchPlaceholder={searchPlaceholder}
-          statusOptions={isAnnulationsTab ? undefined : statusOptions}
+          statusOptions={isSettledAnnulationsTab ? undefined : statusOptions}
           statusValue={statusValue}
           onStatusChange={onStatusChange}
-          hasActiveAdvancedFilters={!isAnnulationsTab && hasActiveAdvancedFilters}
-          activeFiltersCount={isAnnulationsTab ? 0 : activeFiltersCount}
-          isFilterModalOpen={!isAnnulationsTab && isFilterModalOpen}
+          hasActiveAdvancedFilters={!isSettledAnnulationsTab && hasActiveAdvancedFilters}
+          activeFiltersCount={isSettledAnnulationsTab ? 0 : activeFiltersCount}
+          isFilterModalOpen={!isSettledAnnulationsTab && isFilterModalOpen}
           filterButtonRef={filterButtonRef}
           onToggleFilterModal={
-            !isAnnulationsTab && filterSections.length > 0
+            !isSettledAnnulationsTab && filterSections.length > 0
               ? () => setIsFilterModalOpen((p) => !p)
               : undefined
           }
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={!isAnnulationsTab}
-          onExport={!isAnnulationsTab ? onExportCsv : undefined}
-          activeChips={isAnnulationsTab ? [] : activeChips}
+          showViewToggle={!isSettledAnnulationsTab}
+          onExport={!isSettledAnnulationsTab ? onExportCsv : undefined}
+          activeChips={isSettledAnnulationsTab ? [] : activeChips}
           onResetAllFilters={
-            isAnnulationsTab
+            isSettledAnnulationsTab
               ? undefined
               : () => {
                   onResetFilters();

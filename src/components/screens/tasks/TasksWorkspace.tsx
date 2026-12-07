@@ -1657,45 +1657,6 @@ export const TasksWorkspace: React.FC = () => {
         options={tasksTabOptions}
       />
 
-      {/* 3-Card Bento KPI Banner matching MembershipMembersView */}
-      <ScreenKpiBanner
-        heading={L('Operations & Execution Health', 'Pilotage Opérationnel & Routines', 'مؤشرات الإنجاز والروتين')}
-        language={language}
-        primaryCard={{
-          label: L('Active Open Tasks', 'Tâches ouvertes', 'المهام المفتوحة'),
-          badgeText: `${metrics.counts.dueToday} ${L('due today', 'du jour', 'لليوم')}`,
-          count: metrics.counts.open,
-          isActive: statusFilter === 'ActiveOpen',
-          onToggle: () => {
-            setAlertsOnly(false);
-            setStatusFilter((prev) => (prev === 'ActiveOpen' ? 'All' : 'ActiveOpen'));
-          },
-          title: L('Filter active open tasks', 'Filtrer les tâches ouvertes', 'تصفية المهام المفتوحة'),
-        }}
-        secondaryCard={{
-          label: L('Overdue & Blocked Alerts', 'Alertes retards & blocages', 'التأخير والتوقف'),
-          badgeText: L('require attention', 'nécessitent action', 'تتطلب متابعة'),
-          count: metrics.counts.overdue + metrics.counts.blocked,
-          isActive: alertsOnly,
-          onToggle: () => setAlertsOnly((prev) => !prev),
-          title: L('Filter overdue & blocked tasks', 'Filtrer retards et blocages', 'تصفية المتأخرة والمتوقفة'),
-        }}
-        darkCard={{
-          label: L('Daily Routine Rate', 'Taux de routines quotidiennes', 'نسبة إنجاز الروتين'),
-          badgeCount: metrics.routineRate.completedChecklistItems,
-          badgePrefix: '',
-          badgeSuffix: `/ ${metrics.routineRate.totalChecklistItems} ${L('steps', 'étapes', 'خطوات')}`,
-          valueCount: metrics.routineRate.completionRatePct,
-          valuePrefix: '',
-          valueSuffix: '%',
-          caption: `${routineTemplates.filter((rt) => rt.isActive).length} ${L(
-            'active routine templates configured',
-            'modèles de routines configurés',
-            'قوالب روتين نشطة'
-          )}`,
-        }}
-      />
-
       {/* Main Content Stage */}
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
@@ -1703,7 +1664,45 @@ export const TasksWorkspace: React.FC = () => {
         skeleton={<TasksTabSkeleton tab={tabTransition.activeTab} viewMode={viewMode} />}
       >
       {displayTab !== 'automations' ? (
-        <ScreenPod>
+        <>
+          <ScreenKpiBanner
+            heading={L('Operations & Execution Health', 'Pilotage Opérationnel & Routines', 'مؤشرات الإنجاز والروتين')}
+            language={language}
+            primaryCard={{
+              label: L('Active Open Tasks', 'Tâches ouvertes', 'المهام المفتوحة'),
+              badgeText: `${metrics.counts.dueToday} ${L('due today', 'du jour', 'لليوم')}`,
+              count: metrics.counts.open,
+              isActive: statusFilter === 'ActiveOpen',
+              onToggle: () => {
+                setAlertsOnly(false);
+                setStatusFilter((prev) => (prev === 'ActiveOpen' ? 'All' : 'ActiveOpen'));
+              },
+              title: L('Filter active open tasks', 'Filtrer les tâches ouvertes', 'تصفية المهام المفتوحة'),
+            }}
+            secondaryCard={{
+              label: L('Overdue & Blocked Alerts', 'Alertes retards & blocages', 'التأخير والتوقف'),
+              badgeText: L('require attention', 'nécessitent action', 'تتطلب متابعة'),
+              count: metrics.counts.overdue + metrics.counts.blocked,
+              isActive: alertsOnly,
+              onToggle: () => setAlertsOnly((prev) => !prev),
+              title: L('Filter overdue & blocked tasks', 'Filtrer retards et blocages', 'تصفية المتأخرة والمتوقفة'),
+            }}
+            darkCard={{
+              label: L('Daily Routine Rate', 'Taux de routines quotidiennes', 'نسبة إنجاز الروتين'),
+              badgeCount: metrics.routineRate.completedChecklistItems,
+              badgePrefix: '',
+              badgeSuffix: `/ ${metrics.routineRate.totalChecklistItems} ${L('steps', 'étapes', 'خطوات')}`,
+              valueCount: metrics.routineRate.completionRatePct,
+              valuePrefix: '',
+              valueSuffix: '%',
+              caption: `${routineTemplates.filter((rt) => rt.isActive).length} ${L(
+                'active routine templates configured',
+                'modèles de routines configurés',
+                'قوالب روتين نشطة'
+              )}`,
+            }}
+          />
+          <ScreenPod>
           <ScreenCollectionToolbar
             title={
               displayTab === 'my_day'
@@ -1846,6 +1845,7 @@ export const TasksWorkspace: React.FC = () => {
           )}
           </TabTransitionPanel>
         </ScreenPod>
+        </>
       ) : (
         /* TAB 4: AUTOMATION RULES IN KINETIC COLLECTION STAGE */
         <ScreenPod>

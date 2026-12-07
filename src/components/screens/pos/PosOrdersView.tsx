@@ -872,43 +872,6 @@ export const PosOrdersView: React.FC = () => {
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={isAr ? 'حجم المبيعات والتذاكر' : isEn ? 'Sales Volume & Settlements' : 'Volume des Ventes & Encaissements'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'التذاكر المسددة' : isEn ? 'Completed Sales' : 'Tickets Encaissés',
-          badgeText: `${salesKpis.completionRate}% encaissés`,
-          count: salesKpis.completedCount,
-          tone: 'emerald',
-          isActive: statusFilter === 'completed' && activeSubTab === 'sales',
-          onToggle: () => {
-            setActiveSubTab('sales');
-            setStatusFilter((p) => (p === 'completed' ? 'all' : 'completed'));
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'المرتجعات والمعلقة' : isEn ? 'Refunds & Hold' : 'Avoirs & Tickets en Pause',
-          badgeText: `${parkedOrders.length} en pause`,
-          count: salesKpis.refundedCount,
-          tone: 'terracotta',
-          isActive: statusFilter === 'refunded' && activeSubTab === 'sales',
-          onToggle: () => {
-            setActiveSubTab('sales');
-            setStatusFilter((p) => (p === 'refunded' ? 'all' : 'refunded'));
-          },
-        }}
-        darkCard={{
-          label: isAr ? 'صافي الإيرادات المقبوضة' : isEn ? 'Net Collected Revenue' : 'Chiffre d’Affaires Net Encaissé',
-          badgePrefix: '',
-          badgeCount: branchSales.length,
-          badgeSuffix: isAr ? 'وصل' : 'tickets',
-          valuePrefix: '',
-          valueCount: salesKpis.netRevenue,
-          formatValue: (n) => formatMoney(n),
-          caption: `${currentBranch?.name || 'Magasin'} · ${isAr ? 'مجموع صافي بعد الخصومات' : 'Déduction faite des avoirs'}`,
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={subTabTransition.isSwitching}
         revealKey={subTabTransition.revealKey}
@@ -926,6 +889,39 @@ export const PosOrdersView: React.FC = () => {
           />
         }
       >
+      {displaySubTab === 'sales' && (
+        <ScreenKpiBanner
+          heading={isAr ? 'حجم المبيعات والتذاكر' : isEn ? 'Sales Volume & Settlements' : 'Volume des Ventes & Encaissements'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'التذاكر المسددة' : isEn ? 'Completed Sales' : 'Tickets Encaissés',
+            badgeText: `${salesKpis.completionRate}% encaissés`,
+            count: salesKpis.completedCount,
+            tone: 'emerald',
+            isActive: statusFilter === 'completed',
+            onToggle: () => setStatusFilter((p) => (p === 'completed' ? 'all' : 'completed')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'المرتجعات والمعلقة' : isEn ? 'Refunds & Hold' : 'Avoirs & Tickets en Pause',
+            badgeText: `${parkedOrders.length} en pause`,
+            count: salesKpis.refundedCount,
+            tone: 'terracotta',
+            isActive: statusFilter === 'refunded',
+            onToggle: () => setStatusFilter((p) => (p === 'refunded' ? 'all' : 'refunded')),
+          }}
+          darkCard={{
+            label: isAr ? 'صافي الإيرادات المقبوضة' : isEn ? 'Net Collected Revenue' : 'Chiffre d’Affaires Net Encaissé',
+            badgePrefix: '',
+            badgeCount: branchSales.length,
+            badgeSuffix: isAr ? 'وصل' : 'tickets',
+            valuePrefix: '',
+            valueCount: salesKpis.netRevenue,
+            formatValue: (n) => formatMoney(n),
+            caption: `${currentBranch?.name || 'Magasin'} · ${isAr ? 'مجموع صافي بعد الخصومات' : 'Déduction faite des avoirs'}`,
+          }}
+        />
+      )}
+
       {displaySubTab === 'carnet' || displaySubTab === 'optical' ? (
         <PosCarnetOpticalPanel
           mode={displaySubTab}

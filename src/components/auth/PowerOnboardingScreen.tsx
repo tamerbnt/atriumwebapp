@@ -73,7 +73,7 @@ import {
 import { getTradePresetById, isTradeComingSoon } from '../../utils/tradePresets';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
-import { LiquidContinueButton } from '../ui/liquid/LiquidContinueButton';
+import { LiquidButton } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { isPhase2_5Enabled } from '../../config/featureFlags';
 
@@ -971,11 +971,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
         {continueConfig && (
           <div className="ms-auto">
-            <LiquidContinueButton
+            <LiquidButton
               key="onb-continue-btn"
+              kind="continue"
               size={isTightHeight ? 'sm' : 'md'}
-              onClick={continueConfig.onClick}
-              label={continueConfig.label}
+              onPress={continueConfig.onClick}
+              aria-label={continueConfig.label}
+              labels={{ idle: continueConfig.label }}
               id={continueConfig.id}
             />
           </div>

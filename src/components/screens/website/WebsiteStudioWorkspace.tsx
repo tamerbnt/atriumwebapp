@@ -1823,89 +1823,91 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         </div>
       )}
 
-      {/* 2. Branded 3-Card KPI Banner */}
-      <ScreenKpiBanner
-        heading={
-          isScopedInboxOnly
-            ? L('Admissions, Signups & Web Requests', 'Inscriptions & Demandes en ligne', 'التسجيلات وطلبات الموقع')
-            : L('Storefront Health & Online Pipeline', 'Vitrine en ligne & Pipeline Commandes', 'صحة المتجر والطلبات')
-        }
-        language={language}
-        primaryCard={
-          isScopedInboxOnly
-            ? {
-                label:
-                  category === 'membership_session'
-                    ? L('Registration Leads', 'Demandes d’inscription', 'طلبات التسجيل')
-                    : category === 'education_cohort'
-                    ? L('Admission Prospects', 'Dossiers d’admission', 'ملفات القبول')
-                    : L('Talent Pool Signups', 'Candidatures Talents', 'سجل المنشطين'),
-                badgeText: L('Active pipeline', 'En cours', 'قيد المتابعة'),
-                count:
-                  category === 'membership_session'
-                    ? leads.length
-                    : category === 'education_cohort'
-                    ? eduAdmissions.length
-                    : pmTalents.length,
-                tone: 'emerald',
-                isActive: inboxOfferingFilter === 'all',
-                onToggle: () => setInboxOfferingFilter('all'),
-              }
-            : {
-                label: L('Published Catalog Items', 'Articles visibles en vitrine', 'عناصر الكتالوج المنشورة'),
-                badgeText: `↗ ${site.catalogItems.length} ${L('ERP total', 'ERP total', 'في النظام')}`,
-                count: visibleCatalogCount,
-                tone: 'emerald',
-                isActive: effectiveTab === 'catalog' && catalogVisFilter === 'visible',
-                onToggle: () => {
-                  setActiveTab('catalog');
-                  setCatalogVisFilter('visible');
-                },
-                title: L('View visible catalog items', 'Voir les articles visibles', 'عرض العناصر الظاهرة'),
-              }
-        }
-        secondaryCard={{
-          label: L('Pending Online Requests', 'Demandes en attente', 'الطلبات قيد الانتظار'),
-          badgeText: L('awaiting review', 'à traiter', 'تحتاج للمراجعة'),
-          count: inboxTotals.pendingCount,
-          tone: 'terracotta',
-          isActive: effectiveTab === 'inbox' && statusFilter === 'new',
-          onToggle: () => {
-            if (!isScopedInboxOnly) setActiveTab('inbox');
-            setStatusFilter((prev) => (prev === 'new' ? 'all' : 'new'));
-          },
-          title: L('Filter pending website submissions', 'Filtrer les nouvelles demandes', 'تصفية الطلبات الجديدة'),
-        }}
-        darkCard={
-          isScopedInboxOnly
-            ? {
-                label: L('Web Intake Queue', 'File de réception web', 'استقبال الموقع'),
-                badgeCount: visibleCatalogCount,
-                badgePrefix: '',
-                badgeSuffix: L(' visible', ' visibles', ' منشور'),
-                valueCount: submissions.length,
-                valuePrefix: '',
-                valueSuffix: L(' web', ' web', ' طلب'),
-                caption: L('Direct intake & public storefront sync', 'Synchronisé avec le site public', 'متزامن مع الموقع العام'),
-              }
-            : {
-                label: L('Confirmed Online Sales', 'Ventes web confirmées', 'المبيعات المؤكدة عبر الموقع'),
-                badgeCount: site.analytics.views,
-                badgePrefix: '',
-                badgeSuffix: L(' views', ' vues', ' مشاهدة'),
-                valueCount: centimesToDzd(inboxTotals.totalConfirmedDzdCentimes),
-                valuePrefix: '',
-                valueSuffix: ' DZD',
-                caption: L('Live public storefront conversion & order ledger', 'Suivi en direct des commandes & réservations', 'متابعة فورية لمبيعات المتجر'),
-              }
-        }
-      />
-
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
         skeleton={<WebsiteStudioTabSkeleton tab={tabTransition.activeTab} />}
       >
+      {/* 2. Branded 3-Card KPI Banner */}
+      {(isScopedInboxOnly || displayTab === 'overview' || displayTab === 'catalog' || displayTab === 'inbox') && (
+        <ScreenKpiBanner
+          heading={
+            isScopedInboxOnly
+              ? L('Admissions, Signups & Web Requests', 'Inscriptions & Demandes en ligne', 'التسجيلات وطلبات الموقع')
+              : L('Storefront Health & Online Pipeline', 'Vitrine en ligne & Pipeline Commandes', 'صحة المتجر والطلبات')
+          }
+          language={language}
+          primaryCard={
+            isScopedInboxOnly
+              ? {
+                  label:
+                    category === 'membership_session'
+                      ? L('Registration Leads', 'Demandes d’inscription', 'طلبات التسجيل')
+                      : category === 'education_cohort'
+                      ? L('Admission Prospects', 'Dossiers d’admission', 'ملفات القبول')
+                      : L('Talent Pool Signups', 'Candidatures Talents', 'سجل المنشطين'),
+                  badgeText: L('Active pipeline', 'En cours', 'قيد المتابعة'),
+                  count:
+                    category === 'membership_session'
+                      ? leads.length
+                      : category === 'education_cohort'
+                      ? eduAdmissions.length
+                      : pmTalents.length,
+                  tone: 'emerald',
+                  isActive: inboxOfferingFilter === 'all',
+                  onToggle: () => setInboxOfferingFilter('all'),
+                }
+              : {
+                  label: L('Published Catalog Items', 'Articles visibles en vitrine', 'عناصر الكتالوج المنشورة'),
+                  badgeText: `↗ ${site.catalogItems.length} ${L('ERP total', 'ERP total', 'في النظام')}`,
+                  count: visibleCatalogCount,
+                  tone: 'emerald',
+                  isActive: displayTab === 'catalog' && catalogVisFilter === 'visible',
+                  onToggle: () => {
+                    setActiveTab('catalog');
+                    setCatalogVisFilter('visible');
+                  },
+                  title: L('View visible catalog items', 'Voir les articles visibles', 'عرض العناصر الظاهرة'),
+                }
+          }
+          secondaryCard={{
+            label: L('Pending Online Requests', 'Demandes en attente', 'الطلبات قيد الانتظار'),
+            badgeText: L('awaiting review', 'à traiter', 'تحتاج للمراجعة'),
+            count: inboxTotals.pendingCount,
+            tone: 'terracotta',
+            isActive: (isScopedInboxOnly || displayTab === 'inbox') && statusFilter === 'new',
+            onToggle: () => {
+              if (!isScopedInboxOnly) setActiveTab('inbox');
+              setStatusFilter((prev) => (prev === 'new' ? 'all' : 'new'));
+            },
+            title: L('Filter pending website submissions', 'Filtrer les nouvelles demandes', 'تصفية الطلبات الجديدة'),
+          }}
+          darkCard={
+            isScopedInboxOnly
+              ? {
+                  label: L('Web Intake Queue', 'File de réception web', 'استقبال الموقع'),
+                  badgeCount: visibleCatalogCount,
+                  badgePrefix: '',
+                  badgeSuffix: L(' visible', ' visibles', ' منشور'),
+                  valueCount: submissions.length,
+                  valuePrefix: '',
+                  valueSuffix: L(' web', ' web', ' طلب'),
+                  caption: L('Direct intake & public storefront sync', 'Synchronisé avec le site public', 'متزامن مع الموقع العام'),
+                }
+              : {
+                  label: L('Confirmed Online Sales', 'Ventes web confirmées', 'المبيعات المؤكدة عبر الموقع'),
+                  badgeCount: site.analytics.views,
+                  badgePrefix: '',
+                  badgeSuffix: L(' views', ' vues', ' مشاهدة'),
+                  valueCount: centimesToDzd(inboxTotals.totalConfirmedDzdCentimes),
+                  valuePrefix: '',
+                  valueSuffix: ' DZD',
+                  caption: L('Live public storefront conversion & order ledger', 'Suivi en direct des commandes & réservations', 'متابعة فورية لمبيعات المتجر'),
+                }
+          }
+        />
+      )}
+
       {/* 3. TAB 1: OVERVIEW & LINK (CREATIVE PREVIEW STUDIO + QR POD) */}
       {displayTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">

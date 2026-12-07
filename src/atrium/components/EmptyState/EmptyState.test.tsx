@@ -12,7 +12,6 @@ import {
   resolveCompactInvoicesEmptyState,
 } from './index';
 import type { EmptyStateContext, EmptyStateHandlers } from './index';
-import { EMPTY_STATE_STORIES } from './EmptyState.stories';
 
 const cssSource = readFileSync(join(__dirname, './EmptyState.css'), 'utf8');
 const tsxSource = readFileSync(join(__dirname, './EmptyState.tsx'), 'utf8');
@@ -276,10 +275,27 @@ describe('EmptyState DOM, accessibility, tone, icon slot & palette checks', () =
   });
 
   it('renders all 8 story scenarios (A-F + G-H) without errors', () => {
-    expect(EMPTY_STATE_STORIES).toHaveLength(8);
-    for (const story of EMPTY_STATE_STORIES) {
-      const StoryComp = story.Component;
-      const html = renderToStaticMarkup(<StoryComp />);
+    const storyPropsList = [
+      resolveEmptyState({ total: 0, results: 0, site: 'Siège Principal', handlers }),
+      resolveEmptyState({ total: 8, results: 0, query: 'sara bz', site: 'Siège Principal', handlers }),
+      resolveEmptyState({
+        total: 8,
+        results: 0,
+        tab: 'renewals',
+        site: 'Siège Principal',
+        nextExpiry: { date: '2026-12-05', name: 'Amira Cherif', days: 29 },
+        handlers,
+      }),
+      resolveEmptyState({ total: 8, results: 0, filters: ['Accès : Bloqué'], site: 'Siège Principal', handlers }),
+      resolveEmptyState({ error: { status: 503, lastSync: '09:14' }, total: 0, results: 0, site: 'Siège Principal', handlers }),
+      resolveEmptyState({ forbidden: { site: 'Annexe Oran' }, total: 0, results: 0, site: 'Annexe Oran', handlers }),
+      resolveCompactCheckinsEmptyState({ name: 'Amira Cherif', onAction: () => {} }),
+      resolveCompactInvoicesEmptyState({ onAction: () => {} }),
+    ];
+    expect(storyPropsList).toHaveLength(8);
+    for (const props of storyPropsList) {
+      expect(props).toBeDefined();
+      const html = renderToStaticMarkup(<EmptyState {...props!} autoFocusPrimary={false} />);
       expect(html.length).toBeGreaterThan(100);
     }
   });

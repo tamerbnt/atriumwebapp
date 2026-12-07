@@ -826,6 +826,22 @@ export const LegalHearingsView: React.FC<any> = () => {
         ]}
       />
 
+      <TabTransitionPanel
+        isSwitching={hybridTransition.isSwitching}
+        revealKey={hybridTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              hybridView === 'docket'
+                ? 'timeline'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      <div className="space-y-6">
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الرول والآجال القانونية' : "Indicateurs d'Audiencier & Délais CPCA"}
         language={language}
@@ -863,7 +879,7 @@ export const LegalHearingsView: React.FC<any> = () => {
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            hybridView === 'docket'
+            displayHybridView === 'docket'
               ? isAr
                 ? 'رول الجلسات اليومي'
                 : "Rôle d'Audience par Date"
@@ -893,7 +909,7 @@ export const LegalHearingsView: React.FC<any> = () => {
           isFilterModalOpen={isFilterModalOpen}
           filterButtonRef={filterButtonRef}
           onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
-          showViewToggle={hybridView === 'register'}
+          showViewToggle={displayHybridView === 'register'}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onViewTransitionSettle={viewTransition.notifySettled}
@@ -902,24 +918,6 @@ export const LegalHearingsView: React.FC<any> = () => {
           onResetAllFilters={resetAllFilters}
         />
 
-        <TabTransitionPanel
-          isSwitching={
-            hybridTransition.isSwitching ||
-            (displayHybridView === 'register' && viewTransition.isSwitching)
-          }
-          revealKey={`${hybridTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={
-                hybridView === 'docket'
-                  ? 'timeline'
-                  : viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
-            />
-          }
-        >
         {displayHybridView === 'docket' ? (
           <div className="space-y-5">
             {Object.keys(hearingsByDate).length === 0 ? (
@@ -1051,6 +1049,15 @@ export const LegalHearingsView: React.FC<any> = () => {
             )}
           </div>
         ) : (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection<LegalHearing>
             hideToolbar
             items={filteredHearings}
@@ -1120,9 +1127,11 @@ export const LegalHearingsView: React.FC<any> = () => {
             hasActiveFilters={hasAnyFilters}
             onResetFilters={resetAllFilters}
           />
+          </TabTransitionPanel>
         )}
-        </TabTransitionPanel>
       </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

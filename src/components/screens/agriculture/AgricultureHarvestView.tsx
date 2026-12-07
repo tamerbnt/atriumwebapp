@@ -1230,65 +1230,65 @@ export const AgricultureHarvestView: React.FC = () => {
           ) : null}
 
           <ScreenPod>
+          {displayMode !== 'stock' && (
             <ScreenCollectionToolbar
               title={
                 displayMode === 'tickets'
                   ? isAr
                     ? 'سجل وصولات الجني والوزن (بونت باسكول)'
                     : 'Bons de Pesée Pont-Bascule & Expéditions'
-                  : displayMode === 'stock'
-                  ? t('agri_depth_tab_stock', language)
                   : isAr
                   ? 'جدول حضور ومردودية العمال (Muster Roll)'
                   : "Registre d'Appel & Rendement des Tâcherons"
               }
-          liveRegionText={`${
-            activeMode === 'tickets' ? sortedTickets.length : filteredPointages.length
-          } ${isAr ? 'سجل' : 'entrées'}`}
-          language={language}
-          searchQuery={activeMode === 'tickets' ? searchQuery : pointageSearch}
-          onSearchChange={activeMode === 'tickets' ? setSearchQuery : setPointageSearch}
-          searchPlaceholder={
-            activeMode === 'tickets'
-              ? isAr
-                ? 'بحث برقم الوصل، المحصول، الشاحنة...'
-                : 'Rechercher N° ticket, culture, chauffeur...'
-              : isAr
-              ? 'بحث باسم العامل، القطعة...'
-              : 'Rechercher ouvrier, parcelle...'
-          }
-          statusOptions={
-            activeMode === 'pointage'
-              ? [
-                  { value: 'all', label: isAr ? 'الكل' : 'Tous', count: pointages.length },
-                  {
-                    value: 'unpaid',
-                    label: isAr ? 'معلق' : 'À régler',
-                    count: pointages.filter((p) => !p.isPaid).length,
-                  },
-                  {
-                    value: 'paid',
-                    label: isAr ? 'مسدد' : 'Réglés',
-                    count: pointages.filter((p) => p.isPaid).length,
-                  },
-                ]
-              : undefined
-          }
-          statusValue={activeMode === 'pointage' ? pointageStatusFilter : undefined}
-          onStatusChange={activeMode === 'pointage' ? setPointageStatusFilter : undefined}
-          hasActiveAdvancedFilters={activeFiltersCount > 0}
-          activeFiltersCount={activeFiltersCount}
-          isFilterModalOpen={isFilterModalOpen}
-          filterButtonRef={filterButtonRef}
-          onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={activeMode === 'tickets'}
-          onExport={handleExportCsv}
-          activeChips={activeChips}
-          onResetAllFilters={resetAllFilters}
-        />
+              liveRegionText={`${
+                displayMode === 'tickets' ? sortedTickets.length : filteredPointages.length
+              } ${isAr ? 'سجل' : 'entrées'}`}
+              language={language}
+              searchQuery={displayMode === 'tickets' ? searchQuery : pointageSearch}
+              onSearchChange={displayMode === 'tickets' ? setSearchQuery : setPointageSearch}
+              searchPlaceholder={
+                displayMode === 'tickets'
+                  ? isAr
+                    ? 'بحث برقم الوصل، المحصول، الشاحنة...'
+                    : 'Rechercher N° ticket, culture, chauffeur...'
+                  : isAr
+                  ? 'بحث باسم العامل، القطعة...'
+                  : 'Rechercher ouvrier, parcelle...'
+              }
+              statusOptions={
+                displayMode === 'pointage'
+                  ? [
+                      { value: 'all', label: isAr ? 'الكل' : 'Tous', count: pointages.length },
+                      {
+                        value: 'unpaid',
+                        label: isAr ? 'معلق' : 'À régler',
+                        count: pointages.filter((p) => !p.isPaid).length,
+                      },
+                      {
+                        value: 'paid',
+                        label: isAr ? 'مسدد' : 'Réglés',
+                        count: pointages.filter((p) => p.isPaid).length,
+                      },
+                    ]
+                  : undefined
+              }
+              statusValue={displayMode === 'pointage' ? pointageStatusFilter : undefined}
+              onStatusChange={displayMode === 'pointage' ? setPointageStatusFilter : undefined}
+              hasActiveAdvancedFilters={activeFiltersCount > 0}
+              activeFiltersCount={activeFiltersCount}
+              isFilterModalOpen={isFilterModalOpen}
+              filterButtonRef={filterButtonRef}
+              onToggleFilterModal={() => setIsFilterModalOpen((prev) => !prev)}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              onViewTransitionSettle={viewTransition.notifySettled}
+              showViewToggle={displayMode === 'tickets'}
+              onExport={handleExportCsv}
+              activeChips={activeChips}
+              onResetAllFilters={resetAllFilters}
+            />
+          )}
 
         <TabTransitionPanel
           isSwitching={displayMode === 'tickets' && viewTransition.isSwitching}

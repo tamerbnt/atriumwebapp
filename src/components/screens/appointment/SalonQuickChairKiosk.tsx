@@ -42,8 +42,11 @@ import { calculateArt317Timbre, formatMoney } from '../../../utils/rules';
 import { normalizeAlgerianPhoneForCrm } from '../../../utils/crmPartyEngine';
 import { computeWalletAvailableBalances } from '../../../utils/rewardsEngine';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
+import { useTabTransition } from '../../../hooks/useTabTransition';
 import { useTaxRegimeContext } from '../../../hooks/useOrganizationGovernance';
 import { SkeletonKioskGrid } from '../../ui/skeleton/StructuralSkeletons';
+import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
+import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { Button } from '@/atrium/core';
@@ -155,6 +158,7 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
   );
 
   const [kioskMode, setKioskMode] = useState<'chairs' | 'boutique'>('chairs');
+  const kioskTransition = useTabTransition(kioskMode, { kind: 'bead' });
 
   const boutiqueCatalogItems: BoutiqueCatalogItem[] = useMemo(() => {
     const svc: BoutiqueCatalogItem[] = servicesCatalog.map((sv) => ({
@@ -790,21 +794,27 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           options={kioskTabs}
           value={kioskMode}
           onValueChange={(v) => setKioskMode(v as 'chairs' | 'boutique')}
+          onTransitionSettle={kioskTransition.notifySettled}
           aria-label="Salon Front Desk Mode"
         />
       )}
 
-      {kioskMode === 'boutique' ? (
+      {kioskTransition.settledTab === 'boutique' ? (
         <BoutiqueWorkspace
           category="appointment_service"
+          headerIcon={<ShoppingBag size={22} />}
           headerTitle={isRtl ? 'المتجر والصندوق' : language === 'en' ? 'Boutique & POS' : 'Boutique & Caisse'}
           headerSubtitle={currentBranch?.name}
-          headerIcon={<ShoppingBag size={22} />}
           catalogItems={boutiqueCatalogItems}
           initialTab={boutiquePerms.canUseCaisse ? 'caisse' : 'catalogue'}
         />
       ) : (
-      <>
+      <TabTransitionPanel
+        isSwitching={kioskTransition.isSwitching}
+        revealKey={kioskTransition.revealKey}
+        skeleton={<VerticalTabSkeleton preset="kiosk" />}
+      >
+      <div className="space-y-6">
       <ScreenHeaderBar
         icon={<Scissors size={22} />}
         title={isRtl ? 'المحطات' : language === 'en' ? 'Stations' : 'Fauteuils'}
@@ -1046,7 +1056,8 @@ export const SalonQuickChairKiosk: React.FC = React.memo(() => {
           })}
         </div>
       </ScreenPod>
-      </>
+      </div>
+      </TabTransitionPanel>
       )}
 
       <KineticSlideOverInspector<any>

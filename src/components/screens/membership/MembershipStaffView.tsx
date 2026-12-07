@@ -24,7 +24,9 @@ import { StaffPayrollSubView } from '../../common/staff/StaffPayrollSubView';
 import { StaffHistorySubView } from '../../common/staff/StaffHistorySubView';
 import { TrainerCommissionsPanel } from './TrainerCommissionsPanel';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { formatMoney } from '../../../utils/rules';
 import {
+  ScreenKpiBanner,
   ScreenPod,
   KineticRowData,
   KineticRowFanAction,
@@ -348,10 +350,21 @@ export const MembershipStaffView: React.FC<any> = () => {
     );
   }
 
+  const totalStaffCount = foundation.facilityStaff.length;
+  const activePct = totalStaffCount > 0 ? Math.round((foundation.activeCount / totalStaffCount) * 100) : 0;
+  const resolvedMetricLabel =
+    typeof foundation.metricLabel === 'string'
+      ? foundation.metricLabel
+      : isAr
+      ? foundation.metricLabel?.labelAr
+      : isEn
+      ? foundation.metricLabel?.labelEn
+      : foundation.metricLabel?.labelFr;
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200 relative">
       <StaffHeaderTray
-        totalStaffCount={foundation.facilityStaff.length}
+        totalStaffCount={totalStaffCount}
         activeCount={foundation.activeCount}
         onLeaveCount={foundation.onLeaveCount}
         frozenCount={foundation.frozenCount}
@@ -368,7 +381,7 @@ export const MembershipStaffView: React.FC<any> = () => {
         newStaffButtonLabel={newBtnLabel}
         statusFilter={foundation.statusFilter}
         onStatusFilterChange={foundation.setStatusFilter}
-        hideKpiBanner={foundation.activeSubTab !== 'directory'}
+        hideKpiBanner={true}
         tabsSlot={
           <BeadTabs
             value={foundation.activeSubTab}
@@ -425,6 +438,57 @@ export const MembershipStaffView: React.FC<any> = () => {
         }
       >
       {displaySubTab === 'directory' && (
+        <div className="space-y-6">
+        <ScreenKpiBanner
+          heading={categoryTitle}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'قاعدة الفريق النشطة' : isEn ? 'Active Staff Base' : 'Base active collaborateurs',
+            badgeText: `↗ ${activePct}% ${isAr ? 'نشط' : isEn ? 'active' : 'Actifs'}`,
+            count: foundation.activeCount,
+            tone: 'emerald',
+            isActive: foundation.statusFilter === 'active',
+            onToggle: () => foundation.setStatusFilter(foundation.statusFilter === 'active' ? 'all' : 'active'),
+            title: isAr ? 'تصفية النشطين' : isEn ? 'Filter active staff' : 'Filtrer les collaborateurs actifs',
+          }}
+          secondaryCard={{
+            label: isAr ? 'حضور اليوم' : isEn ? "Today's Attendance" : 'Pointage du Jour',
+            badgeText: `${isAr ? 'حاضرون' : isEn ? 'present' : 'présents'} · ${foundation.presentPercentage}%`,
+            count: foundation.todayPresentCount,
+            tone: 'terracotta',
+            isActive: foundation.statusFilter === 'on_leave',
+            onToggle: () => foundation.setStatusFilter(foundation.statusFilter === 'on_leave' ? 'all' : 'on_leave'),
+            title: isAr ? 'عرض الإجازات / الحضور' : isEn ? 'Filter staff on leave' : 'Voir congés / pointage',
+          }}
+          darkCard={
+            foundation.isOwnerViewer
+              ? {
+                  label: isAr ? 'الكتلة الأجرية الشهرية' : isEn ? 'Monthly Payroll Budget' : 'Masse Salariale Mensuelle',
+                  badgePrefix: '',
+                  badgeCount: totalStaffCount,
+                  badgeSuffix: isAr ? 'عضو' : isEn ? 'staff' : 'agents',
+                  valuePrefix: '',
+                  valueCount: foundation.totalMonthlyPayroll,
+                  valueSuffix: ' DZD',
+                  formatValue: (n) => formatMoney(n),
+                  caption: isAr
+                    ? `${foundation.onLeaveCount} عطلة · ${foundation.frozenCount} موقوف`
+                    : isEn
+                    ? `${foundation.onLeaveCount} on leave · ${foundation.frozenCount} paused`
+                    : `${foundation.onLeaveCount} en congé · ${foundation.frozenCount} gelé(s) · Virement le 28`,
+                }
+              : {
+                  label: isAr ? 'مؤشر الأداء العام' : isEn ? 'Operational Score' : 'Indice de Performance',
+                  badgePrefix: '',
+                  badgeCount: totalStaffCount,
+                  badgeSuffix: isAr ? 'عضو' : isEn ? 'staff' : 'agents',
+                  valuePrefix: '',
+                  valueCount: foundation.presentPercentage,
+                  valueSuffix: '%',
+                  caption: resolvedMetricLabel || (isAr ? 'مقيد للإدارة' : isEn ? 'Restricted payroll' : 'Paie restreinte'),
+                }
+          }
+        />
         <ScreenPod>
           <StaffActionToolbar
             title={
@@ -517,6 +581,7 @@ export const MembershipStaffView: React.FC<any> = () => {
           />
           </TabTransitionPanel>
         </ScreenPod>
+        </div>
       )}
 
       {displaySubTab === 'attendance' && (

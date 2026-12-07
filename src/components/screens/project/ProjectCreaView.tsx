@@ -889,49 +889,6 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
         ]}
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات ما قبل الطباعة وملفات الاعتماد BAT'
-            : isEn
-            ? 'Pre-Press & BAT Deliverables'
-            : 'Indicateurs Pré-Presse & Livrables BAT'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'ملفات BAT المصممة' : isEn ? 'Designed Proofs' : 'Livrables BAT Conçus',
-          badgeText: `${pmBatDeliverables.filter((b) => b.approvalStatus === 'pending_review').length} ${isAr ? 'قيد المراجعة' : 'en revue'}`,
-          count: pmBatDeliverables.length,
-          tone: 'emerald',
-          isActive: statusFilter === 'pending_review' && activeTab === 'production',
-          onToggle: () => {
-            setActiveTab('production');
-            setStatusFilter((prev) => (prev === 'pending_review' ? 'all' : 'pending_review'));
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'BAT المعتمدة للطباعة' : isEn ? 'Approved Proofs' : 'BAT Bons à Tirer Validés',
-          badgeText: isAr ? 'جاهز للمطبعة' : 'Prêts imprimeur',
-          count: pmBatDeliverables.filter((b) => b.approvalStatus === 'approved').length,
-          tone: 'terracotta',
-          isActive: statusFilter === 'approved' && activeTab === 'production',
-          onToggle: () => {
-            setActiveTab('production');
-            setStatusFilter((prev) => (prev === 'approved' ? 'all' : 'approved'));
-          },
-        }}
-        darkCard={{
-          label: isAr ? 'معيار القبول الطباعي' : isEn ? 'Pre-Press Compliance' : 'Norme Déblocage Imprimerie',
-          badgeCount: 300,
-          badgePrefix: 'CMJN · ',
-          badgeSuffix: ' DPI',
-          valueCount: cmjnCompliantPct,
-          valuePrefix: '',
-          valueSuffix: '%',
-          caption: isAr ? 'هوامش قص +3 ملم معتمدة' : 'Fonds perdus +3mm certifiés',
-        }}
-      />
-
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
@@ -949,6 +906,45 @@ export const ProjectCreaView: React.FC<ProjectCreaViewProps> = ({ initialTab }) 
           />
         }
       >
+      {displayTab === 'production' && (
+        <ScreenKpiBanner
+          heading={
+            isAr
+              ? 'مؤشرات ما قبل الطباعة وملفات الاعتماد BAT'
+              : isEn
+              ? 'Pre-Press & BAT Deliverables'
+              : 'Indicateurs Pré-Presse & Livrables BAT'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'ملفات BAT المصممة' : isEn ? 'Designed Proofs' : 'Livrables BAT Conçus',
+            badgeText: `${pmBatDeliverables.filter((b) => b.approvalStatus === 'pending_review').length} ${isAr ? 'قيد المراجعة' : 'en revue'}`,
+            count: pmBatDeliverables.length,
+            tone: 'emerald',
+            isActive: statusFilter === 'pending_review',
+            onToggle: () => setStatusFilter((prev) => (prev === 'pending_review' ? 'all' : 'pending_review')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'BAT المعتمدة للطباعة' : isEn ? 'Approved Proofs' : 'BAT Bons à Tirer Validés',
+            badgeText: isAr ? 'جاهز للمطبعة' : 'Prêts imprimeur',
+            count: pmBatDeliverables.filter((b) => b.approvalStatus === 'approved').length,
+            tone: 'terracotta',
+            isActive: statusFilter === 'approved',
+            onToggle: () => setStatusFilter((prev) => (prev === 'approved' ? 'all' : 'approved')),
+          }}
+          darkCard={{
+            label: isAr ? 'معيار القبول الطباعي' : isEn ? 'Pre-Press Compliance' : 'Norme Déblocage Imprimerie',
+            badgeCount: 300,
+            badgePrefix: 'CMJN · ',
+            badgeSuffix: ' DPI',
+            valueCount: cmjnCompliantPct,
+            valuePrefix: '',
+            valueSuffix: '%',
+            caption: isAr ? 'هوامش قص +3 ملم معتمدة' : 'Fonds perdus +3mm certifiés',
+          }}
+        />
+      )}
+
       {displayTab === 'kanban' && (
         <ScreenPod>
           <div className="flex items-center justify-between gap-3 px-1">

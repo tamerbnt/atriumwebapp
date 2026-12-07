@@ -883,6 +883,22 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
         ]}
       />
 
+      <TabTransitionPanel
+        isSwitching={displayModeTransition.isSwitching}
+        revealKey={displayModeTransition.revealKey}
+        skeleton={
+          <VerticalTabSkeleton
+            preset={
+              displayMode === 'kanban'
+                ? 'kanban'
+                : viewMode === 'grid'
+                ? 'collection_grid'
+                : 'collection_table'
+            }
+          />
+        }
+      >
+      <div className="space-y-6">
       <ScreenKpiBanner
         heading={isAr ? 'مؤشرات الورشة وجسور الرفع' : isEn ? 'Workshop & Lifts KPIs' : 'Indicateurs Atelier & Ponts'}
         language={language}
@@ -994,7 +1010,7 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
       <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            displayMode === 'kanban'
+            settledDisplayMode === 'kanban'
               ? isAr
                 ? 'لوحة مسار الورشة'
                 : 'Tableau Atelier (Kanban)'
@@ -1024,30 +1040,12 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={displayMode === 'collection'}
+          showViewToggle={settledDisplayMode === 'collection'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={handleResetAllFilters}
         />
 
-        <TabTransitionPanel
-          isSwitching={
-            displayModeTransition.isSwitching ||
-            (settledDisplayMode === 'collection' && viewTransition.isSwitching)
-          }
-          revealKey={`${displayModeTransition.revealKey}-${viewTransition.revealKey}`}
-          skeleton={
-            <VerticalTabSkeleton
-              preset={
-                displayMode === 'kanban'
-                  ? 'kanban'
-                  : viewMode === 'grid'
-                  ? 'collection_grid'
-                  : 'collection_table'
-              }
-            />
-          }
-        >
         {settledDisplayMode === 'kanban' ? (
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-start mt-4">
             {KANBAN_COLUMNS.map((col) => {
@@ -1139,6 +1137,15 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
             })}
           </div>
         ) : (
+          <TabTransitionPanel
+            isSwitching={viewTransition.isSwitching}
+            revealKey={viewTransition.revealKey}
+            skeleton={
+              <VerticalTabSkeleton
+                preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'}
+              />
+            }
+          >
           <UniversalDataCollection
             hideToolbar
             items={sortedOrders}
@@ -1249,9 +1256,11 @@ export const AutoGarageOrdersView: React.FC<any> = () => {
               },
             ]}
           />
+          </TabTransitionPanel>
         )}
-        </TabTransitionPanel>
       </ScreenPod>
+      </div>
+      </TabTransitionPanel>
 
       <KineticFilterModal
         isOpen={isFilterModalOpen}

@@ -863,13 +863,13 @@ export const AgricultureParcelsView: React.FC = () => {
           <ScreenPod>
         <ScreenCollectionToolbar
           title={
-            activeSection === 'irrigation'
+            displaySection === 'irrigation'
               ? isAr
                 ? 'برنامج السقي وحصص المياه ANRH'
                 : isEn
                 ? 'ANRH Borehole Quotas & Irrigation'
                 : 'Irrigation & Quotas Forages ANRH'
-              : activeSection === 'profitability'
+              : displaySection === 'profitability'
               ? isAr
                 ? 'الربحية التحليلية للقطع الفلاحية (P&L)'
                 : isEn
@@ -893,7 +893,7 @@ export const AgricultureParcelsView: React.FC = () => {
               : 'Rechercher parcelle, culture, type de sol...'
           }
           statusOptions={
-            activeSection === 'parcelles'
+            displaySection === 'parcelles'
               ? [
                   { value: 'All', label: isAr ? 'الكل' : isEn ? 'All' : 'Toutes', count: parcels.length },
                   {
@@ -909,8 +909,8 @@ export const AgricultureParcelsView: React.FC = () => {
                 ]
               : undefined
           }
-          statusValue={activeSection === 'parcelles' ? filterIrrigation : undefined}
-          onStatusChange={activeSection === 'parcelles' ? setFilterIrrigation : undefined}
+          statusValue={displaySection === 'parcelles' ? filterIrrigation : undefined}
+          onStatusChange={displaySection === 'parcelles' ? setFilterIrrigation : undefined}
           hasActiveAdvancedFilters={activeFiltersCount > 0}
           activeFiltersCount={activeFiltersCount}
           isFilterModalOpen={isFilterModalOpen}
@@ -919,7 +919,7 @@ export const AgricultureParcelsView: React.FC = () => {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onViewTransitionSettle={viewTransition.notifySettled}
-          showViewToggle={activeSection === 'parcelles'}
+          showViewToggle={displaySection === 'parcelles'}
           onExport={handleExportCsv}
           activeChips={activeChips}
           onResetAllFilters={resetAllFilters}

@@ -1004,58 +1004,6 @@ export const VenueInventoryView: React.FC = () => {
         options={workspaceTabOptions}
       />
 
-      {displayTab !== 'caisse' && (
-        <ScreenKpiBanner
-          heading={
-            isAr
-              ? 'سعة المرافق & أداء الحظيرة'
-              : isFr
-              ? 'Capacité des Espaces & Performance'
-              : 'Venue Capacity & Portfolio Performance'
-          }
-          language={language}
-          primaryCard={{
-            label: isAr
-              ? 'القاعات الجاهزة للاستغلال'
-              : isFr
-              ? 'Espaces Disponibles'
-              : 'Available Spaces',
-            badgeText: `${availableSpaces} / ${totalSpaces} ${isAr ? 'جاهزة' : isFr ? 'prêtes' : 'ready'}`,
-            count: availableSpaces,
-            tone: 'emerald',
-            isActive: statusFilter === 'Available',
-            onToggle: () =>
-              setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
-          }}
-          secondaryCard={{
-            label: isAr
-              ? 'طاقة الاستقبال الإجمالية'
-              : isFr
-              ? "Capacité d'Accueil Totale"
-              : 'Total Guest Capacity',
-            badgeText: isAr ? 'مقعد / ضيف' : isFr ? 'places' : 'seats',
-            count: totalCapacity,
-            tone: 'terracotta',
-            isActive: selectedTypeFilter === 'Hall',
-            onToggle: () => setSelectedTypeFilter((prev) => (prev === 'Hall' ? 'All' : 'Hall')),
-          }}
-          darkCard={{
-            label: isAr
-              ? 'متوسط السعر الساعي'
-              : isFr
-              ? 'Tarif Horaire Moyen'
-              : 'Average Hourly Rate',
-            badgeCount: totalSpaces,
-            badgePrefix: '',
-            badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
-            valueCount: averageHourlyRate,
-            valuePrefix: '',
-            formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
-            caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
-          }}
-        />
-      )}
-
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
         revealKey={tabTransition.revealKey}
@@ -1106,7 +1054,57 @@ export const VenueInventoryView: React.FC = () => {
       )}
 
       {displayTab === 'catalog' && (
-      <ScreenPod>
+        <>
+          <ScreenKpiBanner
+            heading={
+              isAr
+                ? 'سعة المرافق & أداء الحظيرة'
+                : isFr
+                ? 'Capacité des Espaces & Performance'
+                : 'Venue Capacity & Portfolio Performance'
+            }
+            language={language}
+            primaryCard={{
+              label: isAr
+                ? 'القاعات الجاهزة للاستغلال'
+                : isFr
+                ? 'Espaces Disponibles'
+                : 'Available Spaces',
+              badgeText: `${availableSpaces} / ${totalSpaces} ${isAr ? 'جاهزة' : isFr ? 'prêtes' : 'ready'}`,
+              count: availableSpaces,
+              tone: 'emerald',
+              isActive: statusFilter === 'Available',
+              onToggle: () =>
+                setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
+            }}
+            secondaryCard={{
+              label: isAr
+                ? 'طاقة الاستقبال الإجمالية'
+                : isFr
+                ? "Capacité d'Accueil Totale"
+                : 'Total Guest Capacity',
+              badgeText: isAr ? 'مقعد / ضيف' : isFr ? 'places' : 'seats',
+              count: totalCapacity,
+              tone: 'terracotta',
+              isActive: selectedTypeFilter === 'Hall',
+              onToggle: () => setSelectedTypeFilter((prev) => (prev === 'Hall' ? 'All' : 'Hall')),
+            }}
+            darkCard={{
+              label: isAr
+                ? 'متوسط السعر الساعي'
+                : isFr
+                ? 'Tarif Horaire Moyen'
+                : 'Average Hourly Rate',
+              badgeCount: totalSpaces,
+              badgePrefix: '',
+              badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
+              valueCount: averageHourlyRate,
+              valuePrefix: '',
+              formatValue: (v) => formatCurrencyAmount(v, 'DZD'),
+              caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
+            }}
+          />
+          <ScreenPod>
         {!perms.canManageCatalogue && (
           <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
             <ShieldAlert size={15} className="text-[var(--brand-text)] shrink-0" />
@@ -1396,7 +1394,8 @@ export const VenueInventoryView: React.FC = () => {
           onResetFilters={handleResetFilters}
         />
         </TabTransitionPanel>
-      </ScreenPod>
+          </ScreenPod>
+        </>
       )}
 
       {displayTab === 'fleet' && (() => {
