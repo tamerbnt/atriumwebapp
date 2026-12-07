@@ -536,6 +536,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       showToast(
         `${L('Print PNG exported', 'PNG imprimable exporté', 'تم تصدير PNG')} (${exportDpi} dpi)`
       );
+    } catch {
+      showToast(L('PNG export failed', 'Échec export PNG', 'فشل تصدير PNG'));
     } finally {
       setIsExporting(false);
     }
@@ -558,6 +560,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         });
       }
       showToast(L('CR80 Print PDF downloaded', 'PDF CR80 téléchargé', 'تم تحميل ملف PDF'));
+    } catch {
+      showToast(L('PDF export failed', 'Échec export PDF', 'فشل تصدير PDF'));
     } finally {
       setIsExporting(false);
     }
@@ -579,6 +583,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       const blob = await renderFoilSpotMaskPngBlob(buildRenderInput('front'), exportDpi);
       downloadBlobFile(blob, `atrium-card-${activeCardNumber}-foil-mask-${exportDpi}dpi.png`);
       showToast(L('Foil separation mask exported', 'Masque dorure exporté', 'تم تصدير قناع الفويل'));
+    } catch {
+      showToast(L('Foil mask export failed', 'Échec export masque dorure', 'فشل تصدير قناع الفويل'));
     } finally {
       setIsExporting(false);
     }

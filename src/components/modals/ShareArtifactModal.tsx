@@ -100,6 +100,14 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
     try {
       const blob = await pngBlobFactory();
       downloadBlobFile(blob, `${filenameBase}.png`);
+    } catch {
+      setShareNote(
+        language === 'ar'
+          ? 'تعذر تصدير صورة PNG حالياً.'
+          : language === 'fr'
+          ? "Impossible d'exporter l'image PNG."
+          : 'Unable to export PNG image.'
+      );
     } finally {
       setExportingPng(false);
     }

@@ -736,4 +736,132 @@ describe('Atrium 16-Category Dynamic Rewards Platform', () => {
       expect(secondSub.error).toBe('VOUCHER_ALREADY_USED');
     }
   });
+
+  it('deducts WMS product stock on free_item voucher commit, blocks when out of stock, and restores on reversal', () => {
+    const prod = atriumActions.addProduct({
+      name: 'Gourde Atrium Gift',
+      description: 'Cadeau fidélité',
+      sku: 'GIFT-GOURDE-1',
+      category: 'Other',
+      price: { amount: 1500, currency: 'DZD' },
+      cost: { amount: 700, currency: 'DZD' },
+      taxRate: 19,
+      stockQuantity: 1,
+      reorderLevel: 0,
+      unit: 'u',
+      isActive: true,
+      isPinned: false,
+    });
+    const party = atriumActions.ensurePartyForEntity({
+      sourceVertical: 'pos_inventory',
+      entityType: 'pos_customer',
+      entityId: 'cust_gift_1',
+      displayName: 'Lina Amrani',
+      phone: '0554112233',
+    }).party;
+
+    const freeVoucher = atriumActions.issueRewardVoucher({
+      partyId: party.id,
+      rewardKind: 'free_item',
+      rewardValue: dzdToCentimes(1500),
+      targetItemId: prod.id,
+      codeDisplay: 'FREEGIFT1',
+      maxUses: 2,
+    });
+
+    // Reserve & commit consumes 1 unit from WMS product stock
+    const res1 = atriumActions.reserveRewardRedemption({
+      partyId: party.id,
+      sourceDocType: 'pos_sale',
+      sourceDocId: 'sale_gift_1',
+      voucherId: freeVoucher.id,
+    });
+    expect(res1.ok).toBe(true);
+    if (!res1.ok) return;
+
+    const committed1 = atriumActions.commitRewardRedemption(res1.redemption.id);
+    expect(committed1?.status).toBe('committed');
+    expect(getGlobalState().products.find((p) => p.id === prod.id)?.stockQuantity).toBe(0);
+
+    // Second attempt when stock is 0 under default 'block' policy must block commit without burning voucher
+    atriumActions.setWmsNegativeStockPolicy('block');
+    const res2 = atriumActions.reserveRewardRedemption({
+      partyId: party.id,
+      sourceDocType: 'pos_sale',
+      sourceDocId: 'sale_gift_2',
+      voucherId: freeVoucher.id,
+    });
+    expect(res2.ok).toBe(true);
+    if (res2.ok) {
+      const committed2 = atriumActions.commitRewardRedemption(res2.redemption.id);
+      expect(committed2).toBeNull();
+      expect(
+        getGlobalState().rewardVouchers.find((v) => v.id === freeVoucher.id)?.usedCount
+      ).toBe(1);
+    }
+
+    // Reversing first committed free_item redemption restores stock back to 1
+    const reversed = atriumActions.reverseRewardRedemption(res1.redemption.id, 'Gift returned');
+    expect(reversed).toBe(true);
+    expect(getGlobalState().products.find((p) => p.id === prod.id)?.stockQuantity).toBe(1);
+  });
+
+  it('runs expiry cycle after notice, syncs CrmParty points, and posts balanced SCF breakage (758000)', () => {
+    const tgt = atriumActions.ensurePartyForEntity({
+      sourceVertical: 'pos_inventory',
+      entityType: 'pos_customer',
+      entityId: 'cust_breakage_1',
+      displayName: 'Samir Boudiaf',
+      phone: '0555998877',
+    }).party;
+
+    const expProg = atriumActions.upsertRewardProgram({
+      name: 'Breakage Expiry Club',
+      categoryContext: 'pos_inventory',
+      status: 'active',
+    });
+    atriumActions.upsertRewardRule({
+      programId: expProg.id,
+      name: 'Already Expired Lot Rule',
+      triggerType: 'sale_paid',
+      ruleSpec: {
+        conditions: { minAmountCentimes: 0 },
+        grant: { kind: 'points', mode: 'fixed', value: 10, unitValueCentimes: 1000 },
+        limits: { expiryDays: 1 },
+      },
+    });
+
+    atriumActions.emitBusinessRewardEvent({
+      eventType: 'sale_paid',
+      sourceVertical: 'pos_inventory',
+      partyId: tgt.id,
+      amountCentimes: dzdToCentimes(1000),
+      sourceRecordType: 'pos_sale',
+      sourceRecordId: 'sale_brk_1',
+      idempotencyKey: 'idem_brk_1',
+      occurredAt: new Date(Date.now() - 10 * 86_400_000).toISOString(),
+    });
+
+    // Notice not yet sent -> blockSilentExpiry prevents expiration
+    const blockedBatch = atriumActions.processRewardExpiryBatch();
+    expect(blockedBatch.expiredCount).toBe(0);
+
+    // Send expiry notification -> marks notificationSentAt
+    const sent = atriumActions.processRewardExpiryNotifications();
+    expect(sent.notifiedLots).toBe(1);
+
+    // Now expiry batch after the 24h notice grace window expires the 10-point lot (100 DZD = 10,000 centimes breakage) and syncs CrmParty
+    const afterNoticeIso = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    const processed = atriumActions.processRewardExpiryBatch(afterNoticeIso);
+    expect(processed.expiredCount).toBe(1);
+    expect(processed.breakageCentimes).toBe(10000);
+    expect(getGlobalState().crmParties.find((p) => p.id === tgt.id)?.loyaltyPoints).toBe(0);
+    expect(
+      getGlobalState().journalEntries.some(
+        (j) =>
+          j.idempotencyKey?.startsWith('scf_rew_breakage_') &&
+          j.lines.some((l) => l.accountCode === '758000' && l.creditCentimes === 10000)
+      )
+    ).toBe(true);
+  });
 });

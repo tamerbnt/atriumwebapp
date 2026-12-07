@@ -537,4 +537,57 @@ describe('Atrium Branded Client Cards — Quality Gates', () => {
     expect(baseIssued.card.baseTypography).toBe('slab');
     expect(baseIssued.card.baseUppercase).toBe(false);
   });
+
+  it('produces valid XML in standalone card SVGs and foil masks across all 80 templates', async () => {
+    const { buildFoilSpotMaskSvg } = await import('../cardExporter');
+    const qrSvg = generateCardQrSvg('https://atrium.dz/c/XMLTEST123');
+    const barcodeSvg = generateCardBarcodeSvg('613001002003');
+
+    for (const tpl of CARD_TEMPLATE_REGISTRY) {
+      for (const side of ['front', 'back'] as const) {
+        const svg = buildStandaloneCardSvgDocument({
+          templateKey: tpl.key,
+          side,
+          brandHex: '#E8643F',
+          businessName: 'Cabinet Haddad & Associés',
+          clientName: 'Samir & Amine <VIP>',
+          clientNumber: '613001002003',
+          kindLabel: 'CARTE CLIENT',
+          qrSvg,
+          barcodeSvg,
+          nfc: { fitted: true },
+          locale: 'fr',
+        });
+
+        expect(svg).toContain('<style><![CDATA[');
+        expect(svg).toContain(']]></style>');
+        // Title must never contain unescaped ampersands (e.g., "Arts & Crafts", "Marble & Gilding")
+        const titleMatch = svg.match(/<title>([\s\S]*?)<\/title>/);
+        expect(titleMatch?.[1]).toBeDefined();
+        expect(titleMatch![1]).not.toMatch(/&(?!amp;|lt;|gt;|quot;|#39;)/);
+        // All inline SVGs inside the XHTML container must declare SVG namespace
+        const nonNamespacedSvg = svg.replace(/<style><!\[CDATA\[[\s\S]*?\]\]><\/style>/g, '').match(/<svg(?![^>]*\bxmlns=)/g);
+        expect(nonNamespacedSvg).toBeNull();
+
+        if (tpl.supportsFoil) {
+          const foilSvg = buildFoilSpotMaskSvg({
+            templateKey: tpl.key,
+            side,
+            brandHex: '#E8643F',
+            businessName: 'Cabinet Haddad & Associés',
+            clientName: 'Samir & Amine',
+            clientNumber: '613001002003',
+            kindLabel: 'CARTE CLIENT',
+            qrSvg,
+            nfc: { fitted: true },
+            locale: 'fr',
+          });
+          const foilTitle = foilSvg.match(/<title>([\s\S]*?)<\/title>/);
+          expect(foilTitle?.[1]).toBeDefined();
+          expect(foilTitle![1]).not.toMatch(/&(?!amp;|lt;|gt;|quot;|#39;)/);
+        }
+      }
+    }
+  });
 });
+

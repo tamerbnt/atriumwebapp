@@ -85,7 +85,7 @@ export const RewardsStudioView: React.FC = () => {
     installRewardRecipe,
     upsertRewardTier,
     issueRewardVoucher,
-    markRewardExpiryNotified,
+    processRewardExpiryNotifications,
     processRewardExpiryBatch,
   } = useAtriumActions();
 
@@ -254,7 +254,7 @@ export const RewardsStudioView: React.FC = () => {
             wallets={rewardWallets}
             ledgerEntries={rewardLedgerEntries}
             vouchers={rewardVouchers}
-            onMarkExpiryNotified={markRewardExpiryNotified}
+            onMarkExpiryNotified={() => processRewardExpiryNotifications().notifiedLots}
             onProcessExpiryBatch={processRewardExpiryBatch}
           />
         )}

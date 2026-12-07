@@ -12,7 +12,7 @@ import type {
 } from './types';
 
 const NFC_WAVE_SVG =
-  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8.5a7.5 7.5 0 0 1 0 7"/><path d="M8.5 6.5a11 11 0 0 1 0 11"/><path d="M12 4.5a14.5 14.5 0 0 1 0 15"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8.5a7.5 7.5 0 0 1 0 7"/><path d="M8.5 6.5a11 11 0 0 1 0 11"/><path d="M12 4.5a14.5 14.5 0 0 1 0 15"/><circle cx="17" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>';
 
 const NFC_HINT_LABELS: Record<CardLocale, string> = {
   fr: 'Approcher du lecteur',
@@ -28,6 +28,7 @@ const RETURN_TITLE_LABELS: Record<CardLocale, string> = {
 
 export function escapeCardHtml(raw: string): string {
   return String(raw || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -100,7 +101,7 @@ function buildNamespacedOrnSvg(
   }
 
   const cls = extraClass ? `orn ${extraClass}` : 'orn';
-  return `<svg class="${cls}" viewBox="0 0 296 187" aria-hidden="true">${
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 296 187" aria-hidden="true">${
     defsXml ? `<defs>${defsXml}</defs>` : ''
   }${ornInner}</svg>`;
 }
@@ -235,7 +236,7 @@ export function renderCard(input: CardRenderInput): CardRenderResult {
       : `<span>${monogram}</span>`
   }</div>`;
 
-  const atriumSignatureHtml = `<div class="by" data-slot="atrium-signature"><svg width="11" height="11" viewBox="0 0 44 44" aria-hidden="true">${ATRIUM_MARK_SYMBOL_SVG}<use href="#atrium-mk" fill="#E8643F"/></svg><span>by Atrium</span></div>`;
+  const atriumSignatureHtml = `<div class="by" data-slot="atrium-signature"><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 44 44" aria-hidden="true">${ATRIUM_MARK_SYMBOL_SVG}<use href="#atrium-mk" fill="#E8643F"/></svg><span>by Atrium</span></div>`;
 
   if (input.side === 'front') {
     const ornSvg = buildNamespacedOrnSvg(template.key, instanceNs);

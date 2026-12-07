@@ -1,6 +1,6 @@
 import { zipSync, strToU8 } from 'fflate';
 import cardStylesCss from './cardStyles.css?raw';
-import { renderCard } from './renderCard';
+import { escapeCardHtml, renderCard } from './renderCard';
 import { resolveBrandColorForTemplate } from './colorEngine';
 import { getCardTemplateByKey } from './registry';
 import { buildNamespacedStandaloneDefs } from './templateExportSvgHelper';
@@ -56,6 +56,8 @@ export function buildStandaloneCardSvgDocument(
   const pad = withBleed ? BLEED_U : 0;
   const viewW = DESIGN_WIDTH_U + pad * 2;
   const viewH = DESIGN_HEIGHT_U + pad * 2;
+  const physWmm = withBleed ? FULL_BLEED_WIDTH_MM : CR80_WIDTH_MM;
+  const physHmm = withBleed ? FULL_BLEED_HEIGHT_MM : CR80_HEIGHT_MM;
 
   const extraCss = options.embedCss ? `\n${options.embedCss}` : '';
   const cornerBleedRadius = withBleed ? '0px' : '11px';
@@ -84,13 +86,15 @@ export function buildStandaloneCardSvgDocument(
     }
     ${cardStylesCss}${extraCss}
   `;
+  const safeCss = cssReset.replace(/\]\]>/g, ']]&gt;');
+  const safeTitle = `${escapeCardHtml(rendered.template.name)} · ${escapeCardHtml(input.side)}`;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" viewBox="0 0 ${viewW.toFixed(2)} ${viewH.toFixed(2)}" width="${FULL_BLEED_WIDTH_MM}mm" height="${FULL_BLEED_HEIGHT_MM}mm">
-  <title>${rendered.template.name} · ${input.side}</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" viewBox="0 0 ${viewW.toFixed(2)} ${viewH.toFixed(2)}" width="${physWmm}mm" height="${physHmm}mm">
+  <title>${safeTitle}</title>
   <foreignObject x="0" y="0" width="${viewW.toFixed(2)}" height="${viewH.toFixed(2)}">
     <div xmlns="http://www.w3.org/1999/xhtml" class="atrium-export-stage">
-      <style>${cssReset}</style>
+      <style><![CDATA[${safeCss}]]></style>
       ${rendered.html}
     </div>
   </foreignObject>
@@ -104,9 +108,10 @@ export function buildStandaloneCardSvgDocument(
 export function buildFoilSpotMaskSvg(input: CardRenderInput): string {
   const tpl = getCardTemplateByKey(input.templateKey);
   const { ornLayer } = buildNamespacedStandaloneDefs(tpl.key);
+  const safeTitle = `${escapeCardHtml(tpl.name)} · Foil Spot Separation Mask`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DESIGN_WIDTH_U} ${DESIGN_HEIGHT_U}" width="${CR80_WIDTH_MM}mm" height="${CR80_HEIGHT_MM}mm">
-  <title>${tpl.name} · Foil Spot Separation Mask</title>
+  <title>${safeTitle}</title>
   <rect width="${DESIGN_WIDTH_U}" height="${DESIGN_HEIGHT_U}" fill="#FFFFFF"/>
   <g fill="#000000" stroke="#000000" opacity="1">
     ${ornLayer}

@@ -7849,6 +7849,29 @@ export function useAtriumStoreLifecycle() {
   }, []);
 
   useEffect(() => {
+    const bizId = globalState.currentBusinessId;
+    if (!bizId || typeof window === 'undefined') return;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const storageKey = `atrium_reward_expiry_cycle_${bizId}`;
+    try {
+      if (window.localStorage?.getItem(storageKey) === todayKey) return;
+      window.localStorage?.setItem(storageKey, todayKey);
+    } catch {
+      // Ignore storage quota errors
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        const actions = createAtriumActions();
+        actions.processRewardExpiryNotifications();
+        actions.processRewardExpiryBatch();
+      } catch {
+        // Non-blocking background maintenance
+      }
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [currentBranchId, currentAccountId]);
+
+  useEffect(() => {
     if (!isSupabaseConfigured()) return;
     const unsubscribe = authService.onAuthStateChange(async (session, event) => {
       if (event === 'TOKEN_REFRESHED') {
@@ -9181,8 +9204,6 @@ function createAtriumActions() {
     );
     for (const card of cards) {
       void syncCardWithServerBackground(card);
-    for (const pid of partyUpdates.keys()) {
-      syncClientCardsForPartyBackground(pid);
     }
   };
 
@@ -9359,7 +9380,6 @@ function createAtriumActions() {
         .upsertProgram(deleted)
         .catch((err) => console.warn('[rewards] deleteRewardProgram failed:', err));
     }
-    syncClientCardsForPartyBackground(red.partyId, red.businessId);
     return true;
   };
 
@@ -9956,16 +9976,41 @@ function createAtriumActions() {
     const nowIso = new Date().toISOString();
     const policy = getRewardsPolicyForContext(red.businessId, red.redeemingBranchId || red.branchId);
 
+    const targetVoucher = red.voucherId
+      ? (globalState.rewardVouchers || []).find((v) => v.id === red.voucherId)
+      : undefined;
+    const freeItemProduct =
+      targetVoucher?.rewardKind === 'free_item' && targetVoucher.targetItemId
+        ? (globalState.products || []).find(
+            (p) =>
+              p.id === targetVoucher.targetItemId &&
+              (!p.businessId || p.businessId === red.businessId)
+          )
+        : undefined;
+    if (freeItemProduct) {
+      const stockRes = consumeWmsStockAtomic({
+        productId: freeItemProduct.id,
+        quantity: 1,
+        referenceDoc: `Reward Gift ${targetVoucher!.codeDisplay} (${red.sourceDocId})`,
+      });
+      if (!stockRes.ok) {
+        return null;
+      }
+    }
+
+    const latestWallet =
+      (globalState.rewardWallets || []).find((w) => w.id === red.walletId) || wallet;
+
     const nextWallet: RewardWallet = {
-      ...wallet,
-      prepaidAvoirCentimes: Math.max(0, wallet.prepaidAvoirCentimes - red.avoirCentimes),
-      rewardCreditCentimes: Math.max(0, wallet.rewardCreditCentimes - red.creditCentimes),
-      pointsBalance: Math.max(0, wallet.pointsBalance - red.pointsSpent),
-      reservedAvoirCentimes: Math.max(0, wallet.reservedAvoirCentimes - red.avoirCentimes),
-      reservedCreditCentimes: Math.max(0, wallet.reservedCreditCentimes - red.creditCentimes),
-      reservedPoints: Math.max(0, wallet.reservedPoints - red.pointsSpent),
-      lifetimeRedeemedCentimes: wallet.lifetimeRedeemedCentimes + red.discountCentimes,
-      version: (wallet.version ?? 1) + 1,
+      ...latestWallet,
+      prepaidAvoirCentimes: Math.max(0, latestWallet.prepaidAvoirCentimes - red.avoirCentimes),
+      rewardCreditCentimes: Math.max(0, latestWallet.rewardCreditCentimes - red.creditCentimes),
+      pointsBalance: Math.max(0, latestWallet.pointsBalance - red.pointsSpent),
+      reservedAvoirCentimes: Math.max(0, latestWallet.reservedAvoirCentimes - red.avoirCentimes),
+      reservedCreditCentimes: Math.max(0, latestWallet.reservedCreditCentimes - red.creditCentimes),
+      reservedPoints: Math.max(0, latestWallet.reservedPoints - red.pointsSpent),
+      lifetimeRedeemedCentimes: latestWallet.lifetimeRedeemedCentimes + red.discountCentimes,
+      version: (latestWallet.version ?? 1) + 1,
       updatedAt: nowIso,
     };
 
@@ -10297,6 +10342,46 @@ function createAtriumActions() {
         : p
     );
 
+    const reversedVoucher = red.voucherId
+      ? (globalState.rewardVouchers || []).find((v) => v.id === red.voucherId)
+      : undefined;
+    const freeItemProduct =
+      wasCommitted && reversedVoucher?.rewardKind === 'free_item' && reversedVoucher.targetItemId
+        ? (globalState.products || []).find(
+            (p) =>
+              p.id === reversedVoucher.targetItemId &&
+              (!p.businessId || p.businessId === red.businessId)
+          )
+        : undefined;
+
+    const restoredStockMovements: StockMovement[] = [];
+    const nextProducts = freeItemProduct
+      ? (globalState.products || []).map((p) => {
+          if (p.id !== freeItemProduct.id) return p;
+          const prevStock = Number(p.stockQuantity || 0);
+          const newStock = Number((prevStock + 1).toFixed(4));
+          restoredStockMovements.push({
+            ...getTraceContext(),
+            id: generateClientUuid(),
+            accountId: red.accountId,
+            businessId: red.businessId,
+            branchId: red.redeemingBranchId || red.branchId || '',
+            tenantId: red.accountId,
+            facilityId: red.redeemingBranchId || red.branchId || '',
+            productId: p.id,
+            productName: p.name,
+            type: 'Return',
+            quantity: 1,
+            previousStock: prevStock,
+            newStock,
+            reason: `Reward Gift Reversal (${reversedVoucher!.codeDisplay}): ${reason}`,
+            createdBy: globalState.currentUser?.fullName || 'System',
+            createdAt: nowIso,
+          });
+          return { ...p, stockQuantity: newStock };
+        })
+      : globalState.products || [];
+
     globalState = {
       ...globalState,
       rewardWallets: (globalState.rewardWallets || []).map((w) =>
@@ -10308,6 +10393,11 @@ function createAtriumActions() {
       rewardLedgerEntries: [...reversalEntries, ...(globalState.rewardLedgerEntries || [])],
       rewardVouchers: nextVouchers,
       crmParties: nextParties,
+      products: nextProducts,
+      stockMovements:
+        restoredStockMovements.length > 0
+          ? [...restoredStockMovements, ...(globalState.stockMovements || [])]
+          : globalState.stockMovements,
     };
     notify();
 
@@ -10719,6 +10809,7 @@ function createAtriumActions() {
     programId?: string;
     rewardKind: RewardVoucher['rewardKind'];
     rewardValue: number;
+    targetItemId?: string;
     codeDisplay?: string;
     expiryDays?: number;
     maxUses?: number;
@@ -10743,6 +10834,7 @@ function createAtriumActions() {
       codeHash: rawCode,
       rewardKind: input.rewardKind,
       rewardValue: Math.max(0, Math.round(input.rewardValue)),
+      targetItemId: input.targetItemId || undefined,
       maxUses: Math.max(1, input.maxUses || 1),
       usedCount: 0,
       status: 'active',
@@ -10945,10 +11037,15 @@ function createAtriumActions() {
     return { notifiedLots, notifiedParties: byParty.size };
   };
 
-  const processRewardExpiryBatch = (): { expiredCount: number; breakageCentimes: number } => {
+  const processRewardExpiryBatch = (
+    nowIsoOverride?: string
+  ): { expiredCount: number; breakageCentimes: number } => {
     const ctx = resolveUnifiedContext();
     const policy = getRewardsPolicyForContext(ctx.businessId, ctx.branchId);
-    const nowIso = new Date().toISOString();
+    const nowIso =
+      typeof nowIsoOverride === 'string' && nowIsoOverride.trim()
+        ? nowIsoOverride
+        : new Date().toISOString();
     let expiredCount = 0;
     let breakageCentimes = 0;
     const expiryEntries: RewardLedgerEntry[] = [];
@@ -11006,12 +11103,36 @@ function createAtriumActions() {
 
     if (expiredCount === 0) return { expiredCount: 0, breakageCentimes: 0 };
 
+    const nextPartyWalletMap = new Map<string, RewardWallet>();
+    for (const w of walletMap.values()) {
+      nextPartyWalletMap.set(w.partyId, w);
+    }
+
     globalState = {
       ...globalState,
       rewardWallets: (globalState.rewardWallets || []).map((w) => walletMap.get(w.id) || w),
       rewardLedgerEntries: [...expiryEntries, ...nextLedger],
+      crmParties: (globalState.crmParties || []).map((p) => {
+        const w = nextPartyWalletMap.get(p.id);
+        return w
+          ? { ...p, loyaltyPoints: w.pointsBalance, updatedAt: nowIso }
+          : p;
+      }),
     };
     notify();
+
+    if (isSupabaseConfigured()) {
+      for (const w of walletMap.values()) {
+        rewardsService
+          .upsertWallet(w)
+          .catch((err) => console.warn('[rewards] upsertWallet expiry failed:', err));
+      }
+      for (const entry of expiryEntries) {
+        rewardsService
+          .recordLedgerEntry(entry)
+          .catch((err) => console.warn('[rewards] recordLedgerEntry expiry failed:', err));
+      }
+    }
 
     if (breakageCentimes > 0) {
       const scfLines = buildRewardScfPostingDraft({
