@@ -1,0 +1,93 @@
+{
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/cat_pos.json",
+      "files": {
+        "src/components/screens/pos/PosCarnetOpticalPanel.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,shift_supervisor,optician,branch_manager",
+          "screen": "registrations",
+          "region": "carnet_optical_panel",
+          "prefix": "POS-CAR"
+        },
+        "src/components/screens/pos/PosClientsView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,shift_supervisor,optician,branch_manager",
+          "screen": "clients",
+          "region": "clients_workspace",
+          "prefix": "POS-CLI"
+        },
+        "src/components/screens/pos/PosDashboardView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,waiter,kitchen,shift_supervisor,branch_manager,hq_controller",
+          "screen": "dashboard",
+          "region": "dashboard_workspace",
+          "prefix": "POS-DSH"
+        },
+        "src/components/screens/pos/PosFinanceView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,shift_supervisor,branch_manager,hq_controller",
+          "screen": "finance",
+          "region": "finance_workspace",
+          "prefix": "POS-FIN"
+        },
+        "src/components/screens/pos/PosHistoryView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,branch_manager,hq_controller",
+          "screen": "history",
+          "region": "history_workspace",
+          "prefix": "POS-HST"
+        },
+        "src/components/screens/pos/PosInventoryView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,shift_supervisor,stock_manager,branch_manager,central_buyer",
+          "screen": "scheduler",
+          "region": "inventory_workspace",
+          "prefix": "POS-INV"
+        },
+        "src/components/screens/pos/PosOrdersView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,waiter,kitchen,shift_supervisor,optician,branch_manager",
+          "screen": "registrations",
+          "region": "orders_workspace",
+          "prefix": "POS-ORD"
+        },
+        "src/components/screens/pos/PosRegisterView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,waiter,shift_supervisor,stock_manager,optician,branch_manager",
+          "screen": "shop",
+          "region": "register_workspace",
+          "prefix": "POS-REG"
+        },
+        "src/components/screens/pos/PosSplitTipModal.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,waiter,shift_supervisor,branch_manager",
+          "screen": "shop",
+          "region": "split_tip_modal",
+          "prefix": "POS-SPL"
+        },
+        "src/components/screens/pos/PosStaffView.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,shift_supervisor,branch_manager",
+          "screen": "staff",
+          "region": "staff_workspace",
+          "prefix": "POS-STF"
+        },
+        "src/components/screens/pos/PosTablesKdsPanel.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,waiter,kitchen,shift_supervisor,branch_manager",
+          "screen": "shop",
+          "region": "tables_kds_panel",
+          "prefix": "POS-KDS"
+        },
+        "src/components/screens/pos/PosVariantModifierModal.tsx": {
+          "category": "pos_inventory",
+          "role": "owner,cashier,waiter,shift_supervisor,branch_manager",
+          "screen": "shop",
+          "region": "variant_modifier_modal",
+          "prefix": "POS-VAR"
+        }
+      }
+    }
+  ]
+}

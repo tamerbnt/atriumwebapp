@@ -1,0 +1,100 @@
+{
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/cat_garage.json",
+      "files": {
+        "src/components/screens/garage/AutoGarageBillingView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,reception_caisse,reception,caisse,branch_manager,fleet_account_manager",
+          "screen": "finance",
+          "region": "billing_workspace",
+          "prefix": "GAR-BIL"
+        },
+        "src/components/screens/garage/AutoGarageClientsView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,reception_caisse,chef_atelier,reception,caisse,branch_manager,fleet_account_manager",
+          "screen": "clients",
+          "region": "clients_wrapper",
+          "prefix": "GAR-CLI"
+        },
+        "src/components/screens/garage/AutoGarageDashboardView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,reception_caisse,chef_atelier,reception,caisse,branch_manager",
+          "screen": "dashboard",
+          "region": "dashboard_workspace",
+          "prefix": "GAR-DSH"
+        },
+        "src/components/screens/garage/AutoGarageHistoryView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,branch_manager",
+          "screen": "history",
+          "region": "history_wrapper",
+          "prefix": "GAR-HIS"
+        },
+        "src/components/screens/garage/AutoGarageStaffView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,chef_atelier,branch_manager",
+          "screen": "staff",
+          "region": "staff_wrapper",
+          "prefix": "GAR-STF"
+        },
+        "src/components/screens/garage/AutoGarageOrderDepthPanels.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,mecanicien,reception_caisse,chef_atelier,reception,magasinier,caisse,branch_manager,fleet_account_manager",
+          "screen": "scheduler",
+          "region": "order_depth_inspector_tabs",
+          "prefix": "GAR-DPT"
+        },
+        "src/components/screens/garage/AutoGarageOrdersView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,mecanicien,reception_caisse,chef_atelier,reception,magasinier,caisse,branch_manager,fleet_account_manager",
+          "screen": "scheduler",
+          "region": "orders_workspace",
+          "prefix": "GAR-ORD"
+        },
+        "src/components/screens/garage/AutoGaragePartsView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,mecanicien,reception_caisse,chef_atelier,reception,magasinier,branch_manager",
+          "screen": "shop",
+          "region": "parts_workspace",
+          "prefix": "GAR-PRT"
+        },
+        "src/components/screens/garage/AutoGaragePurchasingPanel.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,reception_caisse,chef_atelier,magasinier,branch_manager",
+          "screen": "shop",
+          "region": "purchasing_warranties_panel",
+          "prefix": "GAR-PUR"
+        },
+        "src/components/screens/garage/AutoGarageTechCommissionsPanel.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,chef_atelier,branch_manager",
+          "screen": "staff",
+          "region": "tech_commissions_panel",
+          "prefix": "GAR-COM"
+        },
+        "src/components/screens/garage/AutoGarageVehiclesView.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,mecanicien,reception_caisse,chef_atelier,reception,caisse,branch_manager,fleet_account_manager",
+          "screen": "members",
+          "region": "vehicles_workspace",
+          "prefix": "GAR-VEH"
+        },
+        "src/components/screens/garage/AutoOrderModal.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,mecanicien,reception_caisse,chef_atelier,reception,branch_manager",
+          "screen": "scheduler",
+          "region": "new_order_modal",
+          "prefix": "GAR-AOM"
+        },
+        "src/components/screens/garage/AutoVehicleModal.tsx": {
+          "category": "auto_garage",
+          "role": "gerant,mecanicien,reception_caisse,chef_atelier,reception,branch_manager",
+          "screen": "members",
+          "region": "vehicle_modal",
+          "prefix": "GAR-AVM"
+        }
+      }
+    }
+  ]
+}

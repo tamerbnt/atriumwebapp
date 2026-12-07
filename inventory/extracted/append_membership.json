@@ -1,0 +1,93 @@
+{
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/cat_membership.json",
+      "files": {
+        "src/components/screens/membership/GymFrontDeskKiosk.tsx": {
+          "category": "membership_session",
+          "role": "staff",
+          "screen": "dashboard",
+          "region": "front_desk_kiosk",
+          "prefix": "MEM-KIO"
+        },
+        "src/components/screens/membership/MemberLifecycleModals.tsx": {
+          "category": "membership_session",
+          "role": "owner,front_desk,coach,club_manager,cashier_shop,branch_manager",
+          "screen": "modals",
+          "region": "member_lifecycle_modals",
+          "prefix": "MEM-MOD"
+        },
+        "src/components/screens/membership/MemberSlideOverInspector.tsx": {
+          "category": "membership_session",
+          "role": "owner,front_desk,coach,club_manager,cashier_shop,branch_manager",
+          "screen": "members",
+          "region": "member_slide_over_inspector",
+          "prefix": "MEM-INS"
+        },
+        "src/components/screens/membership/MembershipCourtsPanel.tsx": {
+          "category": "membership_session",
+          "role": "owner,coach,club_manager,branch_manager",
+          "screen": "scheduler",
+          "region": "courts_resources_panel",
+          "prefix": "MEM-CRT"
+        },
+        "src/components/screens/membership/MembershipDashboardView.tsx": {
+          "category": "membership_session",
+          "role": "owner,front_desk,club_manager,branch_manager,hq_auditor",
+          "screen": "dashboard",
+          "region": "dashboard_workspace",
+          "prefix": "MEM-DSH"
+        },
+        "src/components/screens/membership/MembershipFinanceView.tsx": {
+          "category": "membership_session",
+          "role": "owner,club_manager,branch_manager,hq_auditor",
+          "screen": "finance",
+          "region": "finance_workspace",
+          "prefix": "MEM-FIN"
+        },
+        "src/components/screens/membership/MembershipHistoryView.tsx": {
+          "category": "membership_session",
+          "role": "owner,club_manager,cashier_shop,branch_manager,hq_auditor",
+          "screen": "history",
+          "region": "history_workspace",
+          "prefix": "MEM-HST"
+        },
+        "src/components/screens/membership/MembershipMembersView.tsx": {
+          "category": "membership_session",
+          "role": "owner,front_desk,coach,club_manager,cashier_shop,branch_manager",
+          "screen": "members",
+          "region": "members_directory",
+          "prefix": "MEM-MEM"
+        },
+        "src/components/screens/membership/MembershipSchedulerView.tsx": {
+          "category": "membership_session",
+          "role": "owner,coach,club_manager,branch_manager",
+          "screen": "scheduler",
+          "region": "classes_scheduler",
+          "prefix": "MEM-SCH"
+        },
+        "src/components/screens/membership/MembershipShopView.tsx": {
+          "category": "membership_session",
+          "role": "owner,club_manager,cashier_shop,branch_manager",
+          "screen": "shop",
+          "region": "shop_workspace",
+          "prefix": "MEM-SHP"
+        },
+        "src/components/screens/membership/MembershipStaffView.tsx": {
+          "category": "membership_session",
+          "role": "owner,club_manager,branch_manager",
+          "screen": "staff",
+          "region": "staff_workspace",
+          "prefix": "MEM-STF"
+        },
+        "src/components/screens/membership/TrainerCommissionsPanel.tsx": {
+          "category": "membership_session",
+          "role": "owner,club_manager,branch_manager",
+          "screen": "staff",
+          "region": "trainer_commissions_panel",
+          "prefix": "MEM-TRN"
+        }
+      }
+    }
+  ]
+}

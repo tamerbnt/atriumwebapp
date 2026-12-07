@@ -1,0 +1,93 @@
+{
+  "batches": [
+    {
+      "jsonPath": "inventory/extracted/cat_education.json",
+      "files": {
+        "src/components/screens/education/AcademyRollCallKiosk.tsx": {
+          "category": "education_cohort",
+          "role": "staff,instructor",
+          "screen": "dashboard",
+          "region": "roll_call_kiosk",
+          "prefix": "EDU-KIO"
+        },
+        "src/components/screens/education/CertificateModal.tsx": {
+          "category": "education_cohort",
+          "role": "owner,pedagogical_coordinator,campus_director",
+          "screen": "members",
+          "region": "certificate_modal",
+          "prefix": "EDU-CRT"
+        },
+        "src/components/screens/education/EducationAttendanceView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,instructor,pedagogical_coordinator,campus_director",
+          "screen": "analytics",
+          "region": "attendance_gradebook_workspace",
+          "prefix": "EDU-ATT"
+        },
+        "src/components/screens/education/EducationCohortsView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,instructor,pedagogical_coordinator,campus_director",
+          "screen": "shop",
+          "region": "cohorts_workspace",
+          "prefix": "EDU-COH"
+        },
+        "src/components/screens/education/EducationDashboardView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,instructor,pedagogical_coordinator,campus_director,hq_registrar_finance",
+          "screen": "dashboard",
+          "region": "dashboard_workspace",
+          "prefix": "EDU-DSH"
+        },
+        "src/components/screens/education/EducationFinanceView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,scolarite_caisse,campus_director,hq_registrar_finance",
+          "screen": "finance",
+          "region": "finance_workspace",
+          "prefix": "EDU-FIN"
+        },
+        "src/components/screens/education/EducationHistoryView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,campus_director,hq_registrar_finance",
+          "screen": "history",
+          "region": "history_workspace",
+          "prefix": "EDU-HST"
+        },
+        "src/components/screens/education/EducationStaffView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,pedagogical_coordinator,campus_director",
+          "screen": "staff",
+          "region": "staff_workspace",
+          "prefix": "EDU-STF"
+        },
+        "src/components/screens/education/EducationStudentsView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,instructor,pedagogical_coordinator,scolarite_caisse,campus_director,hq_registrar_finance",
+          "screen": "members",
+          "region": "students_workspace",
+          "prefix": "EDU-STU"
+        },
+        "src/components/screens/education/EducationTimetableView.tsx": {
+          "category": "education_cohort",
+          "role": "owner,instructor,pedagogical_coordinator,scolarite_caisse,campus_director",
+          "screen": "scheduler",
+          "region": "timetable_workspace",
+          "prefix": "EDU-TIM"
+        },
+        "src/components/screens/education/RollCallModal.tsx": {
+          "category": "education_cohort",
+          "role": "owner,instructor,pedagogical_coordinator,campus_director",
+          "screen": "scheduler",
+          "region": "roll_call_modal",
+          "prefix": "EDU-ROL"
+        },
+        "src/components/screens/education/VacatairePayrollPanel.tsx": {
+          "category": "education_cohort",
+          "role": "owner,pedagogical_coordinator,campus_director",
+          "screen": "staff",
+          "region": "vacataire_payroll_panel",
+          "prefix": "EDU-VAC"
+        }
+      }
+    }
+  ]
+}
