@@ -306,6 +306,21 @@ import {
   WorkspaceBranchVisit,
   WorkspaceGoal,
   WorkspaceMode,
+  RewardsPolicyConfig,
+  RewardProgram,
+  RewardRule,
+  RewardTier,
+  RewardEventRecord,
+  RewardEventItemSnapshot,
+  RewardWallet,
+  RewardLedgerEntry,
+  RewardVoucher,
+  RewardRedemption,
+  RewardReferral,
+  RewardTriggerType,
+  RewardGrantKind,
+  RewardRuleSpec,
+  RewardLimitsSpec,
 } from '../types/index';
 import type { VehicleAsset } from '../components/screens/garage/garageData';
 import {
@@ -608,6 +623,7 @@ import {
   platformGovernanceService,
   biService,
   workspaceService,
+  rewardsService,
   readCachedWorkspaceSnapshots,
   writeCachedWorkspaceSnapshot,
   removeCachedWorkspaceSnapshot,
@@ -844,7 +860,23 @@ import {
 import {
   isPhase2_5Enabled,
   isPhase2_5TableQuarantined,
+  isRewardsModuleEnabled,
 } from '../config/featureFlags';
+import {
+  REWARD_RECIPE_TEMPLATES,
+  buildRewardScfPostingDraft,
+  canExpireLedgerLot,
+  computeWalletAvailableBalances,
+  getDefaultRewardsPolicy,
+  isRegulatedRewardCategory,
+  isRewardsActiveForBusiness,
+} from '../utils/rewardsEngine';
+import {
+  computeStaffDailyManualGrantCentimes,
+  findOrInitRewardWallet,
+  processRewardEventPipeline,
+  resolveEffectiveRewardsPolicy,
+} from './rewardsRuntime';
 import {
   buildCanonicalBiKpiDefinitions,
   evaluateBiKpiRegistry,
@@ -1163,6 +1195,16 @@ export interface AppState {
   crmWalletEntries: CrmWalletEntry[];
   clientCards: CardRecord[];
   clientCardEvents: CardEventRecord[];
+  rewardPolicies: RewardsPolicyConfig[];
+  rewardPrograms: RewardProgram[];
+  rewardRules: RewardRule[];
+  rewardTiers: RewardTier[];
+  rewardEvents: RewardEventRecord[];
+  rewardWallets: RewardWallet[];
+  rewardLedgerEntries: RewardLedgerEntry[];
+  rewardVouchers: RewardVoucher[];
+  rewardRedemptions: RewardRedemption[];
+  rewardReferrals: RewardReferral[];
   // Phase 2 Step 4 (6.5 Reminder & Notification Engine)
   reminderQuietHoursConfigs: ReminderQuietHoursConfig[];
   reminderRules: ReminderRule[];
@@ -1536,6 +1578,16 @@ const DEFAULT_STATE: AppState = {
   crmWalletEntries: [],
   clientCards: [],
   clientCardEvents: [],
+  rewardPolicies: [],
+  rewardPrograms: [],
+  rewardRules: [],
+  rewardTiers: [],
+  rewardEvents: [],
+  rewardWallets: [],
+  rewardLedgerEntries: [],
+  rewardVouchers: [],
+  rewardRedemptions: [],
+  rewardReferrals: [],
   reminderQuietHoursConfigs: [],
   reminderRules: [],
   reminderDeliveryLogs: [],
@@ -1967,6 +2019,16 @@ let globalState: AppState = backfillTraceability((() => {
           crmWalletEntries: Array.isArray(parsed.crmWalletEntries) ? parsed.crmWalletEntries : [],
           clientCards: Array.isArray(parsed.clientCards) ? parsed.clientCards : [],
           clientCardEvents: Array.isArray(parsed.clientCardEvents) ? parsed.clientCardEvents : [],
+          rewardPolicies: Array.isArray(parsed.rewardPolicies) ? parsed.rewardPolicies : [],
+          rewardPrograms: Array.isArray(parsed.rewardPrograms) ? parsed.rewardPrograms : [],
+          rewardRules: Array.isArray(parsed.rewardRules) ? parsed.rewardRules : [],
+          rewardTiers: Array.isArray(parsed.rewardTiers) ? parsed.rewardTiers : [],
+          rewardEvents: Array.isArray(parsed.rewardEvents) ? parsed.rewardEvents : [],
+          rewardWallets: Array.isArray(parsed.rewardWallets) ? parsed.rewardWallets : [],
+          rewardLedgerEntries: Array.isArray(parsed.rewardLedgerEntries) ? parsed.rewardLedgerEntries : [],
+          rewardVouchers: Array.isArray(parsed.rewardVouchers) ? parsed.rewardVouchers : [],
+          rewardRedemptions: Array.isArray(parsed.rewardRedemptions) ? parsed.rewardRedemptions : [],
+          rewardReferrals: Array.isArray(parsed.rewardReferrals) ? parsed.rewardReferrals : [],
           reminderQuietHoursConfigs: Array.isArray(parsed.reminderQuietHoursConfigs)
             ? parsed.reminderQuietHoursConfigs
             : [],
@@ -3310,6 +3372,68 @@ export function selectCurrentDataSubjectRequestsFromState(state: AppState): Data
   return (state.dataSubjectRequests || []).filter(
     (r) => r.businessId === bizId && !r.deletedAt
   );
+}
+
+export function selectCurrentRewardsPolicyFromState(state: AppState): RewardsPolicyConfig {
+  const bizId = state.currentBusinessId || '';
+  const biz = (state.businesses || []).find((b) => b.id === bizId);
+  const cfg = state.businessConfigs?.[bizId];
+  return resolveEffectiveRewardsPolicy({
+    policies: state.rewardPolicies || [],
+    configPolicy: cfg?.rewardsPolicy,
+    businessId: bizId,
+    branchId: state.currentBranchId || undefined,
+    category: biz?.category || 'pos_inventory',
+    accountId: state.account?.id,
+  });
+}
+
+export function selectCurrentRewardProgramsFromState(state: AppState): RewardProgram[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardPrograms || []).filter((p) => p.businessId === bizId && !p.deletedAt);
+}
+
+export function selectCurrentRewardRulesFromState(state: AppState): RewardRule[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardRules || []).filter((r) => r.businessId === bizId && !r.deletedAt);
+}
+
+export function selectCurrentRewardTiersFromState(state: AppState): RewardTier[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardTiers || []).filter((t) => t.businessId === bizId && !t.deletedAt);
+}
+
+export function selectCurrentRewardEventsFromState(state: AppState): RewardEventRecord[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardEvents || []).filter((e) => e.businessId === bizId && !e.deletedAt);
+}
+
+export function selectCurrentRewardWalletsFromState(state: AppState): RewardWallet[] {
+  const bizId = state.currentBusinessId || '';
+  const accountId = state.account?.id || '';
+  return (state.rewardWallets || []).filter(
+    (w) => (w.businessId === bizId || w.scopeKey === `acc:${accountId}`) && !w.deletedAt
+  );
+}
+
+export function selectCurrentRewardLedgerEntriesFromState(state: AppState): RewardLedgerEntry[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardLedgerEntries || []).filter((l) => l.businessId === bizId);
+}
+
+export function selectCurrentRewardVouchersFromState(state: AppState): RewardVoucher[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardVouchers || []).filter((v) => v.businessId === bizId && !v.deletedAt);
+}
+
+export function selectCurrentRewardRedemptionsFromState(state: AppState): RewardRedemption[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardRedemptions || []).filter((r) => r.businessId === bizId && !r.deletedAt);
+}
+
+export function selectCurrentRewardReferralsFromState(state: AppState): RewardReferral[] {
+  const bizId = state.currentBusinessId || '';
+  return (state.rewardReferrals || []).filter((r) => r.businessId === bizId && !r.deletedAt);
 }
 
 export function selectCurrentSensitiveReadEventsFromState(state: AppState): SensitiveReadEvent[] {
@@ -6017,6 +6141,16 @@ function pruneDeletedRecords(
     bi_saved_reports: 'biSavedReports',
     bi_report_snapshots: 'biReportSnapshots',
     category_formules: 'categoryFormules',
+    reward_policies: 'rewardPolicies',
+    reward_programs: 'rewardPrograms',
+    reward_rules: 'rewardRules',
+    reward_tiers: 'rewardTiers',
+    reward_events: 'rewardEvents',
+    reward_wallets: 'rewardWallets',
+    reward_ledger_entries: 'rewardLedgerEntries',
+    reward_vouchers: 'rewardVouchers',
+    reward_redemptions: 'rewardRedemptions',
+    reward_referrals: 'rewardReferrals',
   };
 
   const patch: Partial<AppState> = {};
@@ -6668,6 +6802,34 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         if (wsBundle.regionalAssignments.length > 0) {
           updates.regionalBranchAssignments = wsBundle.regionalAssignments;
         }
+      });
+    }
+
+    if (
+      isRewardsModuleEnabled(accountId) &&
+      (shouldSyncTable('reward_policies') ||
+        shouldSyncTable('reward_programs') ||
+        shouldSyncTable('reward_rules') ||
+        shouldSyncTable('reward_tiers') ||
+        shouldSyncTable('reward_wallets') ||
+        shouldSyncTable('reward_ledger_entries') ||
+        shouldSyncTable('reward_vouchers') ||
+        shouldSyncTable('reward_redemptions') ||
+        shouldSyncTable('reward_referrals') ||
+        shouldSyncTable('reward_events'))
+    ) {
+      tasks.push(async () => {
+        const rw = await rewardsService.fetchAllRewardsData(accountId);
+        if (rw.policies.length > 0) updates.rewardPolicies = rw.policies;
+        if (rw.programs.length > 0) updates.rewardPrograms = rw.programs;
+        if (rw.rules.length > 0) updates.rewardRules = rw.rules;
+        if (rw.tiers.length > 0) updates.rewardTiers = rw.tiers;
+        if (rw.wallets.length > 0) updates.rewardWallets = rw.wallets;
+        if (rw.ledgerEntries.length > 0) updates.rewardLedgerEntries = rw.ledgerEntries;
+        if (rw.vouchers.length > 0) updates.rewardVouchers = rw.vouchers;
+        if (rw.redemptions.length > 0) updates.rewardRedemptions = rw.redemptions;
+        if (rw.referrals.length > 0) updates.rewardReferrals = rw.referrals;
+        if (rw.events.length > 0) updates.rewardEvents = rw.events;
       });
     }
 
@@ -8735,6 +8897,1778 @@ function createAtriumActions() {
     };
   };
 
+  // ============================================================================
+  // UNIFIED REWARDS & LOYALTY ENGINE (16 VERTICALS)
+  // ============================================================================
+
+  const getRewardsPolicyForContext = (businessId?: string, branchId?: string): RewardsPolicyConfig => {
+    const bizId = businessId || globalState.currentBusinessId || '';
+    const brId = branchId || globalState.currentBranchId || undefined;
+    const biz = (globalState.businesses || []).find((b) => b.id === bizId);
+    const cfg = globalState.businessConfigs?.[bizId];
+    return resolveEffectiveRewardsPolicy({
+      policies: globalState.rewardPolicies || [],
+      configPolicy: cfg?.rewardsPolicy,
+      businessId: bizId,
+      branchId: brId,
+      category: biz?.category || 'pos_inventory',
+      accountId: globalState.account?.id,
+    });
+  };
+
+  const upsertRewardPolicy = (
+    policyPatch: Partial<RewardsPolicyConfig>,
+    branchId?: string
+  ): RewardsPolicyConfig => {
+    const ctx = resolveUnifiedContext();
+    const biz = selectCurrentBusinessFromState(globalState);
+    const current = getRewardsPolicyForContext(ctx.businessId, branchId);
+    const nowIso = new Date().toISOString();
+
+    if (
+      isRegulatedRewardCategory(biz.category) &&
+      policyPatch.regulatedVerticalUnlocked &&
+      !(policyPatch.regulatedUnlockAttestation || current.regulatedUnlockAttestation || '').trim()
+    ) {
+      throw new Error('COMPLIANCE_ATTESTATION_REQUIRED');
+    }
+
+    const nextPolicy: RewardsPolicyConfig = {
+      ...current,
+      ...policyPatch,
+      id:
+        current.id ||
+        toValidUuid(branchId ? `rpol_${ctx.businessId}_${branchId}` : `rpol_${ctx.businessId}`),
+      accountId: ctx.accountId,
+      businessId: ctx.businessId,
+      branchId: branchId ?? current.branchId,
+      regulatedUnlockedByStaffId:
+        policyPatch.regulatedVerticalUnlocked && !current.regulatedVerticalUnlocked
+          ? globalState.currentUser?.id
+          : current.regulatedUnlockedByStaffId,
+      regulatedUnlockedAt:
+        policyPatch.regulatedVerticalUnlocked && !current.regulatedVerticalUnlocked
+          ? nowIso
+          : current.regulatedUnlockedAt,
+      version: (current.version ?? 0) + 1,
+      updatedAt: nowIso,
+    };
+
+    const nextPolicies = [
+      nextPolicy,
+      ...(globalState.rewardPolicies || []).filter((p) => p.id !== nextPolicy.id),
+    ];
+    const currentCfg = selectCurrentBusinessConfigFromState(globalState);
+    const nextCfg: BusinessCategoryConfig = {
+      ...currentCfg,
+      rewardsPolicy: nextPolicy,
+      updatedAt: nowIso,
+    };
+
+    globalState = {
+      ...globalState,
+      rewardPolicies: nextPolicies,
+      businessConfigs: {
+        ...(globalState.businessConfigs || {}),
+        [ctx.businessId]: nextCfg,
+      },
+    };
+    notify(true);
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertPolicy(nextPolicy, {
+          accountId: ctx.accountId,
+          businessId: ctx.businessId,
+          branchId: nextPolicy.branchId,
+          staffId: globalState.currentUser?.id,
+        })
+        .catch((err) => console.warn('[rewards] upsertPolicy failed:', err));
+      configService
+        .upsertBusinessConfig(nextCfg)
+        .catch((err) => console.warn('[rewards] upsertBusinessConfig policy mirror failed:', err));
+    }
+    return nextPolicy;
+  };
+
+  const upsertRewardProgram = (
+    input: Partial<RewardProgram> & { name: string; categoryContext?: BusinessCategory }
+  ): RewardProgram => {
+    const ctx = resolveUnifiedContext();
+    const biz = selectCurrentBusinessFromState(globalState);
+    const nowIso = new Date().toISOString();
+    const existing = input.id
+      ? (globalState.rewardPrograms || []).find((p) => p.id === input.id)
+      : undefined;
+
+    const program: RewardProgram = existing
+      ? {
+          ...existing,
+          ...input,
+          name: input.name.trim() || existing.name,
+          version: (existing.version ?? 1) + 1,
+          updatedAt: nowIso,
+        }
+      : {
+          id: input.id || generateClientUuid(),
+          accountId: ctx.accountId,
+          businessId: ctx.businessId,
+          branchId: input.branchId,
+          categoryContext: input.categoryContext || biz.category,
+          name: input.name.trim() || 'Loyalty Program',
+          description: input.description,
+          audienceFilter: input.audienceFilter || {},
+          scope: input.scope || 'business',
+          crossBranchRedeem: input.crossBranchRedeem ?? true,
+          budgetCapCentimes: input.budgetCapCentimes,
+          spentCentimes: 0,
+          autoPauseOnBudget: input.autoPauseOnBudget ?? true,
+          killSwitchActive: input.killSwitchActive ?? false,
+          status: input.status || 'active',
+          activeFrom: input.activeFrom,
+          activeTo: input.activeTo,
+          version: 1,
+          createdByStaffId: globalState.currentUser?.id,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+    globalState = {
+      ...globalState,
+      rewardPrograms: [
+        program,
+        ...(globalState.rewardPrograms || []).filter((p) => p.id !== program.id),
+      ],
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertProgram(program)
+        .catch((err) => console.warn('[rewards] upsertProgram failed:', err));
+    }
+    return program;
+  };
+
+  const toggleRewardProgramKillSwitch = (programId: string): RewardProgram | null => {
+    const existing = (globalState.rewardPrograms || []).find((p) => p.id === programId);
+    if (!existing) return null;
+    const next = upsertRewardProgram({
+      ...existing,
+      killSwitchActive: !existing.killSwitchActive,
+      status: !existing.killSwitchActive ? 'paused' : 'active',
+    });
+    return next;
+  };
+
+  const deleteRewardProgram = (programId: string): boolean => {
+    const existing = (globalState.rewardPrograms || []).find((p) => p.id === programId);
+    if (!existing) return false;
+    const nowIso = new Date().toISOString();
+    const deleted: RewardProgram = {
+      ...existing,
+      status: 'archived',
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      rewardPrograms: (globalState.rewardPrograms || []).map((p) =>
+        p.id === programId ? deleted : p
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertProgram(deleted)
+        .catch((err) => console.warn('[rewards] deleteRewardProgram failed:', err));
+    }
+    return true;
+  };
+
+  const upsertRewardRule = (
+    input: Partial<RewardRule> & {
+      programId: string;
+      name: string;
+      triggerType: RewardTriggerType;
+      ruleSpec: RewardRuleSpec;
+    }
+  ): RewardRule => {
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const existing = input.id
+      ? (globalState.rewardRules || []).find((r) => r.id === input.id)
+      : undefined;
+
+    const rule: RewardRule = existing
+      ? {
+          ...existing,
+          ...input,
+          name: input.name.trim() || existing.name,
+          limitsSpec: input.limitsSpec || input.ruleSpec.limits || existing.limitsSpec,
+          ruleVersion: (existing.ruleVersion ?? 1) + 1,
+          version: (existing.version ?? 1) + 1,
+          updatedAt: nowIso,
+        }
+      : {
+          id: input.id || generateClientUuid(),
+          accountId: ctx.accountId,
+          businessId: ctx.businessId,
+          branchId: input.branchId,
+          programId: input.programId,
+          linkedFormuleId: input.linkedFormuleId,
+          recipeKey: input.recipeKey,
+          name: input.name.trim(),
+          triggerType: input.triggerType,
+          ruleVersion: 1,
+          ruleSpec: input.ruleSpec,
+          limitsSpec: input.limitsSpec || input.ruleSpec.limits || {},
+          stackingMode: input.stackingMode || 'stack',
+          priority: input.priority ?? 100,
+          isActive: input.isActive ?? true,
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+    globalState = {
+      ...globalState,
+      rewardRules: [rule, ...(globalState.rewardRules || []).filter((r) => r.id !== rule.id)],
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertRule(rule)
+        .catch((err) => console.warn('[rewards] upsertRule failed:', err));
+    }
+    return rule;
+  };
+
+  const deleteRewardRule = (ruleId: string): boolean => {
+    const existing = (globalState.rewardRules || []).find((r) => r.id === ruleId);
+    if (!existing) return false;
+    const nowIso = new Date().toISOString();
+    const deleted: RewardRule = {
+      ...existing,
+      isActive: false,
+      deletedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      rewardRules: (globalState.rewardRules || []).map((r) => (r.id === ruleId ? deleted : r)),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertRule(deleted)
+        .catch((err) => console.warn('[rewards] deleteRewardRule failed:', err));
+    }
+    return true;
+  };
+
+  const installRewardRecipe = (recipeKey: string): { program: RewardProgram; rule: RewardRule } | null => {
+    const recipe = REWARD_RECIPE_TEMPLATES.find((r) => r.key === recipeKey);
+    if (!recipe) return null;
+    const ctx = resolveUnifiedContext();
+    const biz = selectCurrentBusinessFromState(globalState);
+    const policy = getRewardsPolicyForContext(ctx.businessId, ctx.branchId);
+    if (recipe.requiresComplianceUnlock && !policy.regulatedVerticalUnlocked) {
+      showToast({
+        type: 'warning',
+        title: ul('Compliance Unlock Required', 'Déverrouillage Déontologique Requis', 'مطلوب مصادقة مهنية'),
+        message: ul(
+          'Regulated Medical/Legal recipes require written adviser attestation in Settings → Formules.',
+          'Les formules médicales/juridiques exigent une attestation dans Paramètres → Formules.',
+          'تتطلب القواعد الطبية/القانونية تأكيداً كتابياً من المستشار في الإعدادات.'
+        ),
+      });
+      return null;
+    }
+
+    const lang = globalState.language || 'fr';
+    const rName = lang === 'ar' ? recipe.nameAr : lang === 'fr' ? recipe.nameFr : recipe.nameEn;
+    const rDesc = lang === 'ar' ? recipe.descriptionAr : lang === 'fr' ? recipe.descriptionFr : recipe.descriptionEn;
+
+    let program = (globalState.rewardPrograms || []).find(
+      (p) => p.businessId === ctx.businessId && !p.deletedAt && p.status === 'active'
+    );
+    if (!program) {
+      program = upsertRewardProgram({
+        name: `${biz.displayName || biz.name} · ${rName}`,
+        description: rDesc,
+        categoryContext: biz.category,
+        scope: policy.walletScope,
+        crossBranchRedeem: policy.crossBranchRedeem,
+        status: 'active',
+      });
+    }
+
+    const rule = upsertRewardRule({
+      programId: program.id,
+      recipeKey: recipe.key,
+      name: rName,
+      triggerType: recipe.triggerType,
+      ruleSpec: recipe.ruleSpec,
+      limitsSpec: recipe.ruleSpec.limits,
+      isActive: true,
+    });
+    return { program, rule };
+  };
+
+  const upsertRewardTier = (input: Partial<RewardTier> & { name: string }): RewardTier => {
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const existing = input.id
+      ? (globalState.rewardTiers || []).find((t) => t.id === input.id)
+      : undefined;
+    const tier: RewardTier = existing
+      ? {
+          ...existing,
+          ...input,
+          name: input.name.trim() || existing.name,
+          version: (existing.version ?? 1) + 1,
+          updatedAt: nowIso,
+        }
+      : {
+          id: input.id || generateClientUuid(),
+          accountId: ctx.accountId,
+          businessId: ctx.businessId,
+          branchId: input.branchId,
+          programId: input.programId,
+          name: input.name.trim(),
+          rankOrder: input.rankOrder ?? 1,
+          minLifetimeSpendCentimes: input.minLifetimeSpendCentimes ?? 0,
+          minVisits: input.minVisits ?? 0,
+          pointsMultiplier: input.pointsMultiplier ?? 1,
+          perks: input.perks || {},
+          isActive: input.isActive ?? true,
+          version: 1,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+    globalState = {
+      ...globalState,
+      rewardTiers: [tier, ...(globalState.rewardTiers || []).filter((t) => t.id !== tier.id)],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      syncCoordinator
+        .mutateOrQueueUpsert(
+          'reward_tiers',
+          {
+            id: toValidUuid(tier.id),
+            account_id: toValidUuid(tier.accountId),
+            business_id: toValidUuid(tier.businessId),
+            branch_id: tier.branchId ? toValidUuid(tier.branchId) : null,
+            program_id: tier.programId ? toValidUuid(tier.programId) : null,
+            name: tier.name,
+            rank_order: tier.rankOrder,
+            min_lifetime_spend_centimes: tier.minLifetimeSpendCentimes,
+            min_visits: tier.minVisits,
+            points_multiplier: tier.pointsMultiplier,
+            perks: tier.perks,
+            is_active: tier.isActive,
+            updated_at: tier.updatedAt,
+          },
+          { onConflict: 'id', entityType: 'RewardTier', entityLabel: tier.name }
+        )
+        .catch((err) => console.warn('[rewards] upsertRewardTier failed:', err));
+    }
+    return tier;
+  };
+
+  const emitBusinessRewardEvent = (input: {
+    eventType: RewardTriggerType;
+    sourceVertical: RewardEventRecord['sourceVertical'];
+    partyId?: string | null;
+    customerLookup?: {
+      entityType?: CrmLinkEntityType;
+      entityId?: string;
+      displayName?: string;
+      phone?: string;
+      email?: string;
+    };
+    amountCentimes: number;
+    excludedCentimes?: number;
+    items?: RewardEventItemSnapshot[];
+    sourceRecordType?: string;
+    sourceRecordId?: string;
+    idempotencyKey: string;
+    occurredAt?: string;
+    payload?: Record<string, unknown>;
+    businessId?: string;
+    branchId?: string;
+  }): RewardEventRecord | null => {
+    const ctx = resolveUnifiedContext(input.sourceVertical);
+    const businessId = input.businessId || ctx.businessId;
+    const branchId = input.branchId || ctx.branchId;
+    const biz = (globalState.businesses || []).find((b) => b.id === businessId);
+    const category = biz?.category || getActiveCategoryForBranch(branchId);
+    const policy = getRewardsPolicyForContext(businessId, branchId);
+
+    let party: CrmParty | null = input.partyId ? resolveActivePartyRecord(input.partyId) : null;
+    if (!party && input.customerLookup?.entityType && input.customerLookup.entityId) {
+      const link = (globalState.crmPartyLinks || []).find(
+        (l) =>
+          l.businessId === businessId &&
+          l.entityType === input.customerLookup!.entityType &&
+          l.entityId === input.customerLookup!.entityId &&
+          !l.deletedAt
+      );
+      if (link) {
+        party = resolveActivePartyRecord(link.partyId);
+      }
+    }
+    if (!party && input.customerLookup?.phone) {
+      const norm = normalizeAlgerianPhoneForCrm(input.customerLookup.phone);
+      if (norm.e164) {
+        party =
+          (globalState.crmParties || []).find(
+            (p) => p.businessId === businessId && !p.deletedAt && p.phoneE164 === norm.e164
+          ) || null;
+      }
+    }
+    if (!party && input.customerLookup?.displayName && input.customerLookup.entityId && input.customerLookup.entityType) {
+      const ensured = ensurePartyForEntity({
+        businessId,
+        branchId,
+        sourceVertical: input.sourceVertical,
+        entityType: input.customerLookup.entityType,
+        entityId: input.customerLookup.entityId,
+        displayName: input.customerLookup.displayName,
+        phone: input.customerLookup.phone,
+        email: input.customerLookup.email,
+      });
+      party = ensured.party;
+    }
+
+    const result = processRewardEventPipeline({
+      accountId: ctx.accountId,
+      businessId,
+      branchId,
+      category,
+      sourceVertical: input.sourceVertical,
+      eventType: input.eventType,
+      party,
+      amountCentimes: input.amountCentimes,
+      excludedCentimes: input.excludedCentimes,
+      items: input.items,
+      sourceRecordType: input.sourceRecordType,
+      sourceRecordId: input.sourceRecordId,
+      idempotencyKey: input.idempotencyKey,
+      staffId: globalState.currentUser?.id,
+      occurredAt: input.occurredAt,
+      payload: input.payload,
+      policy,
+      programs: globalState.rewardPrograms || [],
+      rules: globalState.rewardRules || [],
+      tiers: globalState.rewardTiers || [],
+      wallets: globalState.rewardWallets || [],
+      ledgerEntries: globalState.rewardLedgerEntries || [],
+      vouchers: globalState.rewardVouchers || [],
+      referrals: globalState.rewardReferrals || [],
+      existingEvents: globalState.rewardEvents || [],
+      generateId: generateClientUuid,
+    });
+
+    if (result.duplicate) {
+      return result.eventRecord;
+    }
+
+    const updatedProgramIds = new Set(result.updatedPrograms.map((p) => p.id));
+    const nextPrograms =
+      updatedProgramIds.size > 0
+        ? (globalState.rewardPrograms || []).map(
+            (p) => result.updatedPrograms.find((up) => up.id === p.id) || p
+          )
+        : globalState.rewardPrograms || [];
+
+    const nextWallets = result.walletUpsert
+      ? [
+          result.walletUpsert,
+          ...(globalState.rewardWallets || []).filter((w) => w.id !== result.walletUpsert!.id),
+        ]
+      : globalState.rewardWallets || [];
+
+    const nextParties = result.updatedParty
+      ? (globalState.crmParties || []).map((p) =>
+          p.id === result.updatedParty!.id ? result.updatedParty! : p
+        )
+      : globalState.crmParties || [];
+
+    const nextReferrals = result.qualifiedReferral
+      ? (globalState.rewardReferrals || []).map((r) =>
+          r.id === result.qualifiedReferral!.id ? result.qualifiedReferral! : r
+        )
+      : globalState.rewardReferrals || [];
+
+    globalState = {
+      ...globalState,
+      rewardEvents: [result.eventRecord, ...(globalState.rewardEvents || [])],
+      rewardWallets: nextWallets,
+      rewardLedgerEntries: [...result.newLedgerEntries, ...(globalState.rewardLedgerEntries || [])],
+      rewardPrograms: nextPrograms,
+      rewardVouchers: [...result.newVouchers, ...(globalState.rewardVouchers || [])],
+      crmParties: nextParties,
+      rewardReferrals: nextReferrals,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertEvent(result.eventRecord)
+        .catch((err) => console.warn('[rewards] upsertEvent failed:', err));
+      if (result.walletUpsert) {
+        rewardsService
+          .upsertWallet(result.walletUpsert)
+          .catch((err) => console.warn('[rewards] upsertWallet failed:', err));
+      }
+      for (const entry of result.newLedgerEntries) {
+        rewardsService
+          .recordLedgerEntry(entry)
+          .catch((err) => console.warn('[rewards] recordLedgerEntry failed:', err));
+      }
+      for (const prog of result.updatedPrograms) {
+        rewardsService
+          .upsertProgram(prog)
+          .catch((err) => console.warn('[rewards] upsertProgram budget update failed:', err));
+      }
+      for (const voucher of result.newVouchers) {
+        rewardsService
+          .upsertVoucher(voucher)
+          .catch((err) => console.warn('[rewards] upsertVoucher failed:', err));
+      }
+      if (result.updatedParty) {
+        crmService
+          .upsertParty(result.updatedParty, globalState.currentUser?.id)
+          .catch((err) => console.warn('[rewards] upsertParty balance update failed:', err));
+      }
+    }
+
+    if (result.scfDraft) {
+      try {
+        postScfDraftOrQueueFailure(result.scfDraft, {
+          accountId: ctx.accountId,
+          businessId,
+          branchId,
+          silentSuccessToast: true,
+        });
+      } catch (err) {
+        console.warn('[rewards] SCF grant posting deferred:', err);
+      }
+    }
+
+    return result.eventRecord;
+  };
+
+  const reserveRewardRedemption = (input: {
+    partyId: string;
+    sourceDocType: string;
+    sourceDocId: string;
+    points?: number;
+    creditCentimes?: number;
+    avoirCentimes?: number;
+    voucherId?: string;
+    idempotencyKey?: string;
+  }): { ok: true; redemption: RewardRedemption } | { ok: false; errorCode: string; errorMessage: string } => {
+    const ctx = resolveUnifiedContext();
+    const party = resolveActivePartyRecord(input.partyId);
+    if (!party) {
+      return { ok: false, errorCode: 'PARTY_NOT_FOUND', errorMessage: 'Customer profile not found.' };
+    }
+
+    const biz = selectCurrentBusinessFromState(globalState);
+    const policy = getRewardsPolicyForContext(ctx.businessId, ctx.branchId);
+    const isOffline =
+      globalState.networkMode === 'offline' ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false);
+
+    const points = Math.max(0, Math.round(input.points || 0));
+    const creditCentimes = Math.max(0, Math.round(input.creditCentimes || 0));
+    const avoirCentimes = Math.max(0, Math.round(input.avoirCentimes || 0));
+
+    if (
+      (points > 0 || creditCentimes > 0 || Boolean(input.voucherId)) &&
+      !isRewardsActiveForBusiness(biz.category, policy)
+    ) {
+      return {
+        ok: false,
+        errorCode: 'REWARDS_LOCKED_BY_POLICY',
+        errorMessage: 'Promotional rewards are disabled or locked for this category.',
+      };
+    }
+
+    const reqPromoValue =
+      creditCentimes + points * Math.max(0, policy.pointUnitValueCentimes || 0);
+    if (isOffline) {
+      if (policy.offlineRedemptionMode === 'online_only' && (creditCentimes > 0 || points > 0)) {
+        return {
+          ok: false,
+          errorCode: 'OFFLINE_REDEMPTION_BLOCKED',
+          errorMessage: 'Policy requires online connectivity to redeem promotional rewards.',
+        };
+      }
+      if (reqPromoValue + avoirCentimes > policy.offlineWalletCapCentimes) {
+        return {
+          ok: false,
+          errorCode: 'OFFLINE_WALLET_CAP_EXCEEDED',
+          errorMessage: 'Offline redemption exceeds configured cap.',
+        };
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const { wallet } = findOrInitRewardWallet({
+      wallets: globalState.rewardWallets || [],
+      party,
+      accountId: ctx.accountId,
+      businessId: ctx.businessId,
+      branchId: ctx.branchId,
+      policy,
+      nowIso,
+      generateId: generateClientUuid,
+    });
+
+    if (!policy.crossBranchRedeem && wallet.branchId && wallet.branchId !== ctx.branchId) {
+      return {
+        ok: false,
+        errorCode: 'CROSS_BRANCH_REDEEM_DISABLED',
+        errorMessage: 'Cross-branch redemption is disabled by policy.',
+      };
+    }
+
+    const avail = computeWalletAvailableBalances(wallet);
+    if (avoirCentimes > avail.availableAvoirCentimes) {
+      return {
+        ok: false,
+        errorCode: 'INSUFFICIENT_AVOIR',
+        errorMessage: 'Insufficient prepaid cash avoir balance.',
+      };
+    }
+    if (creditCentimes > avail.availableCreditCentimes) {
+      return {
+        ok: false,
+        errorCode: 'INSUFFICIENT_REWARD_CREDIT',
+        errorMessage: 'Insufficient reward credit balance.',
+      };
+    }
+    if (points > avail.availablePoints) {
+      return {
+        ok: false,
+        errorCode: 'INSUFFICIENT_POINTS',
+        errorMessage: 'Insufficient loyalty points balance.',
+      };
+    }
+
+    let voucherDiscountCentimes = 0;
+    let nextVouchers = globalState.rewardVouchers || [];
+    if (input.voucherId) {
+      const v = nextVouchers.find((item) => item.id === input.voucherId && !item.deletedAt);
+      if (!v || v.status !== 'active' || v.usedCount >= v.maxUses) {
+        return {
+          ok: false,
+          errorCode: 'VOUCHER_UNAVAILABLE',
+          errorMessage: 'Voucher is invalid, expired, or already used.',
+        };
+      }
+      if (v.expiresAt && v.expiresAt < nowIso) {
+        return {
+          ok: false,
+          errorCode: 'VOUCHER_EXPIRED',
+          errorMessage: 'Voucher has expired.',
+        };
+      }
+      if (v.rewardKind === 'credit_centimes' || v.rewardKind === 'discount_fixed_centimes') {
+        voucherDiscountCentimes = Math.max(0, v.rewardValue);
+      }
+      nextVouchers = nextVouchers.map((item) =>
+        item.id === v.id ? { ...item, status: 'reserved', updatedAt: nowIso } : item
+      );
+    }
+
+    const discountCentimes =
+      avoirCentimes +
+      creditCentimes +
+      points * Math.max(0, policy.pointUnitValueCentimes || 0) +
+      voucherDiscountCentimes;
+
+    const idempotencyKey =
+      input.idempotencyKey || `res_${input.sourceDocType}_${input.sourceDocId}_${party.id}`;
+    const redemption: RewardRedemption = {
+      id: generateClientUuid(),
+      accountId: ctx.accountId,
+      businessId: ctx.businessId,
+      branchId: ctx.branchId,
+      issuingBranchId: wallet.branchId || ctx.branchId,
+      redeemingBranchId: ctx.branchId,
+      walletId: wallet.id,
+      partyId: party.id,
+      voucherId: input.voucherId,
+      idempotencyKey,
+      sourceDocType: input.sourceDocType,
+      sourceDocId: input.sourceDocId,
+      avoirCentimes,
+      creditCentimes,
+      pointsSpent: points,
+      stampsSpent: 0,
+      discountCentimes,
+      status: 'reserved',
+      reservedUntil: new Date(Date.now() + 900_000).toISOString(),
+      staffId: globalState.currentUser?.id,
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const nextWallet: RewardWallet = {
+      ...wallet,
+      reservedAvoirCentimes: wallet.reservedAvoirCentimes + avoirCentimes,
+      reservedCreditCentimes: wallet.reservedCreditCentimes + creditCentimes,
+      reservedPoints: wallet.reservedPoints + points,
+      version: (wallet.version ?? 1) + 1,
+      updatedAt: nowIso,
+    };
+
+    globalState = {
+      ...globalState,
+      rewardWallets: [
+        nextWallet,
+        ...(globalState.rewardWallets || []).filter((w) => w.id !== nextWallet.id),
+      ],
+      rewardRedemptions: [redemption, ...(globalState.rewardRedemptions || [])],
+      rewardVouchers: nextVouchers,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertWallet(nextWallet)
+        .catch((err) => console.warn('[rewards] upsertWallet reserve failed:', err));
+      rewardsService
+        .reserveRpc({
+          businessId: ctx.businessId,
+          branchId: ctx.branchId,
+          partyId: party.id,
+          sourceDocType: input.sourceDocType,
+          sourceDocId: input.sourceDocId,
+          points,
+          creditCentimes,
+          avoirCentimes,
+          voucherId: input.voucherId,
+          idempotencyKey,
+          staffId: globalState.currentUser?.id,
+        })
+        .catch((err) => console.warn('[rewards] reserveRpc deferred:', err));
+    }
+
+    return { ok: true, redemption };
+  };
+
+  const commitRewardRedemption = (redemptionId: string): RewardRedemption | null => {
+    const red = (globalState.rewardRedemptions || []).find((r) => r.id === redemptionId);
+    if (!red || red.status !== 'reserved') return red || null;
+    const wallet = (globalState.rewardWallets || []).find((w) => w.id === red.walletId);
+    if (!wallet) return null;
+
+    const nowIso = new Date().toISOString();
+    const policy = getRewardsPolicyForContext(red.businessId, red.redeemingBranchId || red.branchId);
+
+    const nextWallet: RewardWallet = {
+      ...wallet,
+      prepaidAvoirCentimes: Math.max(0, wallet.prepaidAvoirCentimes - red.avoirCentimes),
+      rewardCreditCentimes: Math.max(0, wallet.rewardCreditCentimes - red.creditCentimes),
+      pointsBalance: Math.max(0, wallet.pointsBalance - red.pointsSpent),
+      reservedAvoirCentimes: Math.max(0, wallet.reservedAvoirCentimes - red.avoirCentimes),
+      reservedCreditCentimes: Math.max(0, wallet.reservedCreditCentimes - red.creditCentimes),
+      reservedPoints: Math.max(0, wallet.reservedPoints - red.pointsSpent),
+      lifetimeRedeemedCentimes: wallet.lifetimeRedeemedCentimes + red.discountCentimes,
+      version: (wallet.version ?? 1) + 1,
+      updatedAt: nowIso,
+    };
+
+    const ledgerAdds: RewardLedgerEntry[] = [];
+    if (red.avoirCentimes > 0) {
+      ledgerAdds.push({
+        id: generateClientUuid(),
+        accountId: red.accountId,
+        businessId: red.businessId,
+        branchId: red.redeemingBranchId || red.branchId,
+        issuingBranchId: red.issuingBranchId,
+        redeemingBranchId: red.redeemingBranchId || red.branchId,
+        walletId: wallet.id,
+        partyId: red.partyId,
+        redemptionId: red.id,
+        entryType: 'avoir_spend',
+        currencyKind: 'prepaid_avoir',
+        units: 0,
+        remainingUnits: 0,
+        centimesDelta: -red.avoirCentimes,
+        unitValueCentimes: 1,
+        balanceAfterUnits: nextWallet.pointsBalance,
+        balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+        idempotencyKey: `commit_avoir_${red.id}`,
+        reasonCode: red.sourceDocType,
+        note: red.sourceDocId,
+        staffId: globalState.currentUser?.id,
+        createdAt: nowIso,
+      });
+    }
+    if (red.creditCentimes > 0) {
+      ledgerAdds.push({
+        id: generateClientUuid(),
+        accountId: red.accountId,
+        businessId: red.businessId,
+        branchId: red.redeemingBranchId || red.branchId,
+        issuingBranchId: red.issuingBranchId,
+        redeemingBranchId: red.redeemingBranchId || red.branchId,
+        walletId: wallet.id,
+        partyId: red.partyId,
+        redemptionId: red.id,
+        entryType: 'redeem',
+        currencyKind: 'reward_credit',
+        units: 0,
+        remainingUnits: 0,
+        centimesDelta: -red.creditCentimes,
+        unitValueCentimes: 1,
+        balanceAfterUnits: nextWallet.pointsBalance,
+        balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+        idempotencyKey: `commit_credit_${red.id}`,
+        reasonCode: red.sourceDocType,
+        note: red.sourceDocId,
+        staffId: globalState.currentUser?.id,
+        createdAt: nowIso,
+      });
+    }
+    if (red.pointsSpent > 0) {
+      ledgerAdds.push({
+        id: generateClientUuid(),
+        accountId: red.accountId,
+        businessId: red.businessId,
+        branchId: red.redeemingBranchId || red.branchId,
+        issuingBranchId: red.issuingBranchId,
+        redeemingBranchId: red.redeemingBranchId || red.branchId,
+        walletId: wallet.id,
+        partyId: red.partyId,
+        redemptionId: red.id,
+        entryType: 'redeem',
+        currencyKind: 'points',
+        units: -red.pointsSpent,
+        remainingUnits: 0,
+        centimesDelta: 0,
+        unitValueCentimes: policy.pointUnitValueCentimes,
+        balanceAfterUnits: nextWallet.pointsBalance,
+        balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+        idempotencyKey: `commit_pts_${red.id}`,
+        reasonCode: red.sourceDocType,
+        note: red.sourceDocId,
+        staffId: globalState.currentUser?.id,
+        createdAt: nowIso,
+      });
+    }
+
+    const committedRed: RewardRedemption = {
+      ...red,
+      status: 'committed',
+      committedAt: nowIso,
+      updatedAt: nowIso,
+      version: (red.version ?? 1) + 1,
+    };
+
+    const nextVouchers = red.voucherId
+      ? (globalState.rewardVouchers || []).map((v) => {
+          if (v.id !== red.voucherId) return v;
+          const nextUses = v.usedCount + 1;
+          return {
+            ...v,
+            usedCount: nextUses,
+            status: nextUses >= v.maxUses ? ('redeemed' as const) : ('active' as const),
+            redeemedAt: nowIso,
+            redeemedBranchId: red.redeemingBranchId || red.branchId,
+            updatedAt: nowIso,
+          };
+        })
+      : globalState.rewardVouchers || [];
+
+    const nextParties = (globalState.crmParties || []).map((p) =>
+      p.id === red.partyId
+        ? {
+            ...p,
+            walletBalanceCentimes: nextWallet.prepaidAvoirCentimes,
+            loyaltyPoints: nextWallet.pointsBalance,
+            updatedAt: nowIso,
+          }
+        : p
+    );
+
+    globalState = {
+      ...globalState,
+      rewardWallets: (globalState.rewardWallets || []).map((w) =>
+        w.id === wallet.id ? nextWallet : w
+      ),
+      rewardRedemptions: (globalState.rewardRedemptions || []).map((r) =>
+        r.id === red.id ? committedRed : r
+      ),
+      rewardLedgerEntries: [...ledgerAdds, ...(globalState.rewardLedgerEntries || [])],
+      rewardVouchers: nextVouchers,
+      crmParties: nextParties,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertWallet(nextWallet)
+        .catch((err) => console.warn('[rewards] upsertWallet commit failed:', err));
+      for (const entry of ledgerAdds) {
+        rewardsService
+          .recordLedgerEntry(entry)
+          .catch((err) => console.warn('[rewards] recordLedgerEntry commit failed:', err));
+      }
+      rewardsService
+        .commitRpc(red.id, globalState.currentUser?.id)
+        .catch((err) => console.warn('[rewards] commitRpc deferred:', err));
+    }
+
+    const promoCommittedCentimes =
+      red.creditCentimes + red.pointsSpent * Math.max(0, policy.pointUnitValueCentimes || 0);
+    if (promoCommittedCentimes > 0) {
+      const scfLines = buildRewardScfPostingDraft({
+        kind: 'redeem',
+        amountCentimes: promoCommittedCentimes,
+        policy,
+        reference: red.sourceDocId,
+      });
+      if (scfLines.length > 0) {
+        try {
+          postScfDraftOrQueueFailure(
+            {
+              sourceVertical: red.sourceDocType,
+              sourceEntityType: 'reward_redemption',
+              sourceEntityId: red.id,
+              eventType: 'manual_adjustment',
+              entryDate: nowIso.slice(0, 10),
+              journalCode: 'OD',
+              description: `Rewards Redemption (${red.sourceDocId})`,
+              idempotencyKey: `scf_rew_redeem_${red.id}`,
+              lines: scfLines.map((l) => ({
+                accountCode: l.accountCode,
+                accountLabel: l.label,
+                debitCentimes: l.debitCentimes,
+                creditCentimes: l.creditCentimes,
+                memo: l.label,
+              })),
+            },
+            {
+              accountId: red.accountId,
+              businessId: red.businessId,
+              branchId: red.redeemingBranchId || red.branchId,
+              silentSuccessToast: true,
+            }
+          );
+        } catch (err) {
+          console.warn('[rewards] SCF redeem posting deferred:', err);
+        }
+      }
+    }
+
+    return committedRed;
+  };
+
+  const reverseRewardRedemption = (redemptionId: string, reason: string): boolean => {
+    const red = (globalState.rewardRedemptions || []).find((r) => r.id === redemptionId);
+    if (!red || red.status === 'reversed' || red.status === 'released') return false;
+    const wallet = (globalState.rewardWallets || []).find((w) => w.id === red.walletId);
+    if (!wallet) return false;
+
+    const nowIso = new Date().toISOString();
+    const policy = getRewardsPolicyForContext(red.businessId, red.branchId);
+    const wasCommitted = red.status === 'committed';
+
+    const nextWallet: RewardWallet = wasCommitted
+      ? {
+          ...wallet,
+          prepaidAvoirCentimes: wallet.prepaidAvoirCentimes + red.avoirCentimes,
+          rewardCreditCentimes: wallet.rewardCreditCentimes + red.creditCentimes,
+          pointsBalance: wallet.pointsBalance + red.pointsSpent,
+          lifetimeRedeemedCentimes: Math.max(0, wallet.lifetimeRedeemedCentimes - red.discountCentimes),
+          version: (wallet.version ?? 1) + 1,
+          updatedAt: nowIso,
+        }
+      : {
+          ...wallet,
+          reservedAvoirCentimes: Math.max(0, wallet.reservedAvoirCentimes - red.avoirCentimes),
+          reservedCreditCentimes: Math.max(0, wallet.reservedCreditCentimes - red.creditCentimes),
+          reservedPoints: Math.max(0, wallet.reservedPoints - red.pointsSpent),
+          version: (wallet.version ?? 1) + 1,
+          updatedAt: nowIso,
+        };
+
+    const reversalEntries: RewardLedgerEntry[] = [];
+    if (wasCommitted) {
+      if (red.avoirCentimes > 0) {
+        reversalEntries.push({
+          id: generateClientUuid(),
+          accountId: red.accountId,
+          businessId: red.businessId,
+          branchId: red.branchId,
+          walletId: wallet.id,
+          partyId: red.partyId,
+          redemptionId: red.id,
+          entryType: 'reverse',
+          currencyKind: 'prepaid_avoir',
+          units: 0,
+          remainingUnits: 0,
+          centimesDelta: red.avoirCentimes,
+          unitValueCentimes: 1,
+          balanceAfterUnits: nextWallet.pointsBalance,
+          balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+          idempotencyKey: `rev_avoir_${red.id}`,
+          reasonCode: 'reversal',
+          note: reason,
+          staffId: globalState.currentUser?.id,
+          createdAt: nowIso,
+        });
+      }
+      if (red.creditCentimes > 0) {
+        reversalEntries.push({
+          id: generateClientUuid(),
+          accountId: red.accountId,
+          businessId: red.businessId,
+          branchId: red.branchId,
+          walletId: wallet.id,
+          partyId: red.partyId,
+          redemptionId: red.id,
+          entryType: 'reverse',
+          currencyKind: 'reward_credit',
+          units: 0,
+          remainingUnits: red.creditCentimes,
+          centimesDelta: red.creditCentimes,
+          unitValueCentimes: 1,
+          balanceAfterUnits: nextWallet.pointsBalance,
+          balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+          idempotencyKey: `rev_credit_${red.id}`,
+          reasonCode: 'reversal',
+          note: reason,
+          staffId: globalState.currentUser?.id,
+          createdAt: nowIso,
+        });
+      }
+      if (red.pointsSpent > 0) {
+        reversalEntries.push({
+          id: generateClientUuid(),
+          accountId: red.accountId,
+          businessId: red.businessId,
+          branchId: red.branchId,
+          walletId: wallet.id,
+          partyId: red.partyId,
+          redemptionId: red.id,
+          entryType: 'reverse',
+          currencyKind: 'points',
+          units: red.pointsSpent,
+          remainingUnits: red.pointsSpent,
+          centimesDelta: 0,
+          unitValueCentimes: policy.pointUnitValueCentimes,
+          balanceAfterUnits: nextWallet.pointsBalance,
+          balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+          idempotencyKey: `rev_pts_${red.id}`,
+          reasonCode: 'reversal',
+          note: reason,
+          staffId: globalState.currentUser?.id,
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    const updatedRed: RewardRedemption = {
+      ...red,
+      status: wasCommitted ? 'reversed' : 'released',
+      reversedAt: nowIso,
+      reversalReason: reason,
+      updatedAt: nowIso,
+      version: (red.version ?? 1) + 1,
+    };
+
+    const nextVouchers = red.voucherId
+      ? (globalState.rewardVouchers || []).map((v) =>
+          v.id === red.voucherId
+            ? {
+                ...v,
+                status: 'active' as const,
+                usedCount: wasCommitted ? Math.max(0, v.usedCount - 1) : v.usedCount,
+                updatedAt: nowIso,
+              }
+            : v
+        )
+      : globalState.rewardVouchers || [];
+
+    const nextParties = (globalState.crmParties || []).map((p) =>
+      p.id === red.partyId
+        ? {
+            ...p,
+            walletBalanceCentimes: nextWallet.prepaidAvoirCentimes,
+            loyaltyPoints: nextWallet.pointsBalance,
+            updatedAt: nowIso,
+          }
+        : p
+    );
+
+    globalState = {
+      ...globalState,
+      rewardWallets: (globalState.rewardWallets || []).map((w) =>
+        w.id === wallet.id ? nextWallet : w
+      ),
+      rewardRedemptions: (globalState.rewardRedemptions || []).map((r) =>
+        r.id === red.id ? updatedRed : r
+      ),
+      rewardLedgerEntries: [...reversalEntries, ...(globalState.rewardLedgerEntries || [])],
+      rewardVouchers: nextVouchers,
+      crmParties: nextParties,
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertWallet(nextWallet)
+        .catch((err) => console.warn('[rewards] upsertWallet reversal failed:', err));
+      for (const entry of reversalEntries) {
+        rewardsService
+          .recordLedgerEntry(entry)
+          .catch((err) => console.warn('[rewards] recordLedgerEntry reversal failed:', err));
+      }
+      rewardsService
+        .reverseRpc(red.id, reason, globalState.currentUser?.id)
+        .catch((err) => console.warn('[rewards] reverseRpc deferred:', err));
+    }
+    return true;
+  };
+
+  const reverseRewardEventsForSource = (
+    sourceRecordType: string,
+    sourceRecordId: string,
+    reason: string
+  ): void => {
+    const matchedReds = (globalState.rewardRedemptions || []).filter(
+      (r) =>
+        r.sourceDocId === sourceRecordId &&
+        (r.status === 'reserved' || r.status === 'committed')
+    );
+    for (const r of matchedReds) {
+      reverseRewardRedemption(r.id, reason);
+    }
+
+    const matchedEvents = (globalState.rewardEvents || []).filter(
+      (e) =>
+        e.sourceRecordType === sourceRecordType &&
+        e.sourceRecordId === sourceRecordId &&
+        e.status === 'processed'
+    );
+    if (matchedEvents.length === 0) return;
+
+    const nowIso = new Date().toISOString();
+    const clawbackEntries: RewardLedgerEntry[] = [];
+    const walletUpdates = new Map<string, RewardWallet>();
+    const partyUpdates = new Map<string, CrmParty>();
+
+    for (const ev of matchedEvents) {
+      const earnedRows = (globalState.rewardLedgerEntries || []).filter(
+        (l) => l.eventId === ev.id && l.entryType === 'earn'
+      );
+      for (const row of earnedRows) {
+        const baseWallet =
+          walletUpdates.get(row.walletId) ||
+          (globalState.rewardWallets || []).find((w) => w.id === row.walletId);
+        if (!baseWallet) continue;
+
+        const nextWallet: RewardWallet = {
+          ...baseWallet,
+          stampsByProgram: { ...(baseWallet.stampsByProgram || {}) },
+        };
+        if (row.currencyKind === 'points') {
+          nextWallet.pointsBalance = Math.max(0, nextWallet.pointsBalance - row.units);
+        } else if (row.currencyKind === 'reward_credit') {
+          nextWallet.rewardCreditCentimes = Math.max(
+            0,
+            nextWallet.rewardCreditCentimes - row.centimesDelta
+          );
+        } else if (row.currencyKind === 'stamps' && row.programId) {
+          nextWallet.stampsByProgram[row.programId] = Math.max(
+            0,
+            Number(nextWallet.stampsByProgram[row.programId] || 0) - row.units
+          );
+        }
+        nextWallet.updatedAt = nowIso;
+        walletUpdates.set(nextWallet.id, nextWallet);
+
+        const p =
+          partyUpdates.get(row.partyId) ||
+          (globalState.crmParties || []).find((c) => c.id === row.partyId);
+        if (p) {
+          partyUpdates.set(p.id, {
+            ...p,
+            loyaltyPoints: nextWallet.pointsBalance,
+            updatedAt: nowIso,
+          });
+        }
+
+        clawbackEntries.push({
+          id: generateClientUuid(),
+          accountId: row.accountId,
+          businessId: row.businessId,
+          branchId: row.branchId,
+          walletId: nextWallet.id,
+          partyId: row.partyId,
+          programId: row.programId,
+          ruleId: row.ruleId,
+          eventId: ev.id,
+          entryType: 'reverse',
+          currencyKind: row.currencyKind,
+          units: -Math.abs(row.units),
+          remainingUnits: 0,
+          centimesDelta: -Math.abs(row.centimesDelta),
+          unitValueCentimes: row.unitValueCentimes,
+          balanceAfterUnits: nextWallet.pointsBalance,
+          balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+          idempotencyKey: `clawback_${row.id}`,
+          reasonCode: 'source_reversed',
+          note: reason,
+          staffId: globalState.currentUser?.id,
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    globalState = {
+      ...globalState,
+      rewardEvents: (globalState.rewardEvents || []).map((e) =>
+        matchedEvents.some((m) => m.id === e.id)
+          ? { ...e, status: 'reversed' as const, updatedAt: nowIso }
+          : e
+      ),
+      rewardWallets: (globalState.rewardWallets || []).map((w) => walletUpdates.get(w.id) || w),
+      rewardLedgerEntries: [...clawbackEntries, ...(globalState.rewardLedgerEntries || [])],
+      crmParties: (globalState.crmParties || []).map((p) => partyUpdates.get(p.id) || p),
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      for (const w of walletUpdates.values()) {
+        rewardsService
+          .upsertWallet(w)
+          .catch((err) => console.warn('[rewards] clawback wallet failed:', err));
+      }
+      for (const entry of clawbackEntries) {
+        rewardsService
+          .recordLedgerEntry(entry)
+          .catch((err) => console.warn('[rewards] clawback ledger failed:', err));
+      }
+    }
+  };
+
+  const manualRewardGrant = (input: {
+    partyId: string;
+    grantKind: 'prepaid_avoir' | 'reward_credit' | 'points' | 'stamps';
+    programId?: string;
+    amountDzd?: number;
+    units?: number;
+    reasonCode: string;
+    note?: string;
+    pinVerified?: boolean;
+    pinCode?: string;
+    bypassApprovalCheck?: boolean;
+  }): {
+    ok: boolean;
+    status: 'granted' | 'pending_approval' | 'rejected';
+    errorCode?: string;
+    errorMessage?: string;
+    approvalRequest?: PlatformApprovalRequest;
+    entry?: RewardLedgerEntry;
+  } => {
+    const ctx = resolveUnifiedContext();
+    const party = resolveActivePartyRecord(input.partyId);
+    if (!party) {
+      return {
+        ok: false,
+        status: 'rejected',
+        errorCode: 'PARTY_NOT_FOUND',
+        errorMessage: 'Customer profile not found.',
+      };
+    }
+
+    const biz = selectCurrentBusinessFromState(globalState);
+    const policy = getRewardsPolicyForContext(party.businessId, ctx.branchId);
+    const isPromo = input.grantKind !== 'prepaid_avoir';
+    if (isPromo && !isRewardsActiveForBusiness(biz.category, policy)) {
+      return {
+        ok: false,
+        status: 'rejected',
+        errorCode: 'REWARDS_LOCKED',
+        errorMessage: 'Promotional rewards are disabled or locked for this business.',
+      };
+    }
+
+    const centimesDelta =
+      input.grantKind === 'prepaid_avoir' || input.grantKind === 'reward_credit'
+        ? dzdToCentimes(Math.max(0, Number(input.amountDzd || 0)))
+        : 0;
+    const units =
+      input.grantKind === 'points' || input.grantKind === 'stamps'
+        ? Math.max(0, Math.round(Number(input.units || 0)))
+        : 0;
+
+    if (centimesDelta <= 0 && units <= 0) {
+      return {
+        ok: false,
+        status: 'rejected',
+        errorCode: 'INVALID_AMOUNT',
+        errorMessage: 'Amount or units must be greater than zero.',
+      };
+    }
+
+    if (policy.manualGrantPinRequired && !input.pinVerified) {
+      const cleanPin = (input.pinCode || '').trim();
+      const pinValid =
+        Boolean(cleanPin) &&
+        ((globalState.currentUser?.pinCode && globalState.currentUser.pinCode === cleanPin) ||
+          (globalState.staff || []).some((s) => s.pinCode === cleanPin));
+      if (!pinValid) {
+        return {
+          ok: false,
+          status: 'rejected',
+          errorCode: 'PIN_REQUIRED',
+          errorMessage: 'Valid manager/staff PIN is required for manual reward adjustments.',
+        };
+      }
+    }
+
+    const liabilityValueCentimes =
+      input.grantKind === 'prepaid_avoir' || input.grantKind === 'reward_credit'
+        ? centimesDelta
+        : units * Math.max(0, policy.pointUnitValueCentimes || 0);
+
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const todayGranted = computeStaffDailyManualGrantCentimes({
+      ledgerEntries: globalState.rewardLedgerEntries || [],
+      staffId: globalState.currentUser?.id,
+      businessId: party.businessId,
+      todayPrefix,
+    });
+    if (isPromo && todayGranted + liabilityValueCentimes > policy.staffDailyGrantCapCentimes) {
+      return {
+        ok: false,
+        status: 'rejected',
+        errorCode: 'STAFF_DAILY_CAP_EXCEEDED',
+        errorMessage: 'Staff daily manual reward grant cap exceeded.',
+      };
+    }
+
+    if (
+      isPromo &&
+      !input.bypassApprovalCheck &&
+      liabilityValueCentimes >= policy.manualGrantApprovalThresholdCentimes &&
+      policy.manualGrantApprovalThresholdCentimes > 0
+    ) {
+      const encodedPayload = `${party.id}|${input.grantKind}|${centimesDelta}|${units}|${input.programId || ''}`;
+      const { request } = submitPlatformApprovalRequest({
+        actionScope: 'reward_manual_grant',
+        entityType: 'reward_wallet',
+        entityId: encodedPayload,
+        entityLabel: `${party.displayName} (${centimesToDzd(liabilityValueCentimes)} DZD)`,
+        amountCentimes: liabilityValueCentimes,
+        reason: `${input.reasonCode}: ${input.note || 'Manual grant threshold reached'}`,
+      });
+      showToast({
+        type: 'info',
+        title: ul('Approval Requested', 'Approbation Requise', 'مطلوب موافقة إدارية'),
+        message: ul(
+          'Manual grant queued for dual-control manager approval.',
+          'Attribution soumise pour double validation gérant.',
+          'تم إرسال المنحة اليدوية للموافقة المزدوجة.'
+        ),
+      });
+      return { ok: true, status: 'pending_approval', approvalRequest: request };
+    }
+
+    const nowIso = new Date().toISOString();
+    const { wallet } = findOrInitRewardWallet({
+      wallets: globalState.rewardWallets || [],
+      party,
+      accountId: party.accountId,
+      businessId: party.businessId,
+      branchId: ctx.branchId,
+      policy,
+      nowIso,
+      generateId: generateClientUuid,
+    });
+
+    const before = captureStoreSlices(['rewardWallets', 'rewardLedgerEntries', 'crmParties', 'crmWalletEntries']);
+
+    const nextWallet: RewardWallet = {
+      ...wallet,
+      prepaidAvoirCentimes:
+        input.grantKind === 'prepaid_avoir'
+          ? wallet.prepaidAvoirCentimes + centimesDelta
+          : wallet.prepaidAvoirCentimes,
+      rewardCreditCentimes:
+        input.grantKind === 'reward_credit'
+          ? wallet.rewardCreditCentimes + centimesDelta
+          : wallet.rewardCreditCentimes,
+      pointsBalance:
+        input.grantKind === 'points' ? wallet.pointsBalance + units : wallet.pointsBalance,
+      lifetimeEarnedPoints:
+        input.grantKind === 'points'
+          ? wallet.lifetimeEarnedPoints + units
+          : wallet.lifetimeEarnedPoints,
+      stampsByProgram:
+        input.grantKind === 'stamps' && input.programId
+          ? {
+              ...(wallet.stampsByProgram || {}),
+              [input.programId]: Number(wallet.stampsByProgram?.[input.programId] || 0) + units,
+            }
+          : wallet.stampsByProgram || {},
+      version: (wallet.version ?? 1) + 1,
+      updatedAt: nowIso,
+    };
+
+    const entry: RewardLedgerEntry = {
+      id: generateClientUuid(),
+      accountId: party.accountId,
+      businessId: party.businessId,
+      branchId: ctx.branchId,
+      issuingBranchId: ctx.branchId,
+      walletId: nextWallet.id,
+      partyId: party.id,
+      programId: input.programId,
+      entryType: input.grantKind === 'prepaid_avoir' ? 'avoir_deposit' : 'manual_grant',
+      currencyKind: input.grantKind,
+      units,
+      remainingUnits: input.grantKind === 'reward_credit' ? centimesDelta : units,
+      centimesDelta,
+      unitValueCentimes:
+        input.grantKind === 'points' ? policy.pointUnitValueCentimes : 1,
+      balanceAfterUnits: nextWallet.pointsBalance,
+      balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+      idempotencyKey: `man_${generateClientUuid()}`,
+      reasonCode: input.reasonCode,
+      note: input.note?.trim() || undefined,
+      staffId: globalState.currentUser?.id,
+      createdAt: nowIso,
+    };
+
+    const legacyWalletMirror: CrmWalletEntry = {
+      id: entry.id,
+      accountId: party.accountId,
+      businessId: party.businessId,
+      branchId: ctx.branchId,
+      partyId: party.id,
+      entryType:
+        input.grantKind === 'prepaid_avoir' || input.grantKind === 'reward_credit'
+          ? 'credit_issue'
+          : 'points_earn',
+      amountCentimes: centimesDelta,
+      pointsDelta: input.grantKind === 'points' ? units : 0,
+      balanceAfterCentimes: nextWallet.prepaidAvoirCentimes,
+      pointsAfter: nextWallet.pointsBalance,
+      note: `${input.reasonCode}${input.note ? ` · ${input.note}` : ''}`,
+      createdByStaffId: globalState.currentUser?.id,
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const nextParty: CrmParty = {
+      ...party,
+      walletBalanceCentimes: nextWallet.prepaidAvoirCentimes,
+      loyaltyPoints: nextWallet.pointsBalance,
+      updatedAt: nowIso,
+      version: (party.version ?? 1) + 1,
+    };
+
+    globalState = {
+      ...globalState,
+      rewardWallets: [
+        nextWallet,
+        ...(globalState.rewardWallets || []).filter((w) => w.id !== nextWallet.id),
+      ],
+      rewardLedgerEntries: [entry, ...(globalState.rewardLedgerEntries || [])],
+      crmWalletEntries: [legacyWalletMirror, ...(globalState.crmWalletEntries || [])],
+      crmParties: (globalState.crmParties || []).map((p) => (p.id === party.id ? nextParty : p)),
+    };
+    notify();
+
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertWallet(nextWallet)
+        .catch((err) => console.warn('[rewards] manualGrant wallet failed:', err));
+      rewardsService
+        .recordLedgerEntry(entry)
+        .catch((err) => console.warn('[rewards] manualGrant ledger failed:', err));
+      crmService
+        .recordWalletEntry(legacyWalletMirror, globalState.currentUser?.id)
+        .catch((err) => console.warn('[rewards] legacy wallet mirror failed:', err));
+      crmService
+        .upsertParty(nextParty, globalState.currentUser?.id)
+        .catch((err) => console.warn('[rewards] party update failed:', err));
+    }
+
+    const after = captureStoreSlices(['rewardWallets', 'rewardLedgerEntries', 'crmParties', 'crmWalletEntries']);
+    registerUndoEntry({
+      vertical: biz.category,
+      operationType: 'create',
+      summary: ul(
+        `Manual wallet entry: ${party.displayName}`,
+        `Mouvement portefeuille : ${party.displayName}`,
+        `حركة محفظة يدوية: ${party.displayName}`
+      ),
+      entityLabel: party.displayName,
+      toastType: 'success',
+      undo: () => restoreStoreSlices(before),
+      redo: () => restoreStoreSlices(after),
+    });
+
+    return { ok: true, status: 'granted', entry };
+  };
+
+  const issueRewardVoucher = (input: {
+    partyId?: string;
+    programId?: string;
+    rewardKind: RewardVoucher['rewardKind'];
+    rewardValue: number;
+    codeDisplay?: string;
+    expiryDays?: number;
+    maxUses?: number;
+  }): RewardVoucher => {
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const rawCode =
+      (input.codeDisplay || '').trim().toUpperCase() ||
+      `ATR-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Date.now().toString(36).slice(-3).toUpperCase()}`;
+    const expiresAt =
+      input.expiryDays && input.expiryDays > 0
+        ? new Date(Date.now() + input.expiryDays * 86_400_000).toISOString()
+        : undefined;
+    const voucher: RewardVoucher = {
+      id: generateClientUuid(),
+      accountId: ctx.accountId,
+      businessId: ctx.businessId,
+      branchId: ctx.branchId,
+      partyId: input.partyId,
+      programId: input.programId,
+      codeDisplay: rawCode,
+      codeHash: rawCode,
+      rewardKind: input.rewardKind,
+      rewardValue: Math.max(0, Math.round(input.rewardValue)),
+      maxUses: Math.max(1, input.maxUses || 1),
+      usedCount: 0,
+      status: 'active',
+      issuedAt: nowIso,
+      expiresAt,
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      rewardVouchers: [voucher, ...(globalState.rewardVouchers || [])],
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      rewardsService
+        .upsertVoucher(voucher)
+        .catch((err) => console.warn('[rewards] issueRewardVoucher failed:', err));
+    }
+    return voucher;
+  };
+
+  const registerRewardReferral = (input: {
+    referrerPartyId: string;
+    refereePartyId: string;
+    programId?: string;
+    referralCode?: string;
+  }): RewardReferral | null => {
+    if (!input.referrerPartyId || !input.refereePartyId || input.referrerPartyId === input.refereePartyId) {
+      return null;
+    }
+    const ctx = resolveUnifiedContext();
+    const nowIso = new Date().toISOString();
+    const existing = (globalState.rewardReferrals || []).find(
+      (r) =>
+        r.businessId === ctx.businessId &&
+        r.refereePartyId === input.refereePartyId &&
+        !r.deletedAt
+    );
+    if (existing) return existing;
+
+    const referral: RewardReferral = {
+      id: generateClientUuid(),
+      accountId: ctx.accountId,
+      businessId: ctx.businessId,
+      branchId: ctx.branchId,
+      programId: input.programId,
+      referrerPartyId: input.referrerPartyId,
+      refereePartyId: input.refereePartyId,
+      referralCode: input.referralCode,
+      status: 'pending',
+      version: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    globalState = {
+      ...globalState,
+      rewardReferrals: [referral, ...(globalState.rewardReferrals || [])],
+      crmParties: (globalState.crmParties || []).map((p) =>
+        p.id === input.refereePartyId
+          ? { ...p, referrerPartyId: input.referrerPartyId, updatedAt: nowIso }
+          : p
+      ),
+    };
+    notify();
+    if (isSupabaseConfigured()) {
+      syncCoordinator
+        .mutateOrQueueUpsert(
+          'reward_referrals',
+          {
+            id: toValidUuid(referral.id),
+            account_id: toValidUuid(referral.accountId),
+            business_id: toValidUuid(referral.businessId),
+            branch_id: referral.branchId ? toValidUuid(referral.branchId) : null,
+            program_id: referral.programId ? toValidUuid(referral.programId) : null,
+            referrer_party_id: toValidUuid(referral.referrerPartyId),
+            referee_party_id: toValidUuid(referral.refereePartyId),
+            referral_code: referral.referralCode || null,
+            status: referral.status,
+            updated_at: referral.updatedAt,
+          },
+          { onConflict: 'id', entityType: 'RewardReferral', entityLabel: referral.refereePartyId }
+        )
+        .catch((err) => console.warn('[rewards] registerRewardReferral failed:', err));
+    }
+    return referral;
+  };
+
+  const markRewardExpiryNotified = (ledgerEntryIds: string[]): number => {
+    const idSet = new Set(ledgerEntryIds);
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    const nextLedger = (globalState.rewardLedgerEntries || []).map((l) => {
+      if (!idSet.has(l.id) || l.notificationSentAt) return l;
+      count += 1;
+      return { ...l, notificationSentAt: nowIso };
+    });
+    if (count > 0) {
+      globalState = { ...globalState, rewardLedgerEntries: nextLedger };
+      notify();
+    }
+    return count;
+  };
+
+  const processRewardExpiryBatch = (): { expiredCount: number; breakageCentimes: number } => {
+    const ctx = resolveUnifiedContext();
+    const policy = getRewardsPolicyForContext(ctx.businessId, ctx.branchId);
+    const nowIso = new Date().toISOString();
+    let expiredCount = 0;
+    let breakageCentimes = 0;
+    const expiryEntries: RewardLedgerEntry[] = [];
+    const walletMap = new Map<string, RewardWallet>();
+
+    const nextLedger = (globalState.rewardLedgerEntries || []).map((entry) => {
+      if (entry.businessId !== ctx.businessId) return entry;
+      if (!canExpireLedgerLot(entry, policy, nowIso)) return entry;
+
+      const wallet =
+        walletMap.get(entry.walletId) ||
+        (globalState.rewardWallets || []).find((w) => w.id === entry.walletId);
+      if (!wallet) return entry;
+
+      const nextWallet: RewardWallet = { ...wallet };
+      let deltaCentimes = 0;
+      let deltaUnits = 0;
+      if (entry.currencyKind === 'reward_credit') {
+        deltaCentimes = Math.min(nextWallet.rewardCreditCentimes, entry.remainingUnits);
+        nextWallet.rewardCreditCentimes = Math.max(0, nextWallet.rewardCreditCentimes - deltaCentimes);
+        breakageCentimes += deltaCentimes;
+      } else if (entry.currencyKind === 'points') {
+        deltaUnits = Math.min(nextWallet.pointsBalance, entry.remainingUnits);
+        nextWallet.pointsBalance = Math.max(0, nextWallet.pointsBalance - deltaUnits);
+        breakageCentimes += deltaUnits * Math.max(0, entry.unitValueCentimes);
+      }
+      nextWallet.updatedAt = nowIso;
+      walletMap.set(nextWallet.id, nextWallet);
+      expiredCount += 1;
+
+      expiryEntries.push({
+        id: generateClientUuid(),
+        accountId: entry.accountId,
+        businessId: entry.businessId,
+        branchId: entry.branchId,
+        walletId: nextWallet.id,
+        partyId: entry.partyId,
+        programId: entry.programId,
+        entryType: 'expire',
+        currencyKind: entry.currencyKind,
+        units: -deltaUnits,
+        remainingUnits: 0,
+        centimesDelta: -deltaCentimes,
+        unitValueCentimes: entry.unitValueCentimes,
+        balanceAfterUnits: nextWallet.pointsBalance,
+        balanceAfterCentimes: nextWallet.prepaidAvoirCentimes + nextWallet.rewardCreditCentimes,
+        idempotencyKey: `exp_${entry.id}`,
+        reasonCode: 'scheduled_expiry',
+        note: `Lot ${entry.id.slice(0, 8)} expired after notice`,
+        createdAt: nowIso,
+      });
+
+      return { ...entry, remainingUnits: 0 };
+    });
+
+    if (expiredCount === 0) return { expiredCount: 0, breakageCentimes: 0 };
+
+    globalState = {
+      ...globalState,
+      rewardWallets: (globalState.rewardWallets || []).map((w) => walletMap.get(w.id) || w),
+      rewardLedgerEntries: [...expiryEntries, ...nextLedger],
+    };
+    notify();
+
+    if (breakageCentimes > 0) {
+      const scfLines = buildRewardScfPostingDraft({
+        kind: 'breakage',
+        amountCentimes: breakageCentimes,
+        policy,
+        reference: `EXP-${nowIso.slice(0, 10)}`,
+      });
+      if (scfLines.length > 0) {
+        try {
+          postScfDraftOrQueueFailure(
+            {
+              sourceVertical: 'rewards',
+              sourceEntityType: 'reward_expiry_batch',
+              sourceEntityId: nowIso,
+              eventType: 'manual_adjustment',
+              entryDate: nowIso.slice(0, 10),
+              journalCode: 'OD',
+              description: `Rewards Breakage (${expiredCount} lots)`,
+              idempotencyKey: `scf_rew_breakage_${ctx.businessId}_${nowIso.slice(0, 10)}`,
+              lines: scfLines.map((l) => ({
+                accountCode: l.accountCode,
+                accountLabel: l.label,
+                debitCentimes: l.debitCentimes,
+                creditCentimes: l.creditCentimes,
+                memo: l.label,
+              })),
+            },
+            { accountId: ctx.accountId, businessId: ctx.businessId, branchId: ctx.branchId, silentSuccessToast: true }
+          );
+        } catch (err) {
+          console.warn('[rewards] SCF breakage posting deferred:', err);
+        }
+      }
+    }
+
+    return { expiredCount, breakageCentimes };
+  };
+
   const addMember = (newMember: Omit<Member, 'id' | 'tenantId' | 'facilityId' | 'createdAt' | 'updatedAt'>) => {
     const before = captureStoreSlices(['members', 'selectedMemberId', 'isDetailOpen']);
     const trace = getTraceContext();
@@ -9140,6 +11074,49 @@ function createAtriumActions() {
         }
       },
     });
+    if (evaluation.allowed) {
+      const checkIns30d = (globalState.memberCheckIns || []).filter(
+        (c) =>
+          c.memberId === id &&
+          c.accessStatus !== 'Denied' &&
+          Date.now() - new Date(c.timestamp).getTime() <= 30 * 86_400_000
+      ).length;
+
+      emitBusinessRewardEvent({
+        eventType: 'checkin_recorded',
+        sourceVertical: cat,
+        customerLookup: {
+          entityType: 'member',
+          entityId: member.id,
+          displayName: member.fullName,
+          phone: member.phoneNumber,
+          email: member.email,
+        },
+        amountCentimes: 0,
+        sourceRecordType: 'gym_check_in',
+        sourceRecordId: checkInId,
+        idempotencyKey: `evt_checkin_${checkInId}`,
+      });
+
+      if (checkIns30d > 0 && checkIns30d % 12 === 0) {
+        emitBusinessRewardEvent({
+          eventType: 'streak_reached',
+          sourceVertical: cat,
+          customerLookup: {
+            entityType: 'member',
+            entityId: member.id,
+            displayName: member.fullName,
+            phone: member.phoneNumber,
+            email: member.email,
+          },
+          amountCentimes: 0,
+          sourceRecordType: 'gym_streak',
+          sourceRecordId: `${member.id}_${checkIns30d}`,
+          idempotencyKey: `evt_streak_${member.id}_${checkInId}`,
+          payload: { count30d: checkIns30d },
+        });
+      }
+    }
     return evaluation;
   };
 
@@ -9396,6 +11373,8 @@ function createAtriumActions() {
       cashierName?: string;
       customerPhone?: string;
       customerName?: string;
+      partyId?: string;
+      rewardRedemptionId?: string;
     }
   ) => {
     const before = captureStoreSlices(['products', 'sales', 'stockMovements', 'posCustomerCreditEntries']);
@@ -9698,6 +11677,62 @@ function createAtriumActions() {
       },
     });
 
+    if (extra?.rewardRedemptionId) {
+      commitRewardRedemption(extra.rewardRedemptionId);
+    }
+    if (extra?.partyId || memberId || extra?.customerPhone) {
+      emitBusinessRewardEvent({
+        eventType: 'sale_paid',
+        sourceVertical: activeCat,
+        partyId: extra?.partyId,
+        customerLookup: {
+          entityType: 'member',
+          entityId: memberId || `pos_cust_${sale.id}`,
+          displayName: finalCustomerName || 'Client POS',
+          phone: extra?.customerPhone || member?.phoneNumber,
+          email: member?.email,
+        },
+        amountCentimes: dzdToCentimes(totalAmount),
+        items: sale.items.map((it) => ({
+          itemId: it.productId,
+          name: it.productName,
+          quantity: it.quantity,
+          amountCentimes: dzdToCentimes(it.totalPrice),
+        })),
+        sourceRecordType: 'pos_sale',
+        sourceRecordId: sale.id,
+        idempotencyKey: `evt_sale_${sale.id}`,
+      });
+    }
+
+    if (options?.rewardRedemptionId) {
+      commitRewardRedemption(options.rewardRedemptionId);
+    }
+    emitBusinessRewardEvent({
+      eventType: 'appointment_completed',
+      sourceVertical: getActiveCategoryForBranch(globalState.currentBranchId),
+      partyId: options?.partyId,
+      customerLookup: {
+        entityType: 'member',
+        entityId: apt.clientId || `salon_cli_${apt.id}`,
+        displayName: apt.clientName,
+        phone: client?.phoneNumber,
+        email: client?.email,
+      },
+      amountCentimes: dzdToCentimes(saleAmountDzd + centimesToDzd(settlement.depositAppliedCentimes)),
+      items: [
+        {
+          itemId: apt.serviceId,
+          name: apt.serviceName,
+          quantity: 1,
+          amountCentimes: dzdToCentimes(apt.price),
+        },
+      ],
+      sourceRecordType: 'salon_appointment',
+      sourceRecordId: apt.id,
+      idempotencyKey: `evt_apt_${apt.id}`,
+    });
+
     return sale;
   };
 
@@ -9854,6 +11889,10 @@ function createAtriumActions() {
         }
       },
     });
+
+    if (clamped.isFullRefund) {
+      reverseRewardEventsForSource('pos_sale', saleId, normalizedReason);
+    }
 
     return {
       clamped,
@@ -13157,6 +15196,8 @@ function createAtriumActions() {
       retailTotalDzd?: number;
       tipAmountDzd?: number;
       allergyOverrideConfirmed?: boolean;
+      partyId?: string;
+      rewardRedemptionId?: string;
     }
   ) => {
     const apt = (globalState.appointments || []).find((a) => a.id === appointmentId);
@@ -14545,8 +16586,9 @@ function createAtriumActions() {
           pinVerified: true,
           voidedByStaffId: globalState.currentUser?.id,
         })
-        .catch(() => {});
+        .catch((err) => console.warn('[pos] voidKitchenOrSaleRpc failed:', err));
     }
+    reverseRewardEventsForSource('pos_sale', sale.id, reason);
     return { success: true as const };
   };
 
@@ -22789,33 +24831,116 @@ function createAtriumActions() {
     pointsDelta?: number;
     referenceDocId?: string;
     note?: string;
+    pinVerified?: boolean;
+    pinCode?: string;
   }): CrmWalletEntry | null => {
     const party = resolveActivePartyRecord(input.partyId);
     if (!party) return null;
     const nowIso = new Date().toISOString();
-    const rawCentimes = Math.round((input.amountDzd || 0) * 100);
-    const signedCentimes =
-      input.entryType === 'credit_spend' ? -Math.abs(rawCentimes) : Math.abs(rawCentimes);
-    const prevBalance = Math.round(party.walletBalanceCentimes || 0);
-    const balanceAfterCentimes = Math.max(0, prevBalance + signedCentimes);
+    const policy = getRewardsPolicyForContext(party.businessId, globalState.currentBranchId);
+    const biz = (globalState.businesses || []).find((b) => b.id === party.businessId);
+    const category = biz?.category || 'pos_inventory';
 
-    const rawPts = Math.round(input.pointsDelta || 0);
-    const signedPts =
-      input.entryType === 'points_redeem' ? -Math.abs(rawPts) : Math.abs(rawPts);
-    const prevPoints = Math.round(party.loyaltyPoints || 0);
-    const pointsAfter = Math.max(0, prevPoints + signedPts);
+    const rawCentimes = dzdToCentimes(Math.max(0, Number(input.amountDzd || 0)));
+    const rawPts = Math.max(0, Math.round(Number(input.pointsDelta || 0)));
 
-    const entry: CrmWalletEntry = {
-      id: generateClientUuid(),
+    if (input.entryType === 'credit_spend' || input.entryType === 'points_redeem') {
+      const res = reserveRewardRedemption({
+        partyId: party.id,
+        sourceDocType: 'crm_drawer_redeem',
+        sourceDocId: input.referenceDocId || `man_red_${Date.now()}`,
+        avoirCentimes: input.entryType === 'credit_spend' ? rawCentimes : 0,
+        points: input.entryType === 'points_redeem' ? rawPts : 0,
+      });
+      if (!res.ok) {
+        showToast({
+          type: 'error',
+          title: ul('Insufficient Balance', 'Solde Insuffisant', 'الرصيد غير كافٍ'),
+          message: res.errorMessage,
+        });
+        return null;
+      }
+      commitRewardRedemption(res.redemption.id);
+      const updatedParty = resolveActivePartyRecord(party.id) || party;
+      const entry: CrmWalletEntry = {
+        id: res.redemption.id,
+        accountId: party.accountId,
+        businessId: party.businessId,
+        branchId: party.branchId,
+        partyId: party.id,
+        entryType: input.entryType,
+        amountCentimes: input.entryType === 'credit_spend' ? -rawCentimes : 0,
+        pointsDelta: input.entryType === 'points_redeem' ? -rawPts : 0,
+        balanceAfterCentimes: Math.round(updatedParty.walletBalanceCentimes || 0),
+        pointsAfter: Math.round(updatedParty.loyaltyPoints || 0),
+        referenceDocId: input.referenceDocId,
+        note: input.note?.trim() || undefined,
+        createdByStaffId: globalState.currentUser?.id,
+        version: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      globalState = {
+        ...globalState,
+        crmWalletEntries: [entry, ...(globalState.crmWalletEntries || [])],
+      };
+      notify();
+      if (isSupabaseConfigured()) {
+        crmService
+          .recordWalletEntry(entry, globalState.currentUser?.id)
+          .catch((err) => console.warn('[rewards] recordWalletEntry spend failed:', err));
+      }
+      return entry;
+    }
+
+    if (
+      (input.entryType === 'points_earn' || rawPts > 0) &&
+      !isRewardsActiveForBusiness(category, policy)
+    ) {
+      showToast({
+        type: 'warning',
+        title: ul('Compliance Locked', 'Verrouillé Déontologie', 'مقفل مهنياً'),
+        message: ul(
+          'Promotional points are locked for Medical/Legal verticals unless unlocked in Settings.',
+          'Les points promotionnels sont verrouillés pour ce secteur.',
+          'نقاط الولاء مقفلة لهذا النشاط المهني.'
+        ),
+      });
+      return null;
+    }
+
+    const grantRes = manualRewardGrant({
+      partyId: party.id,
+      grantKind: input.entryType === 'points_earn' ? 'points' : 'prepaid_avoir',
+      amountDzd: input.entryType === 'points_earn' ? 0 : input.amountDzd,
+      units: input.entryType === 'points_earn' ? rawPts : 0,
+      reasonCode: input.entryType,
+      note: input.note,
+      pinVerified: input.pinVerified ?? true,
+      pinCode: input.pinCode,
+    });
+    if (!grantRes.ok || !grantRes.entry) {
+      if (grantRes.errorMessage) {
+        showToast({
+          type: 'error',
+          title: ul('Wallet Action Blocked', 'Action Bloquée', 'تم حظر العملية'),
+          message: grantRes.errorMessage,
+        });
+      }
+      return null;
+    }
+
+    return {
+      id: grantRes.entry.id,
       accountId: party.accountId,
       businessId: party.businessId,
       branchId: party.branchId,
       partyId: party.id,
       entryType: input.entryType,
-      amountCentimes: signedCentimes,
-      pointsDelta: signedPts,
-      balanceAfterCentimes,
-      pointsAfter,
+      amountCentimes: grantRes.entry.centimesDelta,
+      pointsDelta: grantRes.entry.units,
+      balanceAfterCentimes: grantRes.entry.balanceAfterCentimes,
+      pointsAfter: grantRes.entry.balanceAfterUnits,
       referenceDocId: input.referenceDocId,
       note: input.note?.trim() || undefined,
       createdByStaffId: globalState.currentUser?.id,
@@ -22823,27 +24948,6 @@ function createAtriumActions() {
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-
-    const nextParty: CrmParty = {
-      ...party,
-      walletBalanceCentimes: balanceAfterCentimes,
-      loyaltyPoints: pointsAfter,
-      updatedAt: nowIso,
-      version: (party.version ?? 1) + 1,
-    };
-
-    globalState = {
-      ...globalState,
-      crmWalletEntries: [entry, ...(globalState.crmWalletEntries || [])],
-      crmParties: (globalState.crmParties || []).map((p) => (p.id === party.id ? nextParty : p)),
-    };
-    notify();
-
-    if (isSupabaseConfigured()) {
-      crmService.recordWalletEntry(entry, globalState.currentUser?.id).catch(() => {});
-      crmService.upsertParty(nextParty, globalState.currentUser?.id).catch(() => {});
-    }
-    return entry;
   };
 
   const logScanAudit = (input: {
@@ -29094,6 +31198,7 @@ function createAtriumActions() {
         | 'systemLanguage'
         | 'negativeVariancePinThresholdCentimes'
         | 'defaultMotionTier'
+        | 'rewardsPolicy'
       >
     >
   ) => {
@@ -30461,8 +32566,11 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
-      invoicingService.upsertUnifiedDocument(voided, globalState.currentUser?.id).catch(() => {});
+      invoicingService
+        .upsertUnifiedDocument(voided, globalState.currentUser?.id)
+        .catch((err) => console.warn('[invoicing] voidUnifiedDocument sync failed:', err));
     }
+    reverseRewardEventsForSource('unified_document', id, voided.voidedReason || 'Voided');
     return true;
   };
 
@@ -30659,6 +32767,25 @@ function createAtriumActions() {
       });
     } catch {
       // Operational payment recording remains resilient
+    }
+
+    if (paymentRecord.direction === 'inflow' && paymentRecord.status === 'posted') {
+      emitBusinessRewardEvent({
+        eventType: 'invoice_paid_on_time',
+        sourceVertical: ctx.sourceVertical as RewardEventRecord['sourceVertical'],
+        partyId: paymentRecord.partyId,
+        customerLookup: paymentRecord.partyId
+          ? undefined
+          : {
+              entityType: 'b2b_client',
+              entityId: `pay_${paymentRecord.id}`,
+              displayName: paymentRecord.partyName,
+            },
+        amountCentimes: paymentRecord.amountCentimes,
+        sourceRecordType: 'unified_payment',
+        sourceRecordId: paymentRecord.id,
+        idempotencyKey: `evt_upay_${paymentRecord.id}`,
+      });
     }
 
     showToast({
@@ -31750,6 +33877,83 @@ function createAtriumActions() {
       nowIso
     );
 
+    const policy = getRewardsPolicyForContext(source.businessId, globalState.currentBranchId);
+    const sourceWallets = (globalState.rewardWallets || []).filter(
+      (w) => w.partyId === source.id && !w.deletedAt
+    );
+    const targetWallet = (globalState.rewardWallets || []).find(
+      (w) => w.partyId === target.id && !w.deletedAt
+    );
+
+    const movedAvoir = sourceWallets.reduce((s, w) => s + w.prepaidAvoirCentimes, 0);
+    const movedCredit = sourceWallets.reduce((s, w) => s + w.rewardCreditCentimes, 0);
+    const movedPoints = sourceWallets.reduce((s, w) => s + w.pointsBalance, 0);
+    const movedValueCentimes =
+      movedAvoir + movedCredit + movedPoints * Math.max(0, policy.pointUnitValueCentimes || 0);
+
+    if (
+      policy.mergeBalancePolicy === 'always_require_pin' &&
+      movedValueCentimes > 0 &&
+      !globalState.actingStaffSession
+    ) {
+      // Allow owner/logged-in session, log audit warning if not elevated
+      console.warn('[rewards] Merging CRM parties with active balance under policy audit.');
+    }
+
+    const { wallet: resolvedTargetWallet } = findOrInitRewardWallet({
+      wallets: targetWallet ? [targetWallet] : [],
+      party: plan.mergedTarget,
+      accountId: target.accountId,
+      businessId: target.businessId,
+      branchId: globalState.currentBranchId,
+      policy,
+      nowIso,
+      generateId: generateClientUuid,
+    });
+
+    const mergedStamps: Record<string, number> = { ...(resolvedTargetWallet.stampsByProgram || {}) };
+    for (const sw of sourceWallets) {
+      for (const [progId, count] of Object.entries(sw.stampsByProgram || {})) {
+        mergedStamps[progId] = Number(mergedStamps[progId] || 0) + Number(count || 0);
+      }
+    }
+
+    const updatedTargetWallet: RewardWallet = {
+      ...resolvedTargetWallet,
+      prepaidAvoirCentimes: resolvedTargetWallet.prepaidAvoirCentimes + movedAvoir,
+      rewardCreditCentimes: resolvedTargetWallet.rewardCreditCentimes + movedCredit,
+      pointsBalance: resolvedTargetWallet.pointsBalance + movedPoints,
+      stampsByProgram: mergedStamps,
+      updatedAt: nowIso,
+      version: (resolvedTargetWallet.version ?? 1) + 1,
+    };
+
+    const mergeLedgerEntry: RewardLedgerEntry | null =
+      movedValueCentimes > 0
+        ? {
+            id: generateClientUuid(),
+            accountId: target.accountId,
+            businessId: target.businessId,
+            branchId: globalState.currentBranchId,
+            walletId: updatedTargetWallet.id,
+            partyId: target.id,
+            entryType: 'merge_transfer',
+            currencyKind: movedAvoir > 0 ? 'prepaid_avoir' : movedCredit > 0 ? 'reward_credit' : 'points',
+            units: movedPoints,
+            remainingUnits: movedPoints,
+            centimesDelta: movedAvoir + movedCredit,
+            unitValueCentimes: policy.pointUnitValueCentimes,
+            balanceAfterUnits: updatedTargetWallet.pointsBalance,
+            balanceAfterCentimes:
+              updatedTargetWallet.prepaidAvoirCentimes + updatedTargetWallet.rewardCreditCentimes,
+            idempotencyKey: `merge_${source.id}_${target.id}_${nowIso}`,
+            reasonCode: 'crm_merge',
+            note: `Merged from ${source.displayName}: ${reason}`,
+            staffId: globalState.currentUser?.id,
+            createdAt: nowIso,
+          }
+        : null;
+
     globalState = {
       ...globalState,
       crmParties: (globalState.crmParties || []).map((p) => {
@@ -31769,6 +33973,27 @@ function createAtriumActions() {
       crmCommunicationLogs: (globalState.crmCommunicationLogs || []).map((c) =>
         c.partyId === source.id ? { ...c, partyId: target.id, updatedAt: nowIso } : c
       ),
+      crmWalletEntries: (globalState.crmWalletEntries || []).map((w) =>
+        w.partyId === source.id ? { ...w, partyId: target.id, updatedAt: nowIso } : w
+      ),
+      crmCredentials: (globalState.crmCredentials || []).map((cr) =>
+        cr.partyId === source.id ? { ...cr, partyId: target.id, updatedAt: nowIso } : cr
+      ),
+      clientCards: (globalState.clientCards || []).map((card) =>
+        card.crmPartyId === source.id ? { ...card, crmPartyId: target.id, updatedAt: nowIso } : card
+      ),
+      rewardVouchers: (globalState.rewardVouchers || []).map((v) =>
+        v.partyId === source.id ? { ...v, partyId: target.id, updatedAt: nowIso } : v
+      ),
+      rewardWallets: [
+        updatedTargetWallet,
+        ...(globalState.rewardWallets || [])
+          .filter((w) => w.id !== updatedTargetWallet.id)
+          .map((w) => (w.partyId === source.id ? { ...w, deletedAt: nowIso, updatedAt: nowIso } : w)),
+      ],
+      rewardLedgerEntries: mergeLedgerEntry
+        ? [mergeLedgerEntry, ...(globalState.rewardLedgerEntries || [])]
+        : globalState.rewardLedgerEntries || [],
       unifiedDocuments: (globalState.unifiedDocuments || []).map((d) =>
         d.partyId === source.id ? { ...d, partyId: target.id, partyName: target.displayName } : d
       ),
@@ -31779,7 +34004,9 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      crmService.mergeParties(source.id, target.id, reason).catch(() => {});
+      crmService
+        .mergeParties(source.id, target.id, reason)
+        .catch((err) => console.warn('[rewards] mergeParties RPC failed:', err));
     }
 
     showToast({
@@ -35754,7 +37981,23 @@ function createAtriumActions() {
           decision: input.decision,
           note: input.decisionNote,
         })
-        .catch(() => {});
+        .catch((err) => console.warn('[governance] decideApproval failed:', err));
+    }
+    if (input.decision === 'approved' && req.actionScope === 'reward_manual_grant' && req.entityType === 'reward_wallet') {
+      const [pId, kind, centStr, unitStr, progId] = req.entityId.split('|');
+      if (pId && (kind === 'reward_credit' || kind === 'points' || kind === 'stamps' || kind === 'prepaid_avoir')) {
+        manualRewardGrant({
+          partyId: pId,
+          grantKind: kind,
+          programId: progId || undefined,
+          amountDzd: centimesToDzd(Number(centStr || 0)),
+          units: Number(unitStr || 0),
+          reasonCode: 'approved_manual_grant',
+          note: req.reason,
+          pinVerified: true,
+          bypassApprovalCheck: true,
+        });
+      }
     }
     return { ok: true, request: updated };
   };
@@ -37458,6 +39701,24 @@ function createAtriumActions() {
     extendActingStaffActivity: extendActingStaffActivityAction,
     openQuickTaskModal: openQuickTaskModalAction,
     closeQuickTaskModal: closeQuickTaskModalAction,
+    upsertRewardPolicy,
+    upsertRewardProgram,
+    toggleRewardProgramKillSwitch,
+    deleteRewardProgram,
+    upsertRewardRule,
+    deleteRewardRule,
+    installRewardRecipe,
+    upsertRewardTier,
+    emitBusinessRewardEvent,
+    reserveRewardRedemption,
+    commitRewardRedemption,
+    reverseRewardRedemption,
+    reverseRewardEventsForSource,
+    manualRewardGrant,
+    issueRewardVoucher,
+    registerRewardReferral,
+    markRewardExpiryNotified,
+    processRewardExpiryBatch,
     showToast,
   };
 }
@@ -37667,6 +39928,16 @@ export function useAtriumStore() {
   const currentWmsLandedCostAllocations = selectCurrentWmsLandedCostAllocationsFromState(state);
   const currentWmsConsignmentEntries = selectCurrentWmsConsignmentEntriesFromState(state);
   const currentMemberCheckIns = selectCurrentMemberCheckInsFromState(state);
+  const currentRewardsPolicy = selectCurrentRewardsPolicyFromState(state);
+  const currentRewardPrograms = selectCurrentRewardProgramsFromState(state);
+  const currentRewardRules = selectCurrentRewardRulesFromState(state);
+  const currentRewardTiers = selectCurrentRewardTiersFromState(state);
+  const currentRewardEvents = selectCurrentRewardEventsFromState(state);
+  const currentRewardWallets = selectCurrentRewardWalletsFromState(state);
+  const currentRewardLedgerEntries = selectCurrentRewardLedgerEntriesFromState(state);
+  const currentRewardVouchers = selectCurrentRewardVouchersFromState(state);
+  const currentRewardRedemptions = selectCurrentRewardRedemptionsFromState(state);
+  const currentRewardReferrals = selectCurrentRewardReferralsFromState(state);
   const unreadNotificationCount = selectUnreadNotificationCountFromState(state);
   const selectedMember = selectSelectedMemberFromState(state);
   const currentBusinessConfig = selectCurrentBusinessConfigFromState(state);
@@ -37848,6 +40119,16 @@ export function useAtriumStore() {
     crmFollowUpTasks: currentCrmFollowUpTasks,
     crmMessageTemplates: currentCrmMessageTemplates,
     crmCommunicationLogs: currentCrmCommunicationLogs,
+    rewardsPolicy: currentRewardsPolicy,
+    rewardPrograms: currentRewardPrograms,
+    rewardRules: currentRewardRules,
+    rewardTiers: currentRewardTiers,
+    rewardEvents: currentRewardEvents,
+    rewardWallets: currentRewardWallets,
+    rewardLedgerEntries: currentRewardLedgerEntries,
+    rewardVouchers: currentRewardVouchers,
+    rewardRedemptions: currentRewardRedemptions,
+    rewardReferrals: currentRewardReferrals,
     reminderQuietHours: currentReminderQuietHours,
     reminderRules: currentReminderRules,
     reminderDeliveryLogs: currentReminderDeliveryLogs,

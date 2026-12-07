@@ -418,3 +418,29 @@ export function isWebsitesModuleEnabled(accountId?: string | null): boolean {
   return isPhase2_5Enabled() && isCanaryTenantAllowed(accountId);
 }
 
+export const REWARDS_TABLES: ReadonlySet<string> = new Set([
+  'reward_policies',
+  'reward_programs',
+  'reward_tiers',
+  'reward_rules',
+  'reward_events',
+  'reward_wallets',
+  'reward_ledger_entries',
+  'reward_vouchers',
+  'reward_redemptions',
+  'reward_referrals',
+]);
+
+export const REWARDS_RPCS: ReadonlySet<string> = new Set([
+  'rpc_reward_reserve',
+  'rpc_reward_commit',
+  'rpc_reward_reverse',
+  'rpc_reward_manual_grant',
+  'rpc_crm_merge_parties',
+]);
+
+export function isRewardsModuleEnabled(accountId?: string | null): boolean {
+  if (readViteEnv('VITE_ATRIUM_ENABLE_REWARDS') === 'false') return false;
+  return isPhase2_5Enabled() && isCanaryTenantAllowed(accountId);
+}
+

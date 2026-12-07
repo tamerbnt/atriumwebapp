@@ -179,6 +179,7 @@ export const APPROVAL_ACTION_SCOPES: readonly ApprovalActionScope[] = [
   'expense',
   'payroll_release',
   'price_change',
+  'reward_manual_grant',
 ] as const;
 
 export function buildDefaultApprovalRules(params: {
@@ -224,6 +225,12 @@ export function buildDefaultApprovalRules(params: {
       ruleName: 'Catalog Price Overrides >= 10%',
       thresholdCentimes: 0,
       thresholdPercent: 10,
+      approverRoles: ['owner', 'gerant', 'direction'],
+    },
+    {
+      scope: 'reward_manual_grant',
+      ruleName: 'Manual Reward Grants >= 2,000 DZD',
+      thresholdCentimes: 200_000,
       approverRoles: ['owner', 'gerant', 'direction'],
     },
   ];

@@ -401,6 +401,16 @@ const TABLE_REPLAY_PRIORITY: Record<string, number> = {
   site_catalog_items: 27,
   site_showcase: 28,
   site_submissions: 35,
+  reward_policies: 15,
+  reward_programs: 18,
+  reward_tiers: 19,
+  reward_rules: 20,
+  reward_wallets: 25,
+  reward_vouchers: 28,
+  reward_events: 38,
+  reward_redemptions: 40,
+  reward_ledger_entries: 42,
+  reward_referrals: 44,
   immutable_audit_logs: 50,
 };
 

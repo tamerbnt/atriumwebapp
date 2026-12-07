@@ -597,6 +597,38 @@ export const mapBusinessConfigFromDb = (row: any): BusinessCategoryConfig => {
       ? row.default_template_ids
       : categorySettings.__defaultTemplateIds,
     currencyLocked: Boolean(row.currency_locked ?? categorySettings.__currencyLocked ?? false),
+    tradePresetId:
+      row.trade_preset_id ||
+      categorySettings.__tradePresetId ||
+      onboardingContext.selectedTradeId ||
+      undefined,
+    enabledModules: Array.isArray(row.enabled_modules)
+      ? row.enabled_modules
+      : Array.isArray(categorySettings.__enabledModules)
+      ? categorySettings.__enabledModules
+      : undefined,
+    disabledModules: Array.isArray(row.disabled_modules)
+      ? row.disabled_modules
+      : Array.isArray(categorySettings.__disabledModules)
+      ? categorySettings.__disabledModules
+      : undefined,
+    terminologyOverrides:
+      (row.terminology_overrides && typeof row.terminology_overrides === 'object'
+        ? row.terminology_overrides
+        : categorySettings.__terminologyOverrides) || undefined,
+    activeFieldSets:
+      (row.active_field_sets && typeof row.active_field_sets === 'object'
+        ? row.active_field_sets
+        : categorySettings.__activeFieldSets) || undefined,
+    defaultDocumentTemplate:
+      (row.default_document_template && typeof row.default_document_template === 'object'
+        ? row.default_document_template
+        : categorySettings.__defaultDocumentTemplate) || undefined,
+    invoiceFooter: row.invoice_footer || categorySettings.__invoiceFooter || undefined,
+    rewardsPolicy:
+      (row.rewards_policy && typeof row.rewards_policy === 'object' && Object.keys(row.rewards_policy).length > 0
+        ? row.rewards_policy
+        : categorySettings.__rewardsPolicy) || undefined,
     setupState: (row.setup_state && typeof row.setup_state === 'object' ? row.setup_state : { dismissed: false }) as BusinessCategoryConfig['setupState'],
     negativeVariancePinThresholdCentimes:
       row.neg_variance_pin_threshold_centimes != null

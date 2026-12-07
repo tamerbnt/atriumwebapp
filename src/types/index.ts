@@ -6759,6 +6759,7 @@ export interface BusinessCategoryConfig {
   defaultTemplateIds?: Record<string, string>;
   currencyLocked?: boolean;
   invoiceFooter?: string;
+  rewardsPolicy?: RewardsPolicyConfig;
   systemLanguage?: SupportedLanguage;
   defaultMotionTier?: AppMotionTier | null;
   negativeVariancePinThresholdCentimes?: number;
@@ -7255,6 +7256,8 @@ export interface CrmParty {
   loyaltyPoints?: number;
   rfmTier?: CrmRfmTier;
   cardToken?: string;
+  referrerPartyId?: string;
+  referralCode?: string;
   consentSms: boolean;
   consentWhatsapp: boolean;
   consentEmail: boolean;
@@ -8076,7 +8079,8 @@ export type ApprovalActionScope =
   | 'refund'
   | 'expense'
   | 'payroll_release'
-  | 'price_change';
+  | 'price_change'
+  | 'reward_manual_grant';
 
 export type ApprovalRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
@@ -9399,5 +9403,422 @@ export interface TenantLifecycleModalState {
   businessId?: string;
   branchId?: string;
   entityType?: 'business' | 'branch';
+}
+
+// ============================================================================
+// END-TO-END 16-CATEGORY REWARDS ENGINE TYPES
+// ============================================================================
+
+export type RewardWalletScope = 'branch' | 'business' | 'account_group';
+export type RewardCrossBranchSettlement =
+  | 'issuing_branch'
+  | 'redeeming_branch'
+  | 'inter_branch_clearing';
+export type RewardQrVisibility = 'hidden' | 'points_stamps_only' | 'phone_last4_unlock';
+export type RewardSharedPhonePolicy = 'per_person_wallet' | 'household_payer_link';
+export type RewardMergeBalancePolicy = 'auto_sum_with_threshold' | 'always_require_pin';
+export type RewardOfflineRedemptionMode = 'online_only' | 'single_branch_capped_wallet';
+export type RewardCurrencyMode = 'points' | 'stamps' | 'credit_centimes';
+export type RewardTaxDiscountMode = 'pre_tax_discount' | 'post_tax_tender';
+
+export interface RewardsPolicyConfig {
+  id?: string;
+  accountId?: string;
+  businessId?: string;
+  branchId?: string;
+  isEnabled: boolean;
+  walletScope: RewardWalletScope;
+  crossBranchRedeem: boolean;
+  crossBranchSettlement: RewardCrossBranchSettlement;
+  qrPublicVisibility: RewardQrVisibility;
+  sharedPhonePolicy: RewardSharedPhonePolicy;
+  mergeBalancePolicy: RewardMergeBalancePolicy;
+  offlineRedemptionMode: RewardOfflineRedemptionMode;
+  offlineWalletCapCentimes: number;
+  defaultCurrencyMode: RewardCurrencyMode;
+  pointUnitValueCentimes: number;
+  manualGrantPinRequired: boolean;
+  manualGrantApprovalThresholdCentimes: number;
+  staffDailyGrantCapCentimes: number;
+  expiryNoticeDays: number;
+  blockSilentExpiry: boolean;
+  notificationChannels: {
+    receipt: boolean;
+    qr: boolean;
+    whatsapp: boolean;
+    sms: boolean;
+    email: boolean;
+  };
+  taxDiscountMode: RewardTaxDiscountMode;
+  scfLiabilityAccount: string;
+  scfExpenseAccount: string;
+  scfBreakageAccount: string;
+  excludeChifaThirdParty: boolean;
+  excludeCarpaEscrow: boolean;
+  excludeRentalDeposits: boolean;
+  excludeCodPrincipal: boolean;
+  regulatedVerticalUnlocked: boolean;
+  regulatedUnlockAttestation?: string;
+  regulatedUnlockedByStaffId?: string;
+  regulatedUnlockedAt?: string;
+  version?: number;
+  updatedAt?: string;
+}
+
+export type RewardTriggerType =
+  | 'sale_paid'
+  | 'appointment_completed'
+  | 'checkin_recorded'
+  | 'class_attended'
+  | 'membership_renewed'
+  | 'invoice_paid_on_time'
+  | 'milestone_approved'
+  | 'rental_settled'
+  | 'tuition_paid'
+  | 'repair_order_settled'
+  | 'lease_rent_paid'
+  | 'shipment_settled_tier'
+  | 'production_order_delivered'
+  | 'btp_decompte_settled'
+  | 'agri_wholesale_settled'
+  | 'website_order_settled'
+  | 'referral_converted'
+  | 'birthday'
+  | 'anniversary'
+  | 'streak_reached'
+  | 'review_submitted'
+  | 'manual_staff_grant';
+
+export type RewardGrantKind =
+  | 'points'
+  | 'stamps'
+  | 'credit_centimes'
+  | 'discount_percent'
+  | 'discount_fixed_centimes'
+  | 'free_item'
+  | 'free_class'
+  | 'extra_membership_days'
+  | 'bonus_freeze_days'
+  | 'physical_gift_stock'
+  | 'tier_upgrade'
+  | 'voucher';
+
+export interface RewardRuleConditions {
+  minAmountCentimes?: number;
+  maxAmountCentimes?: number;
+  requiredSegment?: 'all' | 'new' | 'returning' | 'vip';
+  requiredTierId?: string;
+  requiredFormuleIds?: string[];
+  requiredProductIds?: string[];
+  excludedItemIds?: string[];
+  branchWhitelistIds?: string[];
+  daysOfWeek?: number[]; // 0 (Sun) - 6 (Sat)
+  happyHourStart?: string; // "HH:MM"
+  happyHourEnd?: string;   // "HH:MM"
+  minCountInPeriod?: number;
+  periodDays?: number;
+  streakTargetCount?: number;
+}
+
+export interface RewardGrantSpec {
+  kind: RewardGrantKind;
+  mode: 'fixed' | 'per_1000_dzd' | 'percent_of_spend';
+  value: number; // integer units (points/stamps/days/percent) or centimes for fixed credit/discount
+  unitValueCentimes: number; // liability per unit (or equal to credit centimes)
+  targetItemId?: string;
+  targetItemLabel?: string;
+  targetTierId?: string;
+  voucherExpiryDays?: number;
+}
+
+export interface RewardLimitsSpec {
+  maxGrantsPerCustomerPeriod?: number;
+  customerCapPeriodDays?: number;
+  maxPointsOrCentimesPerCustomerPeriod?: number;
+  expiryDays?: number;
+  requireApprovalAboveCentimes?: number;
+}
+
+export interface RewardRuleSpec {
+  conditions: RewardRuleConditions;
+  grant: RewardGrantSpec;
+  limits: RewardLimitsSpec;
+}
+
+export interface RewardProgram {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  categoryContext: BusinessCategory;
+  name: string;
+  description?: string;
+  audienceFilter: {
+    rfmTiers?: CrmRfmTier[];
+    tags?: string[];
+  };
+  scope: RewardWalletScope;
+  crossBranchRedeem: boolean;
+  budgetCapCentimes?: number;
+  spentCentimes: number;
+  autoPauseOnBudget: boolean;
+  killSwitchActive: boolean;
+  status: 'draft' | 'active' | 'paused' | 'archived';
+  activeFrom?: string;
+  activeTo?: string;
+  version?: number;
+  createdByStaffId?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardRule {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  programId: string;
+  linkedFormuleId?: string;
+  recipeKey?: string;
+  name: string;
+  triggerType: RewardTriggerType;
+  ruleVersion: number;
+  ruleSpec: RewardRuleSpec;
+  limitsSpec: RewardLimitsSpec;
+  stackingMode: 'stack' | 'highest_only' | 'exclusive';
+  priority: number;
+  isActive: boolean;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardTier {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  programId?: string;
+  name: string;
+  rankOrder: number;
+  minLifetimeSpendCentimes: number;
+  minVisits: number;
+  pointsMultiplier: number;
+  perks: {
+    discountPercent?: number;
+    priorityBooking?: boolean;
+    freeFreezeDays?: number;
+  };
+  isActive: boolean;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardEventItemSnapshot {
+  itemId?: string;
+  name: string;
+  quantity: number;
+  amountCentimes: number;
+  formuleId?: string;
+  category?: string;
+}
+
+export interface RewardEventRecord {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  idempotencyKey: string;
+  eventType: RewardTriggerType;
+  sourceVertical: BusinessCategory | 'website' | 'unified_invoicing';
+  partyId?: string;
+  sourceRecordType?: string;
+  sourceRecordId?: string;
+  amountCentimes: number;
+  excludedCentimes: number;
+  items: RewardEventItemSnapshot[];
+  staffId?: string;
+  occurredAt: string;
+  status: 'queued' | 'processed' | 'reversed' | 'ignored' | 'failed';
+  matchedRuleIds: string[];
+  payload: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardWallet {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  partyId: string;
+  scopeKey: string;
+  prepaidAvoirCentimes: number;
+  rewardCreditCentimes: number;
+  pointsBalance: number;
+  stampsByProgram: Record<string, number>;
+  reservedAvoirCentimes: number;
+  reservedCreditCentimes: number;
+  reservedPoints: number;
+  lifetimeEarnedPoints: number;
+  lifetimeRedeemedCentimes: number;
+  currentTierId?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export type RewardLedgerEntryType =
+  | 'earn'
+  | 'redeem'
+  | 'reserve'
+  | 'release'
+  | 'reverse'
+  | 'expire'
+  | 'manual_grant'
+  | 'avoir_deposit'
+  | 'avoir_spend'
+  | 'merge_transfer'
+  | 'migration_opening';
+
+export type RewardLedgerCurrencyKind =
+  | 'points'
+  | 'stamps'
+  | 'reward_credit'
+  | 'prepaid_avoir'
+  | 'days'
+  | 'gift';
+
+export interface RewardLedgerEntry {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  issuingBranchId?: string;
+  redeemingBranchId?: string;
+  walletId: string;
+  partyId: string;
+  programId?: string;
+  ruleId?: string;
+  ruleVersion?: number;
+  eventId?: string;
+  redemptionId?: string;
+  approvalRequestId?: string;
+  entryType: RewardLedgerEntryType;
+  currencyKind: RewardLedgerCurrencyKind;
+  units: number;
+  remainingUnits: number;
+  centimesDelta: number;
+  unitValueCentimes: number;
+  balanceAfterUnits: number;
+  balanceAfterCentimes: number;
+  idempotencyKey?: string;
+  expiresAt?: string;
+  notificationSentAt?: string;
+  reasonCode?: string;
+  note?: string;
+  staffId?: string;
+  createdAt: string;
+}
+
+export interface RewardVoucher {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  partyId?: string;
+  programId?: string;
+  ruleId?: string;
+  codeDisplay: string;
+  codeHash: string;
+  rewardKind:
+    | 'discount_percent'
+    | 'discount_fixed_centimes'
+    | 'free_item'
+    | 'free_class'
+    | 'credit_centimes'
+    | 'extra_days';
+  rewardValue: number;
+  targetItemId?: string;
+  maxUses: number;
+  usedCount: number;
+  status: 'active' | 'reserved' | 'redeemed' | 'expired' | 'revoked';
+  issuedAt: string;
+  expiresAt?: string;
+  redeemedAt?: string;
+  redeemedBranchId?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardRedemption {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  issuingBranchId?: string;
+  redeemingBranchId?: string;
+  walletId: string;
+  partyId: string;
+  voucherId?: string;
+  idempotencyKey: string;
+  sourceDocType: string;
+  sourceDocId: string;
+  avoirCentimes: number;
+  creditCentimes: number;
+  pointsSpent: number;
+  stampsSpent: number;
+  discountCentimes: number;
+  status: 'reserved' | 'committed' | 'released' | 'reversed';
+  reservedUntil?: string;
+  committedAt?: string;
+  reversedAt?: string;
+  reversalReason?: string;
+  staffId?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardReferral {
+  id: string;
+  accountId: string;
+  businessId: string;
+  branchId?: string;
+  programId?: string;
+  referrerPartyId: string;
+  refereePartyId: string;
+  referralCode?: string;
+  qualifyingEventId?: string;
+  rewardedLedgerEntryId?: string;
+  status: 'pending' | 'qualified' | 'rewarded' | 'reversed' | 'rejected';
+  qualifiedAt?: string;
+  reversedAt?: string;
+  version?: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+export interface RewardReplaySimulationResult {
+  windowDays: number;
+  evaluatedEventsCount: number;
+  matchedEventsCount: number;
+  uniqueCustomersRewarded: number;
+  projectedPoints: number;
+  projectedStamps: number;
+  projectedCreditCentimes: number;
+  projectedLiabilityCentimes: number;
+  budgetCapCentimes?: number;
+  wouldExceedBudget: boolean;
 }
 

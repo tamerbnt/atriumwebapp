@@ -567,7 +567,7 @@ export const crmService = {
     reason: string
   ): Promise<{ success: boolean; error?: string }> {
     const res = await syncCoordinator.rpcOrQueue(
-      'merge_crm_parties',
+      'rpc_crm_merge_parties',
       {
         p_source_party_id: toValidUuid(sourcePartyId),
         p_target_party_id: toValidUuid(targetPartyId),

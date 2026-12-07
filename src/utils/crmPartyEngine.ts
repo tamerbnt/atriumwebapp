@@ -196,6 +196,13 @@ export function planPartyMerge(
   mergedByStaffId?: string,
   nowIso = new Date().toISOString()
 ): PartyMergePlan {
+  const mergedWalletCentimes =
+    Math.round(targetParty.walletBalanceCentimes || 0) +
+    Math.round(sourceParty.walletBalanceCentimes || 0);
+  const mergedPoints =
+    Math.round(targetParty.loyaltyPoints || 0) +
+    Math.round(sourceParty.loyaltyPoints || 0);
+
   const mergedTarget: CrmParty = {
     ...targetParty,
     phoneRaw: targetParty.phoneRaw || sourceParty.phoneRaw,
@@ -209,6 +216,10 @@ export function planPartyMerge(
     ai: targetParty.ai || sourceParty.ai,
     address: targetParty.address || sourceParty.address,
     wilayaCode: targetParty.wilayaCode || sourceParty.wilayaCode,
+    referralCode: targetParty.referralCode || sourceParty.referralCode,
+    referrerPartyId: targetParty.referrerPartyId || sourceParty.referrerPartyId,
+    walletBalanceCentimes: mergedWalletCentimes,
+    loyaltyPoints: mergedPoints,
     optOutAll: targetParty.optOutAll || sourceParty.optOutAll,
     consentSms: targetParty.consentSms && sourceParty.consentSms,
     consentWhatsapp: targetParty.consentWhatsapp && sourceParty.consentWhatsapp,
@@ -222,6 +233,8 @@ export function planPartyMerge(
   return {
     sourceParty: {
       ...sourceParty,
+      walletBalanceCentimes: 0,
+      loyaltyPoints: 0,
       mergedIntoPartyId: targetParty.id,
       mergedAt: nowIso,
       mergedByStaffId,
